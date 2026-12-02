@@ -28,6 +28,7 @@ const { createVerseLikeQueue } = compile("himnario/utils/verseLikeQueue.ts");
 const rules = compile("himnario/data/communityRules.js");
 const { strings } = compile("himnario/context/LanguageContext.tsx", {
   react: { createContext: () => ({}) },
+  "react-native": { Platform: { OS: "ios" }, NativeModules: {} },
   "@react-native-async-storage/async-storage": { default: {} },
 });
 const deferred = () => {

@@ -1,8 +1,8 @@
-# Expo SDK 58 / Xcode 27 upgrade — deferred task
+# Expo SDK 58 / Xcode 27 upgrade — COMPLETED & LIVE ON APP STORE
 
-> **Status (November 25, 2026):** **iOS SDK 58 / Xcode 27.1 Build `#39` (`85ea3bf4`, `2.1.0-sdk58-2`, commit `143b1d3`) with `@expo/ui` iOS 26 Native Liquid Glass UI FINISHED & live on TestFlight**, plus 4 iOS OTAs through [`4df30934`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/4df30934-e6b0-4217-be0f-7bea42337fe0) (commit `aff8654`: Fabric church map pins, Settings large-title scroll & `NativeTabs` minimization, Light-Mode status bar, warm-gold 5-star rating card, `expo-glass-effect@58` `GlassSurface`/`GlassGroup` upgrades on existing glass controls, and Sacred Ink tinted Dark Mode `<Toggle>` switch). See [APP-EDITING-ANALYSIS.md](APP-EDITING-ANALYSIS.md) and [EAS.md](../EAS.md) for the full changelog. Full device sign-off on OTA `4df30934` and the matching Android `2.1.0-sdk58-2` rebuild remain before merging `sdk-58` into `main` / `app-web-parity`.
-> **Deadline:** April 2027.
-> Any agent (Claude, Codex, Antigravity) may pick this up. Read this whole file first.
+> **Status (December 1, 2026): COMPLETED & LIVE.** **iOS SDK 58 / Xcode 27 `v2.0.0` Build `#49` (`953d1c0e`, `runtimeVersion: "2.0.0-sdk58-1"`) is approved and LIVE on the Apple App Store**, **Android `versionCode 5` AAB (`4953ac9c`, `2.0.0-sdk58-1`) is built and ready for Google Play**, and **`sdk-58` has been fast-forwarded into `main` and `app-web-parity`** (legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`). Apple's April 2027 `ITMS-90725` Xcode 27 requirement is fully satisfied. See [EAS.md](../EAS.md) and [APP-EDITING-ANALYSIS.md](APP-EDITING-ANALYSIS.md) for the complete release record.
+> **Original Deadline:** April 2027 (resolved ahead of schedule).
+> Kept below as historical upgrade notes.
 
 ## Why this exists
 

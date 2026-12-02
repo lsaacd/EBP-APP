@@ -1,39 +1,43 @@
 # Himnario El Buen Pastor — Agent Handoff Guide (Claude / Codex / Antigravity)
 
-> **Last Updated:** November 25, 2026 (`main`/`app-web-parity`: iOS Build #34 `d1f054c9`, latest OTA `3a5900b7` on `2.0.0-release-5`; **`sdk-58` TestFlight branch**: SDK 58 / Xcode 27.1 iOS Build #39 `85ea3bf4`, latest OTA `25ad0eb7` on `2.1.0-sdk58-2`; Pages `60dba153`; Worker `e8b6bbc6`; D1 `0017_friends_list_visibility`)
-> **Branches:** `main` and `app-web-parity` stay on SDK 54 (`2.0.0-release-5`); active iOS 26 / SDK 58 TestFlight work is on `sdk-58` (`2.1.0-sdk58-2`) (`origin`: `https://github.com/lsaacd/EBP-APP.git`). Pull before working.
-> **App Version & Runtime:** `2.1.0` / `2.1.0-sdk58-2` on `sdk-58` (Build #39, latest OTA `25ad0eb7`); `2.0.0` / `2.0.0-release-5` on `main` (Build #34, latest OTA `3a5900b7`; Build #33 on `2.0.0-notif-4`; Builds #30–#31 on `2.0.0-media-3`)
+> **Last Updated:** December 1, 2026 (**`main` / `app-web-parity` / `sdk-58` unified on Expo SDK 58 / Xcode 27 `v2.0.0` (`2.0.0-sdk58-1`) — LIVE on the App Store**: iOS Build #49 `953d1c0e` + Android `versionCode 5` AAB `4953ac9c` + iOS Simulator `e2993de9` + OTA #3 iOS `ddbaef75` / Android `60894b28`; Pages `5f5882ea`; Worker `85a01e3e`; D1 `0020_google_avatar_recovery`)
+> **Branches:** `main`, `app-web-parity`, and `sdk-58` are synced on Expo SDK 58 (`v2.0.0` / `2.0.0-sdk58-1`) (`origin`: `https://github.com/lsaacd/EBP-APP.git`). Legacy SDK 54 (`2.0.0-release-5`, Build #34 `d1f054c9`) is preserved at git tag `v2.0.0-sdk54-legacy`. Pull before working.
+> **App Version & Runtime:** `2.0.0` / `2.0.0-sdk58-1` — iOS Build #49 (`953d1c0e`) **LIVE on the App Store**, Android `versionCode 5` (`4953ac9c`) built & ready for Google Play, latest OTA #3 (iOS `ddbaef75` / Android `60894b28`).
 > **Other agents:** Codex and Antigravity read [AGENTS.md](AGENTS.md), which summarises the rules below and lists open work.
 
 ## 1. Repository Layout
 
 | Path | Purpose |
 | --- | --- |
-| `himnario/` | Expo SDK 54 / React Native 0.81 / Expo Router / TypeScript mobile app (iOS & Android) |
-| `himnario/modules/apple-look-around/` | Local Swift Expo module presenting iOS 16+ `MKLookAroundViewController` directly (autolinked via `himnario/package.json`) |
+| `himnario/` | Expo SDK 58 (`^58.0.26`) / React 19.3 / React Native 0.88.1 / Expo Router `~58` / `@expo/ui` `~58` / TypeScript mobile app (iOS & Android) |
+| `himnario/modules/apple-look-around/` | Local Swift Expo module presenting iOS 16+ `MKLookAroundViewController` directly and computing Apple Maps `MKDirections` road driving ETA (autolinked via `himnario/package.json`) |
+| `himnario/app-intents/` & `himnario/widgets/` | Native iOS Siri / Shortcuts / Spotlight App Intents (`expo-app-intents`) and iOS + Android Daily Verse home/lock-screen widgets (`expo-widgets`) |
+| `himnario/locales/` | Native iOS `InfoPlist.strings` localization sources (`en.json`, `es.json`) wired via `expo.locales` in `himnario/app.json` |
 | `workers/ebp-auth-sync/` | Cloudflare Worker (`ebp-himnario-sync`) + D1 (`ebp-himnario-db`) + R2 (`env.MEDIA_BUCKET` → `ebp-himnario-audio`) + Email Sending (`env.EMAIL`) |
 | `docs/` | Static companion website (`https://himnarioebp.com/`), deployed to Cloudflare Pages (`ebp-himnario`), including bilingual `privacy.html`, `terms.html`, `account.html`, `feedback.html`. **Everything here is served publicly** — put internal notes in `guides/`, never here |
 | `guides/` | Internal handoff notes and plans (not published). Moved out of `docs/guides/` on November 22, 2026 because the website was serving them |
-| `scripts/` | 11 Node regression test suites (`test-*.cjs` + `test-web-search.js`), hymn page generators (`extract-hymns.js`, `generate-hymn-pages.js`), and Cloudflare Pages deploy script |
-| `.github/workflows/ci.yml` | Runs the type check and all test suites on pushes to `main` / `app-web-parity` and on pull requests |
+| `scripts/` | 12 Node regression test suites (`test-*.cjs`) + `test-web-search.js` (761 search checks), hymn page generators (`extract-hymns.js`, `generate-hymn-pages.js`), and Cloudflare Pages deploy script |
+| `.github/workflows/ci.yml` | Runs the type check and all regression tests on pushes to `main` / `app-web-parity` and on pull requests |
 
 For deep architecture and release records, see [ARCHITECTURE.md](ARCHITECTURE.md), [EAS.md](EAS.md), and [guides/APP-EDITING-ANALYSIS.md](guides/APP-EDITING-ANALYSIS.md).
 
 ---
 
-## 2. Live Production State (November 23, 2026)
+## 2. Live Production State (December 1, 2026)
 
-- **iOS Native Production Build #34 (`2.0.0`, runtime `2.0.0-release-5`) — App Store Release Candidate:**
-  - EAS Build: `d1f054c9-2609-46c8-8b90-c92ea369d04c` · Auto-Submission: `ba24a1c2-cb7a-4d3c-8b96-e3c14a5f1f31` (commit `63c7307`, finished & uploaded to App Store Connect / TestFlight — do **not** run manual `eas submit`).
-  - Adds native Apple MapKit `MKDirections.calculateETA()` driving distance & travel time in `AppleLookAroundModule.swift`, standardized `40×12` `SheetGrabber`, pinned `expo-file-system` + SDK 54 patches, cleaned `Info.plist` (Camera, Photo Library, and Location When In Use only), explicit `ios.privacyManifests` & `CFBundleLocalizations`, Guideline 1.2 explicit UGC acceptance gate, inline Choir suggestion card (no nested iOS `<Modal>`), dark-mode `outlineVariant` hex fix, and notification/QR stability fixes.
-  - Latest iOS OTA on `2.0.0-release-5`: Group `d8d19cab-07a9-4449-b6f8-efbe6eb5f919` (iOS update `01a2082b-080e-72d5-8728-d484beeb7ca1`, source `791683d`) — consented cross-church directory, friendship counts/tabs, `60×12` grabber, and admin coro-name editing. Previous group `54f32fc2` added admin remove-choir controls.
-  - Previous Build #33 (`1f834da7`, runtime `2.0.0-notif-4`, latest OTA `dc4ca9aa`) and Builds #30–#31 (`b6501dac`, `2105a538`, runtime `2.0.0-media-3`, latest OTA `369019dc`) remain live on their prior runtimes.
-  - Apple warning **ITMS-90725** (built with iOS 26 SDK; Xcode 27 required from April 2027) still applies until the SDK 58 upgrade.
-- **Android Native Status:** Last built Android APK (`45c31c43`) is still on older runtime `2.0.0-securestore-1` and has none of the November work. It needs a fresh `eas build --platform android --profile preview-arm64` (or `production` `.aab`), plus Firebase FCM v1 credentials for Android lock-screen pushes.
-- **Cloudflare Worker (`ebp-himnario-sync`):** Version `1329687d-69be-44ea-acb1-e4b92ed01215` at `https://ebp-himnario-sync.himnario.workers.dev` (deployed November 23; adds a consented cross-church directory, public friendship counts, and admin `PUT /mod/choirs/:slug` name editing). **Always deploy migrations before Workers.**
-- **Cloudflare D1 (`ebp-himnario-db`, ID `ed683396-bfd7-43ff-b69e-f82cf4621c55`):** Migrations `0002`–`0016` applied live. `0016_public_church_directory.sql` adds an off-by-default visibility flag for visitors from other churches. One data edit on November 22: `church-riverbank-ca.pastor_name` changed from `Co-Pastor Azael Tapia` to `Hno Azael Tapia` (the app adds the `SDD` title).
-- **Cloudflare R2 (`ebp-himnario-audio` → `https://audio.himnarioebp.com/`):** Hosts hymn `.m4a` audio, `verse-backgrounds/{1,2}.png`, `hymn-covers/*.png`, and `church-photos/` (`riverbank-ca-{1,2}.jpg` + user uploads under `church-photos/uploads/<uuid>.<ext>`).
-- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy `d13b5c7d.ebp-himnario.pages.dev` (November 23, from source `791683d`: bilingual privacy wording for directory consent and friendship counts). Stage `docs/` excluding `docs/audio/`, write `js/storage-config.js`, and deploy directly with Wrangler OAuth.
+- **iOS Native Production Build #49 (`2.0.0`, runtime `2.0.0-sdk58-1`, Xcode 27 / Expo SDK 58) — LIVE on the App Store:**
+  - EAS Build: `953d1c0e-d391-45e3-a2a1-76dac2499eca` · Auto-Submission: `4c4e7cb7-d2a4-4c38-bb35-445e1f59235c` (commit `0f6e767` — **do not** run manual `eas submit`).
+  - Includes native iOS 26 SwiftUI & Liquid Glass (`@expo/ui`, `expo-glass-effect@58`), realistic 3D Apple MapKit patch (`react-native-maps+1.29.11.patch`) with Satellite default & Dark 3D Night auto-tilt, native in-app `AppleLookAround` (`MKLookAroundViewController` + `MKDirections` driving ETA), Sign in with Apple (`invalid_oauth_nonce` fixed) & Google OAuth with R2 avatar import, localized `en.lproj`/`es.lproj` `InfoPlist.strings` + first-launch OS UI language auto-detection, iOS Daily Verse Widget (`expo-widgets`), Siri/Spotlight App Intents (`expo-app-intents`), Universal Links & WebCredentials, Oyelo-aligned Member Profile, upgraded Admin Moderation with live Comments Inspector, and OTA #3 (Audio-only filter & steady scroller count) baked in on launch #1.
+  - Resolves Apple warning **ITMS-90725** (built with Xcode 27 / iOS 27 SDK; satisfies the April 2027 requirement).
+  - Standalone iOS Simulator release build on the same runtime: `e2993de9-3bf7-4401-8c34-a190b80f7c2a` (`ios-simulator-release` profile).
+  - Latest published OTA on `2.0.0-sdk58-1` (`production` branch): **OTA #3** — iOS Group `ddbaef75-bea4-406a-ae89-a7245d94f7d0` (`01a21983-4d5c-77de-a396-0b0816bdc048`) / Android Group `60894b28-b22e-4a4d-ad68-493f71f6fb5d` (`01a21984-1413-7e68-a63b-0fc7e66836d4`). Build #49 was compiled after OTA #3 and already includes it.
+- **Legacy iOS SDK 54 (`2.0.0-release-5`):** Preserved at git tag `v2.0.0-sdk54-legacy` (Build #34 `d1f054c9`, latest OTA `3a5900b7`). **Never** publish SDK 58 JavaScript onto runtime `2.0.0-release-5`.
+- **Android Native Production Build (`versionCode 5`, `2.0.0`, runtime `2.0.0-sdk58-1`, Expo SDK 58):**
+  - EAS Build: `4953ac9c-a90c-402f-82b6-5db879d305c1` (`FINISHED`, AAB `dVhmESOlFezxXKZhj0ND9PT6F71gkQHcNhL8chV5Zyg.aab`), including Android Material 3 Expressive Compose Settings & Moderation, Android Daily Verse widget, App Links, and Predictive Back. Ready for Google Play Console upload (already paired with Android OTA #3 `60894b28`). Firebase FCM v1 credentials remain optional if Android lock-screen pushes are enabled.
+- **Cloudflare Worker (`ebp-himnario-sync`):** Version `85a01e3e-5ff8-4fa1-8b39-67b5e64c9d27` at `https://ebp-himnario-sync.himnario.workers.dev` (deployed November 26; supports Sign in with Apple `rawNonce`/`nonce` & nested `fullName`, Google OAuth + R2 avatar auto-import/recovery, Admin Comments Inspector `GET /mod/comments` & `POST /mod/comments/:id/restore`, friends, churches, choirs, push notifications). **Always apply D1 migrations before deploying Workers.**
+- **Cloudflare D1 (`ebp-himnario-db`, ID `ed683396-bfd7-43ff-b69e-f82cf4621c55`):** Migrations `0001`–`0020` (`0020_google_avatar_recovery.sql`) applied live.
+- **Cloudflare R2 (`ebp-himnario-audio` → `https://audio.himnarioebp.com/`):** Hosts hymn `.m4a` audio, `verse-backgrounds/{1,2}.png`, `hymn-covers/*.png`, `church-photos/` (`riverbank-ca-{1,2}.jpg` + user uploads under `church-photos/uploads/<uuid>.<ext>`), and `avatars/<userId>/<uuid>.<ext>`.
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy `5f5882ea` (`https://5f5882ea.ebp-himnario.pages.dev`, November 25: adds `/account` security headers matching `/account.html` across Cloudflare's `308` clean-URL redirect and allows harmless email-client tracking query params in `docs/js/account.js`). Stage `docs/` excluding `docs/audio/`, write `js/storage-config.js`, and deploy directly with Wrangler.
 
 ---
 
@@ -43,25 +47,24 @@ For deep architecture and release records, see [ARCHITECTURE.md](ARCHITECTURE.md
 2. **Administrator Anonymity in Public Policies:** **Never** write the administrator's personal name in `docs/privacy.html`, `docs/terms.html`, or user-facing policy/moderation labels. Refer to `"El administrador designado de Himnario El Buen Pastor"` / `"The designated administrator of Himnario El Buen Pastor"`.
 3. **Church Photo Limits:** Max **5 photos** for regular user church requests; max **10 photos** for Admin. Pending submissions stay hidden from `GET /churches` until admin approval; rejected/deleted/removed upload photos are auto-deleted from R2 (`env.MEDIA_BUCKET`).
 4. **Never Call `ScreenOrientation.lockAsync` / `unlockAsync` on iOS:** Triggers a native `EXScreenOrientationRegistry` crash on background/foreground transitions. `ProjectorModal.tsx` uses a pure `90deg` view transform on iOS.
-5. **Preserve All 3 `patch-package` Patches:** `react-native+0.81.5.patch`, `react-native-screens+4.16.0.patch`, and `react-native-track-player+4.1.2.patch` under `himnario/patches/`.
+5. **Preserve All 4 SDK 58 `patch-package` Patches:** `@react-native-menu+menu+2.0.0.patch`, `react-native+0.88.1.patch`, `react-native-maps+1.29.11.patch`, and `react-native-track-player+4.1.2.patch` under `himnario/patches/`.
 6. **Never Run Manual `eas submit` After `--auto-submit`:** Causes Apple `ITMS-90189: Redundant Binary Upload`.
 7. **Keep Hymn IDs as Strings & Keep Estribillos (`E`-prefixed) Separate:** Always regenerate `docs/` with `scripts/extract-hymns.js` and `scripts/generate-hymn-pages.js` after editing `himnario/data/alabanzasPaginas.js`.
-8. **Publish OTAs Only From an Up-to-Date Checkout:** `eas update --branch production` replaces the JavaScript on every installed app with the contents of the current folder. Run `git pull --ff-only` and confirm `git log -1` matches `origin` first, or the live app is silently reverted. Record every publish in [EAS.md](EAS.md).
-9. **Do Not Point SDK 54 at an Xcode 27 Build Image:** Leave `image` unset in `himnario/eas.json`. Apps built with Xcode 27 only launch on iOS 27 with UIKit scene support, which SDK 54 lacks. The fix is the SDK upgrade in [guides/SDK-58-UPGRADE-PLAN.md](guides/SDK-58-UPGRADE-PLAN.md), on its own branch with a new `runtimeVersion`.
+8. **Publish OTAs Only From an Up-to-Date Checkout:** `eas update --branch production --environment production` replaces the JavaScript on every installed app with the contents of the current folder. Run `git pull --ff-only` and confirm `git log -1` matches `origin` first. Run `--platform ios` and `--platform android` separately (never `--platform all`, which tries to export web). Record every publish in [EAS.md](EAS.md).
+9. **Keep Root `.easignore` Anchored & Locales Intact:** Root `.easignore` MUST anchor `/ios/`, `/android/`, `/himnario/ios/`, `/himnario/android/` (unanchored `ios/` strips `himnario/modules/apple-look-around/ios/AppleLookAroundModule.swift`!) and MUST include bare `.git` (not only `.git/`, otherwise EAS packs the 1.3 GB `.git` folder). Keep `himnario/locales/{en,es}.json` and `CFBundleAllowMixedLocalizations: true` in `himnario/app.json` so iOS permission prompts stay localized (Guideline 4).
 10. **Fonts Are Native System Fonts:** Use the tokens in `himnario/theme/fonts.ts` by spreading them (`{ ...fonts.bold, fontSize: 20 }`). Never write a raw `fontFamily` name and never bundle Apple font files (`ITMS-91182`).
 11. **Strings Live in the String Table:** User-facing text goes in `himnario/context/LanguageContext.tsx` in both `es` and `en`, read as `t.key`. Avoid new inline `es ? '…' : '…'` pairs.
-12. **The Repository Is Public:** `https://github.com/lsaacd/EBP-APP` is public, so every committed file and the whole git history can be read by anyone. Never commit a key, token or password (`.gitignore` already excludes `credentials.json`, `token.json`, `.env.cloudflare`). `docs/` is the live website: internal notes go in `guides/` at the repository root, which is not published. Known exposure as of November 22, 2026: the administrator's personal email appears throughout the repository, including `ADMIN_EMAIL` in `workers/ebp-auth-sync/community.js`; see open task 5.
+12. **The Repository Is Public:** `https://github.com/lsaacd/EBP-APP` is public, so every committed file and the whole git history can be read by anyone. Never commit a key, token or password (`.gitignore` already excludes `credentials.json`, `token.json`, `.env.cloudflare`). `docs/` is the live website: internal notes go in `guides/` at the repository root, which is not published. Known exposure: the administrator's personal email appears in `ADMIN_EMAIL` (`workers/ebp-auth-sync/community.js`); see Section 5.
 13. **Church Wording:** Show church names with `churchDisplayName()` ("Riverbank", not "IDDV El Buen Pastor — Riverbank") and leaders with `servantDisplayName()` ("SDD Hno Azael Tapia"; no Pastor / Co-Pastor). Say "Esta es mi iglesia", not "Vincular".
 
 ---
 
-## 4. Exact Windows PowerShell Commands (Critical `[03]` Path Handling)
+## 4. Exact Windows PowerShell Commands
 
-The workspace path contains square brackets (`[03]`, `[01]`), so **always use `-LiteralPath`** in PowerShell and follow these exact patterns:
+Use PowerShell 5.1 syntax (`; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }`, never `&&`). If your checkout path contains square brackets (`[03]`), use `-LiteralPath`.
 
-### TypeScript & All Unit Tests (11 suites / 151 tests)
+### TypeScript & All Unit Tests (12 suites + 761 web search checks)
 ```powershell
-Set-Location -LiteralPath "C:\Users\isaac\Desktop\[03] IDDV EL BUEN PASTOR\[01] APP\EBP APP"
 npx --prefix himnario tsc -p himnario/tsconfig.json --noEmit
 Get-ChildItem -LiteralPath "scripts" -Filter "test-*.cjs" | ForEach-Object {
   node --test ("scripts/" + $_.Name)
@@ -69,47 +72,47 @@ Get-ChildItem -LiteralPath "scripts" -Filter "test-*.cjs" | ForEach-Object {
 }
 node scripts/test-web-search.js
 ```
-The suites load TypeScript from `himnario/node_modules`, so run `npm ci` in `himnario/` first in a fresh checkout or worktree. `npx expo lint` from `himnario/` reports 0 errors and 50 warnings; treat a higher count as a regression.
+The suites load TypeScript from `himnario/node_modules`, so run `npm ci` in `himnario/` first in a fresh checkout or worktree. Also run ESLint (`Push-Location himnario; npx eslint <changed-files>; Pop-Location`) — keep errors at `0`.
 
 ### Cloudflare Wrangler (D1 / Worker / Pages)
 - **Always** set `$env:WRANGLER_CACHE_DIR` inside the repo (otherwise Wrangler fails on `C:\node_modules\.cache\wrangler`).
-- **Do NOT** load `.env.cloudflare` (stale token/account `7403`); Wrangler's default OAuth login works for D1, R2, Worker, and Pages.
 - Apply new remote D1 migrations with `d1 execute --remote --file` (not `d1 migrations apply`):
 ```powershell
-$repoRoot = "C:\Users\isaac\Desktop\[03] IDDV EL BUEN PASTOR\[01] APP\EBP APP"
-$env:WRANGLER_CACHE_DIR = Join-Path $repoRoot ".wrangler-cache"
-Set-Location -LiteralPath (Join-Path $repoRoot "workers\ebp-auth-sync")
-npx wrangler d1 execute ebp-himnario-db --remote --file "migrations/0009_example.sql"
+$env:WRANGLER_CACHE_DIR = Join-Path (Get-Location).Path ".wrangler-cache"
+Push-Location workers/ebp-auth-sync
+npx wrangler d1 execute ebp-himnario-db --remote --file "migrations/0021_example.sql"
 npx wrangler deploy
+Pop-Location
 ```
 
-### EAS Build & OTA Update
+### EAS Build & OTA Update (`2.0.0-sdk58-1`)
 ```powershell
-Set-Location -LiteralPath "C:\Users\isaac\Desktop\[03] IDDV EL BUEN PASTOR\[01] APP\EBP APP\himnario"
-$env:EAS_NO_VCS = '1'
-$env:EAS_PROJECT_ROOT = (Get-Location).Path
+Push-Location himnario
 
-# OTA update for iOS Builds 30 and 31 (runtime 2.0.0-media-3, JS/asset changes only):
-eas update --branch production --platform ios --message "Your update message"
+# OTA update for iOS Build #49 & Android versionCode 5 (runtime 2.0.0-sdk58-1, JS/asset changes only):
+npx --yes eas-cli@latest update --branch production --environment production --platform ios --non-interactive --message "Your update message"
+npx --yes eas-cli@latest update --branch production --environment production --platform android --non-interactive --message "Your update message"
 
 # Undo the last OTA if it misbehaves:
-eas update:rollback --branch production
+npx --yes eas-cli@latest update:rollback --branch production
 
-# Full native rebuild (required if native modules/app.json plugins change, or for Android 2.0.0-media-3):
-eas build --platform ios --profile production --auto-submit --non-interactive
-eas build --platform android --profile preview-arm64 --non-interactive
+# Full native rebuild (only if native modules / app.json plugins / locales change):
+npx --yes eas-cli@latest build --platform ios --profile production --auto-submit --non-interactive
+npx --yes eas-cli@latest build --platform android --profile production --non-interactive
+
+Pop-Location
 ```
 
 ---
 
 ## 5. Open / Next Tasks
 
-1. **Expo SDK 54 → 58 for Xcode 27 (deferred by the owner; deadline April 2027):** Full plan and limits in [guides/SDK-58-UPGRADE-PLAN.md](guides/SDK-58-UPGRADE-PLAN.md). Own branch, new `runtimeVersion`, one SDK at a time. Not started.
-2. **Device Check of the November 22 Evening Work:** It was built without a simulator; only the owner's phone has seen it. Confirm on TestFlight: churches top glass controls and the sheet rising on search / Lista / pin tap; church card (schedule rows, "Esta es mi iglesia" and unlink); the church form (pin fills the address, "Más detalles", schedule picker, keyboard dismiss); QR scan from Account returning on cancel; Look Around opening scrollable and facing the building (Build 31 only); native fonts on every screen for truncated labels; the floating grabber on each sheet.
-3. **Android `2.0.0-media-3` Native Rebuild:** Run `eas build --platform android --profile preview-arm64` (and `production` `.aab` for Google Play). Best combined with task 1 so both platforms share a runtime.
-4. **Code Health (no user-visible change):** split `himnario/app/churches.tsx` (about 4,000 lines, one component); move the remaining interpolated `es ? … : …` strings into the string table; move hard-coded colours into `theme/theme.js`; remove unused native packages (`expo-audio`, `react-native-bottom-tabs`) at the next native rebuild; the hymn `.m4a` files are tracked in git twice (`docs/audio`, `himnario/assets/audio`, 1.26 GB of history).
-5. **Admin Identity:** the sole-admin check is a hard-coded email in `workers/ebp-auth-sync/community.js` (`ADMIN_EMAIL`) and in `himnario/app/churches.tsx` / `CommunityProfile.tsx`. Moving it to a Worker secret or a role check touches the live admin login; ask the owner first.
-6. **Optional Anonymous Support Email:** If the owner sets up a Cloudflare Email Routing forwarding address (e.g., `soporte@himnarioebp.com`), update the public `mailto:` links in `docs/privacy.html`, `docs/terms.html`, and `docs/feedback.html` and redeploy Cloudflare Pages.
+1. **Google Play `v2.0.0` Release:** Upload finished Android `versionCode 5` AAB (`4953ac9c`, `2.0.0-sdk58-1`) to Google Play Console (and configure Firebase FCM v1 credentials if Android lock-screen pushes are enabled).
+2. **Optional Legacy SDK 54 Update Nudge:** Existing iOS users still on SDK 54 (`2.0.0-release-5`, preserved at tag `v2.0.0-sdk54-legacy`) cannot receive `2.0.0-sdk58-1` OTAs. If desired, add a lightweight Cloudflare version endpoint + soft/force App Store prompt OTA on `2.0.0-release-5` and `2.0.0-sdk58-1`.
+3. **Optional Cloud Sync for Verse Backgrounds & Hymnal Covers:** `VerseCard.tsx` (`@himnario_verse_background_v1`, favorites, rotation, text color) and `hymnCovers.ts` (`@himnario_hymn_cover_id_v1`, favorites) currently live in local `AsyncStorage` only. Syncing them through `user_data.preferences_json` in `AuthContext.tsx` would preserve selections across reinstalls/devices.
+4. **Code Health (no user-visible change):** split `himnario/app/churches.tsx` (over 5,000 lines, one component); move remaining interpolated `es ? … : …` strings into `LanguageContext.tsx`; remove unused native packages at a future native bump; the hymn `.m4a` files remain tracked in git twice (`docs/audio`, `himnario/assets/audio`, ~1.3 GB of history).
+5. **Admin Identity:** the sole-admin check is a hard-coded email in `workers/ebp-auth-sync/community.js` (`ADMIN_EMAIL`) and client checks. Moving it to a Worker secret or pure role check touches live admin login; ask the owner first.
+6. **Optional Anonymous Support Email:** If the owner sets up a Cloudflare Email Routing forwarding address (e.g., `soporte@himnarioebp.com`), update public `mailto:` links in `docs/privacy.html`, `docs/terms.html`, and `docs/feedback.html` and redeploy Cloudflare Pages.
 
 ---
 

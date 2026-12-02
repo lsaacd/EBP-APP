@@ -1,5 +1,17 @@
 # App editing
 
+## December 1, 2026 — `v2.0.0` (iOS Build #49, SDK 58) LIVE on App Store, `sdk-58` Fast-Forwarded to `main` & `app-web-parity`, All Agent Docs Synced
+
+- **Store Status:** **iOS `v2.0.0` Build #49** ([`953d1c0e`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/953d1c0e-d391-45e3-a2a1-76dac2499eca), `runtimeVersion: "2.0.0-sdk58-1"`, Xcode 27 / Expo SDK 58) is **LIVE on the Apple App Store**.
+- **Git & Release Hygiene:**
+  - Tagged the final SDK 54 (`2.0.0-release-5`) commit `0a63612` as **`v2.0.0-sdk54-legacy`** so legacy SDK 54 stays cleanly accessible without blocking `main`.
+  - Fast-forwarded **`main`** and **`app-web-parity`** to **`sdk-58`**, tagged the live App Store release as **`v2.0.0`**, and pushed all branches + tags to `origin`.
+  - Synced every agent & architecture markdown file (`AGENTS.md`, `CLAUDE.md`, `README.md`, `ARCHITECTURE.md`, `EAS.md`, `guides/APP-EDITING-ANALYSIS.md`, `guides/SDK-58-UPGRADE-PLAN.md`) so Claude, Codex, and Antigravity all share the exact live SDK 58 `v2.0.0` state.
+- **Cloudflare Health Check (Nov 29, 2026):** Verified live Worker `85a01e3e` (`HTTP 200`), R2 `ebp-himnario-audio` (`audio.himnarioebp.com`, `669` objects / `1.42 GB`, `verse-backgrounds/{1,2}.png` and `hymn-covers/*.png` all `HTTP 200`), and D1 `ebp-himnario-db` (`0020`, active writes). Confirmed that verse backgrounds & hymnal cover selections/favorites currently persist in local `AsyncStorage` only (candidate for future `user_data.preferences_json` cloud sync).
+- **Next Steps:** Upload finished **Android `versionCode 5` AAB (`4953ac9c`)** to Google Play Console; optionally add cloud sync for verse backgrounds/covers and a server-driven update prompt for remaining SDK 54 users.
+
+---
+
 ## November 27, 2026 — SDK 58 `v2.0.0` iOS Build #49 (`2.0.0-sdk58-1`): Localized iOS Permissions, OS Language Auto-Detection & Restored Native Look Around (`sdk-58` branch)
 
 - **Branch & Commit:** `sdk-58` (`0f6e767`, pushed to `origin/sdk-58`). **`main` and `app-web-parity` remain untouched on Expo SDK 54 (`2.0.0-release-5`, Build `#34`) until store sign-off.**

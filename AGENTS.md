@@ -2,38 +2,37 @@
 
 Shared notes for every coding agent on this project: **Codex, Antigravity and Claude**. Codex and Antigravity both read this file automatically; Claude reads [CLAUDE.md](CLAUDE.md), which holds the full handoff (live state, rules, exact commands). Read CLAUDE.md before changing anything.
 
-> **Last updated:** November 27, 2026 (`main`/`app-web-parity`: SDK 54 iOS Build #34 `d1f054c9`, latest OTA `3a5900b7` on `2.0.0-release-5`; **`sdk-58` branch**: SDK 58 / Xcode 27.1 **`v2.0.0` (`2.0.0-sdk58-1`) App Store / Play Store RC — iOS Build #49 `953d1c0e` + Android `versionCode 5` `4953ac9c` + iOS Simulator `e2993de9` + OTA #3 iOS `ddbaef75` / Android `60894b28`**; Pages `5f5882ea`; Worker `85a01e3e`; D1 `0020_google_avatar_recovery`).
+> **Last updated:** December 1, 2026 (**`main` / `app-web-parity` / `sdk-58` unified on Expo SDK 58 / Xcode 27 `v2.0.0` (`2.0.0-sdk58-1`) — LIVE on the App Store**: iOS Build #49 `953d1c0e` + Android `versionCode 5` AAB `4953ac9c` + iOS Simulator `e2993de9` + OTA #3 iOS `ddbaef75` / Android `60894b28`; Pages `5f5882ea`; Worker `85a01e3e`; D1 `0020_google_avatar_recovery`; legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`).
 
 ## Before you start
 
-1. **Pull first.** `git pull --ff-only` on the branch you are on. `main` and `app-web-parity` were fast-forwarded on November 22, 2026 with the churches redesign, native fonts and cleanup. A checkout from before that is stale.
-2. **Never publish an OTA from a stale checkout.** `eas update --branch production` replaces the JavaScript on every installed app with whatever is in your folder. Publishing from old code silently reverts the live app. Confirm `git log -1` matches `origin` before any `eas update`.
-3. Read [CLAUDE.md](CLAUDE.md) sections 3 (non-negotiable rules) and 4 (Windows PowerShell commands; the path contains `[03]` brackets).
-4. Run the checks in CLAUDE.md section 4 before and after your change. They also run on GitHub for every push (`.github/workflows/ci.yml`).
+1. **Pull first.** `git pull --ff-only` on the branch you are on. `main` and `app-web-parity` were fast-forwarded on December 1, 2026 to the live **Expo SDK 58 `v2.0.0` (iOS Build #49)** codebase. A checkout from before that is stale.
+2. **Never publish an OTA from a stale checkout.** `eas update --branch production` replaces the JavaScript on every installed app with whatever is in your folder. Publishing from old code silently reverts the live app. Confirm `git log -1` matches `origin` before any `eas update`, pass `--environment production`, and run `--platform ios` and `--platform android` separately (never `--platform all`).
+3. Read [CLAUDE.md](CLAUDE.md) sections 3 (non-negotiable rules) and 4 (exact Windows PowerShell commands).
+4. Run the checks in CLAUDE.md section 4 before and after your change. They also run on GitHub for every push to `main` / `app-web-parity` (`.github/workflows/ci.yml`).
 
 ## Rules that are easy to break
 
 - **No crosses** in any artwork, icon or map pin. Doctrinal rule.
 - **No administrator name** in public policy pages or user-facing labels.
 - **Fonts:** use the tokens in `himnario/theme/fonts.ts` and spread them: `{ ...fonts.bold, fontSize: 20 }`. Do not write `fontFamily: 'SomeName'`, and never bundle Apple font files (App Store rejection `ITMS-91182`).
-- **Text:** user-facing strings go in `himnario/context/LanguageContext.tsx` (both `es` and `en`) and are read as `t.key`. Do not add inline `es ? '…' : '…'` strings.
+- **Text:** user-facing strings go in `himnario/context/LanguageContext.tsx` (both `es` and `en`) and are read as `t.key`. Do not add inline `es ? '…' : '…'` strings. Keep native iOS permission strings localized in `himnario/locales/en.json` and `himnario/locales/es.json` (Guideline 4).
 - **Church names** are displayed through `churchDisplayName()` and leaders through `servantDisplayName()` (`himnario/utils/churchName.ts`): "Riverbank", "SDD Hno Azael Tapia". Do not print `church.name` or `pastorName` directly.
 - **Service times** are stored as one text field in the format `utils/churchSchedule.ts` parses. Write them with `serializeSchedule()`; do not invent another format.
 - **`docs/` is the live website, not a documents folder.** Everything in it is served publicly at `himnarioebp.com` (and by a GitHub Pages copy). Internal notes, plans and handoffs belong in `guides/` at the repository root. The repository itself is public, so treat anything committed anywhere as readable by anyone.
-- **Never call `ScreenOrientation.lockAsync` / `unlockAsync` on iOS**, keep all four `patch-package` patches, and never run `eas submit` after `--auto-submit`.
+- **Never call `ScreenOrientation.lockAsync` / `unlockAsync` on iOS**, keep all four SDK 58 `patch-package` patches (`@react-native-menu+menu+2.0.0`, `react-native+0.88.1`, `react-native-maps+1.29.11`, `react-native-track-player+4.1.2`), keep root `.easignore` rules anchored (`/ios/`, `/android/`, `/himnario/ios/`, `/himnario/android/`, and `.git`) so `AppleLookAroundModule.swift` compiles and uploads stay ~3 MB, and never run `eas submit` after `--auto-submit`.
 - **Ask the owner before** `eas update`, any `production` build, any Cloudflare deploy, or any change to the live database. Say what you published afterwards, with its ID, and record it in [EAS.md](EAS.md).
 
 ## Open work any agent can take
 
 | Task | Where to read | Notes |
 | --- | --- | --- |
-| **Expo SDK 54 → 58 for Xcode 27** | [guides/SDK-58-UPGRADE-PLAN.md](guides/SDK-58-UPGRADE-PLAN.md) | **`v2.0.0` (`2.0.0-sdk58-1`) App Store & Play Store Release Builds FINISHED** on `sdk-58`: **iOS Build #46 (`f5400b46`, uploaded to App Store Connect `2676a4bc`) & Android `versionCode 5` (`4953ac9c`, AAB)**. Read top of [guides/APP-EDITING-ANALYSIS.md](guides/APP-EDITING-ANALYSIS.md). Attach Build #46 to App Store Connect `2.0.0` release, upload Android AAB to Play Console, and merge `sdk-58` into `main` once live. |
-| **Friends ("Amistades")** | [guides/FRIENDS-PLAN.md](guides/FRIENDS-PLAN.md) | Requests, profiles, favourites, church suggestions, and friend counts are live on iOS. The plan's shared-playlist phase still needs confirmation; signed-in two-account device verification remains. |
-| **Antigravity pickup: November 23 release** | [guides/APP-EDITING-ANALYSIS.md](guides/APP-EDITING-ANALYSIS.md) | Read the top handoff before touching friends, church directory, coro moderation, or publishing another OTA. iOS is released; signed-in device checks and Android rebuild remain. |
-| Android native rebuild | CLAUDE.md section 5 | Android is still on runtime `2.0.0-securestore-1` and has none of the November work. |
-| Device check of the churches redesign | CLAUDE.md section 5 | Built without a simulator; only the owner's phone has seen it. |
-| Remaining inline strings | `git grep -n "es$" himnario/app himnario/components` | A few dozen strings with interpolated values are still inline `es ? … : …` pairs. |
-| Split `himnario/app/churches.tsx` | ARCHITECTURE.md "Churches screen" | About 4,000 lines in one component. |
+| **Google Play `v2.0.0` release** | [EAS.md](EAS.md) | Android `versionCode 5` AAB (`4953ac9c`, `2.0.0-sdk58-1`) is built and finished. Upload to Play Console and add Firebase FCM v1 credentials if Android lock-screen pushes are enabled. |
+| **Legacy SDK 54 update nudge (optional)** | Git tag `v2.0.0-sdk54-legacy` | Existing iOS users still on SDK 54 (`2.0.0-release-5`) cannot receive `2.0.0-sdk58-1` OTAs; if desired, a small server-driven update prompt OTA can nudge them to the App Store `v2.0.0` listing (and be added to `2.0.0-sdk58-1` for future native releases). |
+| **Cloud sync for verse backgrounds & covers (optional)** | `himnario/components/VerseCard.tsx`, `himnario/data/hymnCovers.ts`, `himnario/context/AuthContext.tsx` | Background/cover selections and favorites currently live in local `AsyncStorage` only (not in Cloudflare `user_data.preferences_json`). |
+| **Friends ("Amistades")** | [guides/FRIENDS-PLAN.md](guides/FRIENDS-PLAN.md) | Requests, profiles, favourites, church suggestions, and friend counts are live on iOS `v2.0.0`. Shared-playlist UX still needs owner confirmation. |
+| **Remaining inline strings** | `git grep -n "es$" himnario/app himnario/components` | A few dozen strings with interpolated values are still inline `es ? … : …` pairs. |
+| **Split `himnario/app/churches.tsx`** | ARCHITECTURE.md "Churches screen" | Over 5,000 lines in one component. |
 
 ## Working alongside other agents
 

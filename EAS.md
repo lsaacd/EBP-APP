@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 1, 2026 — SDK 58 `v2.0.0` (iOS Build #49) LIVE on the App Store & Branches Unified (`main` / `app-web-parity` / `sdk-58`)
+
+- **App Store Release:** **iOS Build #49** ([`953d1c0e-d391-45e3-a2a1-76dac2499eca`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/953d1c0e-d391-45e3-a2a1-76dac2499eca), `v2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, Xcode 27 / Expo SDK 58) is **approved and LIVE on the Apple App Store**.
+- **Git Branch Sync & Release Tags:**
+  - Preserved the final legacy Expo SDK 54 (`2.0.0-release-5`) commit (`0a63612`) at git tag **`v2.0.0-sdk54-legacy`** so any future SDK 54 update-nudge OTA can still be checked out cleanly if needed.
+  - Fast-forwarded **`main`** and **`app-web-parity`** to **`sdk-58`** (zero conflicts) and tagged the live App Store release as **`v2.0.0`**.
+  - Updated all shared agent/project handoff docs (`AGENTS.md`, `CLAUDE.md`, `README.md`, `ARCHITECTURE.md`, `EAS.md`, `guides/APP-EDITING-ANALYSIS.md`, `guides/SDK-58-UPGRADE-PLAN.md`).
+- **Remaining Release Item:** Upload finished **Android `versionCode 5` AAB** ([`4953ac9c-a90c-402f-82b6-5db879d305c1`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/4953ac9c-a90c-402f-82b6-5db879d305c1), `2.0.0-sdk58-1`) to Google Play Console.
+
 ## November 27, 2026 — SDK 58 `v2.0.0` iOS Build #49 (`2.0.0-sdk58-1`): Localized iOS Permissions, OS UI Language Auto-Detection & Restored Native `AppleLookAround`
 
 - **Branch & Source:** `sdk-58` branch (commit `0f6e767`; `main` and `app-web-parity` remain on SDK 54 / `2.0.0-release-5` until post-store sign-off). *(Build number `48` was skipped on EAS remote autoIncrement after cancelling an oversized archive upload; fixed `.git/` → `.git` in root `.easignore` bringing the EAS tarball from `1.3 GB` down to `2.8 MB`.)*
