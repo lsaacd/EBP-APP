@@ -12,7 +12,7 @@
 import SheetGrabber from '../SheetGrabber';
 import Constants from 'expo-constants';
 import AboutHymnalContent from '../AboutHymnalContent';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useSyncExternalStore } from 'react';
 import {
   View,
   Text,
@@ -41,6 +41,11 @@ import { useNowPlaying } from '../../context/NowPlayingContext';
 import OfflineAudioCard from '../OfflineAudioCard';
 import AppShareSheet from '../AppShareSheet';
 import WhatsNewSheet from '../WhatsNewSheet';
+import AppUpdateSheet from '../AppUpdateSheet';
+import {
+  getAppUpdateSnapshot,
+  subscribeAppUpdate,
+} from '../../utils/appVersionCheck';
 import TabSwipeWrapper from '../TabSwipeWrapper';
 
 const IS_IPAD = Platform.OS === 'ios' && Boolean((Platform as any).isPad);
@@ -58,6 +63,8 @@ export default function SettingsScreen() {
   const [showAbout, setShowAbout] = useState(false);
   const [showShareApp, setShowShareApp] = useState(false);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
+  const [showAppUpdate, setShowAppUpdate] = useState(false);
+  const appUpdate = useSyncExternalStore(subscribeAppUpdate, getAppUpdateSnapshot);
   const scrollViewRef = useRef<any>(null);
   const isSlidingFont = useRef(false);
   const slidingResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -450,6 +457,34 @@ export default function SettingsScreen() {
           </View>
         </TouchableOpacity>
 
+        {/* Update Available (iOS only when a newer App Store release exists) */}
+        {Platform.OS === 'ios' && appUpdate.evaluation ? (
+          <TouchableOpacity
+            style={[styles.card, { backgroundColor: theme.surfaceVariants.containerLow }]}
+            onPress={() => setShowAppUpdate(true)}
+          >
+            <View style={styles.cardRow}>
+              <View style={styles.cardInfo}>
+                <MaterialIcons name="system-update" size={24} color={theme.primary} />
+                <View style={styles.cardTextContainer}>
+                  <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
+                    {t.settingsUpdateAvailableRow}
+                  </Text>
+                  <Text style={[styles.cardDesc, { color: theme.primary }]}>
+                    {`v${appUpdate.evaluation.latestVersion}`}
+                  </Text>
+                </View>
+              </View>
+              <MaterialIcons
+                name="chevron-right"
+                size={22}
+                color={theme.onSurfaceVariant}
+                style={{ opacity: 0.5 }}
+              />
+            </View>
+          </TouchableOpacity>
+        ) : null}
+
         {/* What's New / Novedades */}
         <TouchableOpacity
           style={[styles.card, { backgroundColor: theme.surfaceVariants.containerLow }]}
@@ -658,6 +693,13 @@ export default function SettingsScreen() {
 
       <AppShareSheet visible={showShareApp} onClose={() => setShowShareApp(false)} />
       <WhatsNewSheet visible={showWhatsNew} onClose={() => setShowWhatsNew(false)} />
+      {Platform.OS === 'ios' ? (
+        <AppUpdateSheet
+          visible={showAppUpdate}
+          evaluation={appUpdate.evaluation}
+          onDismiss={() => setShowAppUpdate(false)}
+        />
+      ) : null}
     </>
   );
 

@@ -40,6 +40,11 @@ import {
 } from '../../audio/offline-audio';
 import { getExpoSwiftUI, type ExpoSwiftUIBundle } from '../../utils/expoSwiftUI';
 import WhatsNewSheet from '../WhatsNewSheet';
+import AppUpdateSheet from '../AppUpdateSheet';
+import {
+  getAppUpdateSnapshot,
+  subscribeAppUpdate,
+} from '../../utils/appVersionCheck';
 import SettingsLegacy from './Settings.legacy';
 
 const BASE_PX = 22;
@@ -76,9 +81,11 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
   const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
   const { currentHymnId, showFullPlayer } = useNowPlaying();
   const offline = useSyncExternalStore(offlineAudio.subscribe, offlineAudio.getSnapshot);
+  const appUpdate = useSyncExternalStore(subscribeAppUpdate, getAppUpdateSnapshot);
 
   const [selectedStars, setSelectedStars] = useState(0);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
+  const [showAppUpdate, setShowAppUpdate] = useState(false);
 
   const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
   const lastHapticPxRef = useRef(currentPx);
@@ -791,6 +798,33 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
               </HStack>
             </Button>
 
+            {appUpdate.evaluation ? (
+              <Button
+                modifiers={[foregroundStyle(primaryStyle)]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setShowAppUpdate(true);
+                }}
+              >
+                <HStack alignment="center" spacing={8}>
+                  <Label
+                    title={t.settingsUpdateAvailableRow}
+                    icon={renderTintedIcon('arrow.down.app.fill')}
+                  />
+                  <Spacer />
+                  <Text
+                    modifiers={[
+                      font({ textStyle: 'footnote', weight: 'semibold' }),
+                      foregroundStyle({ type: 'color', color: ctaFillColor }),
+                    ]}
+                  >
+                    {`v${appUpdate.evaluation.latestVersion}`}
+                  </Text>
+                  {chevron}
+                </HStack>
+              </Button>
+            ) : null}
+
             <Button
               modifiers={[foregroundStyle(primaryStyle)]}
               onPress={() => {
@@ -865,6 +899,11 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
       </Animated.View>
 
       <WhatsNewSheet visible={showWhatsNew} onClose={() => setShowWhatsNew(false)} />
+      <AppUpdateSheet
+        visible={showAppUpdate}
+        evaluation={appUpdate.evaluation}
+        onDismiss={() => setShowAppUpdate(false)}
+      />
     </View>
   );
 }

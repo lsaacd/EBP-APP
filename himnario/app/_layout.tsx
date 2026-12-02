@@ -34,7 +34,7 @@ import {
   PublicSans_700Bold,
   PublicSans_800ExtraBold,
 } from '@expo-google-fonts/public-sans';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, View, Image, StyleSheet, useColorScheme, Platform, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -66,8 +66,15 @@ import MiniPlayer from '../components/MiniPlayer';
 import { ANDROID_BOTTOM_BAR_HEIGHT, androidBottomInset } from '../components/androidBottomLayout';
 import MusicPlayer from '../components/MusicPlayer';
 import WhatsNewSheet from '../components/WhatsNewSheet';
+import AppUpdateSheet from '../components/AppUpdateSheet';
 import AppIntentHandler from '../components/AppIntentHandler';
 import { WHATS_NEW_STORAGE_KEY } from '../data/whatsNewCatalog';
+import {
+  getAppUpdateSnapshot,
+  refreshAppUpdatePolicy,
+  snoozeCurrentAppUpdate,
+  subscribeAppUpdate,
+} from '../utils/appVersionCheck';
 import { syncDailyVerseWidget } from '../utils/widgetSync';
 import * as Haptics from '../utils/haptics';
 import { getExpoSwiftUI, isIOSLiquidGlassAvailable } from '../utils/expoSwiftUI';
@@ -132,6 +139,8 @@ function ThemedStack() {
   const [stableSheetMiniPlayerBottom, setStableSheetMiniPlayerBottom] = useState<number | null>(null);
   const [whatsNewVisible, setWhatsNewVisible] = useState(false);
   const whatsNewCheckedRef = useRef(false);
+  const appUpdate = useSyncExternalStore(subscribeAppUpdate, getAppUpdateSnapshot);
+  const [softUpdateVisible, setSoftUpdateVisible] = useState(false);
 
   // Sync the iOS "Versículo del Día" Home Screen & Lock Screen widget 7-day timeline.
   useEffect(() => {
@@ -169,6 +178,56 @@ function ThemedStack() {
   const handleDismissWhatsNew = useCallback(() => {
     setWhatsNewVisible(false);
     void AsyncStorage.setItem(WHATS_NEW_STORAGE_KEY, '1').catch(() => {});
+  }, []);
+
+  // Check server-driven iOS App Store update policy on launch and foreground resume.
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || __DEV__) return;
+    void refreshAppUpdatePolicy();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void refreshAppUpdatePolicy();
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Present the App Store update sheet politely on Home without colliding with other sheets or audio.
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const evaluation = appUpdate.evaluation;
+    if (!evaluation || !appUpdate.shouldAutoShow || evaluation.action === 'force') return;
+    if (pathname !== '/home' && pathname !== '/(tabs)/home') return;
+    if (whatsNewVisible || authSheetVisible || showFullPlayer || isPlaying) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled && !isPlayingRef.current) {
+        setSoftUpdateVisible(true);
+      }
+    }, 1200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    appUpdate.evaluation,
+    appUpdate.shouldAutoShow,
+    authSheetVisible,
+    isPlaying,
+    pathname,
+    showFullPlayer,
+    whatsNewVisible,
+  ]);
+
+  const appUpdateVisible =
+    Platform.OS === 'ios' &&
+    Boolean(appUpdate.evaluation) &&
+    (appUpdate.evaluation?.action === 'force' ||
+      (softUpdateVisible && appUpdate.shouldAutoShow));
+
+  const handleDismissAppUpdate = useCallback(() => {
+    setSoftUpdateVisible(false);
+    void snoozeCurrentAppUpdate();
   }, []);
 
   // Configure foreground banner handling and route tapped lock-screen notifications.
@@ -508,6 +567,15 @@ function ThemedStack() {
 
       {/* ── One-time What's New Release Highlights Sheet ── */}
       <WhatsNewSheet visible={whatsNewVisible} onClose={handleDismissWhatsNew} />
+
+      {/* ── Server-driven iOS App Store Update Prompt Sheet ── */}
+      {Platform.OS === 'ios' ? (
+        <AppUpdateSheet
+          visible={appUpdateVisible}
+          evaluation={appUpdate.evaluation}
+          onDismiss={handleDismissAppUpdate}
+        />
+      ) : null}
 
       {/* ── Apple App Intents (Siri, Shortcuts, Spotlight) root dispatcher & catalog sync ── */}
       <AppIntentHandler />

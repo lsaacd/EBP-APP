@@ -2,6 +2,7 @@ import { handleCommunity, deleteCommunityAccount } from './community.js';
 import { RequestError, parseJsonBody, validateSync, checkRateLimit, secureResponse } from './security.js';
 import { handleEmailAuth, emailLanguage, sendRegistrationVerification } from './email-auth.js';
 import { handleOAuth } from './oauth.js';
+import { handleAppVersion } from './app-version.js';
 /**
  * Cloudflare Worker: EBP Himnario Auth & Cloud Sync Service
  * Backed by Cloudflare D1 (ebp-himnario-db)
@@ -201,6 +202,9 @@ const handler = {
       if (path === '/health' && request.method === 'GET') {
         return jsonResponse({ ok: true, service: 'ebp-himnario-sync' });
       }
+
+      const appVersionResponse = handleAppVersion(request, { path, json: jsonResponse });
+      if (appVersionResponse) return appVersionResponse;
 
       const communityResponse = await handleCommunity(request, env, ctx, {
         path, authenticate: authenticateRequest, serializeUser, json: jsonResponse,
