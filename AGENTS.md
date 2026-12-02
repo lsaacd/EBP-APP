@@ -2,7 +2,7 @@
 
 Shared notes for every coding agent on this project: **Codex, Antigravity and Claude**. Codex and Antigravity both read this file automatically; Claude reads [CLAUDE.md](CLAUDE.md), which holds the full handoff (live state, rules, exact commands). Read CLAUDE.md before changing anything.
 
-> **Last updated:** December 1, 2026 (**`main` / `app-web-parity` / `sdk-58` unified on Expo SDK 58 / Xcode 27 `v2.0.0` (`2.0.0-sdk58-1`) — LIVE on the App Store**: iOS Build #49 `953d1c0e` + Android `versionCode 5` AAB `4953ac9c` + iOS Simulator `e2993de9` + OTA #3 iOS `ddbaef75` / Android `60894b28`; Pages `5f5882ea`; Worker `85a01e3e`; D1 `0020_google_avatar_recovery`; legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`).
+> **Last updated:** December 2, 2026 (**`main` / `app-web-parity` / `sdk-58` unified on Expo SDK 58 / Xcode 27 `v2.0.0` (`2.0.0-sdk58-1`) — LIVE on the App Store**: iOS Build #49 `953d1c0e` + Android `versionCode 5` AAB `4953ac9c` + iOS Simulator `e2993de9` + iOS OTA #4 `f9abe76d` / Android OTA #3 `60894b28` + legacy iOS update-prompt OTAs `1.1.0` `52c7526e`, `1.0.0` `b536f349`, `2.0.0-release-5` `e22cc513`; Pages `5f5882ea`; Worker `f77d276b`; D1 `0020_google_avatar_recovery`; legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`).
 
 ## Before you start
 
@@ -28,7 +28,7 @@ Shared notes for every coding agent on this project: **Codex, Antigravity and Cl
 | Task | Where to read | Notes |
 | --- | --- | --- |
 | **Google Play `v2.0.0` release** | [EAS.md](EAS.md) | Android `versionCode 5` AAB (`4953ac9c`, `2.0.0-sdk58-1`) is built and finished. Upload to Play Console and add Firebase FCM v1 credentials if Android lock-screen pushes are enabled. |
-| **Legacy SDK 54 update nudge (optional)** | Git tag `v2.0.0-sdk54-legacy` | Existing iOS users still on SDK 54 (`2.0.0-release-5`) cannot receive `2.0.0-sdk58-1` OTAs; if desired, a small server-driven update prompt OTA can nudge them to the App Store `v2.0.0` listing (and be added to `2.0.0-sdk58-1` for future native releases). |
+| **Android update prompt activation (post-Play launch)** | `workers/ebp-auth-sync/app-version.js`, `himnario/utils/appVersionCheck.ts` | Server-driven iOS update prompt is LIVE across `1.0.0`, `1.1.0`, `2.0.0-release-5`, and `2.0.0-sdk58-1`. Once Android `versionCode 5` is live on Google Play, flip `android.mode` in `app-version.js` and enable Android in `appVersionCheck.ts` if desired. |
 | **Cloud sync for verse backgrounds & covers (optional)** | `himnario/components/VerseCard.tsx`, `himnario/data/hymnCovers.ts`, `himnario/context/AuthContext.tsx` | Background/cover selections and favorites currently live in local `AsyncStorage` only (not in Cloudflare `user_data.preferences_json`). |
 | **Friends ("Amistades")** | [guides/FRIENDS-PLAN.md](guides/FRIENDS-PLAN.md) | Requests, profiles, favourites, church suggestions, and friend counts are live on iOS `v2.0.0`. Shared-playlist UX still needs owner confirmation. |
 | **Remaining inline strings** | `git grep -n "es$" himnario/app himnario/components` | A few dozen strings with interpolated values are still inline `es ? … : …` pairs. |

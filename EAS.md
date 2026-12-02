@@ -1,5 +1,24 @@
 # Native builds and updates
 
+## December 2, 2026 — Server-Driven iOS App Store Update Prompt (`GET /app/version`) + Multi-Runtime iOS OTAs (`2.0.0-sdk58-1`, `2.0.0-release-5`, `1.1.0`, `1.0.0`)
+
+- **Scope & Android Gating:** **iOS only** — Android remains intentionally disabled (`android.mode: "none"` on the Worker, zero Android OTAs published, and `Settings.android.tsx` untouched) while Google Play testing for `versionCode 5` is still in progress.
+- **Cloudflare Worker (`ebp-himnario-sync`):** Version **`f77d276b-8032-4880-94d3-97cc1b67162a`** (`https://ebp-himnario-sync.himnario.workers.dev/app/version`) — adds public, zero-D1 `GET /app/version` (`Cache-Control: public, max-age=300` via `workers/ebp-auth-sync/app-version.js` + `security.js` public cache allowlist). Live policy sets `ios.mode = "soft"` (48h snooze, `latestVersion: "2.0.0"`, `latestRuntime: "2.0.0-sdk58-1"`, `deprecatedRuntimes` covering `1.0.0`, `1.1.0`, and SDK 54 `2.0.0*` runtimes) and `android.mode = "none"`. Instant kill switch: flip `mode` to `"none"` and `npx wrangler deploy`.
+- **Published iOS OTAs (`--branch production --environment production --platform ios`):**
+  - **Live SDK 58 `2.0.0` OTA #4 (`runtimeVersion: "2.0.0-sdk58-1"`, commit `c9fcb0b` on `main`):**
+    - **Update Group:** [`f9abe76d-97d4-417d-ac24-f487e4174914`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/f9abe76d-97d4-417d-ac24-f487e4174914) · **iOS Update ID:** `01a23892-f25e-7275-a499-21b4c3ba978c`
+    - Adds native iOS 26 SwiftUI `AppUpdateSheet` (matching `WhatsNewSheet.tsx`), `utils/appVersionCheck.ts` (evaluates `Updates.runtimeVersion` + `Constants.expoConfig?.version`, 48h snooze, fail-open offline), and conditional "Actualización disponible / Update Available" row in `Settings.ios.tsx` & `Settings.legacy.tsx` to future-proof `2.0.0` for `2.0.1` / `2.1.0` / `3.0.0`+.
+  - **Legacy App Store `1.1.0` (`runtimeVersion: "1.1.0"`, isolated worktree from `a076d17`):**
+    - **Update Group:** [`52c7526e-8630-46b1-b57e-d72158073812`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/52c7526e-8630-46b1-b57e-d72158073812) · **iOS Update ID:** `01a2389c-7be8-70e5-b8fb-de22cd536a11`
+    - Adds zero-new-native-dependency Sacred Ink `LegacyUpdatePromptModal` nudging iOS `1.1.0` Builds `#7`–`#19` to `v2.0.0` on the App Store (applies instantly on launch #1 via `1.1.0` foreground auto-OTA).
+  - **Legacy App Store `1.0.0` (`runtimeVersion: "1.0.0"`, isolated worktree from `d4234ff`):**
+    - **Update Group:** [`b536f349-4541-4f55-ba2c-3f6f2428adbd`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/b536f349-4541-4f55-ba2c-3f6f2428adbd) · **iOS Update ID:** `01a2389e-ed83-7763-b183-4482549aebed`
+    - Adds `LegacyUpdatePromptModal` plus foreground `Updates.checkForUpdateAsync()` checks for iOS `1.0.0` Builds `#2`–`#5` (downloads on launch #1 via native `ON_LOAD`, applies on launch #2).
+  - **Legacy SDK 54 `2.0.0` (`runtimeVersion: "2.0.0-release-5"`, isolated worktree from tag `v2.0.0-sdk54-legacy` `0a63612`):**
+    - **Update Group:** [`e22cc513-6e3f-4825-8bf4-878f5a723331`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/e22cc513-6e3f-4825-8bf4-878f5a723331) · **iOS Update ID:** `01a2389f-9c29-7c35-839b-78646be0ae8c`
+    - Adds `LegacyUpdatePromptModal` nudging SDK 54 Build `#34` users to the live SDK 58 `v2.0.0` App Store binary.
+- **Verification:** `tsc --noEmit` 0 errors across `main` and all 3 legacy worktrees, ESLint 0 errors / 0 warnings on all new files, all 13 Node regression suites (including new `scripts/test-app-update.cjs`) + 761 web search checks passed, live `GET /app/version` verified (`HTTP 200`, `Cache-Control: public, max-age=300`), and all 4 iOS OTAs published cleanly with zero new assets uploaded.
+
 ## December 1, 2026 — SDK 58 `v2.0.0` (iOS Build #49) LIVE on the App Store & Branches Unified (`main` / `app-web-parity` / `sdk-58`)
 
 - **App Store Release:** **iOS Build #49** ([`953d1c0e-d391-45e3-a2a1-76dac2499eca`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/953d1c0e-d391-45e3-a2a1-76dac2499eca), `v2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, Xcode 27 / Expo SDK 58) is **approved and LIVE on the Apple App Store**.

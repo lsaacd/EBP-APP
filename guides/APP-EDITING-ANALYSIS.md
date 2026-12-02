@@ -1,5 +1,18 @@
 # App editing
 
+## December 2, 2026 — Server-Driven iOS App Store Update Prompt (`1.0.0`, `1.1.0`, Legacy SDK 54 `2.0.0`, Live SDK 58 `2.0.0+`)
+
+- **Branch & Commit:** `main` (`c9fcb0b`, synced to `app-web-parity` and `sdk-58`).
+- **Cloudflare Worker (`ebp-himnario-sync`):** Deployed version **`f77d276b-8032-4880-94d3-97cc1b67162a`** adding public, zero-D1 `GET /app/version` (`workers/ebp-auth-sync/app-version.js` + `security.js` cache allowlist returning `Cache-Control: public, max-age=300`). Configured `ios.mode = "soft"` (48-hour snooze targeting `2.0.0` / `2.0.0-sdk58-1`) and `android.mode = "none"` (Android intentionally left untouched while Google Play testing continues).
+- **Live SDK 58 `2.0.0` iOS OTA #4 (`2.0.0-sdk58-1`):** Group [`f9abe76d-97d4-417d-ac24-f487e4174914`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/f9abe76d-97d4-417d-ac24-f487e4174914) (`01a23892-f25e-7275-a499-21b4c3ba978c`). Added `himnario/utils/appVersionCheck.ts`, native iOS 26 SwiftUI `himnario/components/AppUpdateSheet.tsx` (matching `WhatsNewSheet.tsx` Sacred Ink styling, cross-free SF Symbols, capsule CTA + quiet "Later"), `LanguageContext.tsx` `es`/`en` keys, `_layout.tsx` polite auto-presentation (never collides with `WhatsNewSheet`, `AuthSheet`, `MusicPlayer`, or active audio playback), and conditional "Update Available" rows in `Settings.ios.tsx` and `Settings.legacy.tsx`.
+- **Legacy iOS Update Prompt OTAs (isolated detached worktrees, cleaned up after publish):**
+  - **`1.1.0`** (`a076d17`): Group [`52c7526e-8630-46b1-b57e-d72158073812`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/52c7526e-8630-46b1-b57e-d72158073812) (`01a2389c-7be8-70e5-b8fb-de22cd536a11`) — instant launch-#1 delivery via existing foreground auto-OTA.
+  - **`1.0.0`** (`d4234ff`): Group [`b536f349-4541-4f55-ba2c-3f6f2428adbd`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/b536f349-4541-4f55-ba2c-3f6f2428adbd) (`01a2389e-ed83-7763-b183-4482549aebed`) — downloads on launch #1, applies on launch #2; also adds foreground `Updates.checkForUpdateAsync()` for instant future updates.
+  - **`2.0.0-release-5`** (tag `v2.0.0-sdk54-legacy` `0a63612`): Group [`e22cc513-6e3f-4825-8bf4-878f5a723331`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/e22cc513-6e3f-4825-8bf4-878f5a723331) (`01a2389f-9c29-7c35-839b-78646be0ae8c`) — nudges legacy SDK 54 Build `#34` users to live SDK 58 `v2.0.0`.
+- **Verification & Notes:** `tsc --noEmit` 0 errors on `main` and all 3 legacy worktrees; ESLint 0 errors / 0 warnings on all new files; all 13 `scripts/test-*.cjs` suites (including `scripts/test-app-update.cjs`) + 761 web search checks passed; live `GET /app/version` returned HTTP `200` + `Cache-Control: public, max-age=300`. Could not physically launch an installed `1.0.0`/`1.1.0` device on this Windows workstation; logic, icons, font compatibility, and Metro bundling were verified via automated tests and clean Hermes iOS exports.
+
+---
+
 ## December 1, 2026 — `v2.0.0` (iOS Build #49, SDK 58) LIVE on App Store, `sdk-58` Fast-Forwarded to `main` & `app-web-parity`, All Agent Docs Synced
 
 - **Store Status:** **iOS `v2.0.0` Build #49** ([`953d1c0e`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/953d1c0e-d391-45e3-a2a1-76dac2499eca), `runtimeVersion: "2.0.0-sdk58-1"`, Xcode 27 / Expo SDK 58) is **LIVE on the Apple App Store**.
