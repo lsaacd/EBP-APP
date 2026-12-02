@@ -86,7 +86,7 @@ export const APP_UPDATE_SNOOZE_KEY = '@himnario_update_prompt_snooze_v1';
 export const DEFAULT_IOS_STORE_URL = 'itms-apps://apps.apple.com/app/id6794435414';
 export const DEFAULT_IOS_FALLBACK_URL = 'https://apps.apple.com/app/id6794435414';
 
-const DEFAULT_SNOOZE_HOURS = 48;
+const DEFAULT_SNOOZE_HOURS = 12;
 const CHECK_THROTTLE_MS = 30 * 60 * 1000; // 30 minutes between foreground checks
 const FETCH_TIMEOUT_MS = 5000;
 

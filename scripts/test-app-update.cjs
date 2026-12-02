@@ -81,6 +81,7 @@ test('Worker GET /app/version returns cacheable public JSON with iOS soft policy
   const body = await res.json();
   assert.equal(body.schemaVersion, 1);
   assert.equal(body.ios.mode, 'soft');
+  assert.equal(body.ios.snoozeHours, 12);
   assert.equal(body.ios.latestVersion, '2.0.0');
   assert.equal(body.ios.latestRuntime, '2.0.0-sdk58-1');
   assert.ok(body.ios.deprecatedRuntimes.includes('1.0.0'));

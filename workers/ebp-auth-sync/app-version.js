@@ -29,7 +29,7 @@ export const APP_VERSION_POLICY = {
       '2.0.0-release-5',
     ],
     forceRuntimes: [],
-    snoozeHours: 48,
+    snoozeHours: 12,
     storeUrl: 'itms-apps://apps.apple.com/app/id6794435414',
     fallbackUrl: 'https://apps.apple.com/app/id6794435414',
     copy: {
