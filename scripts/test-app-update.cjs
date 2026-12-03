@@ -223,10 +223,26 @@ test('force mode, forceRuntimes, snooze reset on new targetKey, and safe URL fal
     ),
     false,
   );
+  // Expired snooze re-shows prompt
   assert.equal(
     shouldAutoPresentUpdate(
       softEval,
       { targetKey: softEval.targetKey, snoozedUntil: now - 1 },
+      now,
+    ),
+    true,
+  );
+  // Shortening server snoozeHours (e.g. 48h -> 12h) retroactively unlocks a saved snooze when snoozedAt is stored
+  const shortSnoozeEval = { ...softEval, snoozeHours: 12 };
+  const fourteenHoursAgo = now - 14 * 60 * 60 * 1000;
+  assert.equal(
+    shouldAutoPresentUpdate(
+      shortSnoozeEval,
+      {
+        targetKey: softEval.targetKey,
+        snoozedAt: fourteenHoursAgo,
+        snoozedUntil: fourteenHoursAgo + 48 * 60 * 60 * 1000,
+      },
       now,
     ),
     true,

@@ -60,6 +60,7 @@ export interface AppVersionPolicyResponse {
 
 export interface UpdateSnoozeRecord {
   targetKey: string;
+  snoozedAt?: number;
   snoozedUntil: number;
 }
 
@@ -208,10 +209,18 @@ export function shouldAutoPresentUpdate(
   if (
     snooze &&
     snooze.targetKey === evaluation.targetKey &&
-    typeof snooze.snoozedUntil === 'number' &&
-    snooze.snoozedUntil > nowMs
+    typeof snooze.snoozedUntil === 'number'
   ) {
-    return false;
+    const effectiveUntil =
+      typeof snooze.snoozedAt === 'number' && Number.isFinite(snooze.snoozedAt)
+        ? Math.min(
+            snooze.snoozedUntil,
+            snooze.snoozedAt + evaluation.snoozeHours * 60 * 60 * 1000,
+          )
+        : snooze.snoozedUntil;
+    if (effectiveUntil > nowMs) {
+      return false;
+    }
   }
   return true;
 }
@@ -273,7 +282,13 @@ export async function readUpdateSnooze(): Promise<UpdateSnoozeRecord | null> {
       typeof parsed.snoozedUntil === 'number' &&
       Number.isFinite(parsed.snoozedUntil)
     ) {
-      return { targetKey: parsed.targetKey, snoozedUntil: parsed.snoozedUntil };
+      return {
+        targetKey: parsed.targetKey,
+        ...(typeof parsed.snoozedAt === 'number' && Number.isFinite(parsed.snoozedAt)
+          ? { snoozedAt: parsed.snoozedAt }
+          : {}),
+        snoozedUntil: parsed.snoozedUntil,
+      };
     }
   } catch {
     // Ignore storage corruption / unavailable storage
@@ -289,6 +304,7 @@ export async function writeUpdateSnooze(
   try {
     const record: UpdateSnoozeRecord = {
       targetKey,
+      snoozedAt: nowMs,
       snoozedUntil: nowMs + clampSnoozeHours(snoozeHours) * 60 * 60 * 1000,
     };
     await AsyncStorage.setItem(APP_UPDATE_SNOOZE_KEY, JSON.stringify(record));
