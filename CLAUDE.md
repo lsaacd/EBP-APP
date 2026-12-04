@@ -1,8 +1,8 @@
 # Himnario El Buen Pastor — Agent Handoff Guide (Claude / Codex / Antigravity)
 
-> **Last Updated:** December 3, 2026 (**`main` / `app-web-parity` / `sdk-58` unified on Expo SDK 58 / Xcode 27 `v2.0.0` (`2.0.0-sdk58-1`) — LIVE on the App Store**: iOS Build #49 `953d1c0e` + Android `versionCode 5` AAB `4953ac9c` + iOS Simulator `e2993de9` + iOS OTA #5 `77c28119` / Android OTA #3 `60894b28` + legacy iOS update-prompt OTAs v3 `1.1.0` `758781c8`, `1.0.0` `f1d59707`, `2.0.0-release-5` `40a71b45`; Pages `5f5882ea`; Worker `5f26cecb`; D1 `0020_google_avatar_recovery`)
+> **Last Updated:** December 3, 2026 (**`main` / `app-web-parity` / `sdk-58` unified on Expo SDK 58 / Xcode 27 `v2.0.0` (`2.0.0-sdk58-1`) — LIVE on the App Store**: iOS Build #49 `953d1c0e` + Android `versionCode 5` AAB `4953ac9c` + iOS Simulator `e2993de9` + iOS OTA #6 `55df3a8a` / Android OTA #3 `60894b28` + legacy iOS update-prompt OTAs v3 `1.1.0` `758781c8`, `1.0.0` `f1d59707`, `2.0.0-release-5` `40a71b45`; Pages `5f5882ea`; Worker `5f26cecb`; D1 `0020_google_avatar_recovery`)
 > **Branches:** `main`, `app-web-parity`, and `sdk-58` are synced on Expo SDK 58 (`v2.0.0` / `2.0.0-sdk58-1`) (`origin`: `https://github.com/lsaacd/EBP-APP.git`). Legacy SDK 54 (`2.0.0-release-5`, Build #34 `d1f054c9`) is preserved at git tag `v2.0.0-sdk54-legacy`. Pull before working.
-> **App Version & Runtime:** `2.0.0` / `2.0.0-sdk58-1` — iOS Build #49 (`953d1c0e`) **LIVE on the App Store**, Android `versionCode 5` (`4953ac9c`) built & ready for Google Play, latest iOS OTA #5 (`77c28119`) / Android OTA #3 (`60894b28`).
+> **App Version & Runtime:** `2.0.0` / `2.0.0-sdk58-1` — iOS Build #49 (`953d1c0e`) **LIVE on the App Store**, Android `versionCode 5` (`4953ac9c`) built & ready for Google Play, latest iOS OTA #6 (`55df3a8a`) / Android OTA #3 (`60894b28`).
 > **Other agents:** Codex and Antigravity read [AGENTS.md](AGENTS.md), which summarises the rules below and lists open work.
 
 ## 1. Repository Layout

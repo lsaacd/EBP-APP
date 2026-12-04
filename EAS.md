@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 3, 2026 — Hymn Lyric Fixes (20 Hymns: Gmail Reports + OCR `ti`-Ligature Sweep) — iOS OTA #6 (`2.0.0-sdk58-1`)
+
+- **Branch & Commit:** `main` (`b97b6c0`, synced to `app-web-parity` and `sdk-58`).
+- **Live SDK 58 `2.0.0` iOS OTA #6 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.0.0-sdk58-1"`):**
+  - **Update Group:** [`55df3a8a-6b87-4fc1-9fe4-5674e5903df3`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/55df3a8a-6b87-4fc1-9fe4-5674e5903df3) · **iOS Update ID:** `01a23e5c-bf9e-7eb8-abe7-2f21e67c0e0d` *(supersedes OTA #5 `77c28119`; zero new assets uploaded; Android intentionally untouched while Play Store testing continues)*.
+- **Hymns Fixed (`himnario/data/alabanzasPaginas.js` + regenerated `docs/data/hymns-data.js` & 40 static `/himno/` + `/hymn/` pages):**
+  - **Gmail reports (3):** #82 (`ves dos` → `vestidos`), #352 (`acordaste;` → `acordarás;`), #394 (`Y en los cielos está` → `Y en los cielos Él está`).
+  - **Full `do`/`dos` & dropped-`ti` OCR sweep (17):** #10 (`Celes al` → `Celestial`), #11 (`ní dos` → `nítidos`), #19 (`a  te` / `a  embalsaman` → `a ti …`), #28 (`De será` → `De ti será`), #46 (`a ,` / `A señor` / `A Rey` / `a Señor` → `a ti …`), #48 (`erra` → `tierra`), #55 (`con go` → `contigo`), #60 (`empo` → `tiempo`), #66 (`a sea` / `A clama` → `a ti …`), #67 (`nieblas` → `tinieblas`, `en ,` / `en se` → `en ti …`), #69 (`para en` → `para ti en`), #72 (`erra` → `tierra`), #85 (`Con vestidos dos whites,` → `Con vestidos blancos,`), #89 (`erra` → `tierra`), #90 (`prome do` → `prometido`), #96 (`por y` / `por .` → `por ti …`), #452 (`Do fino cristal.` → `De fino cristal.`).
+- **Verification:** `tsc --noEmit` 0 errors, all 13 `scripts/test-*.cjs` suites passed, and `node scripts/test-web-search.js` passed against all 761 hymns and estribillos.
+
 ## December 2, 2026 — Server-Driven iOS App Store Update Prompt (`GET /app/version`) + Multi-Runtime iOS OTAs (`2.0.0-sdk58-1`, `2.0.0-release-5`, `1.1.0`, `1.0.0`)
 
 - **Scope & Android Gating:** **iOS only** — Android remains intentionally disabled (`android.mode: "none"` on the Worker, zero Android OTAs published, and `Settings.android.tsx` untouched) while Google Play testing for `versionCode 5` is still in progress.

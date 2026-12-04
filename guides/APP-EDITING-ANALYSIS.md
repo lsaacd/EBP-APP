@@ -1,5 +1,17 @@
 # App editing
 
+## December 3, 2026 — Hymn Lyric Fixes (20 Hymns: Gmail Reports + OCR `ti`-Ligature Sweep) & iOS OTA #6
+
+- **Branch & Commit:** `main` (`b97b6c0`, synced to `app-web-parity` and `sdk-58`).
+- **Live SDK 58 `2.0.0` iOS OTA #6 (`2.0.0-sdk58-1`):** Group [`55df3a8a-6b87-4fc1-9fe4-5674e5903df3`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/55df3a8a-6b87-4fc1-9fe4-5674e5903df3) (`01a23e5c-bf9e-7eb8-abe7-2f21e67c0e0d`; supersedes OTA #5 `77c28119`; iOS only).
+- **What Changed:**
+  - Pulled the 3 unread Nov 29, 2026 alabanza error reports from Gmail and fixed **#82**, **#352**, and **#394** in `himnario/data/alabanzasPaginas.js`.
+  - Audited all 761 hymns for standalone `do`/`dos` and dropped-`ti` PDF OCR ligature typos, fixing 17 additional hymns: **#10, #11, #19, #28, #46, #48, #55, #60, #66, #67, #69, #72, #85, #89, #90, #96, #452**.
+  - Regenerated `docs/data/hymns-data.js` and all 40 corresponding `/himno/` + `/hymn/` static HTML pages via `scripts/extract-hymns.js` and `scripts/generate-hymn-pages.js`.
+- **Verification:** `tsc --noEmit` 0 errors, all 13 `scripts/test-*.cjs` suites passed, and `node scripts/test-web-search.js` passed against all 761 hymns and estribillos. Cloudflare Pages deploy for `docs/` and marking the 3 Gmail reports as read left pending owner confirmation.
+
+---
+
 ## December 2, 2026 — Server-Driven iOS App Store Update Prompt (`1.0.0`, `1.1.0`, Legacy SDK 54 `2.0.0`, Live SDK 58 `2.0.0+`)
 
 - **Branch & Commit:** `main` (`c9fcb0b`, synced to `app-web-parity` and `sdk-58`).
