@@ -1,5 +1,18 @@
 # App editing
 
+## December 3, 2026 — Restore Official Printed Hymns #176–#184 (ES+EN), Fix #86 & #109, & iOS OTA #7
+
+- **Branch & Commit:** `main` (`0846910`, synced to `app-web-parity` and `sdk-58`).
+- **Live SDK 58 `2.0.0` iOS OTA #7 (`2.0.0-sdk58-1`):** Group [`52809324-c7c0-4834-af0f-1c503e46c5a5`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/52809324-c7c0-4834-af0f-1c503e46c5a5) (`01a23e88-cbbe-76eb-8cac-5c09902c838a`; supersedes OTA #6 `55df3a8a`; iOS only).
+- **What Changed:**
+  - Diagnosed the `#176–#184` audio/lyric mismatch (present since initial commit `401ee10`): the audio files on R2 were in the right order, while `#176–#184` had fabricated placeholder lyrics and `#181–#184` had wrong titles.
+  - Downloaded `Himnario-EBP.pdf` from Google Drive (`pp. 94–98`), cross-checked every stanza against R2 audio `hymn_176.m4a`–`hymn_184.m4a`, and restored official titles & lyrics for **#176–#184** in both `himnario/data/alabanzasPaginas.js` and `himnario/data/alabanzasEnglish.ts` (correcting titles for **#179**, **#181** *Los Fieles Defensores De La Fe*, **#182** *A La Lucha Soldados De Cristo*, **#183** *Cristo Busca Corazones*, and **#184** *Los Militantes De Jesús*).
+  - Fixed the final stray English words in Spanish lyrics: **#86** (`Siempre active` → `Siempre activo`) and **#109** (`Party va caminando,` → `Porque va caminando,`, verified against `hymn_109.m4a`).
+  - Regenerated `docs/data/hymns-data.js` and all affected `/himno/` + `/hymn/` static HTML pages.
+- **Verification:** `tsc --noEmit` 0 errors, all 13 `scripts/test-*.cjs` suites passed, `node scripts/test-web-search.js` passed against all 761 hymns and estribillos, and English-word scan confirmed 0 stray English words remain. Cloudflare Pages deploy for `docs/` and marking the 3 Gmail reports as read remain pending owner confirmation.
+
+---
+
 ## December 3, 2026 — Hymn Lyric Fixes (20 Hymns: Gmail Reports + OCR `ti`-Ligature Sweep) & iOS OTA #6
 
 - **Branch & Commit:** `main` (`b97b6c0`, synced to `app-web-parity` and `sdk-58`).

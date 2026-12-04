@@ -1,5 +1,17 @@
 # Native builds and updates
 
+## December 3, 2026 — Restore Official Printed Hymns #176–#184 (ES+EN) + Fix #86 & #109 — iOS OTA #7 (`2.0.0-sdk58-1`)
+
+- **Branch & Commit:** `main` (`0846910`, synced to `app-web-parity` and `sdk-58`).
+- **Live SDK 58 `2.0.0` iOS OTA #7 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.0.0-sdk58-1"`):**
+  - **Update Group:** [`52809324-c7c0-4834-af0f-1c503e46c5a5`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/52809324-c7c0-4834-af0f-1c503e46c5a5) · **iOS Update ID:** `01a23e88-cbbe-76eb-8cac-5c09902c838a` *(supersedes OTA #6 `55df3a8a`; zero new assets uploaded; Android intentionally untouched while Play Store testing continues)*.
+- **What Changed (`himnario/data/alabanzasPaginas.js`, `himnario/data/alabanzasEnglish.ts`, regenerated `docs/data/hymns-data.js` & 24 `/himno/` + `/hymn/` static pages):**
+  - **Replaced fabricated placeholder lyrics & wrong titles for `#176–#184`** with the official printed pages (`pp. 94–98` of `Himnario-EBP.pdf` from Google Drive, cross-checked against live R2 audio recordings `hymn_176.m4a`–`hymn_184.m4a`) in both Spanish and English:
+    - Fixed titles: **#179** (`¡Salid Valiente, Oh Batallón De Israel!`), **#181** (*Los Fieles Defensores De La Fe*), **#182** (*A La Lucha Soldados De Cristo*), **#183** (*Cristo Busca Corazones*), **#184** (*Los Militantes De Jesús*).
+    - Restored complete official stanzas & choruses for **#176–#184** (including #178's 2nd chorus & stanza 3, and #182's full 2nd chorus ending `Obtendrás tu galardón.`).
+  - **Fixed remaining English-word typos:** **#86** (`Siempre active` → `Siempre activo`), **#109** (`Party va caminando,` → `Porque va caminando,`, verified against `hymn_109.m4a`).
+- **Verification:** `tsc --noEmit` 0 errors, all 13 `scripts/test-*.cjs` suites passed, `node scripts/test-web-search.js` passed against all 761 hymns and estribillos, and English-word audit confirmed 0 stray English words remaining across all 761 Spanish hymns.
+
 ## December 3, 2026 — Hymn Lyric Fixes (20 Hymns: Gmail Reports + OCR `ti`-Ligature Sweep) — iOS OTA #6 (`2.0.0-sdk58-1`)
 
 - **Branch & Commit:** `main` (`b97b6c0`, synced to `app-web-parity` and `sdk-58`).
