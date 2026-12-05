@@ -1535,9 +1535,41 @@
       });
     }
 
+    function syncLookAroundFullscreenUI() {
+      const fs = Boolean(laPip && laPip.classList.contains('is-fullscreen'));
+      if (laPipExpand) {
+        laPipExpand.setAttribute('aria-pressed', String(fs));
+        const tip = tr(fs ? 'exitExpand' : 'expand');
+        laPipExpand.setAttribute('aria-label', tip);
+        laPipExpand.title = tip;
+        const expIco = laPipExpand.querySelector('.ch-la-ico-expand');
+        const shrIco = laPipExpand.querySelector('.ch-la-ico-shrink');
+        if (expIco) expIco.hidden = fs;
+        if (shrIco) shrIco.hidden = !fs;
+      }
+      if (laPipClose) {
+        const closeIco = laPipClose.querySelector('.ch-la-ico-close');
+        const closeLbl = laPipClose.querySelector('[data-la-close-label]');
+        if (closeIco) closeIco.hidden = !fs;
+        if (closeLbl) closeLbl.textContent = tr(fs ? 'exitExpand' : 'done');
+        laPipClose.setAttribute('aria-label', tr(fs ? 'exitExpand' : 'done'));
+      }
+    }
+
+    function setLookAroundFullscreen(active) {
+      const next = Boolean(active && laPip && !laPip.hidden);
+      if (laPip) laPip.classList.toggle('is-fullscreen', next);
+      document.body.classList.toggle('is-la-fullscreen', next);
+      syncLookAroundFullscreenUI();
+      requestAnimationFrame(() => {
+        try { window.dispatchEvent(new Event('resize')); } catch {}
+      });
+    }
+
     function closeLookAroundPip(opts = {}) {
       const restorePreview = opts.restorePreview !== false;
       const prevChurch = activeLookAroundPipChurch;
+      setLookAroundFullscreen(false);
       activeLookAroundPipChurch = null;
       if (laPip) laPip.hidden = true;
       shell.classList.remove('is-la-pip-open');
@@ -1663,19 +1695,8 @@
 
     laPipClose?.addEventListener('click', () => closeLookAroundPip({ restorePreview: true }));
     laPipExpand?.addEventListener('click', () => {
-      const ch = activeLookAroundPipChurch;
-      if (!ch) return;
-      // Apple MapKit JS native 0ms fullscreen dialog zoom (preserves WebGL & street heading!)
-      if (sharedLookAround && typeof HTMLDialogElement !== 'undefined' && 'openDialog' in sharedLookAround) {
-        try {
-          sharedLookAround.openDialog = true;
-          return;
-        } catch {}
-      }
-      let savedScene = null;
-      try { savedScene = sharedLookAround?.scene || null; } catch {}
-      closeLookAroundPip({ restorePreview: false });
-      openLookAroundFull(ch, savedScene);
+      if (!activeLookAroundPipChurch || !laPip || laPip.hidden) return;
+      setLookAroundFullscreen(!laPip.classList.contains('is-fullscreen'));
     });
 
     function destroyLookAroundFull() {
@@ -2448,6 +2469,7 @@
       });
       syncMobileSheetToggleLabel();
       syncLookTileActiveState();
+      syncLookAroundFullscreenUI();
       renderList({ skipAutoFit: mapRebuilt });
       if (selectedId) {
         const hit = churches.find(x => x.id === selectedId);
@@ -2482,6 +2504,7 @@
       if (e.key === 'Escape') {
         if (lbDialog?.open) { lbDialog.close(); return; }
         if (laDialog?.open) { destroyLookAroundFull(); laDialog.close(); return; }
+        if (laPip?.classList.contains('is-fullscreen')) { setLookAroundFullscreen(false); return; }
         if (sharedLookAround?.openDialog) return;
         if (laPip && !laPip.hidden) { closeLookAroundPip(); return; }
         if (qrDialog?.open) { qrDialog.close(); return; }

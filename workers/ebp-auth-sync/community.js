@@ -3024,6 +3024,36 @@ export async function handleCommunity(
       })),
     });
   }
+  if (path === "/mod/feedback" && method === "GET") {
+    const rows = await all(
+      "SELECT id, form_type, category, hymn_ref, platform, message, contact_email, email_sent, created_at FROM web_feedback ORDER BY created_at DESC LIMIT 100",
+    );
+    return json(
+      {
+        feedback: rows.map((r) => ({
+          id: r.id,
+          formType: r.form_type,
+          category: r.category,
+          hymnRef: r.hymn_ref ?? null,
+          platform: r.platform ?? null,
+          message: r.message,
+          contactEmail: r.contact_email ?? null,
+          emailSent: r.email_sent === 1,
+          createdAt: Number(r.created_at || 0),
+        })),
+      },
+      200,
+      { "Cache-Control": "private, no-store" },
+    );
+  }
+  const modFeedbackDel = path.match(/^\/mod\/feedback\/([a-z0-9-]+)$/i);
+  if (modFeedbackDel && method === "DELETE") {
+    const res = await env.DB.prepare("DELETE FROM web_feedback WHERE id=?1")
+      .bind(modFeedbackDel[1])
+      .run();
+    if (!(res.meta?.changes > 0)) fail(404, "not_found");
+    return json({ ok: true });
+  }
   return json({ error: "not_found" }, 404);
 }
 async function hideComment(env, id, actor, now) {

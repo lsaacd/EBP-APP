@@ -52,6 +52,9 @@ function createMockDb() {
               }),
             };
           }
+          if (sql.includes('FROM web_feedback')) {
+            return { results: [...feedbackRows].sort((a, b) => b.created_at - a.created_at) };
+          }
           return { results: [] };
         },
         async first() {
@@ -181,6 +184,14 @@ function createMockDb() {
               row.reviewed_at = this.args[1];
             }
             return { meta: { changes: row ? 1 : 0 } };
+          }
+          if (sql.includes('DELETE FROM web_feedback WHERE id=?1')) {
+            const idx = feedbackRows.findIndex((f) => f.id === this.args[0]);
+            if (idx >= 0) {
+              feedbackRows.splice(idx, 1);
+              return { meta: { changes: 1 } };
+            }
+            return { meta: { changes: 0 } };
           }
           return { meta: { changes: 0 } };
         },
@@ -682,7 +693,78 @@ async function run() {
     passed++;
   }
 
-  console.log(`PASS: ${passed}/7 web-forms & church-updates unit tests passed`);
+  // 8. Admin web feedback inbox: GET /mod/feedback & DELETE /mod/feedback/:id (blocks non-admin with 403)
+  {
+    const db = createMockDb();
+    db.feedbackRows.push({
+      id: 'fb-test-001',
+      form_type: 'site',
+      category: 'suggestion',
+      hymn_ref: 'Himno 186',
+      platform: 'web',
+      message: 'Excelente sitio, sugerencia de prueba.',
+      contact_email: 'member@example.com',
+      email_sent: 1,
+      created_at: Date.now(),
+    });
+    const env = { DB: db };
+    const memberUser = { id: 'mem-1', email: 'member@example.com', name: 'Miembro', role: 'member', email_verified_at: Date.now() - 5000, suspended_at: null };
+    const adminUser = { id: 'admin-1', email: 'isaacduran167@gmail.com', name: 'Admin', role: 'admin', email_verified_at: Date.now() - 5000, suspended_at: null };
+
+    // Non-admin blocked with 403
+    let memberDenied = false;
+    try {
+      await handleCommunity(
+        new Request('https://ebp-himnario-sync.himnario.workers.dev/mod/feedback', { method: 'GET' }),
+        env,
+        null,
+        { path: '/mod/feedback', authenticate: async () => memberUser, serializeUser: (u) => u, json: makeJsonRes },
+      );
+    } catch (e) {
+      memberDenied = e?.status === 403;
+    }
+    assert.ok(memberDenied, 'Non-admin MUST be blocked from /mod/feedback');
+
+    // Admin fetches list
+    const listRes = await handleCommunity(
+      new Request('https://ebp-himnario-sync.himnario.workers.dev/mod/feedback', { method: 'GET' }),
+      env,
+      null,
+      { path: '/mod/feedback', authenticate: async () => adminUser, serializeUser: (u) => u, json: makeJsonRes },
+    );
+    assert.strictEqual(listRes.status, 200);
+    const listData = await listRes.json();
+    assert.strictEqual(listData.feedback.length, 1);
+    assert.strictEqual(listData.feedback[0].id, 'fb-test-001');
+    assert.strictEqual(listData.feedback[0].hymnRef, 'Himno 186');
+
+    // Admin deletes handled feedback
+    const delRes = await handleCommunity(
+      new Request('https://ebp-himnario-sync.himnario.workers.dev/mod/feedback/fb-test-001', { method: 'DELETE' }),
+      env,
+      null,
+      { path: '/mod/feedback/fb-test-001', authenticate: async () => adminUser, serializeUser: (u) => u, json: makeJsonRes },
+    );
+    assert.strictEqual(delRes.status, 200);
+    assert.strictEqual(db.feedbackRows.length, 0);
+
+    // Deleting missing feedback returns 404
+    let notFound = false;
+    try {
+      await handleCommunity(
+        new Request('https://ebp-himnario-sync.himnario.workers.dev/mod/feedback/fb-test-001', { method: 'DELETE' }),
+        env,
+        null,
+        { path: '/mod/feedback/fb-test-001', authenticate: async () => adminUser, serializeUser: (u) => u, json: makeJsonRes },
+      );
+    } catch (e) {
+      notFound = e?.status === 404;
+    }
+    assert.ok(notFound, 'Missing feedback id MUST return 404');
+    passed++;
+  }
+
+  console.log(`PASS: ${passed}/8 web-forms & church-updates unit tests passed`);
 }
 
 run().catch((err) => {

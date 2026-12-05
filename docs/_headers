@@ -27,3 +27,16 @@
   Referrer-Policy: no-referrer
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://ebp-himnario-sync.himnario.workers.dev https://ebp-himnario-sync-security.himnario.workers.dev; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
   X-Robots-Tag: noindex, nofollow, noarchive
+
+# User login & Admin console (isolated from /account so email verify/reset keeps zero-CDN CSP).
+/login
+  Cache-Control: no-store
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/login.html
+  Cache-Control: no-store
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  X-Robots-Tag: noindex, nofollow, noarchive

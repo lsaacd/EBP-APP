@@ -25,11 +25,12 @@
     <script src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js" crossorigin async data-callback="ebpOnMapKitReady" data-libraries="full-map,annotations,services,look-around"></script>
     <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css">
     <script defer src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
-    <link rel="stylesheet" href="/css/unified.css?v=20261204-v23">
-    <link rel="stylesheet" href="/css/churches-pro.css?v=20261204-v23">
+    <link rel="stylesheet" href="/css/unified.css?v=20261205-v25">
+    <link rel="stylesheet" href="/css/churches-pro.css?v=20261205-v26">
+    <script defer src="/js/web-auth.js?v=20261205-v25"></script>
     <script defer src="/js/unified.js?v=20261204-v23"></script>
     <script defer src="/js/qr-svg.js?v=20261204-v23"></script>
-    <script defer src="/js/churches-pro.js?v=20261204-v24"></script>
+    <script defer src="/js/churches-pro.js?v=20261205-v25"></script>
 </head>
 <body class="page-churches" data-pin-base="/images/map/">
     <!-- UNIFIED FLOATING TRANSPARENT -> PILL NAVBAR -->
@@ -213,10 +214,14 @@
                             <span id="ch-la-pip-label"></span>
                         </div>
                         <div class="ch-la-pip-controls">
-                            <button id="ch-la-pip-expand" type="button" class="ch-la-pip-btn ch-la-pip-expand" aria-label="Pantalla completa" title="Pantalla completa">
-                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                            <button id="ch-la-pip-expand" type="button" class="ch-la-pip-btn ch-la-pip-expand" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false">
+                                <svg class="ch-la-ico-expand" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                                <svg class="ch-la-ico-shrink" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" hidden><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
                             </button>
-                            <button id="ch-la-pip-close" type="button" class="ch-la-pip-btn ch-la-pip-done" data-ch-i18n="done">Listo</button>
+                            <button id="ch-la-pip-close" type="button" class="ch-la-pip-btn ch-la-pip-done">
+                                <svg class="ch-la-ico-close" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" hidden><path d="M18 6 6 18M6 6l12 12"/></svg>
+                                <span data-la-close-label data-ch-i18n="done">Listo</span>
+                            </button>
                         </div>
                     </div>
 
