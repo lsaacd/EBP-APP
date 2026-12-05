@@ -196,7 +196,8 @@ body.dark .hc-banner {
   background: #0f0d0e;
   border-color: rgba(252, 249, 242, 0.11);
 }
-.hc-banner-cta {
+.hc-banner-cta,
+a.hc-banner-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -210,9 +211,23 @@ body.dark .hc-banner {
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 140ms ease, transform 120ms ease;
 }
-body.dark .hc-banner-cta {
+.hc-banner-cta:hover,
+a.hc-banner-cta:hover {
+  background: #551013;
+  color: #fcf9f2;
+}
+.hc-banner-cta:active,
+a.hc-banner-cta:active { transform: scale(0.98); }
+body.dark .hc-banner-cta,
+body.dark a.hc-banner-cta {
   background: #fcf9f2;
+  color: #141010;
+}
+body.dark .hc-banner-cta:hover,
+body.dark a.hc-banner-cta:hover {
+  background: #e6dfd4;
   color: #141010;
 }
 

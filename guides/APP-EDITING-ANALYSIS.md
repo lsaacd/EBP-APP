@@ -1,5 +1,15 @@
 # App editing
 
+## December 5, 2026 — UI/UX Polish: Google Pill Framing, Android Modal Hover Fix, Icon-Only Auth Circle & Fluid Navbar Search Bar (`himnarioebp.com` `v20261205-v28`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`f3ff7990`** (`https://f3ff7990.ebp-himnario.pages.dev`) *(supersedes `e5407a4d`, `v20261205-v28` site-wide)*.
+  - **Google Sign-In Pill Framing (`docs/css/login.css`, `docs/js/login.js`):** Clipped `#google-signin-wrap` to `100% × 40px` pill (`border-radius: 999px; overflow: hidden`) with `::after` hairline ring, removed iframe `max-width: 100%` crushing, and added `ResizeObserver` exact-width re-rendering so both personalized and default Google pills match `#apple-signin-btn` edge-to-edge (`378.86×40px` desktop, `291.19×40px` iPhone SE) with zero right-edge clipping and zero white corners in Dark mode.
+  - **Android Install Modal & Link CTA Hover Contrast (`docs/css/unified.css`, `docs/css/hymn-comments.css`):** Fixed `library.css`'s `a:hover{color:var(--accent)}` override by specifying crisp Light & Dark `:hover` / `:focus-visible` rules on `a.tester-step-btn-primary`, `a.tester-step-btn-secondary`, `.tester-dialog-close`, and `a.hc-banner-cta`.
+  - **Circular Icon-Only Sign-In & Adaptive Fluid Search Bar (`docs/css/unified.css`, `docs/js/unified.js`, `docs/js/web-auth.js`):** Removed text from `#ebp-nav-auth` (`38×38px` circular icon/avatar button), switched `.cwb-grid` to `auto auto minmax(0, 1fr)` with responsive `1024–1240px` / `1241–1380px` scaling, added `flex-shrink: 0` on `.lang-toggle`, and injected live localized `"Buscar himnos…"` / `"Search hymns…"` / `"Buscar iglesias…"` labels into desktop `.cwb-search-btn` so the search bar expands dynamically to fill available width (`152px` at `1040px`, `306px` at `1366px`, wider on ultrawide) with zero overlap.
+- **Verification:** `node --check`, `scripts/test-web-hymn-comments.cjs` (`2/2`), `scripts/test-web-search.js`, and `python scripts/audit-secrets.py` (`0` findings across 1,888 files) passed; local QA (`1040px`, `1280px`, `1366px`, `1440px`, `768px`, `375px`) and live production QA on `https://himnarioebp.com` verified zero collisions, crisp Android modal hover text, edge-to-edge `40px` Google & Apple pills in Light & Dark mode, and zero console errors.
+
+---
+
 ## December 5, 2026 — Tailored EBP `/login` (Google + Apple Pills) & Login-Only Hymn Likes & Comments (`himnarioebp.com` `v20261205-v27`)
 
 - **Cloudflare Worker (`ebp-himnario-sync`):** Deployed Version **`41ed27f6-6e37-47a0-8515-afe01d97302e`** *(supersedes `8f7138b3`)* binding `APPLE_CLIENT_IDS="com.elbuenpastor,com.elbuenpastor.web"`.

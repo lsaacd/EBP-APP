@@ -366,10 +366,18 @@
   let gsiInitialized = false;
   let lastGsiWidth = 0;
   function computeGsiButtonWidth() {
+    const wrap = $('google-signin-wrap');
+    if (wrap && !wrap.hidden) {
+      const w = Math.round(wrap.getBoundingClientRect().width);
+      if (w >= 200) return Math.min(400, w);
+    }
     const card = $('auth-guest-view');
-    const padX = window.innerWidth <= 640 ? 42 : 66;
-    const avail = ((card && card.clientWidth > 0) ? card.clientWidth : Math.min(444, window.innerWidth - 28)) - padX;
-    return Math.min(380, Math.max(220, Math.floor(avail)));
+    if (card && card.clientWidth > 0) {
+      const cs = getComputedStyle(card);
+      const inner = Math.round(card.clientWidth - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0'));
+      if (inner >= 200) return Math.min(400, inner);
+    }
+    return Math.min(380, Math.max(220, Math.floor(window.innerWidth - 68)));
   }
   function renderGoogleButton() {
     const wrap = $('google-signin-wrap');
@@ -403,6 +411,7 @@
         });
         gsiInitialized = true;
       }
+      wrap.hidden = false;
       mount.innerHTML = '';
       const dark = document.body.classList.contains('dark');
       const cardW = computeGsiButtonWidth();
@@ -417,7 +426,6 @@
         width: cardW,
         locale: getLang() === 'en' ? 'en' : 'es',
       });
-      wrap.hidden = false;
     } catch {
       wrap.hidden = true;
     }
@@ -1164,14 +1172,18 @@
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
     let gsiResizeTimer = 0;
-    window.addEventListener('resize', () => {
+    const scheduleGsiResize = () => {
       if (window.EBPAuth?.isSignedIn?.() || authMode === 'forgot') return;
       clearTimeout(gsiResizeTimer);
       gsiResizeTimer = window.setTimeout(() => {
         const nextW = computeGsiButtonWidth();
-        if (Math.abs(nextW - lastGsiWidth) >= 8) renderGoogleButton();
-      }, 140);
-    }, { passive: true });
+        if (Math.abs(nextW - lastGsiWidth) >= 2) renderGoogleButton();
+      }, 110);
+    };
+    window.addEventListener('resize', scheduleGsiResize, { passive: true });
+    if (typeof ResizeObserver === 'function' && $('auth-guest-view')) {
+      new ResizeObserver(scheduleGsiResize).observe($('auth-guest-view'));
+    }
 
     // Wait briefly for Google GIS script if still loading
     let gsiTries = 0;

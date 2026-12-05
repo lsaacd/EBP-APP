@@ -67,7 +67,7 @@ body.dark .auth-eyebrow {
   color: var(--muted);
 }
 
-/* Social Sign-In Pills (Google + Apple — Matching Centered Pills) */
+/* Social Sign-In Pills (Google + Apple — Matching 40px Full-Width Pills) */
 .auth-oauth-section {
   display: flex;
   flex-direction: column;
@@ -76,18 +76,51 @@ body.dark .auth-eyebrow {
   max-width: 100%;
 }
 .auth-google-wrap {
-  max-width: 100%;
+  position: relative;
+  width: 100%;
+  height: 40px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+}
+.auth-google-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(23, 18, 17, 0.14);
+}
+body.dark .auth-google-wrap {
+  background: #131314;
+}
+body.dark .auth-google-wrap::after {
+  box-shadow: inset 0 0 0 1px rgba(252, 249, 242, 0.22);
+}
+.auth-google-wrap[hidden] {
+  display: none !important;
 }
 .auth-google-mount {
   display: flex;
+  align-items: center;
   justify-content: center;
-  min-height: 44px;
-  max-width: 100%;
-  overflow: hidden;
+  width: 100%;
+  height: 40px;
 }
-.auth-google-mount > div,
+.auth-google-mount > div {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  height: 40px !important;
+  max-width: none !important;
+}
 .auth-google-mount iframe {
-  max-width: 100% !important;
+  max-width: none !important;
+  border: 0 !important;
+  color-scheme: normal;
 }
 
 /* High-Contrast Signature Apple Pill (Obsidian in Light, Warm Ivory in Dark; 40px exact match to Google GIS large pill) */

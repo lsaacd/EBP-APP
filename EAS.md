@@ -1,5 +1,13 @@
 # Native builds and updates
 
+## December 5, 2026 — UI/UX Polish: Google Pill Framing, Android Modal Hover Fix, Icon-Only Auth Circle & Fluid Navbar Search Bar (`himnarioebp.com` `v20261205-v28`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`f3ff7990`** (`https://f3ff7990.ebp-himnario.pages.dev`) *(supersedes `e5407a4d`, `v20261205-v28` site-wide)*.
+  - **Google Sign-In Pill Alignment & Dark-Mode Corner Fix (`docs/css/login.css`, `docs/js/login.js`):** Clipped `#google-signin-wrap` cleanly to a `100% × 40px` pill (`border-radius: 999px; overflow: hidden`) with `::after` hairline ring and removed iframe `max-width: 100%` squashing + added `ResizeObserver` exact-width rendering — eliminating right-side clipping in Light mode and white square iframe corners in Dark mode so Google and Apple pills align edge-to-edge (`378.86×40px` desktop, `291.19×40px` iPhone SE).
+  - **Android Install Modal & CTA Hover Contrast Fix (`docs/css/unified.css`, `docs/css/hymn-comments.css`):** Added explicit `a.tester-step-btn-primary:hover`, `a.tester-step-btn-secondary:hover`, `.tester-dialog-close:hover`, and `a.hc-banner-cta:hover` rules so `library.css`'s global `a:hover{color:var(--accent)}` never turns primary burgundy button text invisible on hover.
+  - **Icon-Only Circular Profile Button & Dynamic Wide Navbar Search Bar (`docs/css/unified.css`, `docs/js/unified.js`, `docs/js/web-auth.js`):** Converted `#ebp-nav-auth` into a sleek `38×38px` icon-only / avatar-only circle; switched `.cwb-grid` to `auto auto minmax(0, 1fr)` with adaptive desktop breakpoints (`1024–1240px`, `1241–1380px`, `1381px+`) so `.cwb-search-btn` expands fluidly (`152px` at `1040px`, `306px` at `1366px`, wider on ultrawide) with live localized `"Buscar himnos…"` / `"Search hymns…"` (and `"Buscar iglesias…"` on `/churches/`) + OS shortcut keycaps.
+- **Verification:** `node --check`, `scripts/test-web-hymn-comments.cjs` (`2/2`), `scripts/test-web-search.js`, and `scripts/audit-secrets.py` (`0` findings across 1,888 files) passed; live browser QA on `https://himnarioebp.com` verified `/` (`306.32px` wide search bar, `38×38px` icon-only profile button, crisp Android modal hover contrast + working links) and `/login` (edge-to-edge `378.86×40px` Google & Apple pills with zero white corners in Dark mode and zero console errors).
+
 ## December 5, 2026 — Tailored EBP `/login` (Google + Apple Pills) & Strictly Login-Only Hymn Likes & Comments (`himnarioebp.com` `v20261205-v27`)
 
 - **Cloudflare Worker (`ebp-himnario-sync`):** Version **`41ed27f6-6e37-47a0-8515-afe01d97302e`** *(supersedes `8f7138b3`)* at `https://ebp-himnario-sync.himnario.workers.dev`:

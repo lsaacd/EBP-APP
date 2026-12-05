@@ -97,6 +97,7 @@
       drawerLang.setAttribute('aria-label', currentSharedLang === 'en' ? 'Language: English' : 'Idioma: Español');
     }
     syncLangPopoverSelection();
+    syncSearchBarLabels();
     try {
       if (window.mapkit && 'language' in window.mapkit) {
         window.mapkit.language = currentSharedLang === 'en' ? 'en-US' : 'es-MX';
@@ -205,11 +206,31 @@
     return /Mac|iPhone|iPad|iPod/i.test(plat);
   }
 
+  function syncSearchBarLabels() {
+    const isEn = currentSharedLang === 'en';
+    const isChurches = Boolean(document.getElementById('ch-search'));
+    const text = isChurches
+      ? (isEn ? 'Search churches…' : 'Buscar iglesias…')
+      : (isEn ? 'Search hymns…' : 'Buscar himnos…');
+    document.querySelectorAll('.cwb-desktop-actions .cwb-search-btn').forEach(btn => {
+      let lbl = btn.querySelector('.cwb-search-label');
+      if (!lbl) {
+        lbl = document.createElement('span');
+        lbl.className = 'cwb-search-label';
+        const kbds = btn.querySelector('.cwb-kbds');
+        if (kbds) btn.insertBefore(lbl, kbds);
+        else btn.appendChild(lbl);
+      }
+      lbl.textContent = text;
+    });
+  }
+
   function applyOsSearchKeycaps() {
     const modKey = isApplePlatform() ? '⌘' : 'Ctrl';
     document.querySelectorAll('.cwb-kbds').forEach(wrap => {
       wrap.innerHTML = `<kbd>${modKey}</kbd><kbd>K</kbd>`;
     });
+    syncSearchBarLabels();
   }
 
   function applyThemePref(pref) {

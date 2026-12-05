@@ -577,17 +577,13 @@
           const img = document.createElement('img');
           img.src = avatarSrc;
           img.alt = '';
-          img.width = 24;
-          img.height = 24;
+          img.width = 36;
+          img.height = 36;
           avatarWrap.appendChild(img);
         } else {
           avatarWrap.textContent = (u.initials || 'U').slice(0, 2).toUpperCase();
         }
-        const firstName = String(u.name || '').trim().split(/\s+/)[0] || t.account;
-        const label = document.createElement('span');
-        label.className = 'cwb-auth-name';
-        label.textContent = firstName.slice(0, 14);
-        btn.append(avatarWrap, label);
+        btn.append(avatarWrap);
 
         btn.addEventListener('click', e => {
           e.stopPropagation();
@@ -609,8 +605,9 @@
         link.id = 'ebp-nav-auth';
         link.className = 'cwb-auth-btn' + (isLoginRoute ? ' is-current' : '');
         link.href = '/login';
-        link.innerHTML = `${USER_SVG}<span></span>`;
-        link.querySelector('span').textContent = t.signIn;
+        link.setAttribute('aria-label', t.drawerSignInTitle);
+        link.title = t.drawerSignInTitle;
+        link.innerHTML = USER_SVG;
         if (isLoginRoute) link.setAttribute('aria-current', 'page');
         if (cta) actions.insertBefore(link, cta);
         else actions.appendChild(link);
