@@ -1,6 +1,6 @@
 # Himnario El Buen Pastor — Agent Handoff Guide (Claude / Codex / Antigravity)
 
-> **Last Updated:** December 5, 2026 (**`main` / `app-web-parity` / `sdk-58` unified on Expo SDK 58 / Xcode 27 `v2.0.0` (`2.0.0-sdk58-1`) — LIVE on the App Store**: iOS Build #49 `953d1c0e` + Android `versionCode 5` AAB `4953ac9c` + iOS Simulator `e2993de9` + iOS OTA #7 `52809324` / Android OTA #3 `60894b28` + legacy iOS update-prompt OTAs v3 `1.1.0` `758781c8`, `1.0.0` `f1d59707`, `2.0.0-release-5` `40a71b45`; Pages `d2f7f15c`; Worker `8f7138b3`; D1 `0022_church_update_requests`)
+> **Last Updated:** December 5, 2026 (**`main` / `app-web-parity` / `sdk-58` unified on Expo SDK 58 / Xcode 27 `v2.0.0` (`2.0.0-sdk58-1`) — LIVE on the App Store**: iOS Build #49 `953d1c0e` + Android `versionCode 5` AAB `4953ac9c` + iOS Simulator `e2993de9` + iOS OTA #7 `52809324` / Android OTA #3 `60894b28` + legacy iOS update-prompt OTAs v3 `1.1.0` `758781c8`, `1.0.0` `f1d59707`, `2.0.0-release-5` `40a71b45`; Pages `e5407a4d`; Worker `41ed27f6`; D1 `0022_church_update_requests`)
 > **Branches:** `main`, `app-web-parity`, and `sdk-58` are synced on Expo SDK 58 (`v2.0.0` / `2.0.0-sdk58-1`) (`origin`: `https://github.com/lsaacd/EBP-APP.git`). Legacy SDK 54 (`2.0.0-release-5`, Build #34 `d1f054c9`) is preserved at git tag `v2.0.0-sdk54-legacy`. Pull before working.
 > **App Version & Runtime:** `2.0.0` / `2.0.0-sdk58-1` — iOS Build #49 (`953d1c0e`) **LIVE on the App Store**, Android `versionCode 5` (`4953ac9c`) built & ready for Google Play, latest iOS OTA #7 (`52809324`) / Android OTA #3 (`60894b28`).
 > **Other agents:** Codex and Antigravity read [AGENTS.md](AGENTS.md), which summarises the rules below and lists open work.
@@ -16,7 +16,7 @@
 | `workers/ebp-auth-sync/` | Cloudflare Worker (`ebp-himnario-sync`) + D1 (`ebp-himnario-db`) + R2 (`env.MEDIA_BUCKET` → `ebp-himnario-audio`) + Email Sending (`env.EMAIL`) |
 | `docs/` | Static companion website (`https://himnarioebp.com/`), deployed to Cloudflare Pages (`ebp-himnario`), including bilingual `privacy.html`, `terms.html`, `account.html`, `feedback.html`. **Everything here is served publicly** — put internal notes in `guides/`, never here |
 | `guides/` | Internal handoff notes and plans (not published). Moved out of `docs/guides/` on November 22, 2026 because the website was serving them |
-| `scripts/` | 15 Node regression test suites (`test-*.cjs`) + `test-web-search.js` (761 search checks), local web preview server (`preview-web.js`), hymn page generators (`extract-hymns.js`, `generate-hymn-pages.js`), secret auditor (`audit-secrets.py`), and Cloudflare Pages deploy script |
+| `scripts/` | 16 Node regression test suites (`test-*.cjs`) + `test-web-search.js` (761 search checks), local web preview server (`preview-web.js`), hymn page generators (`extract-hymns.js`, `generate-hymn-pages.js`), secret auditor (`audit-secrets.py`), and Cloudflare Pages deploy script |
 | `.github/workflows/ci.yml` | Runs the type check and all regression tests on pushes to `main` / `app-web-parity` and on pull requests |
 
 For deep architecture and release records, see [ARCHITECTURE.md](ARCHITECTURE.md), [EAS.md](EAS.md), and [guides/APP-EDITING-ANALYSIS.md](guides/APP-EDITING-ANALYSIS.md).

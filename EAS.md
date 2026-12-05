@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 5, 2026 — Tailored EBP `/login` (Google + Apple Pills) & Strictly Login-Only Hymn Likes & Comments (`himnarioebp.com` `v20261205-v27`)
+
+- **Cloudflare Worker (`ebp-himnario-sync`):** Version **`41ed27f6-6e37-47a0-8515-afe01d97302e`** *(supersedes `8f7138b3`)* at `https://ebp-himnario-sync.himnario.workers.dev`:
+  - Bound `APPLE_CLIENT_IDS="com.elbuenpastor,com.elbuenpastor.web"` in `workers/ebp-auth-sync/wrangler.jsonc` so `POST /auth/oauth/apple` accepts RS256 ID tokens from both the native iOS app and Sign in with Apple JS on `https://himnarioebp.com/login` (linking to the same Apple `sub` user record).
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`e5407a4d`** (`https://e5407a4d.ebp-himnario.pages.dev`) *(supersedes `d2f7f15c`, `v20261205-v27` site-wide)*.
+  - **Tailored EBP `/login` Card (`docs/login.html`, `docs/css/login.css`, `docs/js/login.js`, `docs/js/web-auth.js`):** Official El Buen Pastor crest/wordmark, Newsreader title, twin matching 40px centered **Continue with Google** (`logo_alignment: 'center'`) + high-contrast **Continue with Apple** (`AppleID.auth.signIn({ usePopup: true })` + SHA-256 nonce) pills (no Facebook), crisp uppercase inputs, full-width Burgundy CTA, underlined `Reset password · Create new account`, bottom `/support` link, and safe same-origin `?next=` return redirect.
+  - **Strictly Login-Only Hymn Likes & Comments (`docs/js/hymn-comments.js`, `docs/css/hymn-comments.css`, `docs/js/web-auth.js`):** Fixed `POST /auth/ugc-terms/accept` payload to send `{ version: '2026-11-17' }`; gated `/hymns/:slug/summary`, `/verses/hymn-:slug/comments`, like/unlike, commenting, replies, inline editing (`PUT /verse-comments/:id`), deleting, and reporting strictly behind `isSignedIn()` (logged-out visitors fire zero hymn-community Worker calls and see only a calm sign-in prompt linking to `/login?next=/himnos/<id>`).
+- **Verification:** `node --check` passed on all `docs/js/*.js` and `workers/ebp-auth-sync/*.js`; all 16 `scripts/test-*.cjs` suites (including new `scripts/test-web-hymn-comments.cjs` 2/2 against real Worker + SQLite D1 schema) + `scripts/test-web-search.js` passed; `scripts/audit-secrets.py` 0 findings across 1,888 files; live production QA on `https://himnarioebp.com/login` (Desktop `1366×900` + iPhone SE `375×667`) and `https://himnarioebp.com/himnos/186` verified zero `[GSI_LOGGER]`/console errors, zero horizontal overflow, zero logged-out hymn-community Worker calls, and clean `/login?next=%2Fhimnos%2F186` prompt.
+
 ## December 5, 2026 — Web `/login` + 5-Tab Admin Console, Live Synced Hymn Comments, Dedicated Web Google OAuth & Fullscreen Look Around Exit (`himnarioebp.com` `v20261205-v25` / `v26`)
 
 - **Cloudflare Worker (`ebp-himnario-sync`):** Version **`8f7138b3-a6ed-43ca-80d1-da2250138c86`** *(supersedes `ea5b2496`)* at `https://ebp-himnario-sync.himnario.workers.dev`:
