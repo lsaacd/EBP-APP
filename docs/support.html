@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/unified.css?v=20261205-v28">
-    <script defer src="/js/web-auth.js?v=20261205-v28"></script>
+    <script defer src="/js/web-auth.js?v=20261205-v29"></script>
     <script defer src="/js/unified.js?v=20261205-v28"></script>
 </head>
 <body>
@@ -131,9 +131,10 @@
                 </div>
 
                 <nav class="sup-desk-meta" aria-label="Accesos rápidos">
+                    <a href="/login"><span id="m-login">Mi cuenta y sincronización en la nube</span><span>→</span></a>
                     <button type="button" id="sup-android-open"><span id="m-and">Instalar en Android (2 pasos)</span><span>→</span></button>
                     <a href="/churches/"><span id="m-ch">Directorio y sugerir iglesia</span><span>→</span></a>
-                    <a href="/account"><span id="m-acc">Cuenta y verificación</span><span>→</span></a>
+                    <a href="/account"><span id="m-acc">Verificación y restablecimiento</span><span>→</span></a>
                     <a href="/identidad"><span id="m-id">Nuestra identidad</span><span>→</span></a>
                     <a href="/privacy"><span id="m-priv">Privacidad y términos</span><span>→</span></a>
                 </nav>
@@ -204,46 +205,52 @@
       const COPY = {
         es: {
           h1: 'Soporte',
-          lead: '¿Alguna duda con la app, las grabaciones sin conexión o el directorio de iglesias? Estamos para ayudarte.',
+          lead: '¿Dudas con la sincronización de favoritos en la nube, tu cuenta web, la app móvil o el directorio de iglesias? Estamos para ayudarte.',
           mail: 'Escribir a soporte ↗',
           copyMail: 'Copiar correo',
           copiedMail: '¡Copiado!',
           fb: 'Reportar letra o fallo →',
+          mLogin: 'Mi cuenta y sincronización en la nube',
           mAnd: 'Instalar en Android (2 pasos)',
           mCh: 'Directorio y sugerir iglesia',
-          mAcc: 'Cuenta y verificación',
+          mAcc: 'Verificación y restablecimiento',
           mId: 'Nuestra identidad',
           mPriv: 'Privacidad y términos',
           qaTitle: 'Preguntas frecuentes',
           items: [
-            ['¿Cómo descargo grabaciones para escucharlas sin conexión?', 'Abre cualquier alabanza con audio en la aplicación y toca el botón de descarga junto al reproductor, o descarga la biblioteca desde Ajustes para escuchar sin señal.'],
-            ['¿Cómo sincronizo mis favoritos entre iPhone y iPad?', 'Inicia sesión con Apple o Google en Ajustes (versión 2.0). Tus favoritos, listas y tamaño de lectura se respaldan automáticamente.'],
+            ['¿Cómo cargo o respaldo mis favoritos y listas de la web en la nube?', 'Abre ', { text: 'Iniciar sesión / Mi cuenta →', href: '/login' }, ' y entra con Apple, Google o correo electrónico. Al iniciar sesión, los favoritos y listas guardados en este navegador se combinan automáticamente con los de tu cuenta en la nube (sin borrar los que ya tenías) y quedan sincronizados con iPhone, iPad y Android. Cuando hagas cambios en ', { text: 'Favoritos →', href: '/favoritos' }, ' o en cualquier alabanza mientras tienes sesión iniciada, se guardan automáticamente; también puedes pulsar «Sincronizar» en ', { text: 'Mi cuenta →', href: '/login' }, ' en cualquier momento.'],
+            ['¿Qué cambios puedo hacer en la web y cuáles requieren la aplicación móvil?', 'En la web (', { text: 'Mi cuenta →', href: '/login' }, ') puedes sincronizar favoritos y listas, editar tu nombre, ministerio, coro, iglesia vinculada, ubicación, preferencias de privacidad y notificaciones, consultar tus amistades aceptadas y dar «Me gusta» o comentar en las alabanzas. Para cambios que aún requieren la aplicación móvil en iPhone, iPad o Android — como subir o quitar tu foto de perfil («Restaurar foto de Google»), eliminar tu cuenta permanentemente, aceptar o enviar solicitudes de amistad, bloquear cuentas, compartir listas con hermanos, sugerir un nuevo coro, descargar grabaciones sin conexión o activar notificaciones push — abre la ', { text: 'aplicación oficial →', href: '/app/' }, '.'],
+            ['¿Cómo cambio mi contraseña o elimino mi cuenta desde la web?', 'Para cambiar tu contraseña en la web, entra a ', { text: 'Iniciar sesión →', href: '/login' }, ' y pulsa «Restablecer contraseña» para recibir un enlace seguro por correo. La eliminación permanente de cuenta y datos sincronizados se realiza desde Ajustes → Cuenta → «Eliminar cuenta» dentro de la aplicación móvil; si ya no tienes acceso a la app, escríbenos desde tu correo registrado a ', { text: 'isaacduran167@gmail.com', href: 'mailto:isaacduran167@gmail.com?subject=Eliminaci%C3%B3n%20de%20cuenta%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, ' o revisa nuestra ', { text: 'Política de privacidad →', href: '/privacy' }, '.'],
+            ['¿Cómo descargo grabaciones para escucharlas sin conexión?', 'Abre cualquier alabanza con audio en la aplicación móvil y toca el botón de descarga junto al reproductor, o usa «Descargar todo» en Ajustes para escuchar sin señal. En la web las grabaciones se reproducen en línea al instante.'],
+            ['¿Cómo sincronizo mis favoritos entre iPhone, iPad, Android y la web?', 'Inicia sesión con la misma cuenta (Apple, Google o correo) en la app (versión 2.0) y en ', { text: 'himnarioebp.com/login →', href: '/login' }, '. Tus favoritos, listas, ministerio, coro e iglesia se respaldan y mantienen al día automáticamente.'],
             ['¿Cómo instalo la aplicación en Android?', 'Android está en prueba cerrada oficial de Google Play. Sigue los 2 pasos desde el enlace «Instalar en Android» o únete directo al ', { text: 'grupo oficial de evaluadores ↗', href: 'https://groups.google.com/g/himnario-app-testers', ext: true }, ' y descárgala en Google Play.'],
-            ['¿Cómo sugiero o actualizo una iglesia en el mapa?', 'Puedes sugerir una nueva congregación desde ', { text: 'el mapa de Iglesias →', href: '/churches/' }, ' (botón «+ Agregar iglesia») o desde la pestaña de Iglesias dentro de la app móvil. Todas se revisan antes de publicarse.'],
+            ['¿Cómo sugiero o actualizo una iglesia en el mapa?', 'Puedes sugerir una nueva congregación o proponer correcciones de horarios, dirección o fotos desde ', { text: 'el mapa de Iglesias →', href: '/churches/' }, ' o desde la pestaña de Iglesias dentro de la app móvil. Todas se revisan antes de publicarse.'],
             ['¿Cómo reporto un error en una letra o envío una grabación?', 'Usa nuestro formulario en ', { text: 'Comentarios y colaboración →', href: '/feedback' }, ' o toca «Reportar un error» al final de cualquier alabanza en el lector web.'],
-            ['¿Cómo elimino mi cuenta o gestiono mi privacidad?', 'Puedes eliminar tu cuenta y todos tus datos sincronizados directamente desde Ajustes en la aplicación, o revisar los detalles completos en nuestra ', { text: 'Política de privacidad →', href: '/privacy' }, '.'],
           ],
         },
         en: {
           h1: 'Support',
-          lead: 'Questions about the app, offline recordings, or our verified church directory? We are glad to help.',
+          lead: 'Questions about syncing favorites to the cloud, your web account, the mobile app, or our verified church directory? We are glad to help.',
           mail: 'Email support ↗',
           copyMail: 'Copy email',
           copiedMail: 'Copied!',
           fb: 'Report lyrics or issue →',
+          mLogin: 'My account & cloud sync',
           mAnd: 'Install on Android (2 steps)',
           mCh: 'Churches & submit a church',
-          mAcc: 'Account & verification',
+          mAcc: 'Verification & reset links',
           mId: 'Our church identity',
           mPriv: 'Privacy & terms',
           qaTitle: 'Common questions',
           items: [
-            ['How do I download recordings for offline playback?', 'Open any hymn with audio in the app and tap the download button next to the player, or download the library from Settings to listen without signal.'],
-            ['How do I sync favorites between iPhone and iPad?', 'Sign in with Apple or Google under Settings in version 2.0. Your favorites, playlists, and reading preferences stay backed up automatically.'],
+            ['How do I load or upload my web favorites and playlists to the cloud?', 'Open ', { text: 'Sign in / My account →', href: '/login' }, ' and sign in with Apple, Google, or email. When you sign in, any favorites and playlists saved locally in this browser automatically merge with your cloud account (without deleting either side) and stay synced with iPhone, iPad, and Android. Any edits you make on ', { text: 'Favorites →', href: '/favoritos' }, ' or on any hymn while signed in sync automatically; you can also click “Sync now” anytime in ', { text: 'My account →', href: '/login' }, '.'],
+            ['What can I change on the web vs. what requires the mobile app?', 'On the web (', { text: 'My account →', href: '/login' }, '), you can sync favorites and playlists, edit your name, ministry, choir, linked church, location, privacy and notification toggles, view accepted friends and notifications, and like or comment on hymns. For actions that still require the official iOS or Android app—including uploading or removing a profile photo (“Restore Google Photo”), permanently deleting your account, sending or accepting friend requests, blocking accounts, sending shared playlists, suggesting a new choir, downloading recordings for offline listening, or enabling push notifications—please use the ', { text: 'mobile app →', href: '/app/' }, '.'],
+            ['How do I change my password or delete my account from the web?', 'To change your password from the web, open ', { text: 'Sign in →', href: '/login' }, ' and select “Reset password” to receive a secure reset link by email. Permanent account deletion is handled inside the mobile app under Settings → Account → “Delete Account”; if you cannot access the app, email us from your registered address at ', { text: 'isaacduran167@gmail.com', href: 'mailto:isaacduran167@gmail.com?subject=Account%20Deletion%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, ' or review full details in our ', { text: 'Privacy Policy →', href: '/privacy' }, '.'],
+            ['How do I download recordings for offline playback?', 'Open any hymn with audio in the mobile app and tap the download button next to the player, or use “Download all” in Settings to listen without signal. On the web, recordings stream on demand.'],
+            ['How do I sync favorites across iPhone, iPad, Android, and Web?', 'Sign in with the same account (Apple, Google, or email) in the mobile app (version 2.0) and at ', { text: 'himnarioebp.com/login →', href: '/login' }, '. Your favorites, playlists, ministry, choir, and church stay backed up and synced automatically.'],
             ['How do I install the app on Android?', 'Android is in official Google Play closed testing. Follow the 2-step guide via "Install on Android" or join the ', { text: 'official testers Google Group ↗', href: 'https://groups.google.com/g/himnario-app-testers', ext: true }, ' and install from Google Play.'],
-            ['How do I suggest or update a church on the map?', 'You can submit a congregation directly on the ', { text: 'Churches map →', href: '/churches/' }, ' ("+ Add church") or from the Churches tab in the mobile app. All submissions are verified before publishing.'],
+            ['How do I suggest or update a church on the map?', 'You can submit a congregation or propose updates to hours, address, or photos directly on the ', { text: 'Churches map →', href: '/churches/' }, ' or from the Churches tab in the mobile app. All submissions are verified before publishing.'],
             ['How do I report a lyrics typo or share a recording?', 'Use our native form on ', { text: 'Feedback & reports →', href: '/feedback' }, ' or tap "Report an error" at the bottom of any hymn in the web reader.'],
-            ['How do I delete my account or manage privacy?', 'You can delete your account and synced cloud data at any time from Settings inside the app, or review full details in our ', { text: 'Privacy Policy →', href: '/privacy' }, '.'],
           ],
         },
       };
@@ -275,6 +282,8 @@
         document.getElementById('sup-mail-btn').textContent = d.mail;
         if (copyBtn) copyBtn.textContent = d.copyMail;
         document.getElementById('sup-fb-btn').textContent = d.fb;
+        const mLoginEl = document.getElementById('m-login');
+        if (mLoginEl) mLoginEl.textContent = d.mLogin;
         document.getElementById('m-and').textContent = d.mAnd;
         document.getElementById('m-ch').textContent = d.mCh;
         document.getElementById('m-acc').textContent = d.mAcc;

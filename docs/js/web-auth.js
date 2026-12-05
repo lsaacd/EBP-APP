@@ -384,6 +384,19 @@
     return { ok: false, status: res.status, error: res.data?.error || 'failed' };
   }
 
+  async function updateProfile(patch) {
+    if (!session?.token) return { ok: false, error: 'unauthorized' };
+    const res = await apiFetch('/auth/profile', {
+      method: 'PUT',
+      body: patch || {},
+    });
+    if (res.ok && res.data?.user) {
+      persistSession({ token: session.token, user: res.data.user, updatedAt: session.updatedAt || 0 });
+      return { ok: true, user: res.data.user };
+    }
+    return { ok: false, status: res.status, error: res.data?.error || 'invalid_profile' };
+  }
+
   async function refreshSync(mergeLocal = true) {
     if (!session?.token) return { ok: false };
     const res = await apiFetch('/sync', { method: 'GET' });
@@ -708,6 +721,7 @@
     requestPasswordReset,
     resendVerification,
     acceptUgcTerms,
+    updateProfile,
     refreshSync,
     scheduleSync,
     pushSyncNow,

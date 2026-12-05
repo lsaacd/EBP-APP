@@ -1799,9 +1799,12 @@ export async function handleCommunity(
       oauthRows,
       openReportsRow,
       churchCounts,
+      pendingUpdatesRow,
       choirCounts,
       commentsRow,
       pushRow,
+      sessionStats,
+      webFeedbackRow,
     ] = await Promise.all([
       env.DB.prepare(
         `SELECT
@@ -1822,6 +1825,7 @@ export async function handleCommunity(
            SUM(CASE WHEN status='approved' THEN 1 ELSE 0 END) AS approved_churches
          FROM churches`,
       ).first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM church_update_requests WHERE status='pending'").first().catch(() => ({ n: 0 })),
       env.DB.prepare(
         `SELECT
            SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending_choirs,
@@ -1830,6 +1834,12 @@ export async function handleCommunity(
       ).first(),
       env.DB.prepare("SELECT COUNT(*) AS n FROM verse_comments WHERE hidden_at IS NULL").first(),
       env.DB.prepare("SELECT COUNT(*) AS n FROM push_tokens").first(),
+      env.DB.prepare(
+        "SELECT COUNT(*) AS active_sessions, COUNT(DISTINCT user_id) AS active_users FROM sessions WHERE expires_at > ?1",
+      )
+        .bind(now)
+        .first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM web_feedback").first().catch(() => ({ n: 0 })),
     ]);
     const oauthProviders = { apple: 0, google: 0 };
     for (const row of oauthRows) {
@@ -1847,10 +1857,14 @@ export async function handleCommunity(
         openReports: Number(openReportsRow?.n || 0),
         pendingChurches: Number(churchCounts?.pending_churches || 0),
         approvedChurches: Number(churchCounts?.approved_churches || 0),
+        pendingChurchUpdates: Number(pendingUpdatesRow?.n || 0),
         pendingChoirs: Number(choirCounts?.pending_choirs || 0),
         approvedChoirs: Number(choirCounts?.approved_choirs || 0),
         totalComments: Number(commentsRow?.n || 0),
         activePushDevices: Number(pushRow?.n || 0),
+        activeSessions: Number(sessionStats?.active_sessions || 0),
+        activeLoggedInUsers: Number(sessionStats?.active_users || 0),
+        webFeedbackCount: Number(webFeedbackRow?.n || 0),
       },
       200,
       { "Cache-Control": "private, no-store" },
@@ -1860,33 +1874,43 @@ export async function handleCommunity(
     const q = (url.searchParams.get("q") || "").trim();
     if (q.length > 100) fail(400, "invalid_query");
     const filter = url.searchParams.get("filter") || (q ? "all" : "recent");
-    if (!["all", "recent", "pending_obispo", "suspended"].includes(filter)) {
+    if (!["all", "recent", "active_sessions", "pending_obispo", "suspended"].includes(filter)) {
       fail(400, "invalid_filter");
     }
     const whereClauses = [];
-    const args = [];
+    const args = [now];
     if (q) {
       const like = `%${q}%`;
       args.push(like, q);
       const pLike = args.length - 1;
       const pExact = args.length;
       whereClauses.push(
-        `(u.name LIKE ?${pLike} OR u.email LIKE ?${pLike} OR COALESCE(u.church_name,'') LIKE ?${pLike} OR u.id=?${pExact})`,
+        `(u.name LIKE ?${pLike} OR u.email LIKE ?${pLike} OR COALESCE(u.church_name,'') LIKE ?${pLike} OR COALESCE(u.ministry,'') LIKE ?${pLike} OR COALESCE(u.choir,'') LIKE ?${pLike} OR u.id=?${pExact})`,
       );
     }
-    if (filter === "pending_obispo") {
+    if (filter === "active_sessions") {
+      whereClauses.push("EXISTS(SELECT 1 FROM sessions s WHERE s.user_id=u.id AND s.expires_at>?1)");
+    } else if (filter === "pending_obispo") {
       whereClauses.push("u.ministry='obispo' AND u.badge_verified=0 AND u.suspended_at IS NULL");
     } else if (filter === "suspended") {
       whereClauses.push("u.suspended_at IS NOT NULL");
     }
     const whereSql = whereClauses.length ? `WHERE ${whereClauses.join(" AND ")}` : "";
     const orderSql =
-      filter === "recent" && !q ? "ORDER BY u.created_at DESC" : "ORDER BY u.name COLLATE NOCASE ASC";
+      filter === "active_sessions"
+        ? "ORDER BY last_login_at DESC, u.created_at DESC"
+        : filter === "recent" && !q
+          ? "ORDER BY COALESCE(last_login_at, u.created_at) DESC, u.created_at DESC"
+          : "ORDER BY u.name COLLATE NOCASE ASC";
     const rows = await all(
-      `SELECT u.id,u.name,u.email,u.avatar_url,u.email_verified_at,u.ministry,u.choir,u.church_id,u.church_name,u.location,u.badge_verified,u.suspended_at,u.suspended_reason,u.created_at,
+      `SELECT u.id,u.name,u.email,u.role,u.avatar_url,u.email_verified_at,u.ministry,u.choir,u.church_id,u.church_name,u.location,u.badge_verified,u.suspended_at,u.suspended_reason,u.ugc_terms_accepted_at,u.created_at,
+              (CASE WHEN LENGTH(COALESCE(u.password_hash,'')) > 0 THEN 1 ELSE 0 END) AS has_password,
               (SELECT GROUP_CONCAT(oi.provider) FROM oauth_identities oi WHERE oi.user_id=u.id) AS oauth_providers,
-              (SELECT COUNT(*) FROM verse_comments vc WHERE vc.user_id=u.id AND vc.hidden_at IS NULL) AS comments_count
-       FROM users u ${whereSql} ${orderSql} LIMIT 60`,
+              (SELECT COUNT(*) FROM verse_comments vc WHERE vc.user_id=u.id AND vc.hidden_at IS NULL) AS comments_count,
+              (SELECT COUNT(*) FROM sessions s WHERE s.user_id=u.id AND s.expires_at>?1) AS active_sessions,
+              (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id=u.id) AS last_login_at,
+              (SELECT ud.updated_at FROM user_data ud WHERE ud.user_id=u.id) AS last_sync_at
+       FROM users u ${whereSql} ${orderSql} LIMIT 100`,
       ...args,
     );
     return json({
@@ -1894,6 +1918,7 @@ export async function handleCommunity(
         id: r.id,
         name: r.name,
         email: r.email,
+        role: r.role === "admin" && String(r.email || "").toLowerCase() === ADMIN_EMAIL ? "admin" : "member",
         initials: initials(r.name || r.email || "U"),
         avatar_url: r.avatar_url ?? null,
         avatarUrl: r.avatar_url ?? null,
@@ -1910,8 +1935,13 @@ export async function handleCommunity(
         badgeVerified: r.ministry === "obispo" && r.badge_verified === 1,
         suspended_at: r.suspended_at ?? null,
         suspendedReason: r.suspended_reason ?? null,
+        ugcTermsAccepted: r.ugc_terms_accepted_at != null,
+        hasPassword: Boolean(r.has_password),
         created_at: r.created_at ?? null,
         createdAt: r.created_at ?? null,
+        activeSessions: Number(r.active_sessions || 0),
+        lastLoginAt: r.last_login_at ? Number(r.last_login_at) : null,
+        lastSyncAt: r.last_sync_at ? Number(r.last_sync_at) : null,
         commentsCount: Number(r.comments_count || 0),
         providers: r.oauth_providers
           ? String(r.oauth_providers)
@@ -2020,7 +2050,7 @@ export async function handleCommunity(
     return json({ ok: true });
   }
   const modUser = path.match(
-    /^\/mod\/users\/([a-z0-9-]+)\/(suspend|restore|verify-obispo|verify-email|clear-avatar)$/,
+    /^\/mod\/users\/([a-z0-9-]+)\/(suspend|restore|verify-obispo|verify-email|clear-avatar|revoke-sessions)$/,
   );
   if (modUser && method === "POST") {
     const [, id, action] = modUser;
@@ -2044,6 +2074,8 @@ export async function handleCommunity(
       )
         .bind(id, now)
         .run();
+    } else if (action === "revoke-sessions") {
+      await env.DB.prepare("DELETE FROM sessions WHERE user_id=?1").bind(id).run();
     } else if (action === "clear-avatar") {
       const previousAvatarUrl = target.avatar_url ?? null;
       await env.DB.prepare(

@@ -1,8 +1,44 @@
 /* =========================================================================
-   EBP Login, Member Cloud Sync & Admin Moderation Console (/login)
+   EBP Login, Member Profile & Admin Command Center (/login)
+   - Guest Card: Google GIS + Sign in with Apple JS + Email/Password + ?next
+   - Member Account: Full mobile app parity (Ministry, Choir, Church, Location,
+     Privacy/Notifications editor, Friends, Notifications, Favorites & Lists)
+   - Admin Console (strictly role === 'admin', sessionStorage-only):
+     8 sections (Overview, Accounts & Logins, Updates, Churches, Choirs,
+     Comments & Reports, Web Feedback, Hymn Reactions) with deep-link hashes.
    ========================================================================= */
 (() => {
   'use strict';
+
+  const MINISTRIES = {
+    obispo: ['Obispo', 'Bishop'],
+    pastor: ['Pastor', 'Pastor'],
+    coadjutor: ['Coadjutor', 'Co-Pastor'],
+    diacono: ['Diácono', 'Deacon'],
+    diaconisa: ['Diaconisa', 'Deaconess'],
+    obrero: ['Obrero(a)', 'Church Worker'],
+    evangelizante: ['Evangelizante', 'Evangelist'],
+    secretario: ['Secretario(a)', 'Local Secretary'],
+    tesorero: ['Tesorero(a)', 'Local Treasurer'],
+    instructor: ['Instructor(a)', 'Instructor'],
+    director: ['Director(a)', 'Director'],
+    lider_juvenil: ['Líder Juvenil', 'Youth Leader'],
+    director_coro: ['Director(a) de Coro', 'Choir Director'],
+    corista: ['Corista', 'Choir Member'],
+    hermano: ['Hermano en Cristo', 'Brother in Christ'],
+    hermana: ['Hermana en Cristo', 'Sister in Christ'],
+  };
+
+  const CHOIRS_BUILTIN = {
+    esmirna: ['Coro Esmirna', 'Esmirna Choir'],
+    maranatha: ['Coro Maranatha', 'Maranatha Choir'],
+    filadelfia: ['Coro Filadelfia', 'Filadelfia Choir'],
+    otro: ['Otro coro', 'Other choir'],
+  };
+
+  const VALID_ADMIN_TABS = [
+    'overview', 'accounts', 'updates', 'churches', 'choirs', 'comments', 'feedback', 'reactions',
+  ];
 
   const COPY = {
     es: {
@@ -51,56 +87,164 @@
       forgotSent: 'Si ese correo está registrado, recibirás un enlace en los próximos minutos para restablecer tu contraseña.',
       verifySent: 'Te enviamos un nuevo correo de verificación. Revisa tu bandeja de entrada.',
       verifyFailed: 'No se pudo enviar el correo de verificación en este momento.',
-      syncDone: 'Favoritos y listas sincronizados correctamente.',
+      syncDone: 'Favoritos, listas y perfil sincronizados correctamente.',
       syncErr: 'No se pudo sincronizar ahora mismo. Intenta de nuevo.',
+      profileSaved: 'Tu perfil se actualizó y sincronizó con la app.',
+      profileSaveErr: 'No pudimos guardar los cambios de tu perfil.',
+      ugcAcceptedOk: 'Normas de comunidad aceptadas. Ya puedes comentar en los himnos.',
       adminBadge: 'Admin',
       verifiedPill: 'Correo verificado',
-      unverifiedPill: 'Correo sin verificar',
+      unverifiedPill: 'Sin verificar',
       resendVerify: 'Reenviar verificación',
       syncNow: 'Sincronizar',
       signOut: 'Cerrar sesión',
       wsMyAccount: 'Mi cuenta',
       wsAdmin: 'Administración',
-      statFavorites: 'Favoritos sincronizados',
-      statLists: 'Listas de reproducción',
+      statFavorites: 'Favoritos',
+      statLists: 'Listas',
+      statFriends: 'Amistades',
+      statNotifs: 'Notificaciones',
       openFavorites: 'Ver favoritos →',
       openLists: 'Ver listas →',
+      viewCommunity: 'Ver comunidad →',
+      pendingReqBadge: n => `+${n} pendiente${n === 1 ? '' : 's'}`,
+      viewNotifs: 'Ver actividad →',
+      churchProfileEyebrow: 'COMUNIDAD E IGLESIA',
+      churchProfileTitle: 'Tu perfil en la app',
+      editProfile: 'Editar perfil',
+      cancelBtn: 'Cancelar',
+      saveProfile: 'Guardar cambios',
+      savingProfile: 'Guardando…',
+      lblMinistry: 'Ministerio',
+      lblChoir: 'Coro',
+      lblChurch: 'Mi iglesia',
+      lblLocation: 'Ubicación',
+      lblUgc: 'Normas de comentarios',
+      lblPrivacy: 'Privacidad y preferencias',
+      notSet: 'No establecido',
+      selectNone: 'Ninguno / No establecido',
+      viewOnMap: 'Mapa ↗',
+      ugcAcceptedLbl: 'Aceptadas',
+      ugcPendingLbl: 'Pendiente de aceptar',
+      acceptUgcBtn: 'Aceptar normas',
+      swShowChurch: 'Mostrar iglesia y ubicación en mi perfil público',
+      swShareFavs: 'Compartir mis favoritos con amistades',
+      swShowFriends: 'Mostrar mi lista de amistades',
+      swSuggestChurch: 'Sugerirme a miembros de mi misma iglesia',
+      swDirVisible: 'Aparecer en el directorio de miembros',
+      swNotifLikes: 'Avisos cuando dan me gusta a mis comentarios',
+      swNotifReplies: 'Avisos cuando responden a mis comentarios',
+      swNotifFriends: 'Avisos de solicitudes y listas de amistades',
+      chipPublicChurch: 'Iglesia pública',
+      chipPrivateChurch: 'Iglesia privada',
+      chipShareFavs: 'Favoritos a amigos',
+      chipShowFriends: 'Lista de amigos visible',
+      chipChurchSug: 'Sugerencias de iglesia',
+      chipDirectory: 'Directorio activo',
+      chipNotifsOn: 'Notificaciones activas',
+      commActivityTitle: 'Actividad y amistades',
+      emptyFriends: 'Aún no tienes amistades agregadas. Conecta con hermanos de tu iglesia desde la app.',
+      emptyNotifs: 'No tienes notificaciones recientes.',
+      pendingIncomingNote: n => `Tienes ${n} solicitud${n === 1 ? '' : 'es'} de amistad pendiente${n === 1 ? '' : 's'} (responde en la app).`,
+      notifTypes: {
+        comment_like: 'le gustó tu comentario',
+        comment_reply: 'respondió a tu comentario',
+        friend_request: 'te envió una solicitud de amistad',
+        friend_accepted: 'aceptó tu solicitud de amistad',
+        shared_playlist: 'compartió una lista contigo',
+      },
       quickTitle: 'Tu himnario en todos tus dispositivos',
-      quickDesc: 'Tus favoritos, listas y comentarios en cada alabanza se sincronizan automáticamente con la aplicación oficial de iOS y Android.',
+      quickDesc: 'Tus favoritos, listas, ministerio, coro y comentarios en cada alabanza se sincronizan automáticamente con iOS y Android.',
       goHymns: 'Explorar himnario',
-      goChurches: 'Directorio de iglesias',
+      goChurches: 'Iglesias',
       openApp: 'Abrir en la app',
+      // Admin IA
       admEyebrow: 'PANEL DE ADMINISTRACIÓN',
-      admSessionNote: 'Sesión de administración protegida (se cierra automáticamente al cerrar esta pestaña).',
+      admSessionNote: 'Sesión protegida (se cierra al cerrar esta pestaña)',
+      admUpdatedPrefix: '· Actualizado',
       admRefresh: 'Actualizar',
+      admGrpGeneral: 'General',
+      admGrpPeople: 'Personas y accesos',
+      admGrpQueues: 'Moderación',
+      admGrpContent: 'Contenido',
       admTabOverview: 'Resumen',
+      admTabAccounts: 'Cuentas y accesos',
       admTabUpdates: 'Actualizaciones',
-      admTabChurches: 'Nuevas iglesias',
-      admTabComments: 'Comentarios y reportes',
+      admTabChurches: 'Iglesias',
+      admTabChoirs: 'Coros',
+      admTabComments: 'Comentarios',
       admTabFeedback: 'Buzón web',
-      cmtFilterReports: 'Reportes abiertos',
-      cmtFilterActive: 'Recientes',
-      cmtFilterHidden: 'Ocultos',
-      cmtSearchPh: 'Buscar comentario o miembro…',
+      admTabReactions: 'Reacciones',
       admLoading: 'Cargando datos de administración…',
       admLoadErr: 'No se pudieron cargar los datos de administración.',
       admActionOk: 'Acción aplicada correctamente.',
       admActionErr: 'No se pudo completar la acción. Inténtalo de nuevo.',
-      kpiMembers: 'Miembros totales',
+      // Overview
+      urgUpdates: 'Actualizaciones de iglesias',
+      urgChurches: 'Nuevas iglesias pendientes',
+      urgReports: 'Reportes de comentarios',
+      urgObispo: 'Insignias de Obispo',
+      urgChoirs: 'Coros por aprobar',
+      urgFeedback: 'Mensajes en buzón web',
+      kpiMembers: 'Cuentas totales',
+      kpiActiveSessions: 'Sesiones activas',
+      kpiActiveUsersSub: n => `${n} cuenta${n === 1 ? '' : 's'} conectada${n === 1 ? '' : 's'}`,
+      kpiNew7d: 'Nuevas (7 días)',
       kpiVerified: 'Correos verificados',
-      kpiNew7d: 'Nuevos (7 días)',
-      kpiPendingUpdates: 'Actualizaciones pendientes',
-      kpiPendingChurches: 'Iglesias pendientes',
-      kpiOpenReports: 'Reportes abiertos',
-      kpiActiveComments: 'Comentarios activos (app)',
-      kpiFeedback: 'Mensajes buzón web',
+      kpiSuspended: 'Suspendidas',
+      kpiPush: 'Dispositivos Push',
       kpiApprovedChurches: 'Iglesias verificadas',
-      kpiOAuth: 'Apple / Google',
+      kpiApprovedChoirs: 'Coros aprobados',
+      kpiActiveComments: 'Comentarios activos',
+      provTitle: 'Métodos de inicio de sesión',
+      provApple: 'Apple',
+      provGoogle: 'Google',
+      provEmail: 'Correo / Contraseña',
+      recentLoginsTitle: 'Accesos y cuentas recientes',
+      viewAllAccounts: 'Ver todas →',
+      // Accounts & Logins
+      usrFilterRecent: 'Recientes',
+      usrFilterActive: 'Sesiones activas',
+      usrFilterAll: 'Todos A–Z',
+      usrFilterObispo: 'Obispos pendientes',
+      usrFilterSuspended: 'Suspendidos',
+      usrSearchPh: 'Buscar nombre, correo, iglesia, ministerio o coro…',
+      emptyAccounts: 'No se encontraron cuentas con este filtro.',
+      activeSessBadge: n => n === 1 ? '1 sesión activa' : `${n} sesiones activas`,
+      noSessBadge: 'Sin sesión activa',
+      lblLastLogin: 'Último acceso',
+      lblJoined: 'Registro',
+      lblLastSync: 'Última sincr.',
+      lblCommentsCnt: 'Comentarios',
+      lblAuthVia: 'Acceso vía',
+      provEmailChip: 'Correo',
+      neverLbl: 'Sin registro',
+      actVerifyEmail: 'Verificar correo',
+      actVerifyObispo: 'Verificar Obispo',
+      actRevokeObispo: 'Quitar insignia Obispo',
+      actRevokeSessions: 'Cerrar sesiones',
+      actClearAvatar: 'Quitar foto',
+      confirmRevokeSessions: '¿Cerrar todas las sesiones activas de este usuario? Tendrá que volver a iniciar sesión.',
+      confirmSuspend: '¿Suspender esta cuenta y ocultar sus comentarios?',
+      // Churches & Choirs
+      chFilterPending: 'Pendientes',
+      chFilterApproved: 'Aprobadas',
       emptyUpdates: 'No hay solicitudes de actualización de iglesias pendientes.',
-      emptyChurches: 'No hay nuevas iglesias pendientes de verificación.',
+      emptyChurches: 'No hay iglesias en esta vista.',
+      emptyChoirs: 'No hay coros registrados todavía.',
+      choirPendingTag: 'Pendiente',
+      choirApprovedTag: 'Aprobado',
+      approveChoir: 'Aprobar coro',
+      rejectChoir: 'Rechazar coro',
+      // Comments & Feedback
+      cmtFilterReports: 'Reportes abiertos',
+      cmtFilterActive: 'Recientes',
+      cmtFilterHidden: 'Ocultos',
+      cmtSearchPh: 'Buscar comentario o miembro…',
       emptyReports: 'No hay reportes abiertos. ¡Todo está limpio!',
       emptyComments: 'No se encontraron comentarios con este filtro.',
       emptyFeedback: 'El buzón web está vacío.',
+      emptyReactions: 'Aún no hay reacciones registradas en los himnos.',
       approveUpdate: 'Aprobar y publicar',
       rejectUpdate: 'Rechazar y borrar fotos',
       approveChurch: 'Aprobar iglesia',
@@ -123,6 +267,8 @@
       noteLbl: 'Nota:',
       reasonLbl: 'Motivo:',
       hymnLbl: 'Alabanza:',
+      likesLbl: 'Me gusta',
+      dislikesLbl: 'No me gusta',
       emailDelivered: 'Copia enviada a Gmail',
       emailNotSent: 'Solo respaldo D1',
       fields: {
@@ -184,56 +330,164 @@
       forgotSent: 'If that email is registered, you will receive a password reset link within a few minutes.',
       verifySent: 'We sent a fresh verification email. Check your inbox.',
       verifyFailed: 'Could not send the verification email right now.',
-      syncDone: 'Favorites and playlists synced successfully.',
+      syncDone: 'Favorites, playlists, and profile synced successfully.',
       syncErr: 'Could not sync right now. Please try again.',
+      profileSaved: 'Your profile was updated and synced with the app.',
+      profileSaveErr: 'Could not save your profile changes right now.',
+      ugcAcceptedOk: 'Community guidelines accepted. You can now comment on hymns.',
       adminBadge: 'Admin',
       verifiedPill: 'Verified email',
-      unverifiedPill: 'Email not verified',
+      unverifiedPill: 'Unverified',
       resendVerify: 'Resend verification',
       syncNow: 'Sync now',
       signOut: 'Sign out',
       wsMyAccount: 'My account',
       wsAdmin: 'Admin',
-      statFavorites: 'Synced favorites',
+      statFavorites: 'Favorites',
       statLists: 'Playlists',
+      statFriends: 'Friends',
+      statNotifs: 'Notifications',
       openFavorites: 'Open favorites →',
       openLists: 'Open playlists →',
+      viewCommunity: 'View community →',
+      pendingReqBadge: n => `+${n} pending`,
+      viewNotifs: 'View activity →',
+      churchProfileEyebrow: 'COMMUNITY & CHURCH',
+      churchProfileTitle: 'Your app profile',
+      editProfile: 'Edit profile',
+      cancelBtn: 'Cancel',
+      saveProfile: 'Save changes',
+      savingProfile: 'Saving…',
+      lblMinistry: 'Ministry',
+      lblChoir: 'Choir',
+      lblChurch: 'My church',
+      lblLocation: 'Location',
+      lblUgc: 'Comment guidelines',
+      lblPrivacy: 'Privacy & preferences',
+      notSet: 'Not set',
+      selectNone: 'None / Not set',
+      viewOnMap: 'Map ↗',
+      ugcAcceptedLbl: 'Accepted',
+      ugcPendingLbl: 'Pending acceptance',
+      acceptUgcBtn: 'Accept guidelines',
+      swShowChurch: 'Show church & location on my public profile',
+      swShareFavs: 'Share my favorites with friends',
+      swShowFriends: 'Show my friends list',
+      swSuggestChurch: 'Suggest me to members of my church',
+      swDirVisible: 'Appear in the church members directory',
+      swNotifLikes: 'Notify when someone likes my comment',
+      swNotifReplies: 'Notify when someone replies to my comment',
+      swNotifFriends: 'Notify for friend requests & shared playlists',
+      chipPublicChurch: 'Public church',
+      chipPrivateChurch: 'Private church',
+      chipShareFavs: 'Favorites shared',
+      chipShowFriends: 'Friends visible',
+      chipChurchSug: 'Church suggestions',
+      chipDirectory: 'In directory',
+      chipNotifsOn: 'Notifications on',
+      commActivityTitle: 'Activity & friends',
+      emptyFriends: 'No friends added yet. Connect with members of your church in the app.',
+      emptyNotifs: 'No recent notifications.',
+      pendingIncomingNote: n => `You have ${n} pending friend request${n === 1 ? '' : 's'} (respond in the app).`,
+      notifTypes: {
+        comment_like: 'liked your comment',
+        comment_reply: 'replied to your comment',
+        friend_request: 'sent you a friend request',
+        friend_accepted: 'accepted your friend request',
+        shared_playlist: 'shared a playlist with you',
+      },
       quickTitle: 'Your hymnal on every device',
-      quickDesc: 'Your favorites, playlists, and hymn comments stay automatically synced with the official iOS and Android apps.',
+      quickDesc: 'Your favorites, playlists, ministry, choir, and hymn comments stay automatically synced across iOS and Android.',
       goHymns: 'Browse hymnal',
-      goChurches: 'Church directory',
+      goChurches: 'Churches',
       openApp: 'Open in app',
-      admEyebrow: 'ADMIN MODERATION CONSOLE',
-      admSessionNote: 'Protected admin session (automatically clears when you close this tab).',
+      // Admin IA
+      admEyebrow: 'ADMIN COMMAND CENTER',
+      admSessionNote: 'Protected session (auto-clears on tab close)',
+      admUpdatedPrefix: '· Updated',
       admRefresh: 'Refresh',
+      admGrpGeneral: 'General',
+      admGrpPeople: 'People & logins',
+      admGrpQueues: 'Moderation',
+      admGrpContent: 'Content',
       admTabOverview: 'Overview',
+      admTabAccounts: 'Accounts & logins',
       admTabUpdates: 'Updates',
-      admTabChurches: 'New churches',
-      admTabComments: 'Comments & reports',
+      admTabChurches: 'Churches',
+      admTabChoirs: 'Choirs',
+      admTabComments: 'Comments',
       admTabFeedback: 'Web inbox',
+      admTabReactions: 'Reactions',
+      admLoading: 'Loading admin data…',
+      admLoadErr: 'Could not load admin data.',
+      admActionOk: 'Action applied successfully.',
+      admActionErr: 'Could not complete that action. Please try again.',
+      // Overview
+      urgUpdates: 'Church updates',
+      urgChurches: 'Pending new churches',
+      urgReports: 'Open comment reports',
+      urgObispo: 'Pending Obispo badges',
+      urgChoirs: 'Pending choirs',
+      urgFeedback: 'Web inbox messages',
+      kpiMembers: 'Total accounts',
+      kpiActiveSessions: 'Active sessions',
+      kpiActiveUsersSub: n => `${n} signed-in account${n === 1 ? '' : 's'}`,
+      kpiNew7d: 'New (7 days)',
+      kpiVerified: 'Verified emails',
+      kpiSuspended: 'Suspended',
+      kpiPush: 'Push devices',
+      kpiApprovedChurches: 'Verified churches',
+      kpiApprovedChoirs: 'Approved choirs',
+      kpiActiveComments: 'Active comments',
+      provTitle: 'Sign-in methods',
+      provApple: 'Apple',
+      provGoogle: 'Google',
+      provEmail: 'Email / Password',
+      recentLoginsTitle: 'Recent logins & accounts',
+      viewAllAccounts: 'View all →',
+      // Accounts & Logins
+      usrFilterRecent: 'Recent',
+      usrFilterActive: 'Active sessions',
+      usrFilterAll: 'All A–Z',
+      usrFilterObispo: 'Pending Obispo',
+      usrFilterSuspended: 'Suspended',
+      usrSearchPh: 'Search name, email, church, ministry, or choir…',
+      emptyAccounts: 'No accounts matched this filter.',
+      activeSessBadge: n => `${n} active session${n === 1 ? '' : 's'}`,
+      noSessBadge: 'No active session',
+      lblLastLogin: 'Last login',
+      lblJoined: 'Joined',
+      lblLastSync: 'Last sync',
+      lblCommentsCnt: 'Comments',
+      lblAuthVia: 'Sign-in via',
+      provEmailChip: 'Email',
+      neverLbl: 'None recorded',
+      actVerifyEmail: 'Verify email',
+      actVerifyObispo: 'Verify Obispo',
+      actRevokeObispo: 'Revoke Obispo',
+      actRevokeSessions: 'Sign out devices',
+      actClearAvatar: 'Clear photo',
+      confirmRevokeSessions: 'Sign out all active sessions for this user? They will need to sign in again.',
+      confirmSuspend: 'Suspend this account and hide its comments?',
+      // Churches & Choirs
+      chFilterPending: 'Pending',
+      chFilterApproved: 'Approved',
+      emptyUpdates: 'No pending church update requests.',
+      emptyChurches: 'No churches in this view.',
+      emptyChoirs: 'No choirs registered yet.',
+      choirPendingTag: 'Pending',
+      choirApprovedTag: 'Approved',
+      approveChoir: 'Approve choir',
+      rejectChoir: 'Reject choir',
+      // Comments & Feedback
       cmtFilterReports: 'Open reports',
       cmtFilterActive: 'Recent',
       cmtFilterHidden: 'Hidden',
       cmtSearchPh: 'Search comment or member…',
-      admLoading: 'Loading admin queues…',
-      admLoadErr: 'Could not load admin queues.',
-      admActionOk: 'Action applied successfully.',
-      admActionErr: 'Could not complete that action. Please try again.',
-      kpiMembers: 'Total members',
-      kpiVerified: 'Verified emails',
-      kpiNew7d: 'New (7 days)',
-      kpiPendingUpdates: 'Pending updates',
-      kpiPendingChurches: 'Pending churches',
-      kpiOpenReports: 'Open reports',
-      kpiActiveComments: 'Active comments (app)',
-      kpiFeedback: 'Web feedback messages',
-      kpiApprovedChurches: 'Verified churches',
-      kpiOAuth: 'Apple / Google',
-      emptyUpdates: 'No pending church update requests.',
-      emptyChurches: 'No pending new church submissions.',
       emptyReports: 'No open reports. Everything looks clean!',
       emptyComments: 'No comments matched this filter.',
       emptyFeedback: 'The web feedback inbox is empty.',
+      emptyReactions: 'No hymn reactions recorded yet.',
       approveUpdate: 'Approve & publish',
       rejectUpdate: 'Reject & delete photos',
       approveChurch: 'Approve church',
@@ -256,6 +510,8 @@
       noteLbl: 'Note:',
       reasonLbl: 'Reason:',
       hymnLbl: 'Hymn:',
+      likesLbl: 'Likes',
+      dislikesLbl: 'Dislikes',
       emailDelivered: 'Emailed copy sent',
       emailNotSent: 'D1 backup only',
       fields: {
@@ -286,20 +542,87 @@
   }
   const t = () => COPY[getLang()] || COPY.es;
 
-  let authMode = 'login'; // 'login' | 'register' | 'forgot'
-  let wsTab = (location.hash === '#admin' || new URLSearchParams(location.search).get('admin') === '1') ? 'admin' : 'member';
-  let admTab = 'overview'; // 'overview' | 'updates' | 'churches' | 'comments' | 'feedback'
-  let cmtFilter = 'reports'; // 'reports' | 'active' | 'hidden'
+  function churchDisplayName(rawName, city = '') {
+    const clean = String(rawName || '').trim();
+    if (!clean) return String(city || '').trim();
+    const stripped = clean
+      .replace(/^(?:IDDV|I\.D\.D\.V\.?|Iglesia del Dios Vivo(?:,? Columna y Apoyo de la Verdad)?)\s*(?:El Buen Pastor)?\s*[-–—·:,]?\s*/i, '')
+      .replace(/^El Buen Pastor\s*[-–—·:,]?\s*/i, '')
+      .trim();
+    return stripped || String(city || '').trim() || clean;
+  }
+
+  function ministryLabel(slug) {
+    if (!slug) return '';
+    const pair = MINISTRIES[slug];
+    if (!pair) return String(slug);
+    return pair[getLang() === 'en' ? 1 : 0];
+  }
+
+  function choirLabel(slug) {
+    if (!slug) return '';
+    const es = getLang() !== 'en';
+    const dyn = memberState.choirsBySlug[slug];
+    if (dyn) return (es ? dyn.nameEs : dyn.nameEn) || dyn.nameEs || dyn.nameEn || slug;
+    if (Object.hasOwn(CHOIRS_BUILTIN, slug)) return CHOIRS_BUILTIN[slug][es ? 0 : 1];
+    const pretty = String(slug)
+      .replace(/^coro[_-]+/i, '')
+      .split(/[_-]+/)
+      .filter(Boolean)
+      .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+    return pretty ? (es ? `Coro ${pretty}` : `${pretty} Choir`) : String(slug);
+  }
+
+  function parseRouteHash() {
+    const raw = String(location.hash || '').replace(/^#/, '');
+    const qsAdmin = new URLSearchParams(location.search).get('admin') === '1';
+    if (raw === 'admin' || raw.startsWith('admin/') || qsAdmin) {
+      const sub = raw.startsWith('admin/') ? raw.slice(6) : '';
+      return {
+        ws: 'admin',
+        tab: VALID_ADMIN_TABS.includes(sub) ? sub : 'overview',
+      };
+    }
+    return { ws: 'member', tab: 'overview' };
+  }
+
+  const initialRoute = parseRouteHash();
+  let authMode = 'login';
+  let wsTab = initialRoute.ws;
+  let admTab = initialRoute.tab;
+  let commTab = 'friends';
+  let editingProfile = false;
+  let usrFilter = 'recent';
+  let usrQuery = '';
+  let chFilter = 'pending';
+  let cmtFilter = 'reports';
   let cmtQuery = '';
+  let memberLoadedOnce = false;
   let admLoadedOnce = false;
+  let admLastUpdatedTs = 0;
+
+  const memberState = {
+    choirs: [],
+    choirsBySlug: {},
+    churches: [],
+    friends: [],
+    pendingIncoming: 0,
+    notifications: [],
+    unreadNotifs: 0,
+  };
 
   const admState = {
     overview: null,
+    users: [],
+    recentUsers: [],
     updates: [],
     churches: [],
+    choirs: [],
     reports: [],
     comments: [],
     feedback: [],
+    reactions: [],
   };
 
   function getSafeNextPath() {
@@ -317,7 +640,7 @@
   }
 
   function finishSignInRedirect(user) {
-    if (user?.role === 'admin' && (location.hash === '#admin' || new URLSearchParams(location.search).get('admin') === '1')) {
+    if (user?.role === 'admin' && (location.hash.startsWith('#admin') || new URLSearchParams(location.search).get('admin') === '1')) {
       wsTab = 'admin';
       renderAll();
       return;
@@ -362,6 +685,26 @@
     }
   }
 
+  function fmtRelative(ts) {
+    if (!ts) return t().neverLbl;
+    const diff = Math.max(0, Math.floor((Date.now() - Number(ts)) / 1000));
+    const en = getLang() === 'en';
+    if (diff < 60) return en ? 'just now' : 'ahora';
+    if (diff < 3600) {
+      const m = Math.floor(diff / 60);
+      return en ? `${m}m ago` : `hace ${m} min`;
+    }
+    if (diff < 86400) {
+      const h = Math.floor(diff / 3600);
+      return en ? `${h}h ago` : `hace ${h} h`;
+    }
+    if (diff < 86400 * 7) {
+      const days = Math.floor(diff / 86400);
+      return en ? `${days}d ago` : `hace ${days} d`;
+    }
+    return fmtDate(ts);
+  }
+
   // ── Google Identity Services & Sign in with Apple JS ────────────────────
   let gsiInitialized = false;
   let lastGsiWidth = 0;
@@ -379,6 +722,7 @@
     }
     return Math.min(380, Math.max(220, Math.floor(window.innerWidth - 68)));
   }
+
   function renderGoogleButton() {
     const wrap = $('google-signin-wrap');
     const mount = $('google-signin-btn');
@@ -525,6 +869,226 @@
     if (!isForgot) renderGoogleButton();
   }
 
+  // ── Member Community Data (Choirs, Churches, Friends, Notifications) ────
+  async function loadMemberDirectoryData() {
+    if (!window.EBPAuth?.isSignedIn?.()) return;
+    const [choirsRes, churchesRes, friendsRes, notifsRes] = await Promise.all([
+      window.EBPAuth.apiFetch('/choirs', { auth: false }),
+      window.EBPAuth.apiFetch('/churches', { auth: false }),
+      window.EBPAuth.apiFetch('/friends'),
+      window.EBPAuth.apiFetch('/notifications'),
+    ]);
+    if (choirsRes.ok && Array.isArray(choirsRes.data?.choirs)) {
+      memberState.choirs = choirsRes.data.choirs;
+      memberState.choirsBySlug = {};
+      choirsRes.data.choirs.forEach(c => {
+        if (c?.slug) memberState.choirsBySlug[c.slug] = c;
+      });
+    }
+    if (churchesRes.ok && Array.isArray(churchesRes.data?.churches)) {
+      memberState.churches = churchesRes.data.churches;
+    }
+    if (friendsRes.ok && friendsRes.data) {
+      const accepted = Array.isArray(friendsRes.data.friends) ? friendsRes.data.friends : [];
+      const incoming = Array.isArray(friendsRes.data.incoming) ? friendsRes.data.incoming : [];
+      memberState.friends = accepted;
+      memberState.pendingIncoming = incoming.length;
+    }
+    if (notifsRes.ok && notifsRes.data) {
+      memberState.notifications = Array.isArray(notifsRes.data.notifications) ? notifsRes.data.notifications : [];
+      memberState.unreadNotifs = Number(notifsRes.data.unreadCount || 0);
+    }
+    renderMemberWorkspace();
+    if (editingProfile) populateProfileForm();
+    if (window.EBPAuth.isAdmin() && wsTab === 'admin') renderAdminPanel();
+  }
+
+  function populateProfileForm() {
+    const u = window.EBPAuth?.getUser?.();
+    if (!u) return;
+    const d = t();
+    const es = getLang() !== 'en';
+
+    $('prof-name').value = u.name || '';
+    $('prof-location').value = u.location || '';
+
+    const minSel = $('prof-ministry');
+    minSel.innerHTML = '';
+    const minNone = document.createElement('option');
+    minNone.value = '';
+    minNone.textContent = d.selectNone;
+    minSel.appendChild(minNone);
+    Object.entries(MINISTRIES).forEach(([slug, pair]) => {
+      const opt = document.createElement('option');
+      opt.value = slug;
+      opt.textContent = pair[es ? 0 : 1];
+      minSel.appendChild(opt);
+    });
+    minSel.value = u.ministry || '';
+
+    const chSel = $('prof-choir');
+    chSel.innerHTML = '';
+    const chNone = document.createElement('option');
+    chNone.value = '';
+    chNone.textContent = d.selectNone;
+    chSel.appendChild(chNone);
+    const seenChoirs = new Set();
+    const listChoirs = memberState.choirs.length
+      ? memberState.choirs
+      : Object.entries(CHOIRS_BUILTIN).filter(([k]) => k !== 'otro').map(([slug, pair]) => ({ slug, nameEs: pair[0], nameEn: pair[1] }));
+    listChoirs.forEach(c => {
+      if (!c?.slug || seenChoirs.has(c.slug)) return;
+      seenChoirs.add(c.slug);
+      const opt = document.createElement('option');
+      opt.value = c.slug;
+      opt.textContent = (es ? c.nameEs : c.nameEn) || c.nameEs || c.slug;
+      chSel.appendChild(opt);
+    });
+    const otroOpt = document.createElement('option');
+    otroOpt.value = 'otro';
+    otroOpt.textContent = CHOIRS_BUILTIN.otro[es ? 0 : 1];
+    chSel.appendChild(otroOpt);
+    if (u.choir && !seenChoirs.has(u.choir) && u.choir !== 'otro') {
+      const curOpt = document.createElement('option');
+      curOpt.value = u.choir;
+      curOpt.textContent = choirLabel(u.choir);
+      chSel.appendChild(curOpt);
+    }
+    chSel.value = u.choir || '';
+
+    const chuSel = $('prof-church');
+    chuSel.innerHTML = '';
+    const chuNone = document.createElement('option');
+    chuNone.value = '';
+    chuNone.textContent = d.selectNone;
+    chuSel.appendChild(chuNone);
+    const seenChurches = new Set();
+    let matchedByNameId = '';
+    const normCurrent = u.churchName ? churchDisplayName(u.churchName).toLowerCase() : '';
+    memberState.churches.forEach(c => {
+      if (!c?.id || seenChurches.has(c.id)) return;
+      seenChurches.add(c.id);
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      const loc = [c.city, c.state].filter(Boolean).join(', ');
+      const disp = churchDisplayName(c.name, c.city);
+      opt.textContent = loc && !disp.toLowerCase().includes(String(c.city || '').toLowerCase()) ? `${disp} (${loc})` : disp;
+      opt.dataset.churchName = c.name || disp;
+      if (!matchedByNameId && normCurrent && (String(c.name || '').toLowerCase() === String(u.churchName || '').toLowerCase() || disp.toLowerCase() === normCurrent)) {
+        matchedByNameId = c.id;
+      }
+      chuSel.appendChild(opt);
+    });
+    if (u.churchId && !seenChurches.has(u.churchId)) {
+      const curChu = document.createElement('option');
+      curChu.value = u.churchId;
+      curChu.textContent = churchDisplayName(u.churchName || u.churchId);
+      curChu.dataset.churchName = u.churchName || '';
+      chuSel.appendChild(curChu);
+      chuSel.value = u.churchId;
+    } else if (u.churchId && seenChurches.has(u.churchId)) {
+      chuSel.value = u.churchId;
+    } else if (matchedByNameId) {
+      chuSel.value = matchedByNameId;
+    } else if (u.churchName) {
+      const keepChu = document.createElement('option');
+      keepChu.value = '__keep_church__';
+      keepChu.textContent = churchDisplayName(u.churchName);
+      keepChu.dataset.churchName = u.churchName;
+      chuSel.appendChild(keepChu);
+      chuSel.value = '__keep_church__';
+    } else {
+      chuSel.value = '';
+    }
+
+    $('prof-show-church').checked = Boolean(u.showChurchLocation);
+    $('prof-share-favs').checked = u.shareFavoritesWithFriends !== false;
+    $('prof-show-friends').checked = u.showFriendsList !== false;
+    $('prof-suggest-church').checked = Boolean(u.suggestToChurchMembers);
+    $('prof-dir-visible').checked = Boolean(u.directoryVisibleToAll);
+    $('prof-notif-likes').checked = u.notifyCommentLikes !== false;
+    $('prof-notif-replies').checked = u.notifyCommentReplies !== false;
+    $('prof-notif-friends').checked = u.notifyFriends !== false;
+  }
+
+  function renderMemberCommunityCard() {
+    const d = t();
+    document.querySelectorAll('[data-comm-tab]').forEach(btn => {
+      const on = btn.dataset.commTab === commTab;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', String(on));
+    });
+    const fList = $('ws-comm-friends-list');
+    const nList = $('ws-comm-notifs-list');
+    if (fList) fList.hidden = commTab !== 'friends';
+    if (nList) nList.hidden = commTab !== 'notifs';
+
+    if (fList) {
+      fList.innerHTML = '';
+      if (memberState.pendingIncoming > 0) {
+        const note = el('div', 'ws-mini-row is-unread');
+        const body = el('div', 'ws-mini-body');
+        body.appendChild(el('strong', '', d.pendingIncomingNote(memberState.pendingIncoming)));
+        note.appendChild(body);
+        fList.appendChild(note);
+      }
+      if (!memberState.friends.length) {
+        fList.appendChild(el('p', 'ws-mini-empty', d.emptyFriends));
+      } else {
+        memberState.friends.slice(0, 12).forEach(f => {
+          const row = el('a', 'ws-mini-row');
+          row.href = `/member/?id=${encodeURIComponent(f.id)}`;
+          const av = el('div', 'ws-mini-av');
+          if (typeof f.avatarUrl === 'string' && f.avatarUrl.startsWith(window.EBPAuth.AVATAR_CDN_PREFIX)) {
+            const img = document.createElement('img');
+            img.src = f.avatarUrl;
+            img.alt = '';
+            av.appendChild(img);
+          } else {
+            av.textContent = (f.initials || f.name?.slice(0, 2) || 'U').toUpperCase();
+          }
+          const body = el('div', 'ws-mini-body');
+          body.appendChild(el('strong', '', f.name || 'Miembro'));
+          const sub = [
+            f.ministry ? ministryLabel(f.ministry) : null,
+            f.choir ? choirLabel(f.choir) : null,
+            f.churchName ? churchDisplayName(f.churchName) : null,
+          ].filter(Boolean).join(' · ');
+          if (sub) body.appendChild(el('small', '', sub));
+          row.append(av, body);
+          fList.appendChild(row);
+        });
+      }
+    }
+
+    if (nList) {
+      nList.innerHTML = '';
+      if (!memberState.notifications.length) {
+        nList.appendChild(el('p', 'ws-mini-empty', d.emptyNotifs));
+      } else {
+        memberState.notifications.slice(0, 15).forEach(n => {
+          const row = el('div', 'ws-mini-row' + (!n.readAt ? ' is-unread' : ''));
+          const av = el('div', 'ws-mini-av');
+          if (typeof n.actorAvatarUrl === 'string' && n.actorAvatarUrl.startsWith(window.EBPAuth.AVATAR_CDN_PREFIX)) {
+            const img = document.createElement('img');
+            img.src = n.actorAvatarUrl;
+            img.alt = '';
+            av.appendChild(img);
+          } else {
+            av.textContent = (n.actorName || 'E').slice(0, 2).toUpperCase();
+          }
+          const body = el('div', 'ws-mini-body');
+          const verb = d.notifTypes[n.type] || n.type;
+          body.appendChild(el('strong', '', `${n.actorName || 'Miembro'} ${verb}`));
+          const meta = [n.preview ? `“${n.preview}”` : null, fmtRelative(n.createdAt)].filter(Boolean).join(' · ');
+          body.appendChild(el('small', '', meta));
+          row.append(av, body);
+          nList.appendChild(row);
+        });
+      }
+    }
+  }
+
   // ── Member Workspace Rendering ──────────────────────────────────────────
   function renderMemberWorkspace() {
     const u = window.EBPAuth?.getUser?.();
@@ -550,6 +1114,7 @@
 
     $('ws-user-name').textContent = u.name || u.email;
     $('ws-user-email').textContent = u.email || '';
+    $('ws-obispo-badge').hidden = !(u.badgeVerified && u.ministry === 'obispo');
     $('ws-admin-badge').hidden = !isAdmin;
 
     const verPill = $('ws-verified-pill');
@@ -557,16 +1122,74 @@
     verPill.classList.toggle('is-verified', !!u.emailVerified);
     $('ws-resend-verify').hidden = !!u.emailVerified;
 
-    const chPill = $('ws-church-pill');
-    if (u.churchName) {
-      chPill.textContent = u.churchName;
-      chPill.hidden = false;
-    } else {
-      chPill.hidden = true;
-    }
+    const minText = u.ministry ? ministryLabel(u.ministry) : '';
+    const minPill = $('ws-ministry-pill');
+    minPill.textContent = minText;
+    minPill.hidden = !minText;
 
+    const choText = u.choir ? choirLabel(u.choir) : '';
+    const choPill = $('ws-choir-pill');
+    choPill.textContent = choText;
+    choPill.hidden = !choText;
+
+    const chText = u.churchName ? churchDisplayName(u.churchName) : '';
+    const chPill = $('ws-church-pill');
+    chPill.textContent = chText;
+    chPill.hidden = !chText;
+
+    // 4-Card Stats Bento
     $('ws-fav-count').textContent = String(window.EBPAuth.readLocalFavorites().length);
     $('ws-list-count').textContent = String(window.EBPAuth.readLocalPlaylists().length);
+    $('ws-friends-count').textContent = memberLoadedOnce ? String(memberState.friends.length) : '—';
+    $('ws-friends-sub').textContent = memberState.pendingIncoming > 0 ? d.pendingReqBadge(memberState.pendingIncoming) : d.viewCommunity;
+    $('ws-notifs-count').textContent = memberLoadedOnce ? String(memberState.unreadNotifs) : '—';
+
+    // Church Identity Read Rows
+    const setKv = (id, val) => {
+      const node = $(id);
+      if (!node) return;
+      node.textContent = val || d.notSet;
+      node.classList.toggle('is-empty', !val);
+    };
+    setKv('ws-val-ministry', minText ? (u.badgeVerified && u.ministry === 'obispo' ? `${minText} ✓` : minText) : '');
+    setKv('ws-val-choir', choText);
+    setKv('ws-val-church', chText);
+    const chLink = $('ws-val-church-link');
+    if (chLink) {
+      chLink.hidden = !u.churchId;
+      if (u.churchId) chLink.href = `/churches/?id=${encodeURIComponent(u.churchId)}`;
+    }
+    setKv('ws-val-location', u.location || '');
+
+    const ugcVal = $('ws-val-ugc');
+    if (ugcVal) {
+      ugcVal.textContent = u.ugcTermsAccepted ? `${d.ugcAcceptedLbl} ✓` : d.ugcPendingLbl;
+      ugcVal.classList.toggle('is-empty', !u.ugcTermsAccepted);
+    }
+    const ugcBtn = $('ws-accept-ugc-btn');
+    if (ugcBtn) ugcBtn.hidden = Boolean(u.ugcTermsAccepted || !u.emailVerified);
+
+    const chipsWrap = $('ws-val-privacy-chips');
+    if (chipsWrap) {
+      chipsWrap.innerHTML = '';
+      const chips = [
+        [u.showChurchLocation ? d.chipPublicChurch : d.chipPrivateChurch, !!u.showChurchLocation],
+        [d.chipShareFavs, u.shareFavoritesWithFriends !== false],
+        [d.chipShowFriends, u.showFriendsList !== false],
+        [d.chipChurchSug, !!u.suggestToChurchMembers],
+        [d.chipDirectory, !!u.directoryVisibleToAll],
+        [d.chipNotifsOn, u.notifyCommentLikes !== false || u.notifyCommentReplies !== false || u.notifyFriends !== false],
+      ];
+      chips.forEach(([lbl, on]) => {
+        chipsWrap.appendChild(el('span', 'ws-pref-chip' + (on ? '' : ' is-off'), lbl));
+      });
+    }
+
+    $('ws-profile-read').hidden = editingProfile;
+    $('ws-profile-form').hidden = !editingProfile;
+    $('ws-edit-profile-btn').textContent = editingProfile ? d.cancelBtn : d.editProfile;
+
+    renderMemberCommunityCard();
 
     $('ws-mode-switch').hidden = !isAdmin;
     $('ws-tab-member').classList.toggle('is-active', wsTab === 'member');
@@ -577,6 +1200,10 @@
     $('member-tab-panel').hidden = wsTab !== 'member';
     $('admin-tab-panel').hidden = !(isAdmin && wsTab === 'admin');
 
+    if (!memberLoadedOnce) {
+      memberLoadedOnce = true;
+      void loadMemberDirectoryData();
+    }
     if (isAdmin && !admLoadedOnce) {
       admLoadedOnce = true;
       void loadAllAdminData();
@@ -586,7 +1213,7 @@
     }
   }
 
-  // ── Admin Moderation Console ────────────────────────────────────────────
+  // ── Admin Command Center ────────────────────────────────────────────────
   function renderPhotoStrip(urls, labelText) {
     if (!Array.isArray(urls) || !urls.length) return null;
     const prefix = window.EBPAuth.AVATAR_CDN_PREFIX;
@@ -611,27 +1238,52 @@
     return wrap;
   }
 
+  function setAdminSection(tabKey, pushHash = true) {
+    if (!VALID_ADMIN_TABS.includes(tabKey)) tabKey = 'overview';
+    admTab = tabKey;
+    if (pushHash) {
+      const nextHash = tabKey === 'overview' ? '#admin' : `#admin/${tabKey}`;
+      if (location.hash !== nextHash) history.replaceState(null, '', `/login${nextHash}`);
+    }
+    renderAdminPanel();
+    if (tabKey === 'accounts' && !admState.users.length) void loadAdminUsers();
+    if (tabKey === 'comments' && cmtFilter !== 'reports' && !admState.comments.length) void loadAdminComments();
+  }
+
   async function loadAllAdminData() {
     if (!window.EBPAuth?.isAdmin?.()) return;
     showAlert($('adm-status'), t().admLoading, '');
     try {
-      const [ov, up, ch, rep, fb] = await Promise.all([
+      const [ov, recentU, up, ch, cho, rep, fb, react] = await Promise.all([
         window.EBPAuth.apiFetch('/mod/overview'),
+        window.EBPAuth.apiFetch('/mod/users?filter=recent'),
         window.EBPAuth.apiFetch('/mod/church-updates'),
         window.EBPAuth.apiFetch('/mod/churches'),
+        window.EBPAuth.apiFetch('/mod/choirs'),
         window.EBPAuth.apiFetch('/mod/reports?status=open'),
         window.EBPAuth.apiFetch('/mod/feedback'),
+        window.EBPAuth.apiFetch('/mod/hymns/reactions'),
       ]);
-      if ([ov, up, ch, rep, fb].some(r => r.status === 401 || r.status === 403)) {
+      if ([ov, recentU, up, ch, cho, rep, fb, react].some(r => r.status === 401 || r.status === 403)) {
         showAlert($('adm-status'), t().admLoadErr, 'warn');
         return;
       }
       admState.overview = ov.ok ? ov.data : null;
+      admState.recentUsers = recentU.ok && Array.isArray(recentU.data?.users) ? recentU.data.users : [];
+      if (usrFilter === 'recent' && !usrQuery.trim()) {
+        admState.users = admState.recentUsers;
+      }
       admState.updates = up.ok && Array.isArray(up.data?.updates) ? up.data.updates : [];
       admState.churches = ch.ok && Array.isArray(ch.data?.churches) ? ch.data.churches : [];
+      admState.choirs = cho.ok && Array.isArray(cho.data?.choirs) ? cho.data.choirs : [];
       admState.reports = rep.ok && Array.isArray(rep.data?.reports) ? rep.data.reports : [];
       admState.feedback = fb.ok && Array.isArray(fb.data?.feedback) ? fb.data.feedback : [];
+      admState.reactions = react.ok && Array.isArray(react.data?.hymns) ? react.data.hymns : [];
+      admLastUpdatedTs = Date.now();
       showAlert($('adm-status'), '');
+      if (admTab === 'accounts' && (usrFilter !== 'recent' || usrQuery.trim())) {
+        await loadAdminUsers();
+      }
       if (admTab === 'comments' && cmtFilter !== 'reports') {
         await loadAdminComments();
       }
@@ -639,6 +1291,17 @@
     } catch {
       showAlert($('adm-status'), t().admLoadErr, 'warn');
     }
+  }
+
+  async function loadAdminUsers() {
+    if (!window.EBPAuth?.isAdmin?.()) return;
+    const qs = new URLSearchParams({ filter: usrFilter });
+    if (usrQuery.trim()) qs.set('q', usrQuery.trim().slice(0, 100));
+    const res = await window.EBPAuth.apiFetch(`/mod/users?${qs.toString()}`);
+    if (res.ok && Array.isArray(res.data?.users)) {
+      admState.users = res.data.users;
+    }
+    renderAdminAccounts();
   }
 
   async function loadAdminComments() {
@@ -658,10 +1321,13 @@
     renderAdminComments();
   }
 
-  async function runAdminMutation(path, method, buttons, afterFn) {
+  async function runAdminMutation(path, method, buttons, afterFn, bodyOverride) {
     buttons.forEach(b => { b.disabled = true; });
     try {
-      const res = await window.EBPAuth.apiFetch(path, { method, body: method === 'POST' ? {} : undefined });
+      const res = await window.EBPAuth.apiFetch(path, {
+        method,
+        body: bodyOverride !== undefined ? bodyOverride : (method === 'POST' ? {} : undefined),
+      });
       if (!res.ok) throw new Error('err');
       showAlert($('adm-status'), t().admActionOk, 'success');
       await (afterFn ? afterFn() : loadAllAdminData());
@@ -671,58 +1337,312 @@
     }
   }
 
+  function renderAdminAccounts() {
+    const d = t();
+    const list = $('adm-list-accounts');
+    if (!list) return;
+    list.innerHTML = '';
+
+    document.querySelectorAll('[data-usr-filter]').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.usrFilter === usrFilter);
+    });
+    const searchEl = $('adm-usr-search');
+    if (searchEl) searchEl.placeholder = d.usrSearchPh;
+
+    if (!admState.users.length) {
+      list.appendChild(el('p', 'adm-empty', d.emptyAccounts));
+      return;
+    }
+
+    const meId = window.EBPAuth.getUser()?.id;
+    admState.users.forEach(u => {
+      const card = el('article', 'adm-card');
+      const head = el('div', 'adm-card-head');
+
+      const left = el('div', 'adm-user-head-left');
+      const av = el('div', 'adm-user-av');
+      if (typeof u.avatarUrl === 'string' && u.avatarUrl.startsWith(window.EBPAuth.AVATAR_CDN_PREFIX)) {
+        const img = document.createElement('img');
+        img.src = u.avatarUrl;
+        img.alt = '';
+        av.appendChild(img);
+      } else {
+        av.textContent = (u.initials || 'U').slice(0, 2).toUpperCase();
+      }
+      const meta = el('div');
+      meta.appendChild(el('h3', 'adm-card-title', u.name || u.email));
+      meta.appendChild(el('p', 'adm-card-meta', u.email || ''));
+      left.append(av, meta);
+
+      const chips = el('div', 'adm-chips');
+      if (u.role === 'admin') chips.appendChild(el('span', 'adm-chip is-warn', d.adminBadge));
+      if (u.suspended_at) chips.appendChild(el('span', 'adm-chip is-warn', d.usrFilterSuspended));
+      if (u.badgeVerified) chips.appendChild(el('span', 'adm-chip is-green', `${ministryLabel('obispo')} ✓`));
+      else if (u.ministry === 'obispo') chips.appendChild(el('span', 'adm-chip is-warn', d.usrFilterObispo));
+
+      if (u.activeSessions > 0) {
+        const sc = el('span', 'adm-chip is-green');
+        sc.append(el('span', 'adm-live-dot'), document.createTextNode(d.activeSessBadge(u.activeSessions)));
+        chips.appendChild(sc);
+      } else {
+        chips.appendChild(el('span', 'adm-chip', d.noSessBadge));
+      }
+
+      chips.appendChild(el('span', 'adm-chip' + (u.emailVerified ? ' is-green' : ''), u.emailVerified ? d.verifiedPill : d.unverifiedPill));
+
+      head.append(left, chips);
+      card.appendChild(head);
+
+      // Login methods & profile facts grid
+      const facts = el('div', 'adm-user-facts');
+      const authParts = [];
+      if (Array.isArray(u.providers)) {
+        if (u.providers.includes('apple')) authParts.push('Apple');
+        if (u.providers.includes('google')) authParts.push('Google');
+      }
+      if (u.hasPassword || !authParts.length) authParts.push(d.provEmailChip);
+
+      const factItems = [
+        [d.lblAuthVia, authParts.join(' · ')],
+        [d.lblLastLogin, fmtRelative(u.lastLoginAt)],
+        [d.lblJoined, fmtDate(u.createdAt) || '—'],
+        [d.lblLastSync, u.lastSyncAt ? fmtRelative(u.lastSyncAt) : d.neverLbl],
+        [d.lblMinistry, u.ministry ? ministryLabel(u.ministry) : '—'],
+        [d.lblChoir, u.choir ? choirLabel(u.choir) : '—'],
+        [d.lblChurch, u.churchName ? churchDisplayName(u.churchName) : (u.location || '—')],
+        [d.lblCommentsCnt, `${u.commentsCount || 0} · UGC ${u.ugcTermsAccepted ? '✓' : '—'}`],
+      ];
+      factItems.forEach(([lbl, val]) => {
+        const cell = el('div', 'adm-fact-cell');
+        cell.append(el('span', '', lbl), el('strong', '', val));
+        facts.appendChild(cell);
+      });
+      card.appendChild(facts);
+
+      if (u.id && u.id !== meId) {
+        const actions = el('div', 'adm-actions');
+        if (!u.emailVerified) {
+          const vBtn = el('button', 'adm-btn-approve', d.actVerifyEmail); vBtn.type = 'button';
+          vBtn.addEventListener('click', () => runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/verify-email`, 'POST', [vBtn], () => Promise.all([loadAdminUsers(), loadAllAdminData()])));
+          actions.appendChild(vBtn);
+        }
+        if (u.ministry === 'obispo') {
+          const obBtn = el('button', u.badgeVerified ? 'adm-btn-neutral' : 'adm-btn-approve', u.badgeVerified ? d.actRevokeObispo : d.actVerifyObispo);
+          obBtn.type = 'button';
+          obBtn.addEventListener('click', () => runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/verify-obispo`, 'POST', [obBtn], () => Promise.all([loadAdminUsers(), loadAllAdminData()]), { verified: !u.badgeVerified }));
+          actions.appendChild(obBtn);
+        }
+        if (u.activeSessions > 0) {
+          const revBtn = el('button', 'adm-btn-neutral', d.actRevokeSessions); revBtn.type = 'button';
+          revBtn.addEventListener('click', () => {
+            if (!window.confirm(d.confirmRevokeSessions)) return;
+            void runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/revoke-sessions`, 'POST', [revBtn], () => Promise.all([loadAdminUsers(), loadAllAdminData()]));
+          });
+          actions.appendChild(revBtn);
+        }
+        if (u.avatarUrl) {
+          const avBtn = el('button', 'adm-btn-neutral', d.actClearAvatar); avBtn.type = 'button';
+          avBtn.addEventListener('click', () => runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/clear-avatar`, 'POST', [avBtn], () => loadAdminUsers()));
+          actions.appendChild(avBtn);
+        }
+        const suspBtn = el('button', u.suspended_at ? 'adm-btn-approve' : 'adm-btn-reject', u.suspended_at ? d.restoreUser : d.suspendUser);
+        suspBtn.type = 'button';
+        suspBtn.addEventListener('click', () => {
+          if (!u.suspended_at && !window.confirm(d.confirmSuspend)) return;
+          void runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/${u.suspended_at ? 'restore' : 'suspend'}`, 'POST', [suspBtn], () => Promise.all([loadAdminUsers(), loadAllAdminData()]));
+        });
+        actions.appendChild(suspBtn);
+        card.appendChild(actions);
+      }
+
+      list.appendChild(card);
+    });
+  }
+
   function renderAdminPanel() {
     const d = t();
+    const ov = admState.overview || {};
     const pendingUpdates = admState.updates.filter(u => u.status === 'pending');
     const pendingChurches = admState.churches.filter(c => c.status === 'pending');
+    const approvedChurchesList = admState.churches.filter(c => c.status === 'approved');
+    const pendingChoirs = admState.choirs.filter(c => c.status === 'pending');
     const openReports = admState.reports;
     const feedbackItems = admState.feedback;
+    const pendingObispo = Number(ov.pendingObispo || 0);
 
-    $('adm-cnt-updates').textContent = String(pendingUpdates.length);
-    $('adm-cnt-churches').textContent = String(pendingChurches.length);
-    $('adm-cnt-reports').textContent = String(openReports.length);
-    $('adm-cnt-feedback').textContent = String(feedbackItems.length);
+    const setBadge = (id, count, muted = false) => {
+      const node = $(id);
+      if (!node) return;
+      node.textContent = String(count);
+      node.classList.toggle('is-zero', count === 0);
+      node.classList.toggle('is-muted', muted);
+    };
+    setBadge('adm-cnt-accounts', ov.totalUsers ?? admState.recentUsers.length, true);
+    setBadge('adm-cnt-updates', pendingUpdates.length, false);
+    setBadge('adm-cnt-churches', pendingChurches.length, false);
+    setBadge('adm-cnt-choirs', pendingChoirs.length, false);
+    setBadge('adm-cnt-reports', openReports.length, false);
+    setBadge('adm-cnt-feedback', feedbackItems.length, false);
+    setBadge('adm-cnt-reactions', admState.reactions.length, true);
 
-    const totalPending = pendingUpdates.length + pendingChurches.length + openReports.length + feedbackItems.length;
+    const totalPending = pendingUpdates.length + pendingChurches.length + pendingChoirs.length + openReports.length + feedbackItems.length + pendingObispo;
     const dot = $('ws-admin-pending-dot');
     dot.textContent = String(totalPending);
     dot.hidden = totalPending === 0;
 
+    const titles = {
+      overview: d.admTabOverview,
+      accounts: d.admTabAccounts,
+      updates: d.admTabUpdates,
+      churches: d.admTabChurches,
+      choirs: d.admTabChoirs,
+      comments: d.admTabComments,
+      feedback: d.admTabFeedback,
+      reactions: d.admTabReactions,
+    };
+    if ($('adm-section-title')) $('adm-section-title').textContent = titles[admTab] || d.admTabOverview;
+    if ($('adm-last-updated')) {
+      $('adm-last-updated').textContent = admLastUpdatedTs ? `${d.admUpdatedPrefix} ${fmtDate(admLastUpdatedTs)}` : '';
+    }
+
     document.querySelectorAll('[data-adm-tab]').forEach(btn => {
       const on = btn.dataset.admTab === admTab;
       btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-selected', String(on));
+      btn.setAttribute('aria-current', on ? 'page' : 'false');
     });
-    ['overview', 'updates', 'churches', 'comments', 'feedback'].forEach(k => {
+    VALID_ADMIN_TABS.forEach(k => {
       const pane = $(`adm-pane-${k}`);
       if (pane) pane.hidden = admTab !== k;
     });
 
-    // 1. Overview KPIs
+    // 1. Overview (Urgent Strip + KPIs + Provider Breakdown + Recent Logins)
+    const urgStrip = $('adm-urgent-strip');
+    if (urgStrip) {
+      urgStrip.innerHTML = '';
+      const urgentItems = [
+        [d.urgUpdates, pendingUpdates.length, () => setAdminSection('updates')],
+        [d.urgChurches, pendingChurches.length, () => { chFilter = 'pending'; setAdminSection('churches'); }],
+        [d.urgReports, openReports.length, () => { cmtFilter = 'reports'; setAdminSection('comments'); }],
+        [d.urgObispo, pendingObispo, () => { usrFilter = 'pending_obispo'; setAdminSection('accounts'); void loadAdminUsers(); }],
+        [d.urgChoirs, pendingChoirs.length, () => setAdminSection('choirs')],
+        [d.urgFeedback, feedbackItems.length, () => setAdminSection('feedback')],
+      ].filter(([, count]) => count > 0);
+      urgStrip.hidden = urgentItems.length === 0;
+      urgentItems.forEach(([label, count, onClick]) => {
+        const b = el('button', 'adm-urgent-card');
+        b.type = 'button';
+        b.append(el('span', '', label), el('strong', '', count));
+        b.addEventListener('click', onClick);
+        urgStrip.appendChild(b);
+      });
+    }
+
     const kpiGrid = $('adm-kpi-grid');
     if (kpiGrid) {
       kpiGrid.innerHTML = '';
-      const ov = admState.overview || {};
       const cards = [
-        [d.kpiPendingUpdates, pendingUpdates.length, pendingUpdates.length > 0],
-        [d.kpiPendingChurches, pendingChurches.length, pendingChurches.length > 0],
-        [d.kpiOpenReports, openReports.length, openReports.length > 0],
-        [d.kpiFeedback, feedbackItems.length, feedbackItems.length > 0],
-        [d.kpiMembers, ov.totalUsers ?? '—', false],
-        [d.kpiVerified, ov.verifiedUsers ?? '—', false],
-        [d.kpiNew7d, ov.newUsers7d ?? '—', false],
-        [d.kpiApprovedChurches, ov.approvedChurches ?? '—', false],
-        [d.kpiActiveComments, ov.totalComments ?? '—', false],
-        [d.kpiOAuth, ov.oauthProviders ? `${ov.oauthProviders.apple || 0} / ${ov.oauthProviders.google || 0}` : '—', false],
+        [d.kpiMembers, ov.totalUsers ?? '—', null, false],
+        [d.kpiActiveSessions, ov.activeSessions ?? '—', ov.activeLoggedInUsers !== undefined ? d.kpiActiveUsersSub(ov.activeLoggedInUsers) : null, false],
+        [d.kpiNew7d, ov.newUsers7d ?? '—', null, false],
+        [d.kpiVerified, ov.verifiedUsers ?? '—', null, false],
+        [d.kpiSuspended, ov.suspendedUsers ?? '—', null, Number(ov.suspendedUsers || 0) > 0],
+        [d.kpiPush, ov.activePushDevices ?? '—', null, false],
+        [d.kpiApprovedChurches, ov.approvedChurches ?? '—', null, false],
+        [d.kpiApprovedChoirs, ov.approvedChoirs ?? '—', null, false],
+        [d.kpiActiveComments, ov.totalComments ?? '—', null, false],
       ];
-      cards.forEach(([label, val, attn]) => {
+      cards.forEach(([label, val, sub, attn]) => {
         const c = el('div', 'adm-kpi' + (attn ? ' is-attention' : ''));
         c.append(el('span', '', label), el('strong', '', val));
+        if (sub) c.appendChild(el('small', '', sub));
         kpiGrid.appendChild(c);
       });
     }
 
-    // 2. Church Updates
+    const provCard = $('adm-provider-card');
+    if (provCard) {
+      provCard.innerHTML = '';
+      const head = el('div', 'adm-surface-head');
+      head.appendChild(el('h3', '', d.provTitle));
+      provCard.appendChild(head);
+
+      const appleN = Number(ov.oauthProviders?.apple || 0);
+      const googleN = Number(ov.oauthProviders?.google || 0);
+      const totalU = Number(ov.totalUsers || 0);
+      const emailN = Math.max(0, totalU - appleN - googleN);
+      const denom = Math.max(1, appleN + googleN + emailN);
+
+      const track = el('div', 'adm-bar-track');
+      const sApple = el('div', 'adm-bar-seg is-apple'); sApple.style.width = `${(appleN / denom) * 100}%`;
+      const sGoogle = el('div', 'adm-bar-seg is-google'); sGoogle.style.width = `${(googleN / denom) * 100}%`;
+      const sEmail = el('div', 'adm-bar-seg is-email'); sEmail.style.width = `${(emailN / denom) * 100}%`;
+      track.append(sApple, sGoogle, sEmail);
+      provCard.appendChild(track);
+
+      const legend = el('div', 'adm-provider-legend');
+      [
+        [d.provApple, appleN, '#181414'],
+        [d.provGoogle, googleN, 'var(--ebp-burgundy)'],
+        [d.provEmail, emailN, '#a89a87'],
+      ].forEach(([lbl, val, color]) => {
+        const item = el('div', 'adm-legend-item');
+        const sp = el('span');
+        const dotEl = el('i', 'adm-legend-dot');
+        dotEl.style.background = color;
+        sp.append(dotEl, document.createTextNode(lbl));
+        item.append(sp, el('strong', '', val));
+        legend.appendChild(item);
+      });
+      provCard.appendChild(legend);
+    }
+
+    const recCard = $('adm-recent-logins-card');
+    if (recCard) {
+      recCard.innerHTML = '';
+      const head = el('div', 'adm-surface-head');
+      head.appendChild(el('h3', '', d.recentLoginsTitle));
+      const allBtn = el('button', 'auth-text-link', d.viewAllAccounts);
+      allBtn.type = 'button';
+      allBtn.addEventListener('click', () => setAdminSection('accounts'));
+      head.appendChild(allBtn);
+      recCard.appendChild(head);
+
+      const miniList = el('div', 'ws-mini-list');
+      if (!admState.recentUsers.length) {
+        miniList.appendChild(el('p', 'ws-mini-empty', d.emptyAccounts));
+      } else {
+        admState.recentUsers.slice(0, 6).forEach(u => {
+          const row = el('div', 'ws-mini-row');
+          const av = el('div', 'ws-mini-av');
+          if (typeof u.avatarUrl === 'string' && u.avatarUrl.startsWith(window.EBPAuth.AVATAR_CDN_PREFIX)) {
+            const img = document.createElement('img');
+            img.src = u.avatarUrl;
+            img.alt = '';
+            av.appendChild(img);
+          } else {
+            av.textContent = (u.initials || 'U').slice(0, 2).toUpperCase();
+          }
+          const body = el('div', 'ws-mini-body');
+          body.appendChild(el('strong', '', u.name || u.email));
+          const authStr = u.providers?.length ? u.providers.map(p => p === 'apple' ? 'Apple' : p === 'google' ? 'Google' : p).join('+') : d.provEmailChip;
+          const sub = [authStr, u.ministry ? ministryLabel(u.ministry) : null, u.lastLoginAt ? `${d.lblLastLogin}: ${fmtRelative(u.lastLoginAt)}` : fmtRelative(u.createdAt)].filter(Boolean).join(' · ');
+          body.appendChild(el('small', '', sub));
+          row.append(av, body);
+          if (u.activeSessions > 0) {
+            const sc = el('span', 'adm-chip is-green');
+            sc.append(el('span', 'adm-live-dot'), document.createTextNode(String(u.activeSessions)));
+            row.appendChild(sc);
+          }
+          miniList.appendChild(row);
+        });
+      }
+      recCard.appendChild(miniList);
+    }
+
+    // 2. Accounts & Logins
+    renderAdminAccounts();
+
+    // 3. Church Updates
     const upList = $('adm-list-updates');
     if (upList) {
       upList.innerHTML = '';
@@ -734,7 +1654,7 @@
           const cur = item.current || {};
           const head = el('div', 'adm-card-head');
           const left = el('div');
-          left.appendChild(el('h3', 'adm-card-title', cur.name || item.churchId));
+          left.appendChild(el('h3', 'adm-card-title', churchDisplayName(cur.name || item.churchId, cur.city)));
           left.appendChild(el('p', 'adm-card-meta', [[cur.city, cur.state, cur.country].filter(Boolean).join(', '), fmtDate(item.createdAt)].filter(Boolean).join(' · ')));
           const chips = el('div', 'adm-chips');
           (item.changeTypes || []).forEach(ct => chips.appendChild(el('span', 'adm-chip', d.changeTypes[ct] || ct)));
@@ -758,7 +1678,7 @@
           }
           if (rows.length) {
             const tbl = el('table', 'adm-diff-table');
-            tbl.innerHTML = `<thead><tr><th></th><th></th><th></th></tr></thead><tbody></tbody>`;
+            tbl.innerHTML = '<thead><tr><th></th><th></th><th></th></tr></thead><tbody></tbody>';
             const ths = tbl.querySelectorAll('th');
             ths[0].textContent = d.fieldCol; ths[1].textContent = d.currentCol; ths[2].textContent = d.proposedCol;
             const tbody = tbl.querySelector('tbody');
@@ -794,20 +1714,26 @@
       }
     }
 
-    // 3. New Churches
+    // 4. Churches (Pending + Approved)
+    document.querySelectorAll('[data-ch-filter]').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.chFilter === chFilter);
+    });
     const chList = $('adm-list-churches');
     if (chList) {
       chList.innerHTML = '';
-      if (!pendingChurches.length) {
+      const listToShow = chFilter === 'approved' ? approvedChurchesList : pendingChurches;
+      if (!listToShow.length) {
         chList.appendChild(el('p', 'adm-empty', d.emptyChurches));
       } else {
-        pendingChurches.forEach(c => {
+        listToShow.forEach(c => {
           const card = el('article', 'adm-card');
           const head = el('div', 'adm-card-head');
           const left = el('div');
-          left.appendChild(el('h3', 'adm-card-title', c.name));
+          left.appendChild(el('h3', 'adm-card-title', churchDisplayName(c.name, c.city)));
           left.appendChild(el('p', 'adm-card-meta', [c.address, c.city, c.state, c.postalCode, c.country].filter(Boolean).join(', ')));
-          head.appendChild(left);
+          const chips = el('div', 'adm-chips');
+          chips.appendChild(el('span', 'adm-chip' + (c.status === 'approved' ? ' is-green' : ' is-warn'), c.status === 'approved' ? d.chFilterApproved : d.chFilterPending));
+          head.append(left, chips);
           card.appendChild(head);
 
           const lines = [
@@ -821,7 +1747,7 @@
             const links = el('div', 'adm-map-links');
             const am = el('a', '', 'Apple Maps ↗'); am.href = `https://maps.apple.com/?ll=${c.lat},${c.lng}&q=${encodeURIComponent(c.name)}`; am.target = '_blank'; am.rel = 'noopener noreferrer';
             const gm = el('a', '', 'Google Maps ↗'); gm.href = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`; gm.target = '_blank'; gm.rel = 'noopener noreferrer';
-            const sv = el('a', '', 'Google Street View ↗'); sv.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c.lat},${c.lng}`; sv.target = '_blank'; sv.rel = 'noopener noreferrer';
+            const sv = el('a', '', 'Street View ↗'); sv.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c.lat},${c.lng}`; sv.target = '_blank'; sv.rel = 'noopener noreferrer';
             links.append(am, gm, sv);
             card.appendChild(links);
           }
@@ -829,22 +1755,57 @@
           const strip = renderPhotoStrip(c.photos, d.propPhotos);
           if (strip) card.appendChild(strip);
 
-          const actions = el('div', 'adm-actions');
-          const okBtn = el('button', 'adm-btn-approve', d.approveChurch); okBtn.type = 'button';
-          const noBtn = el('button', 'adm-btn-reject', d.rejectChurch); noBtn.type = 'button';
-          okBtn.addEventListener('click', () => runAdminMutation(`/mod/churches/${encodeURIComponent(c.id)}/approve`, 'POST', [okBtn, noBtn]));
-          noBtn.addEventListener('click', () => runAdminMutation(`/mod/churches/${encodeURIComponent(c.id)}/reject`, 'POST', [okBtn, noBtn]));
-          actions.append(okBtn, noBtn);
-          card.appendChild(actions);
+          if (c.status === 'pending') {
+            const actions = el('div', 'adm-actions');
+            const okBtn = el('button', 'adm-btn-approve', d.approveChurch); okBtn.type = 'button';
+            const noBtn = el('button', 'adm-btn-reject', d.rejectChurch); noBtn.type = 'button';
+            okBtn.addEventListener('click', () => runAdminMutation(`/mod/churches/${encodeURIComponent(c.id)}/approve`, 'POST', [okBtn, noBtn]));
+            noBtn.addEventListener('click', () => runAdminMutation(`/mod/churches/${encodeURIComponent(c.id)}/reject`, 'POST', [okBtn, noBtn]));
+            actions.append(okBtn, noBtn);
+            card.appendChild(actions);
+          }
           chList.appendChild(card);
         });
       }
     }
 
-    // 4. Comments & Reports
+    // 5. Choirs
+    const choList = $('adm-list-choirs');
+    if (choList) {
+      choList.innerHTML = '';
+      if (!admState.choirs.length) {
+        choList.appendChild(el('p', 'adm-empty', d.emptyChoirs));
+      } else {
+        admState.choirs.forEach(c => {
+          const card = el('article', 'adm-card');
+          const head = el('div', 'adm-card-head');
+          const left = el('div');
+          left.appendChild(el('h3', 'adm-card-title', `${c.nameEs || c.slug}${c.nameEn && c.nameEn !== c.nameEs ? ` · ${c.nameEn}` : ''}`));
+          const meta = [c.slug, c.churchContext || null, c.submittedByName ? `${d.submittedBy}: ${c.submittedByName}` : null, fmtDate(c.createdAt)].filter(Boolean).join(' · ');
+          left.appendChild(el('p', 'adm-card-meta', meta));
+          const chips = el('div', 'adm-chips');
+          chips.appendChild(el('span', 'adm-chip' + (c.status === 'approved' ? ' is-green' : ' is-warn'), c.status === 'approved' ? d.choirApprovedTag : d.choirPendingTag));
+          head.append(left, chips);
+          card.appendChild(head);
+
+          if (c.status === 'pending') {
+            const actions = el('div', 'adm-actions');
+            const okBtn = el('button', 'adm-btn-approve', d.approveChoir); okBtn.type = 'button';
+            const noBtn = el('button', 'adm-btn-reject', d.rejectChoir); noBtn.type = 'button';
+            okBtn.addEventListener('click', () => runAdminMutation(`/mod/choirs/${encodeURIComponent(c.slug)}/approve`, 'POST', [okBtn, noBtn]));
+            noBtn.addEventListener('click', () => runAdminMutation(`/mod/choirs/${encodeURIComponent(c.slug)}/reject`, 'POST', [okBtn, noBtn]));
+            actions.append(okBtn, noBtn);
+            card.appendChild(actions);
+          }
+          choList.appendChild(card);
+        });
+      }
+    }
+
+    // 6. Comments & Reports
     renderAdminComments();
 
-    // 5. Web Feedback Inbox
+    // 7. Web Feedback Inbox
     const fbList = $('adm-list-feedback');
     if (fbList) {
       fbList.innerHTML = '';
@@ -879,6 +1840,34 @@
         });
       }
     }
+
+    // 8. Hymn Reactions
+    const rList = $('adm-list-reactions');
+    if (rList) {
+      rList.innerHTML = '';
+      if (!admState.reactions.length) {
+        rList.appendChild(el('p', 'adm-empty', d.emptyReactions));
+      } else {
+        admState.reactions.forEach(h => {
+          const row = el('div', 'adm-reaction-row');
+          const left = el('div');
+          const rawSlug = String(h.hymnId || '');
+          const linkId = rawSlug.replace(/-/g, ' ').toUpperCase();
+          const a = el('a', 'adm-reaction-link', `${d.hymnLbl} ${linkId} ↗`);
+          a.href = `/himnos/${encodeURIComponent(linkId)}`;
+          left.appendChild(a);
+          if (h.updatedAt) left.appendChild(el('p', 'adm-card-meta', fmtRelative(h.updatedAt)));
+
+          const chips = el('div', 'adm-chips');
+          chips.appendChild(el('span', 'adm-chip is-green', `${d.likesLbl}: ${h.likesCount || 0}`));
+          if (Number(h.dislikesCount || 0) > 0) {
+            chips.appendChild(el('span', 'adm-chip is-warn', `${d.dislikesLbl}: ${h.dislikesCount}`));
+          }
+          row.append(left, chips);
+          rList.appendChild(row);
+        });
+      }
+    }
   }
 
   function renderAdminComments() {
@@ -905,20 +1894,27 @@
         const card = el('article', 'adm-card');
         const head = el('div', 'adm-card-head');
         const left = el('div');
-        left.appendChild(el('h3', 'adm-card-title', r.name || 'Miembro'));
-        left.appendChild(el('p', 'adm-card-meta', [r.verse_id, fmtDate(r.created_at)].filter(Boolean).join(' · ')));
+        left.appendChild(el('h3', 'adm-card-title', r.author_name || 'Miembro'));
+        left.appendChild(el('p', 'adm-card-meta', [`${d.hymnLbl} ${r.verse_id || '—'}`, fmtDate(r.created_at)].join(' · ')));
         const chips = el('div', 'adm-chips');
-        if (r.reason) chips.appendChild(el('span', 'adm-chip is-warn', `${d.reasonLbl} ${r.reason}`));
+        chips.appendChild(el('span', 'adm-chip is-warn', `${d.reasonLbl} ${r.reason || 'report'}`));
         head.append(left, chips);
         card.appendChild(head);
+
         card.appendChild(el('p', 'adm-body-text', r.body || ''));
+        if (r.details) card.appendChild(el('p', 'adm-card-meta', `${d.noteLbl} ${r.details}`));
 
         const actions = el('div', 'adm-actions');
         const hideBtn = el('button', 'adm-btn-reject', d.hideComment); hideBtn.type = 'button';
-        const dismissBtn = el('button', 'adm-btn-neutral', d.dismissReport); dismissBtn.type = 'button';
-        hideBtn.addEventListener('click', () => runAdminMutation(`/mod/comments/${encodeURIComponent(r.comment_id)}/hide`, 'POST', [hideBtn, dismissBtn]));
-        dismissBtn.addEventListener('click', () => runAdminMutation(`/mod/reports/${encodeURIComponent(r.id)}/dismiss`, 'POST', [hideBtn, dismissBtn]));
-        actions.append(hideBtn, dismissBtn);
+        const dismBtn = el('button', 'adm-btn-neutral', d.dismissReport); dismBtn.type = 'button';
+        hideBtn.addEventListener('click', () => runAdminMutation(`/mod/comments/${encodeURIComponent(r.comment_id)}/hide`, 'POST', [hideBtn, dismBtn]));
+        dismBtn.addEventListener('click', () => runAdminMutation(`/mod/reports/${encodeURIComponent(r.id)}/dismiss`, 'POST', [hideBtn, dismBtn]));
+        actions.append(hideBtn, dismBtn);
+        if (r.user_id && r.user_id !== window.EBPAuth.getUser()?.id) {
+          const suspBtn = el('button', 'adm-btn-neutral', d.suspendUser); suspBtn.type = 'button';
+          suspBtn.addEventListener('click', () => runAdminMutation(`/mod/users/${encodeURIComponent(r.user_id)}/suspend`, 'POST', [hideBtn, dismBtn, suspBtn]));
+          actions.appendChild(suspBtn);
+        }
         card.appendChild(actions);
         list.appendChild(card);
       });
@@ -934,12 +1930,13 @@
       const head = el('div', 'adm-card-head');
       const left = el('div');
       left.appendChild(el('h3', 'adm-card-title', c.authorName || 'Miembro'));
-      left.appendChild(el('p', 'adm-card-meta', [c.verseId, c.authorEmail, fmtDate(c.createdAt)].filter(Boolean).join(' · ')));
+      left.appendChild(el('p', 'adm-card-meta', [`${d.hymnLbl} ${c.verseId || '—'}`, fmtDate(c.createdAt), c.authorEmail || ''].filter(Boolean).join(' · ')));
       const chips = el('div', 'adm-chips');
-      if (c.reportsCount > 0) chips.appendChild(el('span', 'adm-chip is-warn', `${c.reportsCount} rep.`));
-      if (c.hiddenAt) chips.appendChild(el('span', 'adm-chip', d.cmtFilterHidden));
+      if (c.hiddenAt) chips.appendChild(el('span', 'adm-chip is-warn', d.cmtFilterHidden));
+      if (c.openReportsCount > 0) chips.appendChild(el('span', 'adm-chip is-warn', `${c.openReportsCount} rep.`));
       head.append(left, chips);
       card.appendChild(head);
+
       card.appendChild(el('p', 'adm-body-text', c.body || ''));
 
       const actions = el('div', 'adm-actions');
@@ -979,20 +1976,26 @@
       if (key && typeof d[key] === 'string') node.textContent = d[key];
     });
     syncGuestFormUI();
-    if (signedIn) renderMemberWorkspace();
+    if (signedIn) {
+      renderMemberWorkspace();
+      if (editingProfile) populateProfileForm();
+    }
   }
 
   function renderAll() {
     const signedIn = Boolean(window.EBPAuth?.isSignedIn?.());
     $('auth-guest-view').hidden = signedIn;
     $('auth-member-view').hidden = !signedIn;
-    if (!signedIn) admLoadedOnce = false;
+    if (!signedIn) {
+      admLoadedOnce = false;
+      memberLoadedOnce = false;
+      editingProfile = false;
+    }
     applyCopy();
   }
 
   // ── Event Binding ───────────────────────────────────────────────────────
   function init() {
-    // Inline pill toggle (Sign In <-> Create Account / Reset -> Sign In)
     $('auth-mode-switch')?.addEventListener('click', () => {
       authMode = authMode === 'login' ? 'register' : 'login';
       showAlert($('auth-alert'), '');
@@ -1010,7 +2013,6 @@
       void startAppleSignIn();
     });
 
-    // Show/hide password
     $('auth-pass-toggle')?.addEventListener('click', () => {
       const inp = $('auth-password');
       const btn = $('auth-pass-toggle');
@@ -1022,7 +2024,6 @@
       btn.querySelector('.ico-eye-off').hidden = !show;
     });
 
-    // Form submit
     $('auth-form')?.addEventListener('submit', async e => {
       e.preventDefault();
       if (!window.EBPAuth) return;
@@ -1090,7 +2091,10 @@
     $('ws-sync-now')?.addEventListener('click', async () => {
       const btn = $('ws-sync-now');
       btn.disabled = true;
-      const res = await window.EBPAuth.refreshSync(true);
+      const [res] = await Promise.all([
+        window.EBPAuth.refreshSync(true),
+        loadMemberDirectoryData(),
+      ]);
       btn.disabled = false;
       showAlert($('ws-status'), res.ok ? t().syncDone : t().syncErr, res.ok ? 'success' : 'warn');
       renderMemberWorkspace();
@@ -1111,28 +2115,128 @@
       renderAll();
     });
 
+    $('ws-stat-friends')?.addEventListener('click', () => {
+      commTab = 'friends';
+      renderMemberCommunityCard();
+      $('ws-community-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    $('ws-stat-notifs')?.addEventListener('click', () => {
+      commTab = 'notifs';
+      renderMemberCommunityCard();
+      $('ws-community-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    document.querySelectorAll('[data-comm-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        commTab = btn.dataset.commTab === 'notifs' ? 'notifs' : 'friends';
+        renderMemberCommunityCard();
+      });
+    });
+
+    $('ws-accept-ugc-btn')?.addEventListener('click', async () => {
+      const btn = $('ws-accept-ugc-btn');
+      btn.disabled = true;
+      const res = await window.EBPAuth.acceptUgcTerms();
+      btn.disabled = false;
+      showAlert($('ws-status'), res.ok ? t().ugcAcceptedOk : t().profileSaveErr, res.ok ? 'success' : 'warn');
+      renderMemberWorkspace();
+    });
+
+    $('ws-edit-profile-btn')?.addEventListener('click', () => {
+      editingProfile = !editingProfile;
+      if (editingProfile) populateProfileForm();
+      renderMemberWorkspace();
+    });
+    $('ws-cancel-profile-btn')?.addEventListener('click', () => {
+      editingProfile = false;
+      renderMemberWorkspace();
+    });
+
+    $('ws-profile-form')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const d = t();
+      const nameVal = ($('prof-name').value || '').trim();
+      if (nameVal.length < 2) {
+        showAlert($('ws-status'), d.errInvalidName, 'warn');
+        $('prof-name').focus();
+        return;
+      }
+      const curUser = window.EBPAuth?.getUser?.();
+      const chuSel = $('prof-church');
+      const selectedOpt = chuSel.options[chuSel.selectedIndex];
+      let churchId = chuSel.value || null;
+      let churchName = churchId ? (selectedOpt?.dataset?.churchName || selectedOpt?.textContent || null) : null;
+      if (churchId === '__keep_church__') {
+        churchId = curUser?.churchId || null;
+        churchName = curUser?.churchName || selectedOpt?.dataset?.churchName || null;
+      }
+
+      const saveBtn = $('ws-save-profile-btn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = d.savingProfile;
+      const res = await window.EBPAuth.updateProfile({
+        name: nameVal,
+        ministry: $('prof-ministry').value || null,
+        choir: $('prof-choir').value || null,
+        churchId,
+        churchName,
+        location: ($('prof-location').value || '').trim() || null,
+        showChurchLocation: $('prof-show-church').checked,
+        shareFavoritesWithFriends: $('prof-share-favs').checked,
+        showFriendsList: $('prof-show-friends').checked,
+        suggestToChurchMembers: $('prof-suggest-church').checked,
+        directoryVisibleToAll: $('prof-dir-visible').checked,
+        notifyCommentLikes: $('prof-notif-likes').checked,
+        notifyCommentReplies: $('prof-notif-replies').checked,
+        notifyFriends: $('prof-notif-friends').checked,
+      });
+      saveBtn.disabled = false;
+      saveBtn.textContent = d.saveProfile;
+      if (!res.ok) {
+        showAlert($('ws-status'), d.profileSaveErr, 'warn');
+        return;
+      }
+      editingProfile = false;
+      showAlert($('ws-status'), d.profileSaved, 'success');
+      renderMemberWorkspace();
+    });
+
     // Workspace tabs (Member | Admin)
     $('ws-tab-member')?.addEventListener('click', () => {
       wsTab = 'member';
-      if (location.hash === '#admin') history.replaceState(null, '', '/login');
+      if (location.hash.startsWith('#admin')) history.replaceState(null, '', '/login');
       renderMemberWorkspace();
     });
     $('ws-tab-admin')?.addEventListener('click', () => {
       if (!window.EBPAuth?.isAdmin?.()) return;
       wsTab = 'admin';
-      history.replaceState(null, '', '/login#admin');
+      const nextHash = admTab === 'overview' ? '#admin' : `#admin/${admTab}`;
+      history.replaceState(null, '', `/login${nextHash}`);
       renderMemberWorkspace();
     });
 
-    // Admin tabs & filters
+    // Admin sidebar & filters
     $('adm-refresh-all')?.addEventListener('click', () => void loadAllAdminData());
     document.querySelectorAll('[data-adm-tab]').forEach(btn => {
+      btn.addEventListener('click', () => setAdminSection(btn.dataset.admTab));
+    });
+
+    document.querySelectorAll('[data-usr-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
-        admTab = btn.dataset.admTab;
+        usrFilter = btn.dataset.usrFilter || 'recent';
+        void loadAdminUsers();
+      });
+    });
+    let usrDebounce = 0;
+    $('adm-usr-search')?.addEventListener('input', e => {
+      usrQuery = e.target.value || '';
+      clearTimeout(usrDebounce);
+      usrDebounce = window.setTimeout(() => void loadAdminUsers(), 260);
+    });
+
+    document.querySelectorAll('[data-ch-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        chFilter = btn.dataset.chFilter === 'approved' ? 'approved' : 'pending';
         renderAdminPanel();
-        if (admTab === 'comments' && cmtFilter !== 'reports' && !admState.comments.length) {
-          void loadAdminComments();
-        }
       });
     });
 
@@ -1142,12 +2246,11 @@
         void loadAdminComments();
       });
     });
-
     let cmtDebounce = 0;
     $('adm-cmt-search')?.addEventListener('input', e => {
       cmtQuery = e.target.value || '';
       clearTimeout(cmtDebounce);
-      cmtDebounce = window.setTimeout(() => void loadAdminComments(), 280);
+      cmtDebounce = window.setTimeout(() => void loadAdminComments(), 260);
     });
 
     // Sync listeners
@@ -1160,13 +2263,14 @@
       renderGoogleButton();
     });
     window.addEventListener('hashchange', () => {
-      if (location.hash === '#admin' && window.EBPAuth?.isAdmin?.()) {
-        wsTab = 'admin';
-        renderMemberWorkspace();
-      }
+      if (!window.EBPAuth?.isAdmin?.()) return;
+      const r = parseRouteHash();
+      wsTab = r.ws;
+      if (r.ws === 'admin') admTab = r.tab;
+      renderMemberWorkspace();
     });
 
-    // Re-render Google button if theme or viewport width changes
+    // Re-render Google button if theme or card width changes
     new MutationObserver(() => {
       if (!window.EBPAuth?.isSignedIn?.()) renderGoogleButton();
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -1185,7 +2289,6 @@
       new ResizeObserver(scheduleGsiResize).observe($('auth-guest-view'));
     }
 
-    // Wait briefly for Google GIS script if still loading
     let gsiTries = 0;
     const pollGsi = () => {
       if (window.google?.accounts?.id) {

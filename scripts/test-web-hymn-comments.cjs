@@ -156,6 +156,65 @@ test('Web hymn likes, comments, replies, edits, deletes & UGC terms work end-to-
   const list2 = await call('GET', '/verses/hymn-186/comments?sort=newest&limit=20', undefined, token);
   assert.equal(list2.status, 200);
   assert.equal(list2.data.comments.length, 0);
+
+  // 6. Member profile update (Ministry, Choir, Location, Privacy)
+  const profRes = await call('PUT', '/auth/profile', {
+    name: 'María González',
+    ministry: 'director_coro',
+    choir: 'esmirna',
+    location: 'Modesto, CA',
+    showChurchLocation: true,
+    shareFavoritesWithFriends: true,
+  }, token);
+  assert.equal(profRes.status, 200);
+  assert.equal(profRes.data.user.ministry, 'director_coro');
+  assert.equal(profRes.data.user.choir, 'esmirna');
+  assert.equal(profRes.data.user.location, 'Modesto, CA');
+  assert.equal(profRes.data.user.showChurchLocation, true);
+
+  // 7. Non-admin cannot access /mod/users or /mod/overview (403)
+  const nonAdm = await call('GET', '/mod/users', undefined, token);
+  assert.equal(nonAdm.status, 403);
+
+  // 8. Admin overview, accounts & active logins, and revoke-sessions
+  const admReg = await call('POST', '/auth/register', {
+    name: 'Admin User',
+    email: 'isaacduran167@gmail.com',
+    password: 'AdminStrongPassword123!',
+    language: 'es',
+  });
+  assert.equal(admReg.status, 200);
+  const adminToken = admReg.data.token;
+  db.prepare("UPDATE users SET role='admin', email_verified_at=?1 WHERE id=?2").run(Date.now(), admReg.data.user.id);
+
+  const ovRes = await call('GET', '/mod/overview', undefined, adminToken);
+  assert.equal(ovRes.status, 200);
+  assert.ok(ovRes.data.totalUsers >= 2);
+  assert.ok(ovRes.data.activeSessions >= 2);
+  assert.ok(ovRes.data.activeLoggedInUsers >= 2);
+  assert.equal(typeof ovRes.data.pendingChurchUpdates, 'number');
+  assert.equal(typeof ovRes.data.webFeedbackCount, 'number');
+
+  const activeUsersRes = await call('GET', '/mod/users?filter=active_sessions', undefined, adminToken);
+  assert.equal(activeUsersRes.status, 200);
+  const maria = activeUsersRes.data.users.find(u => u.id === reg.data.user.id);
+  assert.ok(maria);
+  assert.equal(maria.activeSessions, 1);
+  assert.ok(maria.lastLoginAt);
+  assert.equal(maria.ministry, 'director_coro');
+  assert.equal(maria.choir, 'esmirna');
+  assert.equal(maria.hasPassword, true);
+  assert.equal(maria.ugcTermsAccepted, true);
+
+  // Admin cannot revoke own sessions via moderation route (400)
+  const selfRev = await call('POST', `/mod/users/${admReg.data.user.id}/revoke-sessions`, {}, adminToken);
+  assert.equal(selfRev.status, 400);
+
+  // Admin revokes Maria's active sessions -> Maria's token is invalidated (401)
+  const revRes = await call('POST', `/mod/users/${reg.data.user.id}/revoke-sessions`, {}, adminToken);
+  assert.equal(revRes.status, 200);
+  const syncAfterRev = await call('GET', '/sync', undefined, token);
+  assert.equal(syncAfterRev.status, 401);
 });
 
 test('Web client bundles enforce login-only gating, UGC terms version, and Apple Web Client ID', () => {

@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/unified.css?v=20261205-v28">
-    <script defer src="/js/web-auth.js?v=20261205-v28"></script>
+    <script defer src="/js/web-auth.js?v=20261205-v29"></script>
     <script defer src="/js/unified.js?v=20261205-v28"></script>
 </head>
 <body>
@@ -111,41 +111,62 @@
             </div>
         </div>
 
-        <section id="lang-es"><div class="doc-head"><p class="eyebrow">HIMNARIO EL BUEN PASTOR</p><h1>Política de privacidad</h1><p class="doc-lead">Conoce cómo se guardan tus preferencias y cómo se utilizan los servicios del Himnario.</p><p class="doc-date">Última actualización: 25 de noviembre de 2026</p></div><div class="doc-layout"><aside class="doc-toc"><p class="doc-toc-title">En esta página</p><nav aria-label="Índice del documento" data-toc="es"></nav></aside><article class="doc-article">
+        <section id="lang-es"><div class="doc-head"><p class="eyebrow">HIMNARIO EL BUEN PASTOR</p><h1>Política de privacidad</h1><p class="doc-lead">Conoce cómo se guardan tus preferencias, cómo funciona la sincronización en la nube en la web y la app, y qué servicios utiliza el Himnario.</p><p class="doc-date">Última actualización: 5 de diciembre de 2026</p></div><div class="doc-layout"><aside class="doc-toc"><p class="doc-toc-title">En esta página</p><nav aria-label="Índice del documento" data-toc="es"></nav></aside><article class="doc-article">
             <div class="callout">
-            <p><strong>En resumen:</strong> El himnario web guarda tus favoritos, listas y preferencias en este navegador. En la aplicación móvil, la cuenta es opcional: al registrarte o iniciar sesión, se envían datos al servicio de cuenta y sincronización en Cloudflare.</p>
+            <p><strong>En resumen:</strong> Puedes usar el himnario web y la aplicación móvil sin cuenta: tus favoritos, listas y preferencias permanecen únicamente en tu dispositivo o navegador. Si decides iniciar sesión en <a href="/login">la web</a> o en la app (con Apple, Google o correo), tus favoritos, listas, perfil y comentarios se sincronizan con nuestro servicio seguro en Cloudflare.</p>
             </div>
 
             <h2>Tu privacidad al usar el himnario</h2>
-            <p class="section-intro">Esta declaración explica qué información utilizan el sitio y la aplicación móvil para ofrecer el catálogo de alabanzas, guardar tus preferencias, gestionar una cuenta opcional y recibir comentarios.</p>
+            <p class="section-intro">Esta declaración explica qué información utilizan el sitio web y la aplicación móvil para ofrecer el catálogo de alabanzas, guardar tus preferencias locales, sincronizar una cuenta opcional en la nube y recibir comentarios o sugerencias de iglesias.</p>
             <div class="privacy-facts" aria-label="Resumen de privacidad">
-                <div class="privacy-fact"><strong>Sin registro</strong><span>Puedes buscar y leer alabanzas sin crear una cuenta.</span></div>
-                <div class="privacy-fact"><strong>Guardado local</strong><span>Favoritos, listas y ajustes permanecen en este navegador.</span></div>
-                <div class="privacy-fact"><strong>Cuenta móvil opcional</strong><span>Al iniciar sesión, la aplicación usa un servicio en la nube para guardar datos de tu cuenta y del himnario.</span></div>
+                <div class="privacy-fact"><strong>Sin registro</strong><span>Puedes buscar, leer alabanzas y escuchar grabaciones sin crear una cuenta.</span></div>
+                <div class="privacy-fact"><strong>Local por defecto</strong><span>Sin iniciar sesión, favoritos, listas y ajustes permanecen solo en este navegador.</span></div>
+                <div class="privacy-fact"><strong>Nube opcional (Web y App)</strong><span>Al iniciar sesión en <code>/login</code> o en la app, tus favoritos, listas y perfil se sincronizan vía Cloudflare D1.</span></div>
             </div>
             <h2 id="intro"><span class="section-num">1.</span> Introducción</h2>
-            <p>El sitio permite consultar himnos y estribillos, leer sus letras y escuchar las grabaciones disponibles. No pide registro ni datos personales para estas funciones. La aplicación móvil se describe en la sección 5.</p>
+            <p>El sitio permite consultar himnos y estribillos, leer sus letras y escuchar las grabaciones disponibles sin pedir registro ni datos personales. De forma opcional, puedes iniciar sesión en <a href="/login">himnarioebp.com/login</a> para cargar o respaldar tus favoritos y listas en la nube, editar tu perfil comunitario y comentar en las alabanzas. Los detalles específicos de la aplicación móvil se describen en la sección 5.</p>
 
-            <h2 id="info-collect"><span class="section-num">2.</span> Datos guardados en tu navegador</h2>
-            <p>Para recordar tus elecciones, el himnario guarda localmente:</p>
+            <h2 id="info-collect"><span class="section-num">2.</span> Datos guardados en tu navegador y sincronización web</h2>
+            <p>Sin iniciar sesión, el himnario web guarda localmente en tu navegador (<code>localStorage</code>):</p>
             <ul>
                 <li>Favoritos, listas personales y alabanzas recientes.</li>
-                <li>Preferencia de tema y tamaño de letra.</li>
-                <li>La búsqueda se procesa en el navegador y no se guarda como historial por este sitio.</li>
+                <li>Preferencia de idioma, tema (claro, oscuro o sistema) y tamaño de letra.</li>
+                <li>La búsqueda se procesa en el navegador y este sitio no guarda un historial de búsqueda.</li>
             </ul>
-            <p>Estos datos no se sincronizan con la aplicación móvil ni con otros dispositivos. Puedes borrarlos desde los ajustes del navegador al eliminar los datos de este sitio.</p>
+            <p>Mientras no inicies sesión, estos datos permanecen solo en este navegador y no se envían a ningún servidor. Puedes borrarlos en cualquier momento desde los ajustes del navegador al eliminar los datos de este sitio.</p>
+
+            <h3>Subir, cargar y sincronizar favoritos en la nube desde la web</h3>
+            <p>Si inicias sesión en <a href="/login">himnarioebp.com/login</a> con Apple, Google o correo y contraseña:</p>
+            <ul>
+                <li><strong>Fusión y carga a la nube:</strong> al iniciar sesión (o al pulsar «Sincronizar» en tu cuenta), el sitio combina automáticamente los favoritos y listas guardados localmente en este navegador con los que ya tenías en tu cuenta en Cloudflare D1 — sin borrar ninguno de los dos lados — y sube el resultado combinado a la nube para mantener sincronizados la web, iPhone, iPad y Android.</li>
+                <li><strong>Cambios automáticos:</strong> mientras permaneces con sesión iniciada, agregar o quitar favoritos, crear o modificar listas, o actualizar tu perfil (nombre, ministerio, coro, iglesia vinculada, ubicación y ajustes de privacidad y notificaciones) se guarda automáticamente en Cloudflare D1.</li>
+                <li><strong>Comentarios y «Me gusta» en alabanzas:</strong> únicamente los usuarios con sesión iniciada, correo verificado y normas comunitarias aceptadas pueden dar «Me gusta» o publicar, editar y eliminar comentarios en las alabanzas desde la web. Los comentarios publicados son públicos e incluyen tu nombre, iniciales y tus etiquetas opcionales de ministerio y coro (nunca tu correo electrónico).</li>
+                <li><strong>Almacenamiento de sesión web:</strong> la sesión de miembros se guarda en <code>localStorage</code> (con vigencia de hasta 30 días); las sesiones de administración permanecen restringidas a <code>sessionStorage</code> y se cierran automáticamente al cerrar la pestaña.</li>
+                <li><strong>Cerrar sesión en la web:</strong> detiene la sincronización en ese navegador, pero no elimina tu cuenta en la nube ni borra los datos locales guardados en el navegador.</li>
+            </ul>
+
+            <h3>Cambios y funciones que requieren la aplicación móvil</h3>
+            <p>Algunas acciones de cuenta y funciones nativas aún no están disponibles directamente en la web y deben realizarse desde la aplicación oficial para iOS o Android (o solicitando ayuda al correo de soporte):</p>
+            <ul>
+                <li><strong>Foto de perfil:</strong> subir, recortar, reemplazar, quitar tu foto de perfil en la nube o usar «Restaurar foto de Google».</li>
+                <li><strong>Eliminación permanente de cuenta:</strong> se realiza en la app desde «Ajustes» → «Cuenta» → «Eliminar cuenta» (si ya no tienes acceso a la app, puedes solicitarla por correo desde tu dirección registrada a <a href="mailto:isaacduran167@gmail.com?subject=Eliminaci%C3%B3n%20de%20cuenta%20%E2%80%94%20Himnario%20El%20Buen%20Pastor">isaacduran167@gmail.com</a>). Para cambiar tu contraseña desde la web, utiliza «Restablecer contraseña» en <a href="/login">la página de acceso</a>.</li>
+                <li><strong>Amistades, listas compartidas y bloqueos:</strong> enviar, aceptar o rechazar solicitudes de amistad, bloquear cuentas o enviar copias de listas a un hermano (en la web puedes consultar tu lista de amistades aceptadas y notificaciones en modo lectura).</li>
+                <li><strong>Sugerir nuevos coros:</strong> la web permite elegir coros integrados y aprobados; proponer un coro nuevo para revisión se realiza dentro de la app.</li>
+                <li><strong>Funciones nativas del dispositivo:</strong> descargas de audio sin conexión («Descargar todo»), notificaciones push en pantalla bloqueada, widgets de iOS y comentarios o fondos del Versículo de Hoy.</li>
+            </ul>
 
             <h2 id="info-use"><span class="section-num">3.</span> Uso de la Información</h2>
-            <p>Estos datos permiten que tus preferencias y colecciones estén disponibles cuando vuelvas a usar el himnario en el mismo navegador.</p>
+            <p>Utilizamos los datos locales y, cuando decides iniciar sesión, los datos sincronizados únicamente para operar el himnario:</p>
             <ul>
-                <li>Recordar los favoritos, listas, tema y tamaño de letra que eliges.</li>
-                <li>Mostrar el catálogo y reproducir las grabaciones que solicitas.</li>
+                <li>Recordar tus favoritos, listas, tema, idioma y tamaño de letra en este navegador y, si inicias sesión, mantenerlos sincronizados entre la web y tus dispositivos móviles.</li>
+                <li>Mostrar el catálogo, reproducir las grabaciones solicitadas y publicar tus comentarios o perfil comunitario conforme a tus preferencias de privacidad.</li>
+                <li>Revisar sugerencias de iglesias, actualizaciones del directorio y reportes enviados por la comunidad.</li>
             </ul>
 
             <h2 id="info-share"><span class="section-num">4.</span> Servicios externos</h2>
-            <p>Los favoritos, listas y preferencias del navegador se guardan localmente. El alojamiento del sitio y el almacenamiento de audio en producción utilizan Cloudflare. Al cargar la web o una grabación, el proveedor recibe solicitudes que pueden incluir la dirección IP y datos técnicos de conexión. La tipografía de la web se carga desde Google Fonts, lo que también genera solicitudes a Google. Estos proveedores procesan las solicitudes conforme a sus propias prácticas de privacidad.</p>
-            <p>Los formularios de comentarios están alojados por Google Forms. Al abrir un reporte con número o título de una alabanza, esos datos se incluyen en la dirección del formulario y se envían a Google para prellenar un campo, incluso antes de que envíes una respuesta. Las respuestas que envías se comparten con Google y con el propietario del formulario, y Google las procesa conforme a sus propias prácticas de privacidad. Evita incluir datos sensibles o información personal innecesaria.</p>
-            <p>Si usas el enlace de contacto, tu aplicación de correo gestiona el mensaje. Si compartes una alabanza, el servicio elegido gestiona lo que envías.</p>
+            <p>El alojamiento del sitio web, la API de cuenta y sincronización (Cloudflare Workers y D1), el almacenamiento de audio e imágenes (Cloudflare R2) y la protección contra envíos automatizados en formularios (Cloudflare Turnstile) utilizan Cloudflare. Al cargar el sitio, reproducir audio, iniciar sesión o enviar un formulario, Cloudflare recibe solicitudes que pueden incluir tu dirección IP y datos técnicos de conexión.</p>
+            <p>Los formularios web de <a href="/feedback">Comentarios</a> y las solicitudes de nuevas iglesias o actualizaciones en <a href="/churches/">Iglesias</a> se envían directamente a nuestro servicio protegido con Cloudflare Turnstile y se respaldan en Cloudflare D1 (con copia al correo de soporte) para que ningún reporte se pierda. Si una versión anterior de la app abre un enlace externo de Google Forms, Google procesa esa respuesta conforme a sus propias prácticas de privacidad. Evita incluir datos sensibles o información personal innecesaria.</p>
+            <p>La tipografía de la web se carga desde Google Fonts, el mapa interactivo de iglesias utiliza Apple MapKit JS y el inicio de sesión opcional en <code>/login</code> carga los scripts oficiales de Google Identity Services y Sign in with Apple JS cuando abres la página de acceso. Si usas un enlace de correo o compartes una alabanza, la aplicación o servicio que elijas gestiona lo que envías.</p>
 
             <h2 id="app"><span class="section-num">5.</span> Aplicación móvil</h2>
             <p>La aplicación Himnario El Buen Pastor para iOS (iPhone y iPad) y Android se puede usar sin crear una cuenta. El almacenamiento local y la cuenta opcional funcionan de la siguiente manera.</p>
@@ -212,41 +233,62 @@
             <h2 id="contact"><span class="section-num">8.</span> Contacto</h2>
             <p>Si tienes preguntas sobre esta política, escríbenos a <a href="mailto:isaacduran167@gmail.com?subject=Privacidad%20de%20Himnario%20El%20Buen%20Pastor" class="contact-link">isaacduran167@gmail.com</a>.</p>
         </article></div></section>
-        <section id="lang-en" hidden><div class="doc-head"><p class="eyebrow">HIMNARIO EL BUEN PASTOR</p><h1>Privacy policy</h1><p class="doc-lead">Learn how your preferences are stored and how the hymnal uses external services.</p><p class="doc-date">Last updated: November 25, 2026</p></div><div class="doc-layout"><aside class="doc-toc"><p class="doc-toc-title">On this page</p><nav aria-label="Document contents" data-toc="en"></nav></aside><article class="doc-article">
+        <section id="lang-en" hidden><div class="doc-head"><p class="eyebrow">HIMNARIO EL BUEN PASTOR</p><h1>Privacy policy</h1><p class="doc-lead">Learn how your preferences are stored, how optional cloud sync works on the web and in the app, and which services the hymnal uses.</p><p class="doc-date">Last updated: December 5, 2026</p></div><div class="doc-layout"><aside class="doc-toc"><p class="doc-toc-title">On this page</p><nav aria-label="Document contents" data-toc="en"></nav></aside><article class="doc-article">
             <div class="callout">
-            <p><strong>In short:</strong> The web hymnal saves your favorites, playlists, and preferences in this browser. In the mobile app, an account is optional: registering or signing in sends data to the account and sync service on Cloudflare.</p>
+            <p><strong>In short:</strong> You can use the web hymnal and mobile app without an account—your favorites, playlists, and settings stay solely in your browser or device. If you choose to sign in on <a href="/login">the website</a> or in the mobile app (with Apple, Google, or email), your favorites, playlists, profile, and comments sync with our secure Cloudflare service.</p>
             </div>
 
             <h2>Your privacy while using the hymnal</h2>
-            <p class="section-intro">This statement explains what information the site and mobile app use to provide the hymn catalog, remember your preferences, manage an optional account, and receive feedback.</p>
+            <p class="section-intro">This statement explains what information the website and mobile app use to provide the hymn catalog, remember local preferences, sync an optional cloud account, and handle feedback or church submissions.</p>
             <div class="privacy-facts" aria-label="Privacy summary">
-                <div class="privacy-fact"><strong>No account</strong><span>Browse and read hymns without creating an account.</span></div>
-                <div class="privacy-fact"><strong>Saved locally</strong><span>Favorites, playlists, and settings stay in this browser.</span></div>
-                <div class="privacy-fact"><strong>Optional mobile account</strong><span>When signed in, the app uses a cloud service to store your account and hymnal data.</span></div>
+                <div class="privacy-fact"><strong>No account needed</strong><span>Browse, read hymns, and listen to recordings without creating an account.</span></div>
+                <div class="privacy-fact"><strong>Local by default</strong><span>While signed out, favorites, playlists, and settings stay only in this browser.</span></div>
+                <div class="privacy-fact"><strong>Optional cloud sync</strong><span>Signing in at <code>/login</code> or in the app syncs favorites, playlists, and profile via Cloudflare D1.</span></div>
             </div>
             <h2 id="intro-en"><span class="section-num">1.</span> Introduction</h2>
-            <p>The site lets you browse hymns and choruses, read lyrics, and listen to available recordings. These features do not require registration or personal information. The mobile app is described in section 5.</p>
+            <p>The site lets you browse hymns and choruses, read lyrics, and listen to available recordings without registration or personal data. Optionally, you can sign in at <a href="/login">himnarioebp.com/login</a> to load or back up your favorites and playlists in the cloud, edit your community profile, and comment on hymns. Mobile-app-specific details are covered in section 5.</p>
 
-            <h2 id="info-collect-en"><span class="section-num">2.</span> Data Saved in Your Browser</h2>
-            <p>To remember your choices, the hymnal stores these items locally:</p>
+            <h2 id="info-collect-en"><span class="section-num">2.</span> Browser Storage &amp; Web Cloud Sync</h2>
+            <p>While signed out, the web hymnal stores these items locally in your browser (<code>localStorage</code>):</p>
             <ul>
                 <li>Favorites, personal playlists, and recently viewed hymns.</li>
-                <li>Theme and text-size preferences.</li>
-                <li>Search is processed in your browser and this site does not save a search history.</li>
+                <li>Language, theme (light, dark, or system), and text-size preferences.</li>
+                <li>Search runs locally in your browser and this site does not save a search history.</li>
             </ul>
-            <p>This data does not sync with the mobile app or other devices. You can remove it in your browser settings by clearing this site’s stored data.</p>
+            <p>While signed out, this data stays solely in this browser and is never uploaded to a server. You can erase it anytime by clearing this site’s data in your browser settings.</p>
+
+            <h3>Uploading, loading, and syncing favorites in the cloud on the web</h3>
+            <p>When you sign in at <a href="/login">himnarioebp.com/login</a> using Apple, Google, or email and password:</p>
+            <ul>
+                <li><strong>Cloud merge &amp; upload:</strong> on sign-in (and whenever you click “Sync now” in your account), the site automatically merges any local favorites and playlists saved in this browser with your existing cloud collections in Cloudflare D1—without discarding either side—and saves the combined list to the cloud so Web, iPhone, iPad, and Android stay in sync.</li>
+                <li><strong>Ongoing sync:</strong> while signed in on the web, adding or removing favorites, managing playlists, or updating your profile (name, ministry, choir, linked church, location, and privacy/notification preferences) automatically syncs to Cloudflare D1.</li>
+                <li><strong>Hymn comments &amp; likes:</strong> only signed-in users with a verified email and accepted Community Guidelines can like hymns or post, edit, and delete comments on the web. Published comments are public and show your name, initials, and optional ministry/choir tags (never your email address).</li>
+                <li><strong>Web session storage:</strong> member sessions are stored in browser <code>localStorage</code> (valid for up to 30 days); administrator sessions remain restricted to <code>sessionStorage</code> and clear automatically when the browser tab closes.</li>
+                <li><strong>Signing out on the web:</strong> stops cloud sync on that browser without deleting your cloud account or erasing local browser storage.</li>
+            </ul>
+
+            <h3>Account changes &amp; features that require the mobile app</h3>
+            <p>Some account actions and native features are not available directly in the web browser yet and require the official iOS or Android app (or contacting support):</p>
+            <ul>
+                <li><strong>Profile photo management:</strong> uploading, cropping, replacing, or removing your cloud profile photo, or using “Restore Google Photo”.</li>
+                <li><strong>Permanent account deletion:</strong> done inside the mobile app under “Settings” → “Account” → “Delete Account” (if you no longer have access to the app, email <a href="mailto:isaacduran167@gmail.com?subject=Account%20Deletion%20%E2%80%94%20Himnario%20El%20Buen%20Pastor">isaacduran167@gmail.com</a> from your registered address). To change your password from the web, use “Reset password” on <a href="/login">the sign-in page</a>.</li>
+                <li><strong>Friends, shared playlists &amp; blocking:</strong> sending, accepting, or declining friend requests, blocking accounts, or sending playlist copies to a friend (the web account page shows your accepted friends and notifications read-only).</li>
+                <li><strong>Suggesting new choirs:</strong> the web lets you choose built-in and approved choirs; submitting a new choir for review is done inside the app.</li>
+                <li><strong>Native device capabilities:</strong> offline audio downloads (“Download all”), lock-screen push notifications, iOS Home/Lock Screen widgets, QR scanning, and Verse of the Day community comments or custom backgrounds.</li>
+            </ul>
 
             <h2 id="info-use-en"><span class="section-num">3.</span> How We Use Your Information</h2>
-            <p>This data keeps your preferences and collections available when you return to the hymnal in the same browser.</p>
+            <p>We use local data—and, if you choose to sign in, synced cloud data—strictly to operate the hymnal:</p>
             <ul>
-                <li>Remember your favorites, playlists, theme, and text size.</li>
-                <li>Display the catalog and play recordings you request.</li>
+                <li>Remember your favorites, playlists, theme, language, and text size in this browser and, when signed in, keep them synced across the web and your mobile devices.</li>
+                <li>Display the catalog, play requested recordings, and display your community profile or comments according to your active privacy settings.</li>
+                <li>Review church submissions, directory updates, and feedback reports sent by members.</li>
             </ul>
 
             <h2 id="info-share-en"><span class="section-num">4.</span> External Services</h2>
-            <p>Browser favorites, playlists, and preferences are stored locally. Production website hosting and audio storage use Cloudflare. Loading the website or a recording sends requests to the provider that may include your IP address and technical connection data. Website fonts load from Google Fonts, which also generates requests to Google. These providers process requests under their own privacy practices.</p>
-            <p>Feedback forms are hosted by Google Forms. Opening a report with a hymn number or title includes those details in the form URL and sends them to Google to prefill a field, even before you submit a response. Responses you submit are shared with Google and the form owner, and Google handles them under its own privacy practices. Avoid including sensitive or unnecessary personal information.</p>
-            <p>If you use the contact link, your email app handles the message. If you share a hymn, the service you choose handles what you send.</p>
+            <p>Website hosting, the account and sync API (Cloudflare Workers and D1), audio and image storage (Cloudflare R2), and bot protection on web forms (Cloudflare Turnstile) run on Cloudflare. Loading pages, playing audio, signing in, or submitting a form sends requests to Cloudflare that may include your IP address and technical connection data.</p>
+            <p>Native web forms on <a href="/feedback">Feedback</a> and church submission or update requests on <a href="/churches/">Churches</a> are protected by Cloudflare Turnstile and stored in Cloudflare D1 (with a copy delivered to support email) so reports are never lost. If an older app version opens a Google Forms link, Google handles that response under its own privacy practices. Avoid including sensitive or unnecessary personal information.</p>
+            <p>Website fonts load from Google Fonts, the interactive church map uses Apple MapKit JS, and optional web sign-in on <code>/login</code> loads the official Google Identity Services and Sign in with Apple JS scripts when you open the sign-in page. If you use an email link or share a hymn, the app or service you choose handles what you send.</p>
 
             <h2 id="app-en"><span class="section-num">5.</span> Mobile App</h2>
             <p>The Himnario El Buen Pastor app for iOS (iPhone and iPad) and Android can be used without creating an account. Local storage and the optional account work as follows.</p>
