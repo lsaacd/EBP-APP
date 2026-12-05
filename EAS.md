@@ -1,5 +1,13 @@
 # Native builds and updates
 
+## December 4, 2026 — Churches Autocomplete & Satellite Pin Picker, Simplified Update Modal, Doc TOC & Brand Hover Polish (`himnarioebp.com` `v20261204-v18`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`71f5d206`** (`https://71f5d206.ebp-himnario.pages.dev`) *(supersedes `aaf9f6d7`, `17` updated files uploaded)*:
+  - **Live Address Autocomplete + Satellite Click/Drag Mini-Map (`/churches/`):** Added shared `createMiniLocationPicker` in `docs/js/churches-pro.js` using Apple MapKit JS v5 `mk.Search.autocomplete()` (with Photon + Nominatim fallback), `240px` crosshair mini-map with `Standard | Satellite` toggle, `+`/`−` zoom buttons, draggable sanctuary pin, green pinned indicator, and smart reverse geocoding (`mk.Geocoder.reverseLookup`).
+  - **Progressive-Disclosure Update Modal & Desktop Detail Polish:** Styled `.ch-add-head .eyebrow` (`10.5px` uppercase burgundy Host Grotesk), refactored `#ch-update-dialog` so only checked update categories (`hours`, `pastor`, `address`, `photos`, `other`) expand, fixed `.ch-sched-row` vs `.ch-sched-edit-row` collision so desktop Service Times line up cleanly on one line, and tightened detail header typography.
+  - **Doc Pages & Brand Hover Polish:** Fixed `.doc-article a:not(.ch-btn-primary):not(.ch-btn-secondary)` specificity so primary CTA buttons on `/identidad` are legible in Light & Dark modes; fixed bottom-of-page & click-locked TOC scroll-spy on `/privacy`, `/terms`, and `/identidad`; added lightweight 4 KB wordmark hover overlays (`ebp-wordmark-hover-{light,dark}.svg`) for smooth `#171211 → #6E1619` (Light) and `#FCF9F2 → #E07A7E` (Dark) hover transitions on `.cwb-brand`; added read-only `/__local_api/*` proxy to `scripts/preview-web.js` for seamless local desktop previews.
+- **Verification:** `node --check` passed; `tsc --noEmit` 0 errors; `211/211` unit tests + `761` web search checks passed; `scripts/audit-secrets.py` 0 findings; local desktop browser QA passed on `/churches/`, `/identidad`, and `/privacy`; `14/14` live production HTTP checks passed on `https://himnarioebp.com/`.
+
 ## December 4, 2026 — Apple Maps Web Sidebar Polish, Global Top-Nav `EN/ES` + `Ctrl K`, R2-Safe Church Photo Uploads & Live Church Update Queue (`himnarioebp.com`)
 
 - **Cloudflare D1 (`ebp-himnario-db`):** Applied migration **`0022_church_update_requests.sql`** (`CREATE TABLE IF NOT EXISTS church_update_requests`, `num_tables: 24`, `success: true`). Stores community-proposed edits (hours, pastor/servant, address, map pin, and pending photos) separately from live verified `churches` rows until admin approval.

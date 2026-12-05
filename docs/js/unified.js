@@ -377,6 +377,22 @@
   }
 
   function init() {
+    // 0. Brand wordmark hover tint overlay (Light: #171211 -> #6E1619 burgundy; Dark: #FCF9F2 -> #E07A7E warm rose-burgundy)
+    document.querySelectorAll('.cwb-brand').forEach(brand => {
+      if (brand.querySelector('.cwb-brand-hover')) return;
+      [
+        ['logo-light', '/images/branding/ebp-wordmark-hover-light.svg'],
+        ['logo-dark', '/images/branding/ebp-wordmark-hover-dark.svg'],
+      ].forEach(([cls, src]) => {
+        const im = document.createElement('img');
+        im.className = `cwb-brand-svg cwb-brand-hover ${cls}`;
+        im.src = src;
+        im.alt = '';
+        im.setAttribute('aria-hidden', 'true');
+        brand.appendChild(im);
+      });
+    });
+
     // 1. Transparent -> Frosted Pill Scroll Morph (instant & reliable on EVERY page, ES & EN)
     const pill = document.querySelector('.website-header.cwb-pill');
     const libraryEl = document.getElementById('library');

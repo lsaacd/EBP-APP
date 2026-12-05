@@ -10,8 +10,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/unified.css?v=20261204-v17">
-    <script defer src="/js/unified.js?v=20261204-v17"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261204-v18">
+    <script defer src="/js/unified.js?v=20261204-v18"></script>
 </head>
 <body>
     <!-- UNIFIED FLOATING TRANSPARENT -> PILL NAVBAR (Tinder-Style Full SVG Mobile + 19px Calm Two-Layer Hover Desktop) -->
@@ -214,12 +214,26 @@
     <script>
     (() => {
       let currentLang = 'es';
+      let lockedId = null;
+      let lockedScrollY = null;
+      let clickLockUntil = 0;
+      let settleTimer = null;
+
       const setActiveToc = (sec, id) => {
         if (!sec) return;
         sec.querySelectorAll('[data-toc] a').forEach(a => {
           if (a.dataset.tocId === id) a.setAttribute('aria-current', 'location');
           else a.removeAttribute('aria-current');
         });
+      };
+
+      const lockTocSelection = (sec, id) => {
+        lockedId = id;
+        lockedScrollY = null;
+        clickLockUntil = Date.now() + 750;
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => { lockedScrollY = window.scrollY; }, 680);
+        setActiveToc(sec, id);
       };
 
       ['es', 'en'].forEach(code => {
@@ -235,8 +249,8 @@
           if (i === 0) a.setAttribute('aria-current', 'location');
           a.addEventListener('click', e => {
             e.preventDefault();
+            lockTocSelection(sec, h.id);
             h.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            setActiveToc(sec, h.id);
           });
           toc.append(a);
         });
@@ -247,9 +261,21 @@
         if (!sec || sec.hidden) return;
         const headings = [...sec.querySelectorAll('article h2[id]')];
         if (!headings.length) return;
+        if (lockedId) {
+          if (Date.now() < clickLockUntil) { setActiveToc(sec, lockedId); return; }
+          if (lockedScrollY !== null && Math.abs(window.scrollY - lockedScrollY) < 28) { setActiveToc(sec, lockedId); return; }
+          lockedId = null;
+          lockedScrollY = null;
+        }
+        const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24;
+        if (atBottom) {
+          setActiveToc(sec, headings[headings.length - 1].id);
+          return;
+        }
+        const threshold = Math.min(180, Math.round(window.innerHeight * 0.24));
         let activeId = headings[0].id;
         for (const h of headings) {
-          if (h.getBoundingClientRect().top <= 145) activeId = h.id;
+          if (h.getBoundingClientRect().top <= threshold) activeId = h.id;
         }
         setActiveToc(sec, activeId);
       };
@@ -258,6 +284,8 @@
       const setLang = (code, broadcast = false) => {
         const isEn = code === 'en';
         currentLang = isEn ? 'en' : 'es';
+        lockedId = null;
+        lockedScrollY = null;
         document.documentElement.lang = currentLang;
         document.getElementById('lang-es').hidden = isEn;
         document.getElementById('lang-en').hidden = !isEn;
@@ -289,7 +317,8 @@
           if (target.closest('#lang-en')) setLang('en');
           requestAnimationFrame(() => {
             target.scrollIntoView({ behavior: 'instant', block: 'start' });
-            updateScrollSpy();
+            const activeSec = document.getElementById('lang-' + currentLang);
+            lockTocSelection(activeSec, target.id);
           });
           try { history.replaceState(null, '', location.pathname); } catch {}
         }

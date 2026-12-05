@@ -25,11 +25,11 @@
     <script src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js" crossorigin async data-callback="ebpOnMapKitReady" data-libraries="full-map,annotations,services,look-around"></script>
     <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css">
     <script defer src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
-    <link rel="stylesheet" href="/css/unified.css?v=20261204-v17">
-    <link rel="stylesheet" href="/css/churches-pro.css?v=20261204-v17">
-    <script defer src="/js/unified.js?v=20261204-v17"></script>
-    <script defer src="/js/qr-svg.js?v=20261204-v17"></script>
-    <script defer src="/js/churches-pro.js?v=20261204-v17"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261204-v18">
+    <link rel="stylesheet" href="/css/churches-pro.css?v=20261204-v18">
+    <script defer src="/js/unified.js?v=20261204-v18"></script>
+    <script defer src="/js/qr-svg.js?v=20261204-v18"></script>
+    <script defer src="/js/churches-pro.js?v=20261204-v18"></script>
 </head>
 <body class="page-churches" data-pin-base="/images/map/">
     <!-- UNIFIED FLOATING TRANSPARENT -> PILL NAVBAR -->
@@ -313,15 +313,32 @@
                     <input id="ch-add-website" name="website" type="text" tabindex="-1" autocomplete="off">
                 </div>
 
-                <!-- Step 1: Address Search + Map Pin -->
+                <!-- Step 1: Live Apple Maps Autocomplete + Interactive Click/Drag Mini-Map -->
                 <div class="ch-add-section">
-                    <label class="ch-field-label" for="ch-add-addr-search" data-ch-i18n="addLocateLabel">1. Buscar dirección o tocar el mapa *</label>
-                    <div class="ch-geocode-row">
-                        <input id="ch-add-addr-search" type="text" placeholder="Ej. 3109 Santa Fe St, Riverbank, CA" autocomplete="street-address">
-                        <button id="ch-add-geocode-btn" type="button" class="ch-btn-secondary" data-ch-i18n="addLocateBtn">Ubicar</button>
+                    <label class="ch-field-label" for="ch-add-addr-search" data-ch-i18n="addLocateLabel">1. Buscar dirección o hacer clic en el mapa *</label>
+                    <div class="ch-autocomplete-wrap">
+                        <div class="ch-geocode-row">
+                            <input id="ch-add-addr-search" type="text" placeholder="Escribe una dirección (ej. 3109 Santa Fe St, Riverbank)…" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ch-add-addr-results">
+                            <button id="ch-add-geocode-btn" type="button" class="ch-btn-secondary" data-ch-i18n="addLocateBtn">Ubicar</button>
+                        </div>
+                        <ul id="ch-add-addr-results" class="ch-autocomplete-list" role="listbox" hidden></ul>
                     </div>
-                    <div id="ch-add-mini-map" class="ch-add-mini-map" aria-label="Mapa para ajustar ubicación"></div>
-                    <p id="ch-add-coords-hint" class="ch-field-hint" data-ch-i18n="addPinHint">Busca la dirección o haz clic en el mapa para colocar el pin exacto de la iglesia.</p>
+                    <div class="ch-mini-map-wrap">
+                        <div id="ch-add-mini-map" class="ch-add-mini-map" aria-label="Mapa para ajustar ubicación"></div>
+                        <div id="ch-add-map-tip" class="ch-mini-map-tip">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                            <span data-ch-i18n="mapTapToPin">Haz clic en el mapa o arrastra el pin</span>
+                        </div>
+                        <div class="ch-mini-map-mode" role="group" aria-label="Tipo de mapa">
+                            <button type="button" class="is-active" data-mini-style="standard" data-mini-target="add" data-ch-i18n="layerStandard">Estándar</button>
+                            <button type="button" data-mini-style="hybrid" data-mini-target="add" data-ch-i18n="layerSatellite">Satélite</button>
+                        </div>
+                        <div class="ch-mini-map-zoom" role="group" aria-label="Zoom">
+                            <button type="button" data-mini-zoom="in" data-mini-target="add" aria-label="Acercar">+</button>
+                            <button type="button" data-mini-zoom="out" data-mini-target="add" aria-label="Alejar">−</button>
+                        </div>
+                    </div>
+                    <p id="ch-add-coords-hint" class="ch-field-hint" data-ch-i18n="addPinHint">Escribe y elige una sugerencia, o haz clic directo sobre el edificio en el mapa (cambia a Satélite para mayor precisión).</p>
                 </div>
 
                 <!-- Step 2: Church Details -->
@@ -430,7 +447,7 @@
             </div>
 
             <form id="ch-upd-form" class="ch-add-form" novalidate>
-                <p class="ch-add-note" data-ch-i18n="updVerifyNote">Los datos actuales están precargados. Modifica solo lo que cambió; ningún dato público cambiará hasta ser verificado.</p>
+                <p class="ch-add-note" data-ch-i18n="updVerifyNote">Elige qué cambió abajo y edita solo esas secciones. Ningún dato público cambiará hasta ser verificado.</p>
 
                 <!-- Honeypot -->
                 <div class="ch-hp-field" aria-hidden="true">
@@ -440,60 +457,25 @@
 
                 <!-- Target Verified Church Picker -->
                 <div class="ch-field">
-                    <label class="ch-field-label" for="ch-upd-church-select" data-ch-i18n="updSelectChurch">Congregación a actualizar *</label>
+                    <label class="ch-field-label" for="ch-upd-church-select" data-ch-i18n="updSelectChurch">1. Congregación a actualizar *</label>
                     <select id="ch-upd-church-select" required></select>
                 </div>
 
-                <!-- What Changed? Checkboxes -->
+                <!-- Step 2: Progressive Disclosure Toggles (Only chosen sections open!) -->
                 <div class="ch-add-section">
-                    <span class="ch-field-label" style="margin:0" data-ch-i18n="updWhatChanged">¿Qué información cambió?</span>
+                    <span class="ch-field-label" style="margin:0" data-ch-i18n="updWhatChanged">2. ¿Qué deseas actualizar? (elige una o varias)</span>
                     <div class="ch-change-chips" id="ch-upd-change-types">
-                        <label class="ch-change-chip"><input type="checkbox" value="hours"><span data-ch-i18n="updTypeHours">Horarios</span></label>
-                        <label class="ch-change-chip"><input type="checkbox" value="pastor"><span data-ch-i18n="updTypePastor">Encargado / Siervo</span></label>
-                        <label class="ch-change-chip"><input type="checkbox" value="address"><span data-ch-i18n="updTypeAddress">Dirección / Mapa</span></label>
-                        <label class="ch-change-chip"><input type="checkbox" value="photos"><span data-ch-i18n="updTypePhotos">Fotos</span></label>
-                        <label class="ch-change-chip"><input type="checkbox" value="other"><span data-ch-i18n="updTypeOther">Otro</span></label>
+                        <label class="ch-change-chip"><input type="checkbox" value="hours"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg><span data-ch-i18n="updTypeHours">Horarios</span></label>
+                        <label class="ch-change-chip"><input type="checkbox" value="pastor"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span data-ch-i18n="updTypePastor">Encargado / Nombre</span></label>
+                        <label class="ch-change-chip"><input type="checkbox" value="address"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span data-ch-i18n="updTypeAddress">Dirección / Mapa</span></label>
+                        <label class="ch-change-chip"><input type="checkbox" value="photos"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10.5" r="1.5"/><path d="m21 15-4.5-4.5L9 18"/></svg><span data-ch-i18n="updTypePhotos">Fotos</span></label>
+                        <label class="ch-change-chip"><input type="checkbox" value="other"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span data-ch-i18n="updTypeOther">Otro / Nota</span></label>
                     </div>
+                    <p id="ch-upd-empty-guide" class="ch-field-hint" data-ch-i18n="updPickPrompt">Toca una o más opciones arriba para mostrar solo los campos que necesitas cambiar.</p>
                 </div>
 
-                <!-- Pre-Filled Editable Details -->
-                <div class="ch-add-grid">
-                    <div class="ch-field">
-                        <label class="ch-field-label" for="ch-upd-name" data-ch-i18n="addNameLabel">Nombre / ciudad de la iglesia *</label>
-                        <input id="ch-upd-name" type="text" maxlength="100" required>
-                    </div>
-                    <div class="ch-field">
-                        <label class="ch-field-label" for="ch-upd-pastor" data-ch-i18n="addPastorLabel">Encargado / Siervo de Dios</label>
-                        <input id="ch-upd-pastor" type="text" maxlength="80">
-                    </div>
-                    <div class="ch-field ch-field-full">
-                        <label class="ch-field-label" for="ch-upd-address" data-ch-i18n="addAddressLabel">Dirección exacta *</label>
-                        <div class="ch-geocode-row">
-                            <input id="ch-upd-address" type="text" maxlength="140" required>
-                            <button id="ch-upd-geocode-btn" type="button" class="ch-btn-secondary" data-ch-i18n="updRelocateBtn">Reubicar pin</button>
-                        </div>
-                        <p id="ch-upd-coords-hint" class="ch-field-hint" style="margin-top:4px"></p>
-                    </div>
-                    <div class="ch-field">
-                        <label class="ch-field-label" for="ch-upd-city" data-ch-i18n="addCityLabel">Ciudad *</label>
-                        <input id="ch-upd-city" type="text" maxlength="80" required>
-                    </div>
-                    <div class="ch-field">
-                        <label class="ch-field-label" for="ch-upd-state" data-ch-i18n="addStateLabel">Estado / Provincia</label>
-                        <input id="ch-upd-state" type="text" maxlength="60">
-                    </div>
-                    <div class="ch-field">
-                        <label class="ch-field-label" for="ch-upd-postal" data-ch-i18n="addPostalLabel">Código postal</label>
-                        <input id="ch-upd-postal" type="text" maxlength="24">
-                    </div>
-                    <div class="ch-field">
-                        <label class="ch-field-label" for="ch-upd-country" data-ch-i18n="addCountryLabel">País *</label>
-                        <input id="ch-upd-country" type="text" maxlength="60" required>
-                    </div>
-                </div>
-
-                <!-- Pre-Filled Structured Schedule Builder -->
-                <div class="ch-add-section">
+                <!-- Section A: Service Schedule (shown when 'hours' checked) -->
+                <div id="ch-upd-sec-hours" class="ch-upd-section-box" hidden>
                     <div class="ch-sched-head">
                         <label class="ch-field-label" style="margin:0" data-ch-i18n="addSchedLabel">Horarios de culto</label>
                         <button id="ch-upd-sched-add-row" type="button" class="ch-mini-pill" data-ch-i18n="addSchedRow">+ Agregar horario</button>
@@ -501,19 +483,82 @@
                     <div id="ch-upd-sched-rows" class="ch-sched-rows"></div>
                 </div>
 
-                <!-- Photos Update Options -->
-                <div class="ch-add-section">
+                <!-- Section B: Pastor / Church Name (shown when 'pastor' checked) -->
+                <div id="ch-upd-sec-pastor" class="ch-upd-section-box" hidden>
+                    <div class="ch-add-grid">
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-upd-name" data-ch-i18n="addNameLabel">Nombre / ciudad de la iglesia *</label>
+                            <input id="ch-upd-name" type="text" maxlength="100" required>
+                        </div>
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-upd-pastor" data-ch-i18n="addPastorLabel">Encargado / Siervo de Dios</label>
+                            <input id="ch-upd-pastor" type="text" maxlength="80">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section C: Address & Interactive Pin (shown when 'address' checked) -->
+                <div id="ch-upd-sec-address" class="ch-upd-section-box" hidden>
+                    <label class="ch-field-label" for="ch-upd-addr-search" data-ch-i18n="updSearchAddressLabel">Buscar nueva dirección o mover pin en el mapa</label>
+                    <div class="ch-autocomplete-wrap">
+                        <div class="ch-geocode-row">
+                            <input id="ch-upd-addr-search" type="text" placeholder="Escribe la nueva dirección…" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ch-upd-addr-results">
+                            <button id="ch-upd-geocode-btn" type="button" class="ch-btn-secondary" data-ch-i18n="addLocateBtn">Ubicar</button>
+                        </div>
+                        <ul id="ch-upd-addr-results" class="ch-autocomplete-list" role="listbox" hidden></ul>
+                    </div>
+                    <div class="ch-mini-map-wrap">
+                        <div id="ch-upd-mini-map" class="ch-add-mini-map" aria-label="Mapa para ajustar nueva ubicación"></div>
+                        <div id="ch-upd-map-tip" class="ch-mini-map-tip">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                            <span data-ch-i18n="mapTapToPin">Haz clic en el mapa o arrastra el pin</span>
+                        </div>
+                        <div class="ch-mini-map-mode" role="group" aria-label="Tipo de mapa">
+                            <button type="button" class="is-active" data-mini-style="standard" data-mini-target="upd" data-ch-i18n="layerStandard">Estándar</button>
+                            <button type="button" data-mini-style="hybrid" data-mini-target="upd" data-ch-i18n="layerSatellite">Satélite</button>
+                        </div>
+                        <div class="ch-mini-map-zoom" role="group" aria-label="Zoom">
+                            <button type="button" data-mini-zoom="in" data-mini-target="upd" aria-label="Acercar">+</button>
+                            <button type="button" data-mini-zoom="out" data-mini-target="upd" aria-label="Alejar">−</button>
+                        </div>
+                    </div>
+                    <p id="ch-upd-coords-hint" class="ch-field-hint"></p>
+                    <div class="ch-add-grid">
+                        <div class="ch-field ch-field-full">
+                            <label class="ch-field-label" for="ch-upd-address" data-ch-i18n="addAddressLabel">Dirección exacta *</label>
+                            <input id="ch-upd-address" type="text" maxlength="140" required>
+                        </div>
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-upd-city" data-ch-i18n="addCityLabel">Ciudad *</label>
+                            <input id="ch-upd-city" type="text" maxlength="80" required>
+                        </div>
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-upd-state" data-ch-i18n="addStateLabel">Estado / Provincia</label>
+                            <input id="ch-upd-state" type="text" maxlength="60">
+                        </div>
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-upd-postal" data-ch-i18n="addPostalLabel">Código postal</label>
+                            <input id="ch-upd-postal" type="text" maxlength="24">
+                        </div>
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-upd-country" data-ch-i18n="addCountryLabel">País *</label>
+                            <input id="ch-upd-country" type="text" maxlength="60" required>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section D: Photos Update Options (shown when 'photos' checked) -->
+                <div id="ch-upd-sec-photos" class="ch-upd-section-box" hidden>
                     <div class="ch-sched-head">
                         <span class="ch-field-label" style="margin:0" data-ch-i18n="updPhotosHeading">Fotos de la iglesia</span>
-                        <span id="ch-upd-photo-count" class="ch-photo-counter" hidden>0 / 3</span>
+                        <span id="ch-upd-photo-count" class="ch-photo-counter">0 / 3</span>
                     </div>
                     <div id="ch-upd-current-photos" class="ch-upd-current-photos" hidden></div>
                     <div class="ch-photo-mode-seg" role="radiogroup" aria-label="Modo de fotos">
-                        <label class="ch-mode-opt"><input type="radio" name="updPhotosMode" value="keep" checked><span data-ch-i18n="updPhotosKeep">Mantener actuales</span></label>
-                        <label class="ch-mode-opt"><input type="radio" name="updPhotosMode" value="add"><span data-ch-i18n="updPhotosAdd">Agregar fotos</span></label>
-                        <label class="ch-mode-opt"><input type="radio" name="updPhotosMode" value="replace"><span data-ch-i18n="updPhotosReplace">Reemplazar fotos</span></label>
+                        <label class="ch-mode-opt"><input type="radio" name="updPhotosMode" value="add" checked><span data-ch-i18n="updPhotosAdd">Agregar fotos nuevas</span></label>
+                        <label class="ch-mode-opt"><input type="radio" name="updPhotosMode" value="replace"><span data-ch-i18n="updPhotosReplace">Reemplazar fotos actuales</span></label>
                     </div>
-                    <div id="ch-upd-photo-picker" hidden>
+                    <div id="ch-upd-photo-picker">
                         <label id="ch-upd-dropzone" class="ch-photo-dropzone" for="ch-upd-photo-input">
                             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10.5" r="1.5"/><path d="m21 15-4.5-4.5L9 18"/></svg>
                             <span data-ch-i18n="photosDrop">Haz clic o arrastra hasta 3 fotos (JPG, PNG o WebP)</span>
@@ -527,7 +572,7 @@
                 <!-- Reason & Submitter Contact -->
                 <div class="ch-field">
                     <label class="ch-field-label" for="ch-upd-reason" data-ch-i18n="updReasonLabel">Nota o motivo del cambio</label>
-                    <textarea id="ch-upd-reason" rows="3" maxlength="600" placeholder="Ej. Cambiamos el horario de entre semana a los miércoles a las 7:30 PM…"></textarea>
+                    <textarea id="ch-upd-reason" rows="2" maxlength="600" placeholder="Ej. Cambiamos el culto de oración a los miércoles a las 7:30 PM…"></textarea>
                 </div>
 
                 <div class="ch-add-grid">

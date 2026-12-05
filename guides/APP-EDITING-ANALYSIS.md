@@ -1,5 +1,16 @@
 # App editing
 
+## December 4, 2026 — Churches Autocomplete & Satellite Mini-Map, Progressive-Disclosure Update Modal, Doc TOC & Brand Hover Polish (`himnarioebp.com` `v20261204-v18`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`71f5d206`** (`https://71f5d206.ebp-himnario.pages.dev`; supersedes `aaf9f6d7`, 17 updated files uploaded):
+  - **Churches Autocomplete & Interactive Satellite Mini-Map (`docs/churches/index.html`, `docs/css/churches-pro.css`, `docs/js/churches-pro.js`):** Replaced one-shot geocoding with live Apple MapKit JS v5 `mk.Search.autocomplete()` (with Photon + Nominatim fallback), `240px` crosshair mini-map with `Standard | Satellite` switch, `+`/`−` zoom buttons, draggable sanctuary pin, green pinned status pill, and smart reverse geocoding (`mk.Geocoder.reverseLookup`).
+  - **Simplified Update Church Modal & Desktop Detail Layout:** Styled `.ch-add-head .eyebrow` to match the website eyebrow font (`10.5px` bold uppercase burgundy), switched `#ch-update-dialog` to progressive disclosure (only checked sections expand, clean `churchDisplayName()` prefill, localized EN/ES placeholders), renamed the modal schedule row class to `.ch-sched-edit-row` to stop overriding `.ch-sched-row` on the detail card (single-line Service Times), and tightened detail header typography.
+  - **Doc Button Contrast, TOC Scroll-Spy & Brand Hover Tint (`docs/css/unified.css`, `docs/js/unified.js`, `docs/identidad.html`, `docs/privacy.html`, `docs/terms.html`, `docs/images/branding/ebp-wordmark-hover-{light,dark}.svg`):** Scoped `.doc-article a:not(.ch-btn-primary):not(.ch-btn-secondary)` for crisp Light/Dark CTA legibility on `/identidad`; upgraded TOC scroll-spy with bottom-of-page detection and click-selection locking so short bottom sections (`Privacidad Infantil`, `Cambios a esta Política`, `Contacto`) highlight accurately; added 4 KB wordmark hover overlays (`#171211 → #6E1619` Light, `#FCF9F2 → #E07A7E` Dark) on `.cwb-brand` across all pages.
+  - **Local Preview Proxy (`scripts/preview-web.js`):** Added read-only `/__local_api/churches` and `/__local_api/turnstile/config` proxy so local previews load live verified congregations cleanly on any desktop without relaxing production Worker CORS.
+- **Verification:** `node --check` passed; `211/211` unit tests, `761` search checks, `tsc --noEmit`, and `scripts/audit-secrets.py` (0 findings) passed; live desktop browser QA passed on `/churches/`, `/identidad`, and `/privacy`; `14/14` live production checks passed on `https://himnarioebp.com/`.
+
+---
+
 ## December 4, 2026 — Apple Maps Web `/churches/` Overhaul, Global Top-Nav `EN/ES` + `Ctrl K`, Safe Church Photo Uploads & Live Church Update Flow (`himnarioebp.com`)
 
 - **Cloudflare D1 (`ebp-himnario-db`):** Applied `0022_church_update_requests.sql` live (`24` tables, `success: true`).

@@ -20,6 +20,8 @@ const DOCS_DIR = path.join(REPO_ROOT, 'docs');
 const PORT = Number(process.argv[2] || process.env.PORT || 4173);
 const HOST = process.env.HOST || '127.0.0.1';
 const R2_AUDIO_BASE = 'https://audio.himnarioebp.com/';
+const API_BASE = 'https://ebp-himnario-sync.himnario.workers.dev';
+const LOCAL_READONLY_API_PATHS = new Set(['/churches', '/turnstile/config', '/app/version']);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -68,9 +70,35 @@ function resolveDocFile(rawPath) {
   return null;
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || '/', `http://${HOST}:${PORT}`);
   const pathname = reqUrl.pathname;
+
+  // Read-only local dev proxy for public Worker GET endpoints (avoids localhost CORS blocks during local preview)
+  if (pathname.startsWith('/__local_api/') && (req.method === 'GET' || req.method === 'HEAD')) {
+    const upstreamPath = pathname.slice('/__local_api'.length);
+    if (!LOCAL_READONLY_API_PATHS.has(upstreamPath)) {
+      res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'not_found' }));
+      return;
+    }
+    try {
+      const upstream = await fetch(`${API_BASE}${upstreamPath}${reqUrl.search || ''}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      });
+      const body = await upstream.text();
+      res.writeHead(upstream.status, {
+        'Content-Type': upstream.headers.get('content-type') || 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      res.end(req.method === 'HEAD' ? '' : body);
+    } catch {
+      res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'upstream_unreachable' }));
+    }
+    return;
+  }
 
   // Serve local audio if present; otherwise transparently redirect to public R2 audio CDN
   if (pathname.startsWith('/audio/')) {

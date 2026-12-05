@@ -77,10 +77,22 @@
       addEyebrow: 'DIRECTORIO OFICIAL · VERIFICACIÓN',
       addTitle: 'Sugerir una iglesia',
       addVerifyNote: 'Toda iglesia enviada queda en revisión y se verifica manualmente antes de aparecer en el mapa público.',
-      addLocateLabel: '1. Buscar dirección o tocar el mapa *',
+      addLocateLabel: '1. Buscar dirección o hacer clic en el mapa *',
       addLocateBtn: 'Ubicar',
-      addPinHint: 'Busca la dirección o haz clic en el mapa para colocar el pin exacto de la iglesia.',
+      addPinHint: 'Escribe y elige una sugerencia, o haz clic directo sobre el edificio en el mapa (cambia a Satélite para mayor precisión).',
       addPinSet: 'Ubicación marcada:',
+      mapTapToPin: 'Haz clic en el mapa o arrastra el pin',
+      mapPinPlacedTip: 'Pin colocado · clic o arrastra para ajustar',
+      addrSearchPlaceholder: 'Escribe una dirección (ej. 3109 Santa Fe St, Riverbank)…',
+      updAddrSearchPlaceholder: 'Escribe la nueva dirección…',
+      namePlaceholder: 'Ej. Modesto',
+      pastorPlaceholder: 'Ej. Hno. Juan Pérez',
+      streetPlaceholder: 'Calle y número',
+      optionalPlaceholder: 'Opcional',
+      emailPlaceholder: 'nombre@correo.com',
+      reasonPlaceholder: 'Ej. Cambiamos el culto de oración a los miércoles a las 7:30 PM…',
+      searchingAddresses: 'Buscando direcciones…',
+      noAddressFound: 'No encontramos esa dirección. Intenta con calle y ciudad, o haz clic directo en el mapa.',
       addNameLabel: 'Nombre / ciudad de la iglesia *',
       addPastorLabel: 'Encargado / Siervo de Dios',
       addAddressLabel: 'Dirección exacta *',
@@ -114,27 +126,30 @@
       photoMaxReached: 'Puedes adjuntar hasta 3 fotos por envío.',
       updEyebrow: 'ACTUALIZAR CONGREGACIÓN · VERIFICACIÓN',
       updTitle: 'Sugerir actualización',
-      updVerifyNote: 'Los datos actuales están precargados. Modifica solo lo que cambió; ningún dato público cambiará hasta ser verificado.',
-      updSelectChurch: 'Congregación a actualizar *',
-      updWhatChanged: '¿Qué información cambió?',
+      updVerifyNote: 'Elige qué cambió abajo y edita solo esas secciones. Ningún dato público cambiará hasta ser verificado.',
+      updSelectChurch: '1. Congregación a actualizar *',
+      updWhatChanged: '2. ¿Qué deseas actualizar? (elige una o varias)',
+      updPickPrompt: 'Toca una o más opciones arriba para mostrar solo los campos que necesitas cambiar.',
+      updSearchAddressLabel: 'Buscar nueva dirección o mover pin en el mapa',
       updTypeHours: 'Horarios',
-      updTypePastor: 'Encargado / Siervo',
+      updTypePastor: 'Encargado / Nombre',
       updTypeAddress: 'Dirección / Mapa',
       updTypePhotos: 'Fotos',
-      updTypeOther: 'Otro',
+      updTypeOther: 'Otro / Nota',
       updRelocateBtn: 'Reubicar pin',
       updPhotosHeading: 'Fotos de la iglesia',
       updPhotosKeep: 'Mantener actuales',
-      updPhotosAdd: 'Agregar fotos',
-      updPhotosReplace: 'Reemplazar fotos',
+      updPhotosAdd: 'Agregar fotos nuevas',
+      updPhotosReplace: 'Reemplazar fotos actuales',
       updReasonLabel: 'Nota o motivo del cambio',
       updContactLabel: 'Tu correo o teléfono (opcional)',
       updSubmit: 'Enviar propuesta de cambio',
       updSubmitting: 'Enviando propuesta…',
       updSuccessTitle: 'Propuesta enviada',
       updSuccessBody: 'Gracias por ayudarnos a mantener el directorio al día. Verificaremos los cambios antes de actualizar la ficha pública.',
+      errPickSection: 'Elige al menos una opción de cambio arriba o escribe una nota explicando qué actualizar.',
       errNoChanges: 'Realiza al menos un cambio, adjunta una foto o escribe una nota explicando qué actualizar.',
-      errPhotosRequired: 'Adjunta al menos una foto o selecciona «Mantener actuales».',
+      errPhotosRequired: 'Adjunta al menos una foto o desmarca la opción «Fotos».',
     },
     en: {
       eyebrow: 'VERIFIED DIRECTORY · EBP',
@@ -204,10 +219,22 @@
       addEyebrow: 'OFFICIAL DIRECTORY · VERIFICATION',
       addTitle: 'Suggest a church',
       addVerifyNote: 'Every submitted church is manually reviewed and verified before appearing on the public map.',
-      addLocateLabel: '1. Search address or tap map *',
+      addLocateLabel: '1. Search address or click on the map *',
       addLocateBtn: 'Locate',
-      addPinHint: 'Search an address or click on the map to place the exact church pin.',
+      addPinHint: 'Type and select a suggestion, or click directly on the building on the map (switch to Satellite for rooftop precision).',
       addPinSet: 'Location pinned:',
+      mapTapToPin: 'Click map or drag pin',
+      mapPinPlacedTip: 'Pin placed · click or drag to adjust',
+      addrSearchPlaceholder: 'Start typing an address (e.g. 3109 Santa Fe St, Riverbank)…',
+      updAddrSearchPlaceholder: 'Start typing the new address…',
+      namePlaceholder: 'e.g. Modesto',
+      pastorPlaceholder: 'e.g. Bro. John Doe',
+      streetPlaceholder: 'Street number and name',
+      optionalPlaceholder: 'Optional',
+      emailPlaceholder: 'name@example.com',
+      reasonPlaceholder: 'e.g. We moved Wednesday prayer service to 7:30 PM…',
+      searchingAddresses: 'Searching addresses…',
+      noAddressFound: 'Address not found. Try street + city, or click directly on the map.',
       addNameLabel: 'Church / city name *',
       addPastorLabel: 'Pastor / Servant',
       addAddressLabel: 'Street address *',
@@ -241,27 +268,30 @@
       photoMaxReached: 'You can attach up to 3 photos per submission.',
       updEyebrow: 'UPDATE CONGREGATION · VERIFICATION',
       updTitle: 'Suggest an update',
-      updVerifyNote: 'Current details are pre-filled below. Edit only what changed; nothing goes live until manually verified.',
-      updSelectChurch: 'Congregation to update *',
-      updWhatChanged: 'What changed?',
+      updVerifyNote: 'Choose what changed below and edit only those sections. Nothing goes live until manually verified.',
+      updSelectChurch: '1. Congregation to update *',
+      updWhatChanged: '2. What would you like to update? (pick one or more)',
+      updPickPrompt: 'Tap one or more options above to show only the fields you want to change.',
+      updSearchAddressLabel: 'Search new address or move pin on the map',
       updTypeHours: 'Service hours',
-      updTypePastor: 'Pastor / Servant',
-      updTypeAddress: 'Address / Pin',
+      updTypePastor: 'Pastor / Name',
+      updTypeAddress: 'Address / Map pin',
       updTypePhotos: 'Photos',
-      updTypeOther: 'Other',
+      updTypeOther: 'Other / Note',
       updRelocateBtn: 'Re-locate pin',
       updPhotosHeading: 'Church photos',
       updPhotosKeep: 'Keep current',
-      updPhotosAdd: 'Add photos',
-      updPhotosReplace: 'Replace photos',
+      updPhotosAdd: 'Add new photos',
+      updPhotosReplace: 'Replace current photos',
       updReasonLabel: 'Note or reason for update',
       updContactLabel: 'Your email or phone (optional)',
       updSubmit: 'Send update request',
       updSubmitting: 'Sending update…',
       updSuccessTitle: 'Update request sent',
       updSuccessBody: 'Thank you for keeping our directory accurate! We will review your proposed changes before updating the public listing.',
+      errPickSection: 'Select at least one option above or write a note explaining what to update.',
       errNoChanges: 'Please edit at least one field, attach a photo, or add a note describing what changed.',
-      errPhotosRequired: 'Please attach at least one photo or choose “Keep current”.',
+      errPhotosRequired: 'Please attach at least one photo or uncheck “Photos”.',
     },
   };
 
@@ -1368,8 +1398,9 @@
 
       const addr = [c.address, c.city, c.state, c.postalCode, c.country].filter(Boolean).join(', ');
       if (addr) headTxt.appendChild(el('p', 'ch-addr', addr));
+      if (c.pastorName) headTxt.appendChild(el('p', 'ch-pastor', servantDisplayName(c.pastorName)));
 
-      // Live Distance + Driving ETA row
+      // Live Distance + Driving ETA pill
       const etaEl = el('div', 'ch-detail-eta');
       etaEl.hidden = true;
       const origin = activeOrigin();
@@ -1385,8 +1416,6 @@
         });
       }
       headTxt.appendChild(etaEl);
-
-      if (c.pastorName) headTxt.appendChild(el('p', 'ch-pastor', servantDisplayName(c.pastorName)));
       heroRow.appendChild(headTxt);
       detailWrap.appendChild(heroRow);
 
@@ -1671,10 +1700,12 @@
 
       listWrap.innerHTML = '';
       if (!loaded) {
+        if (countEl) countEl.textContent = tr('loading');
         listWrap.appendChild(el('div', 'ch-empty-live', tr('loading')));
         return;
       }
       if (loadErr) {
+        if (countEl) countEl.textContent = '';
         const boxEmpty = el('div', 'ch-empty-live');
         boxEmpty.appendChild(el('strong', '', tr('liveFallbackTitle')));
         boxEmpty.appendChild(el('p', '', tr('liveFallbackBody')));
@@ -1834,6 +1865,22 @@
         if (k) n.textContent = tr(k);
       });
       if (searchEl) searchEl.placeholder = tr('searchPlaceholder');
+      const setPh = (id, key) => { const n = document.getElementById(id); if (n) n.placeholder = tr(key); };
+      setPh('ch-add-addr-search', 'addrSearchPlaceholder');
+      setPh('ch-upd-addr-search', 'updAddrSearchPlaceholder');
+      setPh('ch-add-name', 'namePlaceholder');
+      setPh('ch-add-pastor', 'pastorPlaceholder');
+      setPh('ch-add-address', 'streetPlaceholder');
+      setPh('ch-add-sub-name', 'optionalPlaceholder');
+      setPh('ch-add-sub-email', 'emailPlaceholder');
+      setPh('ch-upd-reason', 'reasonPlaceholder');
+      setPh('ch-upd-sub-name', 'optionalPlaceholder');
+      setPh('ch-upd-sub-contact', 'emailPlaceholder');
+      ['ch-add-map-tip', 'ch-upd-map-tip'].forEach(id => {
+        const tip = document.getElementById(id);
+        const span = tip?.querySelector('span');
+        if (tip && span) span.textContent = tr(tip.classList.contains('is-pinned') ? 'mapPinPlacedTip' : 'mapTapToPin');
+      });
       renderList();
       if (selectedId) {
         const hit = churches.find(x => x.id === selectedId);
@@ -1918,19 +1965,25 @@
 
     async function fetchSharedTurnstileConfig() {
       if (sharedTsConfig) return sharedTsConfig;
-      try {
-        const r = await fetch(API_BASE + '/turnstile/config', { mode: 'cors' });
-        sharedTsConfig = r.ok ? await r.json() : { configured: false, siteKey: null };
-      } catch {
-        sharedTsConfig = { configured: false, siteKey: null };
+      const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+      const urls = isLocal ? ['/__local_api/turnstile/config', API_BASE + '/turnstile/config'] : [API_BASE + '/turnstile/config'];
+      for (const u of urls) {
+        try {
+          const r = await fetch(u, u.startsWith('/') ? {} : { mode: 'cors' });
+          if (r.ok) {
+            sharedTsConfig = await r.json();
+            return sharedTsConfig;
+          }
+        } catch {}
       }
+      sharedTsConfig = { configured: false, siteKey: null };
       return sharedTsConfig;
     }
 
     function addScheduleRowTo(wrap, dayVal = 'Domingo', startVal = '10:00 AM', endVal = '12:00 PM', noteVal = '') {
       if (!wrap) return;
       const row = document.createElement('div');
-      row.className = 'ch-sched-row';
+      row.className = 'ch-sched-edit-row';
       const sel = document.createElement('select');
       DAYS_OPTIONS.forEach(d => {
         const opt = document.createElement('option');
@@ -1956,7 +2009,7 @@
     function serializeScheduleFrom(wrap) {
       if (!wrap) return '';
       const parts = [];
-      wrap.querySelectorAll('.ch-sched-row').forEach(r => {
+      wrap.querySelectorAll('.ch-sched-edit-row').forEach(r => {
         const day = r.querySelector('select')?.value?.trim() || '';
         const inputs = r.querySelectorAll('input');
         const start = inputs[0]?.value?.trim() || '';
@@ -2119,26 +2172,644 @@
       };
     }
 
-    // ── "+ Agregar iglesia" Modal (Turnstile + Compressed Photos -> Pending Admin Approval) ──
+    // ── Shared Interactive Location Picker (Apple MapKit JS Autocomplete + Draggable/Clickable Satellite Mini-Map + Reverse Geocoding) ──
+    function extractApplePlaceAddress(place, fallbackStreet = '') {
+      if (!place) return null;
+      const street = (
+        place.fullThoroughfare ||
+        [place.subThoroughfare, place.thoroughfare].filter(Boolean).join(' ') ||
+        (place.formattedAddress ? String(place.formattedAddress).split(',')[0].trim() : '') ||
+        place.name ||
+        fallbackStreet ||
+        ''
+      ).trim();
+      const city = String(place.locality || place.subLocality || '').trim();
+      const state = String(place.administrativeAreaCode || place.administrativeArea || '').trim();
+      const postalCode = String(place.postCode || '').trim();
+      const country = String(place.country || '').trim();
+      const formatted = String(place.formattedAddress || [street, city, state, postalCode, country].filter(Boolean).join(', ')).trim();
+      return { street, city, state, postalCode, country, formatted };
+    }
+
+    function extractNominatimAddress(hit, fallbackStreet = '') {
+      if (!hit) return null;
+      const a = hit.address || {};
+      const street = (
+        [a.house_number, a.road || a.pedestrian || a.residential].filter(Boolean).join(' ') ||
+        (hit.display_name ? String(hit.display_name).split(',')[0].trim() : '') ||
+        fallbackStreet ||
+        ''
+      ).trim();
+      const city = String(a.city || a.town || a.village || a.municipality || a.hamlet || '').trim();
+      const state = String(a.state || a.region || '').trim();
+      const postalCode = String(a.postcode || '').trim();
+      const country = String(a.country || '').trim();
+      const formatted = [street, city, state, postalCode, country].filter(Boolean).join(', ') || String(hit.display_name || '');
+      return { street, city, state, postalCode, country, formatted };
+    }
+
+    async function reverseGeocodeCoords(lat, lng) {
+      if (mk && typeof mk.Geocoder === 'function') {
+        try {
+          const geocoder = new mk.Geocoder({ language: lang === 'en' ? 'en-US' : 'es-MX' });
+          const res = await new Promise((resolve, reject) => {
+            geocoder.reverseLookup(new mk.Coordinate(lat, lng), (err, data) => (err ? reject(err) : resolve(data)));
+          });
+          const hit = res?.results?.[0];
+          if (hit) return extractApplePlaceAddress(hit);
+        } catch {}
+      }
+      try {
+        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`);
+        if (r.ok) {
+          const data = await r.json();
+          if (data?.address) return extractNominatimAddress(data);
+        }
+      } catch {}
+      return null;
+    }
+
+    function createMiniLocationPicker({
+      targetKey,
+      mapEl,
+      tipEl,
+      coordsHintEl,
+      searchInputEl,
+      resultsListEl,
+      locateBtnEl,
+      fields,
+      autoFillName = false,
+      onPinChange = null,
+    }) {
+      let pickedLat = null;
+      let pickedLng = null;
+      let miniMkMap = null;
+      let miniMkAnn = null;
+      let miniMlMap = null;
+      let miniMlMarker = null;
+      let miniStyle = 'standard';
+      let lastAutoFilledName = '';
+      let lastAutocompleteCoord = null;
+      let suggestions = [];
+      let activeIdx = -1;
+      let debounceTimer = null;
+      let searchSeq = 0;
+
+      const styleBtns = [...document.querySelectorAll(`[data-mini-style][data-mini-target="${targetKey}"]`)];
+      const zoomBtns = [...document.querySelectorAll(`[data-mini-zoom][data-mini-target="${targetKey}"]`)];
+
+      function syncTipBadge(pinned) {
+        if (!tipEl) return;
+        tipEl.classList.toggle('is-pinned', pinned);
+        const sp = tipEl.querySelector('span');
+        if (sp) sp.textContent = tr(pinned ? 'mapPinPlacedTip' : 'mapTapToPin');
+      }
+
+      function applyMiniStyle(style) {
+        miniStyle = style === 'hybrid' ? 'hybrid' : 'standard';
+        styleBtns.forEach(b => b.classList.toggle('is-active', b.dataset.miniStyle === miniStyle));
+        if (miniMkMap && MAP_TYPES) {
+          miniMkMap.mapType = miniStyle === 'hybrid' ? MAP_TYPES.Hybrid : MAP_TYPES.Standard;
+          if (COLOR_SCHEMES && miniStyle === 'standard') {
+            miniMkMap.colorScheme = document.body.classList.contains('dark') ? COLOR_SCHEMES.Dark : COLOR_SCHEMES.Light;
+          }
+        } else if (miniMlMap) {
+          if (miniStyle === 'hybrid') {
+            miniMlMap.setStyle({
+              version: 8,
+              sources: { esri: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256 } },
+              layers: [{ id: 'esri', type: 'raster', source: 'esri' }],
+            });
+          } else {
+            miniMlMap.setStyle('https://tiles.openfreemap.org/styles/liberty');
+          }
+        }
+      }
+
+      styleBtns.forEach(b => b.addEventListener('click', () => applyMiniStyle(b.dataset.miniStyle)));
+      zoomBtns.forEach(b => b.addEventListener('click', () => {
+        const dir = b.dataset.miniZoom;
+        if (miniMkMap && mk) {
+          const r = miniMkMap.region;
+          const mult = dir === 'in' ? 0.48 : 1.9;
+          const nextLatD = Math.max(0.0005, Math.min(110, r.span.latitudeDelta * mult));
+          const nextLngD = Math.max(0.0005, Math.min(170, r.span.longitudeDelta * mult));
+          miniMkMap.setRegionAnimated(new mk.CoordinateRegion(r.center, new mk.CoordinateSpan(nextLatD, nextLngD)), true);
+        } else if (miniMlMap) {
+          if (dir === 'in') miniMlMap.zoomIn({ duration: 220 });
+          else miniMlMap.zoomOut({ duration: 220 });
+        }
+      }));
+
+      function applyStructuredFields(addr, updateSearchInput = false) {
+        if (!addr) return;
+        if (fields.addressEl && addr.street) fields.addressEl.value = addr.street;
+        if (fields.cityEl) fields.cityEl.value = addr.city || '';
+        if (fields.stateEl) fields.stateEl.value = addr.state || '';
+        if (fields.postalEl) fields.postalEl.value = addr.postalCode || '';
+        if (fields.countryEl && addr.country) fields.countryEl.value = addr.country;
+        if (autoFillName && fields.nameEl && addr.city) {
+          const cur = fields.nameEl.value.trim();
+          if (!cur || cur === lastAutoFilledName) {
+            fields.nameEl.value = addr.city;
+            lastAutoFilledName = addr.city;
+          }
+        }
+        if (updateSearchInput && searchInputEl && addr.formatted) {
+          searchInputEl.value = addr.formatted;
+        }
+      }
+
+      function renderPinOnMap(centerMap = true, tightZoom = true) {
+        if (!Number.isFinite(pickedLat) || !Number.isFinite(pickedLng)) return;
+        if (miniMkMap && mk) {
+          if (miniMkAnn) {
+            try { miniMkMap.removeAnnotation(miniMkAnn); } catch {}
+            miniMkAnn = null;
+          }
+          const coord = new mk.Coordinate(pickedLat, pickedLng);
+          miniMkAnn = new mk.Annotation(coord, () => {
+            const d = document.createElement('div');
+            d.className = 'ch-mini-pin-marker';
+            const im = document.createElement('img');
+            im.src = `${PIN_BASE}church-pin-selected@3x.png`;
+            im.alt = '';
+            d.appendChild(im);
+            return d;
+          }, {
+            anchorOffset: new DOMPoint(0, -18),
+            draggable: true,
+            animates: false,
+          });
+          miniMkMap.addAnnotation(miniMkAnn);
+          if (centerMap) {
+            const span = tightZoom ? new mk.CoordinateSpan(0.0045, 0.0045) : new mk.CoordinateSpan(0.014, 0.014);
+            miniMkMap.setRegionAnimated(new mk.CoordinateRegion(coord, span), true);
+          }
+        } else if (miniMlMap && typeof window.maplibregl !== 'undefined') {
+          if (miniMlMarker) miniMlMarker.remove();
+          miniMlMarker = new window.maplibregl.Marker({ color: '#6e1619', draggable: true })
+            .setLngLat([pickedLng, pickedLat])
+            .addTo(miniMlMap);
+          miniMlMarker.on('dragend', () => {
+            const p = miniMlMarker.getLngLat();
+            handleManualPinMove(p.lat, p.lng);
+          });
+          if (centerMap) miniMlMap.flyTo({ center: [pickedLng, pickedLat], zoom: tightZoom ? 16 : 14, duration: 480 });
+        }
+      }
+
+      function setPin(lat, lng, centerMap = true, tightZoom = true) {
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        pickedLat = Number(lat.toFixed(6));
+        pickedLng = Number(lng.toFixed(6));
+        if (coordsHintEl) coordsHintEl.textContent = `${tr('addPinSet')} ${pickedLat.toFixed(5)}, ${pickedLng.toFixed(5)}`;
+        syncTipBadge(true);
+        renderPinOnMap(centerMap, tightZoom);
+        onPinChange?.(pickedLat, pickedLng);
+      }
+
+      async function handleManualPinMove(lat, lng) {
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        hideDropdown();
+        const movedFar = !lastAutocompleteCoord || haversineMiles(lastAutocompleteCoord, { lat, lng }) > 0.04;
+        const missingAddr = !(fields.addressEl?.value || '').trim();
+        setPin(lat, lng, false, true);
+        if (movedFar || missingAddr) {
+          const rev = await reverseGeocodeCoords(lat, lng);
+          if (rev) {
+            applyStructuredFields(rev, true);
+            lastAutocompleteCoord = { lat, lng };
+          }
+        }
+      }
+
+      function ensureMap() {
+        if (!mapEl) return;
+        if (miniMkMap || miniMlMap) {
+          if (Number.isFinite(pickedLat) && Number.isFinite(pickedLng)) {
+            renderPinOnMap(true, true);
+          }
+          return;
+        }
+        const startLat = Number.isFinite(pickedLat) ? pickedLat : 36.7;
+        const startLng = Number.isFinite(pickedLng) ? pickedLng : -119.5;
+        const startSpan = Number.isFinite(pickedLat) ? 0.0045 : 8;
+
+        if (mk && typeof mk.Map === 'function') {
+          miniMkMap = new mk.Map(mapEl, {
+            center: new mk.Coordinate(startLat, startLng),
+            region: new mk.CoordinateRegion(new mk.Coordinate(startLat, startLng), new mk.CoordinateSpan(startSpan, startSpan)),
+            mapType: miniStyle === 'hybrid' ? MAP_TYPES.Hybrid : MAP_TYPES.Standard,
+            colorScheme: document.body.classList.contains('dark') ? COLOR_SCHEMES.Dark : COLOR_SCHEMES.Light,
+            showsCompass: VIS.Hidden,
+            showsMapTypeControl: false,
+            showsZoomControl: false,
+            showsScale: VIS.Hidden,
+            showsPointsOfInterest: true,
+          });
+          miniMkMap.addEventListener('single-tap', e => {
+            try {
+              const coord = miniMkMap.convertPointOnPageToCoordinate(e.pointOnPage);
+              if (coord && Number.isFinite(coord.latitude) && Number.isFinite(coord.longitude)) {
+                handleManualPinMove(coord.latitude, coord.longitude);
+              }
+            } catch {}
+          });
+          miniMkMap.addEventListener('drag-end', e => {
+            if (e?.annotation === miniMkAnn) {
+              const c = e.coordinate || miniMkAnn?.coordinate;
+              if (c && Number.isFinite(c.latitude) && Number.isFinite(c.longitude)) {
+                handleManualPinMove(c.latitude, c.longitude);
+              }
+            }
+          });
+        } else if (typeof window.maplibregl !== 'undefined') {
+          miniMlMap = new window.maplibregl.Map({
+            container: mapEl,
+            style: 'https://tiles.openfreemap.org/styles/liberty',
+            center: [startLng, startLat],
+            zoom: Number.isFinite(pickedLat) ? 16 : 5,
+            attributionControl: { compact: true },
+          });
+          miniMlMap.on('click', e => handleManualPinMove(e.lngLat.lat, e.lngLat.lng));
+        }
+
+        if (Number.isFinite(pickedLat) && Number.isFinite(pickedLng)) {
+          setTimeout(() => renderPinOnMap(true, true), 90);
+        }
+      }
+
+      // ── Live Autocomplete Dropdown (Apple MapKit JS v5 Search + Nominatim fallback) ──
+      function hideDropdown() {
+        suggestions = [];
+        activeIdx = -1;
+        if (resultsListEl) {
+          resultsListEl.innerHTML = '';
+          resultsListEl.hidden = true;
+        }
+        searchInputEl?.setAttribute('aria-expanded', 'false');
+      }
+
+      function showStatusRow(message) {
+        if (!resultsListEl) return;
+        resultsListEl.innerHTML = '';
+        const li = document.createElement('li');
+        li.className = 'ch-autocomplete-status';
+        li.textContent = message;
+        resultsListEl.appendChild(li);
+        resultsListEl.hidden = false;
+        searchInputEl?.setAttribute('aria-expanded', 'true');
+      }
+
+      function makeMkSearchInstance() {
+        if (!mk || typeof mk.Search !== 'function') return null;
+        const origin = activeOrigin();
+        const opts = {
+          language: lang === 'en' ? 'en-US' : 'es-MX',
+          includeAddresses: true,
+          includePointsOfInterest: true,
+          getsUserLocation: false,
+        };
+        if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng)) {
+          opts.coordinate = new mk.Coordinate(origin.lat, origin.lng);
+        }
+        return new mk.Search(opts);
+      }
+
+      function renderDropdown(items) {
+        if (!resultsListEl) return;
+        suggestions = items;
+        activeIdx = -1;
+        resultsListEl.innerHTML = '';
+        if (!items.length) {
+          resultsListEl.hidden = true;
+          searchInputEl?.setAttribute('aria-expanded', 'false');
+          return;
+        }
+        items.forEach((item, idx) => {
+          const li = document.createElement('li');
+          li.setAttribute('role', 'option');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ch-autocomplete-item';
+          btn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><div><strong></strong><small></small></div>`;
+          btn.querySelector('strong').textContent = item.title || '';
+          const sm = btn.querySelector('small');
+          if (item.subtitle) sm.textContent = item.subtitle;
+          else sm.remove();
+          btn.addEventListener('mousedown', e => { e.preventDefault(); chooseSuggestion(item); });
+          btn.addEventListener('mouseenter', () => setActiveIndex(idx));
+          li.appendChild(btn);
+          resultsListEl.appendChild(li);
+        });
+        resultsListEl.hidden = false;
+        searchInputEl?.setAttribute('aria-expanded', 'true');
+      }
+
+      function setActiveIndex(idx) {
+        if (!resultsListEl) return;
+        const btns = [...resultsListEl.querySelectorAll('.ch-autocomplete-item')];
+        if (!btns.length) return;
+        activeIdx = Math.max(0, Math.min(btns.length - 1, idx));
+        btns.forEach((b, i) => b.classList.toggle('is-active', i === activeIdx));
+      }
+
+      async function resolvePlaceFromApple(place, fallbackTitle) {
+        if (!place?.coordinate) return false;
+        const lat = place.coordinate.latitude;
+        const lng = place.coordinate.longitude;
+        let addr = extractApplePlaceAddress(place, fallbackTitle);
+        if (!addr?.street || !addr.city || !addr.postalCode) {
+          const rev = await reverseGeocodeCoords(lat, lng);
+          if (rev) {
+            addr = {
+              street: addr?.street || rev.street,
+              city: addr?.city || rev.city,
+              state: addr?.state || rev.state,
+              postalCode: addr?.postalCode || rev.postalCode,
+              country: addr?.country || rev.country,
+              formatted: addr?.formatted || rev.formatted,
+            };
+          }
+        }
+        applyStructuredFields(addr, true);
+        lastAutocompleteCoord = { lat, lng };
+        ensureMap();
+        setPin(lat, lng, true, true);
+        return true;
+      }
+
+      async function chooseSuggestion(item) {
+        if (!item) return;
+        hideDropdown();
+        if (item.kind === 'mk') {
+          const searchInst = makeMkSearchInstance();
+          if (searchInst) {
+            try {
+              const res = await new Promise((resolve, reject) => {
+                searchInst.search(item.completion, (err, data) => (err ? reject(err) : resolve(data)));
+              });
+              const place = res?.places?.[0];
+              if (await resolvePlaceFromApple(place, item.title)) return;
+            } catch {}
+          }
+          if (item.completion?.coordinate) {
+            const c = item.completion.coordinate;
+            const rev = await reverseGeocodeCoords(c.latitude, c.longitude);
+            if (rev) applyStructuredFields(rev, true);
+            lastAutocompleteCoord = { lat: c.latitude, lng: c.longitude };
+            ensureMap();
+            setPin(c.latitude, c.longitude, true, true);
+            return;
+          }
+        } else if (item.kind === 'photon' && item.feature) {
+          const coords = item.feature.geometry?.coordinates || [];
+          const lng = Number(coords[0]);
+          const lat = Number(coords[1]);
+          const p = item.feature.properties || {};
+          const street = [p.housenumber, p.street].filter(Boolean).join(' ') || p.name || item.title || '';
+          const city = p.city || p.locality || p.district || '';
+          const state = p.state || '';
+          const postalCode = p.postcode || '';
+          const country = p.country || '';
+          const formatted = [street, city, state, postalCode, country].filter(Boolean).join(', ');
+          applyStructuredFields({ street, city, state, postalCode, country, formatted }, true);
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            lastAutocompleteCoord = { lat, lng };
+            ensureMap();
+            setPin(lat, lng, true, true);
+          }
+          return;
+        } else if (item.kind === 'nom' && item.hit) {
+          const lat = Number(item.hit.lat);
+          const lng = Number(item.hit.lon);
+          const addr = extractNominatimAddress(item.hit, item.title);
+          applyStructuredFields(addr, true);
+          lastAutocompleteCoord = { lat, lng };
+          ensureMap();
+          setPin(lat, lng, true, true);
+          return;
+        }
+      }
+
+      async function fetchAutocomplete(q) {
+        const mySeq = ++searchSeq;
+        if (q.length < 3) { hideDropdown(); return; }
+        showStatusRow(tr('searchingAddresses'));
+
+        const searchInst = makeMkSearchInstance();
+        if (searchInst && typeof searchInst.autocomplete === 'function') {
+          try {
+            const data = await new Promise((resolve, reject) => {
+              searchInst.autocomplete(q, (err, d) => (err ? reject(err) : resolve(d)));
+            });
+            if (mySeq !== searchSeq) return;
+            const list = (data?.results || []).slice(0, 5).map(r => ({
+              kind: 'mk',
+              title: r.displayLines?.[0] || q,
+              subtitle: (r.displayLines || []).slice(1).join(', '),
+              completion: r,
+            }));
+            if (list.length) {
+              renderDropdown(list);
+              return;
+            }
+          } catch {}
+        }
+
+        // Fast open-source Photon autocomplete fallback (handles partial & abbreviated addresses like "5400 N Lake Rd")
+        try {
+          const orig = activeOrigin();
+          const bias = orig && Number.isFinite(orig.lat) && Number.isFinite(orig.lng)
+            ? `&lat=${encodeURIComponent(orig.lat.toFixed(3))}&lon=${encodeURIComponent(orig.lng.toFixed(3))}`
+            : '';
+          const pr = await fetch(`https://photon.komoot.io/api/?limit=5${bias}&q=${encodeURIComponent(q)}`);
+          if (mySeq !== searchSeq) return;
+          if (pr.ok) {
+            const pdata = await pr.json();
+            const list = (pdata?.features || []).map(f => {
+              const p = f.properties || {};
+              const streetLine = [p.housenumber, p.street].filter(Boolean).join(' ');
+              const title = streetLine || p.name || q;
+              const subParts = [
+                p.name && streetLine && p.name !== streetLine ? p.name : '',
+                p.city || p.locality || p.county || '',
+                p.state || '',
+                p.postcode || '',
+                p.country || '',
+              ].filter(Boolean);
+              return {
+                kind: 'photon',
+                title,
+                subtitle: [...new Set(subParts)].join(', '),
+                feature: f,
+              };
+            });
+            if (list.length) {
+              renderDropdown(list);
+              return;
+            }
+          }
+        } catch {}
+
+        try {
+          const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&q=${encodeURIComponent(q)}`);
+          if (mySeq !== searchSeq) return;
+          const rows = r.ok ? await r.json() : [];
+          const list = (rows || []).map(hit => {
+            const addr = extractNominatimAddress(hit);
+            const parts = String(hit.display_name || '').split(',').map(s => s.trim());
+            return {
+              kind: 'nom',
+              title: addr?.street || parts[0] || q,
+              subtitle: [addr?.city, addr?.state, addr?.postalCode, addr?.country].filter(Boolean).join(', ') || parts.slice(1, 4).join(', '),
+              hit,
+            };
+          });
+          if (list.length) renderDropdown(list);
+          else showStatusRow(tr('noAddressFound'));
+        } catch {
+          if (mySeq === searchSeq) hideDropdown();
+        }
+      }
+
+      async function locateTypedQuery() {
+        const q = (searchInputEl?.value || '').trim();
+        if (!q) return;
+        if (suggestions.length) {
+          await chooseSuggestion(suggestions[activeIdx >= 0 ? activeIdx : 0]);
+          return;
+        }
+        hideDropdown();
+
+        const searchInst = makeMkSearchInstance();
+        if (searchInst && typeof searchInst.search === 'function') {
+          try {
+            const res = await new Promise((resolve, reject) => {
+              searchInst.search(q, (err, data) => (err ? reject(err) : resolve(data)));
+            });
+            const place = res?.places?.[0];
+            if (await resolvePlaceFromApple(place, q)) return;
+          } catch {}
+        }
+
+        if (mk && typeof mk.Geocoder === 'function') {
+          try {
+            const geocoder = new mk.Geocoder({ language: lang === 'en' ? 'en-US' : 'es-MX' });
+            const res = await new Promise((resolve, reject) => {
+              geocoder.lookup(q, (err, data) => (err ? reject(err) : resolve(data)));
+            });
+            const hit = res?.results?.[0];
+            if (await resolvePlaceFromApple(hit, q)) return;
+          } catch {}
+        }
+
+        try {
+          const orig = activeOrigin();
+          const bias = orig && Number.isFinite(orig.lat) && Number.isFinite(orig.lng)
+            ? `&lat=${encodeURIComponent(orig.lat.toFixed(3))}&lon=${encodeURIComponent(orig.lng.toFixed(3))}`
+            : '';
+          const pr = await fetch(`https://photon.komoot.io/api/?limit=1${bias}&q=${encodeURIComponent(q)}`);
+          if (pr.ok) {
+            const pdata = await pr.json();
+            const feat = pdata?.features?.[0];
+            if (feat) {
+              await chooseSuggestion({ kind: 'photon', title: q, subtitle: '', feature: feat });
+              return;
+            }
+          }
+        } catch {}
+
+        try {
+          const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&q=${encodeURIComponent(q)}`);
+          const list = r.ok ? await r.json() : [];
+          const hit = list?.[0];
+          if (hit) {
+            await chooseSuggestion({ kind: 'nom', title: q, subtitle: '', hit });
+            return;
+          }
+        } catch {}
+
+        showStatusRow(tr('noAddressFound'));
+      }
+
+      searchInputEl?.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        const q = (searchInputEl.value || '').trim();
+        if (q.length < 3) { hideDropdown(); return; }
+        debounceTimer = setTimeout(() => fetchAutocomplete(q), 240);
+      });
+
+      searchInputEl?.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown' && suggestions.length) {
+          e.preventDefault();
+          setActiveIndex(activeIdx + 1);
+        } else if (e.key === 'ArrowUp' && suggestions.length) {
+          e.preventDefault();
+          setActiveIndex(activeIdx <= 0 ? suggestions.length - 1 : activeIdx - 1);
+        } else if (e.key === 'Escape') {
+          if (resultsListEl && !resultsListEl.hidden) {
+            e.preventDefault();
+            e.stopPropagation();
+            hideDropdown();
+          }
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          locateTypedQuery();
+        }
+      });
+
+      searchInputEl?.addEventListener('blur', () => {
+        setTimeout(() => { hideDropdown(); }, 180);
+      });
+
+      locateBtnEl?.addEventListener('click', locateTypedQuery);
+
+      return {
+        ensureMap,
+        setPin,
+        getCoords: () => ({ lat: pickedLat, lng: pickedLng }),
+        setBaselineCoords: (lat, lng) => {
+          pickedLat = Number.isFinite(lat) ? Number(lat.toFixed(6)) : null;
+          pickedLng = Number.isFinite(lng) ? Number(lng.toFixed(6)) : null;
+          lastAutocompleteCoord = (pickedLat !== null && pickedLng !== null) ? { lat: pickedLat, lng: pickedLng } : null;
+          if (coordsHintEl && pickedLat !== null && pickedLng !== null) {
+            coordsHintEl.textContent = `${tr('addPinSet')} ${pickedLat.toFixed(5)}, ${pickedLng.toFixed(5)}`;
+          }
+          syncTipBadge(pickedLat !== null && pickedLng !== null);
+          if (miniMkMap || miniMlMap) renderPinOnMap(true, true);
+        },
+        reset: () => {
+          pickedLat = null;
+          pickedLng = null;
+          lastAutoFilledName = '';
+          lastAutocompleteCoord = null;
+          hideDropdown();
+          syncTipBadge(false);
+          applyMiniStyle('standard');
+          if (coordsHintEl) coordsHintEl.textContent = tr('addPinHint');
+          if (miniMkMap && miniMkAnn) {
+            try { miniMkMap.removeAnnotation(miniMkAnn); } catch {}
+            miniMkAnn = null;
+          }
+          if (miniMlMarker) { miniMlMarker.remove(); miniMlMarker = null; }
+        },
+      };
+    }
+
+    // ── "+ Agregar iglesia" Modal (Autocomplete + Click/Drag Satellite Mini-Map + Compressed Photos -> Pending Approval) ──
     (() => {
       const dlg = document.getElementById('ch-add-dialog');
       const form = document.getElementById('ch-add-form');
       const successBox = document.getElementById('ch-add-success');
       const errEl = document.getElementById('ch-add-error');
       const submitBtn = document.getElementById('ch-add-submit');
-      const coordsHint = document.getElementById('ch-add-coords-hint');
-      const miniMapEl = document.getElementById('ch-add-mini-map');
       const schedRowsWrap = document.getElementById('ch-sched-rows');
       const tsContainer = document.getElementById('ch-add-turnstile');
       if (!dlg || !form) return;
 
-      let pickedLat = null;
-      let pickedLng = null;
       let openedAt = 0;
-      let miniMkMap = null;
-      let miniMkAnn = null;
-      let miniMlMap = null;
-      let miniMlMarker = null;
       let tsWidgetId = null;
       let tsToken = '';
 
@@ -2156,61 +2827,25 @@
         onError: showErr,
       });
 
-      function updatePickedPin(lat, lng, centerMap = true) {
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-        pickedLat = Number(lat.toFixed(6));
-        pickedLng = Number(lng.toFixed(6));
-        if (coordsHint) coordsHint.textContent = `${tr('addPinSet')} ${pickedLat}, ${pickedLng}`;
-
-        if (miniMkMap && mk) {
-          if (miniMkAnn) { try { miniMkMap.removeAnnotation(miniMkAnn); } catch {} }
-          const coord = new mk.Coordinate(pickedLat, pickedLng);
-          miniMkAnn = new mk.Annotation(coord, () => {
-            const d = document.createElement('div');
-            d.className = 'ebp-pin-marker is-selected';
-            const im = document.createElement('img');
-            im.src = `${PIN_BASE}church-pin-selected@3x.png`; im.alt = '';
-            d.appendChild(im);
-            return d;
-          }, { anchorOffset: new DOMPoint(0, -17) });
-          miniMkMap.addAnnotation(miniMkAnn);
-          if (centerMap) {
-            miniMkMap.setRegionAnimated(new mk.CoordinateRegion(coord, new mk.CoordinateSpan(0.015, 0.015)), true);
-          }
-        } else if (miniMlMap && typeof window.maplibregl !== 'undefined') {
-          if (miniMlMarker) miniMlMarker.remove();
-          miniMlMarker = new window.maplibregl.Marker({ color: '#6e1619' }).setLngLat([pickedLng, pickedLat]).addTo(miniMlMap);
-          if (centerMap) miniMlMap.flyTo({ center: [pickedLng, pickedLat], zoom: 14, duration: 500 });
-        }
-      }
-
-      function ensureMiniMap() {
-        if (!miniMapEl || miniMkMap || miniMlMap) return;
-        if (mk && typeof mk.Map === 'function') {
-          miniMkMap = new mk.Map(miniMapEl, {
-            center: new mk.Coordinate(36.7, -119.5),
-            region: new mk.CoordinateRegion(new mk.Coordinate(36.7, -119.5), new mk.CoordinateSpan(8, 8)),
-            showsCompass: VIS.Hidden,
-            showsMapTypeControl: false,
-            showsZoomControl: true,
-            showsScale: VIS.Hidden,
-          });
-          miniMkMap.addEventListener('single-tap', e => {
-            try {
-              const coord = miniMkMap.convertPointOnPageToCoordinate(e.pointOnPage);
-              if (coord) updatePickedPin(coord.latitude, coord.longitude, false);
-            } catch {}
-          });
-        } else if (typeof window.maplibregl !== 'undefined') {
-          miniMlMap = new window.maplibregl.Map({
-            container: miniMapEl,
-            style: 'https://tiles.openfreemap.org/styles/liberty',
-            center: [-119.5, 36.7],
-            zoom: 5,
-          });
-          miniMlMap.on('click', e => updatePickedPin(e.lngLat.lat, e.lngLat.lng, false));
-        }
-      }
+      const addPicker = createMiniLocationPicker({
+        targetKey: 'add',
+        mapEl: document.getElementById('ch-add-mini-map'),
+        tipEl: document.getElementById('ch-add-map-tip'),
+        coordsHintEl: document.getElementById('ch-add-coords-hint'),
+        searchInputEl: document.getElementById('ch-add-addr-search'),
+        resultsListEl: document.getElementById('ch-add-addr-results'),
+        locateBtnEl: document.getElementById('ch-add-geocode-btn'),
+        fields: {
+          nameEl: document.getElementById('ch-add-name'),
+          addressEl: document.getElementById('ch-add-address'),
+          cityEl: document.getElementById('ch-add-city'),
+          stateEl: document.getElementById('ch-add-state'),
+          postalEl: document.getElementById('ch-add-postal'),
+          countryEl: document.getElementById('ch-add-country'),
+        },
+        autoFillName: true,
+        onPinChange: () => { if (errEl) errEl.hidden = true; },
+      });
 
       async function ensureTurnstileWidget() {
         if (!tsContainer) return;
@@ -2239,56 +2874,6 @@
         } catch {}
       }
 
-      async function geocodeAddress() {
-        const q = (document.getElementById('ch-add-addr-search')?.value || '').trim();
-        if (!q) return;
-        if (errEl) errEl.hidden = true;
-        if (mk && typeof mk.Geocoder === 'function') {
-          try {
-            const geocoder = new mk.Geocoder({ language: lang === 'en' ? 'en-US' : 'es-MX' });
-            const res = await new Promise((resolve, reject) => {
-              geocoder.lookup(q, (err, data) => (err ? reject(err) : resolve(data)));
-            });
-            const hit = res?.results?.[0];
-            if (hit?.coordinate) {
-              updatePickedPin(hit.coordinate.latitude, hit.coordinate.longitude, true);
-              const addrEl = document.getElementById('ch-add-address');
-              const cityEl = document.getElementById('ch-add-city');
-              const stateEl = document.getElementById('ch-add-state');
-              const postalEl = document.getElementById('ch-add-postal');
-              const countryEl = document.getElementById('ch-add-country');
-              const nameEl = document.getElementById('ch-add-name');
-              const street = [hit.subThoroughfare, hit.thoroughfare].filter(Boolean).join(' ') || hit.formattedAddress || q;
-              if (addrEl) addrEl.value = street;
-              if (cityEl && hit.locality) cityEl.value = hit.locality;
-              if (stateEl && hit.administrativeArea) stateEl.value = hit.administrativeArea;
-              if (postalEl && hit.postCode) postalEl.value = hit.postCode;
-              if (countryEl && hit.country) countryEl.value = hit.country;
-              if (nameEl && !nameEl.value.trim() && hit.locality) nameEl.value = hit.locality;
-              return;
-            }
-          } catch {}
-        }
-        try {
-          const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&q=${encodeURIComponent(q)}`);
-          const list = r.ok ? await r.json() : [];
-          const hit = list?.[0];
-          if (hit) {
-            updatePickedPin(Number(hit.lat), Number(hit.lon), true);
-            const a = hit.address || {};
-            const street = [a.house_number, a.road].filter(Boolean).join(' ') || q;
-            const city = a.city || a.town || a.village || a.municipality || '';
-            if (document.getElementById('ch-add-address')) document.getElementById('ch-add-address').value = street;
-            if (document.getElementById('ch-add-city') && city) document.getElementById('ch-add-city').value = city;
-            if (document.getElementById('ch-add-state') && a.state) document.getElementById('ch-add-state').value = a.state;
-            if (document.getElementById('ch-add-postal') && a.postcode) document.getElementById('ch-add-postal').value = a.postcode;
-            if (document.getElementById('ch-add-country') && a.country) document.getElementById('ch-add-country').value = a.country;
-            const nameEl = document.getElementById('ch-add-name');
-            if (nameEl && !nameEl.value.trim() && city) nameEl.value = city;
-          }
-        } catch {}
-      }
-
       function openAddDialog() {
         openedAt = Date.now();
         form.hidden = false;
@@ -2299,7 +2884,7 @@
           addScheduleRowTo(schedRowsWrap, 'Miércoles', '7:00 PM', '8:30 PM', '');
         }
         dlg.showModal();
-        setTimeout(() => { ensureMiniMap(); ensureTurnstileWidget(); }, 80);
+        setTimeout(() => { addPicker.ensureMap(); ensureTurnstileWidget(); }, 80);
       }
 
       document.getElementById('ch-add-open')?.addEventListener('click', openAddDialog);
@@ -2310,14 +2895,10 @@
       document.getElementById('ch-add-success-done')?.addEventListener('click', () => {
         form.reset();
         photoUploader.clear();
-        pickedLat = pickedLng = null;
+        addPicker.reset();
         dlg.close();
       });
       document.getElementById('ch-sched-add-row')?.addEventListener('click', () => addScheduleRowTo(schedRowsWrap, 'Viernes', '7:00 PM', '8:30 PM', ''));
-      document.getElementById('ch-add-geocode-btn')?.addEventListener('click', geocodeAddress);
-      document.getElementById('ch-add-addr-search')?.addEventListener('keydown', e => {
-        if (e.key === 'Enter') { e.preventDefault(); geocodeAddress(); }
-      });
       dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 
       form.addEventListener('submit', async e => {
@@ -2335,6 +2916,7 @@
         const submitterEmail = (document.getElementById('ch-add-sub-email')?.value || '').trim();
         const website = (document.getElementById('ch-add-website')?.value || '').trim();
         const serviceTimes = serializeScheduleFrom(schedRowsWrap);
+        const { lat: pickedLat, lng: pickedLng } = addPicker.getCoords();
 
         if (!name || !address || !city || !country) { showErr(tr('errRequired')); return; }
         if (!Number.isFinite(pickedLat) || !Number.isFinite(pickedLng)) { showErr(tr('errMissingPin')); return; }
@@ -2369,6 +2951,7 @@
             form.hidden = true;
             if (successBox) successBox.hidden = false;
             photoUploader.clear();
+            addPicker.reset();
             if (window.turnstile && tsWidgetId !== null) { window.turnstile.reset(tsWidgetId); tsToken = ''; }
           } else if (r.status === 429) {
             showErr(tr('errRateLimit'));
@@ -2390,7 +2973,7 @@
       });
     })();
 
-    // ── Public "Suggest an Update" Modal for Live Verified Churches ──
+    // ── Simplified Progressive-Disclosure "Suggest an Update" Modal for Live Verified Churches ──
     (() => {
       const dlg = document.getElementById('ch-update-dialog');
       const form = document.getElementById('ch-upd-form');
@@ -2398,17 +2981,19 @@
       const errEl = document.getElementById('ch-upd-error');
       const submitBtn = document.getElementById('ch-upd-submit');
       const churchSelect = document.getElementById('ch-upd-church-select');
+      const emptyGuideEl = document.getElementById('ch-upd-empty-guide');
+      const secHours = document.getElementById('ch-upd-sec-hours');
+      const secPastor = document.getElementById('ch-upd-sec-pastor');
+      const secAddress = document.getElementById('ch-upd-sec-address');
+      const secPhotos = document.getElementById('ch-upd-sec-photos');
       const schedRowsWrap = document.getElementById('ch-upd-sched-rows');
       const currentPhotosEl = document.getElementById('ch-upd-current-photos');
-      const photoPickerWrap = document.getElementById('ch-upd-photo-picker');
       const photoCountEl = document.getElementById('ch-upd-photo-count');
-      const coordsHint = document.getElementById('ch-upd-coords-hint');
       const tsContainer = document.getElementById('ch-upd-turnstile');
       if (!dlg || !form) return;
 
       let targetChurch = null;
-      let targetLat = null;
-      let targetLng = null;
+      let initialDisplayName = '';
       let openedAt = 0;
       let tsWidgetId = null;
       let tsToken = '';
@@ -2427,13 +3012,51 @@
         onError: showErr,
       });
 
-      const syncPhotosModeUI = () => {
-        const mode = form.querySelector('input[name="updPhotosMode"]:checked')?.value || 'keep';
-        const showPicker = mode === 'add' || mode === 'replace';
-        if (photoPickerWrap) photoPickerWrap.hidden = !showPicker;
-        if (photoCountEl) photoCountEl.hidden = !showPicker;
-      };
-      form.querySelectorAll('input[name="updPhotosMode"]').forEach(r => r.addEventListener('change', syncPhotosModeUI));
+      const updPicker = createMiniLocationPicker({
+        targetKey: 'upd',
+        mapEl: document.getElementById('ch-upd-mini-map'),
+        tipEl: document.getElementById('ch-upd-map-tip'),
+        coordsHintEl: document.getElementById('ch-upd-coords-hint'),
+        searchInputEl: document.getElementById('ch-upd-addr-search'),
+        resultsListEl: document.getElementById('ch-upd-addr-results'),
+        locateBtnEl: document.getElementById('ch-upd-geocode-btn'),
+        fields: {
+          addressEl: document.getElementById('ch-upd-address'),
+          cityEl: document.getElementById('ch-upd-city'),
+          stateEl: document.getElementById('ch-upd-state'),
+          postalEl: document.getElementById('ch-upd-postal'),
+          countryEl: document.getElementById('ch-upd-country'),
+        },
+        autoFillName: false,
+        onPinChange: () => { if (errEl) errEl.hidden = true; },
+      });
+
+      function getCheckedTypes() {
+        return new Set([...form.querySelectorAll('#ch-upd-change-types input[type="checkbox"]:checked')].map(cb => cb.value));
+      }
+
+      function syncProgressiveSections() {
+        const chosen = getCheckedTypes();
+        if (emptyGuideEl) emptyGuideEl.hidden = chosen.size > 0;
+        if (secHours) secHours.hidden = !chosen.has('hours');
+        if (secPastor) secPastor.hidden = !chosen.has('pastor');
+        const showAddr = chosen.has('address');
+        if (secAddress) secAddress.hidden = !showAddr;
+        if (secPhotos) secPhotos.hidden = !chosen.has('photos');
+        if (showAddr) {
+          setTimeout(() => { updPicker.ensureMap(); }, 60);
+        }
+        if (chosen.has('other')) {
+          document.getElementById('ch-upd-reason')?.focus?.();
+        }
+      }
+
+      form.querySelectorAll('#ch-upd-change-types input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          if (errEl) errEl.hidden = true;
+          syncProgressiveSections();
+        });
+      });
 
       function splitTimeRange(timeStr) {
         const s = String(timeStr || '').trim();
@@ -2451,18 +3074,20 @@
       function populateChurchFields(c) {
         if (!c) return;
         targetChurch = c;
-        targetLat = Number.isFinite(Number(c.lat)) ? Number(c.lat) : null;
-        targetLng = Number.isFinite(Number(c.lng)) ? Number(c.lng) : null;
-        document.getElementById('ch-upd-name').value = c.name || '';
+        initialDisplayName = churchDisplayName(c.name, c.city);
+        const lat = Number.isFinite(Number(c.lat)) ? Number(c.lat) : null;
+        const lng = Number.isFinite(Number(c.lng)) ? Number(c.lng) : null;
+        document.getElementById('ch-upd-name').value = initialDisplayName;
         document.getElementById('ch-upd-pastor').value = c.pastorName || '';
         document.getElementById('ch-upd-address').value = c.address || '';
         document.getElementById('ch-upd-city').value = c.city || '';
         document.getElementById('ch-upd-state').value = c.state || '';
         document.getElementById('ch-upd-postal').value = c.postalCode || '';
         document.getElementById('ch-upd-country').value = c.country || '';
-        if (coordsHint && Number.isFinite(targetLat) && Number.isFinite(targetLng)) {
-          coordsHint.textContent = `${tr('addPinSet')} ${targetLat.toFixed(5)}, ${targetLng.toFixed(5)}`;
-        }
+        const addrSearch = document.getElementById('ch-upd-addr-search');
+        if (addrSearch) addrSearch.value = '';
+        updPicker.setBaselineCoords(lat, lng);
+
         if (schedRowsWrap) {
           schedRowsWrap.innerHTML = '';
           const parsedRows = parseServiceTimes(c.serviceTimes);
@@ -2482,7 +3107,7 @@
           curPhotos.forEach((src, i) => {
             const im = document.createElement('img');
             im.src = src;
-            im.alt = `${c.name} ${i + 1}`;
+            im.alt = `${initialDisplayName} ${i + 1}`;
             currentPhotosEl.appendChild(im);
           });
         }
@@ -2515,41 +3140,6 @@
         } catch {}
       }
 
-      async function relocatePin() {
-        const q = [
-          document.getElementById('ch-upd-address')?.value,
-          document.getElementById('ch-upd-city')?.value,
-          document.getElementById('ch-upd-state')?.value,
-          document.getElementById('ch-upd-postal')?.value,
-          document.getElementById('ch-upd-country')?.value,
-        ].filter(Boolean).join(', ').trim();
-        if (!q) return;
-        if (mk && typeof mk.Geocoder === 'function') {
-          try {
-            const geocoder = new mk.Geocoder({ language: lang === 'en' ? 'en-US' : 'es-MX' });
-            const res = await new Promise((resolve, reject) => {
-              geocoder.lookup(q, (err, data) => (err ? reject(err) : resolve(data)));
-            });
-            const hit = res?.results?.[0];
-            if (hit?.coordinate) {
-              targetLat = Number(hit.coordinate.latitude.toFixed(6));
-              targetLng = Number(hit.coordinate.longitude.toFixed(6));
-              if (coordsHint) coordsHint.textContent = `${tr('addPinSet')} ${targetLat.toFixed(5)}, ${targetLng.toFixed(5)}`;
-              return;
-            }
-          } catch {}
-        }
-        try {
-          const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
-          const list = r.ok ? await r.json() : [];
-          if (list?.[0]) {
-            targetLat = Number(Number(list[0].lat).toFixed(6));
-            targetLng = Number(Number(list[0].lon).toFixed(6));
-            if (coordsHint) coordsHint.textContent = `${tr('addPinSet')} ${targetLat.toFixed(5)}, ${targetLng.toFixed(5)}`;
-          }
-        } catch {}
-      }
-
       function openUpdateDialog(preferredChurch = null) {
         if (!churches.length) return;
         openedAt = Date.now();
@@ -2557,11 +3147,11 @@
         if (successBox) successBox.hidden = true;
         if (errEl) errEl.hidden = true;
         form.querySelectorAll('#ch-upd-change-types input[type="checkbox"]').forEach(cb => { cb.checked = false; });
-        const keepRadio = form.querySelector('input[name="updPhotosMode"][value="keep"]');
-        if (keepRadio) keepRadio.checked = true;
+        const addRadio = form.querySelector('input[name="updPhotosMode"][value="add"]');
+        if (addRadio) addRadio.checked = true;
         photoUploader.clear();
-        syncPhotosModeUI();
         document.getElementById('ch-upd-reason').value = '';
+        syncProgressiveSections();
 
         if (churchSelect) {
           churchSelect.innerHTML = '';
@@ -2569,7 +3159,11 @@
           sorted.forEach(c => {
             const opt = document.createElement('option');
             opt.value = c.id;
-            opt.textContent = `${churchDisplayName(c.name, c.city)} — ${c.city}${c.state ? `, ${c.state}` : ''}`;
+            const disp = churchDisplayName(c.name, c.city);
+            const loc = [c.city, c.state].filter(Boolean).join(', ');
+            opt.textContent = fold(disp) === fold(c.city)
+              ? `${disp}${c.state ? `, ${c.state}` : ''}${c.address ? ` · ${c.address}` : ''}`
+              : `${disp}${loc ? ` — ${loc}` : ''}`;
             churchSelect.appendChild(opt);
           });
           const pick = preferredChurch || churches.find(c => c.id === selectedId) || sorted[0];
@@ -2593,7 +3187,6 @@
       document.getElementById('ch-upd-cancel')?.addEventListener('click', () => dlg.close());
       document.getElementById('ch-upd-success-done')?.addEventListener('click', () => { photoUploader.clear(); dlg.close(); });
       document.getElementById('ch-upd-sched-add-row')?.addEventListener('click', () => addScheduleRowTo(schedRowsWrap, 'Viernes', '7:00 PM', '8:30 PM', ''));
-      document.getElementById('ch-upd-geocode-btn')?.addEventListener('click', relocatePin);
       dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 
       form.addEventListener('submit', async e => {
@@ -2601,10 +3194,21 @@
         if (errEl) errEl.hidden = true;
         if (!targetChurch) return;
 
-        const changeTypes = [...form.querySelectorAll('#ch-upd-change-types input[type="checkbox"]:checked')].map(cb => cb.value);
-        const photosMode = form.querySelector('input[name="updPhotosMode"]:checked')?.value || 'keep';
+        const chosen = getCheckedTypes();
+        const changeTypes = [...chosen];
+        const reason = (document.getElementById('ch-upd-reason')?.value || '').trim();
         const uploaded = photoUploader.getItems();
-        if (photosMode !== 'keep' && !uploaded.length) {
+
+        if (!chosen.size && !reason) {
+          showErr(tr('errPickSection'));
+          return;
+        }
+
+        const photosMode = chosen.has('photos')
+          ? (form.querySelector('input[name="updPhotosMode"]:checked')?.value || 'add')
+          : 'keep';
+
+        if (chosen.has('photos') && !uploaded.length) {
           showErr(tr('errPhotosRequired'));
           return;
         }
@@ -2616,17 +3220,7 @@
         const payload = {
           changeTypes,
           photosMode,
-          name: (document.getElementById('ch-upd-name')?.value || '').trim(),
-          pastorName: (document.getElementById('ch-upd-pastor')?.value || '').trim(),
-          address: (document.getElementById('ch-upd-address')?.value || '').trim(),
-          city: (document.getElementById('ch-upd-city')?.value || '').trim(),
-          state: (document.getElementById('ch-upd-state')?.value || '').trim(),
-          postalCode: (document.getElementById('ch-upd-postal')?.value || '').trim(),
-          country: (document.getElementById('ch-upd-country')?.value || '').trim(),
-          lat: targetLat,
-          lng: targetLng,
-          serviceTimes: serializeScheduleFrom(schedRowsWrap),
-          reason: (document.getElementById('ch-upd-reason')?.value || '').trim(),
+          reason,
           submitterName: (document.getElementById('ch-upd-sub-name')?.value || '').trim(),
           submitterContact: (document.getElementById('ch-upd-sub-contact')?.value || '').trim(),
           website: (document.getElementById('ch-upd-website')?.value || '').trim(),
@@ -2634,15 +3228,41 @@
           turnstileToken: tsToken,
         };
 
-        if (!payload.name || !payload.address || !payload.city || !payload.country) {
-          showErr(tr('errRequired'));
-          return;
+        if (chosen.has('pastor')) {
+          const editedName = (document.getElementById('ch-upd-name')?.value || '').trim();
+          const editedPastor = (document.getElementById('ch-upd-pastor')?.value || '').trim();
+          if (!editedName) { showErr(tr('errRequired')); return; }
+          if (editedName !== initialDisplayName) payload.name = editedName;
+          payload.pastorName = editedPastor;
+        }
+
+        if (chosen.has('hours')) {
+          payload.serviceTimes = serializeScheduleFrom(schedRowsWrap);
+        }
+
+        if (chosen.has('address')) {
+          const address = (document.getElementById('ch-upd-address')?.value || '').trim();
+          const city = (document.getElementById('ch-upd-city')?.value || '').trim();
+          const state = (document.getElementById('ch-upd-state')?.value || '').trim();
+          const postalCode = (document.getElementById('ch-upd-postal')?.value || '').trim();
+          const country = (document.getElementById('ch-upd-country')?.value || '').trim();
+          const { lat, lng } = updPicker.getCoords();
+          if (!address || !city || !country) { showErr(tr('errRequired')); return; }
+          payload.address = address;
+          payload.city = city;
+          payload.state = state;
+          payload.postalCode = postalCode;
+          payload.country = country;
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            payload.lat = lat;
+            payload.lng = lng;
+          }
         }
 
         if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = tr('updSubmitting'); }
         try {
           let fetchOpts;
-          if (uploaded.length) {
+          if (chosen.has('photos') && uploaded.length) {
             const fd = new FormData();
             fd.append('payload', JSON.stringify(payload));
             uploaded.forEach((it, idx) => fd.append('photos', it.blob, `update-${idx + 1}.${it.ext}`));
@@ -2689,8 +3309,19 @@
     applyChurchesLang(window.EBPLang?.get?.() || lang, false);
     syncSortBtns();
 
-    fetch(API_BASE + '/churches', { mode: 'cors' })
-      .then(r => { if (!r.ok) throw new Error('err'); return r.json(); })
+    const isLocalHost = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+    const fetchLiveChurches = async () => {
+      const urls = isLocalHost ? ['/__local_api/churches', API_BASE + '/churches'] : [API_BASE + '/churches'];
+      for (const u of urls) {
+        try {
+          const r = await fetch(u, u.startsWith('/') ? {} : { mode: 'cors' });
+          if (r.ok) return await r.json();
+        } catch {}
+      }
+      throw new Error('err');
+    };
+
+    fetchLiveChurches()
       .then(d => {
         churches = Array.isArray(d?.churches) ? d.churches : [];
         if (d?.viewerCoords && Number.isFinite(Number(d.viewerCoords.lat)) && Number.isFinite(Number(d.viewerCoords.lng))) {

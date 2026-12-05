@@ -11,8 +11,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/unified.css?v=20261204-v17">
-    <script defer src="/js/unified.js?v=20261204-v17"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261204-v18">
+    <script defer src="/js/unified.js?v=20261204-v18"></script>
 </head>
 <body>
     <div class="cwb-nav-shell">
@@ -195,34 +195,63 @@
     (() => {
       const tocLinks = [...document.querySelectorAll('#identidad-toc a[data-toc-target]')];
       const sections = tocLinks.map(a => document.getElementById(a.dataset.tocTarget)).filter(Boolean);
+      let lockedId = null;
+      let lockedScrollY = null;
+      let clickLockUntil = 0;
+      let settleTimer = null;
+
       const setActive = id => {
         tocLinks.forEach(a => {
           if (a.dataset.tocTarget === id) a.setAttribute('aria-current', 'location');
           else a.removeAttribute('aria-current');
         });
       };
+      const lockTocSelection = id => {
+        lockedId = id;
+        lockedScrollY = null;
+        clickLockUntil = Date.now() + 750;
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => { lockedScrollY = window.scrollY; }, 680);
+        setActive(id);
+      };
       tocLinks.forEach(a => {
         a.addEventListener('click', e => {
           e.preventDefault();
           const sec = document.getElementById(a.dataset.tocTarget);
           if (sec) {
+            lockTocSelection(a.dataset.tocTarget);
             sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            setActive(a.dataset.tocTarget);
           }
         });
       });
       const onScroll = () => {
-        let cur = sections[0]?.id;
-        for (const s of sections) {
-          if (s.getBoundingClientRect().top <= 140) cur = s.id;
+        if (!sections.length) return;
+        if (lockedId) {
+          if (Date.now() < clickLockUntil) { setActive(lockedId); return; }
+          if (lockedScrollY !== null && Math.abs(window.scrollY - lockedScrollY) < 28) { setActive(lockedId); return; }
+          lockedId = null;
+          lockedScrollY = null;
         }
-        if (cur) setActive(cur);
+        const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24;
+        if (atBottom) {
+          setActive(sections[sections.length - 1].id);
+          return;
+        }
+        const threshold = Math.min(180, Math.round(window.innerHeight * 0.24));
+        let cur = sections[0].id;
+        for (const s of sections) {
+          if (s.getBoundingClientRect().top <= threshold) cur = s.id;
+        }
+        setActive(cur);
       };
       window.addEventListener('scroll', onScroll, { passive: true });
       if (location.hash) {
         const target = document.getElementById(location.hash.slice(1));
         if (target) {
-          requestAnimationFrame(() => target.scrollIntoView({ behavior: 'instant', block: 'start' }));
+          requestAnimationFrame(() => {
+            target.scrollIntoView({ behavior: 'instant', block: 'start' });
+            lockTocSelection(target.id);
+          });
           try { history.replaceState(null, '', location.pathname); } catch {}
         }
       }
