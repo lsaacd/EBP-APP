@@ -11,7 +11,7 @@ const DATA_FILE = path.join(REPO_ROOT, 'docs', 'data', 'hymns-data.js');
 const DOCS_DIR = path.join(REPO_ROOT, 'docs');
 const R2_AUDIO_BASE = 'https://audio.himnarioebp.com/';
 const SITE_ORIGIN = 'https://himnarioebp.com';
-const CACHE_VER = '20261205-v30';
+const CACHE_VER = '20261205-v31';
 
 function safeJsonLd(obj) {
   return JSON.stringify(obj).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
@@ -188,7 +188,12 @@ function renderPage(hymn, prevHymn, nextHymn) {
   <title>${escapeHtml(seoTitle)}</title>
   <meta name="description" content="${escapeHtml(metaDesc)}">
   <link rel="canonical" href="${canonicalUrl}">
-  <link rel="icon" href="/images/branding/fav-ebp.ico">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
 
   <!-- Open Graph / WhatsApp / Facebook / iMessage -->
   <meta property="og:site_name" content="Himnario El Buen Pastor">
@@ -233,7 +238,7 @@ function renderPage(hymn, prevHymn, nextHymn) {
         <div class="cwb-left">
           <a class="cwb-brand" href="/" aria-label="El Buen Pastor, inicio">
             <img class="cwb-brand-svg logo-light" src="/images/branding/ebp-logo-light-on-web.svg" alt="El Buen Pastor" width="207" height="42">
-            <img class="cwb-brand-svg logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+            <img class="cwb-brand-svg logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="207" height="42" loading="lazy">
           </a>
         </div>
         <div class="cwb-center">
@@ -266,7 +271,7 @@ function renderPage(hymn, prevHymn, nextHymn) {
   </div>
 
   <div id="cwb-backdrop" class="cwb-backdrop" aria-hidden="true"></div>
-  <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true">
+  <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true" inert>
     <div class="cwb-drawer-handle" aria-hidden="true"></div>
     <div class="cwb-drawer-head">
       <h2>Menú</h2>
@@ -325,7 +330,7 @@ ${lyricsHtml}
     <section class="hymn-share-cta-foot">
       <h2>Lleva las 761 alabanzas sin conexión</h2>
       <p>Descarga la aplicación oficial gratis para leer y escuchar en cualquier lugar, o sigue explorando en la web.</p>
-      <div class="platform-strip" aria-label="Plataformas disponibles">
+      <div class="platform-strip" role="group" aria-label="Plataformas disponibles">
         <p class="platform-strip-label">Disponible en iOS, iPadOS, Android y Web</p>
         <div class="platform-icons" aria-hidden="true">
           <span class="platform-ico" title="iPhone y Android"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 5.2h3"/><path d="M10.2 18.8h3.6"/></svg></span>
@@ -539,7 +544,12 @@ ${rowsHtml}
   <meta name="twitter:description" content="${onlyHymns.length} himnos y ${onlyChoruses.length} estribillos con letra completa y grabaciones de audio.">
   <meta name="twitter:image" content="${SITE_ORIGIN}/images/branding/app-share-og.png">
   <meta name="apple-itunes-app" content="app-id=6794435414">
-  <link rel="icon" href="/images/branding/fav-ebp.ico">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
@@ -556,7 +566,7 @@ ${rowsHtml}
         <div class="cwb-left">
           <a class="cwb-brand" href="/" aria-label="El Buen Pastor, inicio">
             <img class="cwb-brand-svg logo-light" src="/images/branding/ebp-logo-light-on-web.svg" alt="El Buen Pastor" width="207" height="42">
-            <img class="cwb-brand-svg logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+            <img class="cwb-brand-svg logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="207" height="42" loading="lazy">
           </a>
         </div>
         <div class="cwb-center">
@@ -589,7 +599,7 @@ ${rowsHtml}
   </div>
 
   <div id="cwb-backdrop" class="cwb-backdrop" aria-hidden="true"></div>
-  <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true">
+  <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true" inert>
     <div class="cwb-drawer-handle" aria-hidden="true"></div>
     <div class="cwb-drawer-head">
       <h2>Menú</h2>

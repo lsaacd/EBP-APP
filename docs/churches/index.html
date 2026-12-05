@@ -21,17 +21,22 @@
     <meta name="twitter:description" content="Congregaciones verificadas de IDDV El Buen Pastor: mapa interactivo, horarios de culto, direcciones y rutas.">
     <meta name="twitter:image" content="https://himnarioebp.com/images/branding/app-share-og.png">
     <title>Directorio de Iglesias Verificadas — IDDV El Buen Pastor</title>
-    <link rel="icon" href="/images/branding/fav-ebp.ico">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
     <script src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js" crossorigin async data-callback="ebpOnMapKitReady" data-libraries="full-map,annotations,services,look-around"></script>
     <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css">
     <script defer src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
-    <link rel="stylesheet" href="/css/unified.css?v=20261205-v28">
+    <link rel="stylesheet" href="/css/unified.css?v=20261205-v31">
     <link rel="stylesheet" href="/css/churches-pro.css?v=20261205-v26">
     <script defer src="/js/web-auth.js?v=20261205-v29"></script>
-    <script defer src="/js/unified.js?v=20261205-v30"></script>
+    <script defer src="/js/unified.js?v=20261205-v31"></script>
     <script defer src="/js/qr-svg.js?v=20261204-v23"></script>
     <script defer src="/js/churches-pro.js?v=20261205-v25"></script>
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","@id":"https://himnarioebp.com/churches/#page","name":"Directorio de Iglesias Verificadas — IDDV El Buen Pastor","description":"Mapa interactivo y directorio oficial de congregaciones verificadas de la Iglesia de Dios Vivo El Buen Pastor con horarios de culto, direcciones y rutas.","url":"https://himnarioebp.com/churches/","inLanguage":["es","en"],"isPartOf":{"@type":"WebSite","name":"Himnario El Buen Pastor","url":"https://himnarioebp.com/"},"about":{"@type":"Organization","name":"Iglesia de Dios Vivo El Buen Pastor","url":"https://himnarioebp.com/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://himnarioebp.com/"},{"@type":"ListItem","position":2,"name":"Directorio de Iglesias","item":"https://himnarioebp.com/churches/"}]}]}</script>
@@ -78,7 +83,7 @@
 
     <!-- Mobile Vaul Bottom-Sheet Drawer -->
     <div id="cwb-backdrop" class="cwb-backdrop" aria-hidden="true"></div>
-    <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true">
+    <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true" inert>
         <div class="cwb-drawer-handle" aria-hidden="true"></div>
         <div class="cwb-drawer-head">
             <h2>Menú</h2>
@@ -133,7 +138,7 @@
 
             <div class="ch-split-shell mobile-mode-map">
                 <div id="ch-ios-map" class="ios-map-box" data-churches-pro="1">
-                    <div class="ios-map-canvas" aria-label="Mapa interactivo de congregaciones verificadas"></div>
+                    <div class="ios-map-canvas" role="region" aria-label="Mapa interactivo de congregaciones verificadas"></div>
 
                     <!-- Top-Right Apple Liquid-Glass Map Toolbar -->
                     <div class="ch-map-toolbar">
@@ -353,7 +358,7 @@
                         <ul id="ch-add-addr-results" class="ch-autocomplete-list" role="listbox" hidden></ul>
                     </div>
                     <div class="ch-mini-map-wrap">
-                        <div id="ch-add-mini-map" class="ch-add-mini-map" aria-label="Mapa para ajustar ubicación"></div>
+                        <div id="ch-add-mini-map" class="ch-add-mini-map" role="region" aria-label="Mapa para ajustar ubicación"></div>
                         <div id="ch-add-map-tip" class="ch-mini-map-tip">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                             <span data-ch-i18n="mapTapToPin">Haz clic en el mapa o arrastra el pin</span>
@@ -537,7 +542,7 @@
                         <ul id="ch-upd-addr-results" class="ch-autocomplete-list" role="listbox" hidden></ul>
                     </div>
                     <div class="ch-mini-map-wrap">
-                        <div id="ch-upd-mini-map" class="ch-add-mini-map" aria-label="Mapa para ajustar nueva ubicación"></div>
+                        <div id="ch-upd-mini-map" class="ch-add-mini-map" role="region" aria-label="Mapa para ajustar nueva ubicación"></div>
                         <div id="ch-upd-map-tip" class="ch-mini-map-tip">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                             <span data-ch-i18n="mapTapToPin">Haz clic en el mapa o arrastra el pin</span>

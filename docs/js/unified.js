@@ -581,10 +581,12 @@
       drawer.classList.toggle('is-open', open);
       backdrop.classList.toggle('is-open', open);
       drawer.setAttribute('aria-hidden', String(!open));
+      drawer.inert = !open;
       if (openBtn) openBtn.setAttribute('aria-expanded', String(open));
       if (!open) closeLangPopover(false);
       document.body.style.overflow = open ? 'hidden' : '';
     };
+    if (drawer && !drawer.classList.contains('is-open')) drawer.inert = true;
     if (openBtn) openBtn.addEventListener('click', () => setDrawer(true));
     if (closeBtn) closeBtn.addEventListener('click', () => setDrawer(false));
     if (backdrop) backdrop.addEventListener('click', () => setDrawer(false));

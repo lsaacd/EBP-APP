@@ -647,14 +647,14 @@ body.dark .cwb-drawer-ico { color: #fcf9f2; background: rgba(120, 25, 29, 0.30);
    3. 3-WAY THEME SWITCHER PILL (Dark | System | Light)
    ========================================================================= */
 .theme-seg-pill {
-  display: inline-flex; align-items: center; justify-content: center;
-  padding: 4px; border-radius: 9999px; height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  padding: 4px; border-radius: 9999px; height: 40px;
   background: #ebe5dc; border: 1px solid rgba(23, 18, 17, 0.07);
 }
 body.dark .theme-seg-pill { background: #222020; border-color: rgba(252, 249, 242, 0.09); }
 .theme-seg-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  min-width: 40px; height: 28px; padding: 0 11px;
+  min-width: 40px; height: 32px; padding: 0 11px;
   border: 0; border-radius: 9999px; background: transparent;
   color: #5b524d; cursor: pointer;
   transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
@@ -810,7 +810,7 @@ body.dark .store-badge-art .badge-light { display: none; }
 body.dark .store-badge-art .badge-dark { display: block; }
 .google-play-wrapper { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .android-guide-link {
-  display: inline-block; padding: 2px 0; border: 0; background: none;
+  display: inline-flex; align-items: center; min-height: 36px; padding: 6px 4px; border: 0; background: none;
   color: var(--muted); font: 500 13px/1.3 var(--font-sans);
   text-decoration: underline; text-underline-offset: 3px;
   text-decoration-color: color-mix(in srgb, var(--muted) 42%, transparent);
@@ -882,14 +882,21 @@ body.dark .car-shell {
 .car-arrow:hover { border-color: var(--ink); transform: scale(1.04); }
 .car-arrow:disabled { opacity: .34; cursor: default; transform: none; }
 .car-arrow svg { width: 18px; height: 18px; }
-.car-dots { display: inline-flex; align-items: center; gap: 7px; }
+.car-dots { display: inline-flex; align-items: center; gap: 2px; }
 .car-dot {
-  width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 22%, transparent);
-  cursor: pointer; transition: width .2s ease, background-color .2s ease;
+  position: relative;
+  min-width: 24px; height: 32px; padding: 0 4px; border: 0; border-radius: 999px;
+  background: transparent; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
 }
-.car-dot.is-active { width: 24px; background: var(--ebp-burgundy); }
-body.dark .car-dot.is-active { background: #fcf9f2; }
+.car-dot::after {
+  content: ''; display: block; width: 8px; height: 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+  transition: width .2s ease, background-color .2s ease;
+}
+.car-dot.is-active { min-width: 32px; }
+.car-dot.is-active::after { width: 24px; background: var(--ebp-burgundy); }
+body.dark .car-dot.is-active::after { background: #fcf9f2; }
 
 /* Live Hymn #186 Preview Strip below iPhone Carousel */
 .car-audio-foot {
@@ -1142,9 +1149,9 @@ body.dark .verse-widget {
   color: var(--ebp-burgundy);
 }
 body.dark .verse-widget-ref { color: #c8bfb2; }
-.verse-widget-nav { display: inline-flex; gap: 4px; }
+.verse-widget-nav { display: inline-flex; gap: 8px; }
 .verse-widget-nav button {
-  width: 26px; height: 26px; padding: 0; border-radius: 999px;
+  width: 34px; height: 34px; padding: 0; border-radius: 999px;
   border: 1px solid var(--line); background: transparent; color: var(--muted);
   display: grid; place-items: center; cursor: pointer;
   transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease;
@@ -1227,8 +1234,8 @@ footer.v2-footer {
   border-top: 1px solid var(--line);
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
 }
-.v2-footer-left { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; font: 500 14px/1 var(--font-sans); color: var(--muted); }
-.v2-footer-left a { color: var(--muted); text-decoration: none; }
+.v2-footer-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font: 500 14px/1 var(--font-sans); color: var(--muted); }
+.v2-footer-left a { color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; min-height: 36px; padding: 4px 2px; }
 .v2-footer-left a:hover { color: var(--ink); }
 
 /* =========================================================================

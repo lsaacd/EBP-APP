@@ -68,4 +68,35 @@ test('robots.txt, sitemap.xml, and crawlable /catalogo/ directory are complete a
   assert.ok(!homeHtml.includes('maplibre-gl.css'), 'Homepage should lazy-load MapLibre CSS only on fallback');
   assert.ok(!homeHtml.includes('mapkit.core.js'), 'Homepage should lazy-load MapKit JS via IntersectionObserver');
   assert.ok(homeHtml.includes('href="/catalogo/"'), 'Homepage footer should link to /catalogo/ for crawlability');
+  assert.ok(homeHtml.includes('fetchpriority="high"'), 'Homepage LCP hero image must declare fetchpriority="high"');
+  assert.ok(homeHtml.includes('home-480w.webp'), 'Homepage should serve responsive 480w WebP hero mockup');
+  assert.ok(homeHtml.includes('media="print" onload="this.media=\'all\'"'), 'Secondary reader CSS should load non-blocking on homepage');
+
+  // Accessibility & Agentic Browsing guards across public pages
+  assert.ok(homeHtml.includes('id="quick-search" type="search" aria-label='), 'Navbar quick-search input must have aria-label');
+  assert.ok(homeHtml.includes('id="cwb-drawer"') && homeHtml.includes('aria-hidden="true" inert'), 'Collapsed drawer must have inert');
+  for (const rel of PUBLIC_PAGES) {
+    const html = fs.readFileSync(path.join(DOCS, rel), 'utf8');
+    const badDivAria = [...html.matchAll(/<div\b(?![^>]*\brole=)[^>]*\baria-label=/gi)];
+    assert.equal(badDivAria.length, 0, `Prohibited aria-label on role-less <div> in ${rel}`);
+  }
+
+  // llms.txt, ARD manifest, full favicon suite & long-lived asset cache headers
+  const llms = fs.readFileSync(path.join(DOCS, 'llms.txt'), 'utf8');
+  assert.ok(llms.includes('# Himnario El Buen Pastor') && llms.includes('https://himnarioebp.com/catalogo/'));
+  const ard = JSON.parse(fs.readFileSync(path.join(DOCS, '.well-known', 'ard.json'), 'utf8'));
+  assert.ok(Array.isArray(ard.entries) && ard.entries.length >= 1, 'ARD manifest must contain entries[]');
+  for (const e of ard.entries) {
+    assert.match(e.identifier, /^urn:air:himnarioebp\.com:[a-z0-9-]+:[a-z0-9-]+$/);
+    assert.ok(e.displayName && e.type && e.url && !e.inline && Array.isArray(e.representativeQueries) && e.representativeQueries.length >= 2);
+  }
+  assert.ok(homeHtml.includes('rel="ard" href="/.well-known/ard.json"'));
+  for (const fav of ['favicon.ico', 'favicon.svg', 'favicon-48x48.png', 'favicon-96x96.png', 'favicon-192x192.png', 'favicon-512x512.png', 'apple-touch-icon.png', 'site.webmanifest']) {
+    assert.ok(fs.existsSync(path.join(DOCS, fav)), `Missing favicon asset: docs/${fav}`);
+  }
+  assert.ok(homeHtml.includes('href="/favicon.svg"') && homeHtml.includes('href="/favicon-48x48.png"') && homeHtml.includes('href="/apple-touch-icon.png"') && homeHtml.includes('href="/site.webmanifest"'));
+  // Ensure unified.css stays after non-blocking secondary CSS in <head> so cascade priority holds on /himnos
+  assert.ok(homeHtml.indexOf('/css/catalog.css') < homeHtml.indexOf('/css/unified.css'), 'unified.css must appear after catalog/website CSS in index.html');
+  const headers = fs.readFileSync(path.join(DOCS, '_headers'), 'utf8');
+  assert.ok(headers.includes('/llms.txt') && headers.includes('/mockups/*') && headers.includes('max-age=31536000, immutable'));
 });
