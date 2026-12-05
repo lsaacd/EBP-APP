@@ -11,7 +11,16 @@ const DATA_FILE = path.join(REPO_ROOT, 'docs', 'data', 'hymns-data.js');
 const DOCS_DIR = path.join(REPO_ROOT, 'docs');
 const R2_AUDIO_BASE = 'https://audio.himnarioebp.com/';
 const SITE_ORIGIN = 'https://himnarioebp.com';
-const CACHE_VER = '20261204-v17';
+const CACHE_VER = '20261205-v30';
+
+function safeJsonLd(obj) {
+  return JSON.stringify(obj).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+}
+
+function cleanLyricsPlain(lyrics) {
+  if (!lyrics) return '';
+  return String(lyrics).replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 
 function escapeHtml(str) {
   if (!str) return '';
@@ -69,21 +78,85 @@ function renderPage(hymn, prevHymn, nextHymn) {
   const isChorus = String(hymn.id).startsWith('E');
   const label = isChorus ? `Estribillo ${hymn.number}` : `Himno ${hymn.number}`;
   const fullTitle = `${label} · ${hymn.title}`;
+  const audioUrl = hymn.hasAudio && hymn.audioFile ? `${R2_AUDIO_BASE}${encodeURIComponent(hymn.audioFile)}` : null;
+  const seoTitle = `${fullTitle} — Letra${audioUrl ? ' y Audio' : ''} | Himnario El Buen Pastor`;
   const excerpt = cleanExcerpt(hymn.lyrics);
-  const canonicalUrl = `${SITE_ORIGIN}/hymn/${hymn.id}/`;
-  const appSchemeUrl = `el-buen-pastor-himnario://hymn/${hymn.id}`;
+  const metaDescRaw = `Letra${audioUrl ? ' y grabación de audio' : ''} del ${label} «${hymn.title}» del Himnario El Buen Pastor. ${excerpt}`;
+  const metaDesc = metaDescRaw.length > 160 ? metaDescRaw.slice(0, 157).trimEnd() + '…' : metaDescRaw;
+  const canonicalUrl = `${SITE_ORIGIN}/hymn/${encodeURIComponent(hymn.id)}/`;
+  const appSchemeUrl = `el-buen-pastor-himnario://hymn/${encodeURIComponent(hymn.id)}`;
   const webReaderUrl = `/himnos/${encodeURIComponent(hymn.id)}`;
   const coverUrl = `${SITE_ORIGIN}/images/hymn-cover.png`;
-  const audioUrl = hymn.hasAudio && hymn.audioFile ? `${R2_AUDIO_BASE}${hymn.audioFile}` : null;
   const lyricsHtml = formatLyricsHtml(hymn.lyrics);
   const kickerParts = [label.toUpperCase(), ...(Array.isArray(hymn.categories) ? hymn.categories.slice(0, 2).map(c => String(c).toUpperCase()) : [])];
   const kicker = kickerParts.join(' · ');
 
+  const musicComposition = {
+    '@type': 'MusicComposition',
+    '@id': `${canonicalUrl}#composition`,
+    name: hymn.title,
+    alternateName: fullTitle,
+    identifier: String(hymn.id),
+    inLanguage: 'es',
+    url: canonicalUrl,
+    isPartOf: {
+      '@type': 'Book',
+      name: 'Himnario El Buen Pastor',
+      url: `${SITE_ORIGIN}/catalogo/`,
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Iglesia de Dios Vivo El Buen Pastor',
+      url: `${SITE_ORIGIN}/`,
+    },
+  };
+  const plainLyrics = cleanLyricsPlain(hymn.lyrics);
+  if (plainLyrics) {
+    musicComposition.lyrics = {
+      '@type': 'CreativeWork',
+      inLanguage: 'es',
+      text: plainLyrics,
+    };
+  }
+  if (hymn.author) {
+    musicComposition.lyricist = { '@type': 'Person', name: String(hymn.author) };
+  }
+  if (Array.isArray(hymn.categories) && hymn.categories.length) {
+    musicComposition.keywords = hymn.categories.join(', ');
+  }
+  if (audioUrl) {
+    musicComposition.recordedAs = {
+      '@type': 'MusicRecording',
+      name: fullTitle,
+      inLanguage: 'es',
+      url: canonicalUrl,
+      audio: {
+        '@type': 'AudioObject',
+        contentUrl: audioUrl,
+        encodingFormat: 'audio/mp4',
+      },
+    };
+  }
+  const jsonLd = safeJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      musicComposition,
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${SITE_ORIGIN}/` },
+          { '@type': 'ListItem', position: 2, name: 'Catálogo de Himnos', item: `${SITE_ORIGIN}/catalogo/` },
+          { '@type': 'ListItem', position: 3, name: fullTitle, item: canonicalUrl },
+        ],
+      },
+    ],
+  });
+
   const prevLink = prevHymn
-    ? `<a class="ch-btn-secondary" href="../${prevHymn.id}/" title="${escapeHtml(prevHymn.title)}">← ${String(prevHymn.id).startsWith('E') ? 'Estribillo' : 'Himno'} ${prevHymn.number}</a>`
+    ? `<a class="ch-btn-secondary" href="../${encodeURIComponent(prevHymn.id)}/" title="${escapeHtml(prevHymn.title)}">← ${String(prevHymn.id).startsWith('E') ? 'Estribillo' : 'Himno'} ${prevHymn.number}</a>`
     : '<span></span>';
   const nextLink = nextHymn
-    ? `<a class="ch-btn-secondary" href="../${nextHymn.id}/" title="${escapeHtml(nextHymn.title)}">${String(nextHymn.id).startsWith('E') ? 'Estribillo' : 'Himno'} ${nextHymn.number} →</a>`
+    ? `<a class="ch-btn-secondary" href="../${encodeURIComponent(nextHymn.id)}/" title="${escapeHtml(nextHymn.title)}">${String(nextHymn.id).startsWith('E') ? 'Estribillo' : 'Himno'} ${nextHymn.number} →</a>`
     : '<span></span>';
 
   const audioSectionHtml = audioUrl ? `
@@ -112,8 +185,8 @@ function renderPage(hymn, prevHymn, nextHymn) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${escapeHtml(fullTitle)} — Himnario El Buen Pastor</title>
-  <meta name="description" content="${escapeHtml(excerpt)}">
+  <title>${escapeHtml(seoTitle)}</title>
+  <meta name="description" content="${escapeHtml(metaDesc)}">
   <link rel="canonical" href="${canonicalUrl}">
   <link rel="icon" href="/images/branding/fav-ebp.ico">
 
@@ -149,7 +222,9 @@ function renderPage(hymn, prevHymn, nextHymn) {
   <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/unified.css?v=${CACHE_VER}">
   <link rel="stylesheet" href="/css/preview-page.css?v=${CACHE_VER}">
+  <script defer src="/js/web-auth.js?v=${CACHE_VER}"></script>
   <script defer src="/js/unified.js?v=${CACHE_VER}"></script>
+  <script type="application/ld+json">${jsonLd}</script>
 </head>
 <body>
   <div class="cwb-nav-shell">
@@ -218,6 +293,13 @@ function renderPage(hymn, prevHymn, nextHymn) {
   </aside>
 
   <main class="hymn-share-wrap">
+    <nav class="hymn-crumb" aria-label="Ruta de navegación">
+      <a href="/">Inicio</a>
+      <span aria-hidden="true">/</span>
+      <a href="/catalogo/">Catálogo</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">${escapeHtml(label)}</span>
+    </nav>
     <article class="hymn-share-hero">
       <img class="hymn-share-art" src="/images/hymn-cover.png" alt="Portada Himnario El Buen Pastor" width="108" height="108">
       <p class="hymn-share-kicker">${escapeHtml(kicker)}</p>
@@ -253,7 +335,7 @@ ${lyricsHtml}
       </div>
       <div class="hymn-share-actions">
         <a class="ch-btn-primary" href="/app/">Descargar la app</a>
-        <a class="ch-btn-secondary" href="/himnos">Ver todos los himnos →</a>
+        <a class="ch-btn-secondary" href="/catalogo/">Catálogo completo (761) →</a>
       </div>
     </section>
   </main>
@@ -261,6 +343,7 @@ ${lyricsHtml}
   <footer class="v2-footer">
     <div class="v2-footer-left">
       <span>© 2026 Himnario El Buen Pastor</span>
+      <a href="/catalogo/">Catálogo</a>
       <a href="/app/">App</a>
       <a href="/support">Soporte</a>
       <a href="/identidad">Identidad</a>
@@ -337,6 +420,316 @@ function generateAppleAssociation() {
   console.log(`[OK] Generated Apple App Site Association: ${aasaPath}`);
 }
 
+function generateDirectoryIndex(hymns) {
+  const onlyHymns = hymns.filter(h => !String(h.id).startsWith('E'));
+  const onlyChoruses = hymns.filter(h => String(h.id).startsWith('E'));
+  const audioCount = hymns.filter(h => h.hasAudio && h.audioFile).length;
+
+  const groups = [];
+  const baseNum = h => {
+    const n = parseInt(String(h.number), 10);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const maxHymnNum = onlyHymns.reduce((m, h) => Math.max(m, baseNum(h)), 0);
+  for (let start = 1; start <= maxHymnNum; start += 100) {
+    const end = Math.min(start + 99, maxHymnNum);
+    const items = onlyHymns.filter(h => {
+      const n = baseNum(h);
+      return n >= start && n <= end;
+    });
+    if (items.length) {
+      groups.push({
+        id: `himnos-${start}-${end}`,
+        shortLabel: `${start}–${end}`,
+        heading: `Himnos ${start}–${end}`,
+        items,
+      });
+    }
+  }
+  if (onlyChoruses.length) {
+    groups.push({
+      id: 'estribillos',
+      shortLabel: `Estribillos (1–${onlyChoruses.length})`,
+      heading: `Estribillos (1–${onlyChoruses.length})`,
+      items: onlyChoruses,
+    });
+  }
+
+  const jumpLinksHtml = groups.map(g =>
+    `        <a class="idx-jump-pill" href="#${g.id}">${escapeHtml(g.shortLabel)}</a>`
+  ).join('\n');
+
+  const sectionsHtml = groups.map(g => {
+    const rowsHtml = g.items.map(h => {
+      const isCh = String(h.id).startsWith('E');
+      const numLabel = isCh ? `E${h.number}` : `#${h.number}`;
+      const hasAud = Boolean(h.hasAudio && h.audioFile);
+      const searchKey = escapeHtml(`${h.number} ${h.id} ${h.title}`.toLowerCase());
+      return `        <a class="idx-row" href="/hymn/${encodeURIComponent(h.id)}/" data-idx-search="${searchKey}">
+          <span class="idx-num">${escapeHtml(numLabel)}</span>
+          <span class="idx-title">${escapeHtml(h.title)}</span>
+          ${hasAud ? '<span class="idx-audio-tag">Audio</span>' : ''}
+        </a>`;
+    }).join('\n');
+    return `      <section id="${g.id}" class="idx-group" data-idx-group>
+        <div class="idx-group-head">
+          <h2>${escapeHtml(g.heading)}</h2>
+          <span>${g.items.length} alabanzas</span>
+        </div>
+        <div class="idx-grid">
+${rowsHtml}
+        </div>
+      </section>`;
+  }).join('\n');
+
+  const canonicalUrl = `${SITE_ORIGIN}/catalogo/`;
+  const jsonLd = safeJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': `${canonicalUrl}#page`,
+        url: canonicalUrl,
+        name: `Catálogo Completo de ${onlyHymns.length} Himnos y ${onlyChoruses.length} Estribillos — Himnario El Buen Pastor`,
+        description: `Explora las ${hymns.length} alabanzas oficiales del Himnario El Buen Pastor (${onlyHymns.length} himnos y ${onlyChoruses.length} estribillos, ${audioCount} con grabación de audio) con letra completa.`,
+        inLanguage: 'es',
+        isPartOf: { '@type': 'WebSite', name: 'Himnario El Buen Pastor', url: `${SITE_ORIGIN}/` },
+      },
+      {
+        '@type': 'ItemList',
+        name: 'Alabanzas del Himnario El Buen Pastor',
+        numberOfItems: hymns.length,
+        itemListElement: hymns.slice(0, 100).map((h, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: `${String(h.id).startsWith('E') ? 'Estribillo' : 'Himno'} ${h.number} · ${h.title}`,
+          url: `${SITE_ORIGIN}/hymn/${encodeURIComponent(h.id)}/`,
+        })),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${SITE_ORIGIN}/` },
+          { '@type': 'ListItem', position: 2, name: 'Catálogo de Himnos', item: canonicalUrl },
+        ],
+      },
+    ],
+  });
+
+  const html = `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#6e1619">
+  <title>Catálogo Completo de ${onlyHymns.length} Himnos y ${onlyChoruses.length} Estribillos — Himnario El Buen Pastor</title>
+  <meta name="description" content="Explora el catálogo oficial del Himnario El Buen Pastor: ${onlyHymns.length} himnos y ${onlyChoruses.length} estribillos con letra completa y ${audioCount} grabaciones de audio.">
+  <link rel="canonical" href="${canonicalUrl}">
+  <meta property="og:site_name" content="Himnario El Buen Pastor">
+  <meta property="og:title" content="Catálogo Completo de ${onlyHymns.length} Himnos y ${onlyChoruses.length} Estribillos — Himnario El Buen Pastor">
+  <meta property="og:description" content="Consulta las ${hymns.length} alabanzas oficiales del Himnario El Buen Pastor con letra completa y grabaciones de audio.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="${canonicalUrl}">
+  <meta property="og:image" content="${SITE_ORIGIN}/images/branding/app-share-og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="es_MX">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Índice de Himnos y Estribillos — Himnario El Buen Pastor">
+  <meta name="twitter:description" content="${onlyHymns.length} himnos y ${onlyChoruses.length} estribillos con letra completa y grabaciones de audio.">
+  <meta name="twitter:image" content="${SITE_ORIGIN}/images/branding/app-share-og.png">
+  <meta name="apple-itunes-app" content="app-id=6794435414">
+  <link rel="icon" href="/images/branding/fav-ebp.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/unified.css?v=${CACHE_VER}">
+  <link rel="stylesheet" href="/css/preview-page.css?v=${CACHE_VER}">
+  <script defer src="/js/web-auth.js?v=${CACHE_VER}"></script>
+  <script defer src="/js/unified.js?v=${CACHE_VER}"></script>
+  <script type="application/ld+json">${jsonLd}</script>
+</head>
+<body>
+  <div class="cwb-nav-shell">
+    <header class="website-header cwb-pill">
+      <div class="cwb-grid">
+        <div class="cwb-left">
+          <a class="cwb-brand" href="/" aria-label="El Buen Pastor, inicio">
+            <img class="cwb-brand-svg logo-light" src="/images/branding/ebp-logo-light-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+            <img class="cwb-brand-svg logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+          </a>
+        </div>
+        <div class="cwb-center">
+          <nav class="cwb-nav" aria-label="Principal">
+            <span class="cwb-nav-pill-bg" aria-hidden="true"></span>
+            <a data-page="inicio" href="/" data-i18n="nav_home">Inicio</a>
+            <a data-page="himnos" href="/himnos" class="active" aria-current="page" data-i18n="nav_hymns">Himnos</a>
+            <a data-page="favoritos" href="/favoritos" data-i18n="nav_favorites">Favoritos</a>
+            <a href="/churches/" data-i18n="nav_churches">Iglesias</a>
+            <a href="/support" data-i18n="nav_support">Soporte</a>
+          </nav>
+        </div>
+        <div class="cwb-right">
+          <div class="cwb-desktop-actions">
+            <a class="cwb-search-btn" href="/himnos" aria-label="Buscar en el himnario" style="text-decoration:none">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+              <span class="cwb-kbds"><kbd>⌘</kbd><kbd>K</kbd></span>
+            </a>
+            <button id="lang-toggle" class="lang-toggle" type="button" aria-label="Switch to English">EN</button>
+            <a class="cwb-cta-desktop" href="/app/" data-i18n="nav_download">Descargar</a>
+          </div>
+          <div class="cwb-mobile-actions">
+            <button id="cwb-menu-open" class="cwb-menu-trigger" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="cwb-drawer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+  </div>
+
+  <div id="cwb-backdrop" class="cwb-backdrop" aria-hidden="true"></div>
+  <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true">
+    <div class="cwb-drawer-handle" aria-hidden="true"></div>
+    <div class="cwb-drawer-head">
+      <h2>Menú</h2>
+      <button id="cwb-menu-close" class="cwb-drawer-close" type="button" aria-label="Cerrar menú">×</button>
+    </div>
+    <div class="cwb-drawer-body">
+      <div class="cwb-drawer-group">
+        <p class="cwb-drawer-label">Himnario</p>
+        <a class="cwb-drawer-item" href="/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span><strong>Inicio</strong><small>Vista principal</small></span></a>
+        <a class="cwb-drawer-item" href="/himnos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span><strong>Himnos e Índice</strong><small>637 himnos, 124 estribillos y A–Z</small></span></a>
+        <a class="cwb-drawer-item" href="/favoritos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span><span><strong>Favoritos</strong><small>Tus alabanzas y listas</small></span></a>
+        <a class="cwb-drawer-item" href="/churches/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span><span><strong>Iglesias</strong><small>Mapa verificado y horarios</small></span></a>
+        <a class="cwb-drawer-item" href="/support"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span><strong>Soporte</strong><small>Ayuda, preguntas y reportes</small></span></a>
+      </div>
+      <div class="cwb-drawer-group">
+        <p class="cwb-drawer-label">Aplicación</p>
+        <a class="cwb-drawer-item" href="/app/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg></span><span><strong>Descargar la aplicación</strong><small>iPhone, iPad y Android · v2.0</small></span></a>
+      </div>
+      <div class="cwb-drawer-group">
+        <p class="cwb-drawer-label">Apariencia e idioma</p>
+        <div class="cwb-drawer-row">${THEME_PILL_HTML}<button id="cwb-drawer-lang" class="cwb-drawer-lang" type="button">ES / EN</button></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="idx-main">
+    <nav class="hymn-crumb" aria-label="Ruta de navegación">
+      <a href="/">Inicio</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">Catálogo completo</span>
+    </nav>
+    <header class="idx-head">
+      <p class="eyebrow">HIMNARIO EL BUEN PASTOR</p>
+      <h1>Catálogo de ${onlyHymns.length} Himnos y ${onlyChoruses.length} Estribillos</h1>
+      <p>Catálogo completo con letra y ${audioCount} grabaciones de audio disponibles en línea o en la <a href="/app/" style="color:var(--accent);font-weight:600">aplicación oficial</a>. ¿Prefieres el lector interactivo con modo proyector? <a href="/himnos" style="color:var(--accent);font-weight:600">Abrir lector web →</a></p>
+    </header>
+
+    <div class="idx-toolbar">
+      <div class="idx-filter-wrap">
+        <input id="idx-filter" class="idx-filter-input" type="search" placeholder="Filtrar por número o título…" aria-label="Filtrar himnos por número o título">
+      </div>
+      <nav class="idx-jumps" aria-label="Saltar a sección">
+${jumpLinksHtml}
+      </nav>
+    </div>
+
+    <div id="idx-groups">
+${sectionsHtml}
+    </div>
+    <p id="idx-empty" class="idx-empty" hidden>No se encontraron alabanzas con ese filtro.</p>
+  </main>
+
+  <footer class="v2-footer">
+    <div class="v2-footer-left">
+      <span>© 2026 Himnario El Buen Pastor</span>
+      <a href="/catalogo/">Catálogo</a>
+      <a href="/app/">App</a>
+      <a href="/support">Soporte</a>
+      <a href="/identidad">Identidad</a>
+      <a href="/feedback">Comentarios</a>
+      <a href="/privacy">Privacidad</a>
+      <a href="/terms">Términos</a>
+    </div>
+    ${THEME_PILL_HTML}
+  </footer>
+
+  <script>
+  (() => {
+    const inp = document.getElementById('idx-filter');
+    const emptyEl = document.getElementById('idx-empty');
+    if (!inp) return;
+    const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+    const groups = [...document.querySelectorAll('[data-idx-group]')].map(sec => ({
+      sec,
+      rows: [...sec.querySelectorAll('.idx-row')].map(el => ({ el, key: norm(el.dataset.idxSearch) })),
+    }));
+    inp.addEventListener('input', () => {
+      const q = norm(inp.value).trim();
+      let total = 0;
+      groups.forEach(g => {
+        let shown = 0;
+        g.rows.forEach(r => {
+          const hit = !q || r.key.includes(q);
+          r.el.hidden = !hit;
+          if (hit) shown++;
+        });
+        g.sec.hidden = shown === 0;
+        total += shown;
+      });
+      if (emptyEl) emptyEl.hidden = total > 0;
+    });
+  })();
+  </script>
+</body>
+</html>
+`;
+
+  const idxDir = path.join(DOCS_DIR, 'catalogo');
+  if (!fs.existsSync(idxDir)) fs.mkdirSync(idxDir, { recursive: true });
+  const idxPath = path.join(idxDir, 'index.html');
+  fs.writeFileSync(idxPath, html, 'utf8');
+  console.log(`[OK] Generated crawlable hymnal directory: ${idxPath}`);
+}
+
+function generateSitemap(hymns) {
+  const today = new Date().toISOString().slice(0, 10);
+  const coreUrls = [
+    { loc: `${SITE_ORIGIN}/`, changefreq: 'weekly', priority: '1.0' },
+    { loc: `${SITE_ORIGIN}/catalogo/`, changefreq: 'weekly', priority: '0.9' },
+    { loc: `${SITE_ORIGIN}/churches/`, changefreq: 'weekly', priority: '0.9' },
+    { loc: `${SITE_ORIGIN}/app/`, changefreq: 'monthly', priority: '0.9' },
+    { loc: `${SITE_ORIGIN}/identidad`, changefreq: 'yearly', priority: '0.8' },
+    { loc: `${SITE_ORIGIN}/support`, changefreq: 'monthly', priority: '0.7' },
+    { loc: `${SITE_ORIGIN}/feedback`, changefreq: 'monthly', priority: '0.6' },
+    { loc: `${SITE_ORIGIN}/privacy`, changefreq: 'monthly', priority: '0.5' },
+    { loc: `${SITE_ORIGIN}/terms`, changefreq: 'yearly', priority: '0.5' },
+  ];
+
+  const entries = [
+    ...coreUrls,
+    ...hymns.map(h => ({
+      loc: `${SITE_ORIGIN}/hymn/${encodeURIComponent(h.id)}/`,
+      changefreq: 'monthly',
+      priority: h.hasAudio && h.audioFile ? '0.8' : '0.7',
+    })),
+  ];
+
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...entries.map(u => `  <url><loc>${u.loc}</loc><lastmod>${today}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`),
+    '</urlset>',
+    '',
+  ].join('\n');
+
+  const sitemapPath = path.join(DOCS_DIR, 'sitemap.xml');
+  fs.writeFileSync(sitemapPath, xml, 'utf8');
+  console.log(`[OK] Generated sitemap.xml with ${entries.length} canonical URLs: ${sitemapPath}`);
+}
+
 function main() {
   console.log('Reading database from', DATA_FILE);
   const fileContent = fs.readFileSync(DATA_FILE, 'utf8');
@@ -368,6 +761,10 @@ function main() {
   }
 
   console.log(`[OK] Successfully generated ${createdCount} hymn pages in /hymn/ and /himno/!`);
+
+  // Generate crawlable /indice/ directory & canonical sitemap.xml
+  generateDirectoryIndex(hymns);
+  generateSitemap(hymns);
 
   // Generate Apple App Site Association
   generateAppleAssociation();

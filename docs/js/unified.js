@@ -862,8 +862,51 @@
     window.ebpOnMapKitReady = () => { if (mapKitReadyResolve) mapKitReadyResolve(window.mapkit); };
   }
 
+  function ensureMapKitScriptLoaded() {
+    if (typeof window === 'undefined' || typeof window.mapkit !== 'undefined') return;
+    if (document.querySelector('script[src*="mapkit.core.js"]')) return;
+    const s = document.createElement('script');
+    s.src = 'https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js';
+    s.crossOrigin = 'anonymous';
+    s.async = true;
+    s.dataset.callback = 'ebpOnMapKitReady';
+    s.dataset.libraries = 'full-map,annotations,services';
+    document.head.appendChild(s);
+  }
+
+  let mapLibreLoadPromise = null;
+  function ensureMapLibreLoaded() {
+    if (typeof window !== 'undefined' && typeof window.maplibregl !== 'undefined') {
+      return Promise.resolve(window.maplibregl);
+    }
+    if (mapLibreLoadPromise) return mapLibreLoadPromise;
+    mapLibreLoadPromise = new Promise(resolve => {
+      if (!document.querySelector('link[href*="maplibre-gl.css"]')) {
+        const l = document.createElement('link');
+        l.rel = 'stylesheet';
+        l.href = 'https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css';
+        document.head.appendChild(l);
+      }
+      const existing = document.querySelector('script[src*="maplibre-gl.js"]');
+      if (existing) {
+        existing.addEventListener('load', () => resolve(window.maplibregl || null), { once: true });
+        existing.addEventListener('error', () => resolve(null), { once: true });
+        setTimeout(() => resolve(window.maplibregl || null), 4500);
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js';
+      s.async = true;
+      s.onload = () => resolve(window.maplibregl || null);
+      s.onerror = () => resolve(null);
+      document.head.appendChild(s);
+    });
+    return mapLibreLoadPromise;
+  }
+
   function waitForMapKit(timeoutMs = 5000) {
     if (typeof window !== 'undefined' && typeof window.mapkit !== 'undefined') return Promise.resolve(window.mapkit);
+    ensureMapKitScriptLoaded();
     return Promise.race([
       mapKitReadyPromise,
       new Promise(resolve => setTimeout(() => resolve(typeof window !== 'undefined' ? window.mapkit : null), timeoutMs)),
@@ -1058,6 +1101,7 @@
       const mkCtrl = await createAppleMapKitController(box, opts, token);
       if (mkCtrl) return mkCtrl;
     }
+    await ensureMapLibreLoaded();
     return createMapController(box, opts);
   }
 
@@ -1291,11 +1335,28 @@
       .catch(() => { loaded = true; loadErr = true; renderList(); });
   }
 
-  window.ebpOnMapKitReady = () => {};
-
   function boot() {
     initFloatingQr();
-    const startMaps = () => { void initHomeMapCard(); void initChurchesDirectoryPage(); };
+    const startMaps = () => {
+      const homeBox = document.getElementById('home-ios-map');
+      if (homeBox) {
+        if (typeof IntersectionObserver === 'function') {
+          let fired = false;
+          const obs = new IntersectionObserver(entries => {
+            if (fired) return;
+            if (entries.some(e => e.isIntersecting)) {
+              fired = true;
+              obs.disconnect();
+              void initHomeMapCard();
+            }
+          }, { rootMargin: '450px 0px' });
+          obs.observe(homeBox);
+        } else {
+          void initHomeMapCard();
+        }
+      }
+      void initChurchesDirectoryPage();
+    };
     if (document.readyState === 'complete') startMaps();
     else window.addEventListener('load', startMaps, { once: true });
   }

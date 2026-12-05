@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /login.html
+Disallow: /account
+Disallow: /account.html
+Disallow: /README.md
+
+Sitemap: https://himnarioebp.com/sitemap.xml
