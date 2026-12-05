@@ -2,11 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Estribillo 96 · Jesús Yo Te Amo — Himnario El Buen Pastor</title>
   <meta name="description" content="Jesús yo Te amo Jesús yo Te amo Jesús yo Te amo a Ti Porque Tú me has amado Porque Tú me has salvado Jesús yo Te amo a Ti">
   <link rel="canonical" href="https://himnarioebp.com/hymn/E96/">
-  <link rel="icon" href="../../images/branding/fav-ebp.ico">
+  <link rel="icon" href="/images/branding/fav-ebp.ico">
 
   <!-- Open Graph / WhatsApp / Facebook / iMessage -->
   <meta property="og:site_name" content="Himnario El Buen Pastor">
@@ -33,199 +33,182 @@
   <meta name="apple-itunes-app" content="app-id=6794435414, app-argument=el-buen-pastor-himnario://hymn/E96">
   <meta name="theme-color" content="#6e1619">
 
-  <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-  <link rel="stylesheet" href="../../css/preview-page.css?v=20261029-release1">
+  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/unified.css?v=20261204-v17">
+  <link rel="stylesheet" href="/css/preview-page.css?v=20261204-v17">
+  <script defer src="/js/unified.js?v=20261204-v17"></script>
 </head>
 <body>
-  <!-- Header -->
-  <header class="site-header">
-    <div class="header-container">
-      <a class="brand-link" href="../../#himno=E96" aria-label="Himnario El Buen Pastor">
-        <img class="brand-logo" src="../../images/branding/og_ebp.svg" alt="" width="32" height="46">
-        <div class="brand-text">
-          El Buen Pastor
-          <small>HIMNARIO DIGITAL</small>
+  <div class="cwb-nav-shell">
+    <header class="website-header cwb-pill">
+      <div class="cwb-grid">
+        <div class="cwb-left">
+          <a class="cwb-brand" href="/" aria-label="El Buen Pastor, inicio">
+            <img class="cwb-brand-svg logo-light" src="/images/branding/ebp-logo-light-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+            <img class="cwb-brand-svg logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+          </a>
         </div>
-      </a>
-      <div class="header-actions">
-        <button id="theme-toggle" class="theme-toggle-btn" type="button" aria-label="Cambiar tema">◐</button>
+        <div class="cwb-center">
+          <nav class="cwb-nav" aria-label="Principal">
+            <span class="cwb-nav-pill-bg" aria-hidden="true"></span>
+            <a data-page="inicio" href="/" data-i18n="nav_home">Inicio</a>
+            <a data-page="himnos" href="/himnos" data-i18n="nav_hymns">Himnos</a>
+            <a data-page="favoritos" href="/favoritos" data-i18n="nav_favorites">Favoritos</a>
+            <a href="/churches/" data-i18n="nav_churches">Iglesias</a>
+            <a href="/support" data-i18n="nav_support">Soporte</a>
+          </nav>
+        </div>
+        <div class="cwb-right">
+          <div class="cwb-desktop-actions">
+            <a class="cwb-search-btn" href="/himnos" aria-label="Buscar en el himnario" style="text-decoration:none">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+              <span class="cwb-kbds"><kbd>⌘</kbd><kbd>K</kbd></span>
+            </a>
+            <button id="lang-toggle" class="lang-toggle" type="button" aria-label="Switch to English">EN</button>
+            <a class="cwb-cta-desktop" href="/app/" data-i18n="nav_download">Descargar</a>
+          </div>
+          <div class="cwb-mobile-actions">
+            <button id="cwb-menu-open" class="cwb-menu-trigger" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="cwb-drawer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+  </div>
+
+  <div id="cwb-backdrop" class="cwb-backdrop" aria-hidden="true"></div>
+  <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true">
+    <div class="cwb-drawer-handle" aria-hidden="true"></div>
+    <div class="cwb-drawer-head">
+      <h2>Menú</h2>
+      <button id="cwb-menu-close" class="cwb-drawer-close" type="button" aria-label="Cerrar menú">×</button>
+    </div>
+    <div class="cwb-drawer-body">
+      <div class="cwb-drawer-group">
+        <p class="cwb-drawer-label">Himnario</p>
+        <a class="cwb-drawer-item" href="/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span><strong>Inicio</strong><small>Vista principal</small></span></a>
+        <a class="cwb-drawer-item" href="/himnos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span><strong>Himnos e Índice</strong><small>637 himnos, 124 estribillos y A–Z</small></span></a>
+        <a class="cwb-drawer-item" href="/favoritos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span><span><strong>Favoritos</strong><small>Tus alabanzas y listas</small></span></a>
+        <a class="cwb-drawer-item" href="/churches/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span><span><strong>Iglesias</strong><small>Mapa verificado y horarios</small></span></a>
+        <a class="cwb-drawer-item" href="/support"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span><strong>Soporte</strong><small>Ayuda, preguntas y reportes</small></span></a>
+      </div>
+      <div class="cwb-drawer-group">
+        <p class="cwb-drawer-label">Aplicación</p>
+        <a class="cwb-drawer-item" href="/app/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg></span><span><strong>Descargar la aplicación</strong><small>iPhone, iPad y Android · v2.0</small></span></a>
+      </div>
+      <div class="cwb-drawer-group">
+        <p class="cwb-drawer-label">Apariencia e idioma</p>
+        <div class="cwb-drawer-row"><div class="theme-seg-pill" role="group" aria-label="Apariencia">
+        <button type="button" class="theme-seg-btn" data-theme-value="dark" data-state="inactive" aria-label="Modo oscuro" title="Oscuro">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button type="button" class="theme-seg-btn" data-theme-value="system" data-state="inactive" aria-label="Tema del sistema" title="Sistema">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+        </button>
+        <button type="button" class="theme-seg-btn" data-theme-value="light" data-state="active" aria-label="Modo claro" title="Claro">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707.707"/></svg>
+        </button>
+      </div><button id="cwb-drawer-lang" class="cwb-drawer-lang" type="button">ES / EN</button></div>
       </div>
     </div>
-  </header>
+  </aside>
 
-  <!-- Main Content -->
-  <main class="page-container">
-    <!-- Hero Hymn Card -->
-    <article class="hymn-hero-card">
-      <div class="artwork-wrapper">
-        <img class="artwork-img" src="../../images/hymn-cover.png" alt="Portada de Himnario El Buen Pastor" width="140" height="140">
-      </div>
-      <div class="hymn-badges">
-        <span class="number-badge">Estribillo 96</span>
-        <span class="category-badge">Devoción</span>
-      </div>
-      <h1 class="hymn-title">Jesús Yo Te Amo</h1>
+  <main class="hymn-share-wrap">
+    <article class="hymn-share-hero">
+      <img class="hymn-share-art" src="/images/hymn-cover.png" alt="Portada Himnario El Buen Pastor" width="108" height="108">
+      <p class="hymn-share-kicker">ESTRIBILLO 96 · DEVOCIÓN</p>
+      <h1 class="hymn-share-title">Jesús Yo Te Amo</h1>
       
-
-      <div class="hymn-actions">
-        <a class="action-btn-primary" href="el-buen-pastor-himnario://hymn/E96" id="open-app-btn">
-          <svg viewBox="0 0 24 24"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.64-.78 1.08-1.86.96-2.95-1 .04-2.13.66-2.79 1.44-.59.68-1.1 1.77-.97 2.83 1.12.09 2.19-.57 2.8-1.32Z"/></svg>
-          Abrir en la app
-        </a>
-        <a class="action-btn-secondary" href="../../#himno=E96">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-          Abrir en himnario web
-        </a>
+      <div class="hymn-share-actions">
+        <a class="ch-btn-primary" href="el-buen-pastor-himnario://hymn/E96" id="open-app-btn">Abrir en la app</a>
+        <a class="ch-btn-secondary" href="/himnos/E96">Abrir en himnario web</a>
       </div>
     </article>
 
     
 
-    <!-- Lyrics Container -->
-    <section class="lyrics-container" aria-label="Letra de la alabanza">
-      <section class="stanza">
-        <div class="stanza-label">ESTROFA 1</div>
-        <p class="stanza-lines">Jesús yo Te amo  
+    <section class="hymn-share-lyrics" aria-label="Letra de la alabanza">
+      <div class="hymn-share-stanza">
+        <div class="hymn-share-stanza-lbl">1</div>
+        <p>Jesús yo Te amo  
 Jesús yo Te amo  
 Jesús yo Te amo a Ti  
 Porque Tú me has amado  
 Porque Tú me has salvado  
 Jesús yo Te amo a Ti</p>
-      </section>
+      </div>
     </section>
 
-    <!-- Navigation between adjacent songs -->
-    <nav class="hymn-nav" aria-label="Navegación de alabanzas">
-      <a class="nav-link" href="../E95/" title="Jehová Está En Su Templo">← Estribillo 95</a>
-      <a class="nav-link" href="../E97/" title="La Gloria De Jehová">Estribillo 97 →</a>
+    <nav style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin:28px 0 8px" aria-label="Navegación de alabanzas">
+      <a class="ch-btn-secondary" href="../E95/" title="Jehová Está En Su Templo">← Estribillo 95</a>
+      <a class="ch-btn-secondary" href="../E97/" title="La Gloria De Jehová">Estribillo 97 →</a>
     </nav>
 
-    <!-- App Store Card -->
-    <aside class="app-download-card">
-      <h3>Lleva tu himnario en tu iPhone</h3>
-      <p>Escucha grabaciones, lee sin conexión, guarda tus alabanzas favoritas y navega con el índice rápido.</p>
-      <a href="https://apps.apple.com/app/id6794435414" target="_blank" rel="noopener noreferrer" aria-label="Descargar en el App Store">
-        <img class="app-store-badge-img" src="../../images/branding/app-store-badge-black.png" alt="Disponible en el App Store" width="160" height="48">
-      </a>
-    </aside>
+    <section class="hymn-share-cta-foot">
+      <h2>Lleva las 761 alabanzas sin conexión</h2>
+      <p>Descarga la aplicación oficial gratis para leer y escuchar en cualquier lugar, o sigue explorando en la web.</p>
+      <div class="platform-strip" aria-label="Plataformas disponibles">
+        <p class="platform-strip-label">Disponible en iOS, iPadOS, Android y Web</p>
+        <div class="platform-icons" aria-hidden="true">
+          <span class="platform-ico" title="iPhone y Android"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 5.2h3"/><path d="M10.2 18.8h3.6"/></svg></span>
+          <span class="platform-ico" title="iPad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="2.6"/><path d="M10.2 18.8h3.6"/></svg></span>
+          <span class="platform-ico" title="Web"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5V6.6A2.1 2.1 0 0 1 6.6 4.5h10.8a2.1 2.1 0 0 1 2.1 2.1v9.9"/><path d="M2.2 17.5h19.6a.7.7 0 0 1 .7.7v.3a1.5 1.5 0 0 1-1.5 1.5H3a1.5 1.5 0 0 1-1.5-1.5v-.3a.7.7 0 0 1 .7-.7Z"/><path d="M10.2 6.8h3.6"/></svg></span>
+        </div>
+      </div>
+      <div class="hymn-share-actions">
+        <a class="ch-btn-primary" href="/app/">Descargar la app</a>
+        <a class="ch-btn-secondary" href="/himnos">Ver todos los himnos →</a>
+      </div>
+    </section>
   </main>
 
-  <!-- Footer -->
-  <footer class="site-footer">
-    <p>© 2026 Himnario El Buen Pastor · Iglesia de Dios del Dios Vivo, Columna y Apoyo de la Verdad</p>
-    <p>
-      <a href="../../feedback.html">Enviar comentarios</a> ·
-      <a href="../../privacy.html">Política de privacidad</a> ·
-      <a href="../../terms.html">Términos de servicio</a>
-    </p>
+  <footer class="v2-footer">
+    <div class="v2-footer-left">
+      <span>© 2026 Himnario El Buen Pastor</span>
+      <a href="/app/">App</a>
+      <a href="/support">Soporte</a>
+      <a href="/identidad">Identidad</a>
+      <a href="/feedback">Comentarios</a>
+      <a href="/privacy">Privacidad</a>
+      <a href="/terms">Términos</a>
+    </div>
+    <div class="theme-seg-pill" role="group" aria-label="Apariencia">
+        <button type="button" class="theme-seg-btn" data-theme-value="dark" data-state="inactive" aria-label="Modo oscuro" title="Oscuro">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button type="button" class="theme-seg-btn" data-theme-value="system" data-state="inactive" aria-label="Tema del sistema" title="Sistema">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+        </button>
+        <button type="button" class="theme-seg-btn" data-theme-value="light" data-state="active" aria-label="Modo claro" title="Claro">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707.707"/></svg>
+        </button>
+      </div>
   </footer>
 
-  <!-- Page Interactivity Scripts -->
   <script>
-    // Theme toggle & persistence (defaults to light mode)
-    (function() {
-      const themeToggle = document.getElementById('theme-toggle');
-      let isDark = false;
-      try {
-        const savedTheme = localStorage.getItem('ebp-theme');
-        const savedDark = JSON.parse(localStorage.getItem('ebp-dark'));
-        isDark = savedTheme === 'dark' || savedDark === true;
-      } catch (e) {}
-      if (isDark) {
-        document.body.classList.add('dark');
-      }
-      themeToggle?.addEventListener('click', function() {
-        const dark = document.body.classList.toggle('dark');
-        try {
-          localStorage.setItem('ebp-theme', dark ? 'dark' : 'light');
-          localStorage.setItem('ebp-dark', JSON.stringify(dark));
-        } catch (e) {}
-      });
-    })();
-
-    // HTML5 Audio Player Controller (if audio exists)
-    (function() {
-      const audio = document.getElementById('hymn-audio');
-      if (!audio) return;
-      const playBtn = document.getElementById('audio-play-btn');
-      const playIcon = document.getElementById('play-icon');
-      const pauseIcon = document.getElementById('pause-icon');
-      const seeker = document.getElementById('audio-seeker');
-      const timeCurrent = document.getElementById('audio-current');
-      const timeRemain = document.getElementById('audio-remain');
-      const timeDuration = document.getElementById('audio-duration');
-
-      function formatTime(s) {
-        if (!Number.isFinite(s)) return '0:00';
-        const m = Math.floor(s / 60);
-        const sec = Math.floor(s % 60);
-        return m + ':' + (sec < 10 ? '0' : '') + sec;
-      }
-
-      function updateUI() {
-        const playing = !audio.paused;
-        if (playIcon) playIcon.style.display = playing ? 'none' : 'block';
-        if (pauseIcon) pauseIcon.style.display = playing ? 'block' : 'none';
-        if (playBtn) playBtn.setAttribute('aria-label', playing ? 'Pausar grabación' : 'Reproducir grabación');
-      }
-
-      playBtn?.addEventListener('click', function() {
-        if (audio.paused) {
-          audio.play().then(updateUI).catch(function() {});
-        } else {
-          audio.pause();
-          updateUI();
-        }
-      });
-
-      audio.addEventListener('play', updateUI);
-      audio.addEventListener('pause', updateUI);
-      audio.addEventListener('ended', function() {
-        audio.currentTime = 0;
-        updateUI();
-      });
-
-      audio.addEventListener('loadedmetadata', function() {
-        if (timeDuration) timeDuration.textContent = formatTime(audio.duration);
-        if (timeRemain) timeRemain.textContent = '-' + formatTime(audio.duration);
-      });
-
-      audio.addEventListener('timeupdate', function() {
-        if (!Number.isFinite(audio.duration)) return;
-        const progress = (audio.currentTime / audio.duration) * 100;
-        if (seeker && !seeker.matches(':active')) {
-          seeker.value = progress;
-        }
-        if (timeCurrent) timeCurrent.textContent = formatTime(audio.currentTime);
-        if (timeRemain) timeRemain.textContent = '-' + formatTime(Math.max(0, audio.duration - audio.currentTime));
-      });
-
-      seeker?.addEventListener('input', function() {
-        if (Number.isFinite(audio.duration)) {
-          audio.currentTime = (seeker.value / 100) * audio.duration;
-        }
-      });
-    })();
-
-    // Deep link fallback helper
-    (function() {
-      const openAppBtn = document.getElementById('open-app-btn');
-      openAppBtn?.addEventListener('click', function(e) {
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-        if (!isIOS) {
-          // On non-iOS devices, let custom scheme execute or notify user
-          setTimeout(function() {
-            if (!document.hidden) {
-              console.log('App launch timed out; available on iOS App Store.');
-            }
-          }, 1800);
-        }
-      });
-    })();
+  (() => {
+    const a = document.getElementById('hp-audio');
+    const btn = document.getElementById('hp-play');
+    const pIco = document.getElementById('hp-ico-play');
+    const sIco = document.getElementById('hp-ico-pause');
+    const seek = document.getElementById('hp-seek');
+    const cur = document.getElementById('hp-cur');
+    const dur = document.getElementById('hp-dur');
+    const fmt = t => Number.isFinite(t) ? Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') : '--:--';
+    btn?.addEventListener('click', () => { if (!a) return; if (a.paused) a.play().catch(() => {}); else a.pause(); });
+    a?.addEventListener('play', () => { if (pIco) pIco.style.display = 'none'; if (sIco) sIco.style.display = 'block'; btn?.setAttribute('aria-label', 'Pausar grabación'); });
+    a?.addEventListener('pause', () => { if (pIco) pIco.style.display = 'block'; if (sIco) sIco.style.display = 'none'; btn?.setAttribute('aria-label', 'Reproducir grabación'); });
+    a?.addEventListener('ended', () => { a.currentTime = 0; });
+    a?.addEventListener('loadedmetadata', () => { if (dur) dur.textContent = fmt(a.duration); });
+    a?.addEventListener('timeupdate', () => {
+      if (cur) cur.textContent = fmt(a.currentTime);
+      if (a.duration && seek && !seek.matches(':active')) seek.value = String((a.currentTime / a.duration) * 100);
+    });
+    seek?.addEventListener('input', () => { if (a && Number.isFinite(a.duration)) a.currentTime = (Number(seek.value) / 100) * a.duration; });
+  })();
   </script>
 </body>
 </html>

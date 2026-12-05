@@ -1,18 +1,18 @@
 # Architecture
 
-## Current Production State — December 1, 2026 (`v2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, iOS Build #49 LIVE on App Store)
+## Current Production State — December 4, 2026 (`v2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, iOS Build #49 + Website v2 Live)
 
 All backend, web, and SDK 58 iOS/Android release builds are live or built (`main`, `app-web-parity`, and `sdk-58` unified; legacy SDK 54 preserved at git tag `v2.0.0-sdk54-legacy`):
-- **Cloudflare Worker (`ebp-himnario-sync`):** Version `85a01e3e-5ff8-4fa1-8b39-67b5e64c9d27` at `https://ebp-himnario-sync.himnario.workers.dev` with `env.DB` (`ebp-himnario-db`), `env.EMAIL` (`cuenta@auth.himnarioebp.com`), and `env.MEDIA_BUCKET` (`ebp-himnario-audio` R2 bucket for church photos & user avatars).
-- **Cloudflare D1 (`ebp-himnario-db`, ID `ed683396-bfd7-43ff-b69e-f82cf4621c55`):** Migrations `0001_existing_schema.sql` through `0020_google_avatar_recovery.sql` applied on remote D1 via `wrangler d1 execute --remote --file ...`.
-- **Cloudflare R2 (`ebp-himnario-audio` → `https://audio.himnarioebp.com/`):** Serves hymn `.m4a` recordings, Verse-of-the-Day backgrounds (`verse-backgrounds/1.png`, `2.png`), custom 3D hymnal covers (`hymn-covers/*.png`), verified/uploaded church photos (`church-photos/`), and user profile avatars (`avatars/`).
-- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy `5f5882ea` including `/account` security headers matching `/account.html` across Cloudflare's `308` redirect, and anonymized bilingual `privacy.html` & `terms.html`.
-- **iOS Native Production Build #49 — LIVE on App Store (`2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, Xcode 27 / Expo SDK 58):** Built (`953d1c0e-d391-45e3-a2a1-76dac2499eca`) and auto-submitted (`4c4e7cb7-d2a4-4c38-bb35-445e1f59235c`). Latest iOS OTA on `2.0.0-sdk58-1`: OTA #3 (`ddbaef75-bea4-406a-ae89-a7245d94f7d0`, already baked into Build #49). Standalone iOS Simulator release build: `e2993de9-3bf7-4401-8c34-a190b80f7c2a`.
+- **Cloudflare Worker (`ebp-himnario-sync`):** Version `ea5b2496-8d81-4312-afa3-9ff01537966a` at `https://ebp-himnario-sync.himnario.workers.dev` with `env.DB` (`ebp-himnario-db`), `env.EMAIL` (`cuenta@auth.himnarioebp.com`), `env.MEDIA_BUCKET` (`ebp-himnario-audio` R2 bucket for church photos & user avatars), Apple MapKit JS ES256 token minting (`mapkit.js`), and Turnstile-protected public web forms + photo uploads (`web-forms.js`).
+- **Cloudflare D1 (`ebp-himnario-db`, ID `ed683396-bfd7-43ff-b69e-f82cf4621c55`):** Migrations `0001_existing_schema.sql` through `0022_church_update_requests.sql` (24 tables) applied on remote D1 via `wrangler d1 execute --remote --file ...`.
+- **Cloudflare R2 (`ebp-himnario-audio` → `https://audio.himnarioebp.com/`):** Serves hymn `.m4a` recordings, Verse-of-the-Day backgrounds (`verse-backgrounds/1.png`, `2.png`), custom 3D hymnal covers (`hymn-covers/*.png`), verified/uploaded church photos (`church-photos/uploads/`, plus auto-cleaned `church-photos/pending/` web submissions), and user profile avatars (`avatars/`).
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy `aaf9f6d7` — Website v2 with clean hash-free History API URLs, Apple Maps (`MapKit JS v5`) `/churches/` directory with photo uploads & live update requests, global top-navbar `EN / ES` + OS-aware `Ctrl K` / `⌘ K`, native Turnstile `/feedback`, restored `/identidad`, minimal bilingual `/support`, strict zero-CDN CSP `/account` (self-hosted `Host Grotesk` `.woff2` + admin review queue at `/account?admin=1`), and Dark-Mode-switching Smart QR (`/app/?go=1`).
+- **iOS Native Production Build #49 — LIVE on App Store (`2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, Xcode 27 / Expo SDK 58):** Built (`953d1c0e-d391-45e3-a2a1-76dac2499eca`) and auto-submitted (`4c4e7cb7-d2a4-4c38-bb35-445e1f59235c`). Latest iOS OTA on `2.0.0-sdk58-1`: **OTA #7** (`52809324-c7c0-4834-af0f-1c503e46c5a5`). Standalone iOS Simulator release build: `e2993de9-3bf7-4401-8c34-a190b80f7c2a`.
 - **Android Native Production Build (`versionCode 5`, `2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, Expo SDK 58):** Built (`4953ac9c-a90c-402f-82b6-5db879d305c1`, AAB ready for Google Play Console); paired with Android OTA #3 (`60894b28-b22e-4a4d-ad68-493f71f6fb5d`).
 
 Source `2.0.0` uses `expo-secure-store` via `utils/authSessionStorage.ts`: sessions migrate from legacy AsyncStorage `@himnario_auth_session` into protected key `himnario.auth.session.v2`, with serialized I/O and conflict resolution (`resolveSyncConflict('local' | 'cloud')`) when `PUT /sync` returns `409 sync_conflict`.
 
-Worker HTTP/body/schema/rate primitives live in `workers/ebp-auth-sync/security.js`, OAuth (Sign in with Apple + Google + R2 avatar import) in `workers/ebp-auth-sync/oauth.js`, email verification/recovery in `workers/ebp-auth-sync/email-auth.js`, and community/churches/friends/hymn reactions/admin comments inspector in `workers/ebp-auth-sync/community.js`. New sessions expire in 30 days. Sync writes require integer `expectedRevision`.
+Worker HTTP/body/schema/rate primitives live in `workers/ebp-auth-sync/security.js`, OAuth (Sign in with Apple + Google + R2 avatar import) in `workers/ebp-auth-sync/oauth.js`, email verification/recovery in `workers/ebp-auth-sync/email-auth.js`, Apple MapKit JS ES256 tokens in `workers/ebp-auth-sync/mapkit.js`, Turnstile public web forms & multipart church photo/update uploads in `workers/ebp-auth-sync/web-forms.js`, and community/churches/friends/hymn reactions/admin moderation (`/mod/churches`, `/mod/church-updates`) in `workers/ebp-auth-sync/community.js`. New sessions expire in 30 days. Sync writes require integer `expectedRevision`.
 
 ## App
 
@@ -74,12 +74,15 @@ Adding or modifying native modules, `app.json` plugins, or `locales/*.json` requ
 
 ## Website and generators
 
-`docs/` is a static website with its own browser audio player. Cloudflare Pages hosts the site; R2 serves recordings.
+`docs/` is a static website (Website v2) with clean hash-free History API URLs, its own browser audio player, and live Apple MapKit JS v5 integration. Cloudflare Pages hosts the site; R2 serves recordings and church photos.
 
+- `scripts/preview-web.js` runs a zero-dependency local dev server (`node scripts/preview-web.js` → `http://127.0.0.1:4173`) matching Cloudflare Pages clean URL routing (`/himnos`, `/indice`, `/favoritos`, `/himnos/:id`, `/support`, `/privacy`, `/terms`, `/identidad`, `/feedback`, `/account`, `/churches/`) with automatic fallback to `https://audio.himnarioebp.com/` if `docs/audio/` is absent.
 - `scripts/extract-hymns.js` generates `docs/data/hymns-data.js` from app data; web audio availability comes from `docs/audio/*.m4a`.
-- `scripts/generate-hymn-pages.js` generates share pages and the Apple association file. Edit the generator rather than generated pages.
-- The website (`docs/js/library.js`, `docs/js/legal.js`, `docs/identidad.html`, `docs/feedback.html`, and generated preview pages) defaults strictly to Light Mode on initial load (ignoring OS `prefers-color-scheme: dark`) and synchronizes both `ebp-dark` (boolean) and `ebp-theme` (`'dark'`/`'light'`) in `localStorage` when manually toggled.
-- Preserve canonical `https://himnarioebp.com/hymn/ID/` URLs, existing `/himno/` aliases and reader fragment links.
+- `scripts/generate-hymn-pages.js` generates all 1,522 `/hymn/{id}/` & `/himno/{id}/` share pages and `.well-known/apple-app-site-association`. Edit the generator rather than generated pages.
+- `docs/css/unified.css` & `docs/js/unified.js` power the shared floating frosted-pill navbar, `window.EBPLang` global `EN / ES` language switcher, OS-aware `Ctrl K` / `⌘ K` search keycaps, 3-way theme pill (Light default), mobile drawer, and floating Dark-Mode-switching Smart QR (`ebp-smart-app-qr*.png` → `/app/?go=1`).
+- `docs/churches/index.html`, `docs/css/churches-pro.css`, `docs/js/churches-pro.js`, and `docs/js/qr-svg.js` power the Apple Maps Web-style interactive directory (5 MapKit JS v5 layers, Look Around, Directions, cursor-anchored wheel zoom, auto-compressed client photo uploader, and pre-filled `Sugerir actualización` workflow).
+- `docs/account.html`, `docs/css/account.css`, `docs/js/account.js`, and self-hosted `docs/fonts/host-grotesk-*.woff2` implement strict zero-CDN CSP email verification/recovery plus the in-memory admin review console at `/account?admin=1`.
+- Preserve canonical `https://himnarioebp.com/hymn/ID/` URLs, `/himno/` aliases, History API routes, and silent backwards-compatible `#` normalization.
 - iOS association identifier: `VV6BQ35L5N.com.elbuenpastor`. Configuration alone does not prove device link handling.
 
 ## Typography (November 22, 2026)

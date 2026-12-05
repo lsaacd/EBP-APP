@@ -1,694 +1,629 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Directorio de Iglesias — Himnario El Buen Pastor</title>
-  <meta name="description" content="Encuentra congregaciones verificadas de la Iglesia El Buen Pastor, horarios de culto, direcciones y rutas.">
-  <meta name="theme-color" content="#6e1619">
-  <meta id="smart-banner-meta" name="apple-itunes-app" content="app-id=6794435414">
-  <link rel="icon" href="/images/branding/fav-ebp.ico">
-
-  <!-- Open Graph / iMessage / WhatsApp -->
-  <meta property="og:site_name" content="Himnario El Buen Pastor">
-  <meta property="og:title" content="Directorio de Iglesias — Himnario El Buen Pastor">
-  <meta property="og:description" content="Consulta congregaciones verificadas de El Buen Pastor, horarios de culto y cómo llegar desde la app oficial o en la web.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://himnarioebp.com/churches/">
-  <meta property="og:image" content="https://himnarioebp.com/images/branding/app-share-og.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Directorio de Iglesias — Himnario El Buen Pastor">
-  <meta name="twitter:description" content="Consulta congregaciones verificadas de El Buen Pastor, horarios de culto y cómo llegar.">
-  <meta name="twitter:image" content="https://himnarioebp.com/images/branding/app-share-og.png">
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-  <style>
-    :root {
-      --bg: #FCF9F2;
-      --surface: #FFFFFF;
-      --surface-soft: rgba(120, 120, 128, 0.09);
-      --text: #1A1614;
-      --muted: #6C645E;
-      --accent: #6E1619;
-      --accent-soft: rgba(110, 22, 25, 0.09);
-      --border: rgba(26, 22, 20, 0.10);
-      --shadow: 0 18px 42px rgba(24, 18, 14, 0.07);
-    }
-    body.dark {
-      --bg: #000000;
-      --surface: #141416;
-      --surface-soft: rgba(255, 255, 255, 0.09);
-      --text: #FDF9F2;
-      --muted: rgba(235, 235, 245, 0.62);
-      --accent: #E8A6A9;
-      --accent-soft: rgba(232, 166, 169, 0.14);
-      --border: rgba(255, 255, 255, 0.11);
-      --shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Public Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      -webkit-font-smoothing: antialiased;
-    }
-    .topbar {
-      width: 100%;
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 16px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      text-decoration: none;
-      color: var(--text);
-      font-weight: 700;
-      font-size: 16px;
-    }
-    .brand img { width: 28px; height: 40px; display: block; }
-    .brand small {
-      display: block;
-      font-size: 9px;
-      font-weight: 600;
-      letter-spacing: 1.4px;
-      color: var(--muted);
-    }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-    .nav-links a {
-      text-decoration: none;
-      color: var(--muted);
-      font-size: 14px;
-      font-weight: 600;
-    }
-    .nav-links a[aria-current="page"] { color: var(--accent); }
-    .tools { display: flex; align-items: center; gap: 8px; }
-    .tool-btn {
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      border-radius: 999px;
-      height: 36px;
-      padding: 0 13px;
-      font: 600 13px/1 'Public Sans', sans-serif;
-      cursor: pointer;
-    }
-    main {
-      flex: 1;
-      width: 100%;
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 10px 20px 56px;
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
-    .hero {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .eyebrow {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1.4px;
-      text-transform: uppercase;
-      color: var(--accent);
-    }
-    .hero h1 {
-      font-family: 'Newsreader', Georgia, serif;
-      font-size: clamp(28px, 4.5vw, 42px);
-      line-height: 1.12;
-      font-weight: 700;
-    }
-    .hero p {
-      font-size: 15px;
-      color: var(--muted);
-      max-width: 640px;
-      line-height: 1.5;
-    }
-    .spotlight {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 26px;
-      box-shadow: var(--shadow);
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-    .spotlight-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-    .spotlight-title {
-      font-family: 'Newsreader', Georgia, serif;
-      font-size: clamp(24px, 4vw, 32px);
-      font-weight: 700;
-      line-height: 1.18;
-    }
-    .spotlight-addr {
-      margin-top: 4px;
-      font-size: 15px;
-      color: var(--muted);
-    }
-    .spotlight-pastor {
-      margin-top: 6px;
-      font-size: 14.5px;
-      font-weight: 600;
-    }
-    .photos-strip {
-      display: flex;
-      gap: 10px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-    }
-    .photos-strip img {
-      height: 190px;
-      width: 280px;
-      object-fit: cover;
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      flex-shrink: 0;
-    }
-    .schedule-box {
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px 16px;
-      background: var(--bg);
-    }
-    .schedule-label {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-    .schedule-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      padding: 7px 0;
-      border-top: 1px solid var(--border);
-      font-size: 14.5px;
-    }
-    .schedule-row:first-of-type { border-top: 0; }
-    .schedule-note { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-    .schedule-time { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-    .actions-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      height: 44px;
-      padding: 0 20px;
-      border-radius: 999px;
-      background: #6E1619;
-      color: #FFFFFF;
-      font-size: 14.5px;
-      font-weight: 600;
-      text-decoration: none;
-      border: 0;
-      cursor: pointer;
-    }
-    body.dark .btn-primary { background: #FDF9F2; color: #111113; }
-    .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      height: 44px;
-      padding: 0 18px;
-      border-radius: 999px;
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 14px;
-      font-weight: 600;
-      text-decoration: none;
-      cursor: pointer;
-    }
-    .controls {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .search-input {
-      width: 100%;
-      height: 46px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      padding: 0 16px;
-      font: 400 15px 'Public Sans', sans-serif;
-    }
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .chip {
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      border-radius: 999px;
-      padding: 7px 14px;
-      font: 600 13px 'Public Sans', sans-serif;
-      cursor: pointer;
-    }
-    .chip.active {
-      background: #6E1619;
-      border-color: #6E1619;
-      color: #FFFFFF;
-    }
-    body.dark .chip.active {
-      background: #FDF9F2;
-      border-color: #FDF9F2;
-      color: #111113;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 14px;
-    }
-    .church-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      cursor: pointer;
-      transition: transform 0.14s ease, border-color 0.14s ease;
-      text-align: left;
-      color: inherit;
-      font-family: inherit;
-    }
-    .church-card:hover {
-      transform: translateY(-1px);
-      border-color: var(--accent);
-    }
-    .church-card.selected {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 1px var(--accent);
-    }
-    .church-card h3 {
-      font-family: 'Newsreader', Georgia, serif;
-      font-size: 20px;
-      font-weight: 700;
-      line-height: 1.2;
-    }
-    .church-card .addr { font-size: 13.5px; color: var(--muted); line-height: 1.4; }
-    .church-card .pastor { font-size: 13px; font-weight: 600; }
-    .church-card .tag {
-      display: inline-block;
-      margin-top: 4px;
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--accent);
-      background: var(--accent-soft);
-      padding: 4px 10px;
-      border-radius: 999px;
-      align-self: flex-start;
-    }
-    .status-msg {
-      text-align: center;
-      color: var(--muted);
-      padding: 36px 12px;
-      font-size: 15px;
-    }
-    footer {
-      text-align: center;
-      padding: 18px 16px 34px;
-      font-size: 12.5px;
-      color: var(--muted);
-      border-top: 1px solid var(--border);
-    }
-    footer a { color: var(--muted); text-decoration: none; margin: 0 8px; }
-    footer a:hover { text-decoration: underline; }
-  </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#6e1619">
+    <meta name="description" content="Encuentra congregaciones verificadas de la Iglesia El Buen Pastor, horarios de culto, direcciones y rutas.">
+    <meta id="smart-banner-meta" name="apple-itunes-app" content="app-id=6794435414, app-argument=el-buen-pastor-himnario://churches">
+    <link rel="canonical" href="https://himnarioebp.com/churches/">
+    <meta property="og:site_name" content="Himnario El Buen Pastor">
+    <meta property="og:title" content="Directorio de Iglesias — Himnario El Buen Pastor">
+    <meta property="og:description" content="Consulta congregaciones verificadas de El Buen Pastor, horarios de culto y cómo llegar desde la app oficial o en la web.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://himnarioebp.com/churches/">
+    <meta property="og:image" content="https://himnarioebp.com/images/branding/app-share-og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://himnarioebp.com/images/branding/app-share-og.png">
+    <title>Directorio de Iglesias — Himnario El Buen Pastor</title>
+    <link rel="icon" href="/images/branding/fav-ebp.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+    <script src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js" crossorigin async data-callback="ebpOnMapKitReady" data-libraries="full-map,annotations,services,look-around"></script>
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css">
+    <script defer src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261204-v17">
+    <link rel="stylesheet" href="/css/churches-pro.css?v=20261204-v17">
+    <script defer src="/js/unified.js?v=20261204-v17"></script>
+    <script defer src="/js/qr-svg.js?v=20261204-v17"></script>
+    <script defer src="/js/churches-pro.js?v=20261204-v17"></script>
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/">
-      <img src="/images/branding/og_ebp.svg" alt="">
-      <span>El Buen Pastor<small>HIMNARIO DIGITAL</small></span>
-    </a>
-    <nav class="nav-links" aria-label="Navegación">
-      <a href="/#inicio" id="nav-home">Inicio</a>
-      <a href="/#himnos" id="nav-hymns">Himnos</a>
-      <a href="/churches/" aria-current="page" id="nav-churches">Iglesias</a>
-      <a href="/app/" id="nav-app">App</a>
-    </nav>
-    <div class="tools">
-      <button id="lang-btn" class="tool-btn" type="button">EN</button>
-      <button id="theme-btn" class="tool-btn" type="button" aria-label="Cambiar apariencia">◐</button>
+<body class="page-churches" data-pin-base="/images/map/">
+    <!-- UNIFIED FLOATING TRANSPARENT -> PILL NAVBAR -->
+    <div class="cwb-nav-shell">
+        <header class="website-header cwb-pill">
+            <div class="cwb-grid">
+                <div class="cwb-left">
+                    <a class="cwb-brand" href="/" aria-label="El Buen Pastor, inicio">
+                        <img class="cwb-brand-svg logo-light" src="/images/branding/ebp-logo-light-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+                        <img class="cwb-brand-svg logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+                    </a>
+                </div>
+                <div class="cwb-center">
+                    <nav class="cwb-nav" aria-label="Principal">
+                        <span class="cwb-nav-pill-bg" aria-hidden="true"></span>
+                        <a data-page="inicio" href="/" data-i18n="nav_home">Inicio</a>
+                        <a data-page="himnos" href="/himnos" data-i18n="nav_hymns">Himnos</a>
+                        <a data-page="favoritos" href="/favoritos"><span data-i18n="nav_favorites">Favoritos</span></a>
+                        <a href="/churches/" class="active" aria-current="page" data-i18n="nav_churches">Iglesias</a>
+                        <a href="/support" data-i18n="nav_support">Soporte</a>
+                    </nav>
+                </div>
+                <div class="cwb-right">
+                    <div class="cwb-desktop-actions">
+                        <a class="cwb-search-btn" href="/himnos" aria-label="Buscar congregaciones" style="text-decoration:none">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                            <span class="cwb-kbds"><kbd>⌘</kbd><kbd>K</kbd></span>
+                        </a>
+                        <button id="lang-toggle" class="lang-toggle" type="button" aria-label="Switch to English">EN</button>
+                        <a class="cwb-cta-desktop" href="/app/" data-i18n="nav_download">Descargar</a>
+                    </div>
+                    <div class="cwb-mobile-actions">
+                        <button id="cwb-menu-open" class="cwb-menu-trigger" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="cwb-drawer">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
     </div>
-  </header>
 
-  <main>
-    <section class="hero">
-      <span class="eyebrow" id="hero-eyebrow">IGLESIA EL BUEN PASTOR · DIRECTORIO VERIFICADO</span>
-      <h1 id="hero-title">Iglesias verificadas</h1>
-      <p id="hero-desc">Consulta direcciones, horarios de culto y rutas hacia nuestras congregaciones, o abre el mapa interactivo en la aplicación móvil.</p>
-    </section>
+    <!-- Mobile Vaul Bottom-Sheet Drawer -->
+    <div id="cwb-backdrop" class="cwb-backdrop" aria-hidden="true"></div>
+    <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true">
+        <div class="cwb-drawer-handle" aria-hidden="true"></div>
+        <div class="cwb-drawer-head">
+            <h2>Menú</h2>
+            <button id="cwb-menu-close" class="cwb-drawer-close" type="button" aria-label="Cerrar menú">×</button>
+        </div>
+        <div class="cwb-drawer-body">
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Himnario</p>
+                <a class="cwb-drawer-item" href="/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span><strong data-i18n="nav_home">Inicio</strong><small>Vista principal</small></span></a>
+                <a class="cwb-drawer-item" href="/himnos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span><strong data-i18n="nav_hymns">Himnos e Índice</strong><small>637 himnos, 124 estribillos y A–Z</small></span></a>
+                <a class="cwb-drawer-item" href="/favoritos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span><span><strong data-i18n="nav_favorites">Favoritos</strong><small>Tus alabanzas y listas</small></span></a>
+                <a class="cwb-drawer-item" href="/churches/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span><span><strong data-i18n="nav_churches">Iglesias</strong><small>Mapa verificado y horarios</small></span></a>
+                <a class="cwb-drawer-item" href="/support"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span><strong data-i18n="nav_support">Soporte</strong><small>Ayuda, preguntas y reportes</small></span></a>
+            </div>
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Aplicación</p>
+                <a class="cwb-drawer-item" href="/app/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg></span><span><strong data-i18n="cta_app_store">Descargar la aplicación</strong><small>iPhone, iPad y Android · v2.0</small></span></a>
+            </div>
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Apariencia e idioma</p>
+                <div class="cwb-drawer-row">
+                    <div class="theme-seg-pill" role="group" aria-label="Apariencia">
+                        <button type="button" class="theme-seg-btn" data-theme-value="dark" data-state="inactive" aria-label="Modo oscuro" title="Oscuro">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                        </button>
+                        <button type="button" class="theme-seg-btn" data-theme-value="system" data-state="inactive" aria-label="Tema del sistema" title="Sistema">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+                        </button>
+                        <button type="button" class="theme-seg-btn" data-theme-value="light" data-state="active" aria-label="Modo claro" title="Claro">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707.707"/></svg>
+                        </button>
+                    </div>
+                    <button id="cwb-drawer-lang" class="cwb-drawer-lang" type="button">ES / EN</button>
+                </div>
+            </div>
+        </div>
+    </aside>
 
-    <section id="spotlight" class="spotlight" hidden></section>
+    <main class="ch-app-workspace">
+        <div class="ch-split-frame">
+            <!-- Mobile Segmented View Toggle (Mapa | Lista) -->
+            <div class="ch-mobile-mode-bar">
+                <div class="ch-mode-seg" role="group" aria-label="Vista">
+                    <button type="button" class="is-active" data-mobile-mode="map" aria-pressed="true" data-ch-i18n="tabMap">Mapa</button>
+                    <button type="button" data-mobile-mode="list" aria-pressed="false" data-ch-i18n="tabList">Lista</button>
+                </div>
+                <button id="ch-add-open-mobile" type="button" class="ch-add-church-btn">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                    <span data-ch-i18n="addChurch">Agregar iglesia</span>
+                </button>
+            </div>
 
-    <section class="controls">
-      <input id="search-input" class="search-input" type="search" placeholder="Buscar por ciudad, nombre, estado o país…">
-      <div id="country-chips" class="chips"></div>
-    </section>
+            <div class="ch-split-shell mobile-mode-map">
+                <div id="ch-ios-map" class="ios-map-box" data-churches-pro="1">
+                    <div class="ios-map-canvas" aria-label="Mapa interactivo de congregaciones verificadas"></div>
 
-    <section id="church-grid" class="grid" aria-live="polite">
-      <div class="status-msg" id="loading-msg">Cargando congregaciones…</div>
-    </section>
-  </main>
+                    <!-- Top-Right Apple Liquid-Glass Map Toolbar -->
+                    <div class="ch-map-toolbar">
+                        <div class="ch-map-top-row">
+                            <button type="button" class="ch-glass-pill-btn is-accent" data-map-locate aria-label="Cerca de mí">
+                                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.8L13.3 21 21 3Z"/></svg>
+                                <span data-near-label data-ch-i18n="nearMe">Cerca de mí</span>
+                            </button>
+                            <button type="button" class="ch-glass-pill-btn" data-map-fit aria-label="Ver todas las iglesias" title="Ver todas las iglesias (F)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                                <span data-ch-i18n="fitAll">Ver todas</span>
+                            </button>
+                            <button type="button" class="ch-glass-pill-btn ch-fullscreen-pill" data-map-expand aria-label="Pantalla completa" aria-pressed="false" title="Pantalla completa">
+                                <svg class="ch-ico-fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4a1 1 0 0 1 1-1h4M21 8V4a1 1 0 0 0-1-1h-4M3 16v4a1 1 0 0 0 1 1h4M21 16v4a1 1 0 0 1-1 1h-4"/></svg>
+                                <svg class="ch-ico-fs-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M8 3v4a1 1 0 0 1-1 1H3M16 3v4a1 1 0 0 0 1 1h4M8 21v-4a1 1 0 0 0-1-1H3M16 21v-4a1 1 0 0 1 1-1h4"/></svg>
+                                <span data-fs-label data-ch-i18n="expand">Pantalla completa</span>
+                            </button>
+                        </div>
+                        <div class="ios-glass-stack">
+                            <button type="button" class="ios-glass-btn" data-layers-toggle aria-label="Cambiar capa del mapa" title="Capas del mapa (L)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+                            </button>
+                        </div>
+                        <div class="ios-glass-stack">
+                            <button type="button" class="ios-glass-btn" data-map-zoom="in" aria-label="Acercar">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                            </button>
+                            <button type="button" class="ios-glass-btn" data-map-zoom="out" aria-label="Alejar">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+                            </button>
+                        </div>
+                    </div>
 
-  <footer>
-    <a href="/">Himnario</a>
-    <a href="/app/">Descargar App</a>
-    <a href="/feedback.html">Comentarios</a>
-    <a href="/privacy.html">Privacidad</a>
-    <a href="/terms.html">Términos</a>
-  </footer>
+                    <!-- Upgraded 5-Layer Apple MapKit JS Popover + Display Toggles (ALL ON by default) -->
+                    <div class="ch-layers-popover" role="dialog" aria-label="Capas del mapa" hidden>
+                        <div class="ios-layers-head">
+                            <span></span>
+                            <strong data-ch-i18n="layers">Capas</strong>
+                            <button type="button" class="ios-layers-done" data-layers-close aria-label="Cerrar">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                            </button>
+                        </div>
+                        <div class="ch-layers-grid-5">
+                            <button type="button" class="ios-layer-tile is-selected" data-layer-pick="standard">
+                                <span class="ch-layer-swatch"><img src="/images/map/map-layer-standard.jpg" alt="" loading="lazy"></span>
+                                <small data-ch-i18n="layerStandard">Estándar</small>
+                            </button>
+                            <button type="button" class="ios-layer-tile" data-layer-pick="night3d">
+                                <span class="ch-layer-swatch"><img src="/images/map/map-layer-night3d.jpg" alt="" loading="lazy"></span>
+                                <small data-ch-i18n="layerNight">Noche</small>
+                            </button>
+                            <button type="button" class="ios-layer-tile" data-layer-pick="muted">
+                                <span class="ch-layer-swatch is-muted"><img src="/images/map/map-layer-standard.jpg" alt="" loading="lazy"></span>
+                                <small data-ch-i18n="layerMuted">Silenciado</small>
+                            </button>
+                            <button type="button" class="ios-layer-tile" data-layer-pick="hybrid">
+                                <span class="ch-layer-swatch"><img src="/images/map/map-layer-satellite.jpg" alt="" loading="lazy"></span>
+                                <small data-ch-i18n="layerHybrid">Híbrido</small>
+                            </button>
+                            <button type="button" class="ios-layer-tile" data-layer-pick="satellite">
+                                <span class="ch-layer-swatch is-pure-sat"><img src="/images/map/map-layer-satellite.jpg" alt="" loading="lazy"></span>
+                                <small data-ch-i18n="layerSatellite">Satélite</small>
+                            </button>
+                        </div>
+                        <div class="ch-layers-switches">
+                            <label class="ch-switch-row"><span data-ch-i18n="togglePoi">Puntos de interés</span><input id="ch-toggle-poi" type="checkbox" checked></label>
+                            <label class="ch-switch-row"><span data-ch-i18n="toggleScale">Escala de distancia</span><input id="ch-toggle-scale" type="checkbox" checked></label>
+                            <label class="ch-switch-row"><span data-ch-i18n="toggleCompass">Brújula</span><input id="ch-toggle-compass" type="checkbox" checked></label>
+                        </div>
+                    </div>
 
-  <script>
-    (function () {
-      var API_BASE = 'https://ebp-himnario-sync.himnario.workers.dev';
-      var storedTheme = localStorage.getItem('ebp_theme');
-      if (storedTheme === 'dark' || (!storedTheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.body.classList.add('dark');
-      }
-      document.getElementById('theme-btn').addEventListener('click', function () {
-        document.body.classList.toggle('dark');
-        localStorage.setItem('ebp_theme', document.body.classList.contains('dark') ? 'dark' : 'light');
-      });
+                    <div id="ch-map-toast" class="ch-map-toast" role="status" aria-live="polite" hidden></div>
+                </div>
 
-      var lang = (localStorage.getItem('ebp_web_lang') || (navigator.language || 'es')).toLowerCase().startsWith('en') ? 'en' : 'es';
-      var churches = [];
-      var selectedId = extractChurchId();
-      var selectedCountry = 'ALL';
-      var query = '';
-      var loaded = false;
-      var loadErr = false;
+                <!-- Apple Maps Web-Grade Directory Panel (Expandable / Contractible / Docked in Fullscreen) -->
+                <aside id="ch-float-sheet" class="ch-float-sheet" aria-label="Directorio de iglesias verificadas">
+                    <div id="ch-sheet-resizer" class="ch-sheet-resizer" role="separator" aria-orientation="vertical" aria-label="Ajustar ancho del panel" title="Arrastra para ajustar ancho"></div>
 
-      function extractChurchId() {
-        var params = new URLSearchParams(window.location.search);
-        var qId = (params.get('id') || '').trim();
-        if (qId) return qId;
-        var m = window.location.pathname.match(/\/churches\/([^/?#]+)/i);
-        if (m && m[1] && m[1].toLowerCase() !== 'index.html') {
-          try { return decodeURIComponent(m[1]).trim(); } catch (_) { return m[1].trim(); }
-        }
-        return '';
-      }
+                    <!-- Mobile Expand/Contract Handle -->
+                    <button id="ch-mobile-sheet-toggle" type="button" class="ch-mobile-sheet-toggle" aria-expanded="false">
+                        <span class="ch-mobile-handle-bar" aria-hidden="true"></span>
+                        <span data-mobile-toggle-label data-ch-i18n="expandList">Expandir lista</span>
+                    </button>
 
-      function churchDisplayName(name, city) {
-        var clean = String(name || '').trim();
-        var stripped = clean
-          .replace(/^(?:IDDV|I\.D\.D\.V\.?|Iglesia del Dios Vivo(?:,? Columna y Apoyo de la Verdad)?)\s*(?:El Buen Pastor)?\s*[-–—·:,]?\s*/i, '')
-          .replace(/^El Buen Pastor\s*[-–—·:,]?\s*/i, '')
-          .trim();
-        return stripped || String(city || '').trim() || clean;
-      }
+                    <!-- Compact Floating Pill (Desktop when sidebar collapsed via Apple sidebar.left button) -->
+                    <div id="ch-sheet-mini-bar" class="ch-sheet-mini-bar" hidden>
+                        <button id="ch-sheet-restore" type="button" class="ch-mini-restore-main" aria-label="Mostrar directorio de iglesias">
+                            <span class="ch-mini-sidebar-ico" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="5.5" y1="8.5" x2="6.8" y2="8.5"/><line x1="5.5" y1="12" x2="6.8" y2="12"/></svg>
+                            </span>
+                            <strong data-ch-i18n="title">Iglesias</strong>
+                            <span id="ch-mini-count" class="ch-mini-count"></span>
+                        </button>
+                        <button id="ch-add-open-mini" type="button" class="ch-icon-btn" aria-label="Agregar iglesia" title="Agregar iglesia">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                        </button>
+                    </div>
 
-      function servantDisplayName(raw) {
-        var clean = String(raw || '').trim();
-        if (!clean) return '';
-        var bare = clean.replace(/^(?:S\.?D\.?D\.?\s*)?(?:Hno\.?|Hermano|Pastor)\s+/i, '').trim();
-        return bare ? 'SDD Hno ' + bare : clean;
-      }
+                    <div class="ch-sheet-head">
+                        <div class="ch-sheet-top-bar">
+                            <p class="eyebrow" style="margin:0" data-ch-i18n="eyebrow">DIRECTORIO VERIFICADO · EBP</p>
+                            <div class="ch-sheet-top-tools">
+                                <!-- Crisp Apple-Style Panel Width Toggle SVG -->
+                                <button id="ch-sheet-wide" type="button" class="ch-icon-btn ch-collapse-desktop-btn" aria-label="Ampliar panel" aria-pressed="false" title="Ampliar / reducir panel">
+                                    <svg class="ch-ico-wide-expand" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l5 5-5 5M9 17l-5-5 5-5"/><line x1="4" y1="12" x2="20" y2="12"/></svg>
+                                    <svg class="ch-ico-wide-shrink" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M4 12h6m0 0-3-3m3 3-3 3M20 12h-6m0 0 3-3m-3 3 3 3"/></svg>
+                                </button>
+                                <!-- Apple Maps Web Iconic sidebar.left Toggle SVG -->
+                                <button id="ch-sheet-min" type="button" class="ch-icon-btn ch-collapse-desktop-btn" aria-label="Contraer panel lateral" title="Contraer panel lateral">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="5.5" y1="8.5" x2="6.8" y2="8.5"/><line x1="5.5" y1="12" x2="6.8" y2="12"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="ch-title-action-row">
+                            <h1 data-ch-i18n="title">Iglesias</h1>
+                            <button id="ch-add-open" type="button" class="ch-add-church-btn">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                                <span data-ch-i18n="addChurch">Agregar iglesia</span>
+                            </button>
+                        </div>
+                        <div class="ch-search-row">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                            <input id="ch-search" class="ch-search" type="search" placeholder="Buscar ciudad, estado o código postal…">
+                            <span class="ch-search-kbd cwb-kbds" aria-hidden="true"><kbd>⌘</kbd><kbd>K</kbd></span>
+                        </div>
+                        <div id="ch-chips" class="ch-chips" style="margin-top:9px"></div>
+                        <div class="ch-meta-bar">
+                            <p id="ch-count" style="margin:0;font:500 12px/1 var(--font-sans);color:var(--muted)">Conectando con Cloudflare…</p>
+                            <div class="ch-sort-seg" role="group" aria-label="Ordenar">
+                                <button type="button" class="ch-sort-btn is-active" data-ch-sort="default" aria-pressed="true" data-ch-i18n="sortName">A–Z</button>
+                                <button type="button" class="ch-sort-btn" data-ch-sort="nearest" aria-pressed="false" data-ch-i18n="sortNear">Cercanas</button>
+                            </div>
+                        </div>
+                    </div>
 
-      function parseSchedule(text) {
-        var raw = String(text || '').trim();
-        if (!raw) return [];
-        return raw.split(/\s*[·•\n;]\s*/).map(function (seg) {
-          var s = seg.trim();
-          if (!s) return null;
-          var noteMatch = s.match(/\(([^)]+)\)\s*$/);
-          var note = noteMatch ? noteMatch[1].trim() : '';
-          var main = noteMatch ? s.slice(0, noteMatch.index).trim() : s;
-          var idx = main.search(/\d/);
-          if (idx <= 0) return { day: main, time: '', note: note };
-          return { day: main.slice(0, idx).trim(), time: main.slice(idx).trim(), note: note };
-        }).filter(Boolean);
-      }
+                    <div id="ch-list-pane" class="ch-sheet-scroll" aria-live="polite"></div>
+                    <div id="ch-detail-pane" class="ch-detail-pane" hidden></div>
 
-      function directionsUrl(c) {
-        var ua = navigator.userAgent || '';
-        var isApple = /iPad|iPhone|iPod|Macintosh/i.test(ua);
-        var q = encodeURIComponent([c.address, c.city, c.state, c.country].filter(Boolean).join(', '));
-        if (isApple) {
-          return 'https://maps.apple.com/?daddr=' + encodeURIComponent(c.lat + ',' + c.lng) + '&q=' + q;
-        }
-        return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(c.lat + ',' + c.lng);
-      }
+                    <!-- Apple Maps Web-Inspired Footer Card ("Manage / Update a Church Listing") -->
+                    <div id="ch-sheet-footer" class="ch-sheet-footer">
+                        <span class="ch-sheet-footer-copy" data-ch-i18n="footerPrompt">¿Eres encargado o cambiaron los datos?</span>
+                        <div class="ch-sheet-footer-links">
+                            <button id="ch-footer-update-open" type="button" class="ch-footer-link-btn">
+                                <span data-ch-i18n="footerUpdateBtn">Actualizar iglesia</span>
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </main>
 
-      function createEl(tag, className, text) {
-        var el = document.createElement(tag);
-        if (className) el.className = className;
-        if (text !== undefined && text !== null) el.textContent = String(text);
-        return el;
-      }
+    <!-- Add Church Submission Dialog (Turnstile + Compressed Photo Uploads -> Pending Admin Verification) -->
+    <dialog id="ch-add-dialog" class="ch-add-dialog" aria-labelledby="ch-add-title">
+        <div class="ch-add-shell">
+            <div class="ch-add-head">
+                <div>
+                    <p class="eyebrow" style="margin:0 0 4px" data-ch-i18n="addEyebrow">DIRECTORIO OFICIAL · VERIFICACIÓN</p>
+                    <h2 id="ch-add-title" data-ch-i18n="addTitle">Sugerir una iglesia</h2>
+                </div>
+                <button id="ch-add-close" type="button" class="ch-add-close" aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
 
-      function updateSmartBanner() {
-        var deep = selectedId
-          ? 'el-buen-pastor-himnario://churches?id=' + encodeURIComponent(selectedId)
-          : 'el-buen-pastor-himnario://churches';
-        var meta = document.getElementById('smart-banner-meta');
-        if (meta) meta.setAttribute('content', 'app-id=6794435414, app-argument=' + deep);
-      }
+            <div id="ch-add-success" class="ch-add-success" hidden>
+                <div class="ch-add-success-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <h3 data-ch-i18n="addSuccessTitle">Solicitud recibida</h3>
+                <p data-ch-i18n="addSuccessBody">Gracias por colaborar. Revisaremos la dirección, el encargado, las fotos y los horarios de culto antes de publicarla en el mapa oficial.</p>
+                <button id="ch-add-success-done" type="button" class="ch-btn-primary" data-ch-i18n="done">Listo</button>
+            </div>
 
-      function renderSpotlight() {
-        var isEn = lang === 'en';
-        var box = document.getElementById('spotlight');
-        var church = selectedId ? churches.find(function (c) { return c.id === selectedId; }) : null;
-        if (!church) {
-          box.hidden = true;
-          box.innerHTML = '';
-          return;
-        }
-        box.hidden = false;
-        box.innerHTML = '';
+            <form id="ch-add-form" class="ch-add-form" novalidate>
+                <p class="ch-add-note" data-ch-i18n="addVerifyNote">Toda iglesia enviada queda en revisión y se verifica manualmente antes de aparecer en el mapa público.</p>
 
-        var title = churchDisplayName(church.name, church.city);
-        document.title = title + ' — Himnario El Buen Pastor';
+                <!-- Honeypot -->
+                <div class="ch-hp-field" aria-hidden="true">
+                    <label for="ch-add-website">Sitio web</label>
+                    <input id="ch-add-website" name="website" type="text" tabindex="-1" autocomplete="off">
+                </div>
 
-        var head = createEl('div', 'spotlight-head');
-        var info = createEl('div');
-        info.appendChild(createEl('span', 'eyebrow', isEn ? 'Verified Congregation' : 'Congregación Verificada'));
-        info.appendChild(createEl('h2', 'spotlight-title', title));
-        var addrParts = [church.address, church.city, church.state, church.postalCode, church.country].filter(Boolean).join(', ');
-        info.appendChild(createEl('p', 'spotlight-addr', addrParts));
-        if (church.pastorName) {
-          info.appendChild(createEl('p', 'spotlight-pastor', servantDisplayName(church.pastorName)));
-        }
-        head.appendChild(info);
-        box.appendChild(head);
+                <!-- Step 1: Address Search + Map Pin -->
+                <div class="ch-add-section">
+                    <label class="ch-field-label" for="ch-add-addr-search" data-ch-i18n="addLocateLabel">1. Buscar dirección o tocar el mapa *</label>
+                    <div class="ch-geocode-row">
+                        <input id="ch-add-addr-search" type="text" placeholder="Ej. 3109 Santa Fe St, Riverbank, CA" autocomplete="street-address">
+                        <button id="ch-add-geocode-btn" type="button" class="ch-btn-secondary" data-ch-i18n="addLocateBtn">Ubicar</button>
+                    </div>
+                    <div id="ch-add-mini-map" class="ch-add-mini-map" aria-label="Mapa para ajustar ubicación"></div>
+                    <p id="ch-add-coords-hint" class="ch-field-hint" data-ch-i18n="addPinHint">Busca la dirección o haz clic en el mapa para colocar el pin exacto de la iglesia.</p>
+                </div>
 
-        var photos = Array.isArray(church.photoUrls) ? church.photoUrls.filter(Boolean) : [];
-        if (photos.length) {
-          var strip = createEl('div', 'photos-strip');
-          photos.forEach(function (src) {
-            var img = document.createElement('img');
-            img.src = src;
-            img.alt = title;
-            img.loading = 'lazy';
-            strip.appendChild(img);
-          });
-          box.appendChild(strip);
-        }
+                <!-- Step 2: Church Details -->
+                <div class="ch-add-grid">
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-add-name" data-ch-i18n="addNameLabel">Nombre / ciudad de la iglesia *</label>
+                        <input id="ch-add-name" type="text" maxlength="100" required placeholder="Ej. Modesto">
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-add-pastor" data-ch-i18n="addPastorLabel">Encargado / Siervo de Dios</label>
+                        <input id="ch-add-pastor" type="text" maxlength="80" placeholder="Ej. Hno. Juan Pérez">
+                    </div>
+                    <div class="ch-field ch-field-full">
+                        <label class="ch-field-label" for="ch-add-address" data-ch-i18n="addAddressLabel">Dirección exacta *</label>
+                        <input id="ch-add-address" type="text" maxlength="140" required placeholder="Calle y número">
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-add-city" data-ch-i18n="addCityLabel">Ciudad *</label>
+                        <input id="ch-add-city" type="text" maxlength="80" required>
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-add-state" data-ch-i18n="addStateLabel">Estado / Provincia</label>
+                        <input id="ch-add-state" type="text" maxlength="60">
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-add-postal" data-ch-i18n="addPostalLabel">Código postal</label>
+                        <input id="ch-add-postal" type="text" maxlength="24">
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-add-country" data-ch-i18n="addCountryLabel">País *</label>
+                        <input id="ch-add-country" type="text" maxlength="60" required value="United States">
+                    </div>
+                </div>
 
-        var rows = parseSchedule(church.serviceTimes);
-        if (rows.length) {
-          var sched = createEl('div', 'schedule-box');
-          sched.appendChild(createEl('div', 'schedule-label', isEn ? 'Service Times' : 'Horarios de Culto'));
-          rows.forEach(function (r) {
-            var row = createEl('div', 'schedule-row');
-            var left = createEl('div');
-            left.appendChild(createEl('strong', '', r.day));
-            if (r.note) left.appendChild(createEl('span', 'schedule-note', r.note));
-            row.appendChild(left);
-            if (r.time) row.appendChild(createEl('span', 'schedule-time', r.time));
-            sched.appendChild(row);
-          });
-          box.appendChild(sched);
-        }
+                <!-- Step 3: Structured Service Schedule Builder -->
+                <div class="ch-add-section">
+                    <div class="ch-sched-head">
+                        <label class="ch-field-label" style="margin:0" data-ch-i18n="addSchedLabel">Horarios de culto</label>
+                        <button id="ch-sched-add-row" type="button" class="ch-mini-pill" data-ch-i18n="addSchedRow">+ Agregar horario</button>
+                    </div>
+                    <div id="ch-sched-rows" class="ch-sched-rows"></div>
+                </div>
 
-        var actions = createEl('div', 'actions-row');
-        var openApp = createEl('a', 'btn-primary', isEn ? 'Open in Himnario App' : 'Abrir en la App');
-        openApp.href = 'el-buen-pastor-himnario://churches?id=' + encodeURIComponent(church.id);
-        actions.appendChild(openApp);
+                <!-- Step 4: Optional Auto-Compressed Exterior Photos (Max 3, <= 1.5 MB each) -->
+                <div class="ch-add-section">
+                    <div class="ch-sched-head">
+                        <label class="ch-field-label" style="margin:0" for="ch-add-photo-input" data-ch-i18n="photosLabel">Fotografías del templo (opcional)</label>
+                        <span id="ch-add-photo-count" class="ch-photo-counter">0 / 3</span>
+                    </div>
+                    <label id="ch-add-dropzone" class="ch-photo-dropzone" for="ch-add-photo-input">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10.5" r="1.5"/><path d="m21 15-4.5-4.5L9 18"/></svg>
+                        <span data-ch-i18n="photosDrop">Haz clic o arrastra hasta 3 fotos (JPG, PNG o WebP)</span>
+                        <small data-ch-i18n="photosLimitNote">Se optimizan automáticamente (máx. 1.5 MB por foto · exterior o fachada)</small>
+                        <input id="ch-add-photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                    </label>
+                    <div id="ch-add-photo-previews" class="ch-photo-previews"></div>
+                </div>
 
-        var dirBtn = createEl('a', 'btn-secondary', isEn ? 'Directions' : 'Cómo llegar');
-        dirBtn.href = directionsUrl(church);
-        dirBtn.target = '_blank';
-        dirBtn.rel = 'noopener noreferrer';
-        actions.appendChild(dirBtn);
+                <!-- Step 5: Submitter Contact -->
+                <div class="ch-add-grid">
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-add-sub-name" data-ch-i18n="addSubNameLabel">Tu nombre</label>
+                        <input id="ch-add-sub-name" type="text" maxlength="80" placeholder="Opcional">
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-add-sub-email" data-ch-i18n="addSubEmailLabel">Tu correo (por si hay dudas)</label>
+                        <input id="ch-add-sub-email" type="email" maxlength="120" placeholder="nombre@correo.com">
+                    </div>
+                </div>
 
-        var copyBtn = createEl('button', 'btn-secondary', isEn ? 'Copy Address' : 'Copiar dirección');
-        copyBtn.type = 'button';
-        copyBtn.addEventListener('click', function () {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(addrParts).then(function () {
-              copyBtn.textContent = isEn ? 'Copied!' : '¡Copiada!';
-              setTimeout(function () {
-                copyBtn.textContent = isEn ? 'Copy Address' : 'Copiar dirección';
-              }, 1600);
-            }).catch(function () {});
-          }
-        });
-        actions.appendChild(copyBtn);
+                <!-- Cloudflare Turnstile Anti-Bot Container -->
+                <div id="ch-add-turnstile-wrap" class="ch-turnstile-wrap">
+                    <div id="ch-add-turnstile"></div>
+                </div>
 
-        box.appendChild(actions);
-      }
+                <p id="ch-add-error" class="ch-form-error" role="alert" hidden></p>
 
-      function render() {
-        var isEn = lang === 'en';
-        document.documentElement.lang = isEn ? 'en' : 'es';
-        document.getElementById('lang-btn').textContent = isEn ? 'ES' : 'EN';
-        document.getElementById('nav-home').textContent = isEn ? 'Home' : 'Inicio';
-        document.getElementById('nav-hymns').textContent = isEn ? 'Hymns' : 'Himnos';
-        document.getElementById('nav-churches').textContent = isEn ? 'Churches' : 'Iglesias';
-        document.getElementById('hero-eyebrow').textContent = isEn ? 'EL BUEN PASTOR CHURCH · VERIFIED DIRECTORY' : 'IGLESIA EL BUEN PASTOR · DIRECTORIO VERIFICADO';
-        document.getElementById('hero-title').textContent = isEn ? 'Verified Churches' : 'Iglesias verificadas';
-        document.getElementById('hero-desc').textContent = isEn
-          ? 'Browse addresses, weekly service times, and directions to verified congregations, or open the interactive map in the mobile app.'
-          : 'Consulta direcciones, horarios de culto y rutas hacia nuestras congregaciones, o abre el mapa interactivo en la aplicación móvil.';
-        document.getElementById('search-input').placeholder = isEn
-          ? 'Search by city, church name, state, or country…'
-          : 'Buscar por ciudad, nombre, estado o país…';
+                <div class="ch-add-actions">
+                    <button id="ch-add-cancel" type="button" class="ch-btn-secondary" data-ch-i18n="cancel">Cancelar</button>
+                    <button id="ch-add-submit" type="submit" class="ch-btn-primary" data-ch-i18n="addSubmit">Enviar para verificación</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
 
-        updateSmartBanner();
-        renderSpotlight();
+    <!-- Suggest an Update Dialog for Live Verified Churches (Turnstile -> Pending Admin Approval) -->
+    <dialog id="ch-update-dialog" class="ch-add-dialog" aria-labelledby="ch-upd-title">
+        <div class="ch-add-shell">
+            <div class="ch-add-head">
+                <div>
+                    <p class="eyebrow" style="margin:0 0 4px" data-ch-i18n="updEyebrow">ACTUALIZAR CONGREGACIÓN · VERIFICACIÓN</p>
+                    <h2 id="ch-upd-title" data-ch-i18n="updTitle">Sugerir actualización</h2>
+                </div>
+                <button id="ch-upd-close" type="button" class="ch-add-close" aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
 
-        var chipsEl = document.getElementById('country-chips');
-        chipsEl.innerHTML = '';
-        var countries = [];
-        churches.forEach(function (c) {
-          var co = String(c.country || '').trim();
-          if (co && countries.indexOf(co) === -1) countries.push(co);
-        });
-        if (countries.length > 1) {
-          var allChip = createEl('button', 'chip' + (selectedCountry === 'ALL' ? ' active' : ''), isEn ? 'All' : 'Todos');
-          allChip.type = 'button';
-          allChip.addEventListener('click', function () { selectedCountry = 'ALL'; render(); });
-          chipsEl.appendChild(allChip);
-          countries.forEach(function (co) {
-            var ch = createEl('button', 'chip' + (selectedCountry === co ? ' active' : ''), co);
-            ch.type = 'button';
-            ch.addEventListener('click', function () { selectedCountry = co; render(); });
-            chipsEl.appendChild(ch);
-          });
-        }
+            <div id="ch-upd-success" class="ch-add-success" hidden>
+                <div class="ch-add-success-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <h3 data-ch-i18n="updSuccessTitle">Propuesta enviada</h3>
+                <p data-ch-i18n="updSuccessBody">Gracias por ayudarnos a mantener el directorio al día. Verificaremos los cambios antes de actualizar la ficha pública.</p>
+                <button id="ch-upd-success-done" type="button" class="ch-btn-primary" data-ch-i18n="done">Listo</button>
+            </div>
 
-        var grid = document.getElementById('church-grid');
-        grid.innerHTML = '';
-        if (!loaded) {
-          grid.appendChild(createEl('div', 'status-msg', isEn ? 'Loading congregations…' : 'Cargando congregaciones…'));
-          return;
-        }
-        if (loadErr) {
-          grid.appendChild(createEl('div', 'status-msg', isEn ? 'Could not load the directory right now. Please try again shortly.' : 'No se pudo cargar el directorio en este momento. Intenta de nuevo en unos segundos.'));
-          return;
-        }
+            <form id="ch-upd-form" class="ch-add-form" novalidate>
+                <p class="ch-add-note" data-ch-i18n="updVerifyNote">Los datos actuales están precargados. Modifica solo lo que cambió; ningún dato público cambiará hasta ser verificado.</p>
 
-        var q = query.trim().toLowerCase();
-        var filtered = churches.filter(function (c) {
-          if (selectedCountry !== 'ALL' && String(c.country || '').trim() !== selectedCountry) return false;
-          if (!q) return true;
-          var hay = [c.name, c.city, c.state, c.country, c.address, c.pastorName].filter(Boolean).join(' ').toLowerCase();
-          return hay.indexOf(q) !== -1;
-        });
+                <!-- Honeypot -->
+                <div class="ch-hp-field" aria-hidden="true">
+                    <label for="ch-upd-website">Sitio web</label>
+                    <input id="ch-upd-website" name="website" type="text" tabindex="-1" autocomplete="off">
+                </div>
 
-        if (!filtered.length) {
-          grid.appendChild(createEl('div', 'status-msg', isEn ? 'No matching churches found.' : 'No se encontraron iglesias con esa búsqueda.'));
-          return;
-        }
+                <!-- Target Verified Church Picker -->
+                <div class="ch-field">
+                    <label class="ch-field-label" for="ch-upd-church-select" data-ch-i18n="updSelectChurch">Congregación a actualizar *</label>
+                    <select id="ch-upd-church-select" required></select>
+                </div>
 
-        filtered.forEach(function (c) {
-          var card = createEl('button', 'church-card' + (c.id === selectedId ? ' selected' : ''));
-          card.type = 'button';
-          card.appendChild(createEl('h3', '', churchDisplayName(c.name, c.city)));
-          card.appendChild(createEl('div', 'addr', [c.address, c.city, c.state].filter(Boolean).join(', ')));
-          if (c.pastorName) {
-            card.appendChild(createEl('div', 'pastor', servantDisplayName(c.pastorName)));
-          }
-          if (c.country) {
-            card.appendChild(createEl('span', 'tag', c.country));
-          }
-          card.addEventListener('click', function () {
-            selectedId = c.id;
-            try {
-              var nextUrl = '/churches/?id=' + encodeURIComponent(c.id);
-              window.history.replaceState(null, '', nextUrl);
-            } catch (_) {}
-            render();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          });
-          grid.appendChild(card);
-        });
-      }
+                <!-- What Changed? Checkboxes -->
+                <div class="ch-add-section">
+                    <span class="ch-field-label" style="margin:0" data-ch-i18n="updWhatChanged">¿Qué información cambió?</span>
+                    <div class="ch-change-chips" id="ch-upd-change-types">
+                        <label class="ch-change-chip"><input type="checkbox" value="hours"><span data-ch-i18n="updTypeHours">Horarios</span></label>
+                        <label class="ch-change-chip"><input type="checkbox" value="pastor"><span data-ch-i18n="updTypePastor">Encargado / Siervo</span></label>
+                        <label class="ch-change-chip"><input type="checkbox" value="address"><span data-ch-i18n="updTypeAddress">Dirección / Mapa</span></label>
+                        <label class="ch-change-chip"><input type="checkbox" value="photos"><span data-ch-i18n="updTypePhotos">Fotos</span></label>
+                        <label class="ch-change-chip"><input type="checkbox" value="other"><span data-ch-i18n="updTypeOther">Otro</span></label>
+                    </div>
+                </div>
 
-      document.getElementById('lang-btn').addEventListener('click', function () {
-        lang = lang === 'en' ? 'es' : 'en';
-        localStorage.setItem('ebp_web_lang', lang);
-        render();
-      });
-      document.getElementById('search-input').addEventListener('input', function (e) {
-        query = e.target.value || '';
-        render();
-      });
+                <!-- Pre-Filled Editable Details -->
+                <div class="ch-add-grid">
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-upd-name" data-ch-i18n="addNameLabel">Nombre / ciudad de la iglesia *</label>
+                        <input id="ch-upd-name" type="text" maxlength="100" required>
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-upd-pastor" data-ch-i18n="addPastorLabel">Encargado / Siervo de Dios</label>
+                        <input id="ch-upd-pastor" type="text" maxlength="80">
+                    </div>
+                    <div class="ch-field ch-field-full">
+                        <label class="ch-field-label" for="ch-upd-address" data-ch-i18n="addAddressLabel">Dirección exacta *</label>
+                        <div class="ch-geocode-row">
+                            <input id="ch-upd-address" type="text" maxlength="140" required>
+                            <button id="ch-upd-geocode-btn" type="button" class="ch-btn-secondary" data-ch-i18n="updRelocateBtn">Reubicar pin</button>
+                        </div>
+                        <p id="ch-upd-coords-hint" class="ch-field-hint" style="margin-top:4px"></p>
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-upd-city" data-ch-i18n="addCityLabel">Ciudad *</label>
+                        <input id="ch-upd-city" type="text" maxlength="80" required>
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-upd-state" data-ch-i18n="addStateLabel">Estado / Provincia</label>
+                        <input id="ch-upd-state" type="text" maxlength="60">
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-upd-postal" data-ch-i18n="addPostalLabel">Código postal</label>
+                        <input id="ch-upd-postal" type="text" maxlength="24">
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-upd-country" data-ch-i18n="addCountryLabel">País *</label>
+                        <input id="ch-upd-country" type="text" maxlength="60" required>
+                    </div>
+                </div>
 
-      render();
+                <!-- Pre-Filled Structured Schedule Builder -->
+                <div class="ch-add-section">
+                    <div class="ch-sched-head">
+                        <label class="ch-field-label" style="margin:0" data-ch-i18n="addSchedLabel">Horarios de culto</label>
+                        <button id="ch-upd-sched-add-row" type="button" class="ch-mini-pill" data-ch-i18n="addSchedRow">+ Agregar horario</button>
+                    </div>
+                    <div id="ch-upd-sched-rows" class="ch-sched-rows"></div>
+                </div>
 
-      fetch(API_BASE + '/churches', { mode: 'cors' })
-        .then(function (res) {
-          if (!res.ok) throw new Error('failed');
-          return res.json();
-        })
-        .then(function (data) {
-          churches = Array.isArray(data && data.churches) ? data.churches : [];
-          loaded = true;
-          render();
-        })
-        .catch(function () {
-          loaded = true;
-          loadErr = true;
-          render();
-        });
-    })();
-  </script>
+                <!-- Photos Update Options -->
+                <div class="ch-add-section">
+                    <div class="ch-sched-head">
+                        <span class="ch-field-label" style="margin:0" data-ch-i18n="updPhotosHeading">Fotos de la iglesia</span>
+                        <span id="ch-upd-photo-count" class="ch-photo-counter" hidden>0 / 3</span>
+                    </div>
+                    <div id="ch-upd-current-photos" class="ch-upd-current-photos" hidden></div>
+                    <div class="ch-photo-mode-seg" role="radiogroup" aria-label="Modo de fotos">
+                        <label class="ch-mode-opt"><input type="radio" name="updPhotosMode" value="keep" checked><span data-ch-i18n="updPhotosKeep">Mantener actuales</span></label>
+                        <label class="ch-mode-opt"><input type="radio" name="updPhotosMode" value="add"><span data-ch-i18n="updPhotosAdd">Agregar fotos</span></label>
+                        <label class="ch-mode-opt"><input type="radio" name="updPhotosMode" value="replace"><span data-ch-i18n="updPhotosReplace">Reemplazar fotos</span></label>
+                    </div>
+                    <div id="ch-upd-photo-picker" hidden>
+                        <label id="ch-upd-dropzone" class="ch-photo-dropzone" for="ch-upd-photo-input">
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10.5" r="1.5"/><path d="m21 15-4.5-4.5L9 18"/></svg>
+                            <span data-ch-i18n="photosDrop">Haz clic o arrastra hasta 3 fotos (JPG, PNG o WebP)</span>
+                            <small data-ch-i18n="photosLimitNote">Se optimizan automáticamente (máx. 1.5 MB por foto · exterior o fachada)</small>
+                            <input id="ch-upd-photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                        </label>
+                        <div id="ch-upd-photo-previews" class="ch-photo-previews"></div>
+                    </div>
+                </div>
+
+                <!-- Reason & Submitter Contact -->
+                <div class="ch-field">
+                    <label class="ch-field-label" for="ch-upd-reason" data-ch-i18n="updReasonLabel">Nota o motivo del cambio</label>
+                    <textarea id="ch-upd-reason" rows="3" maxlength="600" placeholder="Ej. Cambiamos el horario de entre semana a los miércoles a las 7:30 PM…"></textarea>
+                </div>
+
+                <div class="ch-add-grid">
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-upd-sub-name" data-ch-i18n="addSubNameLabel">Tu nombre</label>
+                        <input id="ch-upd-sub-name" type="text" maxlength="80" placeholder="Opcional">
+                    </div>
+                    <div class="ch-field">
+                        <label class="ch-field-label" for="ch-upd-sub-contact" data-ch-i18n="updContactLabel">Tu correo o teléfono (opcional)</label>
+                        <input id="ch-upd-sub-contact" type="text" maxlength="120" placeholder="nombre@correo.com">
+                    </div>
+                </div>
+
+                <!-- Cloudflare Turnstile Anti-Bot Container -->
+                <div id="ch-upd-turnstile-wrap" class="ch-turnstile-wrap">
+                    <div id="ch-upd-turnstile"></div>
+                </div>
+
+                <p id="ch-upd-error" class="ch-form-error" role="alert" hidden></p>
+
+                <div class="ch-add-actions">
+                    <button id="ch-upd-cancel" type="button" class="ch-btn-secondary" data-ch-i18n="cancel">Cancelar</button>
+                    <button id="ch-upd-submit" type="submit" class="ch-btn-primary" data-ch-i18n="updSubmit">Enviar propuesta de cambio</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Fullscreen Photo Lightbox Dialog -->
+    <dialog id="ch-lightbox-dialog" class="ch-modal-dialog" aria-label="Foto de la congregación">
+        <div class="ch-lightbox-shell">
+            <div class="ch-lightbox-top">
+                <span id="ch-lb-count" style="font:600 13.5px/1 var(--font-sans)">1 / 1</span>
+                <button id="ch-lb-close" type="button" class="ch-done-pill" data-ch-i18n="done">Listo</button>
+            </div>
+            <div class="ch-lightbox-stage">
+                <button id="ch-lb-prev" type="button" class="ch-lb-nav prev" aria-label="Foto anterior">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <img id="ch-lb-img" class="ch-lightbox-img" src="" alt="">
+                <button id="ch-lb-next" type="button" class="ch-lb-nav next" aria-label="Siguiente foto">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Fullscreen Apple Look Around (360° Street View) Dialog -->
+    <dialog id="ch-lookaround-dialog" class="ch-modal-dialog" aria-label="Apple Look Around">
+        <div class="ch-la-modal-box">
+            <div class="ch-la-modal-head">
+                <strong id="ch-la-title" style="font:600 14.5px/1.2 var(--font-sans)">Vista de calle · Apple Look Around</strong>
+                <button id="ch-la-close" type="button" class="ch-done-pill" data-ch-i18n="done">Listo</button>
+            </div>
+            <div id="ch-la-full-mount" class="ch-la-modal-mount"></div>
+        </div>
+    </dialog>
+
+    <!-- Local Vector SVG QR & Print Sheet Dialog -->
+    <dialog id="ch-qr-dialog" class="ch-qr-dialog" aria-labelledby="ch-qr-heading">
+        <p class="eyebrow" style="margin:0 0 6px;color:var(--ebp-burgundy);font:700 11px/1 var(--font-sans);letter-spacing:.12em;text-transform:uppercase" data-ch-i18n="qrTitle">Código QR de la congregación</p>
+        <h2 id="ch-qr-heading" style="margin:0 0 4px;font:700 24px/1.15 var(--font-sans);letter-spacing:-.02em">Iglesia</h2>
+        <p id="ch-qr-addr" style="margin:0;font:400 13.5px/1.45 var(--font-sans);color:var(--muted)"></p>
+        <div id="ch-qr-plate" class="ch-qr-plate"></div>
+        <p style="margin:0;text-align:center;font:400 13px/1.45 var(--font-sans);color:var(--muted)" data-ch-i18n="qrSub">Escanéalo con la cámara o desde la app Himnario El Buen Pastor.</p>
+        <div class="ch-qr-actions">
+            <button id="ch-qr-print" type="button" class="ch-btn-primary" data-ch-i18n="printSheet">Imprimir ficha</button>
+            <button id="ch-qr-copy" type="button" class="ch-btn-secondary" data-ch-i18n="copyLink">Copiar enlace</button>
+            <button id="ch-qr-close" type="button" class="ch-btn-secondary" data-ch-i18n="done">Listo</button>
+        </div>
+    </dialog>
+
+    <!-- Print-only Clean Church Welcome Sheet -->
+    <section id="ch-print-sheet" aria-hidden="true"></section>
+
+    <footer class="v2-footer">
+        <div class="v2-footer-left">
+            <span>© 2026 Himnario El Buen Pastor</span>
+            <a href="/app/">App</a>
+            <a href="/support" data-i18n="nav_support">Soporte</a>
+            <a href="/identidad" data-i18n="footer_identity">Identidad</a>
+            <a href="/feedback" data-i18n="footer_feedback">Comentarios</a>
+            <a href="/privacy" data-i18n="footer_privacy">Privacidad</a>
+            <a href="/terms" data-i18n="footer_terms">Términos</a>
+        </div>
+        <div class="theme-seg-pill" role="group" aria-label="Apariencia">
+            <button type="button" class="theme-seg-btn" data-theme-value="dark" data-state="inactive" aria-label="Modo oscuro" title="Oscuro">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-value="system" data-state="inactive" aria-label="Tema del sistema" title="Sistema">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-value="light" data-state="active" aria-label="Modo claro" title="Claro">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707.707"/></svg>
+            </button>
+        </div>
+    </footer>
 </body>
 </html>

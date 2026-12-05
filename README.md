@@ -1,13 +1,17 @@
 # Himnario El Buen Pastor
 
-## December 1, 2026 — Current Production State (`v2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, Expo SDK 58 / Xcode 27, iOS Build #49 LIVE on App Store)
+## December 4, 2026 — Current Production State (`v2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, iOS Build #49 + Website v2 & Apple Maps Live)
 
-`v2.0.0` (Expo SDK 58 / React Native 0.88.1 / Xcode 27) is **LIVE on the Apple App Store** and merged into `main` and `app-web-parity` (legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`):
+`v2.0.0` (Expo SDK 58 / React Native 0.88.1 / Xcode 27) is **LIVE on the Apple App Store** and `himnarioebp.com` is live on **Website v2** (legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`):
 
-- **iOS Build #49 — LIVE on App Store:** [`953d1c0e`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/953d1c0e-d391-45e3-a2a1-76dac2499eca) (`v2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, auto-submit `4c4e7cb7`), compiled with Xcode 27 (satisfies Apple's April 2027 `ITMS-90725` requirement).
-- **Android `versionCode 5` — Built & Ready for Google Play:** [`4953ac9c`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/4953ac9c-a90c-402f-82b6-5db879d305c1) (AAB, `2.0.0-sdk58-1`, Material 3 Expressive Compose Settings & Moderation, Daily Verse Widget, App Links, Predictive Back).
-- **Cloudflare Backend & Website:** Worker `ebp-himnario-sync` (`85a01e3e`), D1 `ebp-himnario-db` (migrations `0001`–`0020`), R2 `ebp-himnario-audio` (`audio.himnarioebp.com`), Pages `ebp-himnario` (`5f5882ea` at `himnarioebp.com`).
-- **Headline Features Live in `v2.0.0`:**
+- **iOS Build #49 — LIVE on App Store:** [`953d1c0e`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/953d1c0e-d391-45e3-a2a1-76dac2499eca) (`v2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, auto-submit `4c4e7cb7`), compiled with Xcode 27 (satisfies Apple's April 2027 `ITMS-90725` requirement), running **iOS OTA #7 (`52809324`)**.
+- **Android `versionCode 5` — Built & Ready for Google Play:** [`4953ac9c`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/4953ac9c-a90c-402f-82b6-5db879d305c1) (AAB, `2.0.0-sdk58-1`, paired with **Android OTA #3 `60894b28`**).
+- **Cloudflare Backend & Website (`himnarioebp.com`):**
+  - **Worker (`ebp-himnario-sync`):** Version **`ea5b2496`** (`https://ebp-himnario-sync.himnario.workers.dev`) with origin-locked ES256 Apple MapKit JS token endpoint (`GET /mapkit/token`), Cloudflare Turnstile Managed (`GET /turnstile/config`), native feedback (`POST /feedback`), multipart photo-enabled church submissions (`POST /churches/public-submit`), live church update requests (`POST /churches/:id/public-update-request`), and admin review endpoints (`/mod/church-updates`).
+  - **D1 (`ebp-himnario-db`):** Migrations `0001`–`0022` (`0021_web_feedback.sql`, `0022_church_update_requests.sql`; 24 tables).
+  - **R2 (`ebp-himnario-audio` → `audio.himnarioebp.com`):** Serves hymn `.m4a` recordings, verse backgrounds, covers, avatars, verified church photos, and auto-cleaned `church-photos/pending/` web submissions.
+  - **Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`aaf9f6d7`** — full Website v2 redesign featuring clean hash-free History API URLs (`/`, `/himnos`, `/indice`, `/favoritos`, `/himnos/{id}`), global top-navbar `EN / ES` switcher + OS-aware `Ctrl K` / `⌘ K` search keycaps, Apple Maps Web-grade `/churches/` (`MapKit JS v5`, 5 layers, Look Around, Directions, mouse-wheel zoom, auto-compressed photo uploads, live church `Sugerir actualización` flow), native Turnstile `/feedback`, restored `/identidad`, minimal bilingual `/support`, self-hosted `Host Grotesk` strict-CSP `/account` (with admin review queue at `/account?admin=1`), and Dark-Mode-switching Smart QR (`/app/?go=1`).
+- **Headline Features Live in Mobile `v2.0.0`:**
   - Native iOS 26 SwiftUI & Liquid Glass (`@expo/ui`, `expo-glass-effect@58`), realistic 3D Apple MapKit (Satellite default + Dark 3D Night auto-tilt), and native in-app **Apple Look Around (`Mirar`)** + real **Apple Maps `MKDirections` driving ETA**.
   - Sign in with Apple & Google OAuth (with R2 profile photo import & recovery), optional Cloud Sync, Friends ("Amistades"), Oyelo-aligned Member Profiles, verified Churches Directory with multi-photo upload & QR scanner, and Admin Moderation with live Comments Inspector.
   - Localized native `en.lproj` / `es.lproj` iOS permission prompts + first-launch OS UI language auto-detection, iOS/Android Daily Verse Home Screen widgets (`expo-widgets`), Siri/Spotlight App Intents (`expo-app-intents`), and Hymns/Estribillos Audio-only filter + smart A–Z / Audio scroller labels.
@@ -123,11 +127,13 @@ Mobile app in `himnario/`; companion website in `docs/`.
 
 From `himnario/`, run `npm ci`, then `npx expo start`. Native playback requires a development or release build, rather than Expo Go.
 
-For a website preview, run from the repository root:
+For a local website preview on any desktop (Windows, macOS, or Linux — mirrors Cloudflare Pages clean URLs `/himnos`, `/favoritos`, `/support`, `/account`, `/churches/` and falls back to R2 audio automatically if `docs/audio/` is absent), run from the repository root:
 
 ```sh
-python -m http.server 8765 --bind 127.0.0.1 --directory docs
+node scripts/preview-web.js
 ```
+
+Then open `http://127.0.0.1:4173` (pass a custom port as `node scripts/preview-web.js 8765` if needed).
 
 ## Guides
 

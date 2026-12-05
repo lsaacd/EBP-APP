@@ -3,6 +3,8 @@ import { RequestError, parseJsonBody, validateSync, checkRateLimit, secureRespon
 import { handleEmailAuth, emailLanguage, sendRegistrationVerification } from './email-auth.js';
 import { handleOAuth } from './oauth.js';
 import { handleAppVersion } from './app-version.js';
+import { handleMapKitToken } from './mapkit.js';
+import { handleWebForms } from './web-forms.js';
 /**
  * Cloudflare Worker: EBP Himnario Auth & Cloud Sync Service
  * Backed by Cloudflare D1 (ebp-himnario-db)
@@ -205,6 +207,14 @@ const handler = {
 
       const appVersionResponse = handleAppVersion(request, { path, json: jsonResponse });
       if (appVersionResponse) return appVersionResponse;
+
+      const mapKitResponse = await handleMapKitToken(request, env, { path, json: jsonResponse });
+      if (mapKitResponse) return mapKitResponse;
+
+      const webFormsResponse = await handleWebForms(request, env, ctx, {
+        path, json: jsonResponse, getClientIp, rateLimitResponse,
+      });
+      if (webFormsResponse) return webFormsResponse;
 
       const communityResponse = await handleCommunity(request, env, ctx, {
         path, authenticate: authenticateRequest, serializeUser, json: jsonResponse,

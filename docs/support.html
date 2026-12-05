@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#6e1619">
+    <meta name="description" content="Soporte oficial de Himnario El Buen Pastor para iPhone, iPad, Android y Web. Preguntas frecuentes, ayuda con audio sin conexión y contacto.">
+    <meta name="apple-itunes-app" content="app-id=6794435414">
+    <link rel="canonical" href="https://himnarioebp.com/support">
+    <meta property="og:site_name" content="Himnario El Buen Pastor">
+    <meta property="og:title" content="Soporte — Himnario El Buen Pastor">
+    <meta property="og:description" content="Centro de ayuda oficial para iPhone, iPad, Android y el himnario web.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://himnarioebp.com/support">
+    <meta property="og:image" content="https://himnarioebp.com/images/branding/app-share-og.png">
+    <title>Soporte — Himnario El Buen Pastor</title>
+    <link rel="icon" href="/images/branding/fav-ebp.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/unified.css?v=20261204-v17">
+    <script defer src="/js/unified.js?v=20261204-v17"></script>
+</head>
+<body>
+    <div class="cwb-nav-shell">
+        <header class="website-header cwb-pill">
+            <div class="cwb-grid">
+                <div class="cwb-left">
+                    <a class="cwb-brand" href="/" aria-label="El Buen Pastor, inicio">
+                        <img class="cwb-brand-svg logo-light" src="/images/branding/ebp-logo-light-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+                        <img class="cwb-brand-svg logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+                    </a>
+                </div>
+                <div class="cwb-center">
+                    <nav class="cwb-nav" aria-label="Principal">
+                        <span class="cwb-nav-pill-bg" aria-hidden="true"></span>
+                        <a data-page="inicio" href="/" data-i18n="nav_home">Inicio</a>
+                        <a data-page="himnos" href="/himnos" data-i18n="nav_hymns">Himnos</a>
+                        <a data-page="favoritos" href="/favoritos"><span data-i18n="nav_favorites">Favoritos</span></a>
+                        <a href="/churches/" data-i18n="nav_churches">Iglesias</a>
+                        <a href="/support" class="active" aria-current="page" data-i18n="nav_support">Soporte</a>
+                    </nav>
+                </div>
+                <div class="cwb-right">
+                    <div class="cwb-desktop-actions">
+                        <a class="cwb-search-btn" href="/himnos" aria-label="Buscar en el himnario" style="text-decoration:none">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                            <span class="cwb-kbds"><kbd>⌘</kbd><kbd>K</kbd></span>
+                        </a>
+                        <button id="lang-toggle" class="lang-toggle" type="button" aria-label="Switch to English">EN</button>
+                        <a class="cwb-cta-desktop" href="/app/" data-i18n="nav_download">Descargar</a>
+                    </div>
+                    <div class="cwb-mobile-actions">
+                        <button id="cwb-menu-open" class="cwb-menu-trigger" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="cwb-drawer">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+    </div>
+
+    <div id="cwb-backdrop" class="cwb-backdrop" aria-hidden="true"></div>
+    <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true">
+        <div class="cwb-drawer-handle" aria-hidden="true"></div>
+        <div class="cwb-drawer-head">
+            <h2>Menú</h2>
+            <button id="cwb-menu-close" class="cwb-drawer-close" type="button" aria-label="Cerrar menú">×</button>
+        </div>
+        <div class="cwb-drawer-body">
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Himnario</p>
+                <a class="cwb-drawer-item" href="/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span><strong data-i18n="nav_home">Inicio</strong><small>Vista principal</small></span></a>
+                <a class="cwb-drawer-item" href="/himnos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span><strong data-i18n="nav_hymns">Himnos e Índice</strong><small>637 himnos, 124 estribillos y A–Z</small></span></a>
+                <a class="cwb-drawer-item" href="/favoritos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span><span><strong data-i18n="nav_favorites">Favoritos</strong><small>Tus alabanzas y listas</small></span></a>
+                <a class="cwb-drawer-item" href="/churches/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span><span><strong data-i18n="nav_churches">Iglesias</strong><small>Mapa verificado y horarios</small></span></a>
+                <a class="cwb-drawer-item" href="/support"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span><strong data-i18n="nav_support">Soporte</strong><small>Ayuda, preguntas y reportes</small></span></a>
+            </div>
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Aplicación</p>
+                <a class="cwb-drawer-item" href="/app/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg></span><span><strong data-i18n="cta_app_store">Descargar la aplicación</strong><small>iPhone, iPad y Android · v2.0</small></span></a>
+            </div>
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Apariencia e idioma</p>
+                <div class="cwb-drawer-row">
+                    <div class="theme-seg-pill" role="group" aria-label="Apariencia">
+                        <button type="button" class="theme-seg-btn" data-theme-value="dark" data-state="inactive" aria-label="Modo oscuro" title="Oscuro">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                        </button>
+                        <button type="button" class="theme-seg-btn" data-theme-value="system" data-state="inactive" aria-label="Tema del sistema" title="Sistema">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+                        </button>
+                        <button type="button" class="theme-seg-btn" data-theme-value="light" data-state="active" aria-label="Modo claro" title="Claro">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707.707"/></svg>
+                        </button>
+                    </div>
+                    <button id="cwb-drawer-lang" class="cwb-drawer-lang" type="button">ES / EN</button>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="sup-desk-main">
+        <!-- Canonical Info-Hub Sub-Nav Order -->
+        <div class="doc-subnav" style="margin-bottom:36px">
+            <nav class="doc-subnav-links" aria-label="Información">
+                <a href="/support" aria-current="page">Soporte</a>
+                <a href="/identidad">Identidad</a>
+                <a href="/feedback">Comentarios</a>
+                <a href="/privacy">Privacidad</a>
+                <a href="/terms">Términos</a>
+            </nav>
+            <div class="lang-seg-pill" role="group" aria-label="Idioma / Language">
+                <button type="button" class="lang-seg-btn is-active" data-sup-lang="es" aria-pressed="true">Español</button>
+                <button type="button" class="lang-seg-btn" data-sup-lang="en" aria-pressed="false">English</button>
+            </div>
+        </div>
+
+        <div class="sup-desk-grid">
+            <aside class="sup-desk-left">
+                <h1 id="sup-h1">Soporte</h1>
+                <p class="sup-desk-lead" id="sup-lead">¿Alguna duda con la app, las grabaciones sin conexión o el directorio de iglesias? Estamos para ayudarte.</p>
+
+                <div class="sup-desk-actions">
+                    <div class="sup-mail-row">
+                        <a id="sup-mail-btn" class="ch-btn-primary" href="mailto:isaacduran167@gmail.com?subject=Soporte%20%E2%80%94%20Himnario%20El%20Buen%20Pastor">Escribir a soporte ↗</a>
+                        <button type="button" id="sup-copy-mail" class="sup-copy-btn">Copiar correo</button>
+                    </div>
+                    <a id="sup-fb-btn" class="ch-btn-secondary" href="/feedback">Reportar letra o fallo →</a>
+                </div>
+
+                <nav class="sup-desk-meta" aria-label="Accesos rápidos">
+                    <button type="button" id="sup-android-open"><span id="m-and">Instalar en Android (2 pasos)</span><span>→</span></button>
+                    <a href="/churches/"><span id="m-ch">Directorio y sugerir iglesia</span><span>→</span></a>
+                    <a href="/account"><span id="m-acc">Cuenta y verificación</span><span>→</span></a>
+                    <a href="/identidad"><span id="m-id">Nuestra identidad</span><span>→</span></a>
+                    <a href="/privacy"><span id="m-priv">Privacidad y términos</span><span>→</span></a>
+                </nav>
+            </aside>
+
+            <section aria-labelledby="sup-qa-title">
+                <p class="sup-qa-heading" id="sup-qa-title">Preguntas frecuentes</p>
+                <div class="sup-qa-list" id="sup-qa-list"></div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Android 2-Step Closed Testing Modal -->
+    <dialog id="support-android-dialog" class="android-tester-dialog">
+        <div class="tester-dialog-content">
+            <div class="tester-dialog-header">
+                <div><p class="eyebrow">GOOGLE PLAY · ANDROID</p><h2 id="and-title">Cómo instalar en Android</h2></div>
+                <button type="button" class="tester-dialog-close" id="sup-android-close" aria-label="Cerrar">×</button>
+            </div>
+            <p class="tester-dialog-intro" id="and-intro">La aplicación para Android está en prueba cerrada oficial de Google Play. Solo toma dos pasos:</p>
+            <div class="tester-steps">
+                <div class="tester-step-card">
+                    <span class="tester-step-num">1</span>
+                    <div class="tester-step-body">
+                        <h3 id="and-s1-t">Únete al grupo de evaluadores</h3>
+                        <p id="and-s1-p">Inicia sesión con el mismo correo de Google que usas en Play Store y pulsa «Unirse al grupo».</p>
+                        <a id="and-s1-btn" class="tester-step-btn tester-step-btn-primary" href="https://groups.google.com/g/himnario-app-testers" target="_blank" rel="noopener noreferrer">Unirse al grupo ↗</a>
+                    </div>
+                </div>
+                <div class="tester-step-card">
+                    <span class="tester-step-num">2</span>
+                    <div class="tester-step-body">
+                        <h3 id="and-s2-t">Descárgala en Google Play</h3>
+                        <p id="and-s2-p">Una vez dentro del grupo, abre el enlace de Google Play y pulsa «Instalar».</p>
+                        <a id="and-s2-btn" class="tester-step-btn tester-step-btn-secondary" href="https://play.google.com/apps/testing/com.elbuenpastor.himnario" target="_blank" rel="noopener noreferrer">Abrir Google Play ↗</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </dialog>
+
+    <footer class="v2-footer">
+        <div class="v2-footer-left">
+            <span>© 2026 Himnario El Buen Pastor</span>
+            <a href="/app/">App</a>
+            <a href="/support">Soporte</a>
+            <a href="/identidad" data-i18n="footer_identity">Identidad</a>
+            <a href="/feedback" data-i18n="footer_feedback">Comentarios</a>
+            <a href="/privacy" data-i18n="footer_privacy">Privacidad</a>
+            <a href="/terms" data-i18n="footer_terms">Términos</a>
+        </div>
+        <div class="theme-seg-pill" role="group" aria-label="Apariencia">
+            <button type="button" class="theme-seg-btn" data-theme-value="dark" data-state="inactive" aria-label="Modo oscuro" title="Oscuro">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-value="system" data-state="inactive" aria-label="Tema del sistema" title="Sistema">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-value="light" data-state="active" aria-label="Modo claro" title="Claro">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707.707"/></svg>
+            </button>
+        </div>
+    </footer>
+
+    <script>
+    (() => {
+      const SUPPORT_EMAIL = 'isaacduran167@gmail.com';
+      const COPY = {
+        es: {
+          h1: 'Soporte',
+          lead: '¿Alguna duda con la app, las grabaciones sin conexión o el directorio de iglesias? Estamos para ayudarte.',
+          mail: 'Escribir a soporte ↗',
+          copyMail: 'Copiar correo',
+          copiedMail: '¡Copiado!',
+          fb: 'Reportar letra o fallo →',
+          mAnd: 'Instalar en Android (2 pasos)',
+          mCh: 'Directorio y sugerir iglesia',
+          mAcc: 'Cuenta y verificación',
+          mId: 'Nuestra identidad',
+          mPriv: 'Privacidad y términos',
+          qaTitle: 'Preguntas frecuentes',
+          items: [
+            ['¿Cómo descargo grabaciones para escucharlas sin conexión?', 'Abre cualquier alabanza con audio en la aplicación y toca el botón de descarga junto al reproductor, o descarga la biblioteca desde Ajustes para escuchar sin señal.'],
+            ['¿Cómo sincronizo mis favoritos entre iPhone y iPad?', 'Inicia sesión con Apple o Google en Ajustes (versión 2.0). Tus favoritos, listas y tamaño de lectura se respaldan automáticamente.'],
+            ['¿Cómo instalo la aplicación en Android?', 'Android está en prueba cerrada oficial de Google Play. Sigue los 2 pasos desde el enlace «Instalar en Android» o únete directo al ', { text: 'grupo oficial de evaluadores ↗', href: 'https://groups.google.com/g/himnario-app-testers', ext: true }, ' y descárgala en Google Play.'],
+            ['¿Cómo sugiero o actualizo una iglesia en el mapa?', 'Puedes sugerir una nueva congregación desde ', { text: 'el mapa de Iglesias →', href: '/churches/' }, ' (botón «+ Agregar iglesia») o desde la pestaña de Iglesias dentro de la app móvil. Todas se revisan antes de publicarse.'],
+            ['¿Cómo reporto un error en una letra o envío una grabación?', 'Usa nuestro formulario en ', { text: 'Comentarios y colaboración →', href: '/feedback' }, ' o toca «Reportar un error» al final de cualquier alabanza en el lector web.'],
+            ['¿Cómo elimino mi cuenta o gestiono mi privacidad?', 'Puedes eliminar tu cuenta y todos tus datos sincronizados directamente desde Ajustes en la aplicación, o revisar los detalles completos en nuestra ', { text: 'Política de privacidad →', href: '/privacy' }, '.'],
+          ],
+        },
+        en: {
+          h1: 'Support',
+          lead: 'Questions about the app, offline recordings, or our verified church directory? We are glad to help.',
+          mail: 'Email support ↗',
+          copyMail: 'Copy email',
+          copiedMail: 'Copied!',
+          fb: 'Report lyrics or issue →',
+          mAnd: 'Install on Android (2 steps)',
+          mCh: 'Churches & submit a church',
+          mAcc: 'Account & verification',
+          mId: 'Our church identity',
+          mPriv: 'Privacy & terms',
+          qaTitle: 'Common questions',
+          items: [
+            ['How do I download recordings for offline playback?', 'Open any hymn with audio in the app and tap the download button next to the player, or download the library from Settings to listen without signal.'],
+            ['How do I sync favorites between iPhone and iPad?', 'Sign in with Apple or Google under Settings in version 2.0. Your favorites, playlists, and reading preferences stay backed up automatically.'],
+            ['How do I install the app on Android?', 'Android is in official Google Play closed testing. Follow the 2-step guide via "Install on Android" or join the ', { text: 'official testers Google Group ↗', href: 'https://groups.google.com/g/himnario-app-testers', ext: true }, ' and install from Google Play.'],
+            ['How do I suggest or update a church on the map?', 'You can submit a congregation directly on the ', { text: 'Churches map →', href: '/churches/' }, ' ("+ Add church") or from the Churches tab in the mobile app. All submissions are verified before publishing.'],
+            ['How do I report a lyrics typo or share a recording?', 'Use our native form on ', { text: 'Feedback & reports →', href: '/feedback' }, ' or tap "Report an error" at the bottom of any hymn in the web reader.'],
+            ['How do I delete my account or manage privacy?', 'You can delete your account and synced cloud data at any time from Settings inside the app, or review full details in our ', { text: 'Privacy Policy →', href: '/privacy' }, '.'],
+          ],
+        },
+      };
+
+      let lang = 'es';
+      const dlg = document.getElementById('support-android-dialog');
+      document.getElementById('sup-android-open')?.addEventListener('click', () => dlg?.showModal());
+      document.getElementById('sup-android-close')?.addEventListener('click', () => dlg?.close());
+      dlg?.addEventListener('click', e => {
+        if (e.target === dlg) dlg.close();
+      });
+
+      const copyBtn = document.getElementById('sup-copy-mail');
+      copyBtn?.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(SUPPORT_EMAIL);
+          copyBtn.textContent = COPY[lang].copiedMail;
+          setTimeout(() => { copyBtn.textContent = COPY[lang].copyMail; }, 1800);
+        } catch {
+          window.location.href = `mailto:${SUPPORT_EMAIL}`;
+        }
+      });
+
+      function render() {
+        const d = COPY[lang];
+        document.documentElement.lang = lang;
+        document.getElementById('sup-h1').textContent = d.h1;
+        document.getElementById('sup-lead').textContent = d.lead;
+        document.getElementById('sup-mail-btn').textContent = d.mail;
+        if (copyBtn) copyBtn.textContent = d.copyMail;
+        document.getElementById('sup-fb-btn').textContent = d.fb;
+        document.getElementById('m-and').textContent = d.mAnd;
+        document.getElementById('m-ch').textContent = d.mCh;
+        document.getElementById('m-acc').textContent = d.mAcc;
+        document.getElementById('m-id').textContent = d.mId;
+        document.getElementById('m-priv').textContent = d.mPriv;
+        document.getElementById('sup-qa-title').textContent = d.qaTitle;
+
+        const list = document.getElementById('sup-qa-list');
+        list.innerHTML = '';
+        d.items.forEach(([q, ...parts], i) => {
+          const det = document.createElement('details');
+          det.className = 'sup-qa-item';
+          if (i === 0) det.open = true;
+          const s = document.createElement('summary');
+          s.textContent = q;
+          const p = document.createElement('p');
+          parts.forEach(seg => {
+            if (typeof seg === 'string') {
+              p.append(document.createTextNode(seg));
+            } else if (seg && seg.href) {
+              const a = document.createElement('a');
+              a.href = seg.href;
+              a.textContent = seg.text;
+              a.style.color = 'var(--accent)';
+              a.style.fontWeight = '600';
+              if (seg.ext) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+              p.append(a);
+            }
+          });
+          det.append(s, p);
+          list.appendChild(det);
+        });
+      }
+
+      const btns = [...document.querySelectorAll('[data-sup-lang]')];
+      function syncSupLang(next, broadcast = false) {
+        lang = next === 'en' ? 'en' : 'es';
+        btns.forEach(x => {
+          const on = x.dataset.supLang === lang;
+          x.classList.toggle('is-active', on);
+          x.setAttribute('aria-pressed', String(on));
+        });
+        render();
+        if (broadcast && window.EBPLang?.get?.() !== lang) {
+          window.EBPLang?.set?.(lang);
+        }
+      }
+      btns.forEach(b => b.addEventListener('click', () => syncSupLang(b.dataset.supLang, true)));
+      window.addEventListener('ebp:langchange', ev => {
+        const next = ev?.detail?.lang === 'en' ? 'en' : 'es';
+        if (next !== lang) syncSupLang(next, false);
+      });
+      let initialLang = 'es';
+      try {
+        const saved = localStorage.getItem('ebp_web_lang') || localStorage.getItem('ebp-lang');
+        if (saved === 'en' || saved === 'es') initialLang = saved;
+      } catch {}
+      syncSupLang(window.EBPLang?.get?.() || initialLang, false);
+    })();
+    </script>
+</body>
+</html>

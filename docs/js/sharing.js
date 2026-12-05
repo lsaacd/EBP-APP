@@ -22,7 +22,7 @@
  const brandIcons={'WhatsApp':'whatsapp.svg','Facebook':'facebook.svg','Imprimir / PDF':'pdf.svg'};
  function option(title,detail,action){
   const b=make('button','share-option'),icon=make('span','share-option-icon'),copy=make('span','share-option-copy');b.type='button';icon.setAttribute('aria-hidden','true');
-  if(brandIcons[title]){const img=document.createElement('img');img.src='images/icons/'+brandIcons[title];img.alt='';img.width=28;img.height=28;icon.append(img);}
+  if(brandIcons[title]){const img=document.createElement('img');img.src='/images/icons/'+brandIcons[title];img.alt='';img.width=28;img.height=28;icon.append(img);}
   else icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+(iconPaths[title]||'')+'</svg>';
   copy.append(make('strong','',title),make('span','share-option-detail',detail));b.append(icon,copy);b.onclick=async()=>{status.textContent='';try{await action();}catch(e){if(e.name!=='AbortError')status.textContent='No se pudo completar. Puedes descargar el texto o imprimir la alabanza.';}};grid.append(b);return b;
  }

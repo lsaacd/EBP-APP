@@ -62,9 +62,15 @@ Version `2.0.0` of the mobile app includes an optional Account & Cloud Sync back
 - **D1 Database Name**: `ebp-himnario-db`
 - **D1 Database ID**: `ed683396-bfd7-43ff-b69e-f82cf4621c55`
 - **Source Files**:
-  - `workers/ebp-auth-sync/index.js` — Worker API routes (`/health`, `POST /auth/register`, `POST /auth/login`, `POST /auth/reset-password`, `PUT /auth/profile`, `GET /sync`, `PUT /sync`, `POST /auth/logout`, `DELETE /auth/account`).
-  - `workers/ebp-auth-sync/schema.sql` — D1 tables (`users`, `sessions`, `user_data`, `rate_limits`).
-  - `workers/ebp-auth-sync/wrangler.jsonc` — Worker + D1 binding configuration (`env.DB`).
+  - `workers/ebp-auth-sync/index.js` — Main router, CORS, auth/sync handlers.
+  - `workers/ebp-auth-sync/security.js` — Streamed JSON body parser, D1 rate limits, PBKDF2/SHA-256 helpers.
+  - `workers/ebp-auth-sync/email-auth.js` — Email verification & password recovery (`env.EMAIL`).
+  - `workers/ebp-auth-sync/oauth.js` — Sign in with Apple & Google OAuth + R2 avatar import.
+  - `workers/ebp-auth-sync/community.js` — Churches, friends, comments, hymn reactions, choirs, push notifications, and `/mod/churches` + `/mod/church-updates` admin moderation with R2 cleanup.
+  - `workers/ebp-auth-sync/mapkit.js` — Zero-D1 Web Crypto ES256 `GET /mapkit/token` (origin-locked; `MAPKIT_TEAM_ID`, `MAPKIT_KEY_ID`, encrypted secret `MAPKIT_PRIVATE_KEY`).
+  - `workers/ebp-auth-sync/web-forms.js` — Cloudflare Turnstile Managed (`TURNSTILE_SITE_KEY` + encrypted secret `TURNSTILE_SECRET`) `GET /turnstile/config`, `POST /feedback` (`web_feedback`), multipart photo `POST /churches/public-submit`, and `POST /churches/:id/public-update-request` (`church_update_requests`).
+  - `workers/ebp-auth-sync/migrations/` — Remote D1 SQL migrations (`0001`–`0022`, applied via `wrangler d1 execute --remote --file`).
+  - `workers/ebp-auth-sync/wrangler.jsonc` — Worker, D1 (`env.DB`), R2 (`env.MEDIA_BUCKET`), Email (`env.EMAIL`), MapKit, and Turnstile vars.
 
 ### Security & Anti-Bot Architecture (`index.js` & `schema.sql`)
 1. **Password Hashing**: Uses Web Crypto `PBKDF2-HMAC-SHA256` with `100,000` iterations and a unique `16-byte` random salt per user (`password_salt`, `password_hash`). Raw passwords are never stored or logged. Password verification uses constant-time comparison (`timingSafeEqualHex`).
@@ -88,11 +94,14 @@ $himnarioDir = 'C:\Users\isaac\Desktop\[03] IDDV EL BUEN PASTOR\[01] APP\EBP APP
 Set-Location -LiteralPath $himnarioDir
 [System.IO.Directory]::SetCurrentDirectory($himnarioDir)
 
-# Apply schema updates to remote D1:
-npx wrangler d1 execute ebp-himnario-db --remote -c "../workers/ebp-auth-sync/wrangler.jsonc" --file="../workers/ebp-auth-sync/schema.sql"
+# Apply a new migration to remote D1 (always use d1 execute --remote --file, not d1 migrations apply):
+npx wrangler d1 execute ebp-himnario-db --remote --yes -c "../workers/ebp-auth-sync/wrangler.jsonc" --file="../workers/ebp-auth-sync/migrations/0022_church_update_requests.sql"
 
 # Deploy the Worker:
 npx wrangler deploy -c "../workers/ebp-auth-sync/wrangler.jsonc"
+
+# Preview docs/ locally on any desktop with clean URLs & R2 audio fallback:
+node ../scripts/preview-web.js
 
 # Inspect registered users (excluding password hashes):
 npx wrangler d1 execute ebp-himnario-db --remote -c "../workers/ebp-auth-sync/wrangler.jsonc" --command "SELECT id, email, name, created_at FROM users;"

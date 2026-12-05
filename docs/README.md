@@ -1,54 +1,60 @@
-# Website maintenance
+# Website Maintenance (`docs/`)
 
-Static site in this directory. Main origin: `https://himnarioebp.com/`. See [deployment](../guides/CLOUDFLARE-DEPLOYMENT.md).
+Static Website v2 in this directory. Live origin: `https://himnarioebp.com/`. See [Cloudflare deployment](../guides/CLOUDFLARE-DEPLOYMENT.md).
 
-## Editing map
+## Editing Map
 
 | Feature | Files |
 | --- | --- |
-| Catalog, navigation, favorites, playlists | `js/library.js`, `css/catalog.css` |
-| Search | `js/search-engine.js` |
-| Browser playback and queue | `js/audio-player.js` |
-| Reader and page turns | `css/reading-player.css`, `js/page-flip.js` |
-| Sharing / TXT | `js/sharing.js` |
-| PDF preview/export | `js/pdf-export.js`, `css/sharing.css` |
-| Projector | `js/projection.js`, `css/projection.css` |
-| Home and app promotion | `index.html`, `js/mockups.js`, `css/website.css` |
-| Shared theme and refinements | `css/library.css`, `css/refinements.css` |
-| Feedback | `feedback.html`, `css/feedback.css` |
-| Church identity | `identidad.html`, `css/identity.css` |
-| Legal pages | `privacy.html`, `terms.html`, `css/legal.css`, `js/legal.js` |
+| Shared shell, navbar (`EN/ES` + `Ctrl K`/`⌘ K`), 3-way theme, mobile drawer, floating QR | `css/unified.css`, `js/unified.js` |
+| Home landing page, iPhone/iPad carousels, ES/EN landing copy | `index.html`, `js/simple-shared.js`, `css/website.css`, `js/mockups.js` |
+| Catalog, clean History API routing (`/himnos`, `/indice`, `/favoritos`, `/himnos/{id}`), bookmarks | `js/library.js`, `css/catalog.css`, `css/library.css`, `css/refinements.css` |
+| Search engine | `js/search-engine.js` |
+| Browser playback, floating audio dock, and R2/local audio URL selection | `js/audio-player.js`, `js/storage-config.js` |
+| Reader & page turns | `css/reading-player.css`, `js/page-flip.js` |
+| Sharing / TXT / PDF preview & export | `js/sharing.js`, `js/pdf-export.js`, `css/sharing.css` |
+| Projector mode | `js/projection.js`, `css/projection.css` |
+| Interactive Apple Maps (`MapKit JS v5`) churches directory, photo uploads & live update modal | `churches/index.html`, `css/churches-pro.css`, `js/churches-pro.js`, `js/qr-svg.js` |
+| Support, Identity, Privacy, Terms & Native Turnstile Feedback | `support.html`, `identidad.html`, `privacy.html`, `terms.html`, `feedback.html` |
+| Strict-CSP email verification/recovery & Admin moderation queue (`/account?admin=1`) | `account.html`, `css/account.css`, `js/account.js`, `fonts/host-grotesk-*.woff2` |
+| Smart App download page & public Member Profile page | `app/index.html`, `member/index.html` |
+| Generated `/hymn/{id}/` & `/himno/{id}/` share pages + iOS AASA | `../scripts/generate-hymn-pages.js`, `css/preview-page.css` |
 
-Preserve stylesheet order in `index.html`. Use Newsreader/Public Sans and existing theme tokens. All pages (`js/library.js`, `js/legal.js`, `identidad.html`, `feedback.html`, and generated preview pages in `scripts/generate-hymn-pages.js`) open strictly in **Light Mode by default** (ignoring OS `prefers-color-scheme: dark`) and synchronize both `ebp-dark` and `ebp-theme` in `localStorage` when manually toggled. Update asset query versions when changing cached scripts/styles.
+Preserve stylesheet order in `index.html`. Use **Host Grotesk** + **Newsreader** tokens from `css/unified.css` (and self-hosted `fonts/host-grotesk-*.woff2` on `account.html` to preserve strict zero-CDN CSP). All pages default to **Light Mode** on first visit and sync `ebp_theme_pref_v2`, `ebp-theme`, and `ebp-dark` in `localStorage`. Bump asset query versions (`?v=...`) when modifying cached scripts or styles.
 
-## Catalog and audio
+## Local Preview (Works Out-of-the-Box on Any Desktop)
 
-From the repository root:
+From the repository root (zero `npm install` needed):
+
+```sh
+node scripts/preview-web.js
+```
+
+Open `http://127.0.0.1:4173`. Why use `scripts/preview-web.js` instead of `python -m http.server`?
+- Mirrors Cloudflare Pages **clean extensionless URLs** (`/support`, `/privacy`, `/terms`, `/identidad`, `/feedback`, `/account`) and **SPA routes** (`/himnos`, `/indice`, `/favoritos`, `/himnos/186`).
+- Serves local `docs/audio/*.m4a` when present, or automatically redirects `/audio/*.m4a` to `https://audio.himnarioebp.com/` if the repo was pulled without the large `.m4a` folder.
+
+## Regenerating Catalog & Share Pages
 
 ```sh
 node scripts/extract-hymns.js
 node scripts/generate-hymn-pages.js
 node scripts/test-web-search.js
-python -m http.server 8765 --bind 127.0.0.1 --directory docs
 ```
 
-Open `http://127.0.0.1:8765`. Edit lyrics in `himnario/data/alabanzasPaginas.js`, not generated `data/hymns-data.js`. The extractor detects recordings in `docs/audio/` as `hymn_ID.m4a`. Keep audio credit metadata in the app catalog.
+- Edit lyrics in `himnario/data/alabanzasPaginas.js`, never directly in generated `docs/data/hymns-data.js`.
+- Edit `scripts/generate-hymn-pages.js` rather than hand-editing files under `docs/hymn/` or `docs/himno/`.
+- Preserve canonical `https://himnarioebp.com/hymn/ID/` URLs, `/himno/ID/` aliases, and silent backwards-compatible normalization of legacy `#` links.
 
-Share pages and the Apple association file come from `scripts/generate-hymn-pages.js`; inspect regenerated output. Preserve `/hymn/ID/`, `/himno/ID/` and `#himno=ID` links, including E-prefixed IDs.
+## PDF, Sharing & QR Codes
 
-## PDF and sharing
+- PDF export supports single portrait Letter or 2-up landscape Letter (11 × 8.5 in with dashed center cut line).
+- Browser favorites/playlists remain local (`ebp-lists`) and independent of mobile cloud sync.
+- Smart App QR codes (`downloads/ebp-smart-app-qr.png` light & `downloads/ebp-smart-app-qr-dark.png` Obsidian dark → `https://himnarioebp.com/app/?go=1`) regenerate via `python scripts/generate-app-qr.py`.
+- Keep branded assets in `images/branding/`, map assets in `images/map/`, mockups in `mockups/v2/` & `mockups/ipad/`, and `.nojekyll`.
 
-PDF export supports a single portrait Letter page or two identical copies side by side on landscape Letter (11 × 8.5 inches), with a dashed center cut line. Each cut piece is 5.5 × 8.5 inches.
+## Native Web Forms & Moderation
 
-Keep font size, one/two lyric columns, auto-fit, download, print, and “Incluir título”. Turning off the title leaves lyrics only. The website PDF is canvas-based image content, not selectable text. Check long hymns, both layouts and title visibility after edits.
-
-Browser favorites/playlists remain local and independent of the mobile app. Web playlists retain `{id,name,ids}` in `ebp-lists`.
-
-## Feedback and artwork
-
-- Two forms are embedded in `feedback.html`: Alabanzas y Audio, and Sitio Web y Proyector.
-- `?hymn=` / `?title=` selects audio feedback, displays context, and automatically prefills Google Form field `entry.323314423` (`?usp=pp_url&entry.323314423=...`) with the `hymn · title` reference. `?form=audio` explicitly selects that tab.
-- Form IDs and URLs live in `scripts/created_forms.json`; API helpers are in `scripts/google_forms_manager.py`. Protect OAuth credentials and tokens.
-- QR source: `downloads/ebp-app-icon.png`; regenerate with `python scripts/generate-app-qr.py` using `qrcode[pil]`.
-- Keep existing branded assets in `images/branding/`, promotional artwork in `mockups/`, and `.nojekyll`.
-- Clicking the Google Play badge or “Conviértete en tester” opens the 2-step closed testing onboarding dialog (`himnario-app-testers` Google Group → Play Store opt-in URL); see [release status](../guides/GOOGLE-PLAY-RELEASE-PLAN.md).
+- `feedback.html` submits directly to Cloudflare Worker `POST /feedback` protected by Cloudflare Turnstile Managed, IP rate limits, honeypot, and private D1 backup (`web_feedback`).
+- `churches/index.html` supports both **+ Agregar iglesia** (`POST /churches/public-submit`) and **Sugerir actualización** (`POST /churches/:id/public-update-request`) with client-side `<canvas>` photo compression (max 3 photos, `≤ 1400 px`, hard server cap 1.5 MB/photo & 4 MB total, automatic R2 cleanup on rejection).
+- Pending new churches and live update proposals can be reviewed and approved/rejected in one click at `/account?admin=1` (using the administrator's existing account credentials; session stays strictly in-memory).

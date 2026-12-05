@@ -1,130 +1,504 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Reporta errores en alabanzas, comparte grabaciones o envía comentarios sobre el sitio y la proyección.">
-  <title>Comentarios — Himnario El Buen Pastor</title>
-  <link rel="icon" href="images/branding/fav-ebp.ico">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600;1,700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/library.css">
-  <link rel="stylesheet" href="css/website.css">
-  <link rel="stylesheet" href="css/feedback.css">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#6e1619">
+    <meta name="description" content="Envía comentarios, reportes de letras o grabaciones y sugerencias para Himnario El Buen Pastor.">
+    <link rel="canonical" href="https://himnarioebp.com/feedback">
+    <title>Comentarios — Himnario El Buen Pastor</title>
+    <link rel="icon" href="/images/branding/fav-ebp.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/unified.css?v=20261204-v17">
+    <script defer src="/js/unified.js?v=20261204-v17"></script>
 </head>
 <body>
-  <header class="website-header">
-    <a class="brand" href="index.html#inicio" aria-label="El Buen Pastor, inicio"><img class="church-logo" src="images/branding/og_ebp.svg" alt=""><span>El Buen Pastor<small>HIMNARIO DIGITAL</small></span></a>
-    <nav aria-label="Navegación principal"><a href="index.html#himnos">Himnario</a><a href="index.html#inicio">Inicio</a></nav>
-  </header>
+    <div class="cwb-nav-shell">
+        <header class="website-header cwb-pill">
+            <div class="cwb-grid">
+                <div class="cwb-left">
+                    <a class="cwb-brand" href="/" aria-label="El Buen Pastor, inicio">
+                        <img class="cwb-brand-svg logo-light" src="/images/branding/ebp-logo-light-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+                        <img class="cwb-brand-svg logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+                    </a>
+                </div>
+                <div class="cwb-center">
+                    <nav class="cwb-nav" aria-label="Principal">
+                        <span class="cwb-nav-pill-bg" aria-hidden="true"></span>
+                        <a data-page="inicio" href="/" data-i18n="nav_home">Inicio</a>
+                        <a data-page="himnos" href="/himnos" data-i18n="nav_hymns">Himnos</a>
+                        <a data-page="favoritos" href="/favoritos"><span data-i18n="nav_favorites">Favoritos</span></a>
+                        <a href="/churches/" data-i18n="nav_churches">Iglesias</a>
+                        <a href="/support" data-i18n="nav_support">Soporte</a>
+                    </nav>
+                </div>
+                <div class="cwb-right">
+                    <div class="cwb-desktop-actions">
+                        <a class="cwb-search-btn" href="/himnos" aria-label="Buscar en el himnario" style="text-decoration:none">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                            <span class="cwb-kbds"><kbd>⌘</kbd><kbd>K</kbd></span>
+                        </a>
+                        <button id="lang-toggle" class="lang-toggle" type="button" aria-label="Switch to English">EN</button>
+                        <a class="cwb-cta-desktop" href="/app/" data-i18n="nav_download">Descargar</a>
+                    </div>
+                    <div class="cwb-mobile-actions">
+                        <button id="cwb-menu-open" class="cwb-menu-trigger" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="cwb-drawer">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+    </div>
 
-  <main class="feedback-main">
-    <section class="feedback-head" aria-labelledby="feedback-title">
-      <p class="eyebrow">TE ESCUCHAMOS</p>
-      <h1 id="feedback-title">Comentarios y colaboración</h1>
-      <p>Elige el tema que quieres compartir. Puedes reportar una letra o grabación, o contarnos cómo mejorar el sitio y la proyección.</p>
-
-      <div class="feedback-tabs" role="tablist" aria-label="Tipo de comentario">
-        <button id="tab-audio" class="feedback-tab" type="button" role="tab" aria-controls="feedback-panel" aria-selected="false" tabindex="-1" data-form="audio">Alabanzas y audio</button>
-        <button id="tab-site" class="feedback-tab" type="button" role="tab" aria-controls="feedback-panel" aria-selected="false" tabindex="-1" data-form="site">Sitio web y proyector</button>
-      </div>
-
-      <p class="feedback-context" id="feedback-context" hidden></p>
-      <div class="feedback-form-heading">
-        <div>
-          <h2 id="form-title">Comentarios del sitio y proyección</h2>
-          <p id="form-description">Comparte una sugerencia sobre el sitio web, el lector o la presentación para la iglesia.</p>
+    <div id="cwb-backdrop" class="cwb-backdrop" aria-hidden="true"></div>
+    <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true">
+        <div class="cwb-drawer-handle" aria-hidden="true"></div>
+        <div class="cwb-drawer-head">
+            <h2>Menú</h2>
+            <button id="cwb-menu-close" class="cwb-drawer-close" type="button" aria-label="Cerrar menú">×</button>
         </div>
-        <a class="feedback-open" id="feedback-open" href="https://docs.google.com/forms/d/e/1FAIpQLScrfIf92Nya4WM8mlOHDhQhHeUjYqJtvF6kuBMOxzdPCim4ug/viewform" target="_blank" rel="noopener noreferrer">Abrir en Google <span aria-hidden="true">↗</span></a>
-      </div>
-    </section>
+        <div class="cwb-drawer-body">
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Himnario</p>
+                <a class="cwb-drawer-item" href="/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span><strong data-i18n="nav_home">Inicio</strong><small>Vista principal</small></span></a>
+                <a class="cwb-drawer-item" href="/himnos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span><strong data-i18n="nav_hymns">Himnos e Índice</strong><small>637 himnos, 124 estribillos y A–Z</small></span></a>
+                <a class="cwb-drawer-item" href="/favoritos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span><span><strong data-i18n="nav_favorites">Favoritos</strong><small>Tus alabanzas y listas</small></span></a>
+                <a class="cwb-drawer-item" href="/churches/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span><span><strong data-i18n="nav_churches">Iglesias</strong><small>Mapa verificado y horarios</small></span></a>
+                <a class="cwb-drawer-item" href="/support"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span><strong data-i18n="nav_support">Soporte</strong><small>Ayuda, preguntas y reportes</small></span></a>
+            </div>
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Aplicación</p>
+                <a class="cwb-drawer-item" href="/app/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg></span><span><strong data-i18n="cta_app_store">Descargar la aplicación</strong><small>iPhone, iPad y Android · v2.0</small></span></a>
+            </div>
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Apariencia e idioma</p>
+                <div class="cwb-drawer-row">
+                    <div class="theme-seg-pill" role="group" aria-label="Apariencia">
+                        <button type="button" class="theme-seg-btn" data-theme-value="dark" data-state="inactive" aria-label="Modo oscuro" title="Oscuro">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                        </button>
+                        <button type="button" class="theme-seg-btn" data-theme-value="system" data-state="inactive" aria-label="Tema del sistema" title="Sistema">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+                        </button>
+                        <button type="button" class="theme-seg-btn" data-theme-value="light" data-state="active" aria-label="Modo claro" title="Claro">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707.707"/></svg>
+                        </button>
+                    </div>
+                    <button id="cwb-drawer-lang" class="cwb-drawer-lang" type="button">ES / EN</button>
+                </div>
+            </div>
+        </div>
+    </aside>
 
-    <section class="feedback-form" id="feedback-panel" role="tabpanel" aria-labelledby="tab-site">
-      <iframe id="feedback-iframe" src="https://docs.google.com/forms/d/e/1FAIpQLScrfIf92Nya4WM8mlOHDhQhHeUjYqJtvF6kuBMOxzdPCim4ug/viewform?embedded=true" title="Formulario de comentarios del sitio y proyección" loading="lazy" referrerpolicy="strict-origin-when-cross-origin">Cargando formulario…</iframe>
-    </section>
+    <main class="doc-main">
+        <!-- Canonical Info-Hub Sub-Nav Order -->
+        <div class="doc-subnav">
+            <nav class="doc-subnav-links" aria-label="Información">
+                <a href="/support">Soporte</a>
+                <a href="/identidad">Identidad</a>
+                <a href="/feedback" aria-current="page">Comentarios</a>
+                <a href="/privacy">Privacidad</a>
+                <a href="/terms">Términos</a>
+            </nav>
+            <div class="lang-seg-pill" role="group" aria-label="Idioma / Language">
+                <button type="button" class="lang-seg-btn is-active" data-fb-lang="es" aria-pressed="true">Español</button>
+                <button type="button" class="lang-seg-btn" data-fb-lang="en" aria-pressed="false">English</button>
+            </div>
+        </div>
 
-    <p class="feedback-note">Los formularios los proporciona Google. Las respuestas se envían a Google y al propietario del formulario. Consulta las <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">prácticas de privacidad de Google</a> y nuestra <a href="privacy.html">Política de privacidad</a>. No incluyas información sensible.</p>
-  </main>
+        <div class="doc-head">
+            <p class="eyebrow" id="fb-eyebrow">TE ESCUCHAMOS</p>
+            <h1 id="fb-h1">Comentarios y colaboración</h1>
+            <p class="doc-lead" id="fb-lead">Reporta una letra o grabación, o comparte sugerencias para mejorar la app, el sitio web y el modo proyector.</p>
+            <div class="fb-tabs" role="tablist">
+                <button id="tab-audio" class="fb-tab" type="button" role="tab" aria-selected="true" data-form="audio">Alabanzas y audio</button>
+                <button id="tab-site" class="fb-tab" type="button" role="tab" aria-selected="false" data-form="site">Sitio web, app y proyector</button>
+            </div>
+        </div>
 
-  <footer><a class="brand" href="index.html#inicio"><img class="church-logo" src="images/branding/og_ebp.svg" alt=""><span>El Buen Pastor<small>Unidos en una misma alabanza.</small></span></a><div><a href="privacy.html">Política de privacidad</a><a href="terms.html">Términos de servicio</a><a href="mailto:isaacduran167@gmail.com">Contacto y soporte</a></div><p>© 2026 Himnario El Buen Pastor</p></footer>
+        <section class="fb-native-card" aria-labelledby="fb-h1">
+            <div id="fb-success" class="fb-success" hidden>
+                <div class="fb-success-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <h3 id="fb-ok-title">¡Gracias por escribirnos!</h3>
+                <p id="fb-ok-body">Recibimos tu mensaje correctamente y lo revisaremos pronto. Agradecemos tu ayuda para cuidar el Himnario.</p>
+                <button id="fb-send-another" type="button" class="ch-btn-secondary">Enviar otro comentario</button>
+            </div>
 
-  <script>
+            <form id="fb-form" novalidate>
+                <!-- Hidden honeypot -->
+                <div class="fb-hp" aria-hidden="true">
+                    <label for="fb-website">Sitio web</label>
+                    <input id="fb-website" name="website" type="text" tabindex="-1" autocomplete="off">
+                </div>
+
+                <!-- Category Pills -->
+                <div class="fb-field">
+                    <label id="fb-cat-label">¿Sobre qué deseas escribir? *</label>
+                    <div id="fb-cat-pills" class="fb-cat-pills" role="group" aria-labelledby="fb-cat-label"></div>
+                </div>
+
+                <!-- Conditional Row: Hymn Ref (audio) OR Platform (site) -->
+                <div class="fb-form-grid">
+                    <div id="fb-hymn-wrap" class="fb-field">
+                        <label for="fb-hymn-ref" id="fb-hymn-label">Número o título de la alabanza</label>
+                        <input id="fb-hymn-ref" type="text" maxlength="80" placeholder="Ej. Himno 186 o Estribillo E12">
+                    </div>
+                    <div id="fb-platform-wrap" class="fb-field" hidden>
+                        <label for="fb-platform" id="fb-platform-label">Plataforma</label>
+                        <select id="fb-platform">
+                            <option value="">Selecciona una plataforma (opcional)</option>
+                            <option value="ios">iPhone (iOS)</option>
+                            <option value="ipad">iPad (iPadOS)</option>
+                            <option value="android">Android</option>
+                            <option value="web">Sitio web</option>
+                            <option value="projector">Modo proyector</option>
+                        </select>
+                    </div>
+                    <div class="fb-field">
+                        <label for="fb-email" id="fb-email-label">Tu correo electrónico (opcional)</label>
+                        <input id="fb-email" type="email" maxlength="120" placeholder="Solo si deseas recibir respuesta">
+                    </div>
+                </div>
+
+                <!-- Message -->
+                <div class="fb-field">
+                    <label for="fb-message" id="fb-msg-label">Cuéntanos los detalles *</label>
+                    <textarea id="fb-message" minlength="10" maxlength="2000" required placeholder="Indica la estrofa, palabra o detalle que encontraste…"></textarea>
+                    <div class="fb-meta-row">
+                        <span id="fb-msg-hint">Mínimo 10 caracteres. No incluyas contraseñas ni datos sensibles.</span>
+                        <span id="fb-char-count">0 / 2000</span>
+                    </div>
+                </div>
+
+                <!-- Cloudflare Turnstile -->
+                <div class="fb-field">
+                    <div id="fb-turnstile"></div>
+                </div>
+
+                <p id="fb-error" class="fb-error" role="alert" hidden></p>
+
+                <div class="fb-submit-row">
+                    <p id="fb-privacy-note" style="margin:0;font:400 13px/1.5 var(--font-sans);color:var(--muted)">
+                        Protegido por Cloudflare Turnstile. Consulta nuestra <a href="/privacy" style="color:inherit;text-decoration:underline">Política de privacidad</a>.
+                    </p>
+                    <button id="fb-submit" type="submit" class="ch-btn-primary">Enviar mensaje</button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <footer class="v2-footer">
+        <div class="v2-footer-left">
+            <span>© 2026 Himnario El Buen Pastor</span>
+            <a href="/app/">App</a>
+            <a href="/support">Soporte</a>
+            <a href="/identidad" data-i18n="footer_identity">Identidad</a>
+            <a href="/feedback" data-i18n="footer_feedback">Comentarios</a>
+            <a href="/privacy" data-i18n="footer_privacy">Privacidad</a>
+            <a href="/terms" data-i18n="footer_terms">Términos</a>
+        </div>
+        <div class="theme-seg-pill" role="group" aria-label="Apariencia">
+            <button type="button" class="theme-seg-btn" data-theme-value="dark" data-state="inactive" aria-label="Modo oscuro" title="Oscuro">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-value="system" data-state="inactive" aria-label="Tema del sistema" title="Sistema">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-value="light" data-state="active" aria-label="Modo claro" title="Claro">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707.707"/></svg>
+            </button>
+        </div>
+    </footer>
+
+    <script>
     (() => {
-      const forms = {
-        audio: {
-          title: 'Reporte de alabanzas y audio',
-          description: 'Reporta un error en una letra o comparte una grabación para añadirla al himnario.',
-          view: 'https://docs.google.com/forms/d/e/1FAIpQLSer2vbP4s5ajecjodSOpitPWR_w58MtiOOv3e8pbvYPG95AoQ/viewform',
-          embed: 'https://docs.google.com/forms/d/e/1FAIpQLSer2vbP4s5ajecjodSOpitPWR_w58MtiOOv3e8pbvYPG95AoQ/viewform?embedded=true',
-          tab: 'tab-audio'
+      const API_BASE = 'https://ebp-himnario-sync.himnario.workers.dev';
+      const COPY = {
+        es: {
+          eyebrow: 'TE ESCUCHAMOS',
+          h1: 'Comentarios y colaboración',
+          lead: 'Reporta una letra o grabación, o comparte sugerencias para mejorar la app, el sitio web y el modo proyector.',
+          tabAudio: 'Alabanzas y audio',
+          tabSite: 'Sitio web, app y proyector',
+          catLabel: '¿Sobre qué deseas escribir? *',
+          hymnLabel: 'Número o título de la alabanza',
+          hymnPh: 'Ej. Himno 186 o Estribillo E12',
+          platformLabel: 'Plataforma',
+          emailLabel: 'Tu correo electrónico (opcional)',
+          emailPh: 'Solo si deseas recibir respuesta',
+          msgLabel: 'Cuéntanos los detalles *',
+          msgPhAudio: 'Indica la estrofa, palabra o grabación que deseas reportar…',
+          msgPhSite: 'Describe tu sugerencia o el problema que encontraste…',
+          msgHint: 'Mínimo 10 caracteres. No incluyas contraseñas ni datos sensibles.',
+          submit: 'Enviar mensaje',
+          submitting: 'Enviando…',
+          okTitle: '¡Gracias por escribirnos!',
+          okBody: 'Recibimos tu mensaje correctamente y lo revisaremos pronto. Agradecemos tu ayuda para cuidar el Himnario.',
+          another: 'Enviar otro comentario',
+          errShort: 'Escribe al menos 10 caracteres para que podamos ayudarte mejor.',
+          errEmail: 'Revisa que el correo electrónico tenga un formato válido.',
+          errTurnstile: 'Completa la verificación de seguridad antes de enviar.',
+          errRate: 'Has enviado varios mensajes recientemente. Espera un momento e inténtalo de nuevo.',
+          errGeneric: 'No pudimos enviar tu comentario ahora mismo. Intenta de nuevo en unos segundos.',
+          cats: {
+            audio: [
+              ['lyrics_error', 'Error en letra'],
+              ['missing_audio', 'Falta grabación'],
+              ['submit_audio', 'Compartir audio'],
+              ['other', 'Otro'],
+            ],
+            site: [
+              ['suggestion', 'Sugerencia'],
+              ['bug', 'Fallo / error'],
+              ['projector', 'Proyector'],
+              ['other', 'Otro'],
+            ],
+          },
         },
-        site: {
-          title: 'Comentarios del sitio y proyección',
-          description: 'Comparte una sugerencia sobre el sitio web, el lector o la presentación para la iglesia.',
-          view: 'https://docs.google.com/forms/d/e/1FAIpQLScrfIf92Nya4WM8mlOHDhQhHeUjYqJtvF6kuBMOxzdPCim4ug/viewform',
-          embed: 'https://docs.google.com/forms/d/e/1FAIpQLScrfIf92Nya4WM8mlOHDhQhHeUjYqJtvF6kuBMOxzdPCim4ug/viewform?embedded=true',
-          tab: 'tab-site'
-        }
+        en: {
+          eyebrow: 'WE LISTEN',
+          h1: 'Feedback & reports',
+          lead: 'Report a lyrics typo or recording, or share suggestions to improve the mobile app, website, and projector mode.',
+          tabAudio: 'Hymns & audio',
+          tabSite: 'Website, app & projector',
+          catLabel: 'What is this about? *',
+          hymnLabel: 'Hymn / chorus number or title',
+          hymnPh: 'e.g. Hymn 186 or Chorus E12',
+          platformLabel: 'Platform',
+          emailLabel: 'Your email (optional)',
+          emailPh: 'Only if you would like a reply',
+          msgLabel: 'Tell us the details *',
+          msgPhAudio: 'Share the stanza, line, or recording details…',
+          msgPhSite: 'Describe your suggestion or the issue you ran into…',
+          msgHint: 'Minimum 10 characters. Do not include passwords or sensitive info.',
+          submit: 'Send message',
+          submitting: 'Sending…',
+          okTitle: 'Thank you for reaching out!',
+          okBody: 'We received your message and will review it soon. Thank you for helping care for the Hymnal.',
+          another: 'Send another message',
+          errShort: 'Please write at least 10 characters so we can help.',
+          errEmail: 'Please check that your email address is valid.',
+          errTurnstile: 'Please complete the security verification before sending.',
+          errRate: 'You have sent several messages recently. Please wait a moment before trying again.',
+          errGeneric: 'We could not send your message right now. Please try again in a moment.',
+          cats: {
+            audio: [
+              ['lyrics_error', 'Lyrics typo'],
+              ['missing_audio', 'Missing recording'],
+              ['submit_audio', 'Share a recording'],
+              ['other', 'Other'],
+            ],
+            site: [
+              ['suggestion', 'Suggestion'],
+              ['bug', 'Bug / issue'],
+              ['projector', 'Projector mode'],
+              ['other', 'Other'],
+            ],
+          },
+        },
       };
-      const query = new URLSearchParams(location.search);
-      const hymn = query.get('hymn');
-      const title = query.get('title');
-      const requestedForm = query.get('form');
-      const initialForm = hymn || title ? 'audio' : requestedForm === 'audio' ? 'audio' : 'site';
-      const context = document.getElementById('feedback-context');
-      const iframe = document.getElementById('feedback-iframe');
-      const openLink = document.getElementById('feedback-open');
-      const heading = document.getElementById('form-title');
-      const description = document.getElementById('form-description');
-      const panel = document.getElementById('feedback-panel');
-      const tabs = [...document.querySelectorAll('.feedback-tab')];
 
-      function selectForm(name, focusTab = false) {
-        const form = forms[name] || forms.site;
-        tabs.forEach(tab => {
-          const selected = tab.dataset.form === name;
-          tab.setAttribute('aria-selected', String(selected));
-          tab.tabIndex = selected ? 0 : -1;
-          if (selected && focusTab) tab.focus();
-        });
-        panel.setAttribute('aria-labelledby', form.tab);
-        heading.textContent = form.title;
-        description.textContent = form.description;
-        openLink.href = form.view;
-        iframe.title = `Formulario de ${form.title.toLowerCase()}`;
-        if (iframe.dataset.form !== name) {
-          iframe.dataset.form = name;
-          iframe.src = form.embed;
-        }
+      let lang = 'es';
+      let formType = 'audio';
+      let selectedCategory = 'lyrics_error';
+      let tsToken = '';
+      let tsWidgetId = null;
+      const loadedAt = Date.now();
+
+      const params = new URLSearchParams(location.search);
+      const qHymn = (params.get('hymn') || '').trim();
+      const qTitle = (params.get('title') || '').trim();
+      if (params.get('form') === 'site') { formType = 'site'; selectedCategory = 'suggestion'; }
+      if (qHymn || qTitle) {
+        formType = 'audio';
+        selectedCategory = 'lyrics_error';
+        const refInput = document.getElementById('fb-hymn-ref');
+        if (refInput) refInput.value = [qHymn, qTitle].filter(Boolean).join(' — ').slice(0, 80);
       }
 
-      tabs.forEach((tab, index) => {
-        tab.addEventListener('click', () => selectForm(tab.dataset.form));
-        tab.addEventListener('keydown', event => {
-          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-          event.preventDefault();
-          const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
-          selectForm(tabs[next].dataset.form, true);
+      const form = document.getElementById('fb-form');
+      const successBox = document.getElementById('fb-success');
+      const errBox = document.getElementById('fb-error');
+      const msgEl = document.getElementById('fb-message');
+      const charEl = document.getElementById('fb-char-count');
+      const submitBtn = document.getElementById('fb-submit');
+      const pillsWrap = document.getElementById('fb-cat-pills');
+      const tabBtns = [...document.querySelectorAll('.fb-tab')];
+      const langBtns = [...document.querySelectorAll('[data-fb-lang]')];
+
+      function renderCategories() {
+        const cats = COPY[lang].cats[formType];
+        if (!cats.some(([v]) => v === selectedCategory)) selectedCategory = cats[0][0];
+        pillsWrap.innerHTML = '';
+        cats.forEach(([val, label]) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'fb-cat-pill';
+          b.textContent = label;
+          b.setAttribute('aria-pressed', String(val === selectedCategory));
+          b.addEventListener('click', () => { selectedCategory = val; renderCategories(); });
+          pillsWrap.appendChild(b);
         });
+      }
+
+      function renderUI() {
+        const d = COPY[lang];
+        document.documentElement.lang = lang;
+        document.getElementById('fb-eyebrow').textContent = d.eyebrow;
+        document.getElementById('fb-h1').textContent = d.h1;
+        document.getElementById('fb-lead').textContent = d.lead;
+        document.getElementById('tab-audio').textContent = d.tabAudio;
+        document.getElementById('tab-site').textContent = d.tabSite;
+        document.getElementById('fb-cat-label').textContent = d.catLabel;
+        document.getElementById('fb-hymn-label').textContent = d.hymnLabel;
+        document.getElementById('fb-hymn-ref').placeholder = d.hymnPh;
+        document.getElementById('fb-platform-label').textContent = d.platformLabel;
+        document.getElementById('fb-email-label').textContent = d.emailLabel;
+        document.getElementById('fb-email').placeholder = d.emailPh;
+        document.getElementById('fb-msg-label').textContent = d.msgLabel;
+        msgEl.placeholder = formType === 'audio' ? d.msgPhAudio : d.msgPhSite;
+        document.getElementById('fb-msg-hint').textContent = d.msgHint;
+        submitBtn.textContent = d.submit;
+        document.getElementById('fb-ok-title').textContent = d.okTitle;
+        document.getElementById('fb-ok-body').textContent = d.okBody;
+        document.getElementById('fb-send-another').textContent = d.another;
+
+        document.getElementById('fb-hymn-wrap').hidden = formType !== 'audio';
+        document.getElementById('fb-platform-wrap').hidden = formType !== 'site';
+        tabBtns.forEach(t => t.setAttribute('aria-selected', String(t.dataset.form === formType)));
+        langBtns.forEach(b => {
+          const on = b.dataset.fbLang === lang;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+        renderCategories();
+      }
+
+      tabBtns.forEach(t => t.addEventListener('click', () => {
+        formType = t.dataset.form === 'site' ? 'site' : 'audio';
+        renderUI();
+      }));
+      langBtns.forEach(b => b.addEventListener('click', () => {
+        lang = b.dataset.fbLang === 'en' ? 'en' : 'es';
+        renderUI();
+        if (window.EBPLang?.get?.() !== lang) window.EBPLang?.set?.(lang);
+      }));
+      window.addEventListener('ebp:langchange', ev => {
+        const next = ev?.detail?.lang === 'en' ? 'en' : 'es';
+        if (next !== lang) { lang = next; renderUI(); }
+      });
+      try {
+        const saved = localStorage.getItem('ebp_web_lang') || localStorage.getItem('ebp-lang');
+        if (saved === 'en' || saved === 'es') lang = saved;
+      } catch {}
+      msgEl.addEventListener('input', () => {
+        charEl.textContent = `${msgEl.value.length} / 2000`;
+      });
+      document.getElementById('fb-send-another').addEventListener('click', () => {
+        form.reset();
+        charEl.textContent = '0 / 2000';
+        successBox.hidden = true;
+        form.hidden = false;
+        errBox.hidden = true;
+        if (window.turnstile && tsWidgetId !== null) { window.turnstile.reset(tsWidgetId); tsToken = ''; }
       });
 
-      if (hymn || title) {
-        const reference = [hymn, title].filter(Boolean).join(' · ');
-        const encodedRef = encodeURIComponent(reference);
-        forms.audio.view = `${forms.audio.view}?usp=pp_url&entry.323314423=${encodedRef}`;
-        forms.audio.embed = `${forms.audio.embed}&usp=pp_url&entry.323314423=${encodedRef}`;
-        context.textContent = `Alabanza relacionada: ${reference}. Ya prellenamos este título en el formulario.`;
-        context.hidden = false;
+      // Load Cloudflare Turnstile from live Worker config
+      async function mountTurnstile() {
+        const slot = document.getElementById('fb-turnstile');
+        if (!slot) return;
+        let cfg = null;
+        try {
+          const r = await fetch(API_BASE + '/turnstile/config', { mode: 'cors' });
+          cfg = r.ok ? await r.json() : null;
+        } catch {}
+        if (!cfg?.siteKey) {
+          slot.innerHTML = `<p style="margin:0;font:400 13px/1.5 var(--font-sans);color:var(--muted)">${lang === 'en' ? 'Security verification is being activated.' : 'La verificación de seguridad se está activando.'}</p>`;
+          return;
+        }
+        await new Promise((resolve, reject) => {
+          if (window.turnstile) { resolve(); return; }
+          const s = document.createElement('script');
+          s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+          s.async = true; s.defer = true;
+          s.onload = resolve; s.onerror = reject;
+          document.head.appendChild(s);
+        }).catch(() => {});
+        if (!window.turnstile) return;
+        tsWidgetId = window.turnstile.render(slot, {
+          sitekey: cfg.siteKey,
+          action: 'web_feedback',
+          theme: document.body.classList.contains('dark') ? 'dark' : 'light',
+          language: lang === 'en' ? 'en' : 'es',
+          callback: tok => { tsToken = tok; },
+          'expired-callback': () => { tsToken = ''; },
+          'error-callback': () => { tsToken = ''; },
+        });
       }
 
-      try {
-        const savedTheme = JSON.parse(localStorage.getItem('ebp-dark'));
-        if (savedTheme === true || localStorage.getItem('ebp-theme') === 'dark') document.body.classList.add('dark');
-      } catch {}
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        errBox.hidden = true;
+        const d = COPY[lang];
+        const showErr = m => { errBox.textContent = m; errBox.hidden = false; };
 
-      selectForm(initialForm);
+        const message = msgEl.value.trim();
+        const contactEmail = document.getElementById('fb-email').value.trim();
+        const hymnRef = document.getElementById('fb-hymn-ref').value.trim();
+        const platform = document.getElementById('fb-platform').value;
+        const website = document.getElementById('fb-website').value.trim();
+
+        if (message.length < 10) { showErr(d.errShort); msgEl.focus(); return; }
+        if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contactEmail)) { showErr(d.errEmail); return; }
+        if (!tsToken) { showErr(d.errTurnstile); return; }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = d.submitting;
+        try {
+          const r = await fetch(API_BASE + '/feedback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              formType,
+              category: selectedCategory,
+              hymnRef: formType === 'audio' ? hymnRef : '',
+              platform: formType === 'site' ? platform : '',
+              message,
+              contactEmail,
+              website,
+              elapsedMs: Date.now() - loadedAt,
+              turnstileToken: tsToken,
+            }),
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok) {
+            form.hidden = true;
+            successBox.hidden = false;
+            if (window.turnstile && tsWidgetId !== null) { window.turnstile.reset(tsWidgetId); tsToken = ''; }
+          } else if (r.status === 429) {
+            showErr(d.errRate);
+          } else if (String(data?.error || '').startsWith('turnstile')) {
+            showErr(d.errTurnstile);
+            if (window.turnstile && tsWidgetId !== null) { window.turnstile.reset(tsWidgetId); tsToken = ''; }
+          } else {
+            showErr(d.errGeneric);
+          }
+        } catch {
+          showErr(d.errGeneric);
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = d.submit;
+        }
+      });
+
+      renderUI();
+      mountTurnstile();
     })();
-  </script>
+    </script>
 </body>
 </html>

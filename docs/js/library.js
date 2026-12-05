@@ -4,18 +4,6 @@
  const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
  const save=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{$('feedback').textContent='Tus cambios se conservarán durante esta sesión.';}};
  const make=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text!=null)e.textContent=text;return e;};
- const appURL='https://apps.apple.com/app/id6794435414',qrCard=make('aside','qr-card'),qrClose=make('button','qr-close','×'),qrReopen=make('button','qr-reopen','App para iPhone'),mobileApp=make('a','mobile-app-link','App para iPhone ↗');
- qrCard.id='app-qr-card';qrCard.setAttribute('aria-label','Descargar Himnario El Buen Pastor para iPhone');qrClose.type='button';qrClose.setAttribute('aria-label','Cerrar código QR');
- const qrLink=make('a','qr-image-link'),qrImage=make('img','qr-image'),qrTitle=make('p','qr-title','Lleva tu himnario contigo'),qrCaption=make('p','qr-caption','Escanea con tu iPhone'),qrOpen=make('a','qr-app-link','Abrir en App Store ↗'),qrDownload=make('a','qr-download','Descargar QR');
- qrLink.href=appURL;qrLink.target='_blank';qrLink.rel='noopener noreferrer';qrLink.setAttribute('aria-label','Abrir Himnario El Buen Pastor en App Store');qrImage.src='downloads/ebp-app-store-qr-branded.png';qrImage.width=192;qrImage.height=192;qrImage.alt='Código QR de la app con el logo de El Buen Pastor';qrLink.append(qrImage);
- qrOpen.href=appURL;qrOpen.target='_blank';qrOpen.rel='noopener noreferrer';qrDownload.href='downloads/ebp-app-store-qr-branded.png';qrDownload.download='Himnario-El-Buen-Pastor-QR.png';mobileApp.href=appURL;mobileApp.target='_blank';mobileApp.rel='noopener noreferrer';
- const qrBadge=make('img','qr-store-badge');qrBadge.src='images/branding/app-store-badge.svg';qrBadge.alt='Disponible en el App Store';qrBadge.width=148;qrBadge.height=50;qrOpen.replaceChildren(qrBadge);qrOpen.setAttribute('aria-label','Abrir en App Store');
- const syncQRTheme=()=>{const src=document.body.classList.contains('dark')?'downloads/ebp-app-store-qr-branded-dark.png':'downloads/ebp-app-store-qr-branded.png';qrImage.src=src;qrDownload.href=src;};
- new MutationObserver(syncQRTheme).observe(document.body,{attributes:true,attributeFilter:['class']});syncQRTheme();
- qrReopen.type='button';qrReopen.setAttribute('aria-controls',qrCard.id);qrCard.append(qrClose,qrTitle,qrLink,qrCaption,qrOpen,qrDownload);document.body.append(qrCard,qrReopen,mobileApp);
- function qrVisible(visible){qrCard.hidden=!visible;qrReopen.hidden=visible;qrReopen.setAttribute('aria-expanded',String(visible));document.body.classList.toggle('qr-open',visible);try{sessionStorage.setItem('ebp-qr-dismissed',String(!visible));}catch{}}
- let qrDismissed=false;try{qrDismissed=sessionStorage.getItem('ebp-qr-dismissed')==='true';}catch{}qrVisible(!qrDismissed);
- qrClose.onclick=()=>{qrVisible(false);qrReopen.focus();};qrReopen.onclick=()=>{qrVisible(true);qrClose.focus();};
  function bookmark(button,saved){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add('bookmark-icon');path.setAttribute('d','M6 3.5h12v17l-6-4-6 4Z');path.setAttribute('fill',saved?'currentColor':'none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.8');path.setAttribute('stroke-linejoin','round');svg.append(path);button.replaceChildren(svg);}
  function endVerse(){
   const block=make('aside','end-verse'),ns='http://www.w3.org/2000/svg',sparkle=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
@@ -77,7 +65,7 @@
  $('alphabet').addEventListener('click',e=>{const button=e.target.closest('button:not(:disabled)');if(button)showLetterBubble(button.textContent);});
  const minFontSize=12,maxFontSize=64,defaultFontSize=26;
  let size=Number(read('ebp-font',defaultFontSize));size=Number.isFinite(size)?Math.max(minFontSize,Math.min(maxFontSize,Math.round(size))):defaultFontSize;
- function applyTheme(dark){document.body.classList.toggle('dark',dark);document.querySelectorAll('.church-logo').forEach(img=>{img.src=dark?'images/branding/dark_theme_webpage_ebp.svg':'images/branding/og_ebp.svg';});const bookImg=document.querySelector('.book-cover img');if(bookImg)bookImg.src=dark?'images/branding/hymnal-leather-cover-dark.jpg':'images/branding/hymnal-leather-cover.jpg';$('theme').setAttribute('aria-pressed',String(dark));$('theme').setAttribute('aria-label',dark?'Activar modo claro':'Activar modo oscuro');$('theme').textContent='◐';if(dark){const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg');icon.setAttribute('viewBox','0 0 48 48');icon.setAttribute('aria-hidden','true');icon.setAttribute('fill','currentColor');for(const d of ['M14,24A10,10,0,0,0,24,34V14A10,10,0,0,0,14,24Z','M24,2A22,22,0,1,0,46,24,21.9,21.9,0,0,0,24,2ZM6,24A18.1,18.1,0,0,1,24,6v8a10,10,0,0,1,0,20v8A18.1,18.1,0,0,1,6,24Z']){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);icon.append(path);}$('theme').replaceChildren(icon);}document.documentElement.style.colorScheme=dark?'dark':'light';}
+ function applyTheme(dark){document.body.classList.toggle('dark',dark);document.querySelectorAll('.church-logo').forEach(img=>{img.src=dark?'/images/branding/dark_theme_webpage_ebp.svg':'/images/branding/og_ebp.svg';});const bookImg=document.querySelector('.book-cover img');if(bookImg)bookImg.src=dark?'/images/branding/hymnal-leather-cover-dark.jpg':'/images/branding/hymnal-leather-cover.jpg';$('theme').setAttribute('aria-pressed',String(dark));$('theme').setAttribute('aria-label',dark?'Activar modo claro':'Activar modo oscuro');$('theme').textContent='◐';if(dark){const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg');icon.setAttribute('viewBox','0 0 48 48');icon.setAttribute('aria-hidden','true');icon.setAttribute('fill','currentColor');for(const d of ['M14,24A10,10,0,0,0,24,34V14A10,10,0,0,0,14,24Z','M24,2A22,22,0,1,0,46,24,21.9,21.9,0,0,0,24,2ZM6,24A18.1,18.1,0,0,1,24,6v8a10,10,0,0,1,0,20v8A18.1,18.1,0,0,1,6,24Z']){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);icon.append(path);}$('theme').replaceChildren(icon);}document.documentElement.style.colorScheme=dark?'dark':'light';}
  applyTheme(read('ebp-dark',false)===true||read('ebp-theme',null)==='dark');
  $('theme').onclick=()=>{const dark=!document.body.classList.contains('dark');applyTheme(dark);save('ebp-dark',dark);save('ebp-theme',dark?'dark':'light');};
  const chipBar=make('div','chips-toolbar'),chipPrev=make('button','chips-arrow','‹'),chipNext=make('button','chips-arrow','›');
@@ -131,12 +119,12 @@
   shell.classList.toggle('index-layout',route==='indice'&&!q);scrubber.hidden=(route==='indice'&&!q)||filtered.length<2;
   let lastLetter='';filtered.forEach(h=>{
    const first=initial(h);if(route==='indice'&&!q&&first!==lastLetter){$('results').append(make('h2','letter-heading',first));lastLetter=first;}
-   const row=make('div','row'),open=make('a','open-hymn');open.href=`#himno=${encodeURIComponent(h.id)}`;open.dataset.id=h.id;open.setAttribute('aria-label',`Leer ${h.id}: ${h.title}`);open.append(make('span','num',route==='indice'?String(h.number):h.id));
+   const row=make('div','row'),open=make('a','open-hymn');open.href=`/himnos/${encodeURIComponent(h.id)}`;open.dataset.id=h.id;open.setAttribute('aria-label',`Leer ${h.id}: ${h.title}`);open.append(make('span','num',route==='indice'?String(h.number):h.id));
    const info=make('span','info');info.append(make('span','title',h.title),make('span','preview',h.categories.join(' · ')||(h.id.startsWith('E')?'Estribillo':'Himno')));open.append(info);
    if(q){const detail=details.get(h.id);highlighted(info.querySelector('.title'),h.title,rawQuery);info.append(make('span','match-kind',detail.kind));if(detail.snippet){const excerpt=make('span','match-snippet');highlighted(excerpt,detail.snippet,rawQuery);info.append(excerpt);}}
    if(h.hasAudio){const badge=make('span','has-audio','♪');badge.setAttribute('aria-label','Audio disponible');open.append(badge);}
    open.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();sequence=filtered.map(x=>x.id);show(h.id,open);};const fav=make('button','fav');bookmark(fav,favorites.includes(h.id));fav.setAttribute('aria-label',`Marcador: ${h.title}`);fav.setAttribute('aria-pressed',String(favorites.includes(h.id)));fav.onclick=()=>{toggle(h.id);desktopPlayer?.sync();};
-   if(h.hasAudio){const coverButton=make('button','track-cover'),coverImage=make('img','');coverButton.dataset.trackId=h.id;coverButton.setAttribute('aria-label',`Reproducir ${h.id}: ${h.title}`);coverImage.src='images/hymn-cover.png';coverImage.alt='';coverImage.width=64;coverImage.height=64;coverImage.loading='lazy';coverButton.append(coverImage,make('span','track-play-symbol','▶'));coverButton.onclick=()=>desktopPlayer?.playFromList(h.id,filtered.map(x=>x.id));row.append(coverButton);}else row.append(make('span','track-cover-placeholder'));
+   if(h.hasAudio){const coverButton=make('button','track-cover'),coverImage=make('img','');coverButton.dataset.trackId=h.id;coverButton.setAttribute('aria-label',`Reproducir ${h.id}: ${h.title}`);coverImage.src='/images/hymn-cover.png';coverImage.alt='';coverImage.width=64;coverImage.height=64;coverImage.loading='lazy';coverButton.append(coverImage,make('span','track-play-symbol','▶'));coverButton.onclick=()=>desktopPlayer?.playFromList(h.id,filtered.map(x=>x.id));row.append(coverButton);}else row.append(make('span','track-cover-placeholder'));
    row.append(open,fav);$('results').append(row);
   });
   $('results').append(endVerse());
@@ -144,6 +132,9 @@
   if(preserve)window.scrollTo({top:previousScroll,behavior:'instant'});else if(previousScroll>$('library').offsetTop)jumpTo($('library'));
   updateFavorite();syncScroll();desktopPlayer?.sync();
  }
+ const pathForRoute=r=>r==='himnos'?'/himnos':r==='indice'?'/indice':r==='favoritos'?'/favoritos':'/';
+ const pathForHymn=id=>`/himnos/${encodeURIComponent(id)}`;
+ const notifyRoute=()=>window.dispatchEvent(new CustomEvent('ebp:routechange',{detail:{route,path:location.pathname}}));
  function navigate(next,reset=true){
   route=['inicio','himnos','indice','favoritos'].includes(next)?next:'inicio';
   if(reset){page=0;letter='';collection='hymns';favoritesView='favorites';fieldSelect.value='all';$('search').value='';$('quick-search').value='';$('category').value='';$('audio-only').checked=false;$('advanced-filters').hidden=true;$('filter-toggle').setAttribute('aria-expanded','false');}
@@ -151,8 +142,9 @@
   const titles={himnos:['EL HIMNARIO','Himnos y alabanzas','Un canto para cada momento de nuestra fe.'],indice:['DE LA A A LA Z','Índice alfabético','Encuentra por su título las alabanzas de siempre.'],favoritos:['TU COLECCIÓN','Alabanzas del corazón','Tus himnos favoritos, siempre a mano en este navegador.']};
   const t=titles[route]||titles.himnos;$('section-label').textContent=t[0];$('catalog-title').textContent=t[1];$('catalog-description').textContent=t[2];
   const tabs=document.querySelector('.catalog-tabs'),hymnsTab=tabs.querySelector('[data-collection="hymns"]'),chorusesTab=tabs.querySelector('[data-collection="choruses"]');chorusesTab.textContent='Estribillos';tabs.append(hymnsTab,chorusesTab);
-  document.querySelectorAll('[data-page]').forEach(a=>{a.classList.toggle('active',a.dataset.page===route);if(a.dataset.page===route)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
-  document.title=`${route==='inicio'?'Himnario digital':t[1]} — El Buen Pastor`;chips();render();
+  const navActive=route==='indice'?'himnos':route;
+  document.querySelectorAll('[data-page]').forEach(a=>{a.classList.toggle('active',a.dataset.page===navActive);if(a.dataset.page===navActive)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+  document.title=`${route==='inicio'?'Himnario digital':t[1]} — El Buen Pastor`;chips();render();notifyRoute();
  }
  let readerReturn=null;
  if('scrollRestoration'in history)history.scrollRestoration='manual';
@@ -163,15 +155,16 @@
   if(!wasReading){if(fromHistory&&route==='inicio')collection=id.startsWith('E')?'choruses':'hymns';readerReturn={route:fromHistory&&route==='inicio'?'himnos':route,scroll:window.scrollY};}
   $('number').textContent=`${id.startsWith('E')?'Estribillo':'Himno'} ${h.number}`;$('title').textContent=h.title;$('meta').textContent=[h.author,h.reference,...h.categories].filter(Boolean).join(' · ');
   fillLyrics($('lyrics'),h);$('feedback').textContent='';$('audio-error').hidden=true;
-  $('audio-status').textContent=h.hasAudio?'♪ Grabación disponible':'Audio por agregar';$('report').href=`feedback.html?hymn=${encodeURIComponent(id)}&title=${encodeURIComponent(h.title)}`;
+  $('audio-status').textContent=h.hasAudio?'♪ Grabación disponible':'Audio por agregar';$('report').href=`/feedback?hymn=${encodeURIComponent(id)}&title=${encodeURIComponent(h.title)}`;
   if(!sequence.includes(id))sequence=data.filter(h=>h.id.startsWith('E')===id.startsWith('E')).map(h=>h.id);const pos=sequence.indexOf(id);$('prev').disabled=pos<=0;$('next').disabled=pos>=sequence.length-1;
   $('prev').textContent=pos>0?`← ${sequence[pos-1]}`:'← Anterior';$('next').textContent=pos<sequence.length-1?`${sequence[pos+1]} →`:'Siguiente →';$('prev').setAttribute('aria-label',pos>0?`Leer alabanza anterior: ${byId.get(sequence[pos-1]).title}`:'No hay alabanza anterior');$('next').setAttribute('aria-label',pos<sequence.length-1?`Leer alabanza siguiente: ${byId.get(sequence[pos+1]).title}`:'No hay alabanza siguiente');
   desktopPlayer?.setReader(id,sequence);document.title=`${h.id} · ${h.title} — El Buen Pastor`;
   updateFavorite();$('reader').hidden=false;document.body.classList.add('reading-page');$('reader-text-settings').hidden=true;document.getElementById('reader-text').setAttribute('aria-expanded','false');
-  if(!fromHistory&&location.hash!==`#himno=${encodeURIComponent(id)}`)history[wasReading?'replaceState':'pushState']({hymn:true},'',`#himno=${encodeURIComponent(id)}`);
-  window.scrollTo({top:0,behavior:'instant'});$('title').focus({preventScroll:true});
+  const nextPath=pathForHymn(id);
+  if(!fromHistory&&(location.pathname!==nextPath||location.hash))history[wasReading?'replaceState':'pushState']({hymn:true},'',nextPath);
+  window.scrollTo({top:0,behavior:'instant'});$('title').focus({preventScroll:true});notifyRoute();
  }
- $('favorite').onclick=()=>{toggle(active);desktopPlayer?.sync();};$('close').onclick=()=>{pageFlip?.cancel();closeTextSettings();history.replaceState(null,'',`#${readerReturn?.route||'himnos'}`);hash();};$('close').setAttribute('aria-label','Salir de la letra y volver al catálogo');$('close').title='Salir de la letra y volver al catálogo';$('audio').onerror=()=>{$('audio-error').hidden=false;};
+ $('favorite').onclick=()=>{toggle(active);desktopPlayer?.sync();};$('close').onclick=()=>{pageFlip?.cancel();closeTextSettings();history.replaceState(null,'',pathForRoute(readerReturn?.route||'himnos'));resolveRoute();};$('close').setAttribute('aria-label','Salir de la letra y volver al catálogo');$('close').title='Salir de la letra y volver al catálogo';$('audio').onerror=()=>{$('audio-error').hidden=false;};
  $('prev').onclick=()=>pageFlip?.turn(-1);$('next').onclick=()=>pageFlip?.turn(1);$('prev').title='Alabanza anterior · Flecha izquierda';$('next').title='Alabanza siguiente · Flecha derecha';
  function setFontSize(value){if(!Number.isFinite(value))return;size=Math.max(minFontSize,Math.min(maxFontSize,Math.round(value)));$('lyrics').style.setProperty('--size',`${size}px`);$('reader-font-size').value=$('reader-font-pixels').value=String(size);$('reader-font-size').setAttribute('aria-valuetext',`${size} píxeles`);$('reader-font-size').style.setProperty('--font-progress',`${(size-minFontSize)/(maxFontSize-minFontSize)*100}%`);$('reader-font-preview').style.fontSize=`${size}px`;$('smaller').disabled=size===minFontSize;$('larger').disabled=size===maxFontSize;save('ebp-font',size);}
  function closeTextSettings(restoreFocus=false){$('reader-text-settings').hidden=true;$('reader-text').setAttribute('aria-expanded','false');if(restoreFocus)$('reader-text').focus({preventScroll:true});}
@@ -193,8 +186,62 @@
  fieldSelect.onchange=()=>render();$('search').addEventListener('keydown',e=>{if(e.key==='Enter'&&filtered.length){e.preventDefault();sequence=filtered.map(h=>h.id);show(filtered[0].id,$('search'));}else if(e.key==='Escape'&&$('search').value){$('search').value='';render();}});
  $('filter-toggle').onclick=()=>{$('advanced-filters').hidden=!$('advanced-filters').hidden;$('filter-toggle').setAttribute('aria-expanded',String(!$('advanced-filters').hidden));};
  $('prev-page').onclick=()=>{page--;render();$('library').scrollIntoView();};$('next-page').onclick=()=>{page++;render();$('library').scrollIntoView();};
- $('header-search').onsubmit=e=>{e.preventDefault();const q=$('quick-search').value;history.pushState(null,'','#himnos');navigate('himnos');$('search').value=q;$('quick-search').value=q;render();$('search').focus();};
- const mobileSearch=$('mobile-search-btn');if(mobileSearch){mobileSearch.onclick=()=>{history.pushState(null,'','#himnos');navigate('himnos');window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('search')?.focus(),120);};}
- function hash(){const value=location.hash.slice(1);if(value==='content'){$('content').setAttribute('tabindex','-1');$('content').focus();return;}if(value.startsWith('himno=')){try{const id=decodeURIComponent(value.slice(6));if(byId.has(id)){show(id,null,true);return;}}catch{}location.hash='himnos';return;}const returning=!$('reader').hidden,target=value==='library'?'himnos':value;$('reader').hidden=true;document.body.classList.remove('reading-page');navigate(target,!(returning&&readerReturn?.route===target));window.scrollTo({top:returning&&readerReturn?.route===target?readerReturn.scroll:0,behavior:'instant'});if(returning){const button=[...$('results').querySelectorAll('.open-hymn')].find(b=>b.dataset.id===active);button?.focus({preventScroll:true});}}
- window.addEventListener('hashchange',hash);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('reader-text-settings').hidden&&!document.querySelector('dialog[open]')){e.preventDefault();closeTextSettings(true);}else if(e.key==='Escape'&&$('reader').hidden&&!$('advanced-filters').hidden){e.preventDefault();$('advanced-filters').hidden=true;$('filter-toggle').setAttribute('aria-expanded','false');$('filter-toggle').focus({preventScroll:true});}if(e.key==='/'&&$('reader').hidden&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();history.pushState(null,'','#himnos');navigate('himnos');$('search').focus();}});window.addEventListener('DOMContentLoaded',()=>{desktopPlayer=window.EBPAudio.create({data,onRead:id=>show(id),onFavorite:toggle,isFavorite:id=>favorites.includes(id)});pageFlip=window.EBPPageFlip.create({root:$('reader'),neighbor:direction=>sequence[sequence.indexOf(active)+direction],preview:readingPreview,onNavigate:id=>show(id)});hash();});
+ $('header-search').onsubmit=e=>{e.preventDefault();const q=$('quick-search').value;if(location.pathname!=='/himnos'||location.hash)history.pushState(null,'','/himnos');navigate('himnos');$('search').value=q;$('quick-search').value=q;render();$('search').focus();};
+ const mobileSearch=$('mobile-search-btn');if(mobileSearch){mobileSearch.onclick=()=>{if(location.pathname!=='/himnos'||location.hash)history.pushState(null,'','/himnos');navigate('himnos');window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('search')?.focus(),120);};}
+ function goClean(targetPath,replace=false){
+  if(location.pathname!==targetPath||location.hash)history[replace?'replaceState':'pushState'](null,'',targetPath);
+  resolveRoute();
+ }
+ function resolveRoute(){
+  const rawHash=location.hash.slice(1);
+  if(rawHash==='content'){$('content').setAttribute('tabindex','-1');$('content').focus();return;}
+  if(rawHash){
+   if(rawHash.startsWith('himno=')){
+    try{const id=decodeURIComponent(rawHash.slice(6));if(byId.has(id)){history.replaceState(null,'',pathForHymn(id));show(id,null,true);return;}}catch{}
+    history.replaceState(null,'','/himnos');
+   }else if(['inicio','himnos','indice','favoritos','library'].includes(rawHash)){
+    const mapped=rawHash==='library'?'himnos':rawHash;
+    history.replaceState(null,'',pathForRoute(mapped));
+   }else if(['app-stage','novedades-v2','preguntas','descargar'].includes(rawHash)){
+    history.replaceState(null,'','/');
+    $('reader').hidden=true;document.body.classList.remove('reading-page');
+    if($('home-view').hidden||route!=='inicio')navigate('inicio',false);
+    const section=$(rawHash);if(section)requestAnimationFrame(()=>window.scrollTo({top:Math.max(0,section.getBoundingClientRect().top+window.scrollY-headerHeight()-18),behavior:'smooth'}));
+    return;
+   }
+  }
+  const cleanPath=(location.pathname||'/').replace(/\/+$/,'')||'/';
+  const hymnMatch=cleanPath.match(/^\/himnos\/([^/]+)$/i);
+  if(hymnMatch){
+   let id='';try{id=decodeURIComponent(hymnMatch[1]);}catch{}
+   if(byId.has(id)){show(id,null,true);return;}
+   history.replaceState(null,'','/himnos');
+  }
+  let target='inicio';
+  if(/^\/himnos$/i.test(cleanPath))target='himnos';
+  else if(/^\/indice$/i.test(cleanPath))target='indice';
+  else if(/^\/favoritos$/i.test(cleanPath))target='favoritos';
+  else if(/^\/index\.html$/i.test(cleanPath))history.replaceState(null,'','/');
+  const canonicalPath=pathForRoute(target);
+  if(location.pathname!==canonicalPath||location.hash)history.replaceState(null,'',canonicalPath);
+  const returning=!$('reader').hidden;
+  $('reader').hidden=true;document.body.classList.remove('reading-page');
+  navigate(target,!(returning&&readerReturn?.route===target));
+  window.scrollTo({top:returning&&readerReturn?.route===target?readerReturn.scroll:0,behavior:'instant'});
+  if(returning){const button=[...$('results').querySelectorAll('.open-hymn')].find(b=>b.dataset.id===active);button?.focus({preventScroll:true});}
+ }
+ document.addEventListener('click',e=>{
+  if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  const a=e.target instanceof Element?e.target.closest('a[href]'):null;
+  if(!a||a.target||a.hasAttribute('download'))return;
+  let u;try{u=new URL(a.href,location.href);}catch{return;}
+  if(u.origin!==location.origin)return;
+  const p=u.pathname.replace(/\/+$/,'')||'/';
+  if(!u.search&&!u.hash&&(/^\/(himnos|indice|favoritos)?$/i.test(p)||/^\/himnos\/[^/]+$/i.test(p))){
+   e.preventDefault();
+   goClean(p);
+  }
+ });
+ window.EBPNav={go:p=>goClean(p)};
+ window.addEventListener('popstate',resolveRoute);window.addEventListener('hashchange',resolveRoute);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('reader-text-settings').hidden&&!document.querySelector('dialog[open]')){e.preventDefault();closeTextSettings(true);}else if(e.key==='Escape'&&$('reader').hidden&&!$('advanced-filters').hidden){e.preventDefault();$('advanced-filters').hidden=true;$('filter-toggle').setAttribute('aria-expanded','false');$('filter-toggle').focus({preventScroll:true});}if(e.key==='/'&&$('reader').hidden&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();goClean('/himnos');$('search').focus();}});window.addEventListener('DOMContentLoaded',()=>{desktopPlayer=window.EBPAudio.create({data,onRead:id=>show(id),onFavorite:toggle,isFavorite:id=>favorites.includes(id)});window.EBPApp={playHymn:id=>{if(!desktopPlayer||!byId.get(id)?.hasAudio)return false;desktopPlayer.playFromList(id,[id]);return true;},openHymn:id=>show(id),hasAudio:id=>!!byId.get(id)?.hasAudio,isPlaying:id=>{const a=$('audio'),h=byId.get(id);return!!(a&&h&&!a.paused&&a.currentSrc&&a.currentSrc.includes(encodeURIComponent(h.audioFile)));}};pageFlip=window.EBPPageFlip.create({root:$('reader'),neighbor:direction=>sequence[sequence.indexOf(active)+direction],preview:readingPreview,onNavigate:id=>show(id)});resolveRoute();});
 })();

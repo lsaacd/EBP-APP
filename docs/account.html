@@ -5,16 +5,19 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://ebp-himnario-sync.himnario.workers.dev https://ebp-himnario-sync-security.himnario.workers.dev; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src https://ebp-himnario-sync.himnario.workers.dev https://ebp-himnario-sync-security.himnario.workers.dev; img-src 'self' data: https://audio.himnarioebp.com; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>Tu cuenta — Himnario El Buen Pastor</title>
-  <!-- Blocking, first-party script clears the action fragment before rendering. -->
-  <script src="js/account.js"></script>
-  <link rel="stylesheet" href="css/account.css">
+  <link rel="icon" href="/images/branding/fav-ebp.ico">
+  <script src="/js/account.js?v=20261204-v17"></script>
+  <link rel="stylesheet" href="/css/account.css?v=20261204-v17">
 </head>
 <body>
   <a class="skip" href="#account-content" data-text="skip">Ir al contenido</a>
   <header class="account-header">
-    <a class="brand" href="index.html">El Buen Pastor<small data-text="brand">HIMNARIO DIGITAL</small></a>
+    <a class="brand" href="/" aria-label="El Buen Pastor, inicio">
+      <img class="brand-svg logo-light" src="/images/branding/ebp-logo-light-on-web.svg" alt="El Buen Pastor" width="167" height="34">
+      <img class="brand-svg logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="167" height="34">
+    </a>
     <div class="account-tools">
       <label class="sr-only" for="account-language">Idioma / Language</label>
       <select id="account-language">
@@ -25,14 +28,22 @@
     </div>
   </header>
   <main id="account-content" tabindex="-1">
-    <div class="account-heading">
+    <section id="account-panel" class="account-panel" aria-labelledby="account-title">
+      <div class="account-badge" id="account-badge" data-state="info" aria-hidden="true">
+        <svg class="badge-ico badge-ico-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 5 3.5 8.5 7 9 3.5-.5 7-4 7-9V6l-7-3Z"/><path d="m9.5 12 1.8 1.8 3.6-3.8"/></svg>
+        <svg class="badge-ico badge-ico-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
+        <svg class="badge-ico badge-ico-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="14.5" r="4"/><path d="m11.5 11.5 8-8M16 7l2.5 2.5M18.5 4.5 21 7"/></svg>
+        <svg class="badge-ico badge-ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <svg class="badge-ico badge-ico-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+      </div>
+
       <p class="eyebrow">HIMNARIO EL BUEN PASTOR</p>
       <p id="account-environment" class="environment" data-text="securityEnvironment" hidden>Entorno de pruebas de seguridad</p>
       <h1 id="account-title">Tu cuenta</h1>
-      <p id="account-lead" class="lead">Abre el enlace que recibiste por correo para confirmar tu dirección o restablecer tu contraseña.</p>
-    </div>
-    <section class="account-panel" aria-labelledby="account-title">
-      <p id="account-status" class="status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">El enlace no es válido o está incompleto. Solicita uno nuevo desde la aplicación.</p>
+      <p id="account-lead" class="lead">Gestiona tu cuenta desde la aplicación Himnario El Buen Pastor o abre el enlace que recibiste por correo.</p>
+
+      <p id="account-status" class="status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">Cuando solicites verificar tu correo o restablecer tu contraseña en la app, abre el enlace de ese mensaje para completar el proceso aquí.</p>
+
       <form id="account-form" method="post" novalidate hidden>
         <fieldset id="account-fields" disabled>
           <legend class="sr-only" data-text="formLegend">Confirmar la acción de tu cuenta</legend>
@@ -47,12 +58,71 @@
           <button id="account-submit" class="primary" type="submit">Confirmar correo</button>
         </fieldset>
       </form>
-      <p id="account-privacy" class="hint" data-text="privacy">Nada se confirma al abrir este enlace. La acción solo se envía cuando pulsas el botón.</p>
-      <p id="account-return" hidden><a class="primary" href="el-buen-pastor-himnario://" data-text="returnApp">Volver a la aplicación</a></p>
+
+      <p id="account-privacy" class="hint" data-text="privacy" hidden>Nada se confirma al abrir este enlace. La acción solo se envía cuando pulsas el botón.</p>
+
+      <div id="account-return" class="account-cta-stack" hidden>
+        <a class="primary" href="el-buen-pastor-himnario://" data-text="returnApp">Abrir en la aplicación</a>
+        <a id="account-download-link" class="secondary" href="/app/" data-text="downloadApp" hidden>Descargar la aplicación</a>
+      </div>
+
       <noscript><p lang="es">Activa JavaScript y vuelve a abrir el enlace original del correo para continuar.</p><p lang="en">Enable JavaScript and reopen the original email link to continue.</p></noscript>
     </section>
-    <p class="home-link"><a href="index.html" data-text="home">Volver al inicio del sitio</a></p>
+
+    <!-- Admin-Only Church Moderation Console (Activated via /account?admin=1; strictly hidden during email/reset token flows) -->
+    <section id="admin-panel" class="account-panel admin-panel" aria-labelledby="admin-title" hidden>
+      <div class="admin-head-row">
+        <div>
+          <p class="eyebrow" data-text="adminEyebrow">DIRECTORIO DE IGLESIAS · REVISIÓN</p>
+          <h1 id="admin-title" data-text="adminTitle">Moderación de iglesias</h1>
+        </div>
+        <div class="admin-head-actions">
+          <button id="admin-refresh" class="admin-pill-btn" type="button" hidden data-text="adminRefresh">Actualizar</button>
+          <button id="admin-signout" class="admin-pill-btn" type="button" hidden data-text="adminSignOut">Cerrar sesión</button>
+        </div>
+      </div>
+      <p id="admin-lead" class="lead" data-text="adminLead">Inicia sesión con tu cuenta de administración para revisar solicitudes de actualización y nuevas iglesias pendientes.</p>
+
+      <p id="admin-status" class="status" role="status" aria-live="polite" hidden></p>
+
+      <form id="admin-login-form" method="post" novalidate>
+        <fieldset id="admin-login-fields">
+          <legend class="sr-only" data-text="adminLoginLegend">Acceso de administración</legend>
+          <label for="admin-email" data-text="adminEmail">Correo de cuenta</label>
+          <input id="admin-email" name="email" type="email" autocomplete="username" required placeholder="correo@ejemplo.com">
+          <label for="admin-password" data-text="adminPassword">Contraseña</label>
+          <input id="admin-password" name="password" type="password" autocomplete="current-password" required>
+          <button id="admin-login-submit" class="primary" type="submit" data-text="adminSignIn">Iniciar sesión</button>
+        </fieldset>
+        <p class="hint" data-text="adminSessionNote">Tu sesión se mantiene solo en memoria en esta pestaña y se borra automáticamente al salir.</p>
+      </form>
+
+      <div id="admin-workspace" hidden>
+        <div class="admin-tabs" role="tablist">
+          <button id="admin-tab-updates" class="admin-tab is-active" type="button" role="tab" aria-selected="true">
+            <span data-text="adminTabUpdates">Actualizaciones</span>
+            <span id="admin-count-updates" class="admin-count">0</span>
+          </button>
+          <button id="admin-tab-new" class="admin-tab" type="button" role="tab" aria-selected="false">
+            <span data-text="adminTabNew">Nuevas iglesias</span>
+            <span id="admin-count-new" class="admin-count">0</span>
+          </button>
+        </div>
+        <div id="admin-list-updates" class="admin-list" role="tabpanel"></div>
+        <div id="admin-list-new" class="admin-list" role="tabpanel" hidden></div>
+      </div>
+    </section>
+
+    <p class="home-link"><a href="/" data-text="home">← Volver al inicio del sitio</a></p>
   </main>
-  <footer><span>Himnario El Buen Pastor</span><a href="privacy.html" data-text="privacyLink">Política de privacidad</a></footer>
+  <footer>
+    <span>© 2026 Himnario El Buen Pastor</span>
+    <div class="account-footer-links">
+      <a href="/support" data-text="supportLink">Soporte</a>
+      <a href="/privacy" data-text="privacyLink">Política de privacidad</a>
+      <a href="/terms" data-text="termsLink">Términos</a>
+      <a id="admin-footer-link" href="/account?admin=1" data-text="adminLink" hidden>Administración</a>
+    </div>
+  </footer>
 </body>
 </html>

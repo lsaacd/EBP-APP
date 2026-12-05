@@ -1,329 +1,284 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Descargar Himnario El Buen Pastor — iOS y Android</title>
-  <meta name="description" content="Alaba a Dios donde estés. Descarga la aplicación oficial del Himnario El Buen Pastor con 637 himnos, 124 estribillos y grabaciones de audio sin conexión.">
-  <meta name="theme-color" content="#6e1619">
-  <meta name="apple-itunes-app" content="app-id=6794435414">
-  <link rel="canonical" href="https://himnarioebp.com/app/">
-  <link rel="icon" href="../images/branding/fav-ebp.ico">
-
-  <!-- Open Graph / WhatsApp / Facebook / iMessage -->
-  <meta property="og:site_name" content="Himnario El Buen Pastor">
-  <meta property="og:title" content="Alaba a Dios Donde Estés — Himnario El Buen Pastor">
-  <meta property="og:description" content="Descarga la aplicación oficial: 637 himnos y 124 estribillos con letras y grabaciones de audio sin conexión para iPhone y Android.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://himnarioebp.com/app/">
-  <meta property="og:image" content="https://himnarioebp.com/images/branding/app-share-og.png">
-  <meta property="og:image:secure_url" content="https://himnarioebp.com/images/branding/app-share-og.png">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Himnario El Buen Pastor — 637 Himnos y 124 Estribillos disponibles en App Store y Google Play">
-  <meta property="og:locale" content="es_MX">
-
-  <!-- Twitter Card -->
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Alaba a Dios Donde Estés — Himnario El Buen Pastor">
-  <meta name="twitter:description" content="Descarga la aplicación oficial: 637 himnos y 124 estribillos con letras y grabaciones de audio sin conexión.">
-  <meta name="twitter:image" content="https://himnarioebp.com/images/branding/app-share-og.png">
-  <meta property="og:image:alt" content="Himnario El Buen Pastor — 637 Himnos y 124 Estribillos disponibles en App Store y Google Play">
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-  <style>
-    :root {
-      --bg: #FCF9F2;
-      --surface: #FFFFFF;
-      --text: #1D1D1F;
-      --muted: #605E58;
-      --accent: #6E1619;
-      --accent-hover: #530F11;
-      --border: rgba(36, 37, 31, 0.10);
-      --shadow: 0 22px 48px rgba(30, 20, 14, 0.10);
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0D0D0F;
-        --surface: #18181B;
-        --text: #F7F3EA;
-        --muted: #A19F99;
-        --accent: #952F2D;
-        --accent-hover: #B13B39;
-        --border: rgba(255, 255, 255, 0.10);
-        --shadow: 0 24px 52px rgba(0, 0, 0, 0.55);
-      }
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Public Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px 16px 40px;
-      -webkit-font-smoothing: antialiased;
-    }
-    .card {
-      width: 100%;
-      max-width: 540px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 28px;
-      box-shadow: var(--shadow);
-      overflow: hidden;
-      text-align: center;
-    }
-    .banner-wrap {
-      width: 100%;
-      background: #FCF9F2;
-      border-bottom: 1px solid var(--border);
-      padding: 16px 16px 12px;
-    }
-    .banner-img {
-      width: 100%;
-      height: auto;
-      display: block;
-      border-radius: 14px;
-    }
-    .body {
-      padding: 28px 24px 30px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 16px;
-    }
-    .eyebrow {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1.6px;
-      text-transform: uppercase;
-      color: var(--accent);
-    }
-    h1 {
-      font-family: 'Newsreader', Georgia, serif;
-      font-size: clamp(26px, 5.5vw, 34px);
-      line-height: 1.15;
-      font-weight: 700;
-    }
-    .subtitle {
-      font-size: 15px;
-      line-height: 1.5;
-      color: var(--muted);
-      max-width: 420px;
-    }
-    .cta-primary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      width: 100%;
-      max-width: 340px;
-      padding: 15px 22px;
-      border-radius: 16px;
-      background: var(--accent);
-      color: #FFFFFF;
-      font-weight: 700;
-      font-size: 16px;
-      text-decoration: none;
-      transition: transform 0.15s ease, background 0.15s ease;
-      margin-top: 4px;
-    }
-    .cta-primary:hover {
-      background: var(--accent-hover);
-      transform: translateY(-1px);
-    }
-    .cta-secondary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      width: 100%;
-      max-width: 340px;
-      padding: 12px 18px;
-      border-radius: 14px;
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-weight: 600;
-      font-size: 14px;
-      text-decoration: none;
-      transition: background 0.15s ease, border-color 0.15s ease;
-    }
-    .cta-secondary:hover {
-      background: rgba(110, 22, 25, 0.06);
-      border-color: var(--accent);
-    }
-    .feature-pills {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      margin-top: 2px;
-    }
-    .feature-pill {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      background: rgba(110, 22, 25, 0.06);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 5px 11px;
-    }
-    @media (prefers-color-scheme: dark) {
-      .feature-pill {
-        background: rgba(255, 255, 255, 0.06);
-      }
-      .cta-secondary:hover {
-        background: rgba(255, 255, 255, 0.06);
-      }
-    }
-    .footer-links {
-      margin-top: 8px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px 18px;
-    }
-    .badges-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      margin-top: 4px;
-    }
-    .badge-link {
-      display: inline-flex;
-      align-items: center;
-      transition: transform 0.15s ease, opacity 0.15s ease;
-    }
-    .badge-link:hover {
-      transform: translateY(-1px);
-      opacity: 0.92;
-    }
-    .badge-link.active-platform {
-      outline: 2px solid var(--accent);
-      outline-offset: 4px;
-      border-radius: 10px;
-    }
-    .store-img {
-      height: 48px;
-      width: auto;
-      display: block;
-    }
-    .qr-section {
-      margin-top: 8px;
-      padding-top: 20px;
-      border-top: 1px solid var(--border);
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-    }
-    .qr-img {
-      width: 148px;
-      height: 148px;
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      background: #FFFFFF;
-      padding: 6px;
-    }
-    .qr-caption {
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .web-link {
-      margin-top: 4px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--accent);
-      text-decoration: none;
-    }
-    .web-link:hover {
-      text-decoration: underline;
-    }
-  </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#6e1619">
+    <meta name="description" content="Descarga Himnario El Buen Pastor: 637 himnos y 124 estribillos con audio sin conexión, versículo diario y directorio de iglesias.">
+    <meta name="apple-itunes-app" content="app-id=6794435414">
+    <link rel="canonical" href="https://himnarioebp.com/app/">
+    <meta property="og:site_name" content="Himnario El Buen Pastor">
+    <meta property="og:title" content="Alaba a Dios Donde Estés — Himnario El Buen Pastor">
+    <meta property="og:description" content="637 himnos y 124 estribillos con letras y grabaciones de audio sin conexión para iPhone, iPad y Android.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://himnarioebp.com/app/">
+    <meta property="og:image" content="https://himnarioebp.com/images/branding/app-share-og.png">
+    <meta property="og:image:secure_url" content="https://himnarioebp.com/images/branding/app-share-og.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:locale" content="es_MX">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Alaba a Dios Donde Estés — Himnario El Buen Pastor">
+    <meta name="twitter:description" content="637 himnos y 124 estribillos con audio sin conexión, iPad y directorio de iglesias.">
+    <meta name="twitter:image" content="https://himnarioebp.com/images/branding/app-share-og.png">
+    <title>Descargar Himnario El Buen Pastor — iPhone, iPad y Android</title>
+    <link rel="icon" href="/images/branding/fav-ebp.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/unified.css?v=20261204-v17">
+    <script defer src="/js/unified.js?v=20261204-v17"></script>
 </head>
 <body>
-  <main class="card">
-    <div class="banner-wrap">
-      <img class="banner-img" src="../images/branding/app-share-og.png" alt="Alaba a Dios Donde Estés — Himnario El Buen Pastor" width="1200" height="630">
+    <!-- UNIFIED FLOATING TRANSPARENT -> PILL NAVBAR (Tinder-Style Full SVG Mobile + 19px Calm Two-Layer Hover Desktop) -->
+    <div class="cwb-nav-shell">
+        <header class="website-header cwb-pill">
+            <div class="cwb-grid">
+                <div class="cwb-left">
+                    <a class="cwb-brand" href="/" aria-label="El Buen Pastor, inicio">
+                        <img class="cwb-brand-svg logo-light" src="/images/branding/ebp-logo-light-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+                        <img class="cwb-brand-svg logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="207" height="42">
+                    </a>
+                </div>
+                <div class="cwb-center">
+                    <nav class="cwb-nav" aria-label="Principal">
+                        <span class="cwb-nav-pill-bg" aria-hidden="true"></span>
+                        <a data-page="inicio" href="/" data-i18n="nav_home">Inicio</a>
+                        <a data-page="himnos" href="/himnos" data-i18n="nav_hymns">Himnos</a>
+                        <a data-page="favoritos" href="/favoritos"><span data-i18n="nav_favorites">Favoritos</span></a>
+                        <a href="/churches/" data-i18n="nav_churches">Iglesias</a>
+                        <a href="/support" data-i18n="nav_support">Soporte</a>
+                    </nav>
+                </div>
+                <div class="cwb-right">
+                    
+                    <div class="cwb-desktop-actions">
+                        <a class="cwb-search-btn" href="/himnos" aria-label="Buscar en el himnario" style="text-decoration:none">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                            <span class="cwb-kbds"><kbd>⌘</kbd><kbd>K</kbd></span>
+                        </a>
+                        <button id="lang-toggle" class="lang-toggle" type="button" aria-label="Switch to English">EN</button>
+                        <a class="cwb-cta-desktop" href="/app/" data-i18n="nav_download">Descargar</a>
+                    </div>
+                    <div class="cwb-mobile-actions">
+                        <button id="cwb-menu-open" class="cwb-menu-trigger" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="cwb-drawer">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
     </div>
-    <div class="body">
-      <span class="eyebrow">Iglesia El Buen Pastor · App Oficial</span>
-      <h1>Lleva tu Himnario Contigo</h1>
-      <p class="subtitle">637 himnos y 124 estribillos con audio sin conexión, directorio de iglesias verificadas, amistades, widget del Versículo del Día e inicio con Apple o Google.</p>
 
-      <div class="feature-pills" aria-label="Funciones principales">
-        <span class="feature-pill">Audio sin conexión</span>
-        <span class="feature-pill">Mapa de iglesias</span>
-        <span class="feature-pill">Widget del Versículo</span>
-        <span class="feature-pill">Amistades y listas</span>
-      </div>
+    <!-- Mobile Vaul Bottom-Sheet Drawer -->
+    <div id="cwb-backdrop" class="cwb-backdrop" aria-hidden="true"></div>
+    <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true">
+        <div class="cwb-drawer-handle" aria-hidden="true"></div>
+        <div class="cwb-drawer-head">
+            <h2>Menú</h2>
+            <button id="cwb-menu-close" class="cwb-drawer-close" type="button" aria-label="Cerrar menú">×</button>
+        </div>
+        <div class="cwb-drawer-body">
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Himnario</p>
+                <a class="cwb-drawer-item" href="/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span><strong data-i18n="nav_home">Inicio</strong><small>Vista principal</small></span></a>
+                <a class="cwb-drawer-item" href="/himnos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span><strong data-i18n="nav_hymns">Himnos e Índice</strong><small>637 himnos, 124 estribillos y A–Z</small></span></a>
+                <a class="cwb-drawer-item" href="/favoritos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span><span><strong data-i18n="nav_favorites">Favoritos</strong><small>Tus alabanzas y listas</small></span></a>
+                <a class="cwb-drawer-item" href="/churches/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span><span><strong data-i18n="nav_churches">Iglesias</strong><small>Mapa verificado y horarios</small></span></a>
+                <a class="cwb-drawer-item" href="/support"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span><strong data-i18n="nav_support">Soporte</strong><small>Ayuda, preguntas y reportes</small></span></a>
+            </div>
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Aplicación</p>
+                <a class="cwb-drawer-item" href="/app/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg></span><span><strong data-i18n="cta_app_store">Descargar la aplicación</strong><small>iPhone, iPad y Android · v2.0</small></span></a>
+            </div>
+            <div class="cwb-drawer-group">
+                <p class="cwb-drawer-label">Apariencia e idioma</p>
+                <div class="cwb-drawer-row">
+                    <div class="theme-seg-pill" role="group" aria-label="Apariencia">
+                <button type="button" class="theme-seg-btn" data-theme-value="dark" data-state="inactive" aria-label="Modo oscuro" title="Oscuro">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                </button>
+                <button type="button" class="theme-seg-btn" data-theme-value="system" data-state="inactive" aria-label="Tema del sistema" title="Sistema">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+                </button>
+                <button type="button" class="theme-seg-btn" data-theme-value="light" data-state="active" aria-label="Modo claro" title="Claro">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707.707"/></svg>
+                </button>
+            </div>
+                    <button id="cwb-drawer-lang" class="cwb-drawer-lang" type="button">ES / EN</button>
+                </div>
+            </div>
+        </div>
+    </aside>
 
-      <a id="smart-cta" class="cta-primary" href="https://apps.apple.com/app/id6794435414">
-        <span id="smart-cta-text">Descargar la Aplicación</span>
-      </a>
+    <main class="app-share-wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px">
+            <a class="v2-web-link" style="margin:0" href="/">← Volver al inicio</a>
+            <div class="lang-seg-pill" role="group" aria-label="Idioma / Language">
+                <button type="button" class="lang-seg-btn is-active" data-app-lang="es" aria-pressed="true">Español</button>
+                <button type="button" class="lang-seg-btn" data-app-lang="en" aria-pressed="false">English</button>
+            </div>
+        </div>
 
-      <a class="cta-secondary" href="el-buen-pastor-himnario://">
-        ¿Ya tienes la app? Abrir ahora ↗
-      </a>
+        <section class="app-share-card">
+            <div class="app-share-copy">
+                <div class="app-share-head">
+                    <picture>
+                        <source srcset="../images/branding/app-icon-v2.webp" type="image/webp">
+                        <img src="../images/branding/app-icon-v2.png" alt="Ícono Himnario El Buen Pastor" width="58" height="58">
+                    </picture>
+                    <p class="v2-kicker" id="app-kicker" style="margin:0">HIMNARIO EL BUEN PASTOR · VERSIÓN 2.0</p>
+                </div>
+                <h1 id="app-title">Lleva el himnario contigo.</h1>
+                <p class="doc-lead" id="app-sub">637 himnos y 124 estribillos con audio sin conexión, lectura en iPad, versículo diario y directorio verificado de iglesias.</p>
 
-      <div class="badges-row">
-        <a id="ios-badge" class="badge-link" href="https://apps.apple.com/app/id6794435414" target="_blank" rel="noopener noreferrer" aria-label="Descargar en el App Store">
-          <img class="store-img" src="../images/branding/app-store-badge-black.png" alt="Disponible en el App Store">
-        </a>
-        <a id="android-badge" class="badge-link" href="https://play.google.com/apps/testing/com.elbuenpastor.himnario" target="_blank" rel="noopener noreferrer" aria-label="Descargar en Google Play">
-          <img class="store-img" src="../images/branding/google-play-badge-black.svg" alt="Disponible en Google Play">
-        </a>
-      </div>
+                <div class="app-share-ctas">
+                    <a id="smart-cta" class="ch-btn-primary" style="height:46px;padding:0 24px;font-size:15px" href="https://apps.apple.com/app/id6794435414" target="_blank" rel="noopener noreferrer">Descargar en App Store</a>
+                    <a id="open-app-link" class="ch-btn-secondary" style="height:46px;padding:0 20px;font-size:14.5px" href="el-buen-pastor-himnario://">¿Ya la tienes? Abrir ↗</a>
+                </div>
 
-      <div class="qr-section">
-        <img class="qr-img" src="../downloads/ebp-smart-app-qr.png" alt="Código QR para descargar Himnario El Buen Pastor" width="148" height="148">
-        <span class="qr-caption">Escanea con la cámara de tu teléfono para instalar</span>
-      </div>
+                <div class="store-badges" style="margin-top:6px">
+                    <a class="app-store-badge-link" href="https://apps.apple.com/app/id6794435414" target="_blank" rel="noopener noreferrer">
+                        <span class="store-badge-art">
+                            <img class="badge-light" src="../images/branding/app-store-badge-black.svg" alt="App Store">
+                            <img class="badge-dark" src="../images/branding/app-store-badge-white.svg" alt="App Store">
+                        </span>
+                    </a>
+                    <a class="google-play-badge-link" href="https://play.google.com/apps/testing/com.elbuenpastor.himnario" target="_blank" rel="noopener noreferrer">
+                        <span class="store-badge-art">
+                            <img class="badge-light" src="../images/branding/google-play-badge-black.svg" alt="Google Play">
+                            <img class="badge-dark" src="../images/branding/google-play-badge-white.svg" alt="Google Play">
+                        </span>
+                    </a>
+                </div>
 
-      <div class="footer-links">
-        <a class="web-link" href="../">Himnario web →</a>
-        <a class="web-link" href="../churches/">Directorio de iglesias →</a>
-      </div>
-    </div>
-  </main>
+                <div class="app-share-qr">
+                    <img class="qr-light" src="/downloads/ebp-smart-app-qr.png?v=20261204-v16" alt="Código QR para instalar Himnario El Buen Pastor" width="108" height="108">
+                    <img class="qr-dark" src="/downloads/ebp-smart-app-qr-dark.png?v=20261204-v16" alt="Código QR para instalar Himnario El Buen Pastor" width="108" height="108">
+                    <div>
+                        <strong id="qr-head">Escanea con tu teléfono</strong>
+                        <span id="qr-desc">Disponible en iOS, iPadOS, Android y Web.</span>
+                        <div style="display:flex;gap:14px;margin-top:8px">
+                            <a class="v2-web-link" style="margin:0;font-size:13.5px" href="/himnos" id="link-web">Himnario web →</a>
+                            <a class="v2-web-link" style="margin:0;font-size:13.5px" href="/churches/" id="link-ch">Iglesias →</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
-  <script>
-    (function () {
-      var ua = navigator.userAgent || navigator.vendor || window.opera || '';
-      var isAndroid = /android/i.test(ua);
-      var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      var cta = document.getElementById('smart-cta');
-      var ctaText = document.getElementById('smart-cta-text');
-      var iosBadge = document.getElementById('ios-badge');
-      var androidBadge = document.getElementById('android-badge');
+            <div style="display:flex;justify-content:center">
+                <figure class="sharp-iphone ">
+                        <span class="ant ant-tl" aria-hidden="true"></span><span class="ant ant-tr" aria-hidden="true"></span>
+                        <span class="ant ant-bl" aria-hidden="true"></span><span class="ant ant-br" aria-hidden="true"></span>
+                        <span class="hw hw-act" aria-hidden="true"></span><span class="hw hw-v1" aria-hidden="true"></span>
+                        <span class="hw hw-v2" aria-hidden="true"></span><span class="hw hw-pwr" aria-hidden="true"></span>
+                        <span class="hw hw-cam" aria-hidden="true"></span>
+                        <div class="sharp-iphone-glass">
+                            <picture>
+                                <source srcset="../mockups/v2/home.webp" type="image/webp">
+                                <img src="../mockups/v2/home.png" alt="Himnario El Buen Pastor en iPhone" width="1206" height="2622">
+                            </picture>
+                        </div>
+                    </figure>
+            </div>
+        </section>
 
-      var iosUrl = 'https://apps.apple.com/app/id6794435414';
-      var androidUrl = 'https://play.google.com/apps/testing/com.elbuenpastor.himnario';
+        <div class="platform-strip" aria-label="Plataformas disponibles">
+                    <p class="platform-strip-label" data-i18n="platforms_label">Disponible en iOS, iPadOS, Android y Web</p>
+                    <div class="platform-icons" aria-hidden="true">
+                        <span class="platform-ico" title="iPhone y Android">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 5.2h3"/><path d="M10.2 18.8h3.6"/></svg>
+                        </span>
+                        <span class="platform-ico" title="iPad">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="2.6"/><path d="M10.2 18.8h3.6"/></svg>
+                        </span>
+                        <span class="platform-ico" title="Web">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5V6.6A2.1 2.1 0 0 1 6.6 4.5h10.8a2.1 2.1 0 0 1 2.1 2.1v9.9"/><path d="M2.2 17.5h19.6a.7.7 0 0 1 .7.7v.3a1.5 1.5 0 0 1-1.5 1.5H3a1.5 1.5 0 0 1-1.5-1.5v-.3a.7.7 0 0 1 .7-.7Z"/><path d="M10.2 6.8h3.6"/></svg>
+                        </span>
+                    </div>
+                </div>
+    </main>
 
-      if (isIOS) {
-        cta.href = iosUrl;
-        ctaText.textContent = 'Descargar en el App Store';
-        iosBadge.classList.add('active-platform');
-      } else if (isAndroid) {
-        cta.href = androidUrl;
-        ctaText.textContent = 'Descargar en Google Play';
-        androidBadge.classList.add('active-platform');
-      } else {
-        cta.href = iosUrl;
-        ctaText.textContent = 'Descargar en App Store / Google Play';
+            <footer class="v2-footer">
+                <div class="v2-footer-left">
+                    <span>© 2026 Himnario El Buen Pastor</span>
+                    <a href="/app/">App</a>
+                    <a href="/support">Soporte</a>
+                    <a href="/identidad" data-i18n="footer_identity">Identidad</a>
+                    <a href="/feedback" data-i18n="footer_feedback">Comentarios</a>
+                    <a href="/privacy" data-i18n="footer_privacy">Privacidad</a>
+                    <a href="/terms" data-i18n="footer_terms">Términos</a>
+                </div>
+                <div class="theme-seg-pill" role="group" aria-label="Apariencia">
+                <button type="button" class="theme-seg-btn" data-theme-value="dark" data-state="inactive" aria-label="Modo oscuro" title="Oscuro">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                </button>
+                <button type="button" class="theme-seg-btn" data-theme-value="system" data-state="inactive" aria-label="Tema del sistema" title="Sistema">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+                </button>
+                <button type="button" class="theme-seg-btn" data-theme-value="light" data-state="active" aria-label="Modo claro" title="Claro">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707.707"/></svg>
+                </button>
+            </div>
+            </footer>
+
+    <script>
+    (() => {
+      const ua = navigator.userAgent || '';
+      const isAndroid = /android/i.test(ua);
+      const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const iosUrl = 'https://apps.apple.com/app/id6794435414';
+      const androidUrl = 'https://play.google.com/apps/testing/com.elbuenpastor.himnario';
+      const goParam = new URLSearchParams(location.search).get('go');
+      // Smart Instant Router: when scanned via QR (?go=1) on iPhone/iPad, jump straight to App Store!
+      if (goParam === '1' && isIOS) {
+        try { history.replaceState(null, '', '/app/'); } catch {}
+        const cta = document.getElementById('smart-cta');
+        if (cta) cta.textContent = 'Abriendo App Store…';
+        setTimeout(() => { window.location.href = iosUrl; }, 120);
       }
+      const btns = [...document.querySelectorAll('[data-app-lang]')];
+      let curAppLang = 'es';
+      const setLang = (code, broadcast = false) => {
+        const en = code === 'en';
+        curAppLang = en ? 'en' : 'es';
+        document.documentElement.lang = curAppLang;
+        document.getElementById('app-kicker').textContent = en ? 'EL BUEN PASTOR HYMNAL · VERSION 2.0' : 'HIMNARIO EL BUEN PASTOR · VERSIÓN 2.0';
+        document.getElementById('app-title').textContent = en ? 'Carry the hymnal with you.' : 'Lleva el himnario contigo.';
+        document.getElementById('app-sub').textContent = en
+          ? '637 hymns and 124 choruses with offline audio, native iPad support, daily Bible verse, and our verified church directory.'
+          : '637 himnos y 124 estribillos con audio sin conexión, lectura en iPad, versículo diario y directorio verificado de iglesias.';
+        document.getElementById('open-app-link').textContent = en ? 'Already installed? Open ↗' : '¿Ya la tienes? Abrir ↗';
+        document.getElementById('qr-head').textContent = en ? 'Scan with your phone' : 'Escanea con tu teléfono';
+        document.getElementById('qr-desc').textContent = en ? 'Available on iOS, iPadOS, Android & Web.' : 'Disponible en iOS, iPadOS, Android y Web.';
+        document.getElementById('link-web').textContent = en ? 'Web hymnal →' : 'Himnario web →';
+        document.getElementById('link-ch').textContent = en ? 'Churches →' : 'Iglesias →';
+        const cta = document.getElementById('smart-cta');
+        if (isAndroid) { cta.href = androidUrl; cta.textContent = en ? 'Download on Google Play' : 'Descargar en Google Play'; }
+        else if (isIOS) { cta.href = iosUrl; cta.textContent = en ? 'Download on App Store' : 'Descargar en App Store'; }
+        else { cta.href = iosUrl; cta.textContent = en ? 'Download for iPhone & iPad' : 'Descargar para iPhone y iPad'; }
+        btns.forEach(b => {
+          const on = b.dataset.appLang === curAppLang;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+        if (broadcast && window.EBPLang?.get?.() !== curAppLang) {
+          window.EBPLang?.set?.(curAppLang);
+        }
+      };
+      btns.forEach(b => b.addEventListener('click', () => setLang(b.dataset.appLang, true)));
+      window.addEventListener('ebp:langchange', ev => {
+        const next = ev?.detail?.lang === 'en' ? 'en' : 'es';
+        if (next !== curAppLang) setLang(next, false);
+      });
+      let savedLang = 'es';
+      try {
+        const s = localStorage.getItem('ebp_web_lang') || localStorage.getItem('ebp-lang');
+        if (s === 'en' || s === 'es') savedLang = s;
+      } catch {}
+      setLang(window.EBPLang?.get?.() || savedLang, false);
     })();
-  </script>
+    </script>
 </body>
 </html>

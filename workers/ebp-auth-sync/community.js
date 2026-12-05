@@ -2376,6 +2376,10 @@ export async function handleCommunity(
     return json({ ok: true });
   }
   const UPLOAD_PREFIX = "https://audio.himnarioebp.com/church-photos/uploads/";
+  const PENDING_PREFIX = "https://audio.himnarioebp.com/church-photos/pending/";
+  const isManagedChurchPhotoUrl = (u) =>
+    typeof u === "string" &&
+    (u.startsWith(UPLOAD_PREFIX) || u.startsWith(PENDING_PREFIX));
   const parsePhotosRow = (r) => {
     const list = [];
     if (typeof r?.photos_json === "string" && r.photos_json.trim()) {
@@ -2408,10 +2412,7 @@ export async function handleCommunity(
       return;
     const keep = new Set(newUrls);
     const toDelete = oldUrls
-      .filter(
-        (u) =>
-          typeof u === "string" && u.startsWith(UPLOAD_PREFIX) && !keep.has(u),
-      )
+      .filter((u) => isManagedChurchPhotoUrl(u) && !keep.has(u))
       .map((u) => u.slice("https://audio.himnarioebp.com/".length));
     for (const key of toDelete) {
       try {
@@ -2782,6 +2783,163 @@ export async function handleCommunity(
       await deleteRemovedChurchPhotos(parsePhotosRow(existing), []);
     }
     return json({ ok: true });
+  }
+  if (path === "/mod/church-updates" && method === "GET") {
+    const rows = await all(
+      `SELECT r.*,
+              c.name AS cur_name, c.pastor_name AS cur_pastor_name, c.address AS cur_address,
+              c.city AS cur_city, c.state AS cur_state, c.country AS cur_country,
+              c.postal_code AS cur_postal_code, c.lat AS cur_lat, c.lng AS cur_lng,
+              c.service_times AS cur_service_times, c.photo_url AS cur_photo_url, c.photos_json AS cur_photos_json
+       FROM church_update_requests r
+       LEFT JOIN churches c ON c.id = r.church_id
+       ORDER BY CASE WHEN r.status='pending' THEN 0 WHEN r.status='approved' THEN 1 ELSE 2 END, r.created_at DESC
+       LIMIT 100`,
+    );
+    const parseJsonSafe = (raw, fallback) => {
+      try {
+        const parsed = JSON.parse(raw || "");
+        return parsed ?? fallback;
+      } catch {
+        return fallback;
+      }
+    };
+    return json({
+      updates: rows.map((r) => ({
+        id: r.id,
+        churchId: r.church_id,
+        status: r.status,
+        changeTypes: parseJsonSafe(r.change_types_json, []),
+        proposed: parseJsonSafe(r.proposed_json, {}),
+        photosMode: r.photos_mode || "keep",
+        proposedPhotos: parseJsonSafe(r.proposed_photos_json, []),
+        reason: r.reason ?? null,
+        submitterName: r.submitter_name ?? null,
+        submitterContact: r.submitter_contact ?? null,
+        createdAt: r.created_at,
+        reviewedAt: r.reviewed_at ?? null,
+        current: r.cur_name
+          ? {
+              id: r.church_id,
+              name: r.cur_name,
+              pastorName: r.cur_pastor_name ?? null,
+              address: r.cur_address,
+              city: r.cur_city,
+              state: r.cur_state ?? null,
+              country: r.cur_country,
+              postalCode: r.cur_postal_code ?? null,
+              lat: Number(r.cur_lat),
+              lng: Number(r.cur_lng),
+              serviceTimes: r.cur_service_times ?? null,
+              photos: parsePhotosRow({
+                photo_url: r.cur_photo_url,
+                photos_json: r.cur_photos_json,
+              }),
+            }
+          : null,
+      })),
+    });
+  }
+  const modUpdateAction = path.match(
+    /^\/mod\/church-updates\/([a-z0-9-]+)\/(approve|reject)$/i,
+  );
+  if (modUpdateAction && method === "POST") {
+    const [, reqId, action] = modUpdateAction;
+    const reqRow = await env.DB.prepare(
+      "SELECT * FROM church_update_requests WHERE id=?1",
+    )
+      .bind(reqId)
+      .first();
+    if (!reqRow) fail(404, "update_request_not_found");
+    if (reqRow.status !== "pending") fail(409, "update_request_already_reviewed");
+
+    let proposedPhotos = [];
+    try {
+      const p = JSON.parse(reqRow.proposed_photos_json || "[]");
+      if (Array.isArray(p)) proposedPhotos = p.filter((u) => typeof u === "string" && u.trim());
+    } catch {}
+
+    if (action === "reject") {
+      await env.DB.prepare(
+        "UPDATE church_update_requests SET status='rejected', reviewed_at=?2 WHERE id=?1",
+      )
+        .bind(reqId, now)
+        .run();
+      if (proposedPhotos.length) {
+        await deleteRemovedChurchPhotos(proposedPhotos, []);
+      }
+      return json({ ok: true, id: reqId, status: "rejected" });
+    }
+
+    const live = await env.DB.prepare(
+      "SELECT * FROM churches WHERE id=?1",
+    )
+      .bind(reqRow.church_id)
+      .first();
+    if (!live) fail(404, "church_not_found");
+
+    let proposed = {};
+    try {
+      const p = JSON.parse(reqRow.proposed_json || "{}");
+      if (p && typeof p === "object" && !Array.isArray(p)) proposed = p;
+    } catch {}
+
+    const existingPhotos = parsePhotosRow(live);
+    let finalPhotos = existingPhotos;
+    if (reqRow.photos_mode === "replace" && proposedPhotos.length) {
+      finalPhotos = [...new Set(proposedPhotos)].slice(0, 10);
+    } else if (reqRow.photos_mode === "add" && proposedPhotos.length) {
+      finalPhotos = [...new Set([...existingPhotos, ...proposedPhotos])].slice(0, 10);
+    }
+
+    const merged = parseChurchInput(
+      {
+        name: proposed.name !== undefined ? proposed.name : live.name,
+        pastorName:
+          proposed.pastorName !== undefined ? proposed.pastorName : live.pastor_name,
+        address: proposed.address !== undefined ? proposed.address : live.address,
+        city: proposed.city !== undefined ? proposed.city : live.city,
+        state: proposed.state !== undefined ? proposed.state : live.state,
+        country: proposed.country !== undefined ? proposed.country : live.country,
+        postalCode:
+          proposed.postalCode !== undefined ? proposed.postalCode : live.postal_code,
+        lat: proposed.lat !== undefined ? proposed.lat : live.lat,
+        lng: proposed.lng !== undefined ? proposed.lng : live.lng,
+        serviceTimes:
+          proposed.serviceTimes !== undefined
+            ? proposed.serviceTimes
+            : live.service_times,
+        contactInfo: live.contact_info,
+        photos: finalPhotos,
+      },
+      true,
+    );
+
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE churches SET name=?2,pastor_name=?3,address=?4,city=?5,state=?6,country=?7,postal_code=?8,lat=?9,lng=?10,service_times=?11,photo_url=?12,photos_json=?13 WHERE id=?1",
+      ).bind(
+        live.id,
+        merged.name,
+        merged.pastorName,
+        merged.address,
+        merged.city,
+        merged.state,
+        merged.country,
+        merged.postalCode,
+        merged.lat,
+        merged.lng,
+        merged.serviceTimes,
+        merged.photoUrl,
+        merged.photosJson,
+      ),
+      env.DB.prepare(
+        "UPDATE church_update_requests SET status='approved', reviewed_at=?2 WHERE id=?1",
+      ).bind(reqId, now),
+    ]);
+
+    await deleteRemovedChurchPhotos(existingPhotos, merged.photos);
+    return json({ ok: true, id: reqId, churchId: live.id, status: "approved" });
   }
   // Public ranking for the "Más gustados" filter. Likes only: dislike counts
   // stay private to the administrator, and hymns nobody liked are left out

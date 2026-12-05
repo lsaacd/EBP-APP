@@ -7,7 +7,10 @@
     "EMAIL_FROM": "Himnario El Buen Pastor <cuenta@auth.himnarioebp.com>",
     "ACCOUNT_ACTION_URL": "https://himnarioebp.com/account.html",
     "APPLE_CLIENT_IDS": "com.elbuenpastor",
-    "GOOGLE_CLIENT_IDS": "242867050819-vgirqp4m77rrthvhis46kbiajmcg9qce.apps.googleusercontent.com"
+    "GOOGLE_CLIENT_IDS": "242867050819-vgirqp4m77rrthvhis46kbiajmcg9qce.apps.googleusercontent.com",
+    "MAPKIT_TEAM_ID": "VV6BQ35L5N",
+    "MAPKIT_KEY_ID": "M6TFB983YL",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGge8Q8PR1ew1yX2"
   },
   "send_email": [
     {

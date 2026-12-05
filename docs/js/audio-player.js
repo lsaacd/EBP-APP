@@ -1,7 +1,7 @@
 /* One shared audio element: playback survives catalog and reader navigation. */
 window.EBPAudio={create({data,onRead,onFavorite,isFavorite}){
  const $=id=>document.getElementById(id),make=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text!=null)e.textContent=text;return e;};
- const cover='images/hymn-cover.png',byId=new Map(data.map(h=>[h.id,h])),audio=$('audio');audio.hidden=true;audio.controls=false;document.body.append(audio);
+ const cover='/images/hymn-cover.png',byId=new Map(data.map(h=>[h.id,h])),audio=$('audio');audio.hidden=true;audio.controls=false;document.body.append(audio);
  let current=null,queue=[],shuffle=false,repeat='off',readerId=null,playVersion=0,listsHost=null;
  let lists=[];try{const raw=JSON.parse(localStorage.getItem('ebp-lists')||'[]');if(Array.isArray(raw))lists=raw.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&Array.isArray(p.ids)).map(p=>({...p,ids:p.ids.filter(id=>byId.has(id))}));}catch{}
  const image=(cls)=>{const img=make('img',cls);img.src=cover;img.alt='Portada de Himnario El Buen Pastor';img.width=72;img.height=72;return img;};
@@ -57,7 +57,7 @@ window.EBPAudio={create({data,onRead,onFavorite,isFavorite}){
  }
  async function play(id,ids){const h=byId.get(id);if(!h?.hasAudio)return false;const version=++playVersion;message.textContent='';
   if(ids)queue=[...new Set(ids)].filter(x=>byId.get(x)?.hasAudio);if(!queue.includes(id))queue=[id];
-  if(current!==id){audio.pause();current=id;const base=window.EBP_AUDIO_BASE_URL||new URL('audio/',document.baseURI).href;audio.src=new URL(encodeURIComponent(h.audioFile),base.endsWith('/')?base:`${base}/`).href;audio.load();seek.value='0';elapsed.textContent='0:00';duration.textContent='0:00';seek.disabled=true;}
+  if(current!==id){audio.pause();current=id;const base=window.EBP_AUDIO_BASE_URL||new URL('/audio/',location.origin).href;audio.src=new URL(encodeURIComponent(h.audioFile),base.endsWith('/')?base:`${base}/`).href;audio.load();seek.value='0';elapsed.textContent='0:00';duration.textContent='0:00';seek.disabled=true;}
   dock.hidden=false;document.body.classList.add('has-audio-player');
   if('mediaSession'in navigator&&typeof MediaMetadata!=='undefined'){navigator.mediaSession.metadata=new MediaMetadata({title:h.title,artist:h.audioCredit?.name||h.author||'Himnario El Buen Pastor',album:'Himnario El Buen Pastor',artwork:[{src:new URL(cover,document.baseURI).href,sizes:'1024x1024',type:'image/png'}]});}
   sync();try{await audio.play();if(version!==playVersion)return false;sync();return true;}catch(e){if(version!==playVersion||e.name==='AbortError')return false;message.textContent=e.name==='NotAllowedError'?'Pulsa reproducir para escuchar.':'No se pudo reproducir la grabación. Intenta de nuevo.';sync();return false;}

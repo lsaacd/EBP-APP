@@ -180,7 +180,7 @@ function renderGlorifyEmail({ en, reset, link, userName }) {
                 ${fallbackLabel}
               </p>
               <p style="margin:0;font-size:12px;line-height:1.45;word-break:break-all;">
-                <a href="${safeLink}" style="color:#E08E93;text-decoration:underline;">${safeLink}</a>
+                <a href="${safeLink}" style="color:#E5DFD7;text-decoration:underline;">${safeLink}</a>
               </p>
             </td>
           </tr>
