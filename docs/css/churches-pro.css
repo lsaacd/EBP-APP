@@ -193,19 +193,32 @@ body.dark .ch-layers-popover,
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.70);
 }
 .ch-layers-grid-5 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.ch-layers-grid-5 .ios-layer-tile {
+  width: calc((100% - 20px) / 3);
 }
 .ch-layer-swatch {
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 14px;
+  border-radius: 15px;
   overflow: hidden;
-  border: 2px solid transparent;
+  border: 2px solid rgba(23, 18, 17, 0.08);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.10);
   position: relative;
-  transition: border-color 180ms ease, transform 180ms ease;
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+body.dark .ch-layer-swatch,
+.ios-map-box.is-dark-chrome .ch-layer-swatch {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.ios-layer-tile:hover .ch-layer-swatch {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
 }
 .ch-layer-swatch img {
   display: block;
@@ -213,12 +226,14 @@ body.dark .ch-layers-popover,
   height: 100%;
   object-fit: cover;
 }
-.ch-layer-swatch.is-muted img { filter: saturate(0.28) contrast(0.92) brightness(1.04); }
-.ch-layer-swatch.is-pure-sat img { filter: contrast(1.06) saturate(1.12); }
-.ios-layer-tile.is-selected .ch-layer-swatch { border-color: #6e1619; }
+.ios-layer-tile.is-selected .ch-layer-swatch {
+  border-color: #6e1619;
+  box-shadow: 0 0 0 2px rgba(110, 22, 25, 0.22);
+}
 body.dark .ios-layer-tile.is-selected .ch-layer-swatch,
 .ios-map-box.is-dark-chrome .ios-layer-tile.is-selected .ch-layer-swatch {
   border-color: #fcf9f2;
+  box-shadow: 0 0 0 2px rgba(252, 249, 242, 0.24);
 }
 .ch-layers-switches {
   margin-top: 13px;
@@ -1004,7 +1019,7 @@ body.dark .ch-sched-card { background: rgba(255, 255, 255, 0.04); }
   color: var(--ebp-burgundy);
 }
 body.dark .ch-sched-row.is-today > div strong {
-  color: #f3c4b3;
+  color: #c8bfb2;
 }
 .ch-sched-note {
   display: block;

@@ -377,12 +377,12 @@
   }
 
   function init() {
-    // 0. Brand wordmark hover tint overlay (Light: #171211 -> #6E1619 burgundy; Dark: #FCF9F2 -> #E07A7E warm rose-burgundy)
+    // 0. Brand wordmark hover tint overlay (Light: #171211 -> #6E1619 burgundy; Dark: #FCF9F2 -> #C8BFB2 warm stone grey)
     document.querySelectorAll('.cwb-brand').forEach(brand => {
       if (brand.querySelector('.cwb-brand-hover')) return;
       [
-        ['logo-light', '/images/branding/ebp-wordmark-hover-light.svg'],
-        ['logo-dark', '/images/branding/ebp-wordmark-hover-dark.svg'],
+        ['logo-light', '/images/branding/ebp-wordmark-hover-light.svg?v=20261204-v20'],
+        ['logo-dark', '/images/branding/ebp-wordmark-hover-dark.svg?v=20261204-v20'],
       ].forEach(([cls, src]) => {
         const im = document.createElement('img');
         im.className = `cwb-brand-svg cwb-brand-hover ${cls}`;

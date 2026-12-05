@@ -715,6 +715,45 @@
     const COLOR_SCHEMES = mk ? (mk.Map?.ColorSchemes || mk.ColorScheme || { Light: 'light', Dark: 'dark' }) : null;
     const VIS = mk ? (mk.FeatureVisibility || { Hidden: 'hidden', Adaptive: 'adaptive', Visible: 'visible' }) : null;
 
+    // Reusable Smooth Cursor-Anchored Mouse-Wheel Zoom for Apple MapKit JS (Main Map + Modal Mini-Maps)
+    function attachAppleWheelZoom(targetEl, getMapInstance, stopProp = false) {
+      if (!targetEl) return;
+      targetEl.addEventListener('wheel', e => {
+        const m = getMapInstance();
+        if (!m || !mk) return;
+        if (Math.abs(e.deltaY) < 0.01) return;
+        e.preventDefault();
+        if (stopProp) e.stopPropagation();
+        let dy = e.deltaY;
+        if (e.deltaMode === 1) dy *= 28;
+        else if (e.deltaMode === 2) dy *= 240;
+        const clamped = Math.max(-180, Math.min(180, dy));
+        const scale = Math.exp(clamped * (e.ctrlKey ? 0.0085 : 0.0026));
+        const curRegion = m.region;
+        const nextLatD = Math.max(0.0005, Math.min(110, curRegion.span.latitudeDelta * scale));
+        const nextLngD = Math.max(0.0005, Math.min(170, curRegion.span.longitudeDelta * scale));
+        const ratioLat = nextLatD / curRegion.span.latitudeDelta;
+        const ratioLng = nextLngD / curRegion.span.longitudeDelta;
+
+        let nextCenter = curRegion.center;
+        try {
+          const anchor = m.convertPointOnPageToCoordinate(new DOMPoint(e.pageX, e.pageY));
+          if (anchor && Number.isFinite(anchor.latitude) && Number.isFinite(anchor.longitude)) {
+            const newLat = anchor.latitude + (curRegion.center.latitude - anchor.latitude) * ratioLat;
+            const newLng = anchor.longitude + (curRegion.center.longitude - anchor.longitude) * ratioLng;
+            if (Math.abs(newLat) <= 85 && Math.abs(newLng) <= 180) {
+              nextCenter = new mk.Coordinate(newLat, newLng);
+            }
+          }
+        } catch {}
+
+        m.setRegionAnimated(
+          new mk.CoordinateRegion(nextCenter, new mk.CoordinateSpan(nextLatD, nextLngD)),
+          false,
+        );
+      }, { passive: false });
+    }
+
     if (mk && typeof mk.Map === 'function') {
       map = new mk.Map(canvas, {
         center: new mk.Coordinate(36.7, -119.5),
@@ -733,39 +772,7 @@
       });
       box.dataset.mapEngine = 'apple-mapkit';
 
-      // Smooth Cursor-Anchored Mouse-Wheel Zoom (like Apple Maps Web)
-      canvas.addEventListener('wheel', e => {
-        if (!map || !mk) return;
-        if (Math.abs(e.deltaY) < 0.01) return;
-        e.preventDefault();
-        let dy = e.deltaY;
-        if (e.deltaMode === 1) dy *= 28;
-        else if (e.deltaMode === 2) dy *= 240;
-        const clamped = Math.max(-180, Math.min(180, dy));
-        const scale = Math.exp(clamped * (e.ctrlKey ? 0.0085 : 0.0026));
-        const curRegion = map.region;
-        const nextLatD = Math.max(0.0008, Math.min(110, curRegion.span.latitudeDelta * scale));
-        const nextLngD = Math.max(0.0008, Math.min(170, curRegion.span.longitudeDelta * scale));
-        const ratioLat = nextLatD / curRegion.span.latitudeDelta;
-        const ratioLng = nextLngD / curRegion.span.longitudeDelta;
-
-        let nextCenter = curRegion.center;
-        try {
-          const anchor = map.convertPointOnPageToCoordinate(new DOMPoint(e.pageX, e.pageY));
-          if (anchor && Number.isFinite(anchor.latitude) && Number.isFinite(anchor.longitude)) {
-            const newLat = anchor.latitude + (curRegion.center.latitude - anchor.latitude) * ratioLat;
-            const newLng = anchor.longitude + (curRegion.center.longitude - anchor.longitude) * ratioLng;
-            if (Math.abs(newLat) <= 85 && Math.abs(newLng) <= 180) {
-              nextCenter = new mk.Coordinate(newLat, newLng);
-            }
-          }
-        } catch {}
-
-        map.setRegionAnimated(
-          new mk.CoordinateRegion(nextCenter, new mk.CoordinateSpan(nextLatD, nextLngD)),
-          false,
-        );
-      }, { passive: false });
+      attachAppleWheelZoom(canvas, () => map, false);
 
       // Built-in clustering visual (for future scale to 20+ churches!)
       map.annotationForCluster = cluster => new mk.Annotation(cluster.coordinate, () => {
@@ -2407,7 +2414,10 @@
             showsZoomControl: false,
             showsScale: VIS.Hidden,
             showsPointsOfInterest: true,
+            isScrollEnabled: true,
+            isZoomEnabled: true,
           });
+          attachAppleWheelZoom(mapEl, () => miniMkMap, true);
           miniMkMap.addEventListener('single-tap', e => {
             try {
               const coord = miniMkMap.convertPointOnPageToCoordinate(e.pointOnPage);

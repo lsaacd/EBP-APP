@@ -11,8 +11,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/unified.css?v=20261204-v18">
-    <script defer src="/js/unified.js?v=20261204-v18"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261204-v20">
+    <script defer src="/js/unified.js?v=20261204-v20"></script>
 </head>
 <body>
     <div class="cwb-nav-shell">
@@ -111,12 +111,8 @@
 
         <div class="doc-head">
             <p class="eyebrow" id="fb-eyebrow">TE ESCUCHAMOS</p>
-            <h1 id="fb-h1">Comentarios y colaboración</h1>
-            <p class="doc-lead" id="fb-lead">Reporta una letra o grabación, o comparte sugerencias para mejorar la app, el sitio web y el modo proyector.</p>
-            <div class="fb-tabs" role="tablist">
-                <button id="tab-audio" class="fb-tab" type="button" role="tab" aria-selected="true" data-form="audio">Alabanzas y audio</button>
-                <button id="tab-site" class="fb-tab" type="button" role="tab" aria-selected="false" data-form="site">Sitio web, app y proyector</button>
-            </div>
+            <h1 id="fb-h1">Comentarios y reportes</h1>
+            <p class="doc-lead" id="fb-lead">Reporta una letra, audio o problema técnico, o comparte cualquier sugerencia para el Himnario.</p>
         </div>
 
         <section class="fb-native-card" aria-labelledby="fb-h1">
@@ -129,49 +125,38 @@
                 <button id="fb-send-another" type="button" class="ch-btn-secondary">Enviar otro comentario</button>
             </div>
 
-            <form id="fb-form" novalidate>
+            <form id="fb-form" autocomplete="off" novalidate>
                 <!-- Hidden honeypot -->
                 <div class="fb-hp" aria-hidden="true">
                     <label for="fb-website">Sitio web</label>
                     <input id="fb-website" name="website" type="text" tabindex="-1" autocomplete="off">
                 </div>
 
-                <!-- Category Pills -->
+                <!-- Single Unified Topic Row -->
                 <div class="fb-field">
-                    <label id="fb-cat-label">¿Sobre qué deseas escribir? *</label>
+                    <label id="fb-cat-label">Tema</label>
                     <div id="fb-cat-pills" class="fb-cat-pills" role="group" aria-labelledby="fb-cat-label"></div>
                 </div>
 
-                <!-- Conditional Row: Hymn Ref (audio) OR Platform (site) -->
+                <!-- Primary Message Field (up to 2,000 characters) -->
+                <div class="fb-field">
+                    <label for="fb-message" id="fb-msg-label">Cuéntanos los detalles *</label>
+                    <textarea id="fb-message" minlength="10" maxlength="2000" required placeholder="Describe el error, alabanza, sugerencia o detalle que deseas compartir…"></textarea>
+                    <div class="fb-meta-row">
+                        <span id="fb-msg-hint">Mínimo 10 caracteres. No incluyas contraseñas ni datos sensibles.</span>
+                        <span id="fb-char-count">0 / 2000</span>
+                    </div>
+                </div>
+
+                <!-- Optional Context Row (Hymn ref shown for lyrics/audio topics + optional reply email) -->
                 <div class="fb-form-grid">
                     <div id="fb-hymn-wrap" class="fb-field">
-                        <label for="fb-hymn-ref" id="fb-hymn-label">Número o título de la alabanza</label>
-                        <input id="fb-hymn-ref" type="text" maxlength="80" placeholder="Ej. Himno 186 o Estribillo E12">
-                    </div>
-                    <div id="fb-platform-wrap" class="fb-field" hidden>
-                        <label for="fb-platform" id="fb-platform-label">Plataforma</label>
-                        <select id="fb-platform">
-                            <option value="">Selecciona una plataforma (opcional)</option>
-                            <option value="ios">iPhone (iOS)</option>
-                            <option value="ipad">iPad (iPadOS)</option>
-                            <option value="android">Android</option>
-                            <option value="web">Sitio web</option>
-                            <option value="projector">Modo proyector</option>
-                        </select>
+                        <label for="fb-hymn-ref" id="fb-hymn-label">Número o título de la alabanza (opcional)</label>
+                        <input id="fb-hymn-ref" type="text" maxlength="80" autocomplete="off" placeholder="Ej. Himno 186 o Estribillo E12">
                     </div>
                     <div class="fb-field">
                         <label for="fb-email" id="fb-email-label">Tu correo electrónico (opcional)</label>
                         <input id="fb-email" type="email" maxlength="120" placeholder="Solo si deseas recibir respuesta">
-                    </div>
-                </div>
-
-                <!-- Message -->
-                <div class="fb-field">
-                    <label for="fb-message" id="fb-msg-label">Cuéntanos los detalles *</label>
-                    <textarea id="fb-message" minlength="10" maxlength="2000" required placeholder="Indica la estrofa, palabra o detalle que encontraste…"></textarea>
-                    <div class="fb-meta-row">
-                        <span id="fb-msg-hint">Mínimo 10 caracteres. No incluyas contraseñas ni datos sensibles.</span>
-                        <span id="fb-char-count">0 / 2000</span>
                     </div>
                 </div>
 
@@ -184,7 +169,7 @@
 
                 <div class="fb-submit-row">
                     <p id="fb-privacy-note" style="margin:0;font:400 13px/1.5 var(--font-sans);color:var(--muted)">
-                        Protegido por Cloudflare Turnstile. Consulta nuestra <a href="/privacy" style="color:inherit;text-decoration:underline">Política de privacidad</a>.
+                        Protegido por Cloudflare Turnstile. <a href="/privacy" style="color:inherit;text-decoration:underline">Política de privacidad</a>.
                     </p>
                     <button id="fb-submit" type="submit" class="ch-btn-primary">Enviar mensaje</button>
                 </div>
@@ -218,23 +203,29 @@
     <script>
     (() => {
       const API_BASE = 'https://ebp-himnario-sync.himnario.workers.dev';
+      const TOPICS = [
+        { key: 'lyrics_error', formType: 'audio', category: 'lyrics_error', showHymn: true, es: 'Error en letra', en: 'Lyrics typo' },
+        { key: 'missing_audio', formType: 'audio', category: 'missing_audio', showHymn: true, es: 'Audio / grabación', en: 'Audio / recording' },
+        { key: 'bug', formType: 'site', category: 'bug', showHymn: false, es: 'Fallo / error', en: 'Bug / issue' },
+        { key: 'suggestion', formType: 'site', category: 'suggestion', showHymn: false, es: 'Sugerencia', en: 'Suggestion' },
+        { key: 'other', formType: 'site', category: 'other', showHymn: false, es: 'Otro', en: 'Other' },
+      ];
+
       const COPY = {
         es: {
           eyebrow: 'TE ESCUCHAMOS',
-          h1: 'Comentarios y colaboración',
-          lead: 'Reporta una letra o grabación, o comparte sugerencias para mejorar la app, el sitio web y el modo proyector.',
-          tabAudio: 'Alabanzas y audio',
-          tabSite: 'Sitio web, app y proyector',
-          catLabel: '¿Sobre qué deseas escribir? *',
-          hymnLabel: 'Número o título de la alabanza',
+          h1: 'Comentarios y reportes',
+          lead: 'Reporta una letra, audio o problema técnico, o comparte cualquier sugerencia para el Himnario.',
+          catLabel: 'Tema',
+          hymnLabel: 'Número o título de la alabanza (opcional)',
           hymnPh: 'Ej. Himno 186 o Estribillo E12',
-          platformLabel: 'Plataforma',
           emailLabel: 'Tu correo electrónico (opcional)',
           emailPh: 'Solo si deseas recibir respuesta',
           msgLabel: 'Cuéntanos los detalles *',
-          msgPhAudio: 'Indica la estrofa, palabra o grabación que deseas reportar…',
-          msgPhSite: 'Describe tu sugerencia o el problema que encontraste…',
+          msgPh: 'Describe el error, alabanza, sugerencia o detalle que deseas compartir…',
           msgHint: 'Mínimo 10 caracteres. No incluyas contraseñas ni datos sensibles.',
+          privacyPrefix: 'Protegido por Cloudflare Turnstile. ',
+          privacyLink: 'Política de privacidad',
           submit: 'Enviar mensaje',
           submitting: 'Enviando…',
           okTitle: '¡Gracias por escribirnos!',
@@ -245,37 +236,21 @@
           errTurnstile: 'Completa la verificación de seguridad antes de enviar.',
           errRate: 'Has enviado varios mensajes recientemente. Espera un momento e inténtalo de nuevo.',
           errGeneric: 'No pudimos enviar tu comentario ahora mismo. Intenta de nuevo en unos segundos.',
-          cats: {
-            audio: [
-              ['lyrics_error', 'Error en letra'],
-              ['missing_audio', 'Falta grabación'],
-              ['submit_audio', 'Compartir audio'],
-              ['other', 'Otro'],
-            ],
-            site: [
-              ['suggestion', 'Sugerencia'],
-              ['bug', 'Fallo / error'],
-              ['projector', 'Proyector'],
-              ['other', 'Otro'],
-            ],
-          },
         },
         en: {
           eyebrow: 'WE LISTEN',
           h1: 'Feedback & reports',
-          lead: 'Report a lyrics typo or recording, or share suggestions to improve the mobile app, website, and projector mode.',
-          tabAudio: 'Hymns & audio',
-          tabSite: 'Website, app & projector',
-          catLabel: 'What is this about? *',
-          hymnLabel: 'Hymn / chorus number or title',
+          lead: 'Report a lyrics typo, audio issue, or bug, or share any suggestion for the Hymnal.',
+          catLabel: 'Topic',
+          hymnLabel: 'Hymn / chorus number or title (optional)',
           hymnPh: 'e.g. Hymn 186 or Chorus E12',
-          platformLabel: 'Platform',
           emailLabel: 'Your email (optional)',
           emailPh: 'Only if you would like a reply',
           msgLabel: 'Tell us the details *',
-          msgPhAudio: 'Share the stanza, line, or recording details…',
-          msgPhSite: 'Describe your suggestion or the issue you ran into…',
+          msgPh: 'Describe the issue, hymn, suggestion, or feedback you want to share…',
           msgHint: 'Minimum 10 characters. Do not include passwords or sensitive info.',
+          privacyPrefix: 'Protected by Cloudflare Turnstile. ',
+          privacyLink: 'Privacy policy',
           submit: 'Send message',
           submitting: 'Sending…',
           okTitle: 'Thank you for reaching out!',
@@ -286,26 +261,11 @@
           errTurnstile: 'Please complete the security verification before sending.',
           errRate: 'You have sent several messages recently. Please wait a moment before trying again.',
           errGeneric: 'We could not send your message right now. Please try again in a moment.',
-          cats: {
-            audio: [
-              ['lyrics_error', 'Lyrics typo'],
-              ['missing_audio', 'Missing recording'],
-              ['submit_audio', 'Share a recording'],
-              ['other', 'Other'],
-            ],
-            site: [
-              ['suggestion', 'Suggestion'],
-              ['bug', 'Bug / issue'],
-              ['projector', 'Projector mode'],
-              ['other', 'Other'],
-            ],
-          },
         },
       };
 
       let lang = 'es';
-      let formType = 'audio';
-      let selectedCategory = 'lyrics_error';
+      let selectedTopicKey = 'lyrics_error';
       let tsToken = '';
       let tsWidgetId = null;
       const loadedAt = Date.now();
@@ -313,10 +273,9 @@
       const params = new URLSearchParams(location.search);
       const qHymn = (params.get('hymn') || '').trim();
       const qTitle = (params.get('title') || '').trim();
-      if (params.get('form') === 'site') { formType = 'site'; selectedCategory = 'suggestion'; }
+      if (params.get('form') === 'site') selectedTopicKey = 'suggestion';
       if (qHymn || qTitle) {
-        formType = 'audio';
-        selectedCategory = 'lyrics_error';
+        selectedTopicKey = 'lyrics_error';
         const refInput = document.getElementById('fb-hymn-ref');
         if (refInput) refInput.value = [qHymn, qTitle].filter(Boolean).join(' — ').slice(0, 80);
       }
@@ -328,22 +287,22 @@
       const charEl = document.getElementById('fb-char-count');
       const submitBtn = document.getElementById('fb-submit');
       const pillsWrap = document.getElementById('fb-cat-pills');
-      const tabBtns = [...document.querySelectorAll('.fb-tab')];
       const langBtns = [...document.querySelectorAll('[data-fb-lang]')];
+      const getTopic = () => TOPICS.find(t => t.key === selectedTopicKey) || TOPICS[0];
 
-      function renderCategories() {
-        const cats = COPY[lang].cats[formType];
-        if (!cats.some(([v]) => v === selectedCategory)) selectedCategory = cats[0][0];
+      function renderTopics() {
+        const active = getTopic();
         pillsWrap.innerHTML = '';
-        cats.forEach(([val, label]) => {
+        TOPICS.forEach(t => {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'fb-cat-pill';
-          b.textContent = label;
-          b.setAttribute('aria-pressed', String(val === selectedCategory));
-          b.addEventListener('click', () => { selectedCategory = val; renderCategories(); });
+          b.textContent = lang === 'en' ? t.en : t.es;
+          b.setAttribute('aria-pressed', String(t.key === active.key));
+          b.addEventListener('click', () => { selectedTopicKey = t.key; renderTopics(); });
           pillsWrap.appendChild(b);
         });
+        document.getElementById('fb-hymn-wrap').hidden = !active.showHymn;
       }
 
       function renderUI() {
@@ -352,37 +311,31 @@
         document.getElementById('fb-eyebrow').textContent = d.eyebrow;
         document.getElementById('fb-h1').textContent = d.h1;
         document.getElementById('fb-lead').textContent = d.lead;
-        document.getElementById('tab-audio').textContent = d.tabAudio;
-        document.getElementById('tab-site').textContent = d.tabSite;
         document.getElementById('fb-cat-label').textContent = d.catLabel;
         document.getElementById('fb-hymn-label').textContent = d.hymnLabel;
         document.getElementById('fb-hymn-ref').placeholder = d.hymnPh;
-        document.getElementById('fb-platform-label').textContent = d.platformLabel;
         document.getElementById('fb-email-label').textContent = d.emailLabel;
         document.getElementById('fb-email').placeholder = d.emailPh;
         document.getElementById('fb-msg-label').textContent = d.msgLabel;
-        msgEl.placeholder = formType === 'audio' ? d.msgPhAudio : d.msgPhSite;
+        msgEl.placeholder = d.msgPh;
         document.getElementById('fb-msg-hint').textContent = d.msgHint;
+        const privNote = document.getElementById('fb-privacy-note');
+        if (privNote) {
+          privNote.innerHTML = `${d.privacyPrefix}<a href="/privacy" style="color:inherit;text-decoration:underline">${d.privacyLink}</a>.`;
+        }
         submitBtn.textContent = d.submit;
         document.getElementById('fb-ok-title').textContent = d.okTitle;
         document.getElementById('fb-ok-body').textContent = d.okBody;
         document.getElementById('fb-send-another').textContent = d.another;
 
-        document.getElementById('fb-hymn-wrap').hidden = formType !== 'audio';
-        document.getElementById('fb-platform-wrap').hidden = formType !== 'site';
-        tabBtns.forEach(t => t.setAttribute('aria-selected', String(t.dataset.form === formType)));
         langBtns.forEach(b => {
           const on = b.dataset.fbLang === lang;
           b.classList.toggle('is-active', on);
           b.setAttribute('aria-pressed', String(on));
         });
-        renderCategories();
+        renderTopics();
       }
 
-      tabBtns.forEach(t => t.addEventListener('click', () => {
-        formType = t.dataset.form === 'site' ? 'site' : 'audio';
-        renderUI();
-      }));
       langBtns.forEach(b => b.addEventListener('click', () => {
         lang = b.dataset.fbLang === 'en' ? 'en' : 'es';
         renderUI();
@@ -408,15 +361,19 @@
         if (window.turnstile && tsWidgetId !== null) { window.turnstile.reset(tsWidgetId); tsToken = ''; }
       });
 
-      // Load Cloudflare Turnstile from live Worker config
+      // Load Cloudflare Turnstile from live Worker config (with local preview proxy fallback)
       async function mountTurnstile() {
         const slot = document.getElementById('fb-turnstile');
         if (!slot) return;
         let cfg = null;
-        try {
-          const r = await fetch(API_BASE + '/turnstile/config', { mode: 'cors' });
-          cfg = r.ok ? await r.json() : null;
-        } catch {}
+        const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+        const urls = isLocal ? ['/__local_api/turnstile/config', API_BASE + '/turnstile/config'] : [API_BASE + '/turnstile/config'];
+        for (const u of urls) {
+          try {
+            const r = await fetch(u, u.startsWith('/') ? {} : { mode: 'cors' });
+            if (r.ok) { cfg = await r.json(); break; }
+          } catch {}
+        }
         if (!cfg?.siteKey) {
           slot.innerHTML = `<p style="margin:0;font:400 13px/1.5 var(--font-sans);color:var(--muted)">${lang === 'en' ? 'Security verification is being activated.' : 'La verificación de seguridad se está activando.'}</p>`;
           return;
@@ -446,11 +403,11 @@
         errBox.hidden = true;
         const d = COPY[lang];
         const showErr = m => { errBox.textContent = m; errBox.hidden = false; };
+        const topic = getTopic();
 
         const message = msgEl.value.trim();
         const contactEmail = document.getElementById('fb-email').value.trim();
-        const hymnRef = document.getElementById('fb-hymn-ref').value.trim();
-        const platform = document.getElementById('fb-platform').value;
+        const hymnRef = topic.showHymn ? document.getElementById('fb-hymn-ref').value.trim() : '';
         const website = document.getElementById('fb-website').value.trim();
 
         if (message.length < 10) { showErr(d.errShort); msgEl.focus(); return; }
@@ -464,10 +421,10 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              formType,
-              category: selectedCategory,
-              hymnRef: formType === 'audio' ? hymnRef : '',
-              platform: formType === 'site' ? platform : '',
+              formType: topic.formType,
+              category: topic.category,
+              hymnRef,
+              platform: '',
               message,
               contactEmail,
               website,
