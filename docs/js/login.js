@@ -10,20 +10,23 @@
       accountPageTitle: 'Mi cuenta — Himnario El Buen Pastor',
       eyebrow: 'HIMNARIO EL BUEN PASTOR',
       signInTitle: 'Iniciar sesión',
-      signInLead: 'Sincroniza tus himnos favoritos y listas entre el sitio web y la aplicación.',
+      signInLead: 'Sincroniza tus favoritos, listas y comentarios con la aplicación.',
       registerTitle: 'Crear cuenta',
-      registerLead: 'Guarda tus favoritos en la nube para acceder desde iPhone, iPad, Android y Web.',
+      registerLead: 'Guarda tus himnos favoritos en la nube entre iOS, Android y Web.',
       forgotTitle: 'Restablecer contraseña',
       forgotLead: 'Escribe tu correo electrónico y te enviaremos un enlace seguro para cambiar tu contraseña.',
-      orWithEmail: 'o con correo',
-      tabSignIn: 'Iniciar sesión',
-      tabRegister: 'Crear cuenta',
+      orWithEmail: 'o con correo electrónico',
+      appleSignIn: 'Continuar con Apple',
+      appleSignUp: 'Registrarse con Apple',
+      createNewAccount: 'Crear cuenta nueva',
+      backToSignIn: 'Iniciar sesión',
       nameLabel: 'Nombre completo',
       namePh: 'Ej. María González',
       emailLabel: 'Correo electrónico',
       emailPh: 'nombre@correo.com',
       passwordLabel: 'Contraseña',
-      forgotLink: '¿Olvidaste tu contraseña?',
+      passwordPh: '••••••••',
+      forgotLink: 'Restablecer contraseña',
       passHint: 'Mínimo 8 caracteres. Te enviaremos un correo para verificar tu cuenta.',
       signInBtn: 'Iniciar sesión',
       signingInBtn: 'Verificando…',
@@ -31,8 +34,7 @@
       registeringBtn: 'Creando cuenta…',
       forgotBtn: 'Enviar enlace seguro',
       sendingBtn: 'Enviando…',
-      backToLogin: '← Volver a iniciar sesión',
-      guestNote: 'No necesitas crear una cuenta para leer letras ni escuchar grabaciones.',
+      supportHelp: '¿Tienes dudas? Nuestro equipo de soporte está aquí para ayudarte.',
       showPass: 'Mostrar contraseña',
       hidePass: 'Ocultar contraseña',
       errMissingFields: 'Completa tu correo y contraseña para continuar.',
@@ -44,6 +46,7 @@
       errSuspended: 'Esta cuenta se encuentra suspendida.',
       errRateLimit: 'Demasiados intentos recientes. Espera un momento e inténtalo de nuevo.',
       errGoogleFailed: 'No pudimos completar el acceso con Google. Inténtalo de nuevo o usa tu correo.',
+      errAppleFailed: 'No pudimos completar el acceso con Apple. Inténtalo de nuevo o usa tu correo.',
       errNetwork: 'No pudimos conectar con el servidor en este momento. Intenta de nuevo en unos segundos.',
       forgotSent: 'Si ese correo está registrado, recibirás un enlace en los próximos minutos para restablecer tu contraseña.',
       verifySent: 'Te enviamos un nuevo correo de verificación. Revisa tu bandeja de entrada.',
@@ -140,29 +143,31 @@
       accountPageTitle: 'My account — Himnario El Buen Pastor',
       eyebrow: 'HIMNARIO EL BUEN PASTOR',
       signInTitle: 'Sign in',
-      signInLead: 'Sync your favorite hymns and playlists between the web and the official app.',
+      signInLead: 'Sync your favorites, playlists, and comments with the official app.',
       registerTitle: 'Create account',
-      registerLead: 'Back up your favorites to the cloud across iPhone, iPad, Android, and Web.',
+      registerLead: 'Keep your favorite hymns synced across iPhone, iPad, Android, and Web.',
       forgotTitle: 'Reset password',
       forgotLead: 'Enter your email address and we will send you a secure password reset link.',
       orWithEmail: 'or with email',
-      tabSignIn: 'Sign in',
-      tabRegister: 'Create account',
+      appleSignIn: 'Continue with Apple',
+      appleSignUp: 'Sign up with Apple',
+      createNewAccount: 'Create new account',
+      backToSignIn: 'Back to sign in',
       nameLabel: 'Full name',
       namePh: 'e.g. Maria Gonzalez',
-      emailLabel: 'Email address',
+      emailLabel: 'Email',
       emailPh: 'name@example.com',
       passwordLabel: 'Password',
-      forgotLink: 'Forgot password?',
+      passwordPh: '••••••••',
+      forgotLink: 'Reset password',
       passHint: 'At least 8 characters. We will email you a link to verify your account.',
       signInBtn: 'Sign in',
       signingInBtn: 'Signing in…',
       registerBtn: 'Create account',
       registeringBtn: 'Creating account…',
-      forgotBtn: 'Send secure link',
+      forgotBtn: 'Send reset link',
       sendingBtn: 'Sending…',
-      backToLogin: '← Back to sign in',
-      guestNote: 'No account is required to read lyrics or listen to recordings.',
+      supportHelp: 'Questions? Our support team is here to help.',
       showPass: 'Show password',
       hidePass: 'Hide password',
       errMissingFields: 'Enter your email and password to continue.',
@@ -174,6 +179,7 @@
       errSuspended: 'This account is suspended.',
       errRateLimit: 'Too many recent attempts. Please wait a moment and try again.',
       errGoogleFailed: 'Could not complete Google Sign-In. Try again or sign in with email.',
+      errAppleFailed: 'Could not complete Apple Sign-In. Try again or sign in with email.',
       errNetwork: 'Could not connect to the server right now. Please try again in a few seconds.',
       forgotSent: 'If that email is registered, you will receive a password reset link within a few minutes.',
       verifySent: 'We sent a fresh verification email. Check your inbox.',
@@ -296,6 +302,34 @@
     feedback: [],
   };
 
+  function getSafeNextPath() {
+    try {
+      const raw = new URLSearchParams(location.search).get('next');
+      if (!raw || typeof raw !== 'string') return null;
+      const trimmed = raw.trim();
+      if (!trimmed.startsWith('/') || trimmed.startsWith('//') || /^\/login(?:[/?#]|$)/i.test(trimmed)) {
+        return null;
+      }
+      return trimmed;
+    } catch {
+      return null;
+    }
+  }
+
+  function finishSignInRedirect(user) {
+    if (user?.role === 'admin' && (location.hash === '#admin' || new URLSearchParams(location.search).get('admin') === '1')) {
+      wsTab = 'admin';
+      renderAll();
+      return;
+    }
+    const nextPath = getSafeNextPath();
+    if (nextPath) {
+      window.location.assign(nextPath);
+      return;
+    }
+    renderAll();
+  }
+
   function showAlert(target, msg, kind = '') {
     if (!target) return;
     target.textContent = msg || '';
@@ -328,22 +362,22 @@
     }
   }
 
-  // ── Google Identity Services Button ─────────────────────────────────────
+  // ── Google Identity Services & Sign in with Apple JS ────────────────────
   let gsiInitialized = false;
   let lastGsiWidth = 0;
   function computeGsiButtonWidth() {
     const card = $('auth-guest-view');
     const padX = window.innerWidth <= 640 ? 42 : 66;
-    const avail = (card && card.clientWidth > 0 ? card.clientWidth : Math.min(448, window.innerWidth - 28)) - padX;
+    const avail = ((card && card.clientWidth > 0) ? card.clientWidth : Math.min(444, window.innerWidth - 28)) - padX;
     return Math.min(380, Math.max(220, Math.floor(avail)));
   }
   function renderGoogleButton() {
-    const sec = $('google-signin-section');
+    const wrap = $('google-signin-wrap');
     const mount = $('google-signin-btn');
-    if (!sec || !mount || !window.EBPAuth?.GOOGLE_CLIENT_ID) return;
+    if (!wrap || !mount || !window.EBPAuth?.GOOGLE_CLIENT_ID) return;
     if (!window.google?.accounts?.id) return;
     if (authMode === 'forgot') {
-      sec.hidden = true;
+      wrap.hidden = true;
       return;
     }
     try {
@@ -362,10 +396,7 @@
               return;
             }
             showAlert($('auth-alert'), '');
-            if (res.user?.role === 'admin' && (location.hash === '#admin' || new URLSearchParams(location.search).get('admin') === '1')) {
-              wsTab = 'admin';
-            }
-            renderAll();
+            finishSignInRedirect(res.user);
           },
           ux_mode: 'popup',
           context: authMode === 'register' ? 'signup' : 'signin',
@@ -382,12 +413,76 @@
         size: 'large',
         shape: 'pill',
         text: authMode === 'register' ? 'signup_with' : 'continue_with',
+        logo_alignment: 'center',
         width: cardW,
         locale: getLang() === 'en' ? 'en' : 'es',
       });
-      sec.hidden = false;
+      wrap.hidden = false;
     } catch {
-      sec.hidden = true;
+      wrap.hidden = true;
+    }
+  }
+
+  function randomHex(byteLen) {
+    const bytes = new Uint8Array(byteLen);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function sha256Hex(str) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function startAppleSignIn() {
+    const btn = $('apple-signin-btn');
+    if (!btn || !window.EBPAuth?.APPLE_CLIENT_ID) return;
+    if (!window.AppleID?.auth) {
+      showAlert($('auth-alert'), t().errAppleFailed, 'warn');
+      return;
+    }
+    btn.disabled = true;
+    showAlert($('auth-alert'), '');
+    try {
+      const rawNonce = randomHex(16);
+      const hashedNonce = await sha256Hex(rawNonce);
+      const state = randomHex(12);
+      window.AppleID.auth.init({
+        clientId: window.EBPAuth.APPLE_CLIENT_ID,
+        scope: 'name email',
+        redirectURI: `${window.location.origin}/login`,
+        state,
+        nonce: hashedNonce,
+        usePopup: true,
+      });
+      const appleRes = await window.AppleID.auth.signIn();
+      const idToken = appleRes?.authorization?.id_token;
+      if (!idToken) {
+        showAlert($('auth-alert'), t().errAppleFailed, 'warn');
+        return;
+      }
+      showAlert($('auth-alert'), t().signingInBtn, '');
+      const res = await window.EBPAuth.loginApple({
+        identityToken: idToken,
+        rawNonce,
+        givenName: appleRes?.user?.name?.firstName || '',
+        familyName: appleRes?.user?.name?.lastName || '',
+      });
+      if (!res.ok) {
+        showAlert($('auth-alert'), res.status === 429 ? t().errRateLimit : t().errAppleFailed, 'warn');
+        return;
+      }
+      showAlert($('auth-alert'), '');
+      finishSignInRedirect(res.user);
+    } catch (err) {
+      const code = String(err?.error || '');
+      if (code === 'popup_closed_by_user' || code === 'user_cancelled_authorize') {
+        showAlert($('auth-alert'), '');
+      } else {
+        showAlert($('auth-alert'), t().errAppleFailed, 'warn');
+      }
+    } finally {
+      btn.disabled = false;
     }
   }
 
@@ -398,28 +493,28 @@
     const isForgot = authMode === 'forgot';
     $('auth-heading').textContent = isForgot ? d.forgotTitle : isReg ? d.registerTitle : d.signInTitle;
     $('auth-lead').textContent = isForgot ? d.forgotLead : isReg ? d.registerLead : d.signInLead;
-    $('auth-mode-tabs').hidden = isForgot;
+
+    const socialSec = $('social-signin-section');
+    if (socialSec) socialSec.hidden = isForgot;
+    const appleLbl = $('apple-signin-label');
+    if (appleLbl) appleLbl.textContent = isReg ? d.appleSignUp : d.appleSignIn;
+
     $('auth-name-field').hidden = !isReg;
     $('auth-name').required = isReg;
     $('auth-password-field').hidden = isForgot;
     $('auth-password').required = !isForgot;
     $('auth-password').autocomplete = isReg ? 'new-password' : 'current-password';
     $('auth-forgot-trigger').hidden = isReg || isForgot;
+    $('auth-links-sep').hidden = isReg || isForgot;
+    $('auth-mode-switch').textContent = (isReg || isForgot) ? d.backToSignIn : d.createNewAccount;
     $('auth-pass-hint').hidden = !isReg;
     $('auth-submit').textContent = isForgot ? d.forgotBtn : isReg ? d.registerBtn : d.signInBtn;
-    $('auth-back-login').hidden = !isForgot;
 
     $('auth-name').placeholder = d.namePh;
     $('auth-email').placeholder = d.emailPh;
-    document.querySelectorAll('[data-auth-mode]').forEach(btn => {
-      const on = btn.dataset.authMode === authMode;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-selected', String(on));
-    });
-    if ($('google-signin-section')) {
-      if (isForgot) $('google-signin-section').hidden = true;
-      else renderGoogleButton();
-    }
+    $('auth-password').placeholder = d.passwordPh;
+
+    if (!isForgot) renderGoogleButton();
   }
 
   // ── Member Workspace Rendering ──────────────────────────────────────────
@@ -889,13 +984,11 @@
 
   // ── Event Binding ───────────────────────────────────────────────────────
   function init() {
-    // Mode tabs
-    document.querySelectorAll('[data-auth-mode]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        authMode = btn.dataset.authMode === 'register' ? 'register' : 'login';
-        showAlert($('auth-alert'), '');
-        syncGuestFormUI();
-      });
+    // Inline pill toggle (Sign In <-> Create Account / Reset -> Sign In)
+    $('auth-mode-switch')?.addEventListener('click', () => {
+      authMode = authMode === 'login' ? 'register' : 'login';
+      showAlert($('auth-alert'), '');
+      syncGuestFormUI();
     });
 
     $('auth-forgot-trigger')?.addEventListener('click', () => {
@@ -905,11 +998,8 @@
       $('auth-email')?.focus();
     });
 
-    $('auth-back-login')?.addEventListener('click', () => {
-      authMode = 'login';
-      showAlert($('auth-alert'), '');
-      syncGuestFormUI();
-      $('auth-email')?.focus();
+    $('apple-signin-btn')?.addEventListener('click', () => {
+      void startAppleSignIn();
     });
 
     // Show/hide password
@@ -985,10 +1075,7 @@
         return;
       }
       $('auth-password').value = '';
-      if (res.user?.role === 'admin' && (location.hash === '#admin' || new URLSearchParams(location.search).get('admin') === '1')) {
-        wsTab = 'admin';
-      }
-      renderAll();
+      finishSignInRedirect(res.user);
     });
 
     // Member actions

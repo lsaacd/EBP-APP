@@ -25,6 +25,44 @@ body.projecting .hymn-community,
   gap: 10px;
   flex-wrap: wrap;
 }
+.hc-bar[hidden] { display: none !important; }
+
+.hc-login-only {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 13px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.hc-login-only[hidden] { display: none !important; }
+body.dark .hc-login-only {
+  background: #161314;
+  border-color: rgba(252, 249, 242, 0.11);
+}
+.hc-login-only-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 400 13.5px/1.4 var(--font-sans, 'Host Grotesk', system-ui, sans-serif);
+  color: var(--muted);
+  text-align: left;
+  flex: 1 1 220px;
+}
+.hc-login-only-left svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  color: var(--ebp-burgundy, #6e1619);
+}
+body.dark .hc-login-only-left svg {
+  color: #c8bfb2;
+}
 .hc-pill-btn {
   display: inline-flex;
   align-items: center;

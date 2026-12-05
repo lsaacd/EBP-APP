@@ -1,5 +1,19 @@
 # App editing
 
+## December 5, 2026 — Tailored EBP `/login` (Google + Apple Pills) & Login-Only Hymn Likes & Comments (`v20261205-v27` · Committed Locally, Pending Deploy)
+
+- **Tailored EBP `/login` Redesign & Sign in with Apple Web Wiring (`docs/login.html`, `docs/css/login.css`, `docs/js/login.js`, `docs/js/web-auth.js`, `workers/ebp-auth-sync/wrangler.jsonc`):**
+  - Replaced segmented top tabs with a centered EBP editorial card featuring the official El Buen Pastor crest/wordmark, Newsreader title, twin matching 40px full-width centered pill buttons (**Continue with Google** with `logo_alignment: 'center'` + high-contrast **Continue with Apple** — zero Facebook), uppercase micro-labeled inputs, full-width EBP Burgundy pill CTA, underlined `Reset password · Create new account` links, and bottom support link to `/support`.
+  - Wired `AppleID.auth.signIn({ usePopup: true })` with SHA-256 nonce binding (`APPLE_CLIENT_ID = 'com.elbuenpastor.web'`, `APPLE_CLIENT_IDS = 'com.elbuenpastor,com.elbuenpastor.web'`). Requires registering Services ID `com.elbuenpastor.web` in Apple Developer Portal linked to Primary App ID `com.elbuenpastor` before deploying.
+  - Added safe same-origin `?next=` return redirect on `/login` so signing in from a hymn returns directly to that hymn.
+- **Strictly Login-Only Hymn Likes & Comments (`docs/js/hymn-comments.js`, `docs/css/hymn-comments.css`, `docs/js/web-auth.js`, `docs/index.html`):**
+  - Fixed `POST /auth/ugc-terms/accept` payload in `web-auth.js` to send `{ version: '2026-11-17' }` (matching Worker validation).
+  - Strictly gated `/hymns/:slug/summary`, `/verses/hymn-:slug/comments`, liking, commenting, replying, editing (`PUT /verse-comments/:id`), deleting, and reporting behind `isSignedIn()`. Logged-out visitors trigger **zero** hymn-community Worker calls and see only a calm sign-in prompt linking to `/login?next=/himnos/<id>`.
+  - Added in-flight like guard, inline comment editing with `(editado)` / `(edited)` badge, duplicate-comment error handling (`409`), and bumped asset versions to `v20261205-v27`.
+- **Verification:** `node --check` passed on all `docs/js/*.js` and `workers/ebp-auth-sync/*.js`; all `scripts/test-*.cjs` suites (including new `scripts/test-web-hymn-comments.cjs` 2/2 against real Worker + SQLite D1 schema) and `scripts/test-web-search.js` passed; `python scripts/audit-secrets.py` returned `0` findings across 1,888 files; local Chromium QA on `http://127.0.0.1:4179` verified `/login` Light/Dark/iPhone SE (`40px` twin Google & Apple pills, zero overflow) and `/himnos/186` logged-out gating (`0` hymn-community Worker requests, `/login?next=%2Fhimnos%2F186` link). Note: Cloudflare Worker + Pages deploy and GitHub push await owner confirmation after registering Apple Services ID `com.elbuenpastor.web`.
+
+---
+
 ## December 5, 2026 — Dedicated Web `/login`, 5-Tab Admin Console, Live Synced Hymn Comments, Dedicated Web Google OAuth & Fullscreen Look Around Exit (`himnarioebp.com` `v20261205-v25` / `v26`)
 
 - **Cloudflare Worker (`ebp-himnario-sync` → `https://ebp-himnario-sync.himnario.workers.dev`):** Deployed Version **`8f7138b3-a6ed-43ca-80d1-da2250138c86`** (supersedes `ea5b2496`, no D1 schema migration required):

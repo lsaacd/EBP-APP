@@ -1,0 +1,177 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const { pathToFileURL } = require('node:url');
+const { DatabaseSync } = require('node:sqlite');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function makeD1(db) {
+  return {
+    prepare(sql) {
+      let params = [];
+      return {
+        bind(...args) {
+          params = args;
+          return this;
+        },
+        async first() {
+          return db.prepare(sql).get(...params) ?? null;
+        },
+        async all() {
+          return { results: db.prepare(sql).all(...params) };
+        },
+        async run() {
+          const info = db.prepare(sql).run(...params);
+          return { success: true, meta: { changes: info.changes } };
+        },
+      };
+    },
+    async batch(statements) {
+      const results = [];
+      for (const s of statements) results.push(await s.run());
+      return results;
+    },
+  };
+}
+
+function initDb() {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON;');
+  const schema = fs.readFileSync(path.join(ROOT, 'workers/ebp-auth-sync/schema.sql'), 'utf8');
+  db.exec(schema);
+  return db;
+}
+
+test('Web hymn likes, comments, replies, edits, deletes & UGC terms work end-to-end and require login', async () => {
+  const workerMod = await import(pathToFileURL(path.join(ROOT, 'workers/ebp-auth-sync/index.js')).href);
+  const worker = workerMod.default;
+  const db = initDb();
+  const env = {
+    DB: makeD1(db),
+    EMAIL_ENABLED: 'false',
+    APPLE_CLIENT_IDS: 'com.elbuenpastor,com.elbuenpastor.web',
+    GOOGLE_CLIENT_IDS: '242867050819-6o5j0qalrhv9db32vgon8ks4km19cnkj.apps.googleusercontent.com',
+  };
+
+  const call = async (method, urlPath, body, token) => {
+    const headers = { 'CF-Connecting-IP': '203.0.113.42', Origin: 'https://himnarioebp.com' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const req = new Request(`https://ebp-himnario-sync.himnario.workers.dev${urlPath}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const res = await worker.fetch(req, env, {});
+    const data = res.status === 204 ? null : await res.json().catch(() => null);
+    return { status: res.status, data };
+  };
+
+  // 1. Logged-out mutations are strictly rejected (401)
+  const anonLike = await call('POST', '/hymns/186/reaction', { reaction: 1 });
+  assert.equal(anonLike.status, 401);
+  const anonPost = await call('POST', '/verses/hymn-186/comments', {
+    body: 'Prueba sin sesión',
+    clientRequestId: 'web-anon-request-123456',
+  });
+  assert.equal(anonPost.status, 401);
+
+  // 2. Register member + mark email verified (simulating verified email / OAuth login)
+  const reg = await call('POST', '/auth/register', {
+    name: 'María González',
+    email: 'maria@example.com',
+    password: 'StrongPassword123!',
+    language: 'es',
+  });
+  assert.equal(reg.status, 200);
+  const token = reg.data.token;
+  assert.ok(token);
+  assert.equal(reg.data.user.ugcTermsAccepted, false);
+
+  db.prepare('UPDATE users SET email_verified_at = ?1 WHERE id = ?2').run(Date.now(), reg.data.user.id);
+
+  // 3. UGC terms acceptance requires exact version '2026-11-17'
+  const badUgc = await call('POST', '/auth/ugc-terms/accept', {}, token);
+  assert.equal(badUgc.status, 400);
+  const okUgc = await call('POST', '/auth/ugc-terms/accept', { version: '2026-11-17' }, token);
+  assert.equal(okUgc.status, 200);
+  assert.equal(okUgc.data.user.ugcTermsAccepted, true);
+
+  // 4. Like and unlike hymn 186
+  const likeRes = await call('POST', '/hymns/186/reaction', { reaction: 1 }, token);
+  assert.equal(likeRes.status, 200);
+  const sum1 = await call('GET', '/hymns/186/summary', undefined, token);
+  assert.equal(sum1.status, 200);
+  assert.equal(sum1.data.likesCount, 1);
+  assert.equal(sum1.data.myReaction, 1);
+
+  const unlikeRes = await call('POST', '/hymns/186/reaction', { reaction: 0 }, token);
+  assert.equal(unlikeRes.status, 200);
+  const sum2 = await call('GET', '/hymns/186/summary', undefined, token);
+  assert.equal(sum2.data.likesCount, 0);
+  assert.equal(sum2.data.myReaction, 0);
+
+  // 5. Post comment, reply, like comment, edit comment, and delete comment
+  const post1 = await call('POST', '/verses/hymn-186/comments', {
+    body: 'Hermosa alabanza de bendición para nuestra iglesia.',
+    clientRequestId: 'web-test-comment-12345678',
+  }, token);
+  assert.equal(post1.status, 201);
+  const commentId = post1.data.id;
+  assert.ok(commentId);
+
+  const reply1 = await call('POST', '/verses/hymn-186/comments', {
+    body: 'Amén, gloria a Dios.',
+    parentId: commentId,
+    clientRequestId: 'web-test-reply-1234567890',
+  }, token);
+  assert.equal(reply1.status, 201);
+
+  const cLike = await call('POST', `/verse-comments/${commentId}/like`, { liked: true }, token);
+  assert.equal(cLike.status, 200);
+  assert.equal(cLike.data.liked, true);
+  assert.equal(cLike.data.likesCount, 1);
+
+  const edit1 = await call('PUT', `/verse-comments/${commentId}`, {
+    body: 'Hermosa alabanza de gran bendición para toda la congregación.',
+  }, token);
+  assert.equal(edit1.status, 200);
+
+  const list1 = await call('GET', '/verses/hymn-186/comments?sort=newest&limit=20', undefined, token);
+  assert.equal(list1.status, 200);
+  assert.equal(list1.data.comments.length, 1);
+  assert.equal(list1.data.comments[0].body, 'Hermosa alabanza de gran bendición para toda la congregación.');
+  assert.ok(list1.data.comments[0].editedAt);
+  assert.equal(list1.data.comments[0].likesCount, 1);
+  assert.equal(list1.data.comments[0].likedByMe, true);
+  assert.equal(list1.data.comments[0].replies.length, 1);
+
+  const del1 = await call('DELETE', `/verse-comments/${commentId}`, undefined, token);
+  assert.equal(del1.status, 200);
+
+  const list2 = await call('GET', '/verses/hymn-186/comments?sort=newest&limit=20', undefined, token);
+  assert.equal(list2.status, 200);
+  assert.equal(list2.data.comments.length, 0);
+});
+
+test('Web client bundles enforce login-only gating, UGC terms version, and Apple Web Client ID', () => {
+  const webAuth = fs.readFileSync(path.join(ROOT, 'docs/js/web-auth.js'), 'utf8');
+  const hymnComments = fs.readFileSync(path.join(ROOT, 'docs/js/hymn-comments.js'), 'utf8');
+  const wrangler = fs.readFileSync(path.join(ROOT, 'workers/ebp-auth-sync/wrangler.jsonc'), 'utf8');
+
+  assert.match(webAuth, /version:\s*'2026-11-17'/);
+  assert.match(webAuth, /APPLE_CLIENT_ID\s*=\s*'com\.elbuenpastor\.web'/);
+  assert.match(webAuth, /async function loginApple\(/);
+  assert.match(wrangler, /com\.elbuenpastor\.web/);
+
+  // Ensure hymn-comments strictly gates API calls & UI behind isSignedIn()
+  assert.match(hymnComments, /async function fetchSummary\(slug\)\s*\{\s*if \(!isSignedIn\(\)\) return;/);
+  assert.match(hymnComments, /async function fetchComments\(append = false\)\s*\{\s*if \(!activeSlug \|\| !isSignedIn\(\)\) return;/);
+  assert.match(hymnComments, /async function handleToggleLike\(\)\s*\{\s*if \(!activeSlug \|\| !isSignedIn\(\) \|\| likeInFlight\) return;/);
+  assert.match(hymnComments, /async function handlePostComment\([^)]*\)\s*\{\s*if \(!isSignedIn\(\)\) return;/);
+  assert.match(hymnComments, /if \(guestGateEl\) guestGateEl\.hidden = signed;\s*if \(barEl\) barEl\.hidden = !signed;/);
+});

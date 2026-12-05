@@ -16,7 +16,7 @@
       heading: 'Reflexiones de la congregación',
       sortNewest: 'Recientes',
       sortTop: 'Destacados',
-      signInPrompt: 'Inicia sesión para dar me gusta, comentar o responder en este himno.',
+      signInPrompt: 'Inicia sesión para dar me gusta y ver o publicar comentarios en esta alabanza.',
       signInCta: 'Iniciar sesión',
       ugcPrompt: 'Para comentar, confirma que compartirás con respeto, sin enlaces externos ni lenguaje ofensivo.',
       ugcAccept: 'Aceptar normas',
@@ -26,18 +26,24 @@
       replyPlaceholder: 'Escribe una respuesta…',
       postBtn: 'Publicar',
       postingBtn: 'Publicando…',
+      saveBtn: 'Guardar',
+      savingBtn: 'Guardando…',
       cancelBtn: 'Cancelar',
       replyBtn: 'Responder',
+      editBtn: 'Editar',
+      editedTag: '(editado)',
       deleteBtn: 'Eliminar',
       reportBtn: 'Reportar',
       reportedMsg: 'Reporte enviado para revisión.',
       deletedMsg: 'Comentario eliminado.',
+      updatedMsg: 'Comentario actualizado.',
       loading: 'Cargando comentarios…',
       empty: 'Aún no hay comentarios en esta alabanza. ¡Sé el primero en compartir una reflexión!',
       loadMore: 'Cargar más comentarios',
       wordsLeft: n => `${n} / 100 palabras`,
       errLimit: 'Máximo 100 palabras (1,000 caracteres).',
       errContent: 'Solo texto sin enlaces externos ni lenguaje inapropiado.',
+      errDuplicate: 'Ya publicaste ese comentario hace un momento.',
       errRate: 'Has publicado muy rápido. Espera un momento e inténtalo de nuevo.',
       errGeneric: 'No pudimos completar esta acción ahora mismo.',
       errLoad: 'No se pudieron cargar los comentarios en este momento.',
@@ -50,7 +56,7 @@
       heading: 'Congregation reflections',
       sortNewest: 'Newest',
       sortTop: 'Top',
-      signInPrompt: 'Sign in to like, comment, or reply on this hymn.',
+      signInPrompt: 'Sign in to like and view or post comments on this hymn.',
       signInCta: 'Sign in',
       ugcPrompt: 'To comment, please agree to post respectfully without external links or offensive language.',
       ugcAccept: 'Accept guidelines',
@@ -60,18 +66,24 @@
       replyPlaceholder: 'Write a reply…',
       postBtn: 'Post',
       postingBtn: 'Posting…',
+      saveBtn: 'Save',
+      savingBtn: 'Saving…',
       cancelBtn: 'Cancel',
       replyBtn: 'Reply',
+      editBtn: 'Edit',
+      editedTag: '(edited)',
       deleteBtn: 'Delete',
       reportBtn: 'Report',
       reportedMsg: 'Report sent for moderation.',
       deletedMsg: 'Comment deleted.',
+      updatedMsg: 'Comment updated.',
       loading: 'Loading comments…',
       empty: 'No comments on this hymn yet. Be the first to share a reflection!',
       loadMore: 'Load more comments',
       wordsLeft: n => `${n} / 100 words`,
       errLimit: 'Maximum 100 words (1,000 characters).',
       errContent: 'Plain text only — no external links or offensive language.',
+      errDuplicate: 'You already posted that comment just a moment ago.',
       errRate: 'You are posting too quickly. Please wait a moment and try again.',
       errGeneric: 'Could not complete that action right now.',
       errLoad: 'Could not load comments right now.',
@@ -134,6 +146,7 @@
   const COMMENT_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 
   const summaryCache = new Map();
+  let activeRawId = '';
   let activeSlug = '';
   let currentSummary = { likesCount: 0, commentsCount: 0, myReaction: 0 };
   let isOpen = false;
@@ -142,9 +155,14 @@
   let nextCursor = null;
   let loadingComments = false;
   let loadErr = false;
+  let likeInFlight = false;
   let reqSeq = 0;
 
   let rootEl = null;
+  let guestGateEl = null;
+  let guestGateTextEl = null;
+  let guestGateLinkEl = null;
+  let barEl = null;
   let likeBtn = null;
   let likeCountEl = null;
   let toggleBtn = null;
@@ -185,6 +203,17 @@
     statusEl.classList.toggle('is-ok', !!ok);
   }
 
+  function isSignedIn() {
+    return Boolean(window.EBPAuth?.isSignedIn?.());
+  }
+
+  function loginUrlWithNext() {
+    const target = activeRawId
+      ? `/himnos/${encodeURIComponent(activeRawId)}`
+      : `${window.location.pathname || '/himnos'}${window.location.search || ''}`;
+    return `/login?next=${encodeURIComponent(target)}`;
+  }
+
   function ensureDom() {
     if (rootEl) return rootEl;
     const reading = document.querySelector('#reader .reading');
@@ -195,7 +224,20 @@
     rootEl.id = 'hymn-community-section';
     rootEl.setAttribute('aria-label', tr().commentsBtn);
 
-    const bar = el('div', 'hc-bar');
+    // Login-only gate shown to signed-out visitors (0 Worker API calls!)
+    guestGateEl = el('div', 'hc-login-only');
+    guestGateEl.hidden = true;
+    const gateLeft = el('div', 'hc-login-only-left');
+    gateLeft.innerHTML = `${COMMENT_SVG}`;
+    guestGateTextEl = el('span', '', tr().signInPrompt);
+    gateLeft.appendChild(guestGateTextEl);
+    guestGateLinkEl = el('a', 'hc-banner-cta', tr().signInCta);
+    guestGateLinkEl.href = loginUrlWithNext();
+    guestGateEl.append(gateLeft, guestGateLinkEl);
+    rootEl.appendChild(guestGateEl);
+
+    barEl = el('div', 'hc-bar');
+    barEl.hidden = true;
     likeBtn = el('button', 'hc-pill-btn');
     likeBtn.type = 'button';
     likeBtn.setAttribute('aria-pressed', 'false');
@@ -208,8 +250,8 @@
     toggleBtn.innerHTML = `${COMMENT_SVG}<span data-hc-cmt-lbl></span><span class="hc-count" data-hc-cmt-cnt>0</span>`;
     cmtCountEl = toggleBtn.querySelector('[data-hc-cmt-cnt]');
 
-    bar.append(likeBtn, toggleBtn);
-    rootEl.appendChild(bar);
+    barEl.append(likeBtn, toggleBtn);
+    rootEl.appendChild(barEl);
 
     panelEl = el('div', 'hc-panel');
     panelEl.hidden = true;
@@ -267,6 +309,7 @@
 
     likeBtn.addEventListener('click', () => void handleToggleLike());
     toggleBtn.addEventListener('click', () => {
+      if (!isSignedIn()) return;
       isOpen = !isOpen;
       panelEl.hidden = !isOpen;
       toggleBtn.setAttribute('aria-expanded', String(isOpen));
@@ -305,7 +348,18 @@
     });
   }
 
+  function syncGuestGateUI() {
+    if (!guestGateEl) return;
+    const d = tr();
+    if (guestGateTextEl) guestGateTextEl.textContent = d.signInPrompt;
+    if (guestGateLinkEl) {
+      guestGateLinkEl.textContent = d.signInCta;
+      guestGateLinkEl.href = loginUrlWithNext();
+    }
+  }
+
   function syncBarUI() {
+    syncGuestGateUI();
     if (!likeBtn || !toggleBtn) return;
     const d = tr();
     const liked = currentSummary.myReaction === 1;
@@ -323,6 +377,24 @@
     if (composerSubmit && !composerSubmit.disabled) composerSubmit.textContent = d.postBtn;
     if (moreBtn) moreBtn.textContent = d.loadMore;
     syncSortUI();
+  }
+
+  function applyAuthVisibility() {
+    if (!rootEl) return;
+    const signed = isSignedIn();
+    if (guestGateEl) guestGateEl.hidden = signed;
+    if (barEl) barEl.hidden = !signed;
+    if (!signed) {
+      isOpen = false;
+      comments = [];
+      nextCursor = null;
+      if (panelEl) panelEl.hidden = true;
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        toggleBtn.classList.remove('is-active');
+      }
+      setStatus('');
+    }
   }
 
   function renderGateAndComposer() {
@@ -372,21 +444,20 @@
   }
 
   async function handleToggleLike() {
-    if (!activeSlug) return;
+    if (!activeSlug || !isSignedIn() || likeInFlight) return;
     const d = tr();
     const u = window.EBPAuth?.getUser?.();
-    if (!u) {
+    if (!u) return;
+    if (!u.emailVerified) {
       isOpen = true;
       panelEl.hidden = false;
       toggleBtn.setAttribute('aria-expanded', 'true');
       toggleBtn.classList.add('is-active');
       renderGateAndComposer();
-      return;
-    }
-    if (!u.emailVerified) {
       setStatus(d.verifyPrompt, false);
       return;
     }
+    likeInFlight = true;
     const prev = { ...currentSummary };
     const nextReaction = prev.myReaction === 1 ? 0 : 1;
     currentSummary = {
@@ -395,20 +466,25 @@
       likesCount: Math.max(0, (prev.likesCount || 0) + (nextReaction === 1 ? 1 : -1)),
     };
     syncBarUI();
-    const res = await apiCall(`/hymns/${encodeURIComponent(activeSlug)}/reaction`, {
-      method: 'POST',
-      body: { reaction: nextReaction },
-    });
-    if (!res.ok) {
-      currentSummary = prev;
-      syncBarUI();
-      setStatus(res.status === 429 ? d.errRate : d.errGeneric, false);
-    } else {
-      summaryCache.set(activeSlug, { ts: Date.now(), summary: { ...currentSummary } });
+    try {
+      const res = await apiCall(`/hymns/${encodeURIComponent(activeSlug)}/reaction`, {
+        method: 'POST',
+        body: { reaction: nextReaction },
+      });
+      if (!res.ok) {
+        currentSummary = prev;
+        syncBarUI();
+        setStatus(res.status === 429 ? d.errRate : d.errGeneric, false);
+      } else {
+        summaryCache.set(activeSlug, { ts: Date.now(), summary: { ...currentSummary } });
+      }
+    } finally {
+      likeInFlight = false;
     }
   }
 
   async function fetchSummary(slug) {
+    if (!isSignedIn()) return;
     const cached = summaryCache.get(slug);
     if (cached && Date.now() - cached.ts < SUMMARY_CACHE_MS) {
       currentSummary = { ...cached.summary };
@@ -417,7 +493,7 @@
     }
     const mySeq = reqSeq;
     const res = await apiCall(`/hymns/${encodeURIComponent(slug)}/summary`, { method: 'GET' });
-    if (mySeq !== reqSeq || slug !== activeSlug) return;
+    if (mySeq !== reqSeq || slug !== activeSlug || !isSignedIn()) return;
     if (res.ok && res.data) {
       currentSummary = {
         likesCount: Number(res.data.likesCount || 0),
@@ -430,7 +506,7 @@
   }
 
   async function fetchComments(append = false) {
-    if (!activeSlug) return;
+    if (!activeSlug || !isSignedIn()) return;
     const mySeq = reqSeq;
     loadingComments = true;
     loadErr = false;
@@ -438,7 +514,7 @@
     const qs = new URLSearchParams({ sort: sortMode, limit: '20' });
     if (append && nextCursor) qs.set('cursor', nextCursor);
     const res = await apiCall(`/verses/hymn-${encodeURIComponent(activeSlug)}/comments?${qs.toString()}`, { method: 'GET' });
-    if (mySeq !== reqSeq) return;
+    if (mySeq !== reqSeq || !isSignedIn()) return;
     loadingComments = false;
     if (!res.ok || !Array.isArray(res.data?.comments)) {
       loadErr = true;
@@ -451,6 +527,7 @@
   }
 
   async function handlePostComment(rawBody, parentId, btn, onSuccess) {
+    if (!isSignedIn()) return;
     const d = tr();
     const body = String(rawBody || '').trim();
     if (!body) return;
@@ -474,6 +551,7 @@
       const code = res.data?.error;
       if (code === 'comment_limit') setStatus(d.errLimit, false);
       else if (code === 'comment_content') setStatus(d.errContent, false);
+      else if (code === 'duplicate_comment') setStatus(d.errDuplicate, false);
       else if (code === 'email_verification_required') setStatus(d.verifyPrompt, false);
       else if (res.status === 429) setStatus(d.errRate, false);
       else setStatus(d.errGeneric, false);
@@ -483,6 +561,38 @@
     currentSummary.commentsCount = (currentSummary.commentsCount || 0) + 1;
     summaryCache.set(activeSlug, { ts: Date.now(), summary: { ...currentSummary } });
     syncBarUI();
+    await fetchComments(false);
+  }
+
+  async function handleEditComment(commentId, rawBody, btn, onSuccess) {
+    if (!isSignedIn()) return;
+    const d = tr();
+    const body = String(rawBody || '').trim();
+    if (!body) return;
+    if (body.length > 1000 || countWords(body) > 100) {
+      setStatus(d.errLimit, false);
+      return;
+    }
+    setStatus('');
+    btn.disabled = true;
+    const prevLabel = btn.textContent;
+    btn.textContent = d.savingBtn;
+    const res = await apiCall(`/verse-comments/${encodeURIComponent(commentId)}`, {
+      method: 'PUT',
+      body: { body },
+    });
+    btn.disabled = false;
+    btn.textContent = prevLabel;
+    if (!res.ok) {
+      const code = res.data?.error;
+      if (code === 'comment_limit') setStatus(d.errLimit, false);
+      else if (code === 'comment_content') setStatus(d.errContent, false);
+      else if (res.status === 429) setStatus(d.errRate, false);
+      else setStatus(d.errGeneric, false);
+      return;
+    }
+    onSuccess?.();
+    setStatus(d.updatedMsg, true);
     await fetchComments(false);
   }
 
@@ -504,7 +614,8 @@
       av.textContent = (c.authorInitials || 'U').slice(0, 2);
     }
     const meta = el('div', 'hc-author-wrap');
-    meta.append(el('span', 'hc-author', c.authorName || 'Miembro'), el('span', 'hc-time', formatRelative(c.createdAt)));
+    const timeText = c.editedAt ? `${formatRelative(c.createdAt)} ${d.editedTag}` : formatRelative(c.createdAt);
+    meta.append(el('span', 'hc-author', c.authorName || 'Miembro'), el('span', 'hc-time', timeText));
     head.append(av, meta);
 
     const bodyEl = el('p', 'hc-body', c.body || '');
@@ -566,6 +677,49 @@
         ta.focus();
       });
       actions.appendChild(repBtn);
+    }
+
+    const canEdit = Boolean(me && me.id === c.userId && me.emailVerified);
+    let editBox = null;
+    if (canEdit) {
+      const editBtn = el('button', 'hc-act-btn', d.editBtn);
+      editBtn.type = 'button';
+      editBtn.addEventListener('click', () => {
+        if (editBox) {
+          editBox.remove();
+          editBox = null;
+          bodyEl.hidden = false;
+          return;
+        }
+        bodyEl.hidden = true;
+        editBox = el('form', 'hc-reply-box');
+        const ta = el('textarea', 'hc-textarea');
+        ta.maxLength = 1000;
+        ta.value = c.body || '';
+        const eActs = el('div', 'hc-reply-actions');
+        const cancelB = el('button', 'hc-act-btn', d.cancelBtn);
+        cancelB.type = 'button';
+        cancelB.addEventListener('click', () => {
+          editBox?.remove();
+          editBox = null;
+          bodyEl.hidden = false;
+        });
+        const saveB = el('button', 'hc-banner-cta', d.saveBtn);
+        saveB.type = 'submit';
+        eActs.append(cancelB, saveB);
+        editBox.append(ta, eActs);
+        editBox.addEventListener('submit', e => {
+          e.preventDefault();
+          void handleEditComment(c.id, ta.value, saveB, () => {
+            editBox?.remove();
+            editBox = null;
+            bodyEl.hidden = false;
+          });
+        });
+        item.insertBefore(editBox, actions);
+        ta.focus();
+      });
+      actions.appendChild(editBtn);
     }
 
     if (canDelete) {
@@ -640,7 +794,12 @@
     const slug = slugifyHymnId(rawId);
     if (!slug) return;
     if (!ensureDom()) return;
-    if (slug === activeSlug) return;
+    activeRawId = String(rawId || '').trim();
+    if (slug === activeSlug) {
+      applyAuthVisibility();
+      syncBarUI();
+      return;
+    }
     activeSlug = slug;
     reqSeq++;
     currentSummary = { likesCount: 0, commentsCount: 0, myReaction: 0 };
@@ -652,22 +811,27 @@
     toggleBtn.setAttribute('aria-expanded', 'false');
     toggleBtn.classList.remove('is-active');
     setStatus('');
+    applyAuthVisibility();
     syncBarUI();
-    void fetchSummary(slug);
+    if (isSignedIn()) {
+      void fetchSummary(slug);
+    }
   }
 
   window.EBPHymnComments = { setHymn };
 
   window.addEventListener('ebp:langchange', () => {
     syncBarUI();
-    if (isOpen) {
+    if (isSignedIn() && isOpen) {
       renderGateAndComposer();
       renderCommentsList();
     }
   });
   window.addEventListener('ebp:authchange', () => {
     summaryCache.clear();
-    if (activeSlug) {
+    applyAuthVisibility();
+    syncBarUI();
+    if (activeSlug && isSignedIn()) {
       void fetchSummary(activeSlug);
       if (isOpen) {
         renderGateAndComposer();

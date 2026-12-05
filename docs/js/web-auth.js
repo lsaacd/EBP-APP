@@ -10,6 +10,7 @@
 
   const API_BASE = 'https://ebp-himnario-sync.himnario.workers.dev';
   const GOOGLE_CLIENT_ID = '242867050819-6o5j0qalrhv9db32vgon8ks4km19cnkj.apps.googleusercontent.com';
+  const APPLE_CLIENT_ID = 'com.elbuenpastor.web';
   const AVATAR_CDN_PREFIX = 'https://audio.himnarioebp.com/';
   const MEMBER_STORAGE_KEY = 'ebp_web_session_v1';
   const ADMIN_STORAGE_KEY = 'ebp_web_admin_session_v1';
@@ -332,6 +333,26 @@
     return { ok: true, user: res.data.user, isNewUser: !!res.data.isNewUser };
   }
 
+  async function loginApple({ identityToken, rawNonce, givenName, familyName }) {
+    const res = await apiFetch('/auth/oauth/apple', {
+      method: 'POST',
+      auth: false,
+      body: {
+        identityToken,
+        rawNonce,
+        givenName: givenName || undefined,
+        familyName: familyName || undefined,
+        localData: buildLocalSyncPayload(),
+      },
+    });
+    if (!res.ok || !res.data?.token || !res.data?.user) {
+      return { ok: false, status: res.status, error: res.data?.error || 'oauth_failed', retryAfterSeconds: res.data?.retryAfterSeconds };
+    }
+    persistSession({ token: res.data.token, user: res.data.user, updatedAt: res.data.data?.updatedAt || 0 });
+    applyCloudSnapshot(res.data.data, true);
+    return { ok: true, user: res.data.user, isNewUser: !!res.data.isNewUser };
+  }
+
   async function requestPasswordReset(email) {
     const res = await apiFetch('/auth/recovery/request', {
       method: 'POST',
@@ -354,7 +375,7 @@
     if (!session?.token) return { ok: false, error: 'unauthorized' };
     const res = await apiFetch('/auth/ugc-terms/accept', {
       method: 'POST',
-      body: {},
+      body: { version: '2026-11-17' },
     });
     if (res.ok && res.data?.user) {
       persistSession({ token: session.token, user: res.data.user, updatedAt: session.updatedAt || 0 });
@@ -676,6 +697,7 @@
   window.EBPAuth = {
     API_BASE,
     GOOGLE_CLIENT_ID,
+    APPLE_CLIENT_ID,
     AVATAR_CDN_PREFIX,
     getSession: () => session,
     getUser: () => session?.user || null,
@@ -685,6 +707,7 @@
     loginEmail,
     registerEmail,
     loginGoogle,
+    loginApple,
     requestPasswordReset,
     resendVerification,
     acceptUgcTerms,
