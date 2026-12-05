@@ -2515,7 +2515,23 @@
         btns.forEach((b, i) => b.classList.toggle('is-active', i === activeIdx));
       }
 
-      async function resolvePlaceFromApple(place, fallbackTitle) {
+      function preserveSelectedStreet(preferredText, resolvedStreet, strictFromSuggestion = false) {
+        const pref = String(preferredText || '').split(',')[0].trim();
+        const res = String(resolvedStreet || '').trim();
+        const prefHasNum = /^\d+[A-Za-z0-9\-]*\s+\S+/.test(pref);
+        if (!prefHasNum) return res || pref;
+        if (!res || strictFromSuggestion) return pref;
+        // If Apple Maps / reverse geocoding snapped to an adjacent house number on the same road (e.g. 1013 -> 1008 Academy Ave), keep the exact number entered!
+        const stripNum = s => fold(s).replace(/^\d+[a-z0-9\-]*\s+/, '').replace(/\b(avenue|ave|street|st|road|rd|drive|dr|boulevard|blvd|lane|ln|court|ct|way|place|pl|circle|cir|north|south|east|west|n|s|e|w)\b/g, '').replace(/[^a-z0-9]/g, '');
+        const pRoad = stripNum(pref);
+        const rRoad = stripNum(res);
+        if (pRoad && rRoad && (pRoad === rRoad || pRoad.includes(rRoad) || rRoad.includes(pRoad))) {
+          return pref;
+        }
+        return res;
+      }
+
+      async function resolvePlaceFromApple(place, fallbackTitle, strictFromSuggestion = false) {
         if (!place?.coordinate) return false;
         const lat = place.coordinate.latitude;
         const lng = place.coordinate.longitude;
@@ -2532,6 +2548,14 @@
               formatted: addr?.formatted || rev.formatted,
             };
           }
+        }
+        if (addr) {
+          const finalStreet = preserveSelectedStreet(fallbackTitle, addr.street, strictFromSuggestion);
+          addr = {
+            ...addr,
+            street: finalStreet,
+            formatted: [finalStreet, addr.city, [addr.state, addr.postalCode].filter(Boolean).join(' '), addr.country].filter(Boolean).join(', ') || addr.formatted,
+          };
         }
         applyStructuredFields(addr, true);
         lastAutocompleteCoord = { lat, lng };
@@ -2551,13 +2575,20 @@
                 searchInst.search(item.completion, (err, data) => (err ? reject(err) : resolve(data)));
               });
               const place = res?.places?.[0];
-              if (await resolvePlaceFromApple(place, item.title)) return;
+              if (await resolvePlaceFromApple(place, item.title, true)) return;
             } catch {}
           }
           if (item.completion?.coordinate) {
             const c = item.completion.coordinate;
             const rev = await reverseGeocodeCoords(c.latitude, c.longitude);
-            if (rev) applyStructuredFields(rev, true);
+            if (rev) {
+              const finalStreet = preserveSelectedStreet(item.title, rev.street, true);
+              applyStructuredFields({
+                ...rev,
+                street: finalStreet,
+                formatted: [finalStreet, rev.city, [rev.state, rev.postalCode].filter(Boolean).join(' '), rev.country].filter(Boolean).join(', ') || rev.formatted,
+              }, true);
+            }
             lastAutocompleteCoord = { lat: c.latitude, lng: c.longitude };
             ensureMap();
             setPin(c.latitude, c.longitude, true, true);
@@ -2568,12 +2599,13 @@
           const lng = Number(coords[0]);
           const lat = Number(coords[1]);
           const p = item.feature.properties || {};
-          const street = [p.housenumber, p.street].filter(Boolean).join(' ') || p.name || item.title || '';
+          const rawStreet = [p.housenumber, p.street].filter(Boolean).join(' ') || p.name || item.title || '';
+          const street = preserveSelectedStreet(searchInputEl?.value || item.title, rawStreet, false);
           const city = p.city || p.locality || p.district || '';
           const state = p.state || '';
           const postalCode = p.postcode || '';
           const country = p.country || '';
-          const formatted = [street, city, state, postalCode, country].filter(Boolean).join(', ');
+          const formatted = [street, city, [state, postalCode].filter(Boolean).join(' '), country].filter(Boolean).join(', ');
           applyStructuredFields({ street, city, state, postalCode, country, formatted }, true);
           if (Number.isFinite(lat) && Number.isFinite(lng)) {
             lastAutocompleteCoord = { lat, lng };
@@ -2585,7 +2617,14 @@
           const lat = Number(item.hit.lat);
           const lng = Number(item.hit.lon);
           const addr = extractNominatimAddress(item.hit, item.title);
-          applyStructuredFields(addr, true);
+          if (addr) {
+            const street = preserveSelectedStreet(searchInputEl?.value || item.title, addr.street, false);
+            applyStructuredFields({
+              ...addr,
+              street,
+              formatted: [street, addr.city, [addr.state, addr.postalCode].filter(Boolean).join(' '), addr.country].filter(Boolean).join(', ') || addr.formatted,
+            }, true);
+          }
           lastAutocompleteCoord = { lat, lng };
           ensureMap();
           setPin(lat, lng, true, true);
@@ -2675,6 +2714,7 @@
       }
 
       async function locateTypedQuery() {
+        clearTimeout(debounceTimer);
         const q = (searchInputEl?.value || '').trim();
         if (!q) return;
         if (suggestions.length) {
@@ -2684,6 +2724,23 @@
         hideDropdown();
 
         const searchInst = makeMkSearchInstance();
+        if (searchInst && typeof searchInst.autocomplete === 'function') {
+          try {
+            const ac = await new Promise((resolve, reject) => {
+              searchInst.autocomplete(q, (err, d) => (err ? reject(err) : resolve(d)));
+            });
+            const top = ac?.results?.[0];
+            if (top) {
+              await chooseSuggestion({
+                kind: 'mk',
+                title: top.displayLines?.[0] || q,
+                subtitle: (top.displayLines || []).slice(1).join(', '),
+                completion: top,
+              });
+              return;
+            }
+          } catch {}
+        }
         if (searchInst && typeof searchInst.search === 'function') {
           try {
             const res = await new Promise((resolve, reject) => {
@@ -2994,6 +3051,7 @@
 
       let targetChurch = null;
       let initialDisplayName = '';
+      let addressFieldsLoadedForId = '';
       let openedAt = 0;
       let tsWidgetId = null;
       let tsToken = '';
@@ -3035,6 +3093,24 @@
         return new Set([...form.querySelectorAll('#ch-upd-change-types input[type="checkbox"]:checked')].map(cb => cb.value));
       }
 
+      function fillAddressInputsForChurch(c) {
+        if (!c) return;
+        document.getElementById('ch-upd-address').value = c.address || '';
+        document.getElementById('ch-upd-city').value = c.city || '';
+        document.getElementById('ch-upd-state').value = c.state || '';
+        document.getElementById('ch-upd-postal').value = c.postalCode || '';
+        document.getElementById('ch-upd-country').value = c.country || '';
+        addressFieldsLoadedForId = c.id;
+      }
+
+      function clearHiddenAddressInputs() {
+        ['ch-upd-address', 'ch-upd-city', 'ch-upd-state', 'ch-upd-postal', 'ch-upd-country', 'ch-upd-addr-search'].forEach(id => {
+          const elIn = document.getElementById(id);
+          if (elIn) elIn.value = '';
+        });
+        addressFieldsLoadedForId = '';
+      }
+
       function syncProgressiveSections() {
         const chosen = getCheckedTypes();
         if (emptyGuideEl) emptyGuideEl.hidden = chosen.size > 0;
@@ -3044,7 +3120,12 @@
         if (secAddress) secAddress.hidden = !showAddr;
         if (secPhotos) secPhotos.hidden = !chosen.has('photos');
         if (showAddr) {
+          if (targetChurch && addressFieldsLoadedForId !== targetChurch.id) {
+            fillAddressInputsForChurch(targetChurch);
+          }
           setTimeout(() => { updPicker.ensureMap(); }, 60);
+        } else if (addressFieldsLoadedForId) {
+          clearHiddenAddressInputs();
         }
         if (chosen.has('other')) {
           document.getElementById('ch-upd-reason')?.focus?.();
@@ -3079,13 +3160,13 @@
         const lng = Number.isFinite(Number(c.lng)) ? Number(c.lng) : null;
         document.getElementById('ch-upd-name').value = initialDisplayName;
         document.getElementById('ch-upd-pastor').value = c.pastorName || '';
-        document.getElementById('ch-upd-address').value = c.address || '';
-        document.getElementById('ch-upd-city').value = c.city || '';
-        document.getElementById('ch-upd-state').value = c.state || '';
-        document.getElementById('ch-upd-postal').value = c.postalCode || '';
-        document.getElementById('ch-upd-country').value = c.country || '';
         const addrSearch = document.getElementById('ch-upd-addr-search');
         if (addrSearch) addrSearch.value = '';
+        if (getCheckedTypes().has('address')) {
+          fillAddressInputsForChurch(c);
+        } else {
+          clearHiddenAddressInputs();
+        }
         updPicker.setBaselineCoords(lat, lng);
 
         if (schedRowsWrap) {

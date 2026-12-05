@@ -2,7 +2,7 @@
 
 Shared notes for every coding agent on this project: **Codex, Antigravity and Claude**. Codex and Antigravity both read this file automatically; Claude reads [CLAUDE.md](CLAUDE.md), which holds the full handoff (live state, rules, exact commands). Read CLAUDE.md before changing anything.
 
-> **Last updated:** December 4, 2026 (**`main` / `app-web-parity` / `sdk-58` unified on Expo SDK 58 / Xcode 27 `v2.0.0` (`2.0.0-sdk58-1`) — LIVE on the App Store**: iOS Build #49 `953d1c0e` + Android `versionCode 5` AAB `4953ac9c` + iOS Simulator `e2993de9` + iOS OTA #7 `52809324` / Android OTA #3 `60894b28` + legacy iOS update-prompt OTAs v3 `1.1.0` `758781c8`, `1.0.0` `f1d59707`, `2.0.0-release-5` `40a71b45`; Pages `71f5d206`; Worker `ea5b2496`; D1 `0022_church_update_requests`; legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`).
+> **Last updated:** December 4, 2026 (**`main` / `app-web-parity` / `sdk-58` unified on Expo SDK 58 / Xcode 27 `v2.0.0` (`2.0.0-sdk58-1`) — LIVE on the App Store**: iOS Build #49 `953d1c0e` + Android `versionCode 5` AAB `4953ac9c` + iOS Simulator `e2993de9` + iOS OTA #7 `52809324` / Android OTA #3 `60894b28` + legacy iOS update-prompt OTAs v3 `1.1.0` `758781c8`, `1.0.0` `f1d59707`, `2.0.0-release-5` `40a71b45`; Pages `bbc6ee72`; Worker `ea5b2496`; D1 `0022_church_update_requests`; legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`).
 
 ## Before you start
 

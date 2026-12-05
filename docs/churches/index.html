@@ -25,11 +25,11 @@
     <script src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js" crossorigin async data-callback="ebpOnMapKitReady" data-libraries="full-map,annotations,services,look-around"></script>
     <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css">
     <script defer src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
-    <link rel="stylesheet" href="/css/unified.css?v=20261204-v18">
-    <link rel="stylesheet" href="/css/churches-pro.css?v=20261204-v18">
-    <script defer src="/js/unified.js?v=20261204-v18"></script>
-    <script defer src="/js/qr-svg.js?v=20261204-v18"></script>
-    <script defer src="/js/churches-pro.js?v=20261204-v18"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261204-v19">
+    <link rel="stylesheet" href="/css/churches-pro.css?v=20261204-v19">
+    <script defer src="/js/unified.js?v=20261204-v19"></script>
+    <script defer src="/js/qr-svg.js?v=20261204-v19"></script>
+    <script defer src="/js/churches-pro.js?v=20261204-v19"></script>
 </head>
 <body class="page-churches" data-pin-base="/images/map/">
     <!-- UNIFIED FLOATING TRANSPARENT -> PILL NAVBAR -->
@@ -304,7 +304,7 @@
                 <button id="ch-add-success-done" type="button" class="ch-btn-primary" data-ch-i18n="done">Listo</button>
             </div>
 
-            <form id="ch-add-form" class="ch-add-form" novalidate>
+            <form id="ch-add-form" class="ch-add-form" autocomplete="off" novalidate>
                 <p class="ch-add-note" data-ch-i18n="addVerifyNote">Toda iglesia enviada queda en revisión y se verifica manualmente antes de aparecer en el mapa público.</p>
 
                 <!-- Honeypot -->
@@ -318,7 +318,7 @@
                     <label class="ch-field-label" for="ch-add-addr-search" data-ch-i18n="addLocateLabel">1. Buscar dirección o hacer clic en el mapa *</label>
                     <div class="ch-autocomplete-wrap">
                         <div class="ch-geocode-row">
-                            <input id="ch-add-addr-search" type="text" placeholder="Escribe una dirección (ej. 3109 Santa Fe St, Riverbank)…" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ch-add-addr-results">
+                            <input id="ch-add-addr-search" name="ebp_add_loc_q" type="text" placeholder="Escribe una dirección (ej. 3109 Santa Fe St, Riverbank)…" autocomplete="one-time-code" spellcheck="false" data-lpignore="true" data-1p-ignore role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ch-add-addr-results">
                             <button id="ch-add-geocode-btn" type="button" class="ch-btn-secondary" data-ch-i18n="addLocateBtn">Ubicar</button>
                         </div>
                         <ul id="ch-add-addr-results" class="ch-autocomplete-list" role="listbox" hidden></ul>
@@ -353,23 +353,23 @@
                     </div>
                     <div class="ch-field ch-field-full">
                         <label class="ch-field-label" for="ch-add-address" data-ch-i18n="addAddressLabel">Dirección exacta *</label>
-                        <input id="ch-add-address" type="text" maxlength="140" required placeholder="Calle y número">
+                        <input id="ch-add-address" name="ebp_add_street" type="text" maxlength="140" required autocomplete="one-time-code" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Calle y número">
                     </div>
                     <div class="ch-field">
                         <label class="ch-field-label" for="ch-add-city" data-ch-i18n="addCityLabel">Ciudad *</label>
-                        <input id="ch-add-city" type="text" maxlength="80" required>
+                        <input id="ch-add-city" name="ebp_add_city" type="text" maxlength="80" required autocomplete="one-time-code" data-lpignore="true" data-1p-ignore>
                     </div>
                     <div class="ch-field">
                         <label class="ch-field-label" for="ch-add-state" data-ch-i18n="addStateLabel">Estado / Provincia</label>
-                        <input id="ch-add-state" type="text" maxlength="60">
+                        <input id="ch-add-state" name="ebp_add_region" type="text" maxlength="60" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore>
                     </div>
                     <div class="ch-field">
                         <label class="ch-field-label" for="ch-add-postal" data-ch-i18n="addPostalLabel">Código postal</label>
-                        <input id="ch-add-postal" type="text" maxlength="24">
+                        <input id="ch-add-postal" name="ebp_add_zip" type="text" maxlength="24" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore>
                     </div>
                     <div class="ch-field">
                         <label class="ch-field-label" for="ch-add-country" data-ch-i18n="addCountryLabel">País *</label>
-                        <input id="ch-add-country" type="text" maxlength="60" required value="United States">
+                        <input id="ch-add-country" name="ebp_add_nation" type="text" maxlength="60" required autocomplete="one-time-code" data-lpignore="true" data-1p-ignore value="United States">
                     </div>
                 </div>
 
@@ -446,7 +446,7 @@
                 <button id="ch-upd-success-done" type="button" class="ch-btn-primary" data-ch-i18n="done">Listo</button>
             </div>
 
-            <form id="ch-upd-form" class="ch-add-form" novalidate>
+            <form id="ch-upd-form" class="ch-add-form" autocomplete="off" novalidate>
                 <p class="ch-add-note" data-ch-i18n="updVerifyNote">Elige qué cambió abajo y edita solo esas secciones. Ningún dato público cambiará hasta ser verificado.</p>
 
                 <!-- Honeypot -->
@@ -502,7 +502,7 @@
                     <label class="ch-field-label" for="ch-upd-addr-search" data-ch-i18n="updSearchAddressLabel">Buscar nueva dirección o mover pin en el mapa</label>
                     <div class="ch-autocomplete-wrap">
                         <div class="ch-geocode-row">
-                            <input id="ch-upd-addr-search" type="text" placeholder="Escribe la nueva dirección…" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ch-upd-addr-results">
+                            <input id="ch-upd-addr-search" name="ebp_upd_loc_q" type="text" placeholder="Escribe la nueva dirección…" autocomplete="one-time-code" spellcheck="false" data-lpignore="true" data-1p-ignore role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ch-upd-addr-results">
                             <button id="ch-upd-geocode-btn" type="button" class="ch-btn-secondary" data-ch-i18n="addLocateBtn">Ubicar</button>
                         </div>
                         <ul id="ch-upd-addr-results" class="ch-autocomplete-list" role="listbox" hidden></ul>
@@ -526,23 +526,23 @@
                     <div class="ch-add-grid">
                         <div class="ch-field ch-field-full">
                             <label class="ch-field-label" for="ch-upd-address" data-ch-i18n="addAddressLabel">Dirección exacta *</label>
-                            <input id="ch-upd-address" type="text" maxlength="140" required>
+                            <input id="ch-upd-address" name="ebp_upd_street" type="text" maxlength="140" required autocomplete="one-time-code" spellcheck="false" data-lpignore="true" data-1p-ignore>
                         </div>
                         <div class="ch-field">
                             <label class="ch-field-label" for="ch-upd-city" data-ch-i18n="addCityLabel">Ciudad *</label>
-                            <input id="ch-upd-city" type="text" maxlength="80" required>
+                            <input id="ch-upd-city" name="ebp_upd_city" type="text" maxlength="80" required autocomplete="one-time-code" data-lpignore="true" data-1p-ignore>
                         </div>
                         <div class="ch-field">
                             <label class="ch-field-label" for="ch-upd-state" data-ch-i18n="addStateLabel">Estado / Provincia</label>
-                            <input id="ch-upd-state" type="text" maxlength="60">
+                            <input id="ch-upd-state" name="ebp_upd_region" type="text" maxlength="60" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore>
                         </div>
                         <div class="ch-field">
                             <label class="ch-field-label" for="ch-upd-postal" data-ch-i18n="addPostalLabel">Código postal</label>
-                            <input id="ch-upd-postal" type="text" maxlength="24">
+                            <input id="ch-upd-postal" name="ebp_upd_zip" type="text" maxlength="24" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore>
                         </div>
                         <div class="ch-field">
                             <label class="ch-field-label" for="ch-upd-country" data-ch-i18n="addCountryLabel">País *</label>
-                            <input id="ch-upd-country" type="text" maxlength="60" required>
+                            <input id="ch-upd-country" name="ebp_upd_nation" type="text" maxlength="60" required autocomplete="one-time-code" data-lpignore="true" data-1p-ignore>
                         </div>
                     </div>
                 </div>
