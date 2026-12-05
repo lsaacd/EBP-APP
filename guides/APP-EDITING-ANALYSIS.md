@@ -1,5 +1,15 @@
 # App editing
 
+## December 5, 2026 — Technical SEO & Core Web Vitals Overhaul (`himnarioebp.com` `v20261205-v30`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`1991ac8f`** (`https://1991ac8f.ebp-himnario.pages.dev`) *(supersedes `aea759be`, `v20261205-v30`)*:
+  - **Crawlability (`docs/robots.txt`, `docs/sitemap.xml`, `docs/catalogo/index.html`, `docs/_headers`, `scripts/generate-hymn-pages.js`):** Created `robots.txt` (pointing to `sitemap.xml`, blocking `/login`, `/account`, `/README.md` while keeping `/mockups/` crawlable), auto-generated 770-URL canonical `sitemap.xml`, and generated static crawlable `/catalogo/` directory with all 761 canonical `/hymn/{id}/` links (avoiding collision with the existing `/indice` A–Z SPA route; fixing `315 A`/`315 B` numeric grouping and URL encoding).
+  - **Structured Data (`JSON-LD`) & Metadata (`docs/index.html`, `docs/app/index.html`, `docs/churches/index.html`, `docs/support.html`, `docs/identidad.html`, `docs/feedback.html`, `docs/privacy.html`, `docs/terms.html`, `scripts/generate-hymn-pages.js`):** Added valid Schema.org JSON-LD (`Organization`, `WebSite`/`SearchAction`, `MobileApplication`, `MusicComposition` + `AudioObject`, `FAQPage`, `CollectionPage`, `AboutPage`, `BreadcrumbList`), visible breadcrumbs & `"Letra y Audio"` titles across all 761 hymn pages (refreshed to `v20261205-v30` navbar/auth), and completed missing descriptions and Open Graph/Twitter cards.
+  - **Homepage Core Web Vitals (`docs/index.html`, `docs/js/unified.js`):** Lazy-loaded Apple MapKit via `IntersectionObserver` (`rootMargin: '450px'`) on `#home-ios-map` with on-demand MapLibre GL fallback (0 eager map requests above the fold) and fixed the stray `window.ebpOnMapKitReady` overwrite.
+- **Verification:** Added `scripts/test-seo.cjs` (`2/2` pass), passed `test-web-search.js` (`761`), `test-web-hymn-comments.cjs` (`2/2`), `test-web-forms.cjs` (`8/8`), and `audit-secrets.py` (`0` findings across 3,480 files). Live browser QA on `https://himnarioebp.com` confirmed `/robots.txt`, `/sitemap.xml` (`770` URLs), `/catalogo/` (Light & Dark, `761` rows, live filter), `/hymn/186/`, `/` (0 eager map calls + clean lazy MapKit load on scroll), and `/indice` (A–Z SPA route preserved) with zero console errors.
+
+---
+
 ## December 5, 2026 — 8-Section Admin Command Center, Member Profile App Parity & Privacy/Support Web Cloud-Sync Docs (`himnarioebp.com` `v20261205-v29`)
 
 - **Cloudflare Worker (`ebp-himnario-sync`):** Deployed Version **`3c1e7873-9c50-4b01-bb25-bd2a1029f1f9`** *(supersedes `41ed27f6`, no D1 schema migration required)*:
