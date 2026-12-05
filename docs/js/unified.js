@@ -80,27 +80,124 @@
       if (dict.subnav[href]) a.textContent = dict.subnav[href];
     });
     const LANG_ICON_SVG = '<svg class="lang-toggle-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>';
+    const LANG_CARET_SVG = '<svg class="lang-toggle-caret" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
     const toggle = document.getElementById('lang-toggle');
     if (toggle) {
-      const code = currentSharedLang === 'en' ? 'ES' : 'EN';
-      toggle.innerHTML = `${LANG_ICON_SVG}<span>${code}</span>`;
-      toggle.setAttribute('aria-label', currentSharedLang === 'en' ? 'Cambiar a español' : 'Switch to English');
-      toggle.title = currentSharedLang === 'en' ? 'Cambiar a español' : 'Switch to English';
+      const code = currentSharedLang === 'en' ? 'EN' : 'ES';
+      toggle.innerHTML = `${LANG_ICON_SVG}<span>${code}</span>${LANG_CARET_SVG}`;
+      toggle.setAttribute('aria-haspopup', 'menu');
+      toggle.setAttribute('aria-label', currentSharedLang === 'en' ? 'Language: English' : 'Idioma: Español');
+      toggle.title = currentSharedLang === 'en' ? 'Change language' : 'Cambiar idioma';
     }
     const drawerLang = document.getElementById('cwb-drawer-lang');
     if (drawerLang) {
-      const lbl = currentSharedLang === 'en' ? 'EN · Español' : 'ES · English';
-      drawerLang.innerHTML = `${LANG_ICON_SVG}<span>${lbl}</span>`;
+      const lbl = currentSharedLang === 'en' ? 'English' : 'Español';
+      drawerLang.innerHTML = `${LANG_ICON_SVG}<span>${lbl}</span>${LANG_CARET_SVG}`;
+      drawerLang.setAttribute('aria-haspopup', 'menu');
+      drawerLang.setAttribute('aria-label', currentSharedLang === 'en' ? 'Language: English' : 'Idioma: Español');
     }
+    syncLangPopoverSelection();
+    try {
+      if (window.mapkit && 'language' in window.mapkit) {
+        window.mapkit.language = currentSharedLang === 'en' ? 'en-US' : 'es-MX';
+      }
+    } catch {}
     if (emit) {
       window.dispatchEvent(new CustomEvent('ebp:langchange', { detail: { lang: currentSharedLang } }));
     }
+  }
+
+  let langPopoverEl = null;
+  let langPopoverAnchor = null;
+
+  function ensureLangPopover() {
+    if (langPopoverEl) return langPopoverEl;
+    const pop = document.createElement('div');
+    pop.id = 'ebp-lang-popover';
+    pop.className = 'ebp-lang-popover';
+    pop.setAttribute('role', 'menu');
+    pop.setAttribute('aria-label', 'Idioma / Language');
+    pop.hidden = true;
+    pop.innerHTML = `
+      <div class="ebp-lang-pop-head" data-lang-pop-head>Idioma</div>
+      <button type="button" class="ebp-lang-option" role="menuitemradio" data-pick-lang="es" aria-checked="true">
+        <span class="ebp-lang-option-text"><strong>Español</strong><small>Spanish · ES</small></span>
+        <svg class="ebp-lang-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+      </button>
+      <button type="button" class="ebp-lang-option" role="menuitemradio" data-pick-lang="en" aria-checked="false">
+        <span class="ebp-lang-option-text"><strong>English</strong><small>Inglés · EN</small></span>
+        <svg class="ebp-lang-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+      </button>
+    `;
+    pop.querySelectorAll('[data-pick-lang]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const picked = btn.getAttribute('data-pick-lang');
+        closeLangPopover();
+        if (picked) applySharedLang(picked, true);
+      });
+    });
+    document.body.appendChild(pop);
+    langPopoverEl = pop;
+    syncLangPopoverSelection();
+    return pop;
+  }
+
+  function syncLangPopoverSelection() {
+    if (!langPopoverEl) return;
+    const head = langPopoverEl.querySelector('[data-lang-pop-head]');
+    if (head) head.textContent = currentSharedLang === 'en' ? 'Language' : 'Idioma';
+    langPopoverEl.querySelectorAll('[data-pick-lang]').forEach(btn => {
+      const on = btn.getAttribute('data-pick-lang') === currentSharedLang;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-checked', String(on));
+    });
+  }
+
+  function positionLangPopover(anchor) {
+    if (!langPopoverEl || !anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const popW = 214;
+    const popH = 148;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openAbove = spaceBelow < popH + 16 && rect.top > popH + 16;
+    langPopoverEl.classList.toggle('is-above', openAbove);
+    const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.right - popW));
+    const top = openAbove ? Math.max(12, rect.top - popH - 8) : Math.min(window.innerHeight - popH - 12, rect.bottom + 8);
+    langPopoverEl.style.left = `${Math.round(left)}px`;
+    langPopoverEl.style.top = `${Math.round(top)}px`;
+  }
+
+  function closeLangPopover(returnFocus = false) {
+    if (!langPopoverEl || langPopoverEl.hidden) return;
+    langPopoverEl.hidden = true;
+    const prev = langPopoverAnchor;
+    if (prev) prev.setAttribute('aria-expanded', 'false');
+    langPopoverAnchor = null;
+    if (returnFocus && prev?.isConnected) prev.focus({ preventScroll: true });
+  }
+
+  function toggleLangPopover(anchor) {
+    const pop = ensureLangPopover();
+    if (!pop.hidden && langPopoverAnchor === anchor) {
+      closeLangPopover(false);
+      return;
+    }
+    if (langPopoverAnchor && langPopoverAnchor !== anchor) {
+      langPopoverAnchor.setAttribute('aria-expanded', 'false');
+    }
+    langPopoverAnchor = anchor;
+    syncLangPopoverSelection();
+    pop.hidden = false;
+    positionLangPopover(anchor);
+    anchor?.setAttribute('aria-expanded', 'true');
   }
 
   window.EBPLang = {
     get: () => currentSharedLang,
     set: next => applySharedLang(next, true),
     toggle: () => applySharedLang(currentSharedLang === 'en' ? 'es' : 'en', true),
+    openMenu: anchor => toggleLangPopover(anchor || document.getElementById('lang-toggle')),
+    closeMenu: () => closeLangPopover(false),
   };
 
   function isApplePlatform() {
@@ -464,6 +561,7 @@
       backdrop.classList.toggle('is-open', open);
       drawer.setAttribute('aria-hidden', String(!open));
       if (openBtn) openBtn.setAttribute('aria-expanded', String(open));
+      if (!open) closeLangPopover(false);
       document.body.style.overflow = open ? 'hidden' : '';
     };
     if (openBtn) openBtn.addEventListener('click', () => setDrawer(true));
@@ -474,18 +572,27 @@
         if (e.target instanceof Element && e.target.closest('a, [data-drawer-close]')) setDrawer(false);
       });
     }
-    // 4b. Global Top-Navbar Language Switcher + OS-Aware Search Keycaps (Ctrl K / ⌘ K)
+    // 4b. Global Top-Navbar Language Picker Popover + OS-Aware Search Keycaps (Ctrl K / ⌘ K)
     applyOsSearchKeycaps();
-    const topLangBtn = document.getElementById('lang-toggle');
-    if (topLangBtn && !topLangBtn.dataset.ebpLangBound) {
-      topLangBtn.dataset.ebpLangBound = '1';
-      topLangBtn.addEventListener('click', () => window.EBPLang.toggle());
-    }
-    const drawerLang = document.getElementById('cwb-drawer-lang');
-    if (drawerLang && !drawerLang.dataset.ebpLangBound) {
-      drawerLang.dataset.ebpLangBound = '1';
-      drawerLang.addEventListener('click', () => window.EBPLang.toggle());
-    }
+    const bindLangTrigger = btn => {
+      if (!btn || btn.dataset.ebpLangBound) return;
+      btn.dataset.ebpLangBound = '1';
+      btn.setAttribute('aria-expanded', 'false');
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        toggleLangPopover(btn);
+      });
+    };
+    bindLangTrigger(document.getElementById('lang-toggle'));
+    bindLangTrigger(document.getElementById('cwb-drawer-lang'));
+    document.addEventListener('pointerdown', e => {
+      if (!langPopoverEl || langPopoverEl.hidden) return;
+      if (e.target instanceof Element && (langPopoverEl.contains(e.target) || langPopoverAnchor?.contains(e.target))) return;
+      closeLangPopover(false);
+    });
+    window.addEventListener('resize', () => {
+      if (langPopoverEl && !langPopoverEl.hidden && langPopoverAnchor) positionLangPopover(langPopoverAnchor);
+    }, { passive: true });
     applySharedLang(currentSharedLang, true);
 
     // Smart top-nav search click on /churches/: focus church directory search directly
@@ -500,6 +607,7 @@
     });
 
     window.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && langPopoverEl && !langPopoverEl.hidden) { closeLangPopover(true); return; }
       if (e.key === 'Escape' && drawer?.classList.contains('is-open')) setDrawer(false);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();

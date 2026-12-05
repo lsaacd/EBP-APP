@@ -960,35 +960,46 @@ body.dark .ch-route-mode-btn.is-active { background: #fcf9f2; color: #120f0f; }
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--line);
-  background: #141416;
-  height: 150px;
+  background: linear-gradient(135deg, #1b1a1d 0%, #242226 50%, #1b1a1d 100%);
+  height: 166px;
   cursor: pointer;
 }
 .ch-lookaround-card[hidden] { display: none !important; }
 .ch-lookaround-mount { width: 100%; height: 100%; pointer-events: none; }
 
+/* Apple Maps Side Toolbar Binoculars Active State */
+.ch-map-look-btn.is-look-active {
+  background: var(--ebp-burgundy) !important;
+  color: #fcf9f2 !important;
+}
+body.dark .ch-map-look-btn.is-look-active,
+.ios-map-box.is-dark-chrome .ch-map-look-btn.is-look-active {
+  background: #fcf9f2 !important;
+  color: #171211 !important;
+}
+
 /* Floating Apple Maps-Style Interactive Look Around PiP Card over Live Map */
 .ch-la-pip {
   position: absolute;
   right: 16px;
-  bottom: 58px;
+  bottom: 78px;
   z-index: 22;
-  width: min(410px, calc(100% - 460px));
+  width: min(420px, calc(100% - 460px));
   min-width: 300px;
-  height: 256px;
+  height: 262px;
   border-radius: 22px;
   overflow: hidden;
-  background: #121215;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: 0 24px 62px rgba(0, 0, 0, 0.50);
-  animation: chLaPipIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: #17161a;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 24px 62px rgba(0, 0, 0, 0.48);
+  animation: chLaPipIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ch-split-shell.is-sheet-minimized .ch-la-pip {
   width: min(440px, calc(100% - 36px));
 }
 .ch-la-pip[hidden] { display: none !important; }
 @keyframes chLaPipIn {
-  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .ch-la-pip-mount {
@@ -1010,8 +1021,8 @@ body.dark .ch-route-mode-btn.is-active { background: #fcf9f2; color: #120f0f; }
   justify-content: center;
   height: 32px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.26);
-  background: rgba(24, 24, 28, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(20, 20, 24, 0.72);
   color: #ffffff;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -1019,29 +1030,32 @@ body.dark .ch-route-mode-btn.is-active { background: #fcf9f2; color: #120f0f; }
   cursor: pointer;
   transition: background-color 160ms ease, transform 140ms ease;
 }
-.ch-la-pip-btn:hover { background: rgba(24, 24, 28, 0.88); }
+.ch-la-pip-btn:hover { background: rgba(20, 20, 24, 0.90); }
 .ch-la-pip-btn:active { transform: scale(0.95); }
 .ch-la-pip-expand { width: 32px; padding: 0; }
 .ch-la-pip-done { padding: 0 13px; font: 600 13px/1 var(--font-sans); }
 .ch-la-pip-caption {
   position: absolute;
+  top: 10px;
   left: 10px;
-  bottom: 10px;
   z-index: 8;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: calc(100% - 20px);
-  padding: 6px 11px;
+  height: 32px;
+  max-width: calc(100% - 122px);
+  padding: 0 11px;
   border-radius: 999px;
-  background: rgba(16, 16, 20, 0.72);
+  background: rgba(20, 20, 24, 0.72);
   color: #fcf9f2;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.26);
   font: 600 12px/1 var(--font-sans);
   pointer-events: none;
 }
+.ch-la-pip-caption svg { flex-shrink: 0; }
 .ch-la-pip-caption span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1066,34 +1080,39 @@ body.dark .ch-route-mode-btn.is-active { background: #fcf9f2; color: #120f0f; }
 
 @media (max-width: 960px) {
   .ch-la-pip {
-    top: 12px;
-    left: 12px;
-    right: 12px;
+    top: 10px;
+    left: 10px;
+    right: 10px;
     bottom: auto;
     width: auto;
     min-width: 0;
-    height: 224px;
+    height: clamp(190px, 43%, 260px);
+    border-radius: 18px;
   }
 }
 .ch-lookaround-expand {
   position: absolute;
-  left: 10px;
-  bottom: 10px;
+  top: 10px;
+  right: 10px;
   z-index: 6;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(15, 14, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(20, 20, 24, 0.72);
   color: #fcf9f2;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
   font: 600 12px/1 var(--font-sans);
   cursor: pointer;
+  transition: background-color 160ms ease, transform 140ms ease;
 }
-.ch-lookaround-expand:hover { background: rgba(15, 14, 16, 0.94); }
+.ch-lookaround-expand:hover { background: rgba(20, 20, 24, 0.90); }
+.ch-lookaround-expand:active { transform: scale(0.96); }
 
 /* Live Schedule Card (matching iOS app) */
 .ch-sched-card {
@@ -1283,14 +1302,43 @@ body.dark .ch-sched-row.is-today > div strong {
   display: none;
 }
 @media (max-width: 960px) {
-  body.page-churches .ch-app-workspace { padding-top: 82px; }
-  body.page-churches .ch-split-frame { padding: 0 12px; margin-bottom: 24px; }
+  body.page-churches {
+    --site-header-top: 8px;
+    --site-header-nav-height: 54px;
+    overflow: hidden;
+  }
+  body.page-churches .ch-app-workspace {
+    padding-top: 66px;
+    height: 100dvh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  body.page-churches .ch-split-frame {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    padding: 0 10px max(10px, env(safe-area-inset-bottom));
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  body.page-churches.is-map-expanded .ch-app-workspace { padding-top: 0; }
+  body.page-churches.is-map-expanded .ch-mobile-mode-bar { display: none; }
+  body.page-churches.is-map-expanded .ch-split-frame { padding: 0; }
+  body.page-churches.is-map-expanded .ch-split-shell {
+    height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
   .ch-mobile-mode-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
   }
   .ch-mode-seg {
     display: inline-flex;
@@ -1303,7 +1351,7 @@ body.dark .ch-sched-row.is-today > div strong {
     border: 0;
     background: transparent;
     color: var(--muted);
-    padding: 7px 16px;
+    padding: 7px 15px;
     border-radius: 999px;
     font: 600 13px/1 var(--font-sans);
     cursor: pointer;
@@ -1313,76 +1361,207 @@ body.dark .ch-sched-row.is-today > div strong {
     color: var(--ink);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   }
+
+  /* Viewport-Locked Full-Bleed Map + True iOS Sliding Bottom Sheet */
   body.page-churches .ch-split-shell {
-    height: auto;
+    flex: 1;
     min-height: 0;
+    height: 100%;
+    position: relative;
     border-radius: 22px;
-    display: flex;
-    flex-direction: column;
+    overflow: hidden;
+    display: block;
   }
   body.page-churches .ch-split-shell .ios-map-box {
-    position: relative;
-    height: 62dvh;
-    min-height: 360px;
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    min-height: 0;
   }
   body.page-churches .ch-split-shell.mobile-mode-list .ios-map-box { display: none; }
-  body.page-churches .ch-split-shell.mobile-mode-map .ch-float-sheet {
-    max-height: 44dvh;
-    transition: max-height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  body.page-churches .ch-float-sheet {
+    position: absolute;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 18;
+    width: 100%;
+    max-width: none;
+    height: clamp(148px, 31%, 214px);
+    max-height: none;
+    border-radius: 22px 22px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -10px 30px rgba(23, 18, 17, 0.16);
+    transform: translateY(0);
+    opacity: 1 !important;
+    pointer-events: auto;
+    transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-radius 220ms ease;
+    will-change: height, transform;
+  }
+  body.dark.page-churches .ch-float-sheet {
+    box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.62);
   }
   body.page-churches .ch-split-shell.mobile-mode-map.is-mobile-sheet-expanded .ch-float-sheet {
-    max-height: 76dvh;
+    height: min(86%, calc(100% - 56px));
   }
-  body.page-churches .ch-split-shell.mobile-mode-map.is-mobile-sheet-expanded .ios-map-box {
-    height: 36dvh;
-    min-height: 220px;
+  body.page-churches .ch-split-shell.mobile-mode-list .ch-float-sheet {
+    position: relative;
+    height: 100%;
+    border-radius: 0;
+    border-top: 0;
+    box-shadow: none;
   }
+  /* Tuck sheet & top map buttons cleanly while Apple Look Around PiP is active on mobile */
+  body.page-churches .ch-split-shell.is-la-pip-open .ch-float-sheet {
+    transform: translateY(104%);
+    pointer-events: none;
+  }
+  body.page-churches .ch-split-shell.is-la-pip-open .ch-map-toolbar {
+    opacity: 0;
+    pointer-events: none;
+  }
+  body.page-churches .ch-sheet-scroll,
+  body.page-churches .ch-detail-pane {
+    min-height: 0;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  body.page-churches .ch-split-shell.mobile-mode-map:not(.is-mobile-sheet-expanded) .ch-sheet-footer {
+    display: none !important;
+  }
+
+  /* Interactive Grabber Handle (supports both tap AND vertical drag/swipe!) */
   body.page-churches .ch-split-shell.mobile-mode-map .ch-mobile-sheet-toggle {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    justify-content: center;
+    gap: 5px;
     width: 100%;
-    padding: 8px 12px 6px;
+    padding: 9px 14px 7px;
     border: 0;
     border-bottom: 1px solid var(--line);
     background: transparent;
     color: var(--muted);
-    font: 600 11.5px/1 var(--font-sans);
+    font: 600 12px/1 var(--font-sans);
     cursor: pointer;
     flex-shrink: 0;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body.page-churches .ch-split-shell.mobile-mode-map .ch-mobile-sheet-toggle:active .ch-mobile-handle-bar {
+    background: var(--ebp-burgundy);
+    transform: scaleX(1.12);
+  }
+  body.dark.page-churches .ch-split-shell.mobile-mode-map .ch-mobile-sheet-toggle:active .ch-mobile-handle-bar {
+    background: #c8bfb2;
   }
   .ch-mobile-handle-bar {
-    width: 38px;
+    width: 40px;
     height: 4px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--ink) 22%, transparent);
+    background: color-mix(in srgb, var(--ink) 24%, transparent);
+    transition: background-color 160ms ease, transform 160ms ease;
   }
+
+  /* Compact Sheet Header on Mobile (removes duplicate + Agregar iglesia & eyebrow clutter) */
+  body.page-churches .ch-sheet-head {
+    padding: 10px 14px 10px;
+  }
+  body.page-churches .ch-sheet-top-bar,
+  body.page-churches #ch-add-open {
+    display: none !important;
+  }
+  body.page-churches .ch-title-action-row {
+    margin-bottom: 8px;
+  }
+  body.page-churches .ch-sheet-head h1 {
+    font-size: 20px;
+    line-height: 1.1;
+  }
+  body.page-churches .ch-search-row .ch-search {
+    padding: 9px 14px 9px 34px;
+    font-size: 16px;
+  }
+  body.page-churches .ch-detail-pane {
+    padding: 12px 14px 18px;
+    gap: 11px;
+  }
+  body.page-churches .ch-sheet-scroll {
+    padding: 10px 12px 14px;
+    gap: 8px;
+  }
+  body.page-churches .ch-sheet-footer {
+    padding: 9px 12px;
+  }
+
   .ch-desktop-lang-tools,
   .ch-sheet-resizer { display: none !important; }
   .ch-fullscreen-pill span { display: none; }
-  .ch-fullscreen-pill { padding: 0 11px; }
-  body.page-churches .ch-float-sheet {
-    position: relative;
-    top: auto;
-    left: auto;
-    bottom: auto;
-    width: 100%;
-    border-radius: 0;
-    border: 0;
-    border-top: 1px solid var(--line);
-    box-shadow: none;
-    max-height: none;
-    transform: none !important;
-    opacity: 1 !important;
-    pointer-events: auto !important;
-  }
+  .ch-fullscreen-pill { padding: 0 10px; }
   .ch-sidebar-reopen,
   .ch-collapse-desktop-btn,
   .ch-expand-desktop-btn,
   .ch-search-kbd { display: none !important; }
-  .ch-layers-popover { width: min(310px, calc(100vw - 44px)); right: 10px; }
-  .ch-map-toolbar { top: 10px; right: 10px; }
+  .ch-layers-popover { width: min(306px, calc(100vw - 36px)); right: 10px; top: 54px; }
+  .ch-map-toolbar { top: 10px; right: 10px; gap: 6px; transition: opacity 180ms ease; }
+  .ch-map-top-row { gap: 6px; }
+  .ch-glass-pill-btn { height: 34px; padding: 0 11px; font-size: 12.5px; gap: 5px; }
+  .ios-glass-btn { width: 34px; height: 34px; }
+}
+
+/* Extra-Compact Phones (iPhone SE 375x667, 360x640 Android) */
+@media (max-width: 430px) {
+  body.page-churches .ch-action-tiles-4 {
+    grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+    gap: 6px;
+  }
+  body.page-churches .ch-action-tile {
+    padding: 9px 4px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  body.page-churches .ch-detail-title {
+    font-size: 19px !important;
+  }
+  .ch-glass-pill-btn {
+    height: 33px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .ch-add-church-btn {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .ch-mode-seg button {
+    padding: 6px 13px;
+    font-size: 12.5px;
+  }
+}
+
+/* Short Viewports (iPhone SE 667px tall & landscape phones) */
+@media (max-width: 960px) and (max-height: 700px) {
+  body.page-churches .ch-float-sheet {
+    height: clamp(136px, 29%, 172px);
+  }
+  body.page-churches .ch-split-shell.mobile-mode-map.is-mobile-sheet-expanded .ch-float-sheet {
+    height: min(88%, calc(100% - 48px));
+  }
+  body.page-churches .ch-sheet-head {
+    padding: 8px 12px 8px;
+  }
+  body.page-churches .ch-title-action-row {
+    margin-bottom: 6px;
+  }
+  body.page-churches .ch-sheet-head h1 {
+    font-size: 18.5px;
+  }
 }
 
 /* Subtle Floating Status Toast inside Map */

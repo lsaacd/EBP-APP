@@ -1,5 +1,18 @@
 # App editing
 
+## December 4, 2026 — Mobile iPhone SE Sheet, 0 ms Apple Look Around + Side Binoculars, Language Popover, Live Map Language Switch & Music Player Redesign (`himnarioebp.com` `v20261204-v23` / `v24`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`fd144563`** (`https://fd144563.ebp-himnario.pages.dev`; supersedes `8cbc0d19` / `316de0b7`):
+  - **Mobile Churches Sheet (iPhone SE `375×667` + iPhone 16 Pro `402×874`):** Viewport-locked `100dvh` full-bleed map + rounded-top sliding overlay sheet (`160px` ↔ `484px` on SE, `214px` ↔ `651px` on 16 Pro) with tap + vertical swipe on `Expandir lista` / `Contraer lista`, tap-map-to-collapse, single mobile `+ Agregar iglesia` button, and `16px` search input.
+  - **Apple Maps Side Binoculars & 0 ms Look Around PiP:** Added filled Apple Maps binoculars button (`#ch-map-look-btn`) stacked below `+`/`−` right above the unobstructed `N` Compass; reparents a single persistent `sharedLookAround` WebGL view between `.ch-lookaround-card` and `#ch-la-pip` for 0 ms instant handoff; always passes `new mk.Coordinate(lat, lng)` (preventing Apple MapKit JS `5.81.72` `PlaceStorefront` WASM `Aborted()` crashes on church addresses); cleaned `#ch-la-pip` header/controls so `Mapas Legal | Imágenes | Reportar` and the Compass never overlap.
+  - **Live Apple Maps Tile Language Switching:** `applyChurchesLang()` rebuilds the Apple Map instance via `createAppleMapInstance(prevRegion)` after updating `mapkit.language` (`es-MX` ↔ `en-US`), preserving viewport, layer, pins, route overlay, user dot, and Look Around marker while switching all vector map labels live (`San José` ↔ `San Jose`, `Monte Whitney 4,421 m` ↔ `Mount Whitney 14,505 ft`, `Los Ángeles` ↔ `Los Angeles`, `Mapas` ↔ `Maps`).
+  - **Site-Wide Language Picker Popover (`#ebp-lang-popover`):** Clicking `#lang-toggle` or `#cwb-drawer-lang` opens a clean `Español` / `English` selector with checkmark, rotating chevron, and mobile drawer upward flip across all routes.
+  - **Redesigned Music Player (`docs/css/reading-player.css`, `docs/js/audio-player.js`):** Slim `88px` floating centered dock (circular Play/Pause, SVG repeat, mute icon + volume slider, circular expand/close); scrollbar-free expanded player with horizontal `Ver letra del himno ↗` pill; removed redundant `K`/`M` shortcuts, shortcut hint bar, and `"Audio silenciado."` dock banner.
+  - **Deferred per owner:** Admin Feedback moderation tab inside `/account?admin=1` remains saved for a later session.
+- **Verification:** `node --check` passed on all 4 modified JS bundles; `scripts/audit-secrets.py` 0 findings across 1,881 files; live browser QA on `https://himnarioebp.com/churches/` passed (iPhone SE sheet expand/collapse, live ES ↔ EN ↔ ES Apple Maps vector tile switch, Riverbank & San Diego Look Around with zero WASM aborts and 0 ms `[data-look-tile]` PiP handoff); local & live QA passed on `#ebp-lang-popover` and redesigned audio dock/expanded player. Note: physical iPhone Safari hardware touch-swipe check on iPhone SE remains a quick device-side check.
+
+---
+
 ## December 4, 2026 — Universal `文A` Language Icon & iOS-Parity Apple Look Around PiP (`himnarioebp.com` `v20261204-v21` / `v22`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`316de0b7`** (`https://316de0b7.ebp-himnario.pages.dev`; supersedes `cbc2fdce` / `6c8242e4`):

@@ -25,11 +25,11 @@
     <script src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js" crossorigin async data-callback="ebpOnMapKitReady" data-libraries="full-map,annotations,services,look-around"></script>
     <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css">
     <script defer src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
-    <link rel="stylesheet" href="/css/unified.css?v=20261204-v21">
-    <link rel="stylesheet" href="/css/churches-pro.css?v=20261204-v21">
-    <script defer src="/js/unified.js?v=20261204-v21"></script>
-    <script defer src="/js/qr-svg.js?v=20261204-v21"></script>
-    <script defer src="/js/churches-pro.js?v=20261204-v22"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261204-v23">
+    <link rel="stylesheet" href="/css/churches-pro.css?v=20261204-v23">
+    <script defer src="/js/unified.js?v=20261204-v23"></script>
+    <script defer src="/js/qr-svg.js?v=20261204-v23"></script>
+    <script defer src="/js/churches-pro.js?v=20261204-v24"></script>
 </head>
 <body class="page-churches" data-pin-base="/images/map/">
     <!-- UNIFIED FLOATING TRANSPARENT -> PILL NAVBAR -->
@@ -160,6 +160,11 @@
                                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>
                             </button>
                         </div>
+                        <div class="ios-glass-stack" id="ch-map-look-stack" hidden>
+                            <button type="button" id="ch-map-look-btn" class="ios-glass-btn ch-map-look-btn" data-map-look aria-label="Mirar alrededor" title="Mirar alrededor (Look Around)" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M6.2 4.8C6.4 4.3 6.9 4 7.5 4h2.1c.6 0 1 .45 1 1.05v7.55H2.95L6.2 4.8ZM17.8 4.8C17.6 4.3 17.1 4 16.5 4h-2.1c-.6 0-1 .45-1 1.05v7.55h7.65L17.8 4.8ZM10.3 9.2h3.4v1.5h-3.4V9.2Zm.2 2.4h3v1.2h-3v-1.2Z"/><path fill-rule="evenodd" clip-rule="evenodd" d="M6.5 10.8a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8Zm0 2.1a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Zm11-2.1a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8Zm0 2.1a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Z"/></svg>
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Upgraded 5-Layer Apple MapKit JS Popover + Display Toggles (ALL ON by default) -->
@@ -203,15 +208,15 @@
                     <!-- Floating Interactive Apple Look Around Picture-in-Picture Card (matches iOS Apple Maps) -->
                     <div id="ch-la-pip" class="ch-la-pip" role="region" aria-label="Apple Look Around" hidden>
                         <div id="ch-la-pip-mount" class="ch-la-pip-mount"></div>
+                        <div class="ch-la-pip-caption">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M6.2 4.8C6.4 4.3 6.9 4 7.5 4h2.1c.6 0 1 .45 1 1.05v7.55H2.95L6.2 4.8ZM17.8 4.8C17.6 4.3 17.1 4 16.5 4h-2.1c-.6 0-1 .45-1 1.05v7.55h7.65L17.8 4.8ZM10.3 9.2h3.4v1.5h-3.4V9.2Zm.2 2.4h3v1.2h-3v-1.2Z"/><path fill-rule="evenodd" clip-rule="evenodd" d="M6.5 10.8a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8Zm0 2.1a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Zm11-2.1a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8Zm0 2.1a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Z"/></svg>
+                            <span id="ch-la-pip-label"></span>
+                        </div>
                         <div class="ch-la-pip-controls">
                             <button id="ch-la-pip-expand" type="button" class="ch-la-pip-btn ch-la-pip-expand" aria-label="Pantalla completa" title="Pantalla completa">
                                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
                             </button>
                             <button id="ch-la-pip-close" type="button" class="ch-la-pip-btn ch-la-pip-done" data-ch-i18n="done">Listo</button>
-                        </div>
-                        <div class="ch-la-pip-caption">
-                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4"/><circle cx="16.5" cy="15.5" r="4"/><path d="M10.5 14h3"/><path d="M5 12.2 6.8 6.5A1.5 1.5 0 0 1 8.2 5.5h1.3"/><path d="M19 12.2 17.2 6.5a1.5 1.5 0 0 0-1.4-1h-1.3"/></svg>
-                            <span id="ch-la-pip-label"></span>
                         </div>
                     </div>
 

@@ -635,12 +635,14 @@
     let activeRouteData = null; // { churchId, mode, distanceMeters, travelSeconds, steps, polylineCoords }
     let routeMode = 'driving'; // 'driving' | 'walking'
     let routeVisible = false;
-    let activeLookAroundPreview = null;
+    let sharedLookAround = null;
+    let sharedLookAroundKey = '';
+    let sharedLookAroundMode = 'none'; // 'none' | 'inline' | 'pip'
+    let sharedLookAroundReq = 0;
     let activeLookAroundPreviewCard = null;
     let activeLookAroundPreviewMount = null;
     let activeLookAroundPreviewTile = null;
     let activeLookAroundPreviewChurch = null;
-    let activeLookAroundPip = null;
     let activeLookAroundPipChurch = null;
     let lookAroundAnnotation = null;
     let activeLookAroundFull = null;
@@ -720,10 +722,30 @@
       }
     }
 
+    const getMobilePeekHeight = () => {
+      const mapH = box ? Math.round(box.getBoundingClientRect().height) : 0;
+      if (!mapH) return 160;
+      if (window.innerHeight <= 700) return Math.max(136, Math.min(172, Math.round(mapH * 0.29)));
+      return Math.max(148, Math.min(214, Math.round(mapH * 0.31)));
+    };
+
     const calcApplePadding = () => {
       if (window.innerWidth > 960 && !sidebarCollapsed && !sidebarMinimized) {
         const w = floatSheet ? Math.round(floatSheet.getBoundingClientRect().width) : customSheetWidth;
         return new mk.Padding(18, 18, 18, Math.max(340, Math.min(720, (w || customSheetWidth) + 26)));
+      }
+      if (window.innerWidth <= 960) {
+        const mapH = box ? Math.round(box.getBoundingClientRect().height) : 0;
+        if (shell.classList.contains('is-la-pip-open')) {
+          const topPad = mapH ? Math.min(Math.round(mapH * 0.48), 240) : 210;
+          return new mk.Padding(topPad, 14, 16, 14);
+        }
+        if (shell.classList.contains('mobile-mode-map')) {
+          const peek = getMobilePeekHeight();
+          const maxBot = mapH ? Math.round(mapH * 0.44) : 220;
+          const botPad = Math.max(16, Math.min(maxBot, peek + 10));
+          return new mk.Padding(52, 12, botPad, 12);
+        }
       }
       return new mk.Padding(16, 16, 16, 16);
     };
@@ -771,38 +793,45 @@
       }, { passive: false });
     }
 
-    if (mk && typeof mk.Map === 'function') {
-      map = new mk.Map(canvas, {
-        center: new mk.Coordinate(36.7, -119.5),
-        region: new mk.CoordinateRegion(new mk.Coordinate(36.7, -119.5), new mk.CoordinateSpan(6.5, 6.5)),
+    function createAppleMapInstance(initialRegion = null) {
+      const reg = initialRegion || new mk.CoordinateRegion(new mk.Coordinate(36.7, -119.5), new mk.CoordinateSpan(6.5, 6.5));
+      const inst = new mk.Map(canvas, {
+        center: reg.center,
+        region: reg,
         padding: calcApplePadding(),
         mapType: MAP_TYPES.Standard,
         colorScheme: currentLayer === 'night3d' ? COLOR_SCHEMES.Dark : COLOR_SCHEMES.Light,
-        showsCompass: VIS.Visible,
+        showsCompass: compassToggle && !compassToggle.checked ? VIS.Hidden : VIS.Visible,
         showsMapTypeControl: false,
         showsZoomControl: false,
-        showsScale: VIS.Visible,
-        showsPointsOfInterest: true,
+        showsScale: scaleToggle && !scaleToggle.checked ? VIS.Hidden : VIS.Visible,
+        showsPointsOfInterest: poiToggle ? poiToggle.checked : true,
         isRotationEnabled: true,
         isScrollEnabled: true,
         isZoomEnabled: true,
       });
-      box.dataset.mapEngine = 'apple-mapkit';
-
-      attachAppleWheelZoom(canvas, () => map, false);
 
       // Built-in clustering visual (for future scale to 20+ churches!)
-      map.annotationForCluster = cluster => new mk.Annotation(cluster.coordinate, () => {
+      inst.annotationForCluster = cluster => new mk.Annotation(cluster.coordinate, () => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'ebp-cluster-bubble';
         b.textContent = String(cluster.memberAnnotations.length);
         b.addEventListener('click', e => {
           e.stopPropagation();
-          map.showItems(cluster.memberAnnotations, { animate: true, padding: calcApplePadding() });
+          if (map) map.showItems(cluster.memberAnnotations, { animate: true, padding: calcApplePadding() });
         });
         return b;
       });
+
+      return inst;
+    }
+
+    if (mk && typeof mk.Map === 'function') {
+      map = createAppleMapInstance();
+      box.dataset.mapEngine = 'apple-mapkit';
+
+      attachAppleWheelZoom(canvas, () => map, false);
 
       window.addEventListener('resize', () => {
         if (map) map.padding = calcApplePadding();
@@ -955,14 +984,59 @@
       sheetResizer.addEventListener('pointercancel', finishResize);
     }
 
-    // Mobile Expand / Contract Sheet Toggle
-    mobileSheetToggleBtn?.addEventListener('click', () => {
-      const next = !shell.classList.contains('is-mobile-sheet-expanded');
-      shell.classList.toggle('is-mobile-sheet-expanded', next);
-      mobileSheetToggleBtn.setAttribute('aria-expanded', String(next));
+    // Mobile Expand / Contract Sheet Toggle (supports both tap AND vertical swipe on the grabber!)
+    function syncMobileSheetToggleLabel() {
+      if (!mobileSheetToggleBtn) return;
+      const expanded = shell.classList.contains('is-mobile-sheet-expanded');
+      mobileSheetToggleBtn.setAttribute('aria-expanded', String(expanded));
       const lbl = mobileSheetToggleBtn.querySelector('[data-mobile-toggle-label]');
-      if (lbl) lbl.textContent = tr(next ? 'contractList' : 'expandList');
-    });
+      if (lbl) lbl.textContent = tr(expanded ? 'contractList' : 'expandList');
+    }
+
+    function setMobileSheetExpanded(expanded) {
+      shell.classList.toggle('is-mobile-sheet-expanded', !!expanded);
+      syncMobileSheetToggleLabel();
+    }
+
+    if (mobileSheetToggleBtn) {
+      let dragStartY = 0;
+      let dragMoved = false;
+      let suppressClick = false;
+      mobileSheetToggleBtn.addEventListener('pointerdown', e => {
+        if (window.innerWidth > 960) return;
+        dragStartY = e.clientY;
+        dragMoved = false;
+        try { mobileSheetToggleBtn.setPointerCapture(e.pointerId); } catch {}
+      });
+      mobileSheetToggleBtn.addEventListener('pointermove', e => {
+        if (window.innerWidth > 960 || !dragStartY) return;
+        const dy = e.clientY - dragStartY;
+        if (Math.abs(dy) >= 26) {
+          dragMoved = true;
+          suppressClick = true;
+          setMobileSheetExpanded(dy < 0);
+          dragStartY = 0;
+        }
+      });
+      const resetDrag = () => {
+        dragStartY = 0;
+        if (dragMoved) setTimeout(() => { suppressClick = false; }, 120);
+      };
+      mobileSheetToggleBtn.addEventListener('pointerup', resetDrag);
+      mobileSheetToggleBtn.addEventListener('pointercancel', resetDrag);
+      mobileSheetToggleBtn.addEventListener('click', () => {
+        if (suppressClick) { suppressClick = false; return; }
+        setMobileSheetExpanded(!shell.classList.contains('is-mobile-sheet-expanded'));
+      });
+    }
+
+    // Tapping the exposed map strip above an expanded mobile sheet collapses it cleanly like iOS Maps
+    canvas?.addEventListener('pointerdown', e => {
+      if (window.innerWidth <= 960 && shell.classList.contains('is-mobile-sheet-expanded')) {
+        if (e.target && e.target.closest?.('.ebp-pin-marker, .ch-map-toolbar, .ch-layers-popover, .ch-la-pip')) return;
+        setMobileSheetExpanded(false);
+      }
+    }, { passive: true });
 
     // Real Browser Fullscreen API (with smooth CSS viewport fallback on iOS Safari)
     function syncFullscreenUI(active) {
@@ -1020,6 +1094,9 @@
         b.classList.toggle('is-active', on);
         b.setAttribute('aria-pressed', String(on));
       });
+      if (mode === 'map' && map && mk) {
+        setTimeout(() => { map.padding = calcApplePadding(); }, 60);
+      }
     }
     mobileModeBtns.forEach(b => b.addEventListener('click', () => setMobileMode(b.dataset.mobileMode)));
 
@@ -1053,12 +1130,17 @@
         const items = [...annotationsById.values()].map(x => x.ann);
         if (userAnnotation) items.push(userAnnotation);
         if (items.length) {
-          const leftPad = window.innerWidth > 960 && !sidebarCollapsed
-            ? Math.max(440, (customSheetWidth || 408) + 46)
-            : 56;
-          const pad = window.innerWidth > 960
-            ? new mk.Padding(78, 96, 98, leftPad)
-            : new mk.Padding(56, 60, 74, 56);
+          let pad;
+          if (window.innerWidth > 960) {
+            const leftPad = !sidebarCollapsed ? Math.max(440, (customSheetWidth || 408) + 46) : 56;
+            pad = new mk.Padding(78, 96, 98, leftPad);
+          } else {
+            const mapH = box ? Math.round(box.getBoundingClientRect().height) : 480;
+            const peek = shell.classList.contains('is-la-pip-open') ? 24 : getMobilePeekHeight();
+            const topPad = shell.classList.contains('is-la-pip-open') ? Math.min(Math.round(mapH * 0.48), 240) : 58;
+            const botPad = Math.min(Math.round(mapH * 0.48), peek + 26);
+            pad = new mk.Padding(topPad, 34, botPad, 34);
+          }
           map.showItems(items, { animate: true, padding: pad });
         }
       } else if (mlMap && mlMarkers.length) {
@@ -1069,7 +1151,7 @@
     }
     fitBtn?.addEventListener('click', fitAllChurches);
 
-    function renderMapPins(list) {
+    function renderMapPins(list, opts = {}) {
       if (map && mk) {
         map.removeAnnotations([...annotationsById.values()].map(x => x.ann));
         annotationsById.clear();
@@ -1096,7 +1178,7 @@
             return ann;
           });
         if (anns.length) map.addAnnotations(anns);
-        if (!selectedId && anns.length) fitAllChurches();
+        if (!selectedId && !opts.skipAutoFit && anns.length) fitAllChurches();
       } else if (mlMap) {
         mlMarkers.forEach(m => m.remove());
         mlMarkers = [];
@@ -1126,7 +1208,7 @@
         if (includeUser && userAnnotation && annotationsById.has(c.id)) {
           const pad = window.innerWidth > 960 && !sidebarCollapsed
             ? new mk.Padding(72, 72, 72, 468)
-            : new mk.Padding(56, 56, 56, 56);
+            : calcApplePadding();
           map.showItems([userAnnotation, annotationsById.get(c.id).ann], { animate: true, padding: pad });
         } else {
           map.setRegionAnimated(new mk.CoordinateRegion(new mk.Coordinate(lat, lng), new mk.CoordinateSpan(0.018, 0.018)), true);
@@ -1145,7 +1227,7 @@
       if (!mk || typeof mk.Directions !== 'function' || !origin || !church) return null;
       const lat = Number(church.lat), lng = Number(church.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-      const key = `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}:${church.id}:${mode}`;
+      const key = `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}:${church.id}:${mode}:${lang}`;
       if (directionsCache.has(key)) return directionsCache.get(key);
       try {
         const cachedRaw = sessionStorage.getItem('ebp_dir_' + key);
@@ -1247,7 +1329,10 @@
     lbClose?.addEventListener('click', () => lbDialog?.close?.());
     lbDialog?.addEventListener('click', e => { if (e.target === lbDialog) lbDialog.close?.(); });
 
-    // ── Floating Apple Look Around PiP + Fullscreen 360° Street View (iOS Apple Maps Parity) ──
+    // ── Floating Apple Look Around PiP + Map Side Binoculars + Fullscreen 360° (iOS Apple Maps Parity) ──
+    const BINOCULARS_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.2 4.8C6.4 4.3 6.9 4 7.5 4h2.1c.6 0 1 .45 1 1.05v7.55H2.95L6.2 4.8ZM17.8 4.8C17.6 4.3 17.1 4 16.5 4h-2.1c-.6 0-1 .45-1 1.05v7.55h7.65L17.8 4.8ZM10.3 9.2h3.4v1.5h-3.4V9.2Zm.2 2.4h3v1.2h-3v-1.2Z"/><path fill-rule="evenodd" clip-rule="evenodd" d="M6.5 10.8a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8Zm0 2.1a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Zm11-2.1a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8Zm0 2.1a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Z"/></svg>';
+    const mapLookStack = document.getElementById('ch-map-look-stack');
+    const mapLookBtn = document.getElementById('ch-map-look-btn');
     const laPip = document.getElementById('ch-la-pip');
     const laPipMount = document.getElementById('ch-la-pip-mount');
     const laPipLabel = document.getElementById('ch-la-pip-label');
@@ -1258,11 +1343,36 @@
     const laTitle = document.getElementById('ch-la-title');
     const laClose = document.getElementById('ch-la-close');
 
+    if (mapLookStack && mk && typeof mk.LookAround === 'function') {
+      mapLookStack.hidden = false;
+    }
+
+    function compassBearingDeg(fromLat, fromLng, toLat, toLng) {
+      const r = Math.PI / 180;
+      const dLon = (toLng - fromLng) * r;
+      const y = Math.sin(dLon) * Math.cos(toLat * r);
+      const x = Math.cos(fromLat * r) * Math.sin(toLat * r) - Math.sin(fromLat * r) * Math.cos(toLat * r) * Math.cos(dLon);
+      return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+    }
+
     function removeLookAroundMarker() {
       if (lookAroundAnnotation && map) {
         try { map.removeAnnotation(lookAroundAnnotation); } catch {}
       }
       lookAroundAnnotation = null;
+    }
+
+    function addLookAroundMarkerAt(coord) {
+      if (!map || !mk || !coord) return;
+      removeLookAroundMarker();
+      lookAroundAnnotation = new mk.Annotation(coord, () => {
+        const pin = document.createElement('div');
+        pin.className = 'ch-la-map-marker';
+        pin.setAttribute('aria-label', tr('lookBtn'));
+        pin.innerHTML = BINOCULARS_SVG;
+        return pin;
+      }, { collisionMode: mk.Annotation.CollisionMode?.None });
+      map.addAnnotation(lookAroundAnnotation);
     }
 
     function destroyAnyStrayLookAroundViews() {
@@ -1271,68 +1381,190 @@
       }
     }
 
-    function syncLookTileActiveState() {
-      const btn = detailWrap?.querySelector('[data-look-tile]');
-      if (!btn) return;
-      const isOpen = Boolean(laPip && !laPip.hidden && activeLookAroundPipChurch && activeLookAroundPipChurch.id === selectedId);
-      btn.classList.toggle('is-look-active', isOpen);
-      btn.setAttribute('aria-pressed', String(isOpen));
+    function destroySharedLookAround() {
+      sharedLookAroundReq++;
+      if (sharedLookAround) {
+        try { sharedLookAround.destroy?.(); } catch {}
+        sharedLookAround = null;
+      }
+      sharedLookAroundKey = '';
+      sharedLookAroundMode = 'none';
+      destroyAnyStrayLookAroundViews();
+      if (activeLookAroundPreviewMount) activeLookAroundPreviewMount.innerHTML = '';
+      if (laPipMount) laPipMount.innerHTML = '';
     }
 
-    function mountInlineLookAroundPreview(c, sceneOrCoord = null) {
-      if (!mk || typeof mk.LookAroundPreview !== 'function' || !c) return;
+    function applyLookAroundMode(inst, interactive) {
+      if (!inst) return;
+      try {
+        inst.isNavigationEnabled = !!interactive;
+        inst.isScrollEnabled = !!interactive;
+        inst.isZoomEnabled = !!interactive;
+        inst.showsRoadLabels = !!interactive;
+        inst.showsPointsOfInterest = !!interactive;
+      } catch {}
+    }
+
+    function syncLookTileActiveState() {
+      const pipOpen = Boolean(laPip && !laPip.hidden);
+      const tileOpen = Boolean(pipOpen && activeLookAroundPipChurch && activeLookAroundPipChurch.id === selectedId);
+      const btn = detailWrap?.querySelector('[data-look-tile]');
+      if (btn) {
+        btn.classList.toggle('is-look-active', tileOpen);
+        btn.setAttribute('aria-pressed', String(tileOpen));
+      }
+      if (mapLookBtn) {
+        mapLookBtn.classList.toggle('is-look-active', pipOpen);
+        mapLookBtn.setAttribute('aria-pressed', String(pipOpen));
+        mapLookBtn.title = tr('lookBtn') + ' (Look Around)';
+        mapLookBtn.setAttribute('aria-label', tr('lookBtn'));
+      }
+    }
+
+    function aimLookAroundAtBuilding(inst, lat, lng) {
+      if (!inst) return null;
+      let cam = null;
+      try { cam = inst.centerCoordinate; } catch {}
+      if (!cam || !Number.isFinite(cam.latitude) || !Number.isFinite(cam.longitude)) return cam;
+      const distMi = haversineMiles({ lat: cam.latitude, lng: cam.longitude }, { lat, lng });
+      if (distMi >= 0.0005) {
+        const bearing = compassBearingDeg(cam.latitude, cam.longitude, lat, lng);
+        const applyHeading = () => {
+          try {
+            inst.heading = bearing;
+            inst.pitch = 2;
+            inst.requireRender?.();
+          } catch {}
+        };
+        applyHeading();
+        requestAnimationFrame(applyHeading);
+        setTimeout(applyHeading, 120);
+      }
+      return cam;
+    }
+
+    function mountSharedLookAround({ key, church, lat, lng, mountEl, interactive, onAllFailed }) {
+      if (!mk || typeof mk.LookAround !== 'function' || !mountEl) return;
+      const myReq = ++sharedLookAroundReq;
+      if (sharedLookAround) {
+        try { sharedLookAround.destroy?.(); } catch {}
+        sharedLookAround = null;
+      }
+      sharedLookAroundKey = '';
+      sharedLookAroundMode = 'none';
+      destroyAnyStrayLookAroundViews();
+      mountEl.innerHTML = '';
+
+      // Always initialize Look Around with mk.Coordinate (NEVER mk.Place — Apple's PlaceStorefront
+      // JSON for residential/church addresses can omit photoPosition/parentTile and abort MapKit WASM!).
+      let inst;
+      try {
+        inst = new mk.LookAround(mountEl, new mk.Coordinate(lat, lng), {
+          isNavigationEnabled: !!interactive,
+          isScrollEnabled: !!interactive,
+          isZoomEnabled: !!interactive,
+          showsPointsOfInterest: !!interactive,
+          showsRoadLabels: !!interactive,
+          showsDialogControl: false,
+          showsCloseControl: false,
+        });
+      } catch {
+        onAllFailed?.();
+        return;
+      }
+
+      sharedLookAround = inst;
+      sharedLookAroundKey = key;
+      sharedLookAroundMode = interactive ? 'pip' : 'inline';
+
+      inst.addEventListener?.('load', () => {
+        if (myReq !== sharedLookAroundReq || sharedLookAround !== inst) return;
+        const cam = !church?._rawMapCenter
+          ? aimLookAroundAtBuilding(inst, lat, lng)
+          : (() => { try { return inst.centerCoordinate; } catch { return null; } })();
+        // Move the blue Binoculars pin onto the street capture point (beside the church house pin, like iOS Apple Maps!)
+        if (cam && lookAroundAnnotation && sharedLookAroundMode === 'pip') {
+          try { lookAroundAnnotation.coordinate = cam; } catch {}
+        }
+      });
+
+      inst.addEventListener?.('error', () => {
+        if (myReq !== sharedLookAroundReq || sharedLookAround !== inst) return;
+        try { inst.destroy?.(); } catch {}
+        sharedLookAround = null;
+        sharedLookAroundKey = '';
+        sharedLookAroundMode = 'none';
+        onAllFailed?.();
+      });
+    }
+
+    function mountInlineLookAroundPreview(c) {
+      if (!mk || typeof mk.LookAround !== 'function' || !c) return;
       if (!activeLookAroundPreviewCard || !activeLookAroundPreviewMount || !activeLookAroundPreviewCard.isConnected) return;
-      // Apple MapKit JS supports only ONE active LookAround instance at a time.
       if ((laPip && !laPip.hidden) || laDialog?.open) {
         activeLookAroundPreviewCard.hidden = true;
         return;
       }
       const lat = Number(c.lat), lng = Number(c.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-      destroyLookAroundPreview(false);
-      destroyAnyStrayLookAroundViews();
+
       activeLookAroundPreviewCard.hidden = false;
+      // Instant 0ms reuse if this church's LookAround instance is already loaded!
+      if (sharedLookAround && sharedLookAroundKey === c.id && sharedLookAround.element) {
+        activeLookAroundPreviewMount.innerHTML = '';
+        activeLookAroundPreviewMount.appendChild(sharedLookAround.element);
+        applyLookAroundMode(sharedLookAround, false);
+        sharedLookAroundMode = 'inline';
+        sharedLookAround.requireRender?.();
+        return;
+      }
+
       const cardRef = activeLookAroundPreviewCard;
       const tileRef = activeLookAroundPreviewTile;
-      try {
-        activeLookAroundPreview = new mk.LookAroundPreview(
-          activeLookAroundPreviewMount,
-          sceneOrCoord || new mk.Coordinate(lat, lng),
-          {
-            isNavigationEnabled: false,
-            isZoomEnabled: false,
-            isScrollEnabled: false,
-            showsRoadLabels: false,
-            showsPointsOfInterest: false,
-          }
-        );
-        activeLookAroundPreview.addEventListener?.('error', () => {
+      mountSharedLookAround({
+        key: c.id,
+        church: c,
+        lat,
+        lng,
+        mountEl: activeLookAroundPreviewMount,
+        interactive: false,
+        onAllFailed: () => {
           if (cardRef) cardRef.hidden = true;
           if (tileRef) tileRef.hidden = true;
-        });
-      } catch {
-        if (cardRef) cardRef.hidden = true;
-        if (tileRef) tileRef.hidden = true;
-      }
+        },
+      });
     }
 
     function closeLookAroundPip(opts = {}) {
       const restorePreview = opts.restorePreview !== false;
       const prevChurch = activeLookAroundPipChurch;
-      let savedScene = null;
-      try { savedScene = activeLookAroundPip?.scene || null; } catch {}
-      if (activeLookAroundPip) {
-        try { activeLookAroundPip.destroy?.(); } catch {}
-        activeLookAroundPip = null;
-      }
       activeLookAroundPipChurch = null;
-      if (laPipMount) laPipMount.innerHTML = '';
       if (laPip) laPip.hidden = true;
+      shell.classList.remove('is-la-pip-open');
+      if (map && mk) map.padding = calcApplePadding();
       removeLookAroundMarker();
-      syncLookTileActiveState();
-      if (restorePreview && prevChurch && selectedId === prevChurch.id && activeLookAroundPreviewCard?.isConnected) {
-        mountInlineLookAroundPreview(prevChurch, savedScene);
+
+      // Instant 0ms handoff back into the sidebar preview card — ZERO destroy, ZERO reload!
+      if (
+        restorePreview &&
+        sharedLookAround &&
+        sharedLookAround.element &&
+        prevChurch &&
+        !prevChurch._rawMapCenter &&
+        selectedId === prevChurch.id &&
+        activeLookAroundPreviewCard?.isConnected &&
+        activeLookAroundPreviewMount
+      ) {
+        activeLookAroundPreviewCard.hidden = false;
+        activeLookAroundPreviewMount.innerHTML = '';
+        activeLookAroundPreviewMount.appendChild(sharedLookAround.element);
+        applyLookAroundMode(sharedLookAround, false);
+        sharedLookAroundMode = 'inline';
+        sharedLookAround.requireRender?.();
+      } else {
+        destroySharedLookAround();
       }
+      syncLookTileActiveState();
     }
 
     function openLookAroundPip(c) {
@@ -1340,69 +1572,108 @@
       const lat = Number(c.lat), lng = Number(c.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
-      // Capture resolved LookAroundScene before destroying the inline preview (MapKit JS enforces 1 instance at a time).
-      let savedScene = null;
-      try { savedScene = activeLookAroundPreview?.scene || null; } catch {}
-      closeLookAroundPip({ restorePreview: false });
-      destroyLookAroundPreview(false);
+      const key = c.id || `map:${lat.toFixed(5)},${lng.toFixed(5)}`;
+      const canReparent = Boolean(sharedLookAround && sharedLookAroundKey === key && sharedLookAround.element);
+
       destroyLookAroundFull();
-      destroyAnyStrayLookAroundViews();
+      removeLookAroundMarker();
       if (activeLookAroundPreviewCard) activeLookAroundPreviewCard.hidden = true;
 
-      if (window.innerWidth <= 960) setMobileMode('map');
+      if (window.innerWidth <= 960) {
+        setMobileMode('map');
+        setMobileSheetExpanded(false);
+      }
       activeLookAroundPipChurch = c;
       if (laPipLabel) {
-        laPipLabel.textContent = [c.address, churchDisplayName(c.name, c.city)].filter(Boolean).join(' · ');
+        laPipLabel.textContent = c._rawMapCenter
+          ? tr('lookBtn')
+          : [c.address, churchDisplayName(c.name, c.city)].filter(Boolean).join(' · ');
       }
       laPip.hidden = false;
+      shell.classList.add('is-la-pip-open');
+      if (map && mk) map.padding = calcApplePadding();
 
-      const coord = new mk.Coordinate(lat, lng);
+      let markerCoord = new mk.Coordinate(lat, lng);
+      if (canReparent) {
+        try {
+          const existingCam = sharedLookAround.centerCoordinate;
+          if (existingCam && Number.isFinite(existingCam.latitude)) markerCoord = existingCam;
+        } catch {}
+      }
       if (map) {
-        lookAroundAnnotation = new mk.Annotation(coord, () => {
-          const pin = document.createElement('div');
-          pin.className = 'ch-la-map-marker';
-          pin.setAttribute('aria-label', tr('lookBtn'));
-          pin.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4"/><circle cx="16.5" cy="15.5" r="4"/><path d="M10.5 14h3"/><path d="M5 12.2 6.8 6.5A1.5 1.5 0 0 1 8.2 5.5h1.3"/><path d="M19 12.2 17.2 6.5a1.5 1.5 0 0 0-1.4-1h-1.3"/></svg>';
-          return pin;
-        }, { collisionMode: mk.Annotation.CollisionMode?.None });
-        map.addAnnotation(lookAroundAnnotation);
-        map.setRegionAnimated(new mk.CoordinateRegion(coord, new mk.CoordinateSpan(0.0045, 0.0045)), true);
+        addLookAroundMarkerAt(markerCoord);
+        map.setRegionAnimated(new mk.CoordinateRegion(new mk.Coordinate(lat, lng), new mk.CoordinateSpan(0.0042, 0.0042)), true);
       }
 
-      try {
-        activeLookAroundPip = new mk.LookAround(laPipMount, savedScene || coord, {
-          isNavigationEnabled: true,
-          isScrollEnabled: true,
-          isZoomEnabled: true,
-          showsPointsOfInterest: true,
-          showsRoadLabels: true,
-          showsDialogControl: false,
-          showsCloseControl: false,
+      if (canReparent) {
+        // 0ms INSTANT reparent from sidebar preview into floating map PiP — ZERO spinner, ZERO reload!
+        laPipMount.innerHTML = '';
+        laPipMount.appendChild(sharedLookAround.element);
+        applyLookAroundMode(sharedLookAround, true);
+        sharedLookAroundMode = 'pip';
+        sharedLookAround.requireRender?.();
+      } else {
+        mountSharedLookAround({
+          key,
+          church: c,
+          lat,
+          lng,
+          mountEl: laPipMount,
+          interactive: true,
+          onAllFailed: () => {
+            closeLookAroundPip({ restorePreview: false });
+            showToast(tr('lookUnavailable'));
+          },
         });
-        activeLookAroundPip.addEventListener?.('error', () => {
-          closeLookAroundPip({ restorePreview: false });
-          showToast(tr('lookUnavailable'));
-        });
-      } catch {
-        closeLookAroundPip({ restorePreview: false });
-        showToast(tr('lookUnavailable'));
       }
       syncLookTileActiveState();
     }
+
+    // Apple Maps Side Toolbar Binoculars Button (Right Stack above Compass)
+    mapLookBtn?.addEventListener('click', () => {
+      if (laPip && !laPip.hidden) {
+        closeLookAroundPip({ restorePreview: true });
+        return;
+      }
+      if (selectedId) {
+        const hit = churches.find(x => x.id === selectedId);
+        if (hit) { openLookAroundPip(hit); return; }
+      }
+      if (map && map.region && map.region.span.latitudeDelta < 0.12) {
+        const ctr = map.region.center;
+        openLookAroundPip({
+          id: `map:${ctr.latitude.toFixed(5)},${ctr.longitude.toFixed(5)}`,
+          name: tr('lookBtn'),
+          address: '',
+          lat: ctr.latitude,
+          lng: ctr.longitude,
+          _rawMapCenter: true,
+        });
+        return;
+      }
+      if (churches.length) {
+        const ref = map?.region?.center
+          ? { lat: map.region.center.latitude, lng: map.region.center.longitude }
+          : activeOrigin();
+        const idx = ref ? nearestIndex(ref, churches) : 0;
+        const pick = churches[idx >= 0 ? idx : 0];
+        if (pick) openLookAroundPip(pick);
+      }
+    });
 
     laPipClose?.addEventListener('click', () => closeLookAroundPip({ restorePreview: true }));
     laPipExpand?.addEventListener('click', () => {
       const ch = activeLookAroundPipChurch;
       if (!ch) return;
-      // Prefer Apple MapKit JS's native zero-reload fullscreen dialog zoom (preserves WebGL & street heading!)
-      if (activeLookAroundPip && typeof HTMLDialogElement !== 'undefined' && 'openDialog' in activeLookAroundPip) {
+      // Apple MapKit JS native 0ms fullscreen dialog zoom (preserves WebGL & street heading!)
+      if (sharedLookAround && typeof HTMLDialogElement !== 'undefined' && 'openDialog' in sharedLookAround) {
         try {
-          activeLookAroundPip.openDialog = true;
+          sharedLookAround.openDialog = true;
           return;
         } catch {}
       }
       let savedScene = null;
-      try { savedScene = activeLookAroundPip?.scene || null; } catch {}
+      try { savedScene = sharedLookAround?.scene || null; } catch {}
       closeLookAroundPip({ restorePreview: false });
       openLookAroundFull(ch, savedScene);
     });
@@ -1418,7 +1689,7 @@
       if (!laDialog || !laMount || !mk || typeof mk.LookAround !== 'function') return;
       const lat = Number(c.lat), lng = Number(c.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-      destroyLookAroundPreview(false);
+      destroySharedLookAround();
       closeLookAroundPip({ restorePreview: false });
       destroyLookAroundFull();
       destroyAnyStrayLookAroundViews();
@@ -1434,6 +1705,12 @@
           showsDialogControl: false,
           showsCloseControl: false,
         });
+        if (!sceneOrCoord && !c._rawMapCenter) {
+          const fullInst = activeLookAroundFull;
+          fullInst.addEventListener?.('load', () => {
+            if (activeLookAroundFull === fullInst) aimLookAroundAtBuilding(fullInst, lat, lng);
+          });
+        }
         activeLookAroundFull.addEventListener?.('error', () => {
           destroyLookAroundFull();
           laDialog.close?.();
@@ -1528,12 +1805,12 @@
     }
 
     // ── Detail Pane Rendering (Full iOS Parity + Desktop Power Tools!) ──
-    function destroyLookAroundPreview(clearRefs = false) {
-      if (activeLookAroundPreview) {
-        try { activeLookAroundPreview.destroy?.(); } catch {}
-        activeLookAroundPreview = null;
+    function destroyLookAroundPreview(clearRefs = false, preserveChurchId = '') {
+      // Preserve the live WebGL LookAround instance when re-rendering the same church (e.g., language switch!)
+      const keepLive = Boolean(preserveChurchId && sharedLookAround && sharedLookAroundKey === preserveChurchId);
+      if (!keepLive && sharedLookAroundMode === 'inline') {
+        destroySharedLookAround();
       }
-      if (activeLookAroundPreviewMount) activeLookAroundPreviewMount.innerHTML = '';
       if (clearRefs) {
         activeLookAroundPreviewCard = null;
         activeLookAroundPreviewMount = null;
@@ -1544,7 +1821,7 @@
 
     function renderDetail(c) {
       if (!detailWrap || !listWrap) return;
-      destroyLookAroundPreview(true);
+      destroyLookAroundPreview(true, c.id);
       if (sheetHead) sheetHead.hidden = true;
       if (sheetFooter) sheetFooter.hidden = true;
       listWrap.hidden = true;
@@ -1791,7 +2068,7 @@
         lookTile.type = 'button';
         lookTile.dataset.lookTile = '1';
         lookTile.setAttribute('aria-pressed', 'false');
-        lookTile.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4"/><circle cx="16.5" cy="15.5" r="4"/><path d="M10.5 14h3"/><path d="M5 12.2 6.8 6.5A1.5 1.5 0 0 1 8.2 5.5h1.3"/><path d="M19 12.2 17.2 6.5a1.5 1.5 0 0 0-1.4-1h-1.3"/></svg><span>${tr('lookBtn')}</span>`;
+        lookTile.innerHTML = `${BINOCULARS_SVG}<span>${tr('lookBtn')}</span>`;
         lookTile.addEventListener('click', () => {
           if (laPip && !laPip.hidden && activeLookAroundPipChurch?.id === c.id) {
             closeLookAroundPip();
@@ -1865,13 +2142,13 @@
         detailWrap.appendChild(sc);
       }
 
-      // 6. Real Apple Look Around ("Mirar" 360° Street View) Inline Preview Card -> Opens Floating PiP over Live Map!
-      if (mk && typeof mk.LookAroundPreview === 'function' && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))) {
+      // 6. Real Apple Look Around ("Mirar" 360° Street View) Inline Preview Card -> 0ms Handoff into Floating PiP!
+      if (mk && typeof mk.LookAround === 'function' && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))) {
         const laCard = el('div', 'ch-lookaround-card');
         const laMountPreview = el('div', 'ch-lookaround-mount');
         const laExpBtn = el('button', 'ch-lookaround-expand');
         laExpBtn.type = 'button';
-        laExpBtn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4"/><circle cx="16.5" cy="15.5" r="4"/><path d="M10.5 14h3"/><path d="M5 12.2 6.8 6.5A1.5 1.5 0 0 1 8.2 5.5h1.3"/><path d="M19 12.2 17.2 6.5a1.5 1.5 0 0 0-1.4-1h-1.3"/></svg><span>${tr('exploreStreet')}</span>`;
+        laExpBtn.innerHTML = `${BINOCULARS_SVG.replace('<svg ', '<svg width="14" height="14" ')}<span>${tr('lookBtn')}</span>`;
         laExpBtn.addEventListener('click', e => { e.stopPropagation(); openLookAroundPip(c); });
         laCard.addEventListener('click', () => openLookAroundPip(c));
         laCard.append(laMountPreview, laExpBtn);
@@ -1918,13 +2195,16 @@
       selectedId = c.id;
       clearRouteOverlay();
       if (sidebarCollapsed) setSidebarCollapsed(false);
+      if (window.innerWidth <= 960 && shell.classList.contains('mobile-mode-map')) {
+        setMobileSheetExpanded(true);
+      }
       renderMapPins(getFilteredChurches());
       focusChurch(c, !!opts.includeUser);
       renderDetail(c);
     }
 
     // ── Render Directory List ──
-    function renderList() {
+    function renderList(opts = {}) {
       if (!listWrap) return;
 
       if (chipsEl) {
@@ -1963,7 +2243,7 @@
       if (countEl) countEl.textContent = countText;
       if (miniCountEl) miniCountEl.textContent = `· ${filtered.length}`;
 
-      renderMapPins(filtered);
+      renderMapPins(filtered, { skipAutoFit: !!opts.skipAutoFit });
 
       if (!filtered.length) {
         listWrap.appendChild(el('div', 'ch-empty-live', tr('noMatch')));
@@ -2096,11 +2376,54 @@
     }));
 
     function applyChurchesLang(next, broadcast = false) {
+      const prevLang = lang;
       lang = next === 'en' ? 'en' : 'es';
       document.documentElement.lang = lang;
       try { localStorage.setItem('ebp_web_lang', lang); localStorage.setItem('ebp-lang', lang); } catch {}
+      let mapRebuilt = false;
       try {
-        if (map && 'language' in map) map.language = lang === 'en' ? 'en-US' : 'es-MX';
+        const mkLang = lang === 'en' ? 'en-US' : 'es-MX';
+        if (mk && 'language' in mk) mk.language = mkLang;
+        else if (window.mapkit && 'language' in window.mapkit) window.mapkit.language = mkLang;
+        directionsCache.clear();
+
+        // Apple MapKit JS v5 caches loaded vector tile labels inside the Syrup WebGL instance;
+        // rebuilding the Map after updating mapkit.language cleanly reloads tiles in the new language
+        // while keeping the exact viewport, layer, pins, route, and Look Around marker intact!
+        if (prevLang !== lang && map && mk && typeof mk.Map === 'function' && canvas) {
+          const r0 = map.region;
+          const prevRegion = r0
+            ? new mk.CoordinateRegion(
+                new mk.Coordinate(r0.center.latitude, r0.center.longitude),
+                new mk.CoordinateSpan(r0.span.latitudeDelta, r0.span.longitudeDelta),
+              )
+            : null;
+          const prevRoute = routeVisible ? activeRouteData : null;
+          const prevPipOpen = Boolean(laPip && !laPip.hidden && activeLookAroundPipChurch);
+          const rawPipCoord = lookAroundAnnotation?.coordinate || (() => {
+            try { return sharedLookAround?.centerCoordinate || null; } catch { return null; }
+          })();
+          const prevPipCoord = rawPipCoord && Number.isFinite(rawPipCoord.latitude)
+            ? new mk.Coordinate(rawPipCoord.latitude, rawPipCoord.longitude)
+            : null;
+
+          clearRouteOverlay();
+          removeLookAroundMarker();
+          annotationsById.clear();
+          userAnnotation = null;
+          try { map.destroy(); } catch {}
+          canvas.innerHTML = '';
+
+          map = createAppleMapInstance(prevRegion);
+          applyLayer(currentLayer, false);
+          if (userCoords) updateUserDot(userCoords);
+          if (prevRoute) drawRouteOnMap(prevRoute);
+          if (prevPipOpen && prevPipCoord) addLookAroundMarkerAt(prevPipCoord);
+          if (prevPipOpen && activeLookAroundPipChurch?._rawMapCenter && laPipLabel) {
+            laPipLabel.textContent = tr('lookBtn');
+          }
+          mapRebuilt = true;
+        }
       } catch {}
       document.querySelectorAll('[data-ch-i18n]').forEach(n => {
         const k = n.getAttribute('data-ch-i18n');
@@ -2123,7 +2446,9 @@
         const span = tip?.querySelector('span');
         if (tip && span) span.textContent = tr(tip.classList.contains('is-pinned') ? 'mapPinPlacedTip' : 'mapTapToPin');
       });
-      renderList();
+      syncMobileSheetToggleLabel();
+      syncLookTileActiveState();
+      renderList({ skipAutoFit: mapRebuilt });
       if (selectedId) {
         const hit = churches.find(x => x.id === selectedId);
         if (hit) renderDetail(hit);
@@ -2157,6 +2482,7 @@
       if (e.key === 'Escape') {
         if (lbDialog?.open) { lbDialog.close(); return; }
         if (laDialog?.open) { destroyLookAroundFull(); laDialog.close(); return; }
+        if (sharedLookAround?.openDialog) return;
         if (laPip && !laPip.hidden) { closeLookAroundPip(); return; }
         if (qrDialog?.open) { qrDialog.close(); return; }
         if (pop && !pop.hidden) { pop.hidden = true; return; }
@@ -2185,6 +2511,11 @@
     });
 
     searchEl?.addEventListener('input', e => { query = e.target.value || ''; renderList(); });
+    searchEl?.addEventListener('focus', () => {
+      if (window.innerWidth <= 960 && shell.classList.contains('mobile-mode-map')) {
+        setMobileSheetExpanded(true);
+      }
+    });
 
     // ── Shared Helpers: Turnstile Loader, Schedule Builder & Auto-Compressing Photo Uploader ──
     const DAYS_OPTIONS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];

@@ -211,10 +211,11 @@
     });
     const toggle = document.getElementById('lang-toggle');
     if (toggle) {
-      const code = lang === 'en' ? 'ES' : 'EN';
-      toggle.innerHTML = '<svg class="lang-toggle-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg><span>' + code + '</span>';
-      toggle.setAttribute('aria-label', lang === 'en' ? 'Cambiar a español' : 'Switch to English');
-      toggle.title = lang === 'en' ? 'Cambiar a español' : 'Switch to English';
+      const code = lang === 'en' ? 'EN' : 'ES';
+      toggle.innerHTML = '<svg class="lang-toggle-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg><span>' + code + '</span><svg class="lang-toggle-caret" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+      toggle.setAttribute('aria-haspopup', 'menu');
+      toggle.setAttribute('aria-label', lang === 'en' ? 'Language: English' : 'Idioma: Español');
+      toggle.title = lang === 'en' ? 'Change language' : 'Cambiar idioma';
     }
     updateTabCopy();
     updatePlayUI();
@@ -244,8 +245,9 @@
     const langBtn = document.getElementById('lang-toggle');
     if (langBtn && !langBtn.dataset.ebpLangBound) {
       langBtn.dataset.ebpLangBound = '1';
-      langBtn.addEventListener('click', () => {
-        if (window.EBPLang?.toggle) { window.EBPLang.toggle(); return; }
+      langBtn.setAttribute('aria-expanded', 'false');
+      langBtn.addEventListener('click', e => {
+        if (window.EBPLang?.openMenu) { e.stopPropagation(); window.EBPLang.openMenu(langBtn); return; }
         const next = lang === 'en' ? 'es' : 'en';
         try { localStorage.setItem('ebp_web_lang', next); localStorage.setItem('ebp-lang', next); } catch {}
         applyLang(next);
