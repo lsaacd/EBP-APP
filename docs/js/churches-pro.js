@@ -30,6 +30,7 @@
       verifiedBadge: 'Congregación verificada',
       backAll: '← Todas las iglesias',
       directions: 'Ver ruta y cómo llegar',
+      directionsShort: 'Cómo llegar',
       directionsHide: 'Ocultar ruta',
       driving: 'Auto',
       walking: 'A pie',
@@ -37,10 +38,14 @@
       routeSteps: 'Indicaciones paso a paso',
       routeError: 'No se pudo trazar la ruta en este momento. Abre en Apple Maps o Google Maps.',
       openInApp: 'Abrir en App',
+      appShort: 'App',
+      lookBtn: 'Mirar',
+      lookUnavailable: 'Vista de calle no disponible en esta ubicación.',
       copy: 'Copiar',
       copied: '¡Copiada!',
       share: 'Compartir',
       qrPrint: 'QR / Imprimir',
+      qrShort: 'QR',
       serviceTimes: 'Horarios de culto',
       today: 'Hoy',
       happeningNow: 'En curso ahora',
@@ -172,6 +177,7 @@
       verifiedBadge: 'Verified congregation',
       backAll: '← All churches',
       directions: 'Route & Directions',
+      directionsShort: 'Directions',
       directionsHide: 'Hide route',
       driving: 'Driving',
       walking: 'Walking',
@@ -179,10 +185,14 @@
       routeSteps: 'Turn-by-turn directions',
       routeError: 'Could not calculate route right now. Open in Apple Maps or Google Maps.',
       openInApp: 'Open in App',
+      appShort: 'App',
+      lookBtn: 'Look',
+      lookUnavailable: 'Street view is unavailable at this location.',
       copy: 'Copy',
       copied: 'Copied!',
       share: 'Share',
       qrPrint: 'QR / Print',
+      qrShort: 'QR',
       serviceTimes: 'Service Times',
       today: 'Today',
       happeningNow: 'Happening now',
@@ -626,6 +636,13 @@
     let routeMode = 'driving'; // 'driving' | 'walking'
     let routeVisible = false;
     let activeLookAroundPreview = null;
+    let activeLookAroundPreviewCard = null;
+    let activeLookAroundPreviewMount = null;
+    let activeLookAroundPreviewTile = null;
+    let activeLookAroundPreviewChurch = null;
+    let activeLookAroundPip = null;
+    let activeLookAroundPipChurch = null;
+    let lookAroundAnnotation = null;
     let activeLookAroundFull = null;
     let lightboxPhotos = [];
     let lightboxIdx = 0;
@@ -1230,11 +1247,165 @@
     lbClose?.addEventListener('click', () => lbDialog?.close?.());
     lbDialog?.addEventListener('click', e => { if (e.target === lbDialog) lbDialog.close?.(); });
 
-    // ── Fullscreen Apple Look Around Modal ──
+    // ── Floating Apple Look Around PiP + Fullscreen 360° Street View (iOS Apple Maps Parity) ──
+    const laPip = document.getElementById('ch-la-pip');
+    const laPipMount = document.getElementById('ch-la-pip-mount');
+    const laPipLabel = document.getElementById('ch-la-pip-label');
+    const laPipExpand = document.getElementById('ch-la-pip-expand');
+    const laPipClose = document.getElementById('ch-la-pip-close');
     const laDialog = document.getElementById('ch-lookaround-dialog');
     const laMount = document.getElementById('ch-la-full-mount');
     const laTitle = document.getElementById('ch-la-title');
     const laClose = document.getElementById('ch-la-close');
+
+    function removeLookAroundMarker() {
+      if (lookAroundAnnotation && map) {
+        try { map.removeAnnotation(lookAroundAnnotation); } catch {}
+      }
+      lookAroundAnnotation = null;
+    }
+
+    function destroyAnyStrayLookAroundViews() {
+      if (mk && Array.isArray(mk.lookAroundViews)) {
+        [...mk.lookAroundViews].forEach(v => { try { v.destroy?.(); } catch {} });
+      }
+    }
+
+    function syncLookTileActiveState() {
+      const btn = detailWrap?.querySelector('[data-look-tile]');
+      if (!btn) return;
+      const isOpen = Boolean(laPip && !laPip.hidden && activeLookAroundPipChurch && activeLookAroundPipChurch.id === selectedId);
+      btn.classList.toggle('is-look-active', isOpen);
+      btn.setAttribute('aria-pressed', String(isOpen));
+    }
+
+    function mountInlineLookAroundPreview(c, sceneOrCoord = null) {
+      if (!mk || typeof mk.LookAroundPreview !== 'function' || !c) return;
+      if (!activeLookAroundPreviewCard || !activeLookAroundPreviewMount || !activeLookAroundPreviewCard.isConnected) return;
+      // Apple MapKit JS supports only ONE active LookAround instance at a time.
+      if ((laPip && !laPip.hidden) || laDialog?.open) {
+        activeLookAroundPreviewCard.hidden = true;
+        return;
+      }
+      const lat = Number(c.lat), lng = Number(c.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      destroyLookAroundPreview(false);
+      destroyAnyStrayLookAroundViews();
+      activeLookAroundPreviewCard.hidden = false;
+      const cardRef = activeLookAroundPreviewCard;
+      const tileRef = activeLookAroundPreviewTile;
+      try {
+        activeLookAroundPreview = new mk.LookAroundPreview(
+          activeLookAroundPreviewMount,
+          sceneOrCoord || new mk.Coordinate(lat, lng),
+          {
+            isNavigationEnabled: false,
+            isZoomEnabled: false,
+            isScrollEnabled: false,
+            showsRoadLabels: false,
+            showsPointsOfInterest: false,
+          }
+        );
+        activeLookAroundPreview.addEventListener?.('error', () => {
+          if (cardRef) cardRef.hidden = true;
+          if (tileRef) tileRef.hidden = true;
+        });
+      } catch {
+        if (cardRef) cardRef.hidden = true;
+        if (tileRef) tileRef.hidden = true;
+      }
+    }
+
+    function closeLookAroundPip(opts = {}) {
+      const restorePreview = opts.restorePreview !== false;
+      const prevChurch = activeLookAroundPipChurch;
+      let savedScene = null;
+      try { savedScene = activeLookAroundPip?.scene || null; } catch {}
+      if (activeLookAroundPip) {
+        try { activeLookAroundPip.destroy?.(); } catch {}
+        activeLookAroundPip = null;
+      }
+      activeLookAroundPipChurch = null;
+      if (laPipMount) laPipMount.innerHTML = '';
+      if (laPip) laPip.hidden = true;
+      removeLookAroundMarker();
+      syncLookTileActiveState();
+      if (restorePreview && prevChurch && selectedId === prevChurch.id && activeLookAroundPreviewCard?.isConnected) {
+        mountInlineLookAroundPreview(prevChurch, savedScene);
+      }
+    }
+
+    function openLookAroundPip(c) {
+      if (!c || !laPip || !laPipMount || !mk || typeof mk.LookAround !== 'function') return;
+      const lat = Number(c.lat), lng = Number(c.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      // Capture resolved LookAroundScene before destroying the inline preview (MapKit JS enforces 1 instance at a time).
+      let savedScene = null;
+      try { savedScene = activeLookAroundPreview?.scene || null; } catch {}
+      closeLookAroundPip({ restorePreview: false });
+      destroyLookAroundPreview(false);
+      destroyLookAroundFull();
+      destroyAnyStrayLookAroundViews();
+      if (activeLookAroundPreviewCard) activeLookAroundPreviewCard.hidden = true;
+
+      if (window.innerWidth <= 960) setMobileMode('map');
+      activeLookAroundPipChurch = c;
+      if (laPipLabel) {
+        laPipLabel.textContent = [c.address, churchDisplayName(c.name, c.city)].filter(Boolean).join(' · ');
+      }
+      laPip.hidden = false;
+
+      const coord = new mk.Coordinate(lat, lng);
+      if (map) {
+        lookAroundAnnotation = new mk.Annotation(coord, () => {
+          const pin = document.createElement('div');
+          pin.className = 'ch-la-map-marker';
+          pin.setAttribute('aria-label', tr('lookBtn'));
+          pin.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4"/><circle cx="16.5" cy="15.5" r="4"/><path d="M10.5 14h3"/><path d="M5 12.2 6.8 6.5A1.5 1.5 0 0 1 8.2 5.5h1.3"/><path d="M19 12.2 17.2 6.5a1.5 1.5 0 0 0-1.4-1h-1.3"/></svg>';
+          return pin;
+        }, { collisionMode: mk.Annotation.CollisionMode?.None });
+        map.addAnnotation(lookAroundAnnotation);
+        map.setRegionAnimated(new mk.CoordinateRegion(coord, new mk.CoordinateSpan(0.0045, 0.0045)), true);
+      }
+
+      try {
+        activeLookAroundPip = new mk.LookAround(laPipMount, savedScene || coord, {
+          isNavigationEnabled: true,
+          isScrollEnabled: true,
+          isZoomEnabled: true,
+          showsPointsOfInterest: true,
+          showsRoadLabels: true,
+          showsDialogControl: false,
+          showsCloseControl: false,
+        });
+        activeLookAroundPip.addEventListener?.('error', () => {
+          closeLookAroundPip({ restorePreview: false });
+          showToast(tr('lookUnavailable'));
+        });
+      } catch {
+        closeLookAroundPip({ restorePreview: false });
+        showToast(tr('lookUnavailable'));
+      }
+      syncLookTileActiveState();
+    }
+
+    laPipClose?.addEventListener('click', () => closeLookAroundPip({ restorePreview: true }));
+    laPipExpand?.addEventListener('click', () => {
+      const ch = activeLookAroundPipChurch;
+      if (!ch) return;
+      // Prefer Apple MapKit JS's native zero-reload fullscreen dialog zoom (preserves WebGL & street heading!)
+      if (activeLookAroundPip && typeof HTMLDialogElement !== 'undefined' && 'openDialog' in activeLookAroundPip) {
+        try {
+          activeLookAroundPip.openDialog = true;
+          return;
+        } catch {}
+      }
+      let savedScene = null;
+      try { savedScene = activeLookAroundPip?.scene || null; } catch {}
+      closeLookAroundPip({ restorePreview: false });
+      openLookAroundFull(ch, savedScene);
+    });
 
     function destroyLookAroundFull() {
       if (activeLookAroundFull) {
@@ -1243,24 +1414,42 @@
       }
       if (laMount) laMount.innerHTML = '';
     }
-    function openLookAroundFull(c) {
+    function openLookAroundFull(c, sceneOrCoord = null) {
       if (!laDialog || !laMount || !mk || typeof mk.LookAround !== 'function') return;
+      const lat = Number(c.lat), lng = Number(c.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      destroyLookAroundPreview(false);
+      closeLookAroundPip({ restorePreview: false });
       destroyLookAroundFull();
+      destroyAnyStrayLookAroundViews();
       if (laTitle) laTitle.textContent = `${churchDisplayName(c.name, c.city)} · ${tr('lookAroundTitle')}`;
       laDialog.showModal ? laDialog.showModal() : laDialog.setAttribute('open', '');
       try {
-        activeLookAroundFull = new mk.LookAround(laMount, {
-          coordinate: new mk.Coordinate(Number(c.lat), Number(c.lng)),
+        activeLookAroundFull = new mk.LookAround(laMount, sceneOrCoord || new mk.Coordinate(lat, lng), {
           isNavigationEnabled: true,
+          isScrollEnabled: true,
+          isZoomEnabled: true,
           showsPointsOfInterest: true,
           showsRoadLabels: true,
+          showsDialogControl: false,
+          showsCloseControl: false,
+        });
+        activeLookAroundFull.addEventListener?.('error', () => {
+          destroyLookAroundFull();
+          laDialog.close?.();
+          showToast(tr('lookUnavailable'));
         });
       } catch {
         laDialog.close?.();
       }
     }
     laClose?.addEventListener('click', () => { destroyLookAroundFull(); laDialog?.close?.(); });
-    laDialog?.addEventListener('close', destroyLookAroundFull);
+    laDialog?.addEventListener('close', () => {
+      destroyLookAroundFull();
+      if (selectedId && activeLookAroundPreviewChurch?.id === selectedId && activeLookAroundPreviewCard?.isConnected) {
+        mountInlineLookAroundPreview(activeLookAroundPreviewChurch);
+      }
+    });
     laDialog?.addEventListener('click', e => { if (e.target === laDialog) { destroyLookAroundFull(); laDialog.close?.(); } });
 
     // ── Local Vector SVG QR & Print Sheet Modal ──
@@ -1339,16 +1528,23 @@
     }
 
     // ── Detail Pane Rendering (Full iOS Parity + Desktop Power Tools!) ──
-    function destroyLookAroundPreview() {
+    function destroyLookAroundPreview(clearRefs = false) {
       if (activeLookAroundPreview) {
         try { activeLookAroundPreview.destroy?.(); } catch {}
         activeLookAroundPreview = null;
+      }
+      if (activeLookAroundPreviewMount) activeLookAroundPreviewMount.innerHTML = '';
+      if (clearRefs) {
+        activeLookAroundPreviewCard = null;
+        activeLookAroundPreviewMount = null;
+        activeLookAroundPreviewTile = null;
+        activeLookAroundPreviewChurch = null;
       }
     }
 
     function renderDetail(c) {
       if (!detailWrap || !listWrap) return;
-      destroyLookAroundPreview();
+      destroyLookAroundPreview(true);
       if (sheetHead) sheetHead.hidden = true;
       if (sheetFooter) sheetFooter.hidden = true;
       listWrap.hidden = true;
@@ -1407,7 +1603,9 @@
       if (addr) headTxt.appendChild(el('p', 'ch-addr', addr));
       if (c.pastorName) headTxt.appendChild(el('p', 'ch-pastor', servantDisplayName(c.pastorName)));
 
-      // Live Distance + Driving ETA pill
+      // Live Distance + Driving ETA pill (and dynamically syncs primary Directions CTA button!)
+      let liveDriveLabel = '';
+      let updateRouteBtnLabel = () => {};
       const etaEl = el('div', 'ch-detail-eta');
       etaEl.hidden = true;
       const origin = activeOrigin();
@@ -1420,6 +1618,8 @@
           if (!r || selectedId !== c.id) return;
           const span = etaEl.querySelector('span');
           if (span) span.textContent = formatDrivingEstimate(r.distanceMeters, r.travelSeconds);
+          liveDriveLabel = formatDriveTime(r.travelSeconds);
+          updateRouteBtnLabel();
         });
       }
       headTxt.appendChild(etaEl);
@@ -1475,15 +1675,27 @@
         detailWrap.appendChild(car);
       }
 
-      // 4. Primary Interactive Route Button + Multi-App Handoff Links + 4 Action Tiles
+      // 4. Primary Interactive Route Button (with live "Directions · 58 min" iOS parity!) + Multi-App Handoff Links + Glass Action Tiles
       const handoff = mapHandoffUrls(c);
-      const routeBtn = el('button', 'ch-action-primary-full', tr('directions'));
+      const ROUTE_ARROW_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11.3 2.7-8.6 8.6a1 1 0 0 0 0 1.4l8.6 8.6a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4l-8.6-8.6a1 1 0 0 0-1.4 0Z"/><path d="M9 14v-2a2 2 0 0 1 2-2h4"/><path d="m13 8 2 2-2 2"/></svg>';
+      const routeBtn = el('button', 'ch-action-primary-full');
       routeBtn.type = 'button';
       detailWrap.appendChild(routeBtn);
 
       // Expandable Route Preview Panel (Driving / Walking + Turn-by-Turn + Apple/Google/Waze)
       const routePanel = el('div', 'ch-route-panel');
       routePanel.hidden = true;
+
+      updateRouteBtnLabel = () => {
+        const label = !routePanel.hidden
+          ? tr('directionsHide')
+          : liveDriveLabel
+            ? `${tr('directionsShort')} · ${liveDriveLabel}`
+            : tr('directions');
+        routeBtn.innerHTML = `${ROUTE_ARROW_SVG}<span>${label}</span>`;
+      };
+      updateRouteBtnLabel();
+
       const rHead = el('div', 'ch-route-head');
       const rModes = el('div', 'ch-route-modes');
       const driveBtn = el('button', 'ch-route-mode-btn is-active', tr('driving'));
@@ -1496,7 +1708,7 @@
       rClose.addEventListener('click', () => {
         clearRouteOverlay();
         routePanel.hidden = true;
-        routeBtn.textContent = tr('directions');
+        updateRouteBtnLabel();
         focusChurch(c, false);
       });
       rHead.append(rModes, rClose);
@@ -1521,7 +1733,7 @@
         driveBtn.classList.toggle('is-active', mode === 'driving');
         walkBtn.classList.toggle('is-active', mode === 'walking');
         routePanel.hidden = false;
-        routeBtn.textContent = tr('directionsHide');
+        updateRouteBtnLabel();
         rSummary.textContent = tr('locating');
         rSteps.innerHTML = '';
 
@@ -1545,6 +1757,9 @@
           return;
         }
         activeRouteData = r;
+        if (mode === 'driving') {
+          liveDriveLabel = formatDriveTime(r.travelSeconds);
+        }
         rSummary.textContent = `${formatDrivingEstimate(r.distanceMeters, r.travelSeconds)}${userCoords?.exact ? '' : ' ' + tr('approxNote')}`;
         drawRouteOnMap(r);
         rSteps.innerHTML = '';
@@ -1559,7 +1774,7 @@
         if (!routePanel.hidden) {
           clearRouteOverlay();
           routePanel.hidden = true;
-          routeBtn.textContent = tr('directions');
+          updateRouteBtnLabel();
         } else {
           loadAndShowRoute(routeMode);
         }
@@ -1567,12 +1782,30 @@
       driveBtn.addEventListener('click', () => loadAndShowRoute('driving'));
       walkBtn.addEventListener('click', () => loadAndShowRoute('walking'));
 
-      // 4 Compact Glass Action Tiles: Abrir en App | Copiar | Compartir | QR / Imprimir
+      // Compact Glass Action Tiles: Mirar/Look (Binoculars!) | App | Copiar | Compartir | QR
       const tiles = el('div', 'ch-action-tiles-4');
+
+      let lookTile = null;
+      if (mk && typeof mk.LookAround === 'function' && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))) {
+        lookTile = el('button', 'ch-action-tile');
+        lookTile.type = 'button';
+        lookTile.dataset.lookTile = '1';
+        lookTile.setAttribute('aria-pressed', 'false');
+        lookTile.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4"/><circle cx="16.5" cy="15.5" r="4"/><path d="M10.5 14h3"/><path d="M5 12.2 6.8 6.5A1.5 1.5 0 0 1 8.2 5.5h1.3"/><path d="M19 12.2 17.2 6.5a1.5 1.5 0 0 0-1.4-1h-1.3"/></svg><span>${tr('lookBtn')}</span>`;
+        lookTile.addEventListener('click', () => {
+          if (laPip && !laPip.hidden && activeLookAroundPipChurch?.id === c.id) {
+            closeLookAroundPip();
+          } else {
+            openLookAroundPip(c);
+          }
+        });
+        tiles.appendChild(lookTile);
+      }
 
       const appTile = el('a', 'ch-action-tile');
       appTile.href = `el-buen-pastor-himnario://churches?id=${encodeURIComponent(c.id)}`;
-      appTile.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/></svg><span>${tr('openInApp')}</span>`;
+      appTile.title = tr('openInApp');
+      appTile.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/></svg><span>${tr('appShort')}</span>`;
       tiles.appendChild(appTile);
 
       const copyTile = el('button', 'ch-action-tile');
@@ -1597,7 +1830,8 @@
 
       const qrTile = el('button', 'ch-action-tile');
       qrTile.type = 'button';
-      qrTile.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg><span>${tr('qrPrint')}</span>`;
+      qrTile.title = tr('qrPrint');
+      qrTile.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg><span>${tr('qrShort')}</span>`;
       qrTile.addEventListener('click', () => openQrModal(c));
       tiles.appendChild(qrTile);
       detailWrap.appendChild(tiles);
@@ -1631,29 +1865,26 @@
         detailWrap.appendChild(sc);
       }
 
-      // 6. Real Apple Look Around ("Mirar" 360° Street View) Preview Card
+      // 6. Real Apple Look Around ("Mirar" 360° Street View) Inline Preview Card -> Opens Floating PiP over Live Map!
       if (mk && typeof mk.LookAroundPreview === 'function' && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))) {
         const laCard = el('div', 'ch-lookaround-card');
         const laMountPreview = el('div', 'ch-lookaround-mount');
-        const laExpBtn = el('button', 'ch-lookaround-expand', tr('exploreStreet'));
+        const laExpBtn = el('button', 'ch-lookaround-expand');
         laExpBtn.type = 'button';
-        laExpBtn.addEventListener('click', e => { e.stopPropagation(); openLookAroundFull(c); });
+        laExpBtn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4"/><circle cx="16.5" cy="15.5" r="4"/><path d="M10.5 14h3"/><path d="M5 12.2 6.8 6.5A1.5 1.5 0 0 1 8.2 5.5h1.3"/><path d="M19 12.2 17.2 6.5a1.5 1.5 0 0 0-1.4-1h-1.3"/></svg><span>${tr('exploreStreet')}</span>`;
+        laExpBtn.addEventListener('click', e => { e.stopPropagation(); openLookAroundPip(c); });
+        laCard.addEventListener('click', () => openLookAroundPip(c));
         laCard.append(laMountPreview, laExpBtn);
         detailWrap.appendChild(laCard);
 
-        try {
-          activeLookAroundPreview = new mk.LookAroundPreview(laMountPreview, {
-            coordinate: new mk.Coordinate(Number(c.lat), Number(c.lng)),
-            showsCloseControl: false,
-            isZoomEnabled: false,
-          });
-          activeLookAroundPreview.addEventListener?.('error', () => {
-            laCard.hidden = true;
-          });
-        } catch {
-          laCard.hidden = true;
-        }
+        activeLookAroundPreviewCard = laCard;
+        activeLookAroundPreviewMount = laMountPreview;
+        activeLookAroundPreviewTile = lookTile;
+        activeLookAroundPreviewChurch = c;
+        mountInlineLookAroundPreview(c);
       }
+
+      syncLookTileActiveState();
 
       // 7. Public "Suggest an Update" Card for Verified Churches (Hours, Pastor, Address, Photos)
       const updCard = el('div', 'ch-suggest-update-card');
@@ -1669,7 +1900,8 @@
     function closeDetail() {
       selectedId = '';
       clearRouteOverlay();
-      destroyLookAroundPreview();
+      destroyLookAroundPreview(true);
+      closeLookAroundPip({ restorePreview: false });
       if (detailWrap) detailWrap.hidden = true;
       if (listWrap) listWrap.hidden = false;
       if (sheetHead) sheetHead.hidden = false;
@@ -1680,6 +1912,9 @@
 
     function selectChurch(c, opts = {}) {
       if (!c) return;
+      if (activeLookAroundPipChurch && activeLookAroundPipChurch.id !== c.id) {
+        closeLookAroundPip({ restorePreview: false });
+      }
       selectedId = c.id;
       clearRouteOverlay();
       if (sidebarCollapsed) setSidebarCollapsed(false);
@@ -1922,6 +2157,7 @@
       if (e.key === 'Escape') {
         if (lbDialog?.open) { lbDialog.close(); return; }
         if (laDialog?.open) { destroyLookAroundFull(); laDialog.close(); return; }
+        if (laPip && !laPip.hidden) { closeLookAroundPip(); return; }
         if (qrDialog?.open) { qrDialog.close(); return; }
         if (pop && !pop.hidden) { pop.hidden = true; return; }
         if (document.body.classList.contains('is-map-expanded')) {

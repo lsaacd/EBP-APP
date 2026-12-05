@@ -79,15 +79,18 @@
       const href = (a.getAttribute('href') || '').replace(/\/+$/, '') || '/';
       if (dict.subnav[href]) a.textContent = dict.subnav[href];
     });
+    const LANG_ICON_SVG = '<svg class="lang-toggle-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>';
     const toggle = document.getElementById('lang-toggle');
     if (toggle) {
-      toggle.textContent = currentSharedLang === 'en' ? 'ES' : 'EN';
+      const code = currentSharedLang === 'en' ? 'ES' : 'EN';
+      toggle.innerHTML = `${LANG_ICON_SVG}<span>${code}</span>`;
       toggle.setAttribute('aria-label', currentSharedLang === 'en' ? 'Cambiar a español' : 'Switch to English');
       toggle.title = currentSharedLang === 'en' ? 'Cambiar a español' : 'Switch to English';
     }
     const drawerLang = document.getElementById('cwb-drawer-lang');
     if (drawerLang) {
-      drawerLang.textContent = currentSharedLang === 'en' ? 'EN · Español' : 'ES · English';
+      const lbl = currentSharedLang === 'en' ? 'EN · Español' : 'ES · English';
+      drawerLang.innerHTML = `${LANG_ICON_SVG}<span>${lbl}</span>`;
     }
     if (emit) {
       window.dispatchEvent(new CustomEvent('ebp:langchange', { detail: { lang: currentSharedLang } }));

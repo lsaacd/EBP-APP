@@ -285,13 +285,20 @@ body.dark .fav-badge-pill { background: #78191d; color: #fcf9f2; }
 }
 
 .lang-toggle {
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   height: 38px; min-width: 38px; padding: 0 11px; border: 0; border-radius: 999px;
   background: transparent; color: var(--muted);
-  font: 600 14px/1 var(--font-sans); letter-spacing: .02em; cursor: pointer;
+  font: 600 13.5px/1 var(--font-sans); letter-spacing: .02em; cursor: pointer;
+  white-space: nowrap;
   transition: background-color .15s ease, color .15s ease;
 }
+.lang-toggle-ico {
+  width: 16px; height: 16px; flex-shrink: 0; display: block;
+}
 .lang-toggle:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.cwb-drawer-lang {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
 
 .cwb-cta-desktop {
   display: inline-flex; align-items: center; justify-content: center;

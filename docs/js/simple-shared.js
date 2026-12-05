@@ -211,8 +211,10 @@
     });
     const toggle = document.getElementById('lang-toggle');
     if (toggle) {
-      toggle.textContent = lang === 'en' ? 'ES' : 'EN';
+      const code = lang === 'en' ? 'ES' : 'EN';
+      toggle.innerHTML = '<svg class="lang-toggle-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg><span>' + code + '</span>';
       toggle.setAttribute('aria-label', lang === 'en' ? 'Cambiar a español' : 'Switch to English');
+      toggle.title = lang === 'en' ? 'Cambiar a español' : 'Switch to English';
     }
     updateTabCopy();
     updatePlayUI();

@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 4, 2026 — Universal `文A` Language Toggle & iOS-Parity Apple Look Around PiP (`himnarioebp.com` `v20261204-v21` / `v22`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`316de0b7`** (`https://316de0b7.ebp-himnario.pages.dev`) *(supersedes `cbc2fdce` / `6c8242e4`, `v20261204-v21` site-wide + `v20261204-v22` on `/churches/`)*.
+  - **Site-Wide `文A` Language Toggle Icon (`docs/css/unified.css`, `docs/js/unified.js`, `docs/js/simple-shared.js`, all 9 HTML pages):** Added a crisp `16×16` Lucide-style `文A` SVG icon (`svg.lang-toggle-ico`) beside `EN`/`ES` in both the desktop top navbar (`#lang-toggle`) and mobile drawer (`#cwb-drawer-lang`), preserved cleanly across ES↔EN toggles on Home and all subpages.
+  - **iOS-Parity Apple Look Around (`Mirar` / `Look`) + Floating Map PiP + Live Drive-Time CTA (`docs/churches/index.html`, `docs/css/churches-pro.css`, `docs/js/churches-pro.js`):**
+    - Fixed Apple MapKit JS v5 `mk.LookAround` / `mk.LookAroundPreview` constructor calls to pass `new mk.Coordinate(lat, lng)` (or resolved `LookAroundScene`) as argument #2 and enforced Apple's single-instance Look Around rule (`destroy()` inline preview before opening the floating PiP, passing `.scene` forward, and restoring the inline preview on `Done`/`Listo`).
+    - Added the Binoculars **`Mirar` / `Look`** action tile (`.is-look-active` highlight when open, auto-hidden when Look Around has no coverage), the floating Apple Maps–style interactive Look Around PiP (`#ch-la-pip`) over the live map with `⤢` native zero-reload fullscreen `openDialog` expand + `Listo`/`Done` glass pills + bottom-left address caption, the blue Apple Maps Binoculars street pin (`.ch-la-map-marker`), and dynamic **`Cómo llegar · XX min`** / **`Directions · XX min`** drive-time CTA text with diamond route-arrow icon.
+- **Verification:** `node --check` passed on `churches-pro.js`, `unified.js`, `simple-shared.js`; 60-asset local preview test passed; `scripts/audit-secrets.py` 0 findings across 1,881 files; live browser QA on `https://himnarioebp.com/` and `https://himnarioebp.com/churches/` confirmed `文A` ES↔EN persistence, live `Cómo llegar · 2 hr 34 min` CTA, crisp real Apple 360° street imagery in both the floating PiP and native fullscreen dialog, blue binoculars map pin, clean cleanup on `Done`/`Escape`, and zero console errors.
+
 ## December 4, 2026 — Churches Autocomplete & Satellite Pin Picker, Simplified Update Modal, Doc TOC & Brand Hover Polish (`himnarioebp.com` `v20261204-v18`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`6c8242e4`** (`https://6c8242e4.ebp-himnario.pages.dev`) *(supersedes `bbc6ee72` / `71f5d206` / `aaf9f6d7`, `v20261204-v20`)*:
