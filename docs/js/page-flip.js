@@ -192,20 +192,9 @@ window.EBPPageFlip = {
         front.appendChild(curPreview);
       }
 
-      const frontCrease = document.createElement('div');
-      frontCrease.className = `ebp-curl-front-crease ${seamCls}`;
-      clip.append(front, frontCrease);
+      clip.append(front);
 
-      // Layer 2: Cast shadow aligned directly along the fold seam over the revealed hymn
-      const castWrap = document.createElement('div');
-      castWrap.className = 'ebp-curl-cast-wrap';
-      castWrap.style.width = `${X}px`;
-      castWrap.style.height = `${X}px`;
-      const castBand = document.createElement('div');
-      castBand.className = `ebp-curl-cast-band ${seamCls}`;
-      castWrap.appendChild(castBand);
-
-      // Layer 3: Folded reverse-paper leaf + seam-locked cylindrical specular highlight
+      // Layer 2: Folded reverse-paper leaf (strictly clipped to real paper triangle — zero diagonal streaks!)
       const fwrap = document.createElement('div');
       fwrap.className = 'ebp-curl-fwrap';
       fwrap.style.width = `${X}px`;
@@ -225,12 +214,9 @@ window.EBPPageFlip = {
         fback.appendChild(mirrorPreview);
       }
       fpage.appendChild(fback);
+      fwrap.append(fpage);
 
-      const seamSheen = document.createElement('div');
-      seamSheen.className = `ebp-curl-seam-sheen ${seamCls}`;
-      fwrap.append(fpage, seamSheen);
-
-      overlay.append(under, clip, castWrap, fwrap);
+      overlay.append(under, clip, fwrap);
       root.appendChild(overlay);
       root.setAttribute('aria-busy', 'true');
 
@@ -245,13 +231,12 @@ window.EBPPageFlip = {
       const originStr = `${oxPct}% ${oyPct}%`;
       clip.style.transformOrigin = originStr;
       front.style.transformOrigin = originStr;
-      castWrap.style.transformOrigin = originStr;
       fwrap.style.transformOrigin = originStr;
       fpage.style.transformOrigin = originStr;
 
       session = {
         direction, targetId, corner, topOffset, W, H, X, oxPct, oyPct,
-        overlay, clip, front, frontCrease, castWrap, fwrap, fpage, seamSheen,
+        overlay, clip, front, fwrap, fpage,
         px: isLeft ? 1 : W - 1,
         py: isTop ? 0 : H,
       };
@@ -260,7 +245,7 @@ window.EBPPageFlip = {
 
     function paintPoint(pxIn, pyIn) {
       if (!session) return;
-      const { corner, W, H, X, oxPct, oyPct, clip, front, frontCrease, castWrap, fwrap, fpage, seamSheen } = session;
+      const { corner, W, H, X, oxPct, oyPct, clip, front, fwrap, fpage } = session;
       const isTop = corner[0] === 't';
       const isLeft = corner[1] === 'l';
 
@@ -279,7 +264,6 @@ window.EBPPageFlip = {
 
       const clipTx = `translate3d(${(-nx + uOff - nudge).toFixed(1)}px, ${(-ny + hOff).toFixed(1)}px, 0) rotate(${(-deg).toFixed(3)}deg)`;
       clip.style.transform = clipTx;
-      castWrap.style.transform = clipTx;
       front.style.transform = `rotate(${deg.toFixed(3)}deg) translate3d(${(nx + nudge).toFixed(1)}px, ${ny.toFixed(1)}px, 0)`;
 
       fwrap.style.transform = `translate3d(${(-nx + g.Hx + uOff).toFixed(1)}px, ${(-ny + g.Hy + hOff).toFixed(1)}px, 0) rotate(${(-deg).toFixed(3)}deg)`;
@@ -287,16 +271,6 @@ window.EBPPageFlip = {
       const fTy = ny + g.Ry - g.Hy - (H * oyPct) / 100;
       const reflectDeg = Math.abs(deg) < 0.001 ? 180 : (180 - 2 * deg);
       fpage.style.transform = `rotate(${deg.toFixed(3)}deg) translate3d(${fTx.toFixed(1)}px, ${fTy.toFixed(1)}px, 0) rotate(${reflectDeg.toFixed(3)}deg)`;
-
-      // Distance-aware GPU opacity ramp: full rich shadow depth even on subtle corner hover peeks!
-      const liftPx = Math.hypot(isLeft ? g.px : (W - g.px), isTop ? g.py : (H - g.py));
-      const progress = Math.max(0, Math.min(1, (isLeft ? g.px : (W - g.px)) / (2 * W)));
-      const enterRamp = Math.min(1, liftPx / 65);
-      const exitRamp = progress > 0.82 ? Math.max(0, (1 - progress) / 0.18) : 1;
-      const opacity = Math.min(1, enterRamp * exitRamp);
-      seamSheen.style.opacity = opacity.toFixed(3);
-      castWrap.style.opacity = opacity.toFixed(3);
-      frontCrease.style.opacity = opacity.toFixed(3);
     }
 
     function destroySession() {

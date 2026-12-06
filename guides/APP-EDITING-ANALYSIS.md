@@ -1,5 +1,15 @@
 # App editing
 
+## December 6, 2026 — Clean Physical Page Curl (No Diagonal Shadow Bands), Bold Stepper Label & Single-Line `/login` Subtitle (`himnarioebp.com` `v20261206-v38`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`84aaa525`** (`https://84aaa525.ebp-himnario.pages.dev`) *(supersedes `b0da2f15`, `v20261206-v38`)*:
+  - **Realistic Physical Page Curl (`docs/js/page-flip.js`, `docs/css/reading-player.css`, `docs/index.html`):** Removed the three full-width diagonal shadow/sheen bands (`.ebp-curl-front-crease`, `.ebp-curl-cast-wrap` / `.ebp-curl-cast-band`, `.ebp-curl-seam-sheen`) that extended past the curled paper triangle onto empty page space, replacing them with a silhouette `filter: drop-shadow(...)` directly on `.ebp-curl-fwrap` plus a natural paper-back gradient and `1px` edge rim on `.ebp-curl-fpage` for Light and Dark modes.
+  - **Bold Stepper Pill Label (`docs/css/reading-player.css`):** Upgraded `.reader-stepper .step-cur` (`Himno N`) from `600 13px` to **`700 14px`** (`-0.025em` tracking in `Host Grotesk`, `12.5px` on mobile) to match the `/login` heading weight.
+  - **Single-Line `/login` Subtitle (`docs/login.html`, `docs/js/login.js`, `docs/css/login.css`):** Simplified `#auth-lead` to `"Sincroniza tus favoritos y listas."` / `"Sync your favorites and playlists."` (plus concise register and password-reset leads) and widened `.auth-lead` to `max-width: 360px` so it stays cleanly on one line.
+- **Verification:** `node --check` (`page-flip.js`, `login.js`), `tsc --noEmit`, all 17 `scripts/test-*.cjs` suites (`215/215` tests passed), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; live production QA on `https://himnarioebp.com/himnos/2` and `https://himnarioebp.com/login` (`1440×900`) verified `v20261206-v38` assets, `0` JS console errors, bold centered `"Himno 2"` stepper, `0` diagonal curl shadow streaks, and single-line `#auth-lead` (`21.74px` height).
+
+---
+
 ## December 6, 2026 — Bold Hymn Number Above Title in Spotify-Style Audio Dock (`himnarioebp.com` `v20261206-v37`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`b0da2f15`** (`https://b0da2f15.ebp-himnario.pages.dev`) *(supersedes `ea240441`, `v20261206-v37`)*:

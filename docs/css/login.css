@@ -50,7 +50,7 @@ body.dark .auth-eyebrow {
 }
 .auth-lead {
   margin: 0 auto;
-  max-width: 340px;
+  max-width: 360px;
   font: 400 14.5px/1.5 var(--font-sans);
   color: var(--muted);
 }
