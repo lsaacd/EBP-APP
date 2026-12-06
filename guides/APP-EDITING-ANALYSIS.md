@@ -1,5 +1,13 @@
 # App editing
 
+## December 6, 2026 — Bold Hymn Number Above Title in Spotify-Style Audio Dock (`himnarioebp.com` `v20261206-v37`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`b0da2f15`** (`https://b0da2f15.ebp-himnario.pages.dev`) *(supersedes `ea240441`, `v20261206-v37`)*:
+  - Moved `.dock-sub` (`Himno N` / `Estribillo N`) above `.dock-title` in `docs/js/audio-player.js` and styled it bolder (`700`, `0.03em` tracking, `#6e1619` burgundy in Light Mode / `rgba(252, 249, 242, 0.88)` warm ivory in Dark Mode) in `docs/css/reading-player.css`.
+- **Verification:** `node --check`, `scripts/test-seo.cjs` (`2/2`), `scripts/test-web-hymn-comments.cjs` (`2/2`), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; live production QA on `https://himnarioebp.com/himnos/1` (`1440×900`) verified `v20261206-v37` assets, `0` JS console errors, and bold `"Himno 1"` positioned above `"He Aquí Que Tú Eres Hermoso"` in both Light and Dark mode.
+
+---
+
 ## December 6, 2026 — Spotify-Inspired 3-Zone Audio Dock, Hover Timestamp Scrubber & Single Speed Display (`himnarioebp.com` `v20261206-v36`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`ea240441`** (`https://ea240441.ebp-himnario.pages.dev`) *(supersedes `86524323`, `v20261206-v36`)*:

@@ -1005,11 +1005,15 @@ body.dark #reader-font-reset:hover { color: #fcf9f2; }
 }
 .dock-sub {
   display: block;
-  font: 500 11.5px/1.2 var(--font-sans);
-  color: var(--muted);
+  font: 700 11.5px/1.15 var(--font-sans);
+  letter-spacing: 0.03em;
+  color: var(--accent, #6e1619);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+body.dark .dock-sub {
+  color: rgba(252, 249, 242, 0.88);
 }
 .dock-mob-time {
   display: none;

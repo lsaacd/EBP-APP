@@ -109,7 +109,7 @@ window.EBPAudio = {
     const dockSub = make('span', 'dock-sub', '');
     const timeReadout = make('span', 'dock-mob-time', '0:00 / 0:00');
     const identityText = make('span', 'dock-id-text');
-    identityText.append(title, dockSub, timeReadout);
+    identityText.append(dockSub, title, timeReadout);
     identity.append(image('dock-cover'), identityText);
 
     const dockCenter = make('div', 'dock-center');
