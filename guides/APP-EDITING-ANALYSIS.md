@@ -1,5 +1,15 @@
 # App editing
 
+## December 6, 2026 — Church Brothers Directory & Apple Maps Look Around Disclaimer (`himnarioebp.com` `v20261206-v42`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`ee4c806e`** (`https://ee4c806e.ebp-himnario.pages.dev`) *(supersedes `8243c757`, `v20261206-v42`)*:
+  - **Church Brothers Directory (`docs/js/churches-pro.js`, `docs/css/churches-pro.css`):** Added collapsible `"Hermanos en esta iglesia"` / `"Members at this church"` card (`buildChurchMembersCard`) inside the church detail panel right between Apple Look Around and `"Sugerir actualización"`, powered by the existing privacy-safe `GET /churches/:id/members` endpoint via `window.EBPAuth.apiFetch` (auto-expanded when signed in; zero unauthenticated `/members` calls when signed out, showing a clean `"Iniciar sesión"` link to `/login?next=/churches/?id=<churchId>`). Includes 3-avatar header stack, verified bishop badge, ministry/choir role metadata, clickable `/member/?id=<id>` rows, interactive friend request actions (`Agregar` / `Aceptar` / `Pendiente` cancel / `Amistades` / `Tú`), `"Ver más hermanos"` pagination, and live `ebp:authchange` refresh.
+  - **Apple Maps Look Around Disclaimer (`docs/js/churches-pro.js`, `docs/css/churches-pro.css`):** Wrapped `.ch-lookaround-card` and a subtle muted one-liner (`.ch-lookaround-note`: `"La vista de Apple Mapas puede no apuntar exactamente al templo."` / `"Apple Maps Look Around may not point directly at the church."`) inside `.ch-lookaround-wrap` so the note automatically hides whenever Look Around is unavailable or popped into floating PiP/fullscreen.
+  - **Cache bust (`docs/churches/index.html`):** Bumped `unified.css` (`v=20261206-v41`), `web-auth.js` (`v=20261205-v33`), and `churches-pro.css` / `churches-pro.js` (`v=20261206-v42`).
+- **Verification:** `node --check docs/js/churches-pro.js`, `tsc --noEmit`, all 17 `scripts/test-*.cjs` suites (`215/215` tests passed), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; local (`127.0.0.1:4196`) and live production (`https://himnarioebp.com/churches/?id=church-riverbank-ca`, `1440×900`) QA verified `v20261206-v42` assets HTTP `200`, Apple Look Around + `.ch-lookaround-note` rendering above `.ch-members-card` and `.ch-suggest-update-card`, bilingual `es` ↔ `en` switching, signed-out `/login?next=` link with `0` unauthenticated `/members` `401`s, and `0` JS console errors.
+
+---
+
 ## December 6, 2026 — Mid-Side Realistic Page Flip, Unified Scripture Verse Typography & Compact Single-Line Bottom Prev/Next Pills (`himnarioebp.com` `v20261206-v41`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`8243c757`** (`https://8243c757.ebp-himnario.pages.dev`) *(supersedes `6dcd5ceb`, `v20261206-v41`)*:

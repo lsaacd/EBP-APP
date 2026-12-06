@@ -52,6 +52,7 @@
       nextLabel: 'Próximo:',
       exploreStreet: 'Explorar calle (360°)',
       lookAroundTitle: 'Vista de calle · Apple Look Around',
+      lookAroundNote: 'La vista de Apple Mapas puede no apuntar exactamente al templo.',
       done: 'Listo',
       approxNote: '(aprox.)',
       loading: 'Cargando iglesias verificadas…',
@@ -123,6 +124,24 @@
       footerUpdateBtn: 'Actualizar iglesia',
       suggestUpdatePrompt: '¿Cambió el horario de culto, el encargado, la dirección o deseas compartir fotos nuevas?',
       suggestUpdateBtn: 'Sugerir actualización',
+      membersTitle: 'Hermanos en esta iglesia',
+      membersSubSignedOut: 'Inicia sesión para ver quiénes asisten aquí',
+      membersCountOne: '1 hermano visible',
+      membersCountMany: '{n} hermanos visibles',
+      membersLoading: 'Cargando hermanos…',
+      membersEmpty: 'Aún no hay hermanos visibles en esta iglesia.',
+      membersEmptyHint: 'Quienes elijan esta congregación y activen su visibilidad en su perfil aparecerán aquí.',
+      membersSignInPrompt: 'Inicia sesión para ver a los hermanos que eligieron aparecer en esta congregación.',
+      membersSignInBtn: 'Iniciar sesión',
+      membersRetry: 'No se pudo cargar. Reintentar',
+      membersLoadMore: 'Ver más hermanos',
+      memberSelf: 'Tú',
+      memberFriends: 'Amistades',
+      memberAdd: 'Agregar',
+      memberAccept: 'Aceptar',
+      memberPending: 'Pendiente',
+      memberCancelTip: 'Cancelar solicitud',
+      memberProfileTip: 'Ver perfil',
       photosLabel: 'Fotografías del templo (opcional)',
       photosDrop: 'Haz clic o arrastra hasta 3 fotos (JPG, PNG o WebP)',
       photosLimitNote: 'Se optimizan automáticamente (máx. 1.5 MB por foto · exterior o fachada)',
@@ -199,6 +218,7 @@
       nextLabel: 'Next:',
       exploreStreet: 'Explore street (360°)',
       lookAroundTitle: 'Street View · Apple Look Around',
+      lookAroundNote: 'Apple Maps Look Around may not point directly at the church.',
       done: 'Done',
       approxNote: '(approx.)',
       loading: 'Loading verified churches…',
@@ -270,6 +290,24 @@
       footerUpdateBtn: 'Update a church',
       suggestUpdatePrompt: 'Did service hours, the pastor, address, or exterior photos change?',
       suggestUpdateBtn: 'Suggest an update',
+      membersTitle: 'Members at this church',
+      membersSubSignedOut: 'Sign in to see brothers & sisters here',
+      membersCountOne: '1 visible member',
+      membersCountMany: '{n} visible members',
+      membersLoading: 'Loading members…',
+      membersEmpty: 'No visible members at this church yet.',
+      membersEmptyHint: 'Members who select this congregation and enable directory visibility in their profile appear here.',
+      membersSignInPrompt: 'Sign in to view brothers and sisters who chose to appear at this congregation.',
+      membersSignInBtn: 'Sign in',
+      membersRetry: 'Couldn’t load members. Retry',
+      membersLoadMore: 'See more members',
+      memberSelf: 'You',
+      memberFriends: 'Friends',
+      memberAdd: 'Add',
+      memberAccept: 'Accept',
+      memberPending: 'Pending',
+      memberCancelTip: 'Cancel request',
+      memberProfileTip: 'View profile',
       photosLabel: 'Church photos (optional)',
       photosDrop: 'Click or drag up to 3 photos (JPG, PNG, or WebP)',
       photosLimitNote: 'Auto-optimized before upload (max 1.5 MB/photo · exterior or front view)',
@@ -2165,6 +2203,7 @@
 
       // 6. Real Apple Look Around ("Mirar" 360° Street View) Inline Preview Card -> 0ms Handoff into Floating PiP!
       if (mk && typeof mk.LookAround === 'function' && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))) {
+        const laWrap = el('div', 'ch-lookaround-wrap');
         const laCard = el('div', 'ch-lookaround-card');
         const laMountPreview = el('div', 'ch-lookaround-mount');
         const laExpBtn = el('button', 'ch-lookaround-expand');
@@ -2173,9 +2212,11 @@
         laExpBtn.addEventListener('click', e => { e.stopPropagation(); openLookAroundPip(c); });
         laCard.addEventListener('click', () => openLookAroundPip(c));
         laCard.append(laMountPreview, laExpBtn);
-        detailWrap.appendChild(laCard);
+        const laNote = el('p', 'ch-lookaround-note', tr('lookAroundNote'));
+        laWrap.append(laCard, laNote);
+        detailWrap.appendChild(laWrap);
 
-        activeLookAroundPreviewCard = laCard;
+        activeLookAroundPreviewCard = laWrap;
         activeLookAroundPreviewMount = laMountPreview;
         activeLookAroundPreviewTile = lookTile;
         activeLookAroundPreviewChurch = c;
@@ -2183,6 +2224,10 @@
       }
 
       syncLookTileActiveState();
+
+      // 6b. Brothers / Members at this Church (Privacy-Safe Opt-In Directory, iOS parity!)
+      const membersCard = buildChurchMembersCard(c);
+      if (membersCard) detailWrap.appendChild(membersCard);
 
       // 7. Public "Suggest an Update" Card for Verified Churches (Hours, Pastor, Address, Photos)
       const updCard = el('div', 'ch-suggest-update-card');
@@ -2195,8 +2240,320 @@
       detailWrap.appendChild(updCard);
     }
 
+    // ── Church Members / Brothers Directory (GET /churches/:id/members) ──
+    const MEMBER_MINISTRIES = {
+      obispo: ['Obispo', 'Bishop'],
+      pastor: ['Pastor', 'Pastor'],
+      coadjutor: ['Coadjutor', 'Co-Pastor'],
+      diacono: ['Diácono', 'Deacon'],
+      diaconisa: ['Diaconisa', 'Deaconess'],
+      obrero: ['Obrero(a)', 'Church Worker'],
+      evangelizante: ['Evangelizante', 'Evangelist'],
+      secretario: ['Secretario(a)', 'Local Secretary'],
+      tesorero: ['Tesorero(a)', 'Local Treasurer'],
+      instructor: ['Instructor(a)', 'Instructor'],
+      director: ['Director(a)', 'Director'],
+      lider_juvenil: ['Líder Juvenil', 'Youth Leader'],
+      director_coro: ['Director(a) de Coro', 'Choir Director'],
+      corista: ['Corista', 'Choir Member'],
+      ministro: ['Ministro', 'Minister'],
+      evangelista: ['Evangelista', 'Evangelist'],
+      maestro: ['Maestro', 'Teacher'],
+      misionero: ['Misionero', 'Missionary'],
+      cantor: ['Cantor', 'Singer'],
+      musico: ['Músico', 'Musician'],
+      jovenes: ['Líder de Jóvenes', 'Youth Leader'],
+      hermano: ['Hermano en Cristo', 'Brother in Christ'],
+      hermana: ['Hermana en Cristo', 'Sister in Christ'],
+    };
+    const MEMBER_CHOIRS = {
+      coro_filadelfia: ['Coro Filadelfia', 'Coro Filadelfia'],
+    };
+    function formatChoirName(slug) {
+      if (!slug || typeof slug !== 'string') return '';
+      if (Object.prototype.hasOwnProperty.call(MEMBER_CHOIRS, slug)) {
+        return MEMBER_CHOIRS[slug][lang === 'en' ? 1 : 0];
+      }
+      const pretty = slug
+        .replace(/^coro[_-]+/i, '')
+        .split(/[_-]+/)
+        .filter(Boolean)
+        .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+      return pretty ? `Coro ${pretty}` : '';
+    }
+    function formatMemberRole(m) {
+      const parts = [];
+      if (m.ministry && MEMBER_MINISTRIES[m.ministry]) {
+        parts.push(MEMBER_MINISTRIES[m.ministry][lang === 'en' ? 1 : 0]);
+      }
+      if (m.choir) {
+        const cn = formatChoirName(m.choir);
+        if (cn) parts.push(cn);
+      }
+      return parts.join(' · ');
+    }
+    function safeAvatarUrl(u) {
+      if (typeof u !== 'string') return null;
+      const s = u.trim();
+      return /^https:\/\//i.test(s) ? s : null;
+    }
+    function makeMemberAvatar(m, cls) {
+      const wrap = el('span', cls);
+      const url = safeAvatarUrl(m.avatarUrl);
+      const fallback = (m.initials || String(m.name || '?').trim().slice(0, 2)).toUpperCase();
+      if (url) {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = m.name || '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.onerror = () => { wrap.textContent = fallback; };
+        wrap.appendChild(img);
+      } else {
+        wrap.textContent = fallback;
+      }
+      return wrap;
+    }
+
+    let churchMembersReqSeq = 0;
+    let activeMembersHost = null;
+    let activeMembersChurch = null;
+
+    function buildChurchMembersCard(c) {
+      const card = el('section', 'ch-members-card');
+      card.setAttribute('aria-label', tr('membersTitle'));
+
+      const state = {
+        churchId: c.id,
+        open: Boolean(window.EBPAuth?.isSignedIn?.()),
+        loading: false,
+        failed: false,
+        members: [],
+        total: null,
+        nextOffset: null,
+        busyIds: new Set(),
+      };
+
+      const PEOPLE_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+      const CHEV_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+      const VERIFIED_SVG = '<svg class="ch-member-verified" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2.2 14.7 4l3.2-.2 1.1 3 2.7 1.8-1 3.1 1 3.1-2.7 1.8-1.1 3-3.2-.2L12 21.8 9.3 20l-3.2.2-1.1-3-2.7-1.8 1-3.1-1-3.1 2.7-1.8 1.1-3 3.2.2L12 2.2Zm-1.2 13.1 5.1-5.1-1.4-1.4-3.7 3.7-1.6-1.6-1.4 1.4 3 3Z"/></svg>';
+
+      const headBtn = el('button', 'ch-members-head');
+      headBtn.type = 'button';
+      const leadSlot = el('span', 'ch-members-lead');
+      const headText = el('span', 'ch-members-head-txt');
+      const titleEl = el('strong', '', tr('membersTitle'));
+      const subEl = el('span', 'ch-members-sub', '');
+      headText.append(titleEl, subEl);
+      const chevEl = el('span', 'ch-members-chev');
+      chevEl.innerHTML = CHEV_SVG;
+      headBtn.append(leadSlot, headText, chevEl);
+
+      const bodyEl = el('div', 'ch-members-body');
+      card.append(headBtn, bodyEl);
+
+      function renderMembersUI() {
+        const signedIn = Boolean(window.EBPAuth?.isSignedIn?.());
+        headBtn.setAttribute('aria-expanded', String(state.open));
+        card.classList.toggle('is-open', state.open);
+
+        // Header lead: overlapping avatar stack when members exist, else people badge
+        leadSlot.innerHTML = '';
+        if (signedIn && state.members.length > 0) {
+          const stack = el('span', 'ch-member-stack');
+          state.members.slice(0, 3).forEach(m => stack.appendChild(makeMemberAvatar(m, 'ch-member-stack-av')));
+          leadSlot.appendChild(stack);
+        } else {
+          const ico = el('span', 'ch-members-ico');
+          ico.innerHTML = PEOPLE_SVG;
+          leadSlot.appendChild(ico);
+        }
+
+        // Header subtitle
+        if (!signedIn) {
+          subEl.textContent = tr('membersSubSignedOut');
+        } else if (state.loading && state.total === null) {
+          subEl.textContent = tr('membersLoading');
+        } else if (state.total === 1) {
+          subEl.textContent = tr('membersCountOne');
+        } else if (typeof state.total === 'number' && state.total > 1) {
+          subEl.textContent = tr('membersCountMany').replace('{n}', String(state.total));
+        } else if (state.total === 0) {
+          subEl.textContent = tr('membersEmpty');
+        } else {
+          subEl.textContent = tr('membersSubSignedOut');
+        }
+
+        bodyEl.hidden = !state.open;
+        if (!state.open) return;
+
+        bodyEl.innerHTML = '';
+        if (!signedIn) {
+          const prompt = el('p', 'ch-members-msg', tr('membersSignInPrompt'));
+          const loginLink = el('a', 'ch-members-signin-btn', tr('membersSignInBtn'));
+          loginLink.href = `/login?next=${encodeURIComponent('/churches/?id=' + c.id)}`;
+          bodyEl.append(prompt, loginLink);
+          return;
+        }
+
+        if (state.loading && state.members.length === 0) {
+          bodyEl.appendChild(el('p', 'ch-members-msg', tr('membersLoading')));
+          return;
+        }
+
+        if (state.failed && state.members.length === 0) {
+          const retry = el('button', 'ch-members-more-btn', tr('membersRetry'));
+          retry.type = 'button';
+          retry.addEventListener('click', () => fetchMembers(0));
+          bodyEl.appendChild(retry);
+          return;
+        }
+
+        if (state.members.length === 0) {
+          bodyEl.appendChild(el('p', 'ch-members-msg', tr('membersEmptyHint')));
+          return;
+        }
+
+        const list = el('div', 'ch-members-list');
+        state.members.forEach(m => {
+          const row = el('div', 'ch-member-row');
+          const link = el('a', 'ch-member-link');
+          link.href = `/member/?id=${encodeURIComponent(m.id)}`;
+          link.title = tr('memberProfileTip');
+          link.appendChild(makeMemberAvatar(m, 'ch-member-av'));
+
+          const meta = el('span', 'ch-member-meta');
+          const nameRow = el('span', 'ch-member-name-row');
+          nameRow.appendChild(el('span', 'ch-member-name', m.name || 'Miembro'));
+          if (m.badgeVerified) {
+            const vb = el('span', 'ch-member-badge');
+            vb.innerHTML = VERIFIED_SVG;
+            nameRow.appendChild(vb);
+          }
+          meta.appendChild(nameRow);
+          const roleText = formatMemberRole(m);
+          if (roleText) meta.appendChild(el('span', 'ch-member-role', roleText));
+          link.appendChild(meta);
+          row.appendChild(link);
+
+          // Compact right-side friend status pill / action
+          const st = m.friendStatus || 'none';
+          if (st === 'self') {
+            row.appendChild(el('span', 'ch-member-tag is-self', tr('memberSelf')));
+          } else if (st === 'friends') {
+            row.appendChild(el('span', 'ch-member-tag is-friend', tr('memberFriends')));
+          } else {
+            const act = el('button', 'ch-member-act-btn' + (st === 'incoming' ? ' is-primary' : st === 'outgoing' ? ' is-pending' : ''));
+            act.type = 'button';
+            act.disabled = state.busyIds.has(m.id);
+            act.textContent = st === 'incoming' ? tr('memberAccept') : st === 'outgoing' ? tr('memberPending') : tr('memberAdd');
+            if (st === 'outgoing') act.title = tr('memberCancelTip');
+            act.addEventListener('click', () => handleFriendAction(m));
+            row.appendChild(act);
+          }
+          list.appendChild(row);
+        });
+        bodyEl.appendChild(list);
+
+        if (state.nextOffset !== null) {
+          const more = el('button', 'ch-members-more-btn', state.loading ? tr('membersLoading') : tr('membersLoadMore'));
+          more.type = 'button';
+          more.disabled = state.loading;
+          more.addEventListener('click', () => fetchMembers(state.nextOffset));
+          bodyEl.appendChild(more);
+        }
+      }
+
+      async function handleFriendAction(m) {
+        if (!window.EBPAuth?.isSignedIn?.() || state.busyIds.has(m.id)) return;
+        state.busyIds.add(m.id);
+        renderMembersUI();
+        try {
+          let res;
+          if (m.friendStatus === 'outgoing') {
+            res = await window.EBPAuth.apiFetch(`/friends/${encodeURIComponent(m.id)}`, { method: 'DELETE' });
+          } else {
+            res = await window.EBPAuth.apiFetch('/friends/requests', {
+              method: 'POST',
+              body: { userId: m.id },
+            });
+          }
+          if (res?.ok && res.data?.friendStatus) {
+            m.friendStatus = res.data.friendStatus;
+          }
+        } catch {}
+        state.busyIds.delete(m.id);
+        renderMembersUI();
+      }
+
+      async function fetchMembers(offset = 0) {
+        if (!window.EBPAuth?.isSignedIn?.()) {
+          state.loading = false;
+          state.failed = false;
+          state.members = [];
+          state.total = null;
+          state.nextOffset = null;
+          renderMembersUI();
+          return;
+        }
+        const seq = ++churchMembersReqSeq;
+        state.loading = true;
+        state.failed = false;
+        renderMembersUI();
+        try {
+          const res = await window.EBPAuth.apiFetch(`/churches/${encodeURIComponent(c.id)}/members?offset=${offset}`, { method: 'GET' });
+          if (seq !== churchMembersReqSeq || selectedId !== c.id) return;
+          if (!res?.ok || !res.data || !Array.isArray(res.data.members)) throw new Error('members_fetch_failed');
+          const incoming = res.data.members;
+          if (offset > 0) {
+            const seen = new Set(state.members.map(x => x.id));
+            state.members = [...state.members, ...incoming.filter(x => x && x.id && !seen.has(x.id))];
+          } else {
+            state.members = incoming;
+          }
+          state.total = typeof res.data.total === 'number' && Number.isFinite(res.data.total) ? res.data.total : state.members.length;
+          state.nextOffset = typeof res.data.nextOffset === 'number' ? res.data.nextOffset : null;
+          state.failed = false;
+        } catch {
+          if (seq !== churchMembersReqSeq || selectedId !== c.id) return;
+          if (offset === 0) {
+            state.members = [];
+            state.total = null;
+            state.nextOffset = null;
+          }
+          state.failed = true;
+        } finally {
+          if (seq === churchMembersReqSeq && selectedId === c.id) {
+            state.loading = false;
+            renderMembersUI();
+          }
+        }
+      }
+
+      headBtn.addEventListener('click', () => {
+        state.open = !state.open;
+        renderMembersUI();
+        if (state.open && window.EBPAuth?.isSignedIn?.() && state.total === null && !state.loading) {
+          void fetchMembers(0);
+        }
+      });
+
+      activeMembersHost = { card, state, fetchMembers, renderMembersUI };
+      activeMembersChurch = c;
+
+      renderMembersUI();
+      if (window.EBPAuth?.isSignedIn?.()) {
+        void fetchMembers(0);
+      }
+      return card;
+    }
+
     function closeDetail() {
       selectedId = '';
+      churchMembersReqSeq++;
+      activeMembersHost = null;
+      activeMembersChurch = null;
       clearRouteOverlay();
       destroyLookAroundPreview(true);
       closeLookAroundPip({ restorePreview: false });
@@ -2482,6 +2839,12 @@
     window.addEventListener('ebp:langchange', ev => {
       const next = ev?.detail?.lang === 'en' ? 'en' : 'es';
       if (next !== lang) applyChurchesLang(next, false);
+    });
+    window.addEventListener('ebp:authchange', () => {
+      if (selectedId && activeMembersHost && activeMembersChurch && activeMembersChurch.id === selectedId) {
+        activeMembersHost.state.open = Boolean(window.EBPAuth?.isSignedIn?.());
+        void activeMembersHost.fetchMembers(0);
+      }
     });
     window.addEventListener('ebp:churches-focus-search', () => {
       if (sidebarCollapsed || sidebarMinimized) setSidebarMinimized(false);
