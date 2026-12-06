@@ -1,5 +1,16 @@
 # App editing
 
+## December 5, 2026 — Wide-Screen Header Centering, Darker Paper Curl, Zero Dead Space + Leading Control & Active Favorites Color Fix (`himnarioebp.com` `v20261205-v35`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`86524323`** (`https://86524323.ebp-himnario.pages.dev`) *(supersedes `f4e895be`, `v20261205-v35`)*:
+  - **Exact Centering Across All Viewports (`docs/css/reading-player.css`):** Added `width: 100%; max-width: none;` and `minmax(0, 1fr) auto minmax(0, 1fr)` on `#reader .reader-header` (overriding `library.css`'s legacy `header { max-width: 1360px }`) plus symmetric `76px` horizontal padding at `701–1060px` so `.reader-stepper` and `#title` align within `< 0.01px` from `390px` mobile to `1600px+` ultrawide.
+  - **More Noticeable Paper-Curl Shading (`docs/css/reading-player.css`, `docs/js/page-flip.js`):** Replaced the `2*W` shadow opacity curve (which crushed corner peels to `14%`) with a distance-aware `liftPx / 65` ramp, widened hover peek to `116×74px`, and enriched Light (`#e5dac8` + hairline + `0.42` cast shadow) and Dark (`#2c2527` + ivory rim + `0.36` ridge + `0.82` shadow) shading.
+  - **Zero Dead Space & User-Adjustable Leading + Coupled Stanza Gaps (`docs/index.html`, `docs/css/reading-player.css`, `docs/css/unified.css`, `docs/js/library.js`):** Reduced top dead space (`62px` → `22px` desktop / `14px` mobile), lowered default line-height (`1.92` → `1.40`) and stanza gaps (`54px` → `22px`), and added a persisted `↕ A/A` **Interlineado** slider (`1.05×–2.00×`) + `Compacto` (`1.15×`) / `Normal` (`1.40×`) / `Amplio` (`1.75×`) presets inside `#reader-text-settings` that dynamically scale `--leading`, `--stanza-gap`, `--stanza-lbl-gap`, and `--meta-gap` on `#reader` (including page-curl clones).
+  - **Active Favorites Colors (`docs/css/reading-player.css`, `docs/css/unified.css`):** Fixed the `#reader .reader-smart-rail #favorite` specificity override so saved favorites and active rail controls display sacred EBP burgundy (`#6e1619` + soft burgundy tint) in Light Mode and warm ivory (`#fcf9f2` + elevated translucent pill) in Dark Mode, matching updated catalog `.fav[aria-pressed="true"]` states.
+- **Verification:** `node --check`, `tsc --noEmit`, all 16 `scripts/test-*.cjs` suites, `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed. Live production QA on `https://himnarioebp.com/himnos/4` (`1600×900`) verified `v20261205-v35` assets, `0` JS console errors, `0.0045px` header/title centering, Light burgundy & Dark warm-ivory active `#favorite`, `22px` top gap + live `Compacto` shrinking (`-160.49px`), and darker bottom-right paper curl.
+
+---
+
 ## December 5, 2026 — Reader Polish, On-Demand Audio Dock, Bright Hover Contrast, Interactive Theme Pill & Short `/login` Help Link (`himnarioebp.com` `v20261205-v34`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`f4e895be`** (`https://f4e895be.ebp-himnario.pages.dev`) *(supersedes `87ccbdfe`, `v20261205-v34`)*:

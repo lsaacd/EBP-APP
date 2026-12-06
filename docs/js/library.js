@@ -65,6 +65,8 @@
  $('alphabet').addEventListener('click',e=>{const button=e.target.closest('button:not(:disabled)');if(button)showLetterBubble(button.textContent);});
  const minFontSize=12,maxFontSize=64,defaultFontSize=26;
  let size=Number(read('ebp-font',defaultFontSize));size=Number.isFinite(size)?Math.max(minFontSize,Math.min(maxFontSize,Math.round(size))):defaultFontSize;
+ const minLeading=1.05,maxLeading=2.00,defaultLeading=1.40;
+ let leading=Number(read('ebp-leading',defaultLeading));leading=Number.isFinite(leading)?Math.max(minLeading,Math.min(maxLeading,Math.round(leading*20)/20)):defaultLeading;
  function applyTheme(dark){document.body.classList.toggle('dark',dark);document.querySelectorAll('.church-logo').forEach(img=>{img.src=dark?'/images/branding/dark_theme_webpage_ebp.svg':'/images/branding/og_ebp.svg';});const bookImg=document.querySelector('.book-cover img');if(bookImg)bookImg.src=dark?'/images/branding/hymnal-leather-cover-dark.jpg':'/images/branding/hymnal-leather-cover.jpg';$('theme').setAttribute('aria-pressed',String(dark));$('theme').setAttribute('aria-label',dark?'Activar modo claro':'Activar modo oscuro');$('theme').textContent='◐';if(dark){const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg');icon.setAttribute('viewBox','0 0 48 48');icon.setAttribute('aria-hidden','true');icon.setAttribute('fill','currentColor');for(const d of ['M14,24A10,10,0,0,0,24,34V14A10,10,0,0,0,14,24Z','M24,2A22,22,0,1,0,46,24,21.9,21.9,0,0,0,24,2ZM6,24A18.1,18.1,0,0,1,24,6v8a10,10,0,0,1,0,20v8A18.1,18.1,0,0,1,6,24Z']){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);icon.append(path);}$('theme').replaceChildren(icon);}document.documentElement.style.colorScheme=dark?'dark':'light';}
  function syncReaderThemeIcon(){const btn=$('reader-theme');if(!btn)return;const dark=document.body.classList.contains('dark');btn.setAttribute('aria-label',dark?'Cambiar a modo claro':'Cambiar a modo oscuro');btn.title=dark?'Modo claro':'Modo oscuro';btn.innerHTML=dark?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>':'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';}
  applyTheme(read('ebp-dark',false)===true||read('ebp-theme',null)==='dark');
@@ -152,7 +154,24 @@
  }
  let readerReturn=null;
  if('scrollRestoration'in history)history.scrollRestoration='manual';
- function fillLyrics(target,h){target.replaceChildren();let verse=0;const coro=/^((?:\d+\s*(?:er|do|ro|to|ndo|er\.|do\.|ro\.|to\.)?\s*)?coro)[:\s]*/i;h.lyrics.split(/\n\s*\n/).filter(Boolean).forEach(s=>{const match=s.trim().match(coro),block=make('section',match?'stanza chorus':'stanza');block.append(make('h3','stanza-label',match?match[1].toUpperCase():String(++verse)),make('p','stanza-lines',match?s.trim().replace(coro,''):s));target.append(block);});target.append(endVerse());target.style.setProperty('--size',`${size}px`);}
+ function applyReaderTypography(){
+  const readerEl=$('reader');
+  const ratio=(leading-minLeading)/(maxLeading-minLeading);
+  const sizeScale=Math.max(0.62,Math.min(1.25,size/26));
+  const stanzaGap=Math.round((10+ratio*34)*sizeScale);
+  const lblGap=Math.round((2+ratio*12)*sizeScale);
+  const metaGap=Math.round((10+ratio*18)*sizeScale);
+  if(readerEl){
+   readerEl.style.setProperty('--size',`${size}px`);
+   readerEl.style.setProperty('--leading',leading.toFixed(2));
+   readerEl.style.setProperty('--stanza-gap',`${stanzaGap}px`);
+   readerEl.style.setProperty('--stanza-lbl-gap',`${lblGap}px`);
+   readerEl.style.setProperty('--meta-gap',`${metaGap}px`);
+  }
+  $('lyrics').style.setProperty('--size',`${size}px`);
+  $('lyrics').style.setProperty('--leading',leading.toFixed(2));
+ }
+ function fillLyrics(target,h){target.replaceChildren();let verse=0;const coro=/^((?:\d+\s*(?:er|do|ro|to|ndo|er\.|do\.|ro\.|to\.)?\s*)?coro)[:\s]*/i;h.lyrics.split(/\n\s*\n/).filter(Boolean).forEach(s=>{const match=s.trim().match(coro),block=make('section',match?'stanza chorus':'stanza');block.append(make('h3','stanza-label',match?match[1].toUpperCase():String(++verse)),make('p','stanza-lines',match?s.trim().replace(coro,''):s));target.append(block);});target.append(endVerse());applyReaderTypography();}
  function readingPreview(id=active){const h=byId.get(id),copy=document.querySelector('#reader .reading').cloneNode(true);copy.classList.add('flip-reading');copy.querySelector('.reader-end-nav')?.remove();copy.querySelector('#feedback')?.remove();copy.querySelector('#report')?.remove();copy.querySelector('#audio-status')?.remove();copy.querySelector('#hymn-community-section')?.remove();if(id!==active){copy.querySelector('#number').textContent=`${id.startsWith('E')?'Estribillo':'Himno'} ${h.number}`;copy.querySelector('#title').textContent=h.title;copy.querySelector('#meta').textContent=[h.author,h.reference,...h.categories].filter(Boolean).join(' · ');fillLyrics(copy.querySelector('#lyrics'),h);}for(const name of ['number','title','meta','lyrics'])copy.querySelector(`#${name}`).classList.add(`flip-${name}`);copy.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));copy.removeAttribute('id');return copy;}
  function shortHymnTag(id){const h=byId.get(id);if(!h)return '';return `${id.startsWith('E')?'Est.':'#'} ${h.number}`;}
  let mobMenuOpen=false;
@@ -246,7 +265,35 @@
  }
  $('favorite').onclick=()=>{toggle(active);desktopPlayer?.sync();};$('close').onclick=()=>{pageFlip?.cancel();setMobMenu(false);closeTextSettings();window.EBPHymnComments?.closeSheet?.();history.replaceState(null,'',pathForRoute(readerReturn?.route||'himnos'));resolveRoute();};$('close').setAttribute('aria-label','Salir de la letra y volver al catálogo');$('close').title='Salir de la letra y volver al catálogo';$('audio').onerror=()=>{$('audio-error').hidden=false;};
  $('prev').onclick=()=>pageFlip?.turn(-1);$('next').onclick=()=>pageFlip?.turn(1);if($('end-prev'))$('end-prev').onclick=()=>pageFlip?.turn(-1);if($('end-next'))$('end-next').onclick=()=>pageFlip?.turn(1);$('prev').title='Alabanza anterior · Flecha izquierda';$('next').title='Alabanza siguiente · Flecha derecha';
- function setFontSize(value){if(!Number.isFinite(value))return;size=Math.max(minFontSize,Math.min(maxFontSize,Math.round(value)));$('lyrics').style.setProperty('--size',`${size}px`);$('reader-font-size').value=$('reader-font-pixels').value=String(size);$('reader-font-size').setAttribute('aria-valuetext',`${size} píxeles`);$('reader-font-size').style.setProperty('--font-progress',`${(size-minFontSize)/(maxFontSize-minFontSize)*100}%`);$('reader-font-preview').style.fontSize=`${Math.min(54,size)}px`;$('smaller').disabled=size===minFontSize;$('larger').disabled=size===maxFontSize;if($('rail-font-sz'))$('rail-font-sz').textContent=`${size}px`;syncMobileMenu();save('ebp-font',size);}
+ function syncTypographyControls(){
+  applyReaderTypography();
+  $('reader-font-size').value=$('reader-font-pixels').value=String(size);
+  $('reader-font-size').setAttribute('aria-valuetext',`${size} píxeles`);
+  $('reader-font-size').style.setProperty('--font-progress',`${(size-minFontSize)/(maxFontSize-minFontSize)*100}%`);
+  $('reader-font-preview').style.fontSize=`${Math.min(48,size)}px`;
+  $('smaller').disabled=size===minFontSize;$('larger').disabled=size===maxFontSize;
+  if($('reader-size-badge'))$('reader-size-badge').textContent=`${size} px`;
+  if($('rail-font-sz'))$('rail-font-sz').textContent=`${size}px`;
+  const leadInput=$('reader-leading');
+  if(leadInput){
+   leadInput.value=leading.toFixed(2);
+   leadInput.setAttribute('aria-valuetext',`${leading.toFixed(2)}× interlineado`);
+   leadInput.style.setProperty('--leading-progress',`${(leading-minLeading)/(maxLeading-minLeading)*100}%`);
+  }
+  if($('reader-leading-val'))$('reader-leading-val').textContent=`${leading.toFixed(2)}×`;
+  if($('reader-leading-preview'))$('reader-leading-preview').style.lineHeight=leading.toFixed(2);
+  if($('leading-smaller'))$('leading-smaller').disabled=leading<=minLeading+0.001;
+  if($('leading-larger'))$('leading-larger').disabled=leading>=maxLeading-0.001;
+  document.querySelectorAll('[data-leading-preset]').forEach(btn=>{
+   const val=Number(btn.getAttribute('data-leading-preset'));
+   const on=Math.abs(val-leading)<0.026;
+   btn.classList.toggle('is-active',on);
+   btn.setAttribute('aria-pressed',String(on));
+  });
+  syncMobileMenu();
+ }
+ function setFontSize(value){if(!Number.isFinite(value))return;size=Math.max(minFontSize,Math.min(maxFontSize,Math.round(value)));syncTypographyControls();save('ebp-font',size);}
+ function setLeading(value){if(!Number.isFinite(value))return;leading=Math.max(minLeading,Math.min(maxLeading,Math.round(value*20)/20));syncTypographyControls();save('ebp-leading',leading);}
  function closeTextSettings(restoreFocus=false){$('reader-text-settings').hidden=true;$('reader-text').setAttribute('aria-expanded','false');$('reader-text').classList.remove('is-active');if(restoreFocus)$('reader-text').focus({preventScroll:true});}
  document.addEventListener('keydown',e=>{
   if($('reader').hidden||document.body.classList.contains('projecting')||document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -254,8 +301,14 @@
   if(['+','=','-','_'].includes(e.key)){e.preventDefault();setFontSize(size+(['+','='].includes(e.key)?1:-1));}
  });
  $('smaller').title='Reducir texto · −';$('larger').title='Aumentar texto · +';
- $('smaller').onclick=()=>setFontSize(size-1);$('larger').onclick=()=>setFontSize(size+1);$('reader-font-reset').onclick=()=>setFontSize(defaultFontSize);$('reader-text-close').onclick=()=>closeTextSettings(true);
- $('reader-text').onclick=()=>{if(!$('reader-text-settings').hidden){closeTextSettings();return;}window.EBPHymnComments?.closeSheet?.();$('reader-text-settings').hidden=false;$('reader-text').setAttribute('aria-expanded','true');$('reader-text').classList.add('is-active');setFontSize(size);$('reader-font-size').focus({preventScroll:true});};$('reader-font-size').oninput=e=>setFontSize(Number(e.target.value));
+ $('smaller').onclick=()=>setFontSize(size-1);$('larger').onclick=()=>setFontSize(size+1);
+ if($('leading-smaller'))$('leading-smaller').onclick=()=>setLeading(leading-0.05);
+ if($('leading-larger'))$('leading-larger').onclick=()=>setLeading(leading+0.05);
+ if($('reader-leading'))$('reader-leading').oninput=e=>setLeading(Number(e.target.value));
+ document.querySelectorAll('[data-leading-preset]').forEach(btn=>{btn.onclick=()=>setLeading(Number(btn.getAttribute('data-leading-preset')));});
+ $('reader-font-reset').onclick=()=>{size=defaultFontSize;leading=defaultLeading;syncTypographyControls();save('ebp-font',size);save('ebp-leading',leading);};
+ $('reader-text-close').onclick=()=>closeTextSettings(true);
+ $('reader-text').onclick=()=>{if(!$('reader-text-settings').hidden){closeTextSettings();return;}window.EBPHymnComments?.closeSheet?.();$('reader-text-settings').hidden=false;$('reader-text').setAttribute('aria-expanded','true');$('reader-text').classList.add('is-active');syncTypographyControls();$('reader-font-size').focus({preventScroll:true});};$('reader-font-size').oninput=e=>setFontSize(Number(e.target.value));
  const pixels=$('reader-font-pixels');pixels.oninput=()=>{const value=pixels.valueAsNumber;if(value>=minFontSize&&value<=maxFontSize)setFontSize(value);};const commitPixels=()=>setFontSize(pixels.value.trim()?pixels.valueAsNumber:size);pixels.onchange=commitPixels;pixels.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commitPixels();}};
  document.addEventListener('pointerdown',e=>{if(!$('reader-text-settings').hidden&&!$('reader-text-settings').contains(e.target)&&!$('reader-text').contains(e.target)&&!e.target.closest?.('[data-mob="text"]'))closeTextSettings();if(!$('advanced-filters').hidden&&!$('advanced-filters').contains(e.target)&&!$('filter-toggle').contains(e.target)){$('advanced-filters').hidden=true;$('filter-toggle').setAttribute('aria-expanded','false');}});
  $('reader-theme').onclick=()=>{$('theme').click();syncReaderThemeIcon();};

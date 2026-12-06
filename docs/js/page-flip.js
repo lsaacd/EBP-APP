@@ -288,10 +288,12 @@ window.EBPPageFlip = {
       const reflectDeg = Math.abs(deg) < 0.001 ? 180 : (180 - 2 * deg);
       fpage.style.transform = `rotate(${deg.toFixed(3)}deg) translate3d(${fTx.toFixed(1)}px, ${fTy.toFixed(1)}px, 0) rotate(${reflectDeg.toFixed(3)}deg)`;
 
-      // Pure GPU opacity modulation (ZERO gradient/shadow repaints!)
+      // Distance-aware GPU opacity ramp: full rich shadow depth even on subtle corner hover peeks!
+      const liftPx = Math.hypot(isLeft ? g.px : (W - g.px), isTop ? g.py : (H - g.py));
       const progress = Math.max(0, Math.min(1, (isLeft ? g.px : (W - g.px)) / (2 * W)));
-      const sinP = Math.sin(progress * Math.PI);
-      const opacity = Math.min(1, sinP * 1.45);
+      const enterRamp = Math.min(1, liftPx / 65);
+      const exitRamp = progress > 0.82 ? Math.max(0, (1 - progress) / 0.18) : 1;
+      const opacity = Math.min(1, enterRamp * exitRamp);
       seamSheen.style.opacity = opacity.toFixed(3);
       castWrap.style.opacity = opacity.toFixed(3);
       frontCrease.style.opacity = opacity.toFixed(3);
@@ -392,7 +394,7 @@ window.EBPPageFlip = {
         if (!openSession(dir, corner)) return;
         hoverPeel = true;
       }
-      paintPoint(side === 'right' ? W - 92 : 92, nearTop ? 62 : H - 62);
+      paintPoint(side === 'right' ? W - 116 : 116, nearTop ? 74 : H - 74);
     }
 
     function handleEdgeLeave() {
