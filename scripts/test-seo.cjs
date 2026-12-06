@@ -97,6 +97,14 @@ test('robots.txt, sitemap.xml, and crawlable /catalogo/ directory are complete a
   assert.ok(homeHtml.includes('href="/favicon.svg"') && homeHtml.includes('href="/favicon-48x48.png"') && homeHtml.includes('href="/apple-touch-icon.png"') && homeHtml.includes('href="/site.webmanifest"'));
   // Ensure unified.css stays after non-blocking secondary CSS in <head> so cascade priority holds on /himnos
   assert.ok(homeHtml.indexOf('/css/catalog.css') < homeHtml.indexOf('/css/unified.css'), 'unified.css must appear after catalog/website CSS in index.html');
+  // Official doctrinal church entity consistency across core SEO pages and llms.txt
+  const OFFICIAL_ENTITY = 'Iglesia del Dios Vivo, Columna y Apoyo de la Verdad';
+  for (const rel of ['index.html', 'identidad.html', 'churches/index.html', 'app/index.html', 'catalogo/index.html', 'hymn/186/index.html']) {
+    const html = fs.readFileSync(path.join(DOCS, rel), 'utf8');
+    assert.ok(html.includes(OFFICIAL_ENTITY), `Expected official entity name in ${rel}`);
+    assert.ok(!html.includes('Iglesia de Dios Vivo'), `Outdated "Iglesia de Dios Vivo" spelling found in ${rel}`);
+  }
+  assert.ok(llms.includes(OFFICIAL_ENTITY) && !llms.includes('Iglesia de Dios Vivo'), 'llms.txt must use official entity name');
   const headers = fs.readFileSync(path.join(DOCS, '_headers'), 'utf8');
   assert.ok(headers.includes('/llms.txt') && headers.includes('/mockups/*') && headers.includes('max-age=31536000, immutable'));
 });

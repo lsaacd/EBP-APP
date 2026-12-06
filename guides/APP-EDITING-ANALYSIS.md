@@ -1,5 +1,14 @@
 # App editing
 
+## December 5, 2026 — Official Doctrinal Entity & Branded Keyword SEO Upgrade (`himnarioebp.com` `v20261205-v32`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`edc192bd`** (`https://edc192bd.ebp-himnario.pages.dev`) *(supersedes `9925037a`, `v20261205-v32`)*:
+  - Unified the exact doctrinal name **`Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor»`** across `<title>`, `<meta description>`, OG/Twitter tags, visible footers, `Organization` / `WebSite` / `MobileApplication` / `AboutPage` / `CollectionPage` / `MusicComposition` JSON-LD, `docs/llms.txt`, and `docs/.well-known/ard.json` (plus `alternateName` aliases for `"Himnario El Buen Pastor"`, `"IDDV El Buen Pastor"`, and `"El Buen Pastor"`).
+  - Added static `Church` `ItemList` JSON-LD entries (`PostalAddress` + `/churches/?id=...` deep links) for Riverbank, CA and San Diego, CA on `docs/churches/index.html`, regenerated all 761 `/hymn/` & `/himno/` pages + `/catalogo/`, and added an entity regression guard in `scripts/test-seo.cjs`.
+- **Verification:** `test-seo.cjs` (`2/2`), `test-web-search.js` (`761`), `test-web-hymn-comments.cjs` (`2/2`), `test-web-forms.cjs` (`8/8`), and `audit-secrets.py` (`0` findings across 3,491 files) passed; live production verification on `https://himnarioebp.com` confirmed HTTP `200`, valid JSON-LD, and official entity alignment on `/`, `/identidad`, `/churches/`, `/app/`, `/catalogo/`, `/hymn/186/`, `/llms.txt`, and `/.well-known/ard.json`.
+
+---
+
 ## December 5, 2026 — Custom Illustrator Favicons, PageSpeed Performance, Accessibility & Agentic Discovery (`himnarioebp.com` `v20261205-v31`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`9925037a`** (`https://9925037a.ebp-himnario.pages.dev`) *(supersedes `1991ac8f`, `v20261205-v31`)*:

@@ -106,7 +106,8 @@ function renderPage(hymn, prevHymn, nextHymn) {
     },
     publisher: {
       '@type': 'Organization',
-      name: 'Iglesia de Dios Vivo El Buen Pastor',
+      name: 'Iglesia del Dios Vivo, Columna y Apoyo de la Verdad El Buen Pastor',
+      alternateName: ['IDDV El Buen Pastor', 'Himnario El Buen Pastor'],
       url: `${SITE_ORIGIN}/`,
     },
   };
@@ -347,7 +348,7 @@ ${lyricsHtml}
 
   <footer class="v2-footer">
     <div class="v2-footer-left">
-      <span>© 2026 Himnario El Buen Pastor</span>
+      <span>© 2026 Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor»</span>
       <a href="/catalogo/">Catálogo</a>
       <a href="/app/">App</a>
       <a href="/support">Soporte</a>
@@ -496,9 +497,15 @@ ${rowsHtml}
         '@id': `${canonicalUrl}#page`,
         url: canonicalUrl,
         name: `Catálogo Completo de ${onlyHymns.length} Himnos y ${onlyChoruses.length} Estribillos — Himnario El Buen Pastor`,
-        description: `Explora las ${hymns.length} alabanzas oficiales del Himnario El Buen Pastor (${onlyHymns.length} himnos y ${onlyChoruses.length} estribillos, ${audioCount} con grabación de audio) con letra completa.`,
+        description: `Explora las ${hymns.length} alabanzas oficiales del Himnario El Buen Pastor (Iglesia del Dios Vivo, Columna y Apoyo de la Verdad): ${onlyHymns.length} himnos y ${onlyChoruses.length} estribillos, ${audioCount} con audio.`,
         inLanguage: 'es',
         isPartOf: { '@type': 'WebSite', name: 'Himnario El Buen Pastor', url: `${SITE_ORIGIN}/` },
+        publisher: {
+          '@type': 'Organization',
+          name: 'Iglesia del Dios Vivo, Columna y Apoyo de la Verdad El Buen Pastor',
+          alternateName: ['IDDV El Buen Pastor', 'Himnario El Buen Pastor'],
+          url: `${SITE_ORIGIN}/`,
+        },
       },
       {
         '@type': 'ItemList',
@@ -528,7 +535,7 @@ ${rowsHtml}
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#6e1619">
   <title>Catálogo Completo de ${onlyHymns.length} Himnos y ${onlyChoruses.length} Estribillos — Himnario El Buen Pastor</title>
-  <meta name="description" content="Explora el catálogo oficial del Himnario El Buen Pastor: ${onlyHymns.length} himnos y ${onlyChoruses.length} estribillos con letra completa y ${audioCount} grabaciones de audio.">
+  <meta name="description" content="Catálogo oficial del Himnario El Buen Pastor (Iglesia del Dios Vivo, Columna y Apoyo de la Verdad): ${onlyHymns.length} himnos, ${onlyChoruses.length} estribillos y ${audioCount} audios.">
   <link rel="canonical" href="${canonicalUrl}">
   <meta property="og:site_name" content="Himnario El Buen Pastor">
   <meta property="og:title" content="Catálogo Completo de ${onlyHymns.length} Himnos y ${onlyChoruses.length} Estribillos — Himnario El Buen Pastor">
@@ -654,7 +661,7 @@ ${sectionsHtml}
 
   <footer class="v2-footer">
     <div class="v2-footer-left">
-      <span>© 2026 Himnario El Buen Pastor</span>
+      <span>© 2026 Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor»</span>
       <a href="/catalogo/">Catálogo</a>
       <a href="/app/">App</a>
       <a href="/support">Soporte</a>

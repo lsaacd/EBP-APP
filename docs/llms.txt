@@ -1,14 +1,14 @@
 # Himnario El Buen Pastor
 
-> Official digital hymnal, offline recordings, daily scripture verse, and verified congregation directory of Iglesia de Dios Vivo El Buen Pastor (IDDV El Buen Pastor), free and ad-free for iOS, iPadOS, Android, and Web.
+> Official digital hymnal, offline recordings, daily scripture verse, and verified congregation directory of Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor» (IDDV El Buen Pastor / Himnario El Buen Pastor), free and ad-free for iOS, iPadOS, Android, and Web.
 
 ## Core Pages
 
 - [Home & Web Hymnal](https://himnarioebp.com/): Interactive hymnal reader with 637 hymns, 124 choruses (estribillos), instant search by number/title/lyrics, 655 congregation recordings, projector mode, PDF export, and Light/Dark themes.
 - [Complete Crawlable Catalog](https://himnarioebp.com/catalogo/): Full static index linking directly to all 761 canonical hymn and chorus pages with lyrics and audio players.
-- [Verified Churches Directory](https://himnarioebp.com/churches/): Interactive Apple Maps directory of verified IDDV El Buen Pastor congregations with service schedules, addresses, driving directions, photos, and street-level Look Around.
+- [Verified Churches Directory](https://himnarioebp.com/churches/): Interactive Apple Maps directory of verified Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor» congregations with service schedules, addresses, driving directions, photos, and street-level Look Around.
 - [Download Mobile App](https://himnarioebp.com/app/): Official free iOS/iPadOS App Store download and Google Play Android closed-testing guide.
-- [Church Identity](https://himnarioebp.com/identidad): Official name, motto (lema), biblical foundation (fundamento), and purpose (finalidad) of Iglesia de Dios Vivo El Buen Pastor.
+- [Church Identity](https://himnarioebp.com/identidad): Official name (1 Timoteo 3:15), motto (lema), biblical foundation (fundamento), and purpose (finalidad) of Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor».
 - [Support & FAQ](https://himnarioebp.com/support): Bilingual help center covering web/app cloud sync for favorites and playlists, offline audio downloads, Android installation, and account management.
 - [Feedback & Lyrics Reports](https://himnarioebp.com/feedback): Native Turnstile-protected form to report lyrics corrections, submit audio recordings, or share suggestions.
 

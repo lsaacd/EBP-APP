@@ -1,5 +1,12 @@
 # Native builds and updates
 
+## December 5, 2026 — Official Doctrinal Entity & Branded Keyword SEO Upgrade (`himnarioebp.com` `v20261205-v32`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`edc192bd`** (`https://edc192bd.ebp-himnario.pages.dev`) *(supersedes `9925037a`, `v20261205-v32`)*:
+  - **Official Entity Alignment (`docs/index.html`, `docs/identidad.html`, `docs/churches/index.html`, `docs/app/index.html`, `docs/support.html`, `docs/llms.txt`, `docs/.well-known/ard.json`, `scripts/generate-hymn-pages.js`):** Unified every `<title>`, `<meta description>`, Open Graph/Twitter tag, footer copyright line, `llms.txt`, `ard.json`, and Schema.org `Organization` (`name`, `legalName`, `alternateName`) across all core pages and all 761 regenerated `/hymn/` & `/himno/` pages + `/catalogo/` to the exact doctrinal name **`Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor»`** (replacing `"Iglesia de Dios Vivo"` and mapping aliases `"Himnario El Buen Pastor"`, `"IDDV El Buen Pastor"`, `"Iglesia del Dios Vivo El Buen Pastor"`, `"El Buen Pastor"`).
+  - **Local Congregation Schema (`docs/churches/index.html`):** Added static `Church` `ItemList` JSON-LD with verified `PostalAddress` and deep links for Riverbank, CA and San Diego, CA so Google indexes local church searches without executing JavaScript.
+- **Verification:** Updated `scripts/test-seo.cjs` with an official-entity regression guard; `test-seo.cjs` (`2/2`), `test-web-search.js` (`761`), `test-web-hymn-comments.cjs` (`2/2`), `test-web-forms.cjs` (`8/8`), and `python scripts/audit-secrets.py` (`0` findings across 3,491 files) passed; live HTTP verification on `https://himnarioebp.com` confirmed HTTP `200`, exact entity spelling, zero legacy `"Iglesia de Dios Vivo"` occurrences, and valid JSON-LD across `/`, `/identidad`, `/churches/`, `/app/`, `/catalogo/`, `/hymn/186/`, `/llms.txt`, and `/.well-known/ard.json`.
+
 ## December 5, 2026 — Custom Illustrator Favicons, PageSpeed Performance, Accessibility & Agentic Discovery (`himnarioebp.com` `v20261205-v31`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`9925037a`** (`https://9925037a.ebp-himnario.pages.dev`) *(supersedes `1991ac8f`, `v20261205-v31`)*:

@@ -10,8 +10,9 @@
       "displayName": "Himnario El Buen Pastor Overview & Directory Guide",
       "type": "text/markdown",
       "url": "https://himnarioebp.com/llms.txt",
-      "description": "Structured guide to the official digital hymnal (637 hymns, 124 choruses, 655 audio recordings), verified churches directory, mobile apps, and policies of IDDV El Buen Pastor.",
+      "description": "Structured guide to the official digital hymnal (637 hymns, 124 choruses, 655 audio recordings), verified churches directory, mobile apps, and identity of Iglesia del Dios Vivo, Columna y Apoyo de la Verdad El Buen Pastor (IDDV El Buen Pastor).",
       "representativeQueries": [
+        "Iglesia del Dios Vivo Columna y Apoyo de la Verdad El Buen Pastor",
         "Find lyrics and audio for hymns in Himnario El Buen Pastor",
         "Where can I download the Himnario El Buen Pastor app for iOS and Android?",
         "How do I sync web favorites and playlists to the cloud on himnarioebp.com?"
@@ -26,7 +27,7 @@
       "representativeQueries": [
         "List all hymns and choruses in Himnario El Buen Pastor",
         "Find the URL for Himno 186 lyrics and recording",
-        "Browse Iglesia de Dios Vivo El Buen Pastor verified churches"
+        "Browse Iglesia del Dios Vivo Columna y Apoyo de la Verdad El Buen Pastor verified churches"
       ]
     }
   ]
