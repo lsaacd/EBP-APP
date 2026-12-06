@@ -175,6 +175,17 @@ window.EBPPageFlip = {
       const nextPreview = preview(targetId);
       if (nextPreview) under.appendChild(nextPreview);
 
+      // Layer 0.5: Cast shadow strictly on the REVEALED next page underneath the fold.
+      // Sits at z-index: 2 below opaque `clip` (z-index: 3), so it is mathematically
+      // masked off the flat un-turned page and ONLY appears inside the uncovered corner.
+      const castWrap = document.createElement('div');
+      castWrap.className = 'ebp-curl-cast-wrap';
+      castWrap.style.width = `${X}px`;
+      castWrap.style.height = `${X}px`;
+      const castBand = document.createElement('div');
+      castBand.className = `ebp-curl-cast-band ${seamCls}`;
+      castWrap.appendChild(castBand);
+
       // Layer 1: Front turning page clipper + exact inverse inner page
       const clip = document.createElement('div');
       clip.className = 'ebp-curl-clip';
@@ -194,9 +205,9 @@ window.EBPPageFlip = {
 
       clip.append(front);
 
-      // Layer 2: Folded reverse-paper leaf (strictly clipped to real paper triangle — zero diagonal streaks!)
+      // Layer 2: Folded reverse-paper leaf (strictly clipped to real paper triangle/flap)
       const fwrap = document.createElement('div');
-      fwrap.className = 'ebp-curl-fwrap';
+      fwrap.className = `ebp-curl-fwrap ${isLeft ? 'is-left' : 'is-right'}`;
       fwrap.style.width = `${X}px`;
       fwrap.style.height = `${X}px`;
 
@@ -213,10 +224,21 @@ window.EBPPageFlip = {
         mirrorPreview.style.top = `${curOffset}px`;
         fback.appendChild(mirrorPreview);
       }
-      fpage.appendChild(fback);
+
+      // Cylindrical 3D fold shading inside `fpage` (inverse-transformed to lock to the
+      // fold crease, while `fpage`'s overflow:hidden clips it strictly to the triangle!)
+      const flapShade = document.createElement('div');
+      flapShade.className = 'ebp-curl-flap-shade';
+      flapShade.style.width = `${X}px`;
+      flapShade.style.height = `${X}px`;
+      const flapBand = document.createElement('div');
+      flapBand.className = `ebp-curl-flap-band ${seamCls}`;
+      flapShade.appendChild(flapBand);
+
+      fpage.append(fback, flapShade);
       fwrap.append(fpage);
 
-      overlay.append(under, clip, fwrap);
+      overlay.append(under, castWrap, clip, fwrap);
       root.appendChild(overlay);
       root.setAttribute('aria-busy', 'true');
 
@@ -225,18 +247,21 @@ window.EBPPageFlip = {
         : (isTop ? { left: '0', top: '0', right: 'auto', bottom: 'auto' } : { left: '0', top: 'auto', right: 'auto', bottom: '0' });
       Object.assign(front.style, pos);
       Object.assign(fpage.style, pos);
+      Object.assign(flapShade.style, pos);
 
       const oxPct = isLeft ? 100 : 0;
       const oyPct = isTop ? 0 : 100;
       const originStr = `${oxPct}% ${oyPct}%`;
+      castWrap.style.transformOrigin = originStr;
       clip.style.transformOrigin = originStr;
       front.style.transformOrigin = originStr;
       fwrap.style.transformOrigin = originStr;
       fpage.style.transformOrigin = originStr;
+      flapShade.style.transformOrigin = originStr;
 
       session = {
         direction, targetId, corner, topOffset, W, H, X, oxPct, oyPct,
-        overlay, clip, front, fwrap, fpage,
+        overlay, castWrap, castBand, clip, front, fwrap, fpage, flapShade, flapBand,
         px: isLeft ? 1 : W - 1,
         py: isTop ? 0 : H,
       };
@@ -245,7 +270,7 @@ window.EBPPageFlip = {
 
     function paintPoint(pxIn, pyIn) {
       if (!session) return;
-      const { corner, W, H, X, oxPct, oyPct, clip, front, fwrap, fpage } = session;
+      const { corner, W, H, X, oxPct, oyPct, castWrap, castBand, clip, front, fwrap, fpage, flapShade, flapBand } = session;
       const isTop = corner[0] === 't';
       const isLeft = corner[1] === 'l';
 
@@ -263,6 +288,7 @@ window.EBPPageFlip = {
       const nudge = (Math.abs(deg) !== 90) ? (isLeft ? -1 : 1) : 0;
 
       const clipTx = `translate3d(${(-nx + uOff - nudge).toFixed(1)}px, ${(-ny + hOff).toFixed(1)}px, 0) rotate(${(-deg).toFixed(3)}deg)`;
+      castWrap.style.transform = clipTx;
       clip.style.transform = clipTx;
       front.style.transform = `rotate(${deg.toFixed(3)}deg) translate3d(${(nx + nudge).toFixed(1)}px, ${ny.toFixed(1)}px, 0)`;
 
@@ -271,6 +297,19 @@ window.EBPPageFlip = {
       const fTy = ny + g.Ry - g.Hy - (H * oyPct) / 100;
       const reflectDeg = Math.abs(deg) < 0.001 ? 180 : (180 - 2 * deg);
       fpage.style.transform = `rotate(${deg.toFixed(3)}deg) translate3d(${fTx.toFixed(1)}px, ${fTy.toFixed(1)}px, 0) rotate(${reflectDeg.toFixed(3)}deg)`;
+      // Exact inverse of fpage transform so flapShade stays locked to the fold crease while clipped by fpage!
+      flapShade.style.transform = `rotate(${(-reflectDeg).toFixed(3)}deg) translate3d(${(-fTx).toFixed(1)}px, ${(-fTy).toFixed(1)}px, 0) rotate(${(-deg).toFixed(3)}deg)`;
+
+      // Scale shadow depth smoothly by how far the corner has lifted from rest
+      const cornerX = isLeft ? 0 : W;
+      const cornerY = isTop ? 0 : H;
+      const liftPx = Math.hypot(g.px - cornerX, g.py - cornerY);
+      const liftOp = Math.min(1, Math.max(0, liftPx / 48));
+      const shadePx = Math.round(Math.max(44, Math.min(130, liftPx * 0.65)));
+      castBand.style.opacity = liftOp.toFixed(3);
+      castBand.style.height = `${Math.round(Math.max(36, Math.min(84, liftPx * 0.48)))}px`;
+      flapBand.style.height = `${shadePx}px`;
+      flapBand.style.opacity = liftOp.toFixed(3);
     }
 
     function destroySession() {

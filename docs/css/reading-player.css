@@ -1707,8 +1707,64 @@ body.dark .reopen-audio { background: #fcf9f2; color: #140909; }
 .ebp-curl-under {
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: var(--bg);
   overflow: hidden;
+}
+/* Cast shadow strictly inside the REVEALED corner of the incoming page (masked off the flat page by z-index: 3 `clip`) */
+.ebp-curl-cast-wrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  z-index: 2;
+  pointer-events: none;
+  will-change: transform;
+}
+.ebp-curl-cast-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 54px;
+  pointer-events: none;
+}
+.ebp-curl-cast-band.is-bottom {
+  top: 100%;
+  background: linear-gradient(
+    to bottom,
+    rgba(22, 14, 10, 0.34) 0%,
+    rgba(22, 14, 10, 0.14) 30%,
+    rgba(22, 14, 10, 0.04) 64%,
+    transparent 100%
+  );
+}
+.ebp-curl-cast-band.is-top {
+  bottom: 100%;
+  background: linear-gradient(
+    to top,
+    rgba(22, 14, 10, 0.34) 0%,
+    rgba(22, 14, 10, 0.14) 30%,
+    rgba(22, 14, 10, 0.04) 64%,
+    transparent 100%
+  );
+}
+body.dark .ebp-curl-cast-band.is-bottom {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.80) 0%,
+    rgba(0, 0, 0, 0.38) 32%,
+    rgba(0, 0, 0, 0.10) 68%,
+    transparent 100%
+  );
+}
+body.dark .ebp-curl-cast-band.is-top {
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.80) 0%,
+    rgba(0, 0, 0, 0.38) 32%,
+    rgba(0, 0, 0, 0.10) 68%,
+    transparent 100%
+  );
 }
 .ebp-curl-clip {
   position: absolute;
@@ -1724,6 +1780,7 @@ body.dark .reopen-audio { background: #fcf9f2; color: #140909; }
   overflow: hidden;
   will-change: transform;
 }
+/* Folded leaf clipper: overflow:hidden clips `fpage` to the EXACT triangle/flap, then filter:drop-shadow shades ONLY that polygon */
 .ebp-curl-fwrap {
   position: absolute;
   top: 0;
@@ -1731,21 +1788,91 @@ body.dark .reopen-audio { background: #fcf9f2; color: #140909; }
   overflow: hidden;
   z-index: 5;
   will-change: transform;
-  filter: drop-shadow(0 0 14px rgba(20, 12, 10, 0.24)) drop-shadow(0 0 3px rgba(20, 12, 10, 0.14));
+  filter:
+    drop-shadow(-3px 2px 3px rgba(20, 12, 10, 0.22))
+    drop-shadow(-8px 6px 15px rgba(20, 12, 10, 0.28));
+}
+.ebp-curl-fwrap.is-left {
+  filter:
+    drop-shadow(3px 2px 3px rgba(20, 12, 10, 0.22))
+    drop-shadow(8px 6px 15px rgba(20, 12, 10, 0.28));
 }
 body.dark .ebp-curl-fwrap {
-  filter: drop-shadow(0 0 18px rgba(0, 0, 0, 0.82)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.58));
+  filter:
+    drop-shadow(-3px 2px 4px rgba(0, 0, 0, 0.68))
+    drop-shadow(-10px 6px 22px rgba(0, 0, 0, 0.88));
+}
+body.dark .ebp-curl-fwrap.is-left {
+  filter:
+    drop-shadow(3px 2px 4px rgba(0, 0, 0, 0.68))
+    drop-shadow(10px 6px 22px rgba(0, 0, 0, 0.88));
 }
 .ebp-curl-fpage {
   position: absolute;
   overflow: hidden;
   will-change: transform;
-  background: linear-gradient(135deg, #f3ebde 0%, #e7dcc8 58%, #dbceb7 100%);
-  box-shadow: inset 0 0 0 1px rgba(23, 18, 17, 0.13);
+  background: #ede4d4;
+  box-shadow: inset 0 0 0 1px rgba(23, 18, 17, 0.14);
 }
 body.dark .ebp-curl-fpage {
-  background: linear-gradient(135deg, #342c2e 0%, #272123 58%, #1d181a 100%);
-  box-shadow: inset 0 0 0 1px rgba(252, 249, 242, 0.22);
+  background: #282224;
+  box-shadow: inset 0 0 0 1px rgba(252, 249, 242, 0.20);
+}
+/* 3D cylindrical curl shading locked to the crease & strictly clipped inside `.ebp-curl-fpage` */
+.ebp-curl-flap-shade {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  will-change: transform;
+}
+.ebp-curl-flap-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 76px;
+  pointer-events: none;
+}
+.ebp-curl-flap-band.is-bottom {
+  bottom: 0;
+  background: linear-gradient(
+    to top,
+    rgba(28, 18, 13, 0.22) 0%,
+    rgba(255, 253, 249, 0.72) 16%,
+    rgba(255, 252, 246, 0.24) 38%,
+    rgba(42, 28, 20, 0.06) 70%,
+    transparent 100%
+  );
+}
+.ebp-curl-flap-band.is-top {
+  top: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(28, 18, 13, 0.22) 0%,
+    rgba(255, 253, 249, 0.72) 16%,
+    rgba(255, 252, 246, 0.24) 38%,
+    rgba(42, 28, 20, 0.06) 70%,
+    transparent 100%
+  );
+}
+body.dark .ebp-curl-flap-band.is-bottom {
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.45) 0%,
+    rgba(252, 249, 242, 0.16) 16%,
+    rgba(252, 249, 242, 0.05) 38%,
+    rgba(0, 0, 0, 0.12) 72%,
+    transparent 100%
+  );
+}
+body.dark .ebp-curl-flap-band.is-top {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.45) 0%,
+    rgba(252, 249, 242, 0.16) 16%,
+    rgba(252, 249, 242, 0.05) 38%,
+    rgba(0, 0, 0, 0.12) 72%,
+    transparent 100%
+  );
 }
 .ebp-curl-fpage-back {
   position: absolute;

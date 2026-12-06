@@ -1,5 +1,16 @@
 # App editing
 
+## December 6, 2026 — Leak-Proof 3-Layer Triangle & Flipped-Page Curl Shadow (`himnarioebp.com` `v20261206-v39`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`8508d69c`** (`https://8508d69c.ebp-himnario.pages.dev`) *(supersedes `84aaa525`, `v20261206-v39`)*:
+  - **Directional Silhouette Drop-Shadow (`docs/css/reading-player.css`, `docs/js/page-flip.js`):** Upgraded `.ebp-curl-fwrap` (`overflow: hidden`, `z-index: 5`) with directional `.is-right`/`.is-left` 2-layer `filter: drop-shadow(...)` strictly bounded to the clipped curled triangle / flipped page.
+  - **Inverse-Transformed 3D Cylindrical Curl Lighting (`docs/js/page-flip.js`, `docs/css/reading-player.css`):** Added `.ebp-curl-flap-shade` / `.ebp-curl-flap-band` **inside** `.ebp-curl-fpage` using the exact algebraic inverse of `fpage`'s transform so the curved specular ridge + fold shading stay locked to the crease at every angle while `fpage`'s `overflow: hidden` clips it 100% inside the folded flap (fading to `transparent` so full-page drags never show a hard seam).
+  - **Masked Revealed-Page Cast Shadow (`docs/js/page-flip.js`, `docs/css/reading-player.css`):** Added `.ebp-curl-cast-wrap` / `.ebp-curl-cast-band` at `z-index: 2` (beneath opaque `z-index: 3` `.ebp-curl-clip`) so it casts a soft shadow strictly onto the uncovered corner of the incoming next page without ever touching the flat current page, scaling smoothly with lift distance.
+  - **Cache bust (`docs/index.html`):** Bumped `reading-player.css` and `page-flip.js` to `v=20261206-v39`.
+- **Verification:** `node --check`, `tsc --noEmit`, all 17 `scripts/test-*.cjs` suites (`215/215` tests passed), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; local (`127.0.0.1:4196/himnos/2`) and live production (`https://himnarioebp.com/himnos/2`, `1440×900`) QA verified `v20261206-v39` assets, `0` JS console errors, crisp 3D curled-paper lighting and revealed-page cast shadow during hover and mid-drag flips, and `0` diagonal streaks across the flat page.
+
+---
+
 ## December 6, 2026 — Clean Physical Page Curl (No Diagonal Shadow Bands), Bold Stepper Label & Single-Line `/login` Subtitle (`himnarioebp.com` `v20261206-v38`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`84aaa525`** (`https://84aaa525.ebp-himnario.pages.dev`) *(supersedes `b0da2f15`, `v20261206-v38`)*:
