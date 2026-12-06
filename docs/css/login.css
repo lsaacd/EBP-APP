@@ -343,15 +343,29 @@ body.dark .auth-underlined-link:focus-visible {
   padding-top: 16px;
   border-top: 1px solid var(--line);
   text-align: center;
-}
-.auth-support-link {
   font: 400 13px/1.45 var(--font-sans);
   color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.auth-support-link {
+  font: 600 13px/1.45 var(--font-sans);
+  color: var(--ebp-burgundy);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+.auth-support-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.auth-support-link:hover {
-  color: var(--ink);
+body.dark .auth-support-link {
+  color: #fcf9f2;
+}
+body.dark .auth-support-link:hover {
+  color: #c8bfb2;
 }
 
 .auth-text-link {

@@ -38,17 +38,17 @@
     <link rel="stylesheet" href="/css/library.css?v=20261204-v23" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/website.css?v=20261204-v23" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/refinements.css?v=20261204-v23" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/css/reading-player.css?v=20261205-v33" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="/css/reading-player.css?v=20261205-v34" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/catalog.css?v=20261204-v23" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/projection.css?v=20261205-v33" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/sharing.css?v=20261204-v23" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/hymn-comments.css?v=20261205-v33" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/css/unified.css?v=20261205-v33">
+    <link rel="stylesheet" href="/css/unified.css?v=20261205-v34">
     <noscript>
         <link rel="stylesheet" href="/css/library.css?v=20261204-v23">
         <link rel="stylesheet" href="/css/website.css?v=20261204-v23">
         <link rel="stylesheet" href="/css/refinements.css?v=20261204-v23">
-        <link rel="stylesheet" href="/css/reading-player.css?v=20261205-v33">
+        <link rel="stylesheet" href="/css/reading-player.css?v=20261205-v34">
         <link rel="stylesheet" href="/css/catalog.css?v=20261204-v23">
         <link rel="stylesheet" href="/css/projection.css?v=20261205-v33">
         <link rel="stylesheet" href="/css/sharing.css?v=20261204-v23">
@@ -57,7 +57,7 @@
     <script defer src="/data/hymns-data.js?v=20261204-v23"></script>
     <script defer src="/js/search-engine.js?v=20261204-v23"></script>
     <script defer src="/js/page-flip.js?v=20261205-v33"></script>
-    <script defer src="/js/library.js?v=20261205-v33"></script>
+    <script defer src="/js/library.js?v=20261205-v34"></script>
     <script defer src="/js/projection.js?v=20261205-v33"></script>
     <script defer src="/js/pdf-export.js?v=20261204-v23"></script>
     <script defer src="/js/sharing.js?v=20261204-v23"></script>
@@ -65,11 +65,11 @@
 <body>
     <script src="/js/ui-icons.js?v=20261204-v23"></script>
     <script defer src="/js/storage-config.js?v=20261204-v23"></script>
-    <script defer src="/js/audio-player.js?v=20261205-v33"></script>
+    <script defer src="/js/audio-player.js?v=20261205-v34"></script>
     <script defer src="/js/simple-shared.js?v=20261204-v23"></script>
     <script defer src="/js/web-auth.js?v=20261205-v33"></script>
     <script defer src="/js/hymn-comments.js?v=20261205-v33"></script>
-    <script defer src="/js/unified.js?v=20261205-v33"></script>
+    <script defer src="/js/unified.js?v=20261205-v34"></script>
     <!-- UNIFIED FLOATING TRANSPARENT -> PILL NAVBAR (Tinder-Style Full SVG Mobile + 19px Calm Two-Layer Hover Desktop) -->
     <div class="cwb-nav-shell">
         <header class="website-header cwb-pill">
@@ -719,22 +719,18 @@
                     <span data-i18n="nav_hymns">Himnos</span>
                 </button>
                 <span class="reader-top-sep" aria-hidden="true"></span>
-                <a class="reader-brand" href="/himnos" aria-label="Himnario El Buen Pastor">
+                <a class="reader-brand" href="/" aria-label="Himnario El Buen Pastor — Inicio">
                     <img class="logo-light" src="/images/branding/ebp-logo-light-on-web.svg" alt="El Buen Pastor" width="118" height="24">
                     <img class="logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="118" height="24" loading="lazy">
                 </a>
             </div>
             <nav class="reader-stepper" aria-label="Navegar entre alabanzas">
                 <button id="prev" class="step-btn" type="button" aria-label="Alabanza anterior">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-                    <span id="prev-lbl" class="step-lbl"></span>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                 </button>
-                <span class="step-sep" aria-hidden="true"></span>
                 <span id="reader-stepper-cur" class="step-cur"></span>
-                <span class="step-sep" aria-hidden="true"></span>
                 <button id="next" class="step-btn" type="button" aria-label="Alabanza siguiente">
-                    <span id="next-lbl" class="step-lbl"></span>
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
             </nav>
             <div class="reader-top-right">

@@ -1,5 +1,17 @@
 # App editing
 
+## December 5, 2026 — Reader Polish, On-Demand Audio Dock, Bright Hover Contrast, Interactive Theme Pill & Short `/login` Help Link (`himnarioebp.com` `v20261205-v34`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`f4e895be`** (`https://f4e895be.ebp-himnario.pages.dev`) *(supersedes `87ccbdfe`, `v20261205-v34`)*:
+  - **On-Demand Audio Dock (`docs/js/audio-player.js`, `docs/css/reading-player.css`):** Stopped `.audio-dock` and `#reopen-audio` from auto-popping when opening or flipping hymns; audio opens cleanly on demand from the accented `#reader-listen` (`"Escuchar audio"`) button in the desktop left rail or `"Reproducir audio"` in the mobile 3-line `#mob-tools-menu`.
+  - **Brighter White Button Hover Contrast (`docs/css/reading-player.css`):** Fixed the CSS specificity override where `.full-player button:hover:not(:disabled)` turned white `.full-play` and active `.full-pill-btn.is-fast` (`1.5×`) buttons black on hover; hovered white buttons across `.full-player`, `.audio-dock`, and dark-mode mobile FAB/menu now brighten cleanly to pure `#ffffff` with a soft halo and crisp dark text/icons.
+  - **Single Top `Himno N` & Interactive Reader Top Bar (`docs/index.html`, `docs/css/reading-player.css`, `docs/css/unified.css`, `docs/js/unified.js`, `docs/js/library.js`):** Hid duplicate `#number` / `.flip-number` below the header on screen (preserved for Projector mode and `@media print`), simplified the centered stepper to a symmetrical `‹ Himno N ›` pill, wired `.reader-brand` (`href="/"`) to the vector wordmark hover overlay (`#6E1619` burgundy in Light / `#C8BFB2` warm stone in Dark, keeping the full-color crest untouched), and styled `< Himnos` (`#close`) with matching Light red / Dark warm-stone hover transitions and chevron glide.
+  - **Interactive 3-Way Theme Pill Site-Wide (`docs/css/unified.css`, `docs/js/unified.js`, all core HTML pages bumped to `v20261205-v34`):** Added a spring-sliding `.theme-seg-thumb`, hover highlights, icon micro-animations, localized ES/EN hover tooltips (`Oscuro`/`Sistema`/`Claro` · `Dark`/`System`/`Light`), pointer drag-scrub, arrow-key navigation, and smooth theme cross-fade.
+  - **Shortened `/login` Help Prompt (`docs/login.html`, `docs/css/login.css`, `docs/js/login.js`):** Replaced the 2-line footer help sentence with a crisp single-line `"¿Necesitas ayuda? Contáctanos"` (`"Need help? Contact us"` in English) linking to `/support`.
+- **Verification:** `node --check`, `tsc --noEmit`, all 16 `scripts/test-*.cjs` suites (`test-seo.cjs` `2/2`, `test-web-hymn-comments.cjs` `2/2`, `test-web-forms.cjs` `8/8`), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed. Local (`127.0.0.1:4196`) and live production (`https://himnarioebp.com`) browser QA confirmed `v20261205-v34` assets, `0` JS console errors, `0` logged-out Worker calls, hidden audio dock on open, bright white `1.5×` & `.full-play` hovers, single `< Himno 9 >` header + Light/Dark brand/back hover colors, single-line `/login` help row, and sliding 3-way theme pill.
+
+---
+
 ## December 5, 2026 — Concept 22 Web Hymn Reader, 120 fps Paper-Curl Page Turn, Mobile 3-Line Tools Menu & Clean `/login` Header (`himnarioebp.com` `v20261205-v33`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`87ccbdfe`** (`https://87ccbdfe.ebp-himnario.pages.dev`) *(supersedes `edc192bd`, `v20261205-v33`)*:

@@ -644,25 +644,133 @@ body.dark .cwb-drawer-ico { color: #fcf9f2; background: rgba(120, 25, 29, 0.30);
 .cwb-drawer-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 10px; }
 
 /* =========================================================================
-   3. 3-WAY THEME SWITCHER PILL (Dark | System | Light)
+   3. INTERACTIVE 3-WAY THEME SWITCHER PILL (Dark | System | Light)
    ========================================================================= */
+html.is-theme-switching,
+html.is-theme-switching body,
+html.is-theme-switching .v2-footer,
+html.is-theme-switching .website-header,
+html.is-theme-switching .v2-card,
+html.is-theme-switching #reader,
+html.is-theme-switching #reader .reader-header {
+  transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease !important;
+}
 .theme-seg-pill {
+  position: relative;
   display: inline-flex; align-items: center; justify-content: center; gap: 3px;
   padding: 4px; border-radius: 9999px; height: 40px;
-  background: #ebe5dc; border: 1px solid rgba(23, 18, 17, 0.07);
+  background: #ebe5dc; border: 1px solid rgba(23, 18, 17, 0.09);
+  box-shadow: inset 0 1px 2px rgba(23, 18, 17, 0.06);
+  user-select: none; -webkit-user-select: none; touch-action: none;
+  transition: background-color .22s ease, border-color .22s ease, box-shadow .22s ease;
 }
-body.dark .theme-seg-pill { background: #222020; border-color: rgba(252, 249, 242, 0.09); }
+.theme-seg-pill:hover {
+  border-color: rgba(110, 22, 25, 0.22);
+}
+body.dark .theme-seg-pill {
+  background: #1d1a1b;
+  border-color: rgba(252, 249, 242, 0.12);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+body.dark .theme-seg-pill:hover {
+  border-color: rgba(252, 249, 242, 0.22);
+}
+.theme-seg-thumb {
+  position: absolute;
+  top: 4px; left: 0;
+  height: 32px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(23, 18, 17, 0.12), 0 1px 2px rgba(23, 18, 17, 0.08);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width;
+  transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1), width 280ms cubic-bezier(0.32, 0.72, 0, 1), background-color 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+.theme-seg-thumb.is-no-anim { transition: none !important; }
+body.dark .theme-seg-thumb {
+  background: #343031;
+  border: 1px solid rgba(252, 249, 242, 0.15);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+}
 .theme-seg-btn {
+  position: relative; z-index: 1;
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 40px; height: 32px; padding: 0 11px;
   border: 0; border-radius: 9999px; background: transparent;
   color: #5b524d; cursor: pointer;
-  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+  transition: background-color .16s ease, color .16s ease, transform .14s ease;
 }
-.theme-seg-btn svg { width: 16px; height: 16px; display: block; }
-.theme-seg-btn[data-state="active"] { background: #ffffff; color: #171211; box-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
+.theme-seg-btn svg {
+  width: 16px; height: 16px; display: block;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme-seg-btn:hover {
+  color: #6e1619;
+  background: rgba(110, 22, 25, 0.08);
+}
+.theme-seg-btn:focus-visible {
+  outline: 2px solid var(--ebp-burgundy);
+  outline-offset: 2px;
+}
+.theme-seg-btn[data-state="active"] {
+  background: #ffffff;
+  color: #6e1619;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
+}
+.theme-seg-pill.has-thumb .theme-seg-btn[data-state="active"] {
+  background: transparent;
+  box-shadow: none;
+}
+.theme-seg-btn[data-theme-value="dark"]:hover svg { transform: rotate(-14deg) scale(1.1); }
+.theme-seg-btn[data-theme-value="system"]:hover svg { transform: translateY(-1px) scale(1.08); }
+.theme-seg-btn[data-theme-value="light"]:hover svg { transform: rotate(28deg) scale(1.1); }
+.theme-seg-btn:active svg { transform: scale(0.88) !important; }
+.theme-seg-btn[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  transform: translate(-50%, 4px);
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #171211;
+  color: #fcf9f2;
+  font: 600 11px/1.2 var(--font-sans);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  transition: opacity 150ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme-seg-btn[data-tip]:hover::after,
+.theme-seg-btn[data-tip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
 body.dark .theme-seg-btn { color: rgba(252, 249, 242, .62); }
-body.dark .theme-seg-btn[data-state="active"] { background: #121010; color: #fcf9f2; box-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+body.dark .theme-seg-btn:hover {
+  color: #ffffff;
+  background: rgba(252, 249, 242, 0.10);
+}
+body.dark .theme-seg-btn:focus-visible { outline-color: #fcf9f2; }
+body.dark .theme-seg-btn[data-state="active"] {
+  background: #343031;
+  color: #fcf9f2;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+}
+body.dark .theme-seg-pill.has-thumb .theme-seg-btn[data-state="active"] {
+  background: transparent;
+  box-shadow: none;
+  color: #ffffff;
+}
+body.dark .theme-seg-btn[data-tip]::after {
+  background: #fcf9f2;
+  color: #140909;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+.cwb-drawer .theme-seg-btn[data-tip]::after { display: none; }
 
 /* =========================================================================
    4. RAZOR-SHARP INTEGER-PIXEL SPACE BLACK IPHONE 18 PRO & IPAD PRO M5
@@ -1265,7 +1373,7 @@ body.dark #library .category-chips button[aria-pressed="true"] { background: #fc
 body.dark .list-viewport .num { color: #fcf9f2; }
 
 #reader { background: var(--bg); color: var(--ink); }
-#reader :is(#number, .flip-number) { font: 400 24px/1.3 var(--font-serif); color: var(--muted); }
+#reader :is(#number, .flip-number) { display: none; }
 #reader :is(#title, .flip-title) { font: 700 clamp(34px, 4.3vw, 56px)/1.12 var(--font-serif); color: var(--ebp-burgundy); letter-spacing: -.02em; }
 body.dark #reader :is(#title, .flip-title) { color: #fcf9f2; }
 #reader :is(#meta, .flip-meta) { font: 500 11.5px/1.6 var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }

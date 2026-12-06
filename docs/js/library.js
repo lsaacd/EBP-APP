@@ -307,7 +307,7 @@
   if(location.pathname!==canonicalPath||location.hash)history.replaceState(null,'',canonicalPath);
   const returning=!$('reader').hidden;
   $('reader').hidden=true;document.body.classList.remove('reading-page');
-  setMobMenu(false);window.EBPHymnComments?.closeSheet?.();desktopPlayer?.onLeaveReader?.();
+  setMobMenu(false);closeTextSettings();window.EBPHymnComments?.closeSheet?.();desktopPlayer?.onLeaveReader?.();
   navigate(target,!(returning&&readerReturn?.route===target));
   window.scrollTo({top:returning&&readerReturn?.route===target?readerReturn.scroll:0,behavior:'instant'});
   if(returning){const button=[...$('results').querySelectorAll('.open-hymn')].find(b=>b.dataset.id===active);button?.focus({preventScroll:true});}

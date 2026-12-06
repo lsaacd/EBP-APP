@@ -534,14 +534,15 @@ window.EBPAudio = {
       const dockHidden = dock.hidden;
 
       if (reopen) {
-        reopen.hidden = !(inReader && hasAudio && dockHidden);
+        reopen.hidden = true;
       }
       if (railListen) {
         const showRailAudio = inReader && hasAudio && (dockHidden || (current && current !== readerId));
         railListen.hidden = !showRailAudio;
         railListen.disabled = !hasAudio;
+        railListen.classList.toggle('is-audio-accent', showRailAudio);
         const lbl = railListen.querySelector('.sr-lbl');
-        if (lbl) lbl.textContent = dockHidden ? 'Abrir audio' : 'Escuchar este';
+        if (lbl) lbl.textContent = dockHidden ? 'Escuchar audio' : 'Escuchar este';
       }
       window.dispatchEvent(new CustomEvent('ebp:audio-dock-change', {
         detail: { dockOpen: !dockHidden, hasAudio, playingThis: Boolean(current && current === readerId) },
@@ -982,18 +983,12 @@ window.EBPAudio = {
         listen.onclick = openReaderAudio;
       }
 
-      // Lazy-ready dock inside reader: show ready-to-play Concept-19 dock if hymn has audio,
-      // nothing else is actively playing, and user has not dismissed it (×). Zero audio fetch until Play!
+      // Never auto-open the floating audio dock when opening a hymn:
+      // keep the page serene until the user clicks Audio in the left rail or mobile tools menu.
       if (!current) {
-        if (h?.hasAudio && !dockDismissed) {
-          previewId = id;
-          dock.hidden = false;
-          document.body.classList.add('has-audio-player');
-        } else {
-          previewId = null;
-          dock.hidden = true;
-          document.body.classList.remove('has-audio-player');
-        }
+        previewId = null;
+        dock.hidden = true;
+        document.body.classList.remove('has-audio-player');
       }
       sync();
       syncTime();

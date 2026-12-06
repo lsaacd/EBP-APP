@@ -98,6 +98,7 @@
     }
     syncLangPopoverSelection();
     syncSearchBarLabels();
+    syncThemePillLabels();
     try {
       if (window.mapkit && 'language' in window.mapkit) {
         window.mapkit.language = currentSharedLang === 'en' ? 'en-US' : 'es-MX';
@@ -233,10 +234,44 @@
     syncSearchBarLabels();
   }
 
-  function applyThemePref(pref) {
+  let themeSwitchTimer = 0;
+  function syncThemePillLabels() {
+    const isEn = currentSharedLang === 'en';
+    const tips = isEn
+      ? { dark: 'Dark', system: 'System', light: 'Light' }
+      : { dark: 'Oscuro', system: 'Sistema', light: 'Claro' };
+    document.querySelectorAll('.theme-seg-btn').forEach(btn => {
+      const v = btn.getAttribute('data-theme-value') || 'light';
+      const label = tips[v] || tips.light;
+      btn.setAttribute('data-tip', label);
+      btn.setAttribute('title', label);
+    });
+  }
+
+  function syncThemeThumbs(animate = true) {
+    document.querySelectorAll('.theme-seg-pill').forEach(pill => {
+      const thumb = pill.querySelector('.theme-seg-thumb');
+      const active = pill.querySelector('.theme-seg-btn[data-state="active"]');
+      if (!thumb || !active || !active.offsetWidth) return;
+      if (!animate) thumb.classList.add('is-no-anim');
+      thumb.style.width = `${active.offsetWidth}px`;
+      thumb.style.transform = `translate3d(${active.offsetLeft}px, 0, 0)`;
+      if (!animate) {
+        void thumb.offsetWidth;
+        thumb.classList.remove('is-no-anim');
+      }
+    });
+  }
+
+  function applyThemePref(pref, animateSwitch = false) {
     const mode = (pref === 'dark' || pref === 'system' || pref === 'light') ? pref : 'light';
     try { localStorage.setItem(THEME_KEY, mode); } catch {}
     const isDark = mode === 'dark' || (mode === 'system' && !!mqDark?.matches);
+    if (animateSwitch) {
+      document.documentElement.classList.add('is-theme-switching');
+      clearTimeout(themeSwitchTimer);
+      themeSwitchTimer = setTimeout(() => document.documentElement.classList.remove('is-theme-switching'), 260);
+    }
     document.documentElement.classList.toggle('dark', isDark);
     document.body.classList.toggle('dark', isDark);
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
@@ -249,6 +284,7 @@
       btn.setAttribute('data-state', on ? 'active' : 'inactive');
       btn.setAttribute('aria-pressed', String(on));
     });
+    syncThemeThumbs(animateSwitch);
   }
 
   function initMagneticNavPill() {
@@ -499,7 +535,7 @@
 
   function init() {
     // 0. Brand wordmark hover tint overlay (Light: #171211 -> #6E1619 burgundy; Dark: #FCF9F2 -> #C8BFB2 warm stone grey)
-    document.querySelectorAll('.cwb-brand').forEach(brand => {
+    document.querySelectorAll('.cwb-brand, .reader-brand').forEach(brand => {
       if (brand.querySelector('.cwb-brand-hover')) return;
       [
         ['logo-light', '/images/branding/ebp-wordmark-hover-light.svg?v=20261204-v20'],
@@ -531,21 +567,81 @@
       window.addEventListener('hashchange', () => setTimeout(updatePill, 25));
     }
 
-    // 2. 3-Way Theme Pill (Default Light)
+    // 2. Interactive 3-Way Theme Pill (Sliding spring thumb + hover tooltips + drag scrub + keyboard nav)
+    const themePills = [...document.querySelectorAll('.theme-seg-pill')];
+    themePills.forEach(pillEl => {
+      if (!pillEl.querySelector('.theme-seg-thumb')) {
+        const thumb = document.createElement('span');
+        thumb.className = 'theme-seg-thumb is-no-anim';
+        thumb.setAttribute('aria-hidden', 'true');
+        pillEl.prepend(thumb);
+      }
+      pillEl.classList.add('has-thumb');
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => syncThemeThumbs(false)).observe(pillEl);
+      }
+      const btns = [...pillEl.querySelectorAll('.theme-seg-btn')];
+      let dragStart = null;
+      const pickAtX = clientX => {
+        let best = btns[0], bestDist = Infinity;
+        for (const b of btns) {
+          const r = b.getBoundingClientRect();
+          const d = Math.abs((r.left + r.width / 2) - clientX);
+          if (d < bestDist) { bestDist = d; best = b; }
+        }
+        const val = best?.getAttribute('data-theme-value');
+        if (val && best.getAttribute('data-state') !== 'active') applyThemePref(val, true);
+      };
+      pillEl.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        dragStart = { id: e.pointerId, x: e.clientX, moved: false };
+      });
+      pillEl.addEventListener('pointermove', e => {
+        if (!dragStart || e.pointerId !== dragStart.id) return;
+        if (!dragStart.moved && Math.abs(e.clientX - dragStart.x) > 4) {
+          dragStart.moved = true;
+          try { pillEl.setPointerCapture(e.pointerId); } catch {}
+        }
+        if (dragStart.moved) pickAtX(e.clientX);
+      });
+      const stopScrub = () => { dragStart = null; };
+      pillEl.addEventListener('pointerup', stopScrub);
+      pillEl.addEventListener('pointercancel', stopScrub);
+      pillEl.addEventListener('lostpointercapture', stopScrub);
+      pillEl.addEventListener('keydown', e => {
+        const idx = btns.indexOf(document.activeElement);
+        if (idx < 0) return;
+        let nextIdx = -1;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextIdx = (idx + 1) % btns.length;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nextIdx = (idx - 1 + btns.length) % btns.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = btns.length - 1;
+        if (nextIdx >= 0) {
+          e.preventDefault();
+          const target = btns[nextIdx];
+          target.focus();
+          applyThemePref(target.getAttribute('data-theme-value') || 'light', true);
+        }
+      });
+    });
+
     let saved = 'light';
     try {
       const raw = localStorage.getItem(THEME_KEY);
       if (raw === 'dark' || raw === 'system' || raw === 'light') saved = raw;
     } catch {}
-    applyThemePref(saved);
+    syncThemePillLabels();
+    applyThemePref(saved, false);
+    requestAnimationFrame(() => syncThemeThumbs(false));
+    window.addEventListener('resize', () => syncThemeThumbs(false), { passive: true });
     document.querySelectorAll('.theme-seg-btn').forEach(btn => {
-      btn.addEventListener('click', () => applyThemePref(btn.getAttribute('data-theme-value') || 'light'));
+      btn.addEventListener('click', () => applyThemePref(btn.getAttribute('data-theme-value') || 'light', true));
     });
     if (mqDark) {
       mqDark.addEventListener('change', () => {
         let cur = 'light';
         try { cur = localStorage.getItem(THEME_KEY) || 'light'; } catch {}
-        if (cur === 'system') applyThemePref('system');
+        if (cur === 'system') applyThemePref('system', true);
       });
     }
 
@@ -565,6 +661,7 @@
           btn.setAttribute('data-state', on ? 'active' : 'inactive');
           btn.setAttribute('aria-pressed', String(on));
         });
+        syncThemeThumbs(true);
       }
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
