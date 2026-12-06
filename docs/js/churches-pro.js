@@ -40,6 +40,11 @@
       openInApp: 'Abrir en App',
       appShort: 'App',
       lookBtn: 'Mirar',
+      lookApple: 'Apple',
+      lookGoogle: 'Google',
+      lookAppleTip: 'Abrir vista de calle en Apple Mapas',
+      lookGoogleTip: 'Abrir vista de calle en Google Maps',
+      lookChooseLabel: 'Vista de calle',
       lookUnavailable: 'Vista de calle no disponible en esta ubicación.',
       copy: 'Copiar',
       copied: '¡Copiada!',
@@ -52,7 +57,7 @@
       nextLabel: 'Próximo:',
       exploreStreet: 'Explorar calle (360°)',
       lookAroundTitle: 'Vista de calle · Apple Look Around',
-      lookAroundNote: 'La vista de Apple Mapas puede no apuntar exactamente al templo.',
+      lookAroundNote: 'Apple Mapas puede no apuntar exactamente al templo.',
       done: 'Listo',
       approxNote: '(aprox.)',
       loading: 'Cargando iglesias verificadas…',
@@ -206,6 +211,11 @@
       openInApp: 'Open in App',
       appShort: 'App',
       lookBtn: 'Look',
+      lookApple: 'Apple',
+      lookGoogle: 'Google',
+      lookAppleTip: 'Open street view in Apple Maps',
+      lookGoogleTip: 'Open street view in Google Maps',
+      lookChooseLabel: 'Street view',
       lookUnavailable: 'Street view is unavailable at this location.',
       copy: 'Copy',
       copied: 'Copied!',
@@ -218,7 +228,7 @@
       nextLabel: 'Next:',
       exploreStreet: 'Explore street (360°)',
       lookAroundTitle: 'Street View · Apple Look Around',
-      lookAroundNote: 'Apple Maps Look Around may not point directly at the church.',
+      lookAroundNote: 'Apple Maps may not point directly at the church.',
       done: 'Done',
       approxNote: '(approx.)',
       loading: 'Loading verified churches…',
@@ -532,7 +542,9 @@
     const ll = hasLL ? `${Number(c.lat)},${Number(c.lng)}` : '';
     return {
       apple: hasLL ? `https://maps.apple.com/?daddr=${ll}&q=${q}` : `https://maps.apple.com/?q=${q}`,
+      appleLook: hasLL ? `https://maps.apple.com/?ll=${ll}&q=${q}` : `https://maps.apple.com/?q=${q}`,
       google: hasLL ? `https://www.google.com/maps/dir/?api=1&destination=${ll}` : `https://www.google.com/maps/search/?api=1&query=${q}`,
+      googleStreetView: hasLL ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll}` : `https://www.google.com/maps/search/?api=1&query=${q}`,
       waze: hasLL ? `https://waze.com/ul?ll=${ll}&navigate=yes` : `https://waze.com/ul?q=${q}`,
     };
   }
@@ -675,12 +687,8 @@
     let routeVisible = false;
     let sharedLookAround = null;
     let sharedLookAroundKey = '';
-    let sharedLookAroundMode = 'none'; // 'none' | 'inline' | 'pip'
+    let sharedLookAroundMode = 'none'; // 'none' | 'pip'
     let sharedLookAroundReq = 0;
-    let activeLookAroundPreviewCard = null;
-    let activeLookAroundPreviewMount = null;
-    let activeLookAroundPreviewTile = null;
-    let activeLookAroundPreviewChurch = null;
     let activeLookAroundPipChurch = null;
     let lookAroundAnnotation = null;
     let activeLookAroundFull = null;
@@ -1369,6 +1377,8 @@
 
     // ── Floating Apple Look Around PiP + Map Side Binoculars + Fullscreen 360° (iOS Apple Maps Parity) ──
     const BINOCULARS_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.2 4.8C6.4 4.3 6.9 4 7.5 4h2.1c.6 0 1 .45 1 1.05v7.55H2.95L6.2 4.8ZM17.8 4.8C17.6 4.3 17.1 4 16.5 4h-2.1c-.6 0-1 .45-1 1.05v7.55h7.65L17.8 4.8ZM10.3 9.2h3.4v1.5h-3.4V9.2Zm.2 2.4h3v1.2h-3v-1.2Z"/><path fill-rule="evenodd" clip-rule="evenodd" d="M6.5 10.8a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8Zm0 2.1a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Zm11-2.1a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8Zm0 2.1a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Z"/></svg>';
+    const APPLE_SVG = '<svg class="ch-look-brand-ico" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z"/></svg>';
+    const GOOGLE_SVG = '<svg class="ch-look-brand-ico" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>';
     const mapLookStack = document.getElementById('ch-map-look-stack');
     const mapLookBtn = document.getElementById('ch-map-look-btn');
     const laPip = document.getElementById('ch-la-pip');
@@ -1428,7 +1438,6 @@
       sharedLookAroundKey = '';
       sharedLookAroundMode = 'none';
       destroyAnyStrayLookAroundViews();
-      if (activeLookAroundPreviewMount) activeLookAroundPreviewMount.innerHTML = '';
       if (laPipMount) laPipMount.innerHTML = '';
     }
 
@@ -1446,11 +1455,16 @@
     function syncLookTileActiveState() {
       const pipOpen = Boolean(laPip && !laPip.hidden);
       const tileOpen = Boolean(pipOpen && activeLookAroundPipChurch && activeLookAroundPipChurch.id === selectedId);
+      const chooserOpen = Boolean(detailWrap?.querySelector('[data-look-chooser]:not([hidden])'));
       const btn = detailWrap?.querySelector('[data-look-tile]');
       if (btn) {
-        btn.classList.toggle('is-look-active', tileOpen);
-        btn.setAttribute('aria-pressed', String(tileOpen));
+        btn.classList.toggle('is-look-active', tileOpen || chooserOpen);
+        btn.setAttribute('aria-pressed', String(tileOpen || chooserOpen));
       }
+      detailWrap?.querySelectorAll('[data-look-apple]').forEach(ab => {
+        ab.classList.toggle('is-look-active', tileOpen);
+        ab.setAttribute('aria-pressed', String(tileOpen));
+      });
       if (mapLookBtn) {
         mapLookBtn.classList.toggle('is-look-active', pipOpen);
         mapLookBtn.setAttribute('aria-pressed', String(pipOpen));
@@ -1536,43 +1550,6 @@
       });
     }
 
-    function mountInlineLookAroundPreview(c) {
-      if (!mk || typeof mk.LookAround !== 'function' || !c) return;
-      if (!activeLookAroundPreviewCard || !activeLookAroundPreviewMount || !activeLookAroundPreviewCard.isConnected) return;
-      if ((laPip && !laPip.hidden) || laDialog?.open) {
-        activeLookAroundPreviewCard.hidden = true;
-        return;
-      }
-      const lat = Number(c.lat), lng = Number(c.lng);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-
-      activeLookAroundPreviewCard.hidden = false;
-      // Instant 0ms reuse if this church's LookAround instance is already loaded!
-      if (sharedLookAround && sharedLookAroundKey === c.id && sharedLookAround.element) {
-        activeLookAroundPreviewMount.innerHTML = '';
-        activeLookAroundPreviewMount.appendChild(sharedLookAround.element);
-        applyLookAroundMode(sharedLookAround, false);
-        sharedLookAroundMode = 'inline';
-        sharedLookAround.requireRender?.();
-        return;
-      }
-
-      const cardRef = activeLookAroundPreviewCard;
-      const tileRef = activeLookAroundPreviewTile;
-      mountSharedLookAround({
-        key: c.id,
-        church: c,
-        lat,
-        lng,
-        mountEl: activeLookAroundPreviewMount,
-        interactive: false,
-        onAllFailed: () => {
-          if (cardRef) cardRef.hidden = true;
-          if (tileRef) tileRef.hidden = true;
-        },
-      });
-    }
-
     function syncLookAroundFullscreenUI() {
       const fs = Boolean(laPip && laPip.classList.contains('is-fullscreen'));
       if (laPipExpand) {
@@ -1604,36 +1581,14 @@
       });
     }
 
-    function closeLookAroundPip(opts = {}) {
-      const restorePreview = opts.restorePreview !== false;
-      const prevChurch = activeLookAroundPipChurch;
+    function closeLookAroundPip() {
       setLookAroundFullscreen(false);
       activeLookAroundPipChurch = null;
       if (laPip) laPip.hidden = true;
       shell.classList.remove('is-la-pip-open');
       if (map && mk) map.padding = calcApplePadding();
       removeLookAroundMarker();
-
-      // Instant 0ms handoff back into the sidebar preview card — ZERO destroy, ZERO reload!
-      if (
-        restorePreview &&
-        sharedLookAround &&
-        sharedLookAround.element &&
-        prevChurch &&
-        !prevChurch._rawMapCenter &&
-        selectedId === prevChurch.id &&
-        activeLookAroundPreviewCard?.isConnected &&
-        activeLookAroundPreviewMount
-      ) {
-        activeLookAroundPreviewCard.hidden = false;
-        activeLookAroundPreviewMount.innerHTML = '';
-        activeLookAroundPreviewMount.appendChild(sharedLookAround.element);
-        applyLookAroundMode(sharedLookAround, false);
-        sharedLookAroundMode = 'inline';
-        sharedLookAround.requireRender?.();
-      } else {
-        destroySharedLookAround();
-      }
+      destroySharedLookAround();
       syncLookTileActiveState();
     }
 
@@ -1647,7 +1602,6 @@
 
       destroyLookAroundFull();
       removeLookAroundMarker();
-      if (activeLookAroundPreviewCard) activeLookAroundPreviewCard.hidden = true;
 
       if (window.innerWidth <= 960) {
         setMobileMode('map');
@@ -1782,9 +1736,6 @@
     laClose?.addEventListener('click', () => { destroyLookAroundFull(); laDialog?.close?.(); });
     laDialog?.addEventListener('close', () => {
       destroyLookAroundFull();
-      if (selectedId && activeLookAroundPreviewChurch?.id === selectedId && activeLookAroundPreviewCard?.isConnected) {
-        mountInlineLookAroundPreview(activeLookAroundPreviewChurch);
-      }
     });
     laDialog?.addEventListener('click', e => { if (e.target === laDialog) { destroyLookAroundFull(); laDialog.close?.(); } });
 
@@ -1864,23 +1815,8 @@
     }
 
     // ── Detail Pane Rendering (Full iOS Parity + Desktop Power Tools!) ──
-    function destroyLookAroundPreview(clearRefs = false, preserveChurchId = '') {
-      // Preserve the live WebGL LookAround instance when re-rendering the same church (e.g., language switch!)
-      const keepLive = Boolean(preserveChurchId && sharedLookAround && sharedLookAroundKey === preserveChurchId);
-      if (!keepLive && sharedLookAroundMode === 'inline') {
-        destroySharedLookAround();
-      }
-      if (clearRefs) {
-        activeLookAroundPreviewCard = null;
-        activeLookAroundPreviewMount = null;
-        activeLookAroundPreviewTile = null;
-        activeLookAroundPreviewChurch = null;
-      }
-    }
-
     function renderDetail(c) {
       if (!detailWrap || !listWrap) return;
-      destroyLookAroundPreview(true, c.id);
       if (sheetHead) sheetHead.hidden = true;
       if (sheetFooter) sheetFooter.hidden = true;
       listWrap.hidden = true;
@@ -2118,24 +2054,87 @@
       driveBtn.addEventListener('click', () => loadAndShowRoute('driving'));
       walkBtn.addEventListener('click', () => loadAndShowRoute('walking'));
 
-      // Compact Glass Action Tiles: Mirar/Look (Binoculars!) | App | Copiar | Compartir | QR
+      // Helper: build the two Street View alternative buttons (Apple Look Around + Google Street View)
+      const hasCoords = Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng));
+      const canInlineAppleLook = Boolean(mk && typeof mk.LookAround === 'function' && hasCoords);
+      function buildStreetViewAlternatives(onPick) {
+        const alts = el('div', 'ch-look-alts');
+        if (canInlineAppleLook) {
+          const appleBtn = el('button', 'ch-look-alt-btn is-apple');
+          appleBtn.type = 'button';
+          appleBtn.dataset.lookApple = '1';
+          appleBtn.setAttribute('aria-pressed', 'false');
+          appleBtn.title = tr('lookAppleTip');
+          appleBtn.innerHTML = `${APPLE_SVG}<span>${tr('lookApple')}</span>`;
+          appleBtn.addEventListener('click', () => {
+            if (laPip && !laPip.hidden && activeLookAroundPipChurch?.id === c.id) {
+              closeLookAroundPip();
+            } else {
+              openLookAroundPip(c);
+            }
+            onPick?.();
+          });
+          alts.appendChild(appleBtn);
+        } else {
+          const appleLink = el('a', 'ch-look-alt-btn is-apple');
+          appleLink.href = handoff.appleLook;
+          appleLink.target = '_blank';
+          appleLink.rel = 'noopener noreferrer';
+          appleLink.title = tr('lookAppleTip');
+          appleLink.innerHTML = `${APPLE_SVG}<span>${tr('lookApple')}</span><span class="ch-look-ext" aria-hidden="true">↗</span>`;
+          appleLink.addEventListener('click', () => onPick?.());
+          alts.appendChild(appleLink);
+        }
+
+        const googleLink = el('a', 'ch-look-alt-btn is-google');
+        googleLink.href = handoff.googleStreetView;
+        googleLink.target = '_blank';
+        googleLink.rel = 'noopener noreferrer';
+        googleLink.title = tr('lookGoogleTip');
+        googleLink.innerHTML = `${GOOGLE_SVG}<span>${tr('lookGoogle')}</span><span class="ch-look-ext" aria-hidden="true">↗</span>`;
+        googleLink.addEventListener('click', () => onPick?.());
+        alts.appendChild(googleLink);
+        return alts;
+      }
+
+      // Compact Glass Action Tiles: Mirar/Look (Apple & Google!) | App | Copiar | Compartir | QR
       const tiles = el('div', 'ch-action-tiles-4');
 
-      let lookTile = null;
-      if (mk && typeof mk.LookAround === 'function' && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))) {
-        lookTile = el('button', 'ch-action-tile');
+      let lookChooser = null;
+      if (hasCoords) {
+        const lookTile = el('button', 'ch-action-tile');
         lookTile.type = 'button';
         lookTile.dataset.lookTile = '1';
         lookTile.setAttribute('aria-pressed', 'false');
         lookTile.innerHTML = `${BINOCULARS_SVG}<span>${tr('lookBtn')}</span>`;
         lookTile.addEventListener('click', () => {
-          if (laPip && !laPip.hidden && activeLookAroundPipChurch?.id === c.id) {
-            closeLookAroundPip();
-          } else {
-            openLookAroundPip(c);
-          }
+          if (!lookChooser) return;
+          lookChooser.hidden = !lookChooser.hidden;
+          syncLookTileActiveState();
         });
         tiles.appendChild(lookTile);
+
+        lookChooser = el('div', 'ch-look-chooser');
+        lookChooser.dataset.lookChooser = '1';
+        lookChooser.hidden = true;
+        const chooserRow = el('div', 'ch-look-chooser-row');
+        chooserRow.appendChild(el('span', 'ch-look-chooser-title', tr('lookChooseLabel')));
+        const chooserClose = el('button', 'ch-mini-pill', '×');
+        chooserClose.type = 'button';
+        chooserClose.setAttribute('aria-label', tr('done'));
+        chooserClose.addEventListener('click', () => {
+          lookChooser.hidden = true;
+          syncLookTileActiveState();
+        });
+        chooserRow.appendChild(chooserClose);
+        lookChooser.append(
+          chooserRow,
+          buildStreetViewAlternatives(() => {
+            lookChooser.hidden = true;
+            syncLookTileActiveState();
+          }),
+          el('p', 'ch-lookaround-note', tr('lookAroundNote')),
+        );
       }
 
       const appTile = el('a', 'ch-action-tile');
@@ -2171,6 +2170,7 @@
       qrTile.addEventListener('click', () => openQrModal(c));
       tiles.appendChild(qrTile);
       detailWrap.appendChild(tiles);
+      if (lookChooser) detailWrap.appendChild(lookChooser);
 
       // 5. Live Service Times Card with "Hoy · 7:00 PM" / "En curso" Badge (iOS parity!)
       const rows = parseServiceTimes(c.serviceTimes);
@@ -2201,26 +2201,18 @@
         detailWrap.appendChild(sc);
       }
 
-      // 6. Real Apple Look Around ("Mirar" 360° Street View) Inline Preview Card -> 0ms Handoff into Floating PiP!
-      if (mk && typeof mk.LookAround === 'function' && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))) {
-        const laWrap = el('div', 'ch-lookaround-wrap');
-        const laCard = el('div', 'ch-lookaround-card');
-        const laMountPreview = el('div', 'ch-lookaround-mount');
-        const laExpBtn = el('button', 'ch-lookaround-expand');
-        laExpBtn.type = 'button';
-        laExpBtn.innerHTML = `${BINOCULARS_SVG.replace('<svg ', '<svg width="14" height="14" ')}<span>${tr('lookBtn')}</span>`;
-        laExpBtn.addEventListener('click', e => { e.stopPropagation(); openLookAroundPip(c); });
-        laCard.addEventListener('click', () => openLookAroundPip(c));
-        laCard.append(laMountPreview, laExpBtn);
+      // 6. Compact Street View ("Mirar") Card with Apple Look Around & Google Street View Alternatives
+      if (hasCoords) {
+        const lookWrap = el('div', 'ch-look-wrap');
+        const lookCard = el('div', 'ch-look-card');
+        const lookLabel = el('div', 'ch-look-label');
+        const lookIco = el('span', 'ch-look-ico');
+        lookIco.innerHTML = BINOCULARS_SVG.replace('<svg ', '<svg width="15" height="15" ');
+        lookLabel.append(lookIco, el('strong', '', tr('lookBtn')));
+        lookCard.append(lookLabel, buildStreetViewAlternatives());
         const laNote = el('p', 'ch-lookaround-note', tr('lookAroundNote'));
-        laWrap.append(laCard, laNote);
-        detailWrap.appendChild(laWrap);
-
-        activeLookAroundPreviewCard = laWrap;
-        activeLookAroundPreviewMount = laMountPreview;
-        activeLookAroundPreviewTile = lookTile;
-        activeLookAroundPreviewChurch = c;
-        mountInlineLookAroundPreview(c);
+        lookWrap.append(lookCard, laNote);
+        detailWrap.appendChild(lookWrap);
       }
 
       syncLookTileActiveState();
@@ -2555,8 +2547,7 @@
       activeMembersHost = null;
       activeMembersChurch = null;
       clearRouteOverlay();
-      destroyLookAroundPreview(true);
-      closeLookAroundPip({ restorePreview: false });
+      closeLookAroundPip();
       if (detailWrap) detailWrap.hidden = true;
       if (listWrap) listWrap.hidden = false;
       if (sheetHead) sheetHead.hidden = false;

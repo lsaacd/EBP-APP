@@ -1,5 +1,17 @@
 # App editing
 
+## December 6, 2026 — Compact Street View (`Mirar`) Alternatives: Apple Look Around + Google Street View (`himnarioebp.com` `v20261206-v43`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`89b68573`** (`https://89b68573.ebp-himnario.pages.dev`) *(supersedes `ee4c806e`, `v20261206-v43`)*:
+  - **Removed Large Inline Look Around Banner (`docs/js/churches-pro.js`, `docs/css/churches-pro.css`):** Replaced the `166px` auto-mounted inline Apple Look Around preview card (`.ch-lookaround-card`) in the church detail panel with a compact single-row **`Mirar`** / **`Look`** card (`.ch-look-wrap` / `.ch-look-card`) offering two small-icon alternatives side-by-side:
+    - **Apple** (`[data-look-apple="1"]`, crisp Apple SVG icon): opens interactive Apple Look Around PiP (`#ch-la-pip`) on-demand over the live Apple Map (with `.is-look-active` toggle state and Apple Maps fallback link when MapKit isn't loaded).
+    - **Google** (4-color Google SVG icon + `↗`): launches 360° Google Street View directly at the congregation's coordinates (`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=<lat>,<lng>`).
+  - **Single-Line Disclaimer & Top `Mirar` Chooser:** Tightened `.ch-lookaround-note` (`"Apple Mapas puede no apuntar exactamente al templo."` / `"Apple Maps may not point directly at the church."`) to sit cleanly on one line below `.ch-look-card`, and upgraded the top `[data-look-tile]` action button to toggle a compact `.ch-look-chooser` offering both Apple and Google alternatives.
+  - **Cache bust (`docs/churches/index.html`):** Bumped `churches-pro.css` and `churches-pro.js` to `v=20261206-v43`.
+- **Verification:** `node --check docs/js/churches-pro.js`, `tsc --noEmit`, all 17 `scripts/test-*.cjs` suites (`215/215` tests passed), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; local (`127.0.0.1:4196`, Dark & Light, ES ↔ EN) and live production (`https://himnarioebp.com/churches/?id=church-riverbank-ca`, `1440×900`) QA verified `v20261206-v43` assets HTTP `200`, `0` `.ch-lookaround-card` elements, single-line `.ch-lookaround-note` (`15.53px`), interactive Apple Look Around PiP open/close, `.ch-look-chooser` open/close, Google Street View URL, and `0` JS console errors.
+
+---
+
 ## December 6, 2026 — Church Brothers Directory & Apple Maps Look Around Disclaimer (`himnarioebp.com` `v20261206-v42`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`ee4c806e`** (`https://ee4c806e.ebp-himnario.pages.dev`) *(supersedes `8243c757`, `v20261206-v42`)*:
