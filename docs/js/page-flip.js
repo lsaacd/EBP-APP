@@ -10,7 +10,259 @@
      - 410ms cubic-out parabolic arc (2.5x faster than Heyzine, zero dead tail)
    Preserves EBPPageFlip.create({ root, neighbor, preview, onNavigate })
    ========================================================================= */
-window.EBPPageFlip = {
+window.EBPPageFlip = (() => {
+  // Two-pass Heyzine w() spine-hinge constraint (keeps corner on physical paper radius)
+  function clampToSpine(px, py, corner, W, H) {
+    const isRight = corner[1] === 'r';
+    const cornerY = corner[0] === 't' ? 0 : H;
+    const spineX = isRight ? 0 : W;
+    const hinges = [
+      { x: spineX, y: cornerY, r: W },
+      { x: spineX, y: H - cornerY, r: Math.hypot(W, H) },
+    ];
+    let x = px, y = py;
+    for (let pass = 0; pass < 2; pass++) {
+      for (const h of hinges) {
+        const dx = x - h.x, dy = y - h.y;
+        const d = Math.hypot(dx, dy);
+        if (d > h.r && d > 0.001) {
+          x = h.x + (dx * h.r) / d;
+          y = h.y + (dy * h.r) / d;
+        }
+      }
+    }
+    x = isRight ? Math.min(W - 1, x) : Math.max(1, x);
+    return { x, y };
+  }
+
+  // Exact Turn.js / Heyzine Y() geometry calculation
+  function computeFold(pxRaw, pyRaw, corner, W, H, X) {
+    const isTop = corner[0] === 't';
+    const isLeft = corner[1] === 'l';
+    const ox = isLeft ? 0 : W;
+    const oy = isTop ? 0 : H;
+
+    let px = isLeft ? Math.max(1, pxRaw) : Math.min(W - 1, pxRaw);
+    let py = pyRaw;
+
+    function solve(depth) {
+      const tx = ox ? (ox - px) : px;
+      const ty = oy ? (oy - py) : py;
+      const nx = isLeft ? (W - tx / 2) : (px + tx / 2);
+      const ny = ty / 2;
+
+      const c = Math.PI / 2 - Math.atan2(ty, Math.max(0.0001, tx));
+      const F = (c / Math.PI) * 180;
+
+      const pAngle = c - Math.atan2(ny, nx);
+      const u = Math.max(0, Math.sin(pAngle) * Math.hypot(nx, ny));
+      let Wx = u * Math.sin(c);
+      let Wy = u * Math.cos(c);
+      let Hx = 0, Hy = 0;
+
+      if (c > Math.PI / 2) {
+        Wx = Wx + Math.abs((Wy * ty) / Math.max(0.0001, tx));
+        Wy = 0;
+        if (depth < 2 && Math.round(Wx * Math.tan(Math.PI - c)) < H) {
+          const rad = H * H + 2 * nx * tx;
+          if (rad > 0) {
+            py = Math.sqrt(rad);
+            if (isTop) py = H - py;
+            return solve(depth + 1);
+          }
+        }
+        const hAng = Math.PI - c;
+        const sinH = Math.max(0.001, Math.sin(hAng));
+        const fLen = X - H / sinH;
+        Hx = Math.round(fLen * Math.cos(hAng));
+        Hy = Math.round(fLen * Math.sin(hAng));
+        if (isLeft) Hx = -Hx;
+        if (isTop) Hy = -Hy;
+      }
+
+      const tanC = Math.abs(Math.tan(c)) < 0.0001 ? 0.0001 : Math.tan(c);
+      const P = Math.round(Wy / tanC + Wx);
+      const m = Math.max(0, W - P);
+      const g = m * Math.cos(2 * c);
+      const v = m * Math.sin(2 * c);
+      const Rx = Math.round(isLeft ? (m - g) : (P + g));
+      const Ry = Math.round(isTop ? v : (H - v));
+
+      return { c, F, m, Wx: Math.round(Wx), Wy: Math.round(Wy), Hx, Hy, Rx, Ry, px, py };
+    }
+    return solve(0);
+  }
+
+  // Standalone one-shot physical paper-curl page turn (used by Proyector stanza turns)
+  function animatePageTurn({
+    host,
+    frontNode,
+    underNode,
+    direction = 1,
+    topOffset = 0,
+    bottomOffset = 0,
+    isDark = false,
+    durationMs = 520,
+    onComplete = null,
+  }) {
+    if (!host) { onComplete?.(); return { cancel() {} }; }
+    const W = Math.max(320, host.clientWidth || window.innerWidth);
+    const H = Math.max(220, (host.clientHeight || window.innerHeight) - topOffset - bottomOffset);
+    const X = Math.round(Math.hypot(W, H)) + 4;
+    const corner = direction > 0 ? 'br' : 'bl';
+    const isTop = false;
+    const isLeft = direction < 0;
+    const seamCls = 'is-bottom';
+
+    const overlay = document.createElement('div');
+    overlay.className = `ebp-curl-overlay ebp-curl-proj ${isDark ? 'is-dark' : 'is-light'}`;
+    overlay.style.setProperty('--curl-top', `${topOffset}px`);
+    overlay.style.setProperty('--curl-bottom', `${bottomOffset}px`);
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.inert = true;
+
+    const under = document.createElement('div');
+    under.className = 'ebp-curl-under';
+    if (underNode) under.appendChild(underNode);
+
+    const castWrap = document.createElement('div');
+    castWrap.className = 'ebp-curl-cast-wrap';
+    castWrap.style.width = `${X}px`;
+    castWrap.style.height = `${X}px`;
+    const castBand = document.createElement('div');
+    castBand.className = `ebp-curl-cast-band ${seamCls}`;
+    castWrap.appendChild(castBand);
+
+    const clip = document.createElement('div');
+    clip.className = 'ebp-curl-clip';
+    clip.style.width = `${X}px`;
+    clip.style.height = `${X}px`;
+
+    const front = document.createElement('div');
+    front.className = 'ebp-curl-front';
+    front.style.width = `${W}px`;
+    front.style.height = `${H}px`;
+    if (frontNode) front.appendChild(frontNode);
+    clip.append(front);
+
+    const fwrap = document.createElement('div');
+    fwrap.className = `ebp-curl-fwrap ${isLeft ? 'is-left' : 'is-right'}`;
+    fwrap.style.width = `${X}px`;
+    fwrap.style.height = `${X}px`;
+
+    const fpage = document.createElement('div');
+    fpage.className = 'ebp-curl-fpage';
+    fpage.style.width = `${W}px`;
+    fpage.style.height = `${H}px`;
+
+    const fback = document.createElement('div');
+    fback.className = 'ebp-curl-fpage-back';
+    if (frontNode) fback.appendChild(frontNode.cloneNode(true));
+
+    const flapShade = document.createElement('div');
+    flapShade.className = 'ebp-curl-flap-shade';
+    flapShade.style.width = `${X}px`;
+    flapShade.style.height = `${X}px`;
+    const flapBand = document.createElement('div');
+    flapBand.className = `ebp-curl-flap-band ${seamCls}`;
+    flapShade.appendChild(flapBand);
+
+    fpage.append(fback, flapShade);
+    fwrap.append(fpage);
+
+    overlay.append(under, castWrap, clip, fwrap);
+    host.appendChild(overlay);
+
+    const pos = isLeft
+      ? { left: 'auto', top: 'auto', right: '0', bottom: '0' }
+      : { left: '0', top: 'auto', right: 'auto', bottom: '0' };
+    Object.assign(front.style, pos);
+    Object.assign(fpage.style, pos);
+    Object.assign(flapShade.style, pos);
+
+    const oxPct = isLeft ? 100 : 0;
+    const oyPct = 100;
+    const originStr = `${oxPct}% ${oyPct}%`;
+    castWrap.style.transformOrigin = originStr;
+    clip.style.transformOrigin = originStr;
+    front.style.transformOrigin = originStr;
+    fwrap.style.transformOrigin = originStr;
+    fpage.style.transformOrigin = originStr;
+    flapShade.style.transformOrigin = originStr;
+
+    function paint(pxIn, pyIn) {
+      const clamped = clampToSpine(pxIn, pyIn, corner, W, H);
+      const g = computeFold(clamped.x, clamped.y, corner, W, H, X);
+      const nx = isLeft ? g.Wx : -g.Wx;
+      const ny = -g.Wy;
+      const deg = (isLeft === isTop) ? g.F : -g.F;
+      const uOff = ((W - X) * oxPct) / 100;
+      const hOff = ((H - X) * oyPct) / 100;
+      const nudge = (Math.abs(deg) !== 90) ? (isLeft ? -1 : 1) : 0;
+
+      const clipTx = `translate3d(${(-nx + uOff - nudge).toFixed(1)}px, ${(-ny + hOff).toFixed(1)}px, 0) rotate(${(-deg).toFixed(3)}deg)`;
+      castWrap.style.transform = clipTx;
+      clip.style.transform = clipTx;
+      front.style.transform = `rotate(${deg.toFixed(3)}deg) translate3d(${(nx + nudge).toFixed(1)}px, ${ny.toFixed(1)}px, 0)`;
+
+      fwrap.style.transform = `translate3d(${(-nx + g.Hx + uOff).toFixed(1)}px, ${(-ny + g.Hy + hOff).toFixed(1)}px, 0) rotate(${(-deg).toFixed(3)}deg)`;
+      const fTx = nx + g.Rx - g.Hx - (W * oxPct) / 100;
+      const fTy = ny + g.Ry - g.Hy - (H * oyPct) / 100;
+      const reflectDeg = Math.abs(deg) < 0.001 ? 180 : (180 - 2 * deg);
+      fpage.style.transform = `rotate(${deg.toFixed(3)}deg) translate3d(${fTx.toFixed(1)}px, ${fTy.toFixed(1)}px, 0) rotate(${reflectDeg.toFixed(3)}deg)`;
+      flapShade.style.transform = `rotate(${(-reflectDeg).toFixed(3)}deg) translate3d(${(-fTx).toFixed(1)}px, ${(-fTy).toFixed(1)}px, 0) rotate(${(-deg).toFixed(3)}deg)`;
+
+      const cornerX = isLeft ? 0 : W;
+      const liftPx = Math.hypot(g.px - cornerX, g.py - H);
+      const liftOp = Math.min(1, Math.max(0, liftPx / 48));
+      const shadePx = Math.round(Math.max(48, Math.min(140, liftPx * 0.65)));
+      castBand.style.opacity = liftOp.toFixed(3);
+      castBand.style.height = `${Math.round(Math.max(38, Math.min(88, liftPx * 0.48)))}px`;
+      flapBand.style.height = `${shadePx}px`;
+      flapBand.style.opacity = liftOp.toFixed(3);
+    }
+
+    const startX = direction > 0 ? W - 28 : 28;
+    const startY = H - 22;
+    const targetX = direction > 0 ? -W : 2 * W;
+    const targetY = H;
+    const arcLiftY = -Math.min(220, H * 0.25);
+    const dur = Math.max(180, durationMs);
+    let raf = 0;
+    let alive = true;
+
+    paint(startX, startY);
+    const t0 = performance.now();
+
+    function cleanup() {
+      if (!alive) return;
+      alive = false;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      overlay.remove();
+    }
+
+    function tick(now) {
+      if (!alive) return;
+      const raw = Math.min(1, (now - t0) / dur);
+      const ease = 1 - Math.pow(1 - raw, 3);
+      const x = startX + (targetX - startX) * ease;
+      const y = startY + (targetY - startY) * ease + Math.sin(raw * Math.PI) * arcLiftY;
+      paint(x, y);
+      if (raw < 1) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        cleanup();
+        onComplete?.();
+      }
+    }
+    raf = requestAnimationFrame(tick);
+
+    return { cancel: cleanup };
+  }
+
+  return {
+  animatePageTurn,
   create({ root, neighbor, preview, onNavigate }) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let session = null;
@@ -66,88 +318,6 @@ window.EBPPageFlip = {
       const H = Math.max(260, window.innerHeight - topOffset);
       const X = Math.round(Math.hypot(W, H)) + 4;
       return { topOffset, W, H, X };
-    }
-
-    // Two-pass Heyzine w() spine-hinge constraint (keeps corner on physical paper radius)
-    function clampToSpine(px, py, corner, W, H) {
-      const isRight = corner[1] === 'r';
-      const cornerY = corner[0] === 't' ? 0 : H;
-      const spineX = isRight ? 0 : W;
-      const hinges = [
-        { x: spineX, y: cornerY, r: W },
-        { x: spineX, y: H - cornerY, r: Math.hypot(W, H) },
-      ];
-      let x = px, y = py;
-      for (let pass = 0; pass < 2; pass++) {
-        for (const h of hinges) {
-          const dx = x - h.x, dy = y - h.y;
-          const d = Math.hypot(dx, dy);
-          if (d > h.r && d > 0.001) {
-            x = h.x + (dx * h.r) / d;
-            y = h.y + (dy * h.r) / d;
-          }
-        }
-      }
-      x = isRight ? Math.min(W - 1, x) : Math.max(1, x);
-      return { x, y };
-    }
-
-    // Exact Turn.js / Heyzine Y() geometry calculation
-    function computeFold(pxRaw, pyRaw, corner, W, H, X) {
-      const isTop = corner[0] === 't';
-      const isLeft = corner[1] === 'l';
-      const ox = isLeft ? 0 : W;
-      const oy = isTop ? 0 : H;
-
-      let px = isLeft ? Math.max(1, pxRaw) : Math.min(W - 1, pxRaw);
-      let py = pyRaw;
-
-      function solve(depth) {
-        const tx = ox ? (ox - px) : px;
-        const ty = oy ? (oy - py) : py;
-        const nx = isLeft ? (W - tx / 2) : (px + tx / 2);
-        const ny = ty / 2;
-
-        const c = Math.PI / 2 - Math.atan2(ty, Math.max(0.0001, tx));
-        const F = (c / Math.PI) * 180;
-
-        const pAngle = c - Math.atan2(ny, nx);
-        const u = Math.max(0, Math.sin(pAngle) * Math.hypot(nx, ny));
-        let Wx = u * Math.sin(c);
-        let Wy = u * Math.cos(c);
-        let Hx = 0, Hy = 0;
-
-        if (c > Math.PI / 2) {
-          Wx = Wx + Math.abs((Wy * ty) / Math.max(0.0001, tx));
-          Wy = 0;
-          if (depth < 2 && Math.round(Wx * Math.tan(Math.PI - c)) < H) {
-            const rad = H * H + 2 * nx * tx;
-            if (rad > 0) {
-              py = Math.sqrt(rad);
-              if (isTop) py = H - py;
-              return solve(depth + 1);
-            }
-          }
-          const hAng = Math.PI - c;
-          const sinH = Math.max(0.001, Math.sin(hAng));
-          const fLen = X - H / sinH;
-          Hx = Math.round(fLen * Math.cos(hAng));
-          Hy = Math.round(fLen * Math.sin(hAng));
-          if (isLeft) Hx = -Hx;
-          if (isTop) Hy = -Hy;
-        }
-
-        const tanC = Math.abs(Math.tan(c)) < 0.0001 ? 0.0001 : Math.tan(c);
-        const P = Math.round(Wy / tanC + Wx);
-        const m = Math.max(0, W - P);
-        const g = m * Math.cos(2 * c);
-        const v = m * Math.sin(2 * c);
-        const Rx = Math.round(isLeft ? (m - g) : (P + g));
-        const Ry = Math.round(isTop ? v : (H - v));
-
-        return { c, F, m, Wx: Math.round(Wx), Wy: Math.round(Wy), Hx, Hy, Rx, Ry, px, py };
-      }
-      return solve(0);
     }
 
     function openSession(direction, corner) {
@@ -550,4 +720,5 @@ window.EBPPageFlip = {
 
     return { turn, cancel };
   },
-};
+  };
+})();

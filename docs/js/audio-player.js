@@ -468,12 +468,21 @@ window.EBPAudio = {
       if (fullOpener?.isConnected && fullOpener.getClientRects().length) fullOpener.focus({ preventScroll: true });
     });
 
+    const ICO_CLOSE_SM = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    const ICO_PLAY_SM = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M7.5 4.8v14.4L19.2 12 7.5 4.8Z"/></svg>';
+    const ICO_CHECK_SM = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+    const ICO_CHEV_R = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+    const ICO_TRASH = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m2 0v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6h12Z"/></svg>';
+    const ICO_EDIT = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    const ICO_LIST_EMPTY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h14M3 12h14M3 18h9"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M21 17.5V10"/></svg>';
+
     const panel = make('dialog', 'audio-panel');
     panel.setAttribute('aria-labelledby', 'audio-panel-title');
     const panelTitle = make('h2', '', '');
     panelTitle.id = 'audio-panel-title';
-    const panelClose = button('Cerrar listas', '✕', () => panel.close());
+    const panelClose = button('Cerrar listas', '', () => panel.close());
     panelClose.className = 'panel-close';
+    panelClose.innerHTML = ICO_CLOSE_SM;
     const content = make('div', 'audio-panel-content');
     panel.append(panelClose, panelTitle, content);
     document.body.append(panel);
@@ -500,8 +509,9 @@ window.EBPAudio = {
     dismissOnBackdrop(full);
     dismissOnBackdrop(panel);
 
-    function openPanel(name) {
+    function openPanel(name, detail = false) {
       if (!panel.open) panelOpener = document.activeElement;
+      panel.classList.toggle('is-detail', Boolean(detail));
       panelTitle.textContent = name;
       content.replaceChildren();
       if (!panel.open) panel.showModal();
@@ -512,6 +522,7 @@ window.EBPAudio = {
       catch { message.textContent = 'No se pudieron guardar tus listas. Se conservarán durante esta sesión.'; }
       window.EBPAuth?.scheduleSync?.();
       if (listsHost) renderLists(listsHost);
+      window.dispatchEvent(new CustomEvent('ebp:lists-changed', { detail: { count: lists.length } }));
     }
 
     window.addEventListener('ebp:sync-updated', () => {
@@ -830,30 +841,47 @@ window.EBPAudio = {
       const row = make('div', 'playlist-track');
       const read = button(`Leer ${h.title}`, '', () => { panel.close(); onRead(id); });
       read.className = 'playlist-track-title';
-      read.append(image('playlist-track-cover'), make('span', '', `${h.id} · ${h.title}`));
+      const numBadge = make('span', 'playlist-track-num', h.id.startsWith('E') ? `E${h.number}` : String(h.number));
+      const titleEl = make('span', 'playlist-track-name', h.title);
+      read.append(numBadge, titleEl);
       row.append(read);
-      if (h.hasAudio) row.append(button(`Reproducir ${h.title}`, '▶', () => play(id, ids.length ? ids : [id])));
-      else row.append(make('small', '', 'Sin audio'));
-      rowActions.forEach(b => row.append(b));
+      const actionsWrap = make('div', 'playlist-track-acts');
+      if (h.hasAudio) {
+        const pBtn = button(`Reproducir ${h.title}`, '', () => play(id, ids.length ? ids : [id]));
+        pBtn.className = 'playlist-track-play';
+        pBtn.innerHTML = ICO_PLAY_SM;
+        actionsWrap.append(pBtn);
+      } else {
+        actionsWrap.append(make('small', 'playlist-no-audio', 'Sin audio'));
+      }
+      rowActions.forEach(b => actionsWrap.append(b));
+      row.append(actionsWrap);
       return row;
     }
 
     function openQueue() {
-      openPanel('Reproduciendo · Cola');
+      openPanel('Cola de reproducción', true);
       const activeQ = queue.length ? queue : readerSeq.filter(x => byId.get(x)?.hasAudio);
-      content.append(make('p', 'panel-description', `${activeQ.length} grabaciones en esta cola.`));
+      content.append(make('p', 'panel-description', `${activeQ.length} ${activeQ.length === 1 ? 'grabación' : 'grabaciones'} en cola`));
+      const listWrap = make('div', 'playlist-tracks');
       activeQ.forEach((id, i) => {
-        const row = trackRow(id, [
-          button('Quitar de la cola', '×', () => {
-            queue = activeQ.filter((_, n) => n !== i);
-            sync();
-            openQueue();
-          }),
-        ], activeQ);
+        const rm = button('Quitar de la cola', '', () => {
+          queue = activeQ.filter((_, n) => n !== i);
+          sync();
+          openQueue();
+        });
+        rm.className = 'playlist-icon-btn playlist-remove';
+        rm.innerHTML = ICO_CLOSE_SM;
+        const row = trackRow(id, [rm], activeQ);
         if (id === activeTrackId()) row.classList.add('current-track');
-        content.append(row);
+        listWrap.append(row);
       });
-      if (!activeQ.length) content.append(make('p', '', 'Selecciona una grabación para comenzar.'));
+      if (activeQ.length) content.append(listWrap);
+      else {
+        const empty = make('div', 'playlist-empty-box');
+        empty.innerHTML = `<span class="playlist-empty-ico">${ICO_LIST_EMPTY}</span><strong>Tu cola está vacía</strong><p>Reproduce un himno para empezar.</p>`;
+        content.append(empty);
+      }
     }
 
     function announceList(target, text) {
@@ -873,49 +901,51 @@ window.EBPAudio = {
     function confirmListDelete(p, host, after, opener) {
       if (host.querySelector('.playlist-delete-confirm')) return;
       const confirmation = make('div', 'playlist-delete-confirm');
-      const description = make('p', '', `¿Eliminar la lista «${p.name}»? Se quitará de tus listas guardadas.`);
-      const rowActs = make('div', 'playlist-tools');
-      const remove = button(`Confirmar eliminación de ${p.name}`, 'Sí, eliminar', () => {
+      const description = make('p', '', `¿Eliminar «${p.name}»?`);
+      const rowActs = make('div', 'playlist-confirm-acts');
+      const cancel = button('Cancelar eliminación', 'Cancelar', () => {
+        confirmation.remove();
+        if (opener?.isConnected) opener.focus({ preventScroll: true });
+      });
+      cancel.className = 'playlist-btn-ghost';
+      const remove = button(`Confirmar eliminación de ${p.name}`, 'Eliminar', () => {
         lists = lists.filter(x => x.id !== p.id);
         saveLists();
         after();
       });
       remove.className = 'playlist-danger solid';
-      rowActs.append(
-        button('Cancelar eliminación', 'Cancelar', () => {
-          confirmation.remove();
-          if (opener?.isConnected) opener.focus({ preventScroll: true });
-        }),
-        remove
-      );
+      rowActs.append(cancel, remove);
       confirmation.append(description, rowActs);
       host.append(confirmation);
       remove.focus({ preventScroll: true });
     }
 
     function openLists(addId = null) {
-      openPanel(addId ? 'Guardar en una lista' : 'Listas de reproducción');
+      openPanel(addId ? 'Guardar en lista' : 'Mis listas', false);
       renderLists(content, addId);
     }
 
     function renderLists(target, addId = null) {
       target.replaceChildren();
       const selected = byId.get(addId);
+      const isPage = target === listsHost;
       if (selected) {
         const context = make('div', 'playlist-selected-track');
-        const label = make('div', '');
-        label.append(make('span', 'playlist-context-label', `${addId.startsWith('E') ? 'ESTRIBILLO' : 'HIMNO'} ${selected.number}`), make('strong', '', selected.title));
+        const label = make('div', 'playlist-selected-meta');
+        label.append(
+          make('span', 'playlist-context-label', `${addId.startsWith('E') ? 'ESTRIBILLO' : 'HIMNO'} ${selected.number}`),
+          make('strong', '', selected.title)
+        );
         context.append(image('playlist-context-cover'), label);
         target.append(context);
       }
-      target.append(make('p', 'panel-description', selected ? 'Agrega o quita esta alabanza de tus listas.' : 'Tus listas se guardan en este navegador. Organiza las alabanzas para cada ocasión.'));
       const form = make('form', 'playlist-create');
       const input = make('input', '');
       input.required = true;
       input.maxLength = 70;
-      input.placeholder = 'Nombre de la nueva lista';
+      input.placeholder = isPage ? 'Nueva lista…' : 'Nombre de la nueva lista…';
       input.setAttribute('aria-label', 'Nombre de la nueva lista');
-      const create = make('button', '', '＋ Crear lista');
+      const create = make('button', 'playlist-create-btn', isPage ? 'Crear lista' : 'Crear');
       create.type = 'submit';
       form.append(input, create);
       form.onsubmit = e => {
@@ -925,79 +955,157 @@ window.EBPAudio = {
         const id = `list-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         lists.push({ id, name, ids: addId ? [addId] : [] });
         saveLists();
-        refreshLists(target, addId, id, selected ? 'membership' : 'open', `Lista «${name}» creada${selected ? ' con esta alabanza' : ''}.`);
+        refreshLists(target, addId, id, selected ? 'membership' : 'open', `Lista «${name}» creada${selected ? ' y guardada' : ''}.`);
       };
       target.append(form);
       const notice = make('p', 'playlist-status');
       notice.setAttribute('role', 'status');
       target.append(notice);
-      if (!lists.length) target.append(make('p', 'playlist-empty', 'Crea tu primera lista y agrega las alabanzas que te acompañan.'));
-      lists.forEach(p => {
-        const added = !!selected && p.ids.includes(addId);
-        const card = make('article', `playlist-card${added ? ' is-member' : ''}`);
-        const head = make('div', 'playlist-card-heading');
-        const label = make('div', '');
-        label.append(make('h3', '', p.name), make('p', '', `${p.ids.length} ${p.ids.length === 1 ? 'alabanza' : 'alabanzas'} · ${p.ids.filter(id => byId.get(id)?.hasAudio).length} con audio`));
-        head.append(image('playlist-cover'), label);
-        if (added) head.append(make('span', 'playlist-membership-badge', '✓ Guardado'));
-        card.append(head);
-        const tools = make('div', 'playlist-tools');
-        const identify = (b, action) => { b.dataset.listId = p.id; b.dataset.listAction = action; return b; };
-        if (selected) {
-          const membership = button(
+      if (!lists.length) {
+        const empty = make('div', 'playlist-empty-box');
+        empty.innerHTML = `<span class="playlist-empty-ico">${ICO_LIST_EMPTY}</span><strong>Sin listas todavía</strong><p>${selected ? 'Escribe un nombre arriba para crear tu primera lista.' : 'Crea tu primera lista para organizar tus alabanzas.'}</p>`;
+        target.append(empty);
+        return;
+      }
+
+      // 1. Sleek single-tap picker list when saving a hymn from the reader/player
+      if (selected) {
+        const pickList = make('div', 'playlist-pick-list');
+        lists.forEach(p => {
+          const added = p.ids.includes(addId);
+          const row = make('div', `playlist-pick-row${added ? ' is-member' : ''}`);
+          const toggle = button(
             `${added ? 'Quitar' : 'Agregar'} ${selected.title} ${added ? 'de' : 'a'} ${p.name}`,
-            added ? '− Quitar de esta lista' : '＋ Agregar a esta lista',
+            '',
             () => {
               p.ids = added ? p.ids.filter(id => id !== addId) : [...p.ids, addId];
               saveLists();
-              refreshLists(target, addId, p.id, 'membership', added ? `Alabanza quitada de «${p.name}».` : `Alabanza agregada a «${p.name}».`);
+              refreshLists(target, addId, p.id, 'membership', added ? `Quitada de «${p.name}».` : `Guardada en «${p.name}».`);
             }
           );
-          membership.className = 'playlist-membership-toggle';
-          membership.setAttribute('aria-pressed', String(added));
-          tools.append(identify(membership, 'membership'));
-        }
-        tools.append(identify(button(`Abrir ${p.name}`, 'Ver lista', () => openList(p.id, addId)), 'open'));
-        if (!selected) {
-          const listen = button(`Reproducir ${p.name}`, '▶ Reproducir', () => {
-            const ids = p.ids.filter(id => byId.get(id)?.hasAudio);
-            if (ids.length) { void play(ids[0], ids); if (panel.open) panel.close(); }
-          });
-          listen.disabled = !p.ids.some(id => byId.get(id)?.hasAudio);
-          tools.append(listen);
-        }
-        const remove = button(`Eliminar lista ${p.name}`, 'Eliminar lista', () => confirmListDelete(p, card, () => refreshLists(target, addId, null, null, `Lista «${p.name}» eliminada.`), remove));
-        remove.className = 'playlist-danger';
-        tools.append(identify(remove, 'delete'));
+          toggle.className = 'playlist-pick-main';
+          toggle.dataset.listId = p.id;
+          toggle.dataset.listAction = 'membership';
+          toggle.setAttribute('aria-pressed', String(added));
+
+          const info = make('div', 'playlist-pick-info');
+          info.append(
+            make('strong', '', p.name),
+            make('span', '', `${p.ids.length} ${p.ids.length === 1 ? 'alabanza' : 'alabanzas'}`)
+          );
+          const check = make('span', `playlist-pick-check${added ? ' is-on' : ''}`);
+          check.setAttribute('aria-hidden', 'true');
+          check.innerHTML = added ? ICO_CHECK_SM : '＋';
+          toggle.append(image('playlist-pick-cover'), info, check);
+
+          const openBtn = button(`Ver lista ${p.name}`, '', () => openList(p.id, addId));
+          openBtn.className = 'playlist-pick-open';
+          openBtn.dataset.listId = p.id;
+          openBtn.dataset.listAction = 'open';
+          openBtn.innerHTML = ICO_CHEV_R;
+
+          row.append(toggle, openBtn);
+          pickList.append(row);
+        });
+        target.append(pickList);
+        return;
+      }
+
+      // 2. Clean elevated cards for the Listas page (/favoritos -> Listas) & lists overview
+      lists.forEach(p => {
+        const audioCount = p.ids.filter(id => byId.get(id)?.hasAudio).length;
+        const card = make('article', 'playlist-card');
+
+        const mainBtn = button(`Abrir lista ${p.name}`, '', () => openList(p.id, addId));
+        mainBtn.className = 'playlist-card-main';
+        mainBtn.dataset.listId = p.id;
+        mainBtn.dataset.listAction = 'open';
+        const label = make('div', 'playlist-card-meta');
+        const subText = audioCount
+          ? `${p.ids.length} ${p.ids.length === 1 ? 'alabanza' : 'alabanzas'} · ${audioCount} con audio`
+          : `${p.ids.length} ${p.ids.length === 1 ? 'alabanza' : 'alabanzas'}`;
+        label.append(make('h3', '', p.name), make('p', '', subText));
+        const chev = make('span', 'playlist-card-chev');
+        chev.setAttribute('aria-hidden', 'true');
+        chev.innerHTML = ICO_CHEV_R;
+        mainBtn.append(image('playlist-cover'), label, chev);
+        card.append(mainBtn);
+
+        const tools = make('div', 'playlist-tools');
+        const listen = button(`Reproducir ${p.name}`, '', () => {
+          const ids = p.ids.filter(id => byId.get(id)?.hasAudio);
+          if (ids.length) { void play(ids[0], ids); if (panel.open) panel.close(); }
+        });
+        listen.className = 'playlist-play-btn';
+        listen.innerHTML = `${ICO_PLAY_SM}<span>Reproducir</span>`;
+        listen.disabled = !audioCount;
+
+        const rightActs = make('div', 'playlist-tools-right');
+        const rename = button(`Renombrar ${p.name}`, '', () => openList(p.id, addId, true));
+        rename.className = 'playlist-icon-btn';
+        rename.title = 'Renombrar';
+        rename.innerHTML = ICO_EDIT;
+
+        const remove = button(`Eliminar lista ${p.name}`, '', () => confirmListDelete(p, card, () => refreshLists(target, addId, null, null, `Lista «${p.name}» eliminada.`), remove));
+        remove.className = 'playlist-icon-btn playlist-danger';
+        remove.dataset.listId = p.id;
+        remove.dataset.listAction = 'delete';
+        remove.title = 'Eliminar lista';
+        remove.innerHTML = ICO_TRASH;
+
+        rightActs.append(rename, remove);
+        tools.append(listen, rightActs);
         card.append(tools);
         target.append(card);
       });
     }
 
-    function openList(id, returnAddId = null) {
+    function openList(id, returnAddId = null, startRename = false) {
       const p = lists.find(x => x.id === id);
       if (!p) return;
-      openPanel(p.name);
-      const heading = make('div', 'playlist-detail-heading');
-      heading.append(image('playlist-detail-cover'), make('p', '', `${p.ids.length} ${p.ids.length === 1 ? 'alabanza' : 'alabanzas'} · Tu lista de alabanza`));
-      content.append(heading);
-      const toolbar = make('div', 'playlist-tools');
-      const listen = button('Reproducir lista', '▶ Reproducir', () => {
-        const ids = p.ids.filter(x => byId.get(x)?.hasAudio);
-        if (ids.length) void play(ids[0], ids);
+      openPanel(p.name, true);
+      const audioCount = p.ids.filter(x => byId.get(x)?.hasAudio).length;
+
+      const topBar = make('div', 'playlist-detail-nav');
+      const back = button('Volver a mis listas', '← Listas', () => {
+        if (returnAddId !== null) openLists(returnAddId);
+        else if (listsHost && !listsHost.closest('[hidden]')) panel.close();
+        else openLists(null);
       });
-      listen.disabled = !p.ids.some(x => byId.get(x)?.hasAudio);
-      const rename = button('Cambiar nombre', 'Renombrar', () => {
+      back.className = 'playlist-back-btn';
+      topBar.append(back);
+      content.append(topBar);
+
+      const heading = make('div', 'playlist-detail-heading');
+      const meta = make('div', 'playlist-detail-meta');
+      meta.append(
+        make('p', '', audioCount
+          ? `${p.ids.length} ${p.ids.length === 1 ? 'alabanza' : 'alabanzas'} · ${audioCount} con audio`
+          : `${p.ids.length} ${p.ids.length === 1 ? 'alabanza' : 'alabanzas'}`)
+      );
+      const toolbar = make('div', 'playlist-detail-tools');
+      const listen = button('Reproducir lista', '', () => {
+        const ids = p.ids.filter(x => byId.get(x)?.hasAudio);
+        if (ids.length) { void play(ids[0], ids); panel.close(); }
+      });
+      listen.className = 'playlist-play-btn';
+      listen.innerHTML = `${ICO_PLAY_SM}<span>Reproducir</span>`;
+      listen.disabled = !audioCount;
+
+      const openRenameForm = () => {
+        if (content.querySelector('.playlist-rename-form')) return;
         rename.disabled = true;
-        const form = make('form', 'playlist-create');
+        const form = make('form', 'playlist-create playlist-rename-form');
         const input = make('input', '');
         input.value = p.name;
         input.maxLength = 70;
         input.required = true;
         input.setAttribute('aria-label', 'Nuevo nombre de la lista');
-        const submit = make('button', '', 'Guardar');
+        const submit = make('button', 'playlist-create-btn', 'Guardar');
         submit.type = 'submit';
-        form.append(input, submit, button('Cancelar cambio de nombre', 'Cancelar', () => openList(id, returnAddId)));
+        const cancel = button('Cancelar cambio de nombre', 'Cancelar', () => openList(id, returnAddId));
+        cancel.className = 'playlist-btn-ghost';
+        form.append(input, submit, cancel);
         form.onsubmit = e => {
           e.preventDefault();
           if (!input.value.trim()) return;
@@ -1005,26 +1113,58 @@ window.EBPAudio = {
           saveLists();
           openList(id, returnAddId);
         };
-        toolbar.after(form);
+        heading.after(form);
         input.focus();
-      });
-      const remove = button(`Eliminar lista ${p.name}`, 'Eliminar lista', () => confirmListDelete(p, content, () => { openLists(returnAddId); announceList(content, `Lista «${p.name}» eliminada.`); }, remove));
-      remove.className = 'playlist-danger';
-      toolbar.append(button('Volver a mis listas', '← Mis listas', () => openLists(returnAddId)), listen, rename, remove);
-      content.append(toolbar);
+        input.select();
+      };
+
+      const rename = button('Renombrar lista', '', openRenameForm);
+      rename.className = 'playlist-icon-btn';
+      rename.title = 'Renombrar';
+      rename.innerHTML = ICO_EDIT;
+
+      const remove = button(`Eliminar lista ${p.name}`, '', () => confirmListDelete(p, content, () => {
+        if (returnAddId !== null) { openLists(returnAddId); announceList(content, `Lista «${p.name}» eliminada.`); }
+        else panel.close();
+      }, remove));
+      remove.className = 'playlist-icon-btn playlist-danger';
+      remove.title = 'Eliminar lista';
+      remove.innerHTML = ICO_TRASH;
+
+      toolbar.append(listen, rename, remove);
+      meta.append(toolbar);
+      heading.append(image('playlist-detail-cover'), meta);
+      content.append(heading);
+
+      if (startRename) openRenameForm();
+
       const notice = make('p', 'playlist-status');
       notice.setAttribute('role', 'status');
       content.append(notice);
+
+      if (!p.ids.length) {
+        const empty = make('div', 'playlist-empty-box');
+        empty.innerHTML = `<span class="playlist-empty-ico">${ICO_LIST_EMPTY}</span><strong>Lista vacía</strong><p>Abre cualquier himno y pulsa Listas para agregarlo.</p>`;
+        content.append(empty);
+        return;
+      }
+
+      const listWrap = make('div', 'playlist-tracks');
       p.ids.forEach((trackId, i) => {
-        const up = button(`Subir ${byId.get(trackId).title}`, '↑', () => { [p.ids[i - 1], p.ids[i]] = [p.ids[i], p.ids[i - 1]]; saveLists(); openList(id, returnAddId); });
-        const down = button(`Bajar ${byId.get(trackId).title}`, '↓', () => { [p.ids[i + 1], p.ids[i]] = [p.ids[i], p.ids[i + 1]]; saveLists(); openList(id, returnAddId); });
+        const h = byId.get(trackId);
+        if (!h) return;
+        const up = button(`Subir ${h.title}`, '↑', () => { [p.ids[i - 1], p.ids[i]] = [p.ids[i], p.ids[i - 1]]; saveLists(); openList(id, returnAddId); });
+        const down = button(`Bajar ${h.title}`, '↓', () => { [p.ids[i + 1], p.ids[i]] = [p.ids[i], p.ids[i + 1]]; saveLists(); openList(id, returnAddId); });
+        up.className = 'playlist-icon-btn playlist-move-btn';
+        down.className = 'playlist-icon-btn playlist-move-btn';
         up.disabled = i === 0;
         down.disabled = i === p.ids.length - 1;
-        const removeTrack = button(`Quitar ${byId.get(trackId).title} de esta lista`, 'Quitar', () => { p.ids = p.ids.filter(x => x !== trackId); saveLists(); openList(id, returnAddId); announceList(content, 'Alabanza quitada de esta lista.'); });
-        removeTrack.className = 'playlist-remove';
-        content.append(trackRow(trackId, [up, down, removeTrack], p.ids));
+        const removeTrack = button(`Quitar ${h.title} de esta lista`, '', () => { p.ids = p.ids.filter(x => x !== trackId); saveLists(); openList(id, returnAddId); announceList(content, 'Alabanza quitada.'); });
+        removeTrack.className = 'playlist-icon-btn playlist-remove';
+        removeTrack.innerHTML = ICO_CLOSE_SM;
+        listWrap.append(trackRow(trackId, [up, down, removeTrack], p.ids));
       });
-      if (!p.ids.length) content.append(make('p', 'playlist-empty', 'Esta lista está vacía. Agrega alabanzas desde su letra o el reproductor.'));
+      content.append(listWrap);
     }
 
     function openReaderAudio() {

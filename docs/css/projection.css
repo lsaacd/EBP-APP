@@ -33,7 +33,53 @@ body.projecting{overflow:hidden}.projection-screen:has(.projection:not([hidden])
 .projection-stage{width:100%;display:flex;flex-direction:column;align-items:center;transform-origin:center;backface-visibility:hidden}.projection-turn-copy{position:fixed;pointer-events:none;z-index:1;will-change:transform,opacity}.projection-controls,.projection-reveal{z-index:3}
 
 
-.projection-page-sheet{position:fixed;inset:0;z-index:2;pointer-events:none;background:#050505;backface-visibility:hidden;will-change:transform,opacity;box-shadow:12px 0 45px #0007;overflow:hidden}.projection-light .projection-page-sheet{background:#fdf9f2;box-shadow:12px 0 45px #0004}.projection-page-fold{position:absolute;inset:0;pointer-events:none}
+/* Real-time 3D physical page-curl overlay inside Proyector (independent Light/Dark theme) */
+.ebp-curl-overlay.ebp-curl-proj{
+  position:fixed;
+  top:var(--curl-top,0px);
+  bottom:var(--curl-bottom,0px);
+  left:0;
+  right:0;
+  z-index:2;
+  background:var(--curl-bg,#050505);
+}
+.ebp-curl-proj.is-light{--curl-bg:#fdf9f2;}
+.ebp-curl-proj.is-dark{--curl-bg:#050505;}
+.ebp-curl-proj .ebp-curl-under,
+.ebp-curl-proj .ebp-curl-front{background:var(--curl-bg);}
+.ebp-curl-proj.is-light .ebp-curl-fpage{
+  background:#ede4d4;
+  box-shadow:inset 0 0 0 1px rgba(23,18,17,0.14);
+}
+.ebp-curl-proj.is-light .ebp-curl-fwrap{
+  filter:drop-shadow(-3px 2px 3px rgba(20,12,10,0.22)) drop-shadow(-8px 6px 15px rgba(20,12,10,0.28));
+}
+.ebp-curl-proj.is-light .ebp-curl-fwrap.is-left{
+  filter:drop-shadow(3px 2px 3px rgba(20,12,10,0.22)) drop-shadow(8px 6px 15px rgba(20,12,10,0.28));
+}
+.ebp-curl-proj.is-light .ebp-curl-cast-band.is-bottom{
+  background:linear-gradient(to bottom,rgba(22,14,10,0.34) 0%,rgba(22,14,10,0.14) 30%,rgba(22,14,10,0.04) 64%,transparent 100%);
+}
+.ebp-curl-proj.is-light .ebp-curl-flap-band.is-bottom{
+  background:linear-gradient(to top,rgba(28,18,13,0.22) 0%,rgba(255,253,249,0.72) 16%,rgba(255,252,246,0.24) 38%,rgba(42,28,20,0.06) 70%,transparent 100%);
+}
+.ebp-curl-proj.is-dark .ebp-curl-fpage{
+  background:#1c181a;
+  box-shadow:inset 0 0 0 1px rgba(252,249,242,0.18);
+}
+.ebp-curl-proj.is-dark .ebp-curl-fwrap{
+  filter:drop-shadow(-3px 2px 4px rgba(0,0,0,0.72)) drop-shadow(-10px 6px 24px rgba(0,0,0,0.92));
+}
+.ebp-curl-proj.is-dark .ebp-curl-fwrap.is-left{
+  filter:drop-shadow(3px 2px 4px rgba(0,0,0,0.72)) drop-shadow(10px 6px 24px rgba(0,0,0,0.92));
+}
+.ebp-curl-proj.is-dark .ebp-curl-cast-band.is-bottom{
+  background:linear-gradient(to bottom,rgba(0,0,0,0.84) 0%,rgba(0,0,0,0.42) 32%,rgba(0,0,0,0.12) 68%,transparent 100%);
+}
+.ebp-curl-proj.is-dark .ebp-curl-flap-band.is-bottom{
+  background:linear-gradient(to top,rgba(0,0,0,0.48) 0%,rgba(252,249,242,0.18) 16%,rgba(252,249,242,0.06) 38%,rgba(0,0,0,0.14) 72%,transparent 100%);
+}
+.ebp-curl-proj .ebp-curl-fpage-back{opacity:0.14;}
 
 /* Presentation controls remain separate from the congregation's lyrics. */
 .projection:not([hidden]){justify-content:flex-start;padding-top:76px;padding-bottom:calc(var(--projection-toolbar-height,170px) + 28px)}

@@ -1,5 +1,16 @@
 # App editing
 
+## December 6, 2026 — Simplified Text Settings (`8–96 px` / `0.85×–2.80×`), Redesigned Listas Modal & Page, and Proyector 3D Stanza Page Curl (`himnarioebp.com` `v20261206-v40`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`6dcd5ceb`** (`https://6dcd5ceb.ebp-himnario.pages.dev`) *(supersedes `8508d69c`, `v20261206-v40`)*:
+  - **Simplified Text & Leading Popover (`docs/index.html`, `docs/js/library.js`, `docs/css/reading-player.css`):** Removed the `Compacto` / `Normal` / `Amplio` preset pill row, expanded font size from `12–64 px` to **`8–96 px`**, and expanded `Interlineado` from `1.05×–2.00×` to **`0.85×–2.80×`** (with coupled stanza/label gap scaling).
+  - **Redesigned Listas Modal & `/favoritos` → Listas Page (`docs/js/audio-player.js`, `docs/js/library.js`, `docs/css/reading-player.css`, `docs/css/catalog.css`):** Narrowed the `"Guardar en lista"` dialog to `480px` (`580px` for playlist/queue detail) with Host Grotesk header, compact selected-hymn pill, pill create-list bar, 1-tap toggle picker rows (`＋` / filled `✓` + `›`), and single-line track rows (`#1`, serif title, circular `▶`, `↑`/`↓`, `×`). Upgraded `/favoritos` tabs to a segmented pill switcher (`Favoritos` | `Listas`) with live list count, flush-aligned grid, and elevated Light/Dark playlist cards (`▶ Reproducir`, rename pencil, trash delete with inline confirmation).
+  - **Proyector 3D Physical Page-Curl Stanza Transitions (`docs/js/page-flip.js`, `docs/js/projection.js`, `docs/css/projection.css`):** Extracted shared `EBPPageFlip.animatePageTurn(...)` and wired Proyector's `show()` to curl stanzas (`500ms`, bottom-right forward / bottom-left backward) right above `.projection-controls`, respecting Proyector's independent Light/Dark (`M`) toggle, rapid interruptible flips, and `prefers-reduced-motion`.
+  - **Cache bust (`docs/index.html`):** Bumped `reading-player.css`, `catalog.css`, `projection.css`, `library.js`, `audio-player.js`, `page-flip.js`, and `projection.js` to `v=20261206-v40`.
+- **Verification:** `node --check`, `tsc --noEmit`, all 17 `scripts/test-*.cjs` suites (`215/215` tests passed), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; local (`127.0.0.1:4196`) and live production (`https://himnarioebp.com/himnos/2` and `https://himnarioebp.com/favoritos`, `1440×900`) QA verified all 7 `v20261206-v40` assets, `0` JS console errors, `8–96 px` / `0.85×–2.80×` text controls, `480px` picker modal, Proyector 3D stanza curl (`Estrofa 1 → CORO`, Light & Dark + backward + rapid double-flip), and flush-aligned `/favoritos` → `Listas` (`196.56px`).
+
+---
+
 ## December 6, 2026 — Leak-Proof 3-Layer Triangle & Flipped-Page Curl Shadow (`himnarioebp.com` `v20261206-v39`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`8508d69c`** (`https://8508d69c.ebp-himnario.pages.dev`) *(supersedes `84aaa525`, `v20261206-v39`)*:
