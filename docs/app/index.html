@@ -32,8 +32,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/unified.css?v=20261205-v34">
-    <script defer src="/js/web-auth.js?v=20261205-v29"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261206-v44">
+    <script defer src="/js/web-auth.js?v=20261205-v33"></script>
     <script defer src="/js/unified.js?v=20261205-v34"></script>
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"MobileApplication","name":"Himnario El Buen Pastor","alternateName":"Himnario IDDV El Buen Pastor","description":"637 himnos y 124 estribillos con letras, grabaciones de audio sin conexión, versículo diario y directorio verificado de iglesias de la Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor» para iPhone, iPad y Android.","operatingSystem":"iOS, iPadOS, Android","applicationCategory":"MusicApplication","inLanguage":["es","en"],"url":"https://himnarioebp.com/app/","downloadUrl":"https://apps.apple.com/app/id6794435414","installUrl":"https://apps.apple.com/app/id6794435414","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Iglesia del Dios Vivo, Columna y Apoyo de la Verdad El Buen Pastor","alternateName":["IDDV El Buen Pastor","Himnario El Buen Pastor"],"url":"https://himnarioebp.com/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://himnarioebp.com/"},{"@type":"ListItem","position":2,"name":"Descargar la aplicación","item":"https://himnarioebp.com/app/"}]}]}</script>
 </head>
@@ -120,14 +120,6 @@
     </aside>
 
     <main class="app-share-wrap">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px">
-            <a class="v2-web-link" style="margin:0" href="/">← Volver al inicio</a>
-            <div class="lang-seg-pill" role="group" aria-label="Idioma / Language">
-                <button type="button" class="lang-seg-btn is-active" data-app-lang="es" aria-pressed="true">Español</button>
-                <button type="button" class="lang-seg-btn" data-app-lang="en" aria-pressed="false">English</button>
-            </div>
-        </div>
-
         <section class="app-share-card">
             <div class="app-share-copy">
                 <div class="app-share-head">
@@ -245,9 +237,8 @@
         if (cta) cta.textContent = 'Abriendo App Store…';
         setTimeout(() => { window.location.href = iosUrl; }, 120);
       }
-      const btns = [...document.querySelectorAll('[data-app-lang]')];
       let curAppLang = 'es';
-      const setLang = (code, broadcast = false) => {
+      const setLang = code => {
         const en = code === 'en';
         curAppLang = en ? 'en' : 'es';
         document.documentElement.lang = curAppLang;
@@ -265,26 +256,17 @@
         if (isAndroid) { cta.href = androidUrl; cta.textContent = en ? 'Download on Google Play' : 'Descargar en Google Play'; }
         else if (isIOS) { cta.href = iosUrl; cta.textContent = en ? 'Download on App Store' : 'Descargar en App Store'; }
         else { cta.href = iosUrl; cta.textContent = en ? 'Download for iPhone & iPad' : 'Descargar para iPhone y iPad'; }
-        btns.forEach(b => {
-          const on = b.dataset.appLang === curAppLang;
-          b.classList.toggle('is-active', on);
-          b.setAttribute('aria-pressed', String(on));
-        });
-        if (broadcast && window.EBPLang?.get?.() !== curAppLang) {
-          window.EBPLang?.set?.(curAppLang);
-        }
       };
-      btns.forEach(b => b.addEventListener('click', () => setLang(b.dataset.appLang, true)));
       window.addEventListener('ebp:langchange', ev => {
         const next = ev?.detail?.lang === 'en' ? 'en' : 'es';
-        if (next !== curAppLang) setLang(next, false);
+        if (next !== curAppLang) setLang(next);
       });
       let savedLang = 'es';
       try {
         const s = localStorage.getItem('ebp_web_lang') || localStorage.getItem('ebp-lang');
         if (s === 'en' || s === 'es') savedLang = s;
       } catch {}
-      setLang(window.EBPLang?.get?.() || savedLang, false);
+      setLang(window.EBPLang?.get?.() || savedLang);
     })();
     </script>
 </body>

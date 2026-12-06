@@ -23,8 +23,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/unified.css?v=20261205-v34">
-    <script defer src="/js/web-auth.js?v=20261205-v29"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261206-v44">
+    <script defer src="/js/web-auth.js?v=20261205-v33"></script>
     <script defer src="/js/unified.js?v=20261205-v34"></script>
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://himnarioebp.com/"},{"@type":"ListItem","position":2,"name":"Términos de servicio","item":"https://himnarioebp.com/terms"}]}</script>
 </head>
@@ -119,10 +119,6 @@
                 <a href="/privacy">Privacidad</a>
                 <a href="/terms" aria-current="page">Términos</a>
             </nav>
-            <div class="lang-seg-pill" role="group" aria-label="Idioma / Language">
-                <button type="button" class="lang-seg-btn is-active" data-doc-lang="es" aria-pressed="true">Español</button>
-                <button type="button" class="lang-seg-btn" data-doc-lang="en" aria-pressed="false">English</button>
-            </div>
         </div>
 
         <section id="lang-es"><div class="doc-head"><p class="eyebrow">HIMNARIO EL BUEN PASTOR</p><h1>Términos de servicio</h1><p class="doc-lead">Un espacio para alabar al Señor con respeto, cuidado y amor por nuestra comunidad.</p><p class="doc-date">Última actualización: 25 de noviembre de 2026</p></div><div class="doc-layout"><aside class="doc-toc"><p class="doc-toc-title">En esta página</p><nav aria-label="Índice del documento" data-toc="es"></nav></aside><article class="doc-article">
@@ -295,8 +291,7 @@
         setActiveToc(sec, activeId);
       };
 
-      const btns = [...document.querySelectorAll('[data-doc-lang]')];
-      const setLang = (code, broadcast = false) => {
+      const setLang = code => {
         const isEn = code === 'en';
         currentLang = isEn ? 'en' : 'es';
         lockedId = null;
@@ -304,24 +299,15 @@
         document.documentElement.lang = currentLang;
         document.getElementById('lang-es').hidden = isEn;
         document.getElementById('lang-en').hidden = !isEn;
-        btns.forEach(b => {
-          const on = b.dataset.docLang === currentLang;
-          b.classList.toggle('is-active', on);
-          b.setAttribute('aria-pressed', String(on));
-        });
-        if (broadcast && window.EBPLang?.get?.() !== currentLang) {
-          window.EBPLang?.set?.(currentLang);
-        }
         requestAnimationFrame(updateScrollSpy);
       };
-      btns.forEach(b => b.addEventListener('click', () => setLang(b.dataset.docLang, true)));
       window.addEventListener('ebp:langchange', ev => {
         const next = ev?.detail?.lang === 'en' ? 'en' : 'es';
-        if (next !== currentLang) setLang(next, false);
+        if (next !== currentLang) setLang(next);
       });
       try {
-        const saved = localStorage.getItem('ebp_web_lang') || localStorage.getItem('ebp-lang');
-        if (saved === 'en') setLang('en', false);
+        const saved = window.EBPLang?.get?.() || localStorage.getItem('ebp_web_lang') || localStorage.getItem('ebp-lang');
+        if (saved === 'en') setLang('en');
       } catch {}
       window.addEventListener('scroll', updateScrollSpy, { passive: true });
 

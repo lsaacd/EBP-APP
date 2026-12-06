@@ -1425,17 +1425,6 @@ body.dark .audio-dock .dock-play { background: #fcf9f2; color: #140909; }
 .doc-subnav-links a[aria-current="page"] { color: #fcf9f2; background: var(--ebp-burgundy); }
 body.dark .doc-subnav-links a[aria-current="page"] { background: #fcf9f2; color: #120f0f; }
 
-/* Clean ES | EN segmented toggle (replaces ugly <select> on legal pages) */
-.lang-seg-pill {
-  display: inline-flex; padding: 3px; border-radius: 999px;
-  background: var(--surface); border: 1px solid var(--line);
-}
-.lang-seg-btn {
-  border: 0; border-radius: 999px; padding: 6px 14px; background: transparent;
-  color: var(--muted); font: 600 13px/1 var(--font-sans); cursor: pointer;
-}
-.lang-seg-btn.is-active { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
-
 .doc-head { max-width: 720px; margin-bottom: 40px; }
 .doc-head .eyebrow { font: 600 12px/1 var(--font-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ebp-burgundy); margin: 0 0 12px; }
 body.dark .doc-head .eyebrow { color: #a69c91; }
@@ -2287,6 +2276,30 @@ body.dark .member-card { background: linear-gradient(180deg, #171515 0%, #121010
   display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px;
   background: var(--surface); border: 1px solid var(--line); color: var(--ink);
   font: 600 12.5px/1 var(--font-sans); text-decoration: none;
+}
+.member-actions { display: flex; flex-direction: column; gap: 10px; }
+.member-btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.member-btn-row > .ch-action-primary-full,
+.member-btn-row > .ch-btn-secondary { flex: 1 1 auto; }
+.member-app-link { width: 100%; justify-content: center; }
+.member-status-pill {
+  display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 16px;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font: 600 13.5px/1 var(--font-sans); flex: 1 1 auto;
+}
+.member-status-pill.is-friend {
+  border-color: rgba(110, 22, 25, 0.25); background: rgba(110, 22, 25, 0.08); color: var(--ebp-burgundy);
+}
+body.dark .member-status-pill.is-friend {
+  border-color: rgba(252, 249, 242, 0.22); background: rgba(252, 249, 242, 0.10); color: #fcf9f2;
+}
+.member-action-notice {
+  margin: 0; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid rgba(110, 22, 25, 0.24); background: rgba(110, 22, 25, 0.07);
+  color: var(--ebp-burgundy); font: 500 13px/1.4 var(--font-sans);
+}
+body.dark .member-action-notice {
+  border-color: rgba(252, 249, 242, 0.20); background: rgba(252, 249, 242, 0.08); color: #fcf9f2;
 }
 
 /* Upgraded Web Share Hymn Dialog (overrides legacy sharing.css cleanly) */

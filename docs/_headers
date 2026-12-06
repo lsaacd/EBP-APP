@@ -46,6 +46,17 @@
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   X-Robots-Tag: noindex, nofollow, noarchive
 
+# Member profile links carry account UUIDs — prevent indexing and referrer leakage.
+/member
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/member/*
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow, noarchive
+
 /README.md
   X-Robots-Tag: noindex, nofollow, noarchive
 

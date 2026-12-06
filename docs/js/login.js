@@ -144,9 +144,23 @@
       chipDirectory: 'Directorio activo',
       chipNotifsOn: 'Notificaciones activas',
       commActivityTitle: 'Actividad y amistades',
-      emptyFriends: 'Aún no tienes amistades agregadas. Conecta con hermanos de tu iglesia desde la app.',
+      emptyFriends: 'Aún no tienes amistades agregadas. Explora tu congregación en Iglesias para conectar con hermanos.',
       emptyNotifs: 'No tienes notificaciones recientes.',
-      pendingIncomingNote: n => `Tienes ${n} solicitud${n === 1 ? '' : 'es'} de amistad pendiente${n === 1 ? '' : 's'} (responde en la app).`,
+      pendingIncomingNote: n => `Tienes ${n} solicitud${n === 1 ? '' : 'es'} de amistad pendiente${n === 1 ? '' : 's'}.`,
+      secIncoming: 'Solicitudes recibidas',
+      secOutgoing: 'Solicitudes enviadas',
+      secFriends: 'Amistades',
+      btnAccept: 'Aceptar',
+      btnDecline: 'Rechazar',
+      btnCancelReq: 'Cancelar',
+      btnUnfriend: 'Quitar',
+      confirmUnfriend: '¿Quitar?',
+      confirmYes: 'Sí',
+      confirmNo: 'No',
+      browseChurchesCta: 'Ver hermanos en Iglesias →',
+      friendErrVerify: 'Verifica tu correo electrónico para gestionar solicitudes de amistad.',
+      friendErrRate: 'Has realizado demasiadas acciones. Intenta de nuevo más tarde.',
+      friendErrGeneric: 'No se pudo completar la acción. Intenta de nuevo.',
       notifTypes: {
         comment_like: 'le gustó tu comentario',
         comment_reply: 'respondió a tu comentario',
@@ -388,9 +402,23 @@
       chipDirectory: 'In directory',
       chipNotifsOn: 'Notifications on',
       commActivityTitle: 'Activity & friends',
-      emptyFriends: 'No friends added yet. Connect with members of your church in the app.',
+      emptyFriends: 'No friends added yet. Browse your congregation in Churches to connect with members.',
       emptyNotifs: 'No recent notifications.',
-      pendingIncomingNote: n => `You have ${n} pending friend request${n === 1 ? '' : 's'} (respond in the app).`,
+      pendingIncomingNote: n => `You have ${n} pending friend request${n === 1 ? '' : 's'}.`,
+      secIncoming: 'Incoming requests',
+      secOutgoing: 'Sent requests',
+      secFriends: 'Friends',
+      btnAccept: 'Accept',
+      btnDecline: 'Decline',
+      btnCancelReq: 'Cancel',
+      btnUnfriend: 'Remove',
+      confirmUnfriend: 'Remove?',
+      confirmYes: 'Yes',
+      confirmNo: 'No',
+      browseChurchesCta: 'Browse members in Churches →',
+      friendErrVerify: 'Please verify your email address before managing friend requests.',
+      friendErrRate: 'Too many requests. Please try again later.',
+      friendErrGeneric: 'Could not complete that action. Please try again.',
       notifTypes: {
         comment_like: 'liked your comment',
         comment_reply: 'replied to your comment',
@@ -604,12 +632,19 @@
   let admLoadedOnce = false;
   let admLastUpdatedTs = 0;
 
+  const VALID_USER_ID_RE = /^[a-z0-9-]{8,64}$/i;
+
   const memberState = {
     choirs: [],
     choirsBySlug: {},
     churches: [],
     friends: [],
+    incoming: [],
+    outgoing: [],
     pendingIncoming: 0,
+    friendBusy: new Set(),
+    confirmUnfriendId: null,
+    friendNotice: '',
     notifications: [],
     unreadNotifs: 0,
   };
@@ -632,10 +667,18 @@
       const raw = new URLSearchParams(location.search).get('next');
       if (!raw || typeof raw !== 'string') return null;
       const trimmed = raw.trim();
-      if (!trimmed.startsWith('/') || trimmed.startsWith('//') || /^\/login(?:[/?#]|$)/i.test(trimmed)) {
+      if (
+        !trimmed.startsWith('/') ||
+        trimmed.startsWith('//') ||
+        trimmed.startsWith('/\\') ||
+        /[\u0000-\u001F\u007F]/.test(trimmed)
+      ) {
         return null;
       }
-      return trimmed;
+      const resolved = new URL(trimmed, location.origin);
+      if (resolved.origin !== location.origin) return null;
+      if (/^\/login(?:[/?#]|$)/i.test(resolved.pathname)) return null;
+      return resolved.pathname + resolved.search + resolved.hash;
     } catch {
       return null;
     }
@@ -893,8 +936,13 @@
     if (friendsRes.ok && friendsRes.data) {
       const accepted = Array.isArray(friendsRes.data.friends) ? friendsRes.data.friends : [];
       const incoming = Array.isArray(friendsRes.data.incoming) ? friendsRes.data.incoming : [];
+      const outgoing = Array.isArray(friendsRes.data.outgoing) ? friendsRes.data.outgoing : [];
       memberState.friends = accepted;
+      memberState.incoming = incoming;
+      memberState.outgoing = outgoing;
       memberState.pendingIncoming = incoming.length;
+      memberState.confirmUnfriendId = null;
+      memberState.friendNotice = '';
     }
     if (notifsRes.ok && notifsRes.data) {
       memberState.notifications = Array.isArray(notifsRes.data.notifications) ? notifsRes.data.notifications : [];
@@ -1013,6 +1061,140 @@
     $('prof-notif-friends').checked = u.notifyFriends !== false;
   }
 
+  function safeAvatarUrl(raw) {
+    const prefix = window.EBPAuth?.AVATAR_CDN_PREFIX || 'https://audio.himnarioebp.com/';
+    return typeof raw === 'string' && raw.startsWith(prefix) ? raw : null;
+  }
+
+  function makeMiniAvatar(avatarUrl, initialsOrName) {
+    const av = el('div', 'ws-mini-av');
+    const safeUrl = safeAvatarUrl(avatarUrl);
+    const fallback = String(initialsOrName || 'U').trim().slice(0, 2).toUpperCase() || 'U';
+    if (safeUrl) {
+      const img = document.createElement('img');
+      img.src = safeUrl;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => { av.textContent = fallback; };
+      av.appendChild(img);
+    } else {
+      av.textContent = fallback;
+    }
+    return av;
+  }
+
+  function mapFriendError(res) {
+    const d = t();
+    if (!res) return d.friendErrGeneric;
+    if (res.status === 429 || res.data?.error === 'rate_limited') return d.friendErrRate;
+    if (res.status === 403 || res.data?.error === 'email_not_verified') return d.friendErrVerify;
+    return d.friendErrGeneric;
+  }
+
+  async function handleDesktopFriendAction(kind, person) {
+    if (!window.EBPAuth?.isSignedIn?.() || !person || !VALID_USER_ID_RE.test(String(person.id || ''))) return;
+    const id = String(person.id);
+    if (memberState.friendBusy.has(id)) return;
+    memberState.friendBusy.add(id);
+    memberState.friendNotice = '';
+    renderMemberCommunityCard();
+    try {
+      let res;
+      if (kind === 'accept') {
+        res = await window.EBPAuth.apiFetch(`/friends/requests/${encodeURIComponent(id)}/accept`, { method: 'POST' });
+      } else {
+        res = await window.EBPAuth.apiFetch(`/friends/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      }
+      if (!res?.ok) {
+        memberState.friendNotice = mapFriendError(res);
+      } else if (kind === 'accept') {
+        memberState.incoming = memberState.incoming.filter(x => x.id !== id);
+        if (!memberState.friends.some(x => x.id === id)) {
+          memberState.friends = [...memberState.friends, person].sort((a, b) =>
+            String(a.name || '').localeCompare(String(b.name || '')),
+          );
+        }
+        memberState.pendingIncoming = memberState.incoming.length;
+      } else if (kind === 'decline') {
+        memberState.incoming = memberState.incoming.filter(x => x.id !== id);
+        memberState.pendingIncoming = memberState.incoming.length;
+      } else if (kind === 'cancel') {
+        memberState.outgoing = memberState.outgoing.filter(x => x.id !== id);
+      } else if (kind === 'unfriend') {
+        memberState.friends = memberState.friends.filter(x => x.id !== id);
+        if (memberState.confirmUnfriendId === id) memberState.confirmUnfriendId = null;
+      }
+    } catch {
+      memberState.friendNotice = t().friendErrGeneric;
+    } finally {
+      memberState.friendBusy.delete(id);
+      renderMemberWorkspace();
+    }
+  }
+
+  function buildFriendRow(f, kind) {
+    const d = t();
+    const validId = VALID_USER_ID_RE.test(String(f?.id || ''));
+    const busy = validId && memberState.friendBusy.has(f.id);
+    const row = el('div', 'ws-mini-row ws-friend-row' + (kind === 'incoming' ? ' is-unread' : ''));
+
+    const link = el(validId ? 'a' : 'div', 'ws-friend-link');
+    if (validId) link.href = `/member/?id=${encodeURIComponent(f.id)}`;
+    link.appendChild(makeMiniAvatar(f.avatarUrl, f.initials || f.name));
+    const body = el('div', 'ws-mini-body');
+    body.appendChild(el('strong', '', f.name || 'Miembro'));
+    const sub = [
+      f.ministry ? ministryLabel(f.ministry) : null,
+      f.choir ? choirLabel(f.choir) : null,
+      f.churchName ? churchDisplayName(f.churchName) : null,
+    ].filter(Boolean).join(' · ');
+    if (sub) body.appendChild(el('small', '', sub));
+    link.appendChild(body);
+    row.appendChild(link);
+
+    if (!validId) return row;
+
+    const actions = el('div', 'ws-friend-actions');
+    if (kind === 'incoming') {
+      const acceptBtn = el('button', 'ws-friend-btn is-primary', d.btnAccept);
+      acceptBtn.type = 'button';
+      acceptBtn.disabled = busy;
+      acceptBtn.addEventListener('click', () => void handleDesktopFriendAction('accept', f));
+      const declineBtn = el('button', 'ws-friend-btn', d.btnDecline);
+      declineBtn.type = 'button';
+      declineBtn.disabled = busy;
+      declineBtn.addEventListener('click', () => void handleDesktopFriendAction('decline', f));
+      actions.append(acceptBtn, declineBtn);
+    } else if (kind === 'outgoing') {
+      const cancelBtn = el('button', 'ws-friend-btn', d.btnCancelReq);
+      cancelBtn.type = 'button';
+      cancelBtn.disabled = busy;
+      cancelBtn.addEventListener('click', () => void handleDesktopFriendAction('cancel', f));
+      actions.appendChild(cancelBtn);
+    } else if (memberState.confirmUnfriendId === f.id) {
+      actions.appendChild(el('span', 'ws-friend-confirm-lbl', d.confirmUnfriend));
+      const yesBtn = el('button', 'ws-friend-btn is-danger', d.confirmYes);
+      yesBtn.type = 'button';
+      yesBtn.disabled = busy;
+      yesBtn.addEventListener('click', () => void handleDesktopFriendAction('unfriend', f));
+      const noBtn = el('button', 'ws-friend-btn', d.confirmNo);
+      noBtn.type = 'button';
+      noBtn.disabled = busy;
+      noBtn.addEventListener('click', () => { memberState.confirmUnfriendId = null; renderMemberCommunityCard(); });
+      actions.append(yesBtn, noBtn);
+    } else {
+      const rmBtn = el('button', 'ws-friend-btn is-subtle', d.btnUnfriend);
+      rmBtn.type = 'button';
+      rmBtn.disabled = busy;
+      rmBtn.addEventListener('click', () => { memberState.confirmUnfriendId = f.id; renderMemberCommunityCard(); });
+      actions.appendChild(rmBtn);
+    }
+    row.appendChild(actions);
+    return row;
+  }
+
   function renderMemberCommunityCard() {
     const d = t();
     document.querySelectorAll('[data-comm-tab]').forEach(btn => {
@@ -1027,39 +1209,34 @@
 
     if (fList) {
       fList.innerHTML = '';
-      if (memberState.pendingIncoming > 0) {
-        const note = el('div', 'ws-mini-row is-unread');
-        const body = el('div', 'ws-mini-body');
-        body.appendChild(el('strong', '', d.pendingIncomingNote(memberState.pendingIncoming)));
-        note.appendChild(body);
-        fList.appendChild(note);
+      if (memberState.friendNotice) {
+        const err = el('p', 'ws-friend-notice', memberState.friendNotice);
+        err.setAttribute('role', 'status');
+        fList.appendChild(err);
       }
-      if (!memberState.friends.length) {
-        fList.appendChild(el('p', 'ws-mini-empty', d.emptyFriends));
+      const hasAny = memberState.incoming.length > 0 || memberState.outgoing.length > 0 || memberState.friends.length > 0;
+      if (!hasAny) {
+        const emptyWrap = el('div', 'ws-mini-empty-wrap');
+        emptyWrap.appendChild(el('p', 'ws-mini-empty', d.emptyFriends));
+        const chCta = el('a', 'ws-inline-link', d.browseChurchesCta);
+        chCta.href = '/churches/';
+        emptyWrap.appendChild(chCta);
+        fList.appendChild(emptyWrap);
       } else {
-        memberState.friends.slice(0, 12).forEach(f => {
-          const row = el('a', 'ws-mini-row');
-          row.href = `/member/?id=${encodeURIComponent(f.id)}`;
-          const av = el('div', 'ws-mini-av');
-          if (typeof f.avatarUrl === 'string' && f.avatarUrl.startsWith(window.EBPAuth.AVATAR_CDN_PREFIX)) {
-            const img = document.createElement('img');
-            img.src = f.avatarUrl;
-            img.alt = '';
-            av.appendChild(img);
-          } else {
-            av.textContent = (f.initials || f.name?.slice(0, 2) || 'U').toUpperCase();
+        if (memberState.incoming.length > 0) {
+          fList.appendChild(el('p', 'ws-mini-sec-label', `${d.secIncoming} (${memberState.incoming.length})`));
+          memberState.incoming.slice(0, 20).forEach(f => fList.appendChild(buildFriendRow(f, 'incoming')));
+        }
+        if (memberState.outgoing.length > 0) {
+          fList.appendChild(el('p', 'ws-mini-sec-label', `${d.secOutgoing} (${memberState.outgoing.length})`));
+          memberState.outgoing.slice(0, 20).forEach(f => fList.appendChild(buildFriendRow(f, 'outgoing')));
+        }
+        if (memberState.friends.length > 0) {
+          if (memberState.incoming.length > 0 || memberState.outgoing.length > 0) {
+            fList.appendChild(el('p', 'ws-mini-sec-label', `${d.secFriends} (${memberState.friends.length})`));
           }
-          const body = el('div', 'ws-mini-body');
-          body.appendChild(el('strong', '', f.name || 'Miembro'));
-          const sub = [
-            f.ministry ? ministryLabel(f.ministry) : null,
-            f.choir ? choirLabel(f.choir) : null,
-            f.churchName ? churchDisplayName(f.churchName) : null,
-          ].filter(Boolean).join(' · ');
-          if (sub) body.appendChild(el('small', '', sub));
-          row.append(av, body);
-          fList.appendChild(row);
-        });
+          memberState.friends.slice(0, 30).forEach(f => fList.appendChild(buildFriendRow(f, 'friend')));
+        }
       }
     }
 
@@ -1070,15 +1247,7 @@
       } else {
         memberState.notifications.slice(0, 15).forEach(n => {
           const row = el('div', 'ws-mini-row' + (!n.readAt ? ' is-unread' : ''));
-          const av = el('div', 'ws-mini-av');
-          if (typeof n.actorAvatarUrl === 'string' && n.actorAvatarUrl.startsWith(window.EBPAuth.AVATAR_CDN_PREFIX)) {
-            const img = document.createElement('img');
-            img.src = n.actorAvatarUrl;
-            img.alt = '';
-            av.appendChild(img);
-          } else {
-            av.textContent = (n.actorName || 'E').slice(0, 2).toUpperCase();
-          }
+          const av = makeMiniAvatar(n.actorAvatarUrl, n.actorName || 'E');
           const body = el('div', 'ws-mini-body');
           const verb = d.notifTypes[n.type] || n.type;
           body.appendChild(el('strong', '', `${n.actorName || 'Miembro'} ${verb}`));

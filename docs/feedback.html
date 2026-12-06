@@ -24,8 +24,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/unified.css?v=20261205-v34">
-    <script defer src="/js/web-auth.js?v=20261205-v29"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261206-v44">
+    <script defer src="/js/web-auth.js?v=20261205-v33"></script>
     <script defer src="/js/unified.js?v=20261205-v34"></script>
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://himnarioebp.com/"},{"@type":"ListItem","position":2,"name":"Comentarios","item":"https://himnarioebp.com/feedback"}]}</script>
 </head>
@@ -118,10 +118,6 @@
                 <a href="/privacy">Privacidad</a>
                 <a href="/terms">Términos</a>
             </nav>
-            <div class="lang-seg-pill" role="group" aria-label="Idioma / Language">
-                <button type="button" class="lang-seg-btn is-active" data-fb-lang="es" aria-pressed="true">Español</button>
-                <button type="button" class="lang-seg-btn" data-fb-lang="en" aria-pressed="false">English</button>
-            </div>
         </div>
 
         <div class="doc-head">
@@ -302,7 +298,6 @@
       const charEl = document.getElementById('fb-char-count');
       const submitBtn = document.getElementById('fb-submit');
       const pillsWrap = document.getElementById('fb-cat-pills');
-      const langBtns = [...document.querySelectorAll('[data-fb-lang]')];
       const getTopic = () => TOPICS.find(t => t.key === selectedTopicKey) || TOPICS[0];
 
       function renderTopics() {
@@ -342,26 +337,15 @@
         document.getElementById('fb-ok-title').textContent = d.okTitle;
         document.getElementById('fb-ok-body').textContent = d.okBody;
         document.getElementById('fb-send-another').textContent = d.another;
-
-        langBtns.forEach(b => {
-          const on = b.dataset.fbLang === lang;
-          b.classList.toggle('is-active', on);
-          b.setAttribute('aria-pressed', String(on));
-        });
         renderTopics();
       }
 
-      langBtns.forEach(b => b.addEventListener('click', () => {
-        lang = b.dataset.fbLang === 'en' ? 'en' : 'es';
-        renderUI();
-        if (window.EBPLang?.get?.() !== lang) window.EBPLang?.set?.(lang);
-      }));
       window.addEventListener('ebp:langchange', ev => {
         const next = ev?.detail?.lang === 'en' ? 'en' : 'es';
         if (next !== lang) { lang = next; renderUI(); }
       });
       try {
-        const saved = localStorage.getItem('ebp_web_lang') || localStorage.getItem('ebp-lang');
+        const saved = window.EBPLang?.get?.() || localStorage.getItem('ebp_web_lang') || localStorage.getItem('ebp-lang');
         if (saved === 'en' || saved === 'es') lang = saved;
       } catch {}
       msgEl.addEventListener('input', () => {

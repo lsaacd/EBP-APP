@@ -234,3 +234,47 @@ test('Web client bundles enforce login-only gating, UGC terms version, and Apple
   assert.match(hymnComments, /async function handlePostComment\([^)]*\)\s*\{\s*if \(!isSignedIn\(\)\) return;/);
   assert.match(hymnComments, /if \(guestGateEl\) guestGateEl\.hidden = signed;\s*if \(barEl\) barEl\.hidden = !signed;/);
 });
+
+test('Web friend requests and profile bundles enforce strict avatar allowlist, ID validation, redirect & header hardening', () => {
+  const loginJs = fs.readFileSync(path.join(ROOT, 'docs/js/login.js'), 'utf8');
+  const churchesJs = fs.readFileSync(path.join(ROOT, 'docs/js/churches-pro.js'), 'utf8');
+  const memberHtml = fs.readFileSync(path.join(ROOT, 'docs/member/index.html'), 'utf8');
+  const headersFile = fs.readFileSync(path.join(ROOT, 'docs/_headers'), 'utf8');
+
+  // Strict R2 avatar origin allowlist + no-referrer (blocks external SSRF/IP-tracker images)
+  assert.match(loginJs, /AVATAR_CDN_PREFIX[\s\S]*?referrerPolicy\s*=\s*'no-referrer'/);
+  assert.match(churchesJs, /AVATAR_CDN_PREFIX[\s\S]*?referrerPolicy\s*=\s*'no-referrer'/);
+  assert.doesNotMatch(churchesJs, /function safeAvatarUrl[\s\S]{0,160}\/\^https:\\\/\\\//);
+  assert.match(memberHtml, /AVATAR_CDN_PREFIX\s*=\s*'https:\/\/audio\.himnarioebp\.com\/'/);
+  assert.match(memberHtml, /im\.referrerPolicy\s*=\s*'no-referrer'/);
+
+  // Strict UUID/ID regex validation before friend mutations
+  assert.match(loginJs, /VALID_USER_ID_RE\s*=\s*\/\^\[a-z0-9-\]\{8,64\}\$\/i/);
+  assert.match(churchesJs, /VALID_MEMBER_ID_RE\s*=\s*\/\^\[a-z0-9-\]\{8,64\}\$\/i/);
+  assert.match(memberHtml, /VALID_ID_RE\s*=\s*\/\^\[a-z0-9-\]\{8,64\}\$\/i/);
+
+  // Open-redirect hardening on /login ?next=
+  assert.match(loginJs, /trimmed\.startsWith\('\/\\\\'\)/);
+  assert.match(loginJs, /new URL\(trimmed,\s*location\.origin\)/);
+  assert.match(loginJs, /resolved\.origin !== location\.origin/);
+
+  // /member headers prevent search indexing & referrer UUID leaks
+  assert.match(headersFile, /\/member\r?\n[\s\S]*?Referrer-Policy:\s*no-referrer[\s\S]*?X-Robots-Tag:\s*noindex/);
+
+  // Zero duplicate in-page language toggles on unified-navbar pages
+  for (const rel of [
+    'docs/member/index.html',
+    'docs/app/index.html',
+    'docs/support.html',
+    'docs/feedback.html',
+    'docs/privacy.html',
+    'docs/terms.html',
+    'docs/identidad.html',
+    'docs/churches/index.html',
+    'docs/login.html',
+    'docs/index.html',
+  ]) {
+    const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.doesNotMatch(html, /class="lang-seg-pill"/, `${rel} must not contain duplicate .lang-seg-pill`);
+  }
+});

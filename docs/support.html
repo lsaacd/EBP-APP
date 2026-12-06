@@ -28,10 +28,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/unified.css?v=20261205-v34">
-    <script defer src="/js/web-auth.js?v=20261205-v29"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261206-v44">
+    <script defer src="/js/web-auth.js?v=20261205-v33"></script>
     <script defer src="/js/unified.js?v=20261205-v34"></script>
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Cómo cargo o respaldo mis favoritos y listas de la web en la nube?","acceptedAnswer":{"@type":"Answer","text":"Abre himnarioebp.com/login e inicia sesión con Apple, Google o correo electrónico. Los favoritos y listas guardados en tu navegador se combinan automáticamente con tu cuenta en la nube (sin borrar ninguno de los dos lados) y quedan sincronizados con iPhone, iPad y Android."}},{"@type":"Question","name":"¿Qué cambios puedo hacer en la web y cuáles requieren la aplicación móvil?","acceptedAnswer":{"@type":"Answer","text":"En la web (Mi cuenta) puedes sincronizar favoritos y listas, editar tu nombre, ministerio, coro, iglesia vinculada, ubicación, preferencias de privacidad y notificaciones, y dar Me gusta o comentar en alabanzas. Subir o quitar foto de perfil, eliminar la cuenta permanentemente, gestionar solicitudes de amistad, sugerir nuevos coros, descargar audio sin conexión y activar notificaciones push requieren la aplicación oficial de iOS o Android."}},{"@type":"Question","name":"¿Cómo descargo grabaciones para escucharlas sin conexión?","acceptedAnswer":{"@type":"Answer","text":"Abre cualquier alabanza con audio en la aplicación móvil y toca el botón de descarga junto al reproductor, o usa Descargar todo en Ajustes para escuchar sin señal."}},{"@type":"Question","name":"¿Cómo instalo la aplicación en Android?","acceptedAnswer":{"@type":"Answer","text":"Android está en prueba cerrada oficial de Google Play. Únete al grupo oficial de evaluadores en Google Groups con tu cuenta de Google y luego instala la app desde el enlace de Google Play."}},{"@type":"Question","name":"¿Cómo sugiero o actualizo una iglesia en el mapa?","acceptedAnswer":{"@type":"Answer","text":"Puedes sugerir una nueva congregación o proponer correcciones de horarios, dirección o fotos desde el mapa de Iglesias en himnarioebp.com/churches/ o desde la app móvil."}}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://himnarioebp.com/"},{"@type":"ListItem","position":2,"name":"Soporte","item":"https://himnarioebp.com/support"}]}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Cómo cargo o respaldo mis favoritos y listas de la web en la nube?","acceptedAnswer":{"@type":"Answer","text":"Abre himnarioebp.com/login e inicia sesión con Apple, Google o correo electrónico. Los favoritos y listas guardados en tu navegador se combinan automáticamente con tu cuenta en la nube (sin borrar ninguno de los dos lados) y quedan sincronizados con iPhone, iPad y Android."}},{"@type":"Question","name":"¿Qué cambios puedo hacer en la web y cuáles requieren la aplicación móvil?","acceptedAnswer":{"@type":"Answer","text":"En la web (Mi cuenta) puedes sincronizar favoritos y listas, editar tu nombre, ministerio, coro, iglesia vinculada, ubicación, preferencias de privacidad y notificaciones, enviar y responder solicitudes de amistad, y dar Me gusta o comentar en alabanzas. Subir o quitar foto de perfil, eliminar la cuenta permanentemente, bloquear cuentas, compartir listas, sugerir nuevos coros, descargar audio sin conexión y activar notificaciones push requieren la aplicación oficial de iOS o Android."}},{"@type":"Question","name":"¿Cómo descargo grabaciones para escucharlas sin conexión?","acceptedAnswer":{"@type":"Answer","text":"Abre cualquier alabanza con audio en la aplicación móvil y toca el botón de descarga junto al reproductor, o usa Descargar todo en Ajustes para escuchar sin señal."}},{"@type":"Question","name":"¿Cómo instalo la aplicación en Android?","acceptedAnswer":{"@type":"Answer","text":"Android está en prueba cerrada oficial de Google Play. Únete al grupo oficial de evaluadores en Google Groups con tu cuenta de Google y luego instala la app desde el enlace de Google Play."}},{"@type":"Question","name":"¿Cómo sugiero o actualizo una iglesia en el mapa?","acceptedAnswer":{"@type":"Answer","text":"Puedes sugerir una nueva congregación o proponer correcciones de horarios, dirección o fotos desde el mapa de Iglesias en himnarioebp.com/churches/ o desde la app móvil."}}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://himnarioebp.com/"},{"@type":"ListItem","position":2,"name":"Soporte","item":"https://himnarioebp.com/support"}]}]}</script>
 </head>
 <body>
     <div class="cwb-nav-shell">
@@ -122,10 +122,6 @@
                 <a href="/privacy">Privacidad</a>
                 <a href="/terms">Términos</a>
             </nav>
-            <div class="lang-seg-pill" role="group" aria-label="Idioma / Language">
-                <button type="button" class="lang-seg-btn is-active" data-sup-lang="es" aria-pressed="true">Español</button>
-                <button type="button" class="lang-seg-btn" data-sup-lang="en" aria-pressed="false">English</button>
-            </div>
         </div>
 
         <div class="sup-desk-grid">
@@ -231,7 +227,7 @@
           qaTitle: 'Preguntas frecuentes',
           items: [
             ['¿Cómo cargo o respaldo mis favoritos y listas de la web en la nube?', 'Abre ', { text: 'Iniciar sesión / Mi cuenta →', href: '/login' }, ' y entra con Apple, Google o correo electrónico. Al iniciar sesión, los favoritos y listas guardados en este navegador se combinan automáticamente con los de tu cuenta en la nube (sin borrar los que ya tenías) y quedan sincronizados con iPhone, iPad y Android. Cuando hagas cambios en ', { text: 'Favoritos →', href: '/favoritos' }, ' o en cualquier alabanza mientras tienes sesión iniciada, se guardan automáticamente; también puedes pulsar «Sincronizar» en ', { text: 'Mi cuenta →', href: '/login' }, ' en cualquier momento.'],
-            ['¿Qué cambios puedo hacer en la web y cuáles requieren la aplicación móvil?', 'En la web (', { text: 'Mi cuenta →', href: '/login' }, ') puedes sincronizar favoritos y listas, editar tu nombre, ministerio, coro, iglesia vinculada, ubicación, preferencias de privacidad y notificaciones, consultar tus amistades aceptadas y dar «Me gusta» o comentar en las alabanzas. Para cambios que aún requieren la aplicación móvil en iPhone, iPad o Android — como subir o quitar tu foto de perfil («Restaurar foto de Google»), eliminar tu cuenta permanentemente, aceptar o enviar solicitudes de amistad, bloquear cuentas, compartir listas con hermanos, sugerir un nuevo coro, descargar grabaciones sin conexión o activar notificaciones push — abre la ', { text: 'aplicación oficial →', href: '/app/' }, '.'],
+            ['¿Qué cambios puedo hacer en la web y cuáles requieren la aplicación móvil?', 'En la web (', { text: 'Mi cuenta →', href: '/login' }, ') puedes sincronizar favoritos y listas, editar tu nombre, ministerio, coro, iglesia vinculada, ubicación, preferencias de privacidad y notificaciones, enviar o responder solicitudes de amistad (en Mi cuenta, Iglesias y perfiles de miembros), ver tus notificaciones y dar «Me gusta» o comentar en las alabanzas. Para acciones exclusivas de la app móvil en iPhone, iPad o Android — como subir o quitar tu foto de perfil («Restaurar foto de Google»), eliminar tu cuenta permanentemente, bloquear cuentas, compartir listas con hermanos, sugerir un nuevo coro, descargar grabaciones sin conexión o activar notificaciones push — abre la ', { text: 'aplicación oficial →', href: '/app/' }, '.'],
             ['¿Cómo cambio mi contraseña o elimino mi cuenta desde la web?', 'Para cambiar tu contraseña en la web, entra a ', { text: 'Iniciar sesión →', href: '/login' }, ' y pulsa «Restablecer contraseña» para recibir un enlace seguro por correo. La eliminación permanente de cuenta y datos sincronizados se realiza desde Ajustes → Cuenta → «Eliminar cuenta» dentro de la aplicación móvil; si ya no tienes acceso a la app, escríbenos desde tu correo registrado a ', { text: 'isaacduran167@gmail.com', href: 'mailto:isaacduran167@gmail.com?subject=Eliminaci%C3%B3n%20de%20cuenta%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, ' o revisa nuestra ', { text: 'Política de privacidad →', href: '/privacy' }, '.'],
             ['¿Cómo descargo grabaciones para escucharlas sin conexión?', 'Abre cualquier alabanza con audio en la aplicación móvil y toca el botón de descarga junto al reproductor, o usa «Descargar todo» en Ajustes para escuchar sin señal. En la web las grabaciones se reproducen en línea al instante.'],
             ['¿Cómo sincronizo mis favoritos entre iPhone, iPad, Android y la web?', 'Inicia sesión con la misma cuenta (Apple, Google o correo) en la app (versión 2.0) y en ', { text: 'himnarioebp.com/login →', href: '/login' }, '. Tus favoritos, listas, ministerio, coro e iglesia se respaldan y mantienen al día automáticamente.'],
@@ -256,7 +252,7 @@
           qaTitle: 'Common questions',
           items: [
             ['How do I load or upload my web favorites and playlists to the cloud?', 'Open ', { text: 'Sign in / My account →', href: '/login' }, ' and sign in with Apple, Google, or email. When you sign in, any favorites and playlists saved locally in this browser automatically merge with your cloud account (without deleting either side) and stay synced with iPhone, iPad, and Android. Any edits you make on ', { text: 'Favorites →', href: '/favoritos' }, ' or on any hymn while signed in sync automatically; you can also click “Sync now” anytime in ', { text: 'My account →', href: '/login' }, '.'],
-            ['What can I change on the web vs. what requires the mobile app?', 'On the web (', { text: 'My account →', href: '/login' }, '), you can sync favorites and playlists, edit your name, ministry, choir, linked church, location, privacy and notification toggles, view accepted friends and notifications, and like or comment on hymns. For actions that still require the official iOS or Android app—including uploading or removing a profile photo (“Restore Google Photo”), permanently deleting your account, sending or accepting friend requests, blocking accounts, sending shared playlists, suggesting a new choir, downloading recordings for offline listening, or enabling push notifications—please use the ', { text: 'mobile app →', href: '/app/' }, '.'],
+            ['What can I change on the web vs. what requires the mobile app?', 'On the web (', { text: 'My account →', href: '/login' }, '), you can sync favorites and playlists, edit your name, ministry, choir, linked church, location, privacy and notification toggles, send or respond to friend requests (in My account, Churches, and member profiles), view notifications, and like or comment on hymns. For actions that still require the official iOS or Android app—including uploading or removing a profile photo (“Restore Google Photo”), permanently deleting your account, blocking accounts, sending shared playlists, suggesting a new choir, downloading recordings for offline listening, or enabling push notifications—please use the ', { text: 'mobile app →', href: '/app/' }, '.'],
             ['How do I change my password or delete my account from the web?', 'To change your password from the web, open ', { text: 'Sign in →', href: '/login' }, ' and select “Reset password” to receive a secure reset link by email. Permanent account deletion is handled inside the mobile app under Settings → Account → “Delete Account”; if you cannot access the app, email us from your registered address at ', { text: 'isaacduran167@gmail.com', href: 'mailto:isaacduran167@gmail.com?subject=Account%20Deletion%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, ' or review full details in our ', { text: 'Privacy Policy →', href: '/privacy' }, '.'],
             ['How do I download recordings for offline playback?', 'Open any hymn with audio in the mobile app and tap the download button next to the player, or use “Download all” in Settings to listen without signal. On the web, recordings stream on demand.'],
             ['How do I sync favorites across iPhone, iPad, Android, and Web?', 'Sign in with the same account (Apple, Google, or email) in the mobile app (version 2.0) and at ', { text: 'himnarioebp.com/login →', href: '/login' }, '. Your favorites, playlists, ministry, choir, and church stay backed up and synced automatically.'],
@@ -330,30 +326,20 @@
         });
       }
 
-      const btns = [...document.querySelectorAll('[data-sup-lang]')];
-      function syncSupLang(next, broadcast = false) {
+      function syncSupLang(next) {
         lang = next === 'en' ? 'en' : 'es';
-        btns.forEach(x => {
-          const on = x.dataset.supLang === lang;
-          x.classList.toggle('is-active', on);
-          x.setAttribute('aria-pressed', String(on));
-        });
         render();
-        if (broadcast && window.EBPLang?.get?.() !== lang) {
-          window.EBPLang?.set?.(lang);
-        }
       }
-      btns.forEach(b => b.addEventListener('click', () => syncSupLang(b.dataset.supLang, true)));
       window.addEventListener('ebp:langchange', ev => {
         const next = ev?.detail?.lang === 'en' ? 'en' : 'es';
-        if (next !== lang) syncSupLang(next, false);
+        if (next !== lang) syncSupLang(next);
       });
       let initialLang = 'es';
       try {
         const saved = localStorage.getItem('ebp_web_lang') || localStorage.getItem('ebp-lang');
         if (saved === 'en' || saved === 'es') initialLang = saved;
       } catch {}
-      syncSupLang(window.EBPLang?.get?.() || initialLang, false);
+      syncSupLang(window.EBPLang?.get?.() || initialLang);
     })();
     </script>
 </body>

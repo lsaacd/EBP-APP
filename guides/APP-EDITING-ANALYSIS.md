@@ -1,5 +1,23 @@
 # App editing
 
+## December 6, 2026 — Navbar Duplicate Cleanup, Full Desktop Friend Requests & Web Security Hardening (`himnarioebp.com` `v20261206-v44`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`c7f5354c`** (`https://c7f5354c.ebp-himnario.pages.dev`) *(supersedes `89b68573`, `v20261206-v44`)*:
+  - **Removed Duplicate In-Page Nav Controls (`docs/member/index.html`, `docs/app/index.html`, `docs/support.html`, `docs/feedback.html`, `docs/privacy.html`, `docs/terms.html`, `docs/css/unified.css`):** Removed duplicate in-page `Español | English` `.lang-seg-pill` toggles across all 6 pages (and redundant `← Inicio` / `← Volver al inicio` bars on `/member/` and `/app/`) so the unified top navbar `ES / EN` dropdown (`ebp:langchange`) is the single source of truth; removed unused `.lang-seg-pill` / `.lang-seg-btn` CSS rules and aligned all `unified.css` (`v=20261206-v44`) & `web-auth.js` (`v=20261205-v33`) tags.
+  - **Full Desktop Friend Requests (`docs/js/login.js`, `docs/css/login.css`, `docs/login.html`, `docs/member/index.html`, `docs/js/churches-pro.js`, `docs/support.html`):**
+    - **`/login` (Mi cuenta → Amistades):** Upgraded `#ws-comm-friends-list` to render incoming requests (**`Aceptar`** via `POST /friends/requests/:id/accept`, **`Rechazar`** via `DELETE /friends/:id`), outgoing requests (**`Cancelar`** via `DELETE /friends/:id`), and accepted friends (with 2-step inline **`Quitar` → `¿Quitar? Sí / No`** confirmation), plus per-user concurrency locks and localized safe feedback for `403` (unverified email) / `429` (rate limit).
+    - **`/member/?id=<id>`:** Added `DOMContentLoaded`-sequenced `EBPAuth.apiFetch` loading when signed in so `/users/:id/public-profile` returns server-verified `friendStatus` (`self | none | incoming | outgoing | friends`), rendering interactive desktop **`Agregar amistad`**, **`Aceptar solicitud` / `Rechazar`**, **`Cancelar solicitud`**, 2-step **`Quitar amistad`**, or signed-out **`Iniciar sesión para agregar amistad`** (`/login?next=/member/?id=<id>`).
+    - **`/churches/` & `/support`:** Updated `churches-pro.js` incoming accept to use `POST /friends/requests/:id/accept` with localized `403`/`429` toast feedback, and updated `/support` FAQ (ES & EN) to reflect desktop friend request support.
+  - **Cybersecurity & Breach Hardening (`docs/js/login.js`, `docs/js/churches-pro.js`, `docs/member/index.html`, `docs/_headers`, `scripts/test-web-hymn-comments.cjs`):**
+    - Restricted avatar rendering across `login.js`, `churches-pro.js`, and `member/index.html` strictly to the trusted R2 CDN origin (`https://audio.himnarioebp.com/`) with `referrerPolicy = 'no-referrer'` (eliminating external SSRF/IP-tracking avatar URLs).
+    - Enforced strict UUID/ID regex validation (`/^[a-z0-9-]{8,64}$/i`) before any profile fetch or friend mutation (`0` outbound Worker calls on malformed `?id=`).
+    - Hardened `getSafeNextPath()` in `login.js` with `new URL(trimmed, location.origin)` + backslash (`/\`) & control-character rejection against open-redirect attacks.
+    - Added `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, and `X-Robots-Tag: noindex, nofollow, noarchive` on `/member` and `/member/*` in `docs/_headers` so member UUIDs never leak in referrers or search indexes.
+    - Added automated security regression tests in `scripts/test-web-hymn-comments.cjs`.
+- **Verification:** `node --check` (`login.js`, `churches-pro.js`), `tsc --noEmit`, all 17 `scripts/test-*.cjs` suites (**`216/216`** passed including new security assertions), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; live production QA on `https://himnarioebp.com/` (`/member/`, `/member/?id=bad..%2Fprobe`, `/app/`, `/support`, `/privacy`, `/terms`, `/login`, `/churches/?id=church-riverbank-ca`, `1440×900`, Dark Mode) verified `v20261206-v44` assets HTTP `200`, `0` `.lang-seg-pill` duplicates, `0` JS errors, `/member/` security headers live, `0` outbound API calls on malformed member IDs, and navbar `es` ↔ `en` switching across pages.
+
+---
+
 ## December 6, 2026 — Compact Street View (`Mirar`) Alternatives: Apple Look Around + Google Street View (`himnarioebp.com` `v20261206-v43`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`89b68573`** (`https://89b68573.ebp-himnario.pages.dev`) *(supersedes `ee4c806e`, `v20261206-v43`)*:

@@ -25,8 +25,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/unified.css?v=20261205-v34">
-    <script defer src="/js/web-auth.js?v=20261205-v28"></script>
+    <link rel="stylesheet" href="/css/unified.css?v=20261206-v44">
+    <script defer src="/js/web-auth.js?v=20261205-v33"></script>
     <script defer src="/js/unified.js?v=20261205-v34"></script>
 </head>
 <body>
@@ -72,7 +72,7 @@
 
     <!-- Mobile Vaul Bottom-Sheet Drawer -->
     <div id="cwb-backdrop" class="cwb-backdrop" aria-hidden="true"></div>
-    <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true">
+    <aside id="cwb-drawer" class="cwb-drawer" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true" inert>
         <div class="cwb-drawer-handle" aria-hidden="true"></div>
         <div class="cwb-drawer-head">
             <h2>Menú</h2>
@@ -112,20 +112,12 @@
     </aside>
 
     <main class="member-wrap">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-            <a class="v2-web-link" style="margin:0" href="/">← Inicio</a>
-            <div class="lang-seg-pill" role="group" aria-label="Idioma / Language">
-                <button type="button" class="lang-seg-btn is-active" data-mem-lang="es" aria-pressed="true">Español</button>
-                <button type="button" class="lang-seg-btn" data-mem-lang="en" aria-pressed="false">English</button>
-            </div>
-        </div>
-
         <section id="profile-card" class="member-card" aria-live="polite">
             <p style="margin:0;text-align:center;color:var(--muted)">Cargando perfil…</p>
         </section>
 
         <section class="member-card" style="text-align:center;align-items:center;gap:14px">
-            <p id="note-copy" style="margin:0;font:400 14px/1.55 var(--font-sans);color:var(--muted)">Para enviar solicitud de amistad, ver alabanzas compartidas y explorar iglesias verificadas, abre este perfil en la app oficial.</p>
+            <p id="note-copy" style="margin:0;font:400 14px/1.55 var(--font-sans);color:var(--muted)">Inicia sesión arriba para enviar solicitudes de amistad en la web, o abre este perfil en la app oficial para compartir listas y recibir notificaciones.</p>
             <div class="store-badges" style="justify-content:center">
                 <a class="app-store-badge-link" href="https://apps.apple.com/app/id6794435414" target="_blank" rel="noopener noreferrer">
                     <span class="store-badge-art" style="height:42px"><img class="badge-light" style="height:42px" src="../images/branding/app-store-badge-black.svg" alt="App Store"><img class="badge-dark" style="height:42px" src="../images/branding/app-store-badge-white.svg" alt="App Store"></span>
@@ -177,85 +169,289 @@
     <script>
     (() => {
       const API_BASE = 'https://ebp-himnario-sync.himnario.workers.dev';
-      const MINISTRIES = { obispo:['Obispo','Bishop'], ministro:['Ministro','Minister'], diacono:['Diácono','Deacon'], evangelista:['Evangelista','Evangelist'], maestro:['Maestro','Teacher'], misionero:['Misionero','Missionary'], director_coro:['Director de Coro','Choir Director'], cantor:['Cantor','Singer'], musico:['Músico','Musician'], jovenes:['Líder de Jóvenes','Youth Leader'], hermano:['Hermano en Cristo','Brother in Christ'], hermana:['Hermana en Cristo','Sister in Christ'] };
+      const AVATAR_CDN_PREFIX = 'https://audio.himnarioebp.com/';
+      const VALID_ID_RE = /^[a-z0-9-]{8,64}$/i;
+      const VALID_CHURCH_ID_RE = /^[a-z0-9-]{2,80}$/i;
+      const MINISTRIES = {
+        obispo:['Obispo','Bishop'], pastor:['Pastor','Pastor'], coadjutor:['Coadjutor','Co-Pastor'],
+        diacono:['Diácono','Deacon'], diaconisa:['Diaconisa','Deaconess'], obrero:['Obrero(a)','Church Worker'],
+        evangelizante:['Evangelizante','Evangelist'], secretario:['Secretario(a)','Local Secretary'],
+        tesorero:['Tesorero(a)','Local Treasurer'], instructor:['Instructor(a)','Instructor'],
+        director:['Director(a)','Director'], lider_juvenil:['Líder Juvenil','Youth Leader'],
+        director_coro:['Director(a) de Coro','Choir Director'], corista:['Corista','Choir Member'],
+        ministro:['Ministro','Minister'], evangelista:['Evangelista','Evangelist'], maestro:['Maestro','Teacher'],
+        misionero:['Misionero','Missionary'], cantor:['Cantor','Singer'], musico:['Músico','Musician'],
+        jovenes:['Líder de Jóvenes','Youth Leader'], hermano:['Hermano en Cristo','Brother in Christ'],
+        hermana:['Hermana en Cristo','Sister in Christ'],
+      };
       const MONTHS_ES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
       const MONTHS_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-      let lang = 'es', cachedUser = null, loadError = false;
+      let lang = 'es', cachedUser = null, loadError = false, friendBusy = false, confirmUnfriend = false, actionNotice = '', fetchSeq = 0;
+
       const _pm = (location.pathname || '').match(/^\/member\/([^\/]+)\/?$/i);
-      const memberId = (new URLSearchParams(location.search).get('id') || (_pm ? decodeURIComponent(_pm[1]) : '')).trim();
+      const rawId = (new URLSearchParams(location.search).get('id') || (_pm ? decodeURIComponent(_pm[1]) : '')).trim();
+      const memberId = VALID_ID_RE.test(rawId) ? rawId : '';
       const appDeepLink = memberId ? 'el-buen-pastor-himnario://member/' + encodeURIComponent(memberId) : 'el-buen-pastor-himnario://';
       if (memberId) { const _sb = document.getElementById('smart-banner-meta'); if (_sb) _sb.setAttribute('content', 'app-id=6794435414, app-argument=' + appDeepLink); }
+
       const el = (t, c, txt) => { const n = document.createElement(t); if (c) n.className = c; if (txt != null) n.textContent = String(txt); return n; };
       const churchName = s => String(s || '').replace(/^(?:IDDV|I\.D\.D\.V\.?|Iglesia del Dios Vivo(?:,? Columna y Apoyo de la Verdad)?)\s*(?:El Buen Pastor)?\s*[-–—·:,]?\s*/i, '').replace(/^El Buen Pastor\s*[-–—·:,]?\s*/i, '').trim() || String(s || '');
+      const safeAvatarUrl = raw => {
+        const prefix = window.EBPAuth?.AVATAR_CDN_PREFIX || AVATAR_CDN_PREFIX;
+        return typeof raw === 'string' && raw.startsWith(prefix) ? raw : null;
+      };
+      const formatChoir = slug => {
+        if (!slug || typeof slug !== 'string') return '';
+        if (slug === 'coro_filadelfia') return 'Coro Filadelfia';
+        const pretty = slug.replace(/^coro[_-]+/i, '').split(/[_-]+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        return pretty ? 'Coro ' + pretty : '';
+      };
+
+      function mapActionErr(res, en) {
+        if (!res) return en ? 'Could not complete that action. Please try again.' : 'No se pudo completar la acción. Intenta de nuevo.';
+        if (res.status === 429 || res.data?.error === 'rate_limited') return en ? 'Too many requests. Please try again later.' : 'Demasiadas solicitudes. Intenta de nuevo más tarde.';
+        if (res.status === 403 || res.data?.error === 'email_not_verified') return en ? 'Please verify your email address to send or accept friend requests.' : 'Verifica tu correo electrónico para enviar o aceptar solicitudes de amistad.';
+        return en ? 'Could not complete that action. Please try again.' : 'No se pudo completar la acción. Intenta de nuevo.';
+      }
+
+      async function runFriendMutation(kind) {
+        if (!memberId || !cachedUser || friendBusy || !window.EBPAuth?.isSignedIn?.()) return;
+        const en = lang === 'en';
+        friendBusy = true;
+        actionNotice = '';
+        render();
+        try {
+          let res;
+          if (kind === 'send') {
+            res = await window.EBPAuth.apiFetch('/friends/requests', { method: 'POST', body: { userId: memberId } });
+          } else if (kind === 'accept') {
+            res = await window.EBPAuth.apiFetch('/friends/requests/' + encodeURIComponent(memberId) + '/accept', { method: 'POST' });
+          } else {
+            res = await window.EBPAuth.apiFetch('/friends/' + encodeURIComponent(memberId), { method: 'DELETE' });
+          }
+          if (!res?.ok) {
+            actionNotice = mapActionErr(res, en);
+          } else {
+            confirmUnfriend = false;
+            if (res.data?.friendStatus) {
+              cachedUser.friendStatus = res.data.friendStatus;
+              if (res.data.friendStatus === 'friends' || kind === 'unfriend') {
+                void loadProfile();
+              }
+            }
+          }
+        } catch {
+          actionNotice = mapActionErr(null, en);
+        } finally {
+          friendBusy = false;
+          render();
+        }
+      }
 
       function render() {
         const en = lang === 'en';
+        const signedIn = Boolean(window.EBPAuth?.isSignedIn?.());
         document.documentElement.lang = en ? 'en' : 'es';
         document.getElementById('note-copy').textContent = en
-          ? 'To send a friend request, view shared favorites, and explore verified churches, open this profile in the official app.'
-          : 'Para enviar solicitud de amistad, ver alabanzas compartidas y explorar iglesias verificadas, abre este perfil en la app oficial.';
+          ? 'Sign in to send friend requests on the web, or open this profile in the official app for shared playlists and push notifications.'
+          : 'Inicia sesión arriba para enviar solicitudes de amistad en la web, o abre este perfil en la app oficial para compartir listas y recibir notificaciones.';
         const card = document.getElementById('profile-card');
         card.innerHTML = '';
-        if (!memberId) {
+        if (!rawId) {
           card.appendChild(el('p', 'member-sub', en ? 'Open a shared member link from Himnario El Buen Pastor to view their public profile.' : 'Abre un enlace de perfil compartido desde Himnario El Buen Pastor para ver este perfil público.'));
           const b = el('a', 'ch-action-primary-full', en ? 'Open in Himnario App' : 'Abrir en la App');
           b.href = appDeepLink; card.appendChild(b); return;
         }
-        if (loadError) {
+        if (!memberId || loadError) {
           card.appendChild(el('p', 'member-sub', en ? 'This profile could not be found or is no longer available.' : 'No se encontró este perfil o ya no está disponible.'));
           const b = el('a', 'ch-btn-secondary', en ? 'Open Web Hymnal' : 'Ir al Himnario Web');
-          b.href = '../'; card.appendChild(b); return;
+          b.href = '/'; card.appendChild(b); return;
         }
         if (!cachedUser) { card.appendChild(el('p', 'member-sub', en ? 'Loading profile…' : 'Cargando perfil…')); return; }
+
         const u = cachedUser;
         const row = el('div', 'member-id-row');
         const txt = el('div');
-        txt.appendChild(el('h1', 'member-name', u.name || 'Miembro'));
+        txt.appendChild(el('h1', 'member-name', u.name || (en ? 'Member' : 'Miembro')));
         const parts = [];
         if (u.location) parts.push(u.location);
         const m = String(u.memberSince || '').match(/^(\d{4})-(\d{2})$/);
         if (m) parts.push(en ? `Member since ${MONTHS_EN[+m[2]-1]} ${m[1]}` : `Miembro desde ${MONTHS_ES[+m[2]-1]} de ${m[1]}`);
         if (parts.length) txt.appendChild(el('p', 'member-sub', parts.join(' · ')));
         row.appendChild(txt);
+
         const av = el('div', 'member-avatar');
-        if (u.avatarUrl) { const im = document.createElement('img'); im.src = u.avatarUrl; im.alt = u.name || ''; im.onerror = () => { av.textContent = u.initials || '—'; }; av.appendChild(im); }
-        else av.textContent = u.initials || '—';
+        const safeUrl = safeAvatarUrl(u.avatarUrl);
+        const initialsFallback = String(u.initials || u.name?.slice(0, 2) || '—').toUpperCase();
+        if (safeUrl) {
+          const im = document.createElement('img');
+          im.src = safeUrl;
+          im.alt = '';
+          im.loading = 'lazy';
+          im.decoding = 'async';
+          im.referrerPolicy = 'no-referrer';
+          im.onerror = () => { av.textContent = initialsFallback; };
+          av.appendChild(im);
+        } else {
+          av.textContent = initialsFallback;
+        }
         row.appendChild(av);
         card.appendChild(row);
+
         const pills = el('div', 'member-pills');
-        if (u.ministry && MINISTRIES[u.ministry]) pills.appendChild(el('span', 'member-pill', en ? MINISTRIES[u.ministry][1] : MINISTRIES[u.ministry][0]));
-        if (u.choir) pills.appendChild(el('span', 'member-pill', '♪ ' + u.choir));
+        if (u.ministry && MINISTRIES[u.ministry]) {
+          const minLabel = (en ? MINISTRIES[u.ministry][1] : MINISTRIES[u.ministry][0]) + (u.badgeVerified ? ' ✓' : '');
+          pills.appendChild(el('span', 'member-pill', minLabel));
+        }
+        if (u.choir) {
+          const cLabel = formatChoir(u.choir);
+          if (cLabel) pills.appendChild(el('span', 'member-pill', '♪ ' + cLabel));
+        }
         if (u.churchName) {
           const cn = churchName(u.churchName);
-          if (u.churchId) { const a = el('a', 'member-pill', cn); a.href = '../churches/?id=' + encodeURIComponent(u.churchId); pills.appendChild(a); }
-          else pills.appendChild(el('span', 'member-pill', cn));
+          if (u.churchId && VALID_CHURCH_ID_RE.test(String(u.churchId))) {
+            const a = el('a', 'member-pill', cn);
+            a.href = '/churches/?id=' + encodeURIComponent(u.churchId);
+            pills.appendChild(a);
+          } else {
+            pills.appendChild(el('span', 'member-pill', cn));
+          }
         }
         if (pills.children.length) card.appendChild(pills);
-        const open = el('a', 'ch-action-primary-full', en ? 'Open Profile in App' : 'Abrir perfil en la App');
-        open.href = appDeepLink; card.appendChild(open);
+
+        if (actionNotice) {
+          const errEl = el('p', 'member-action-notice', actionNotice);
+          errEl.setAttribute('role', 'status');
+          card.appendChild(errEl);
+        }
+
+        // Desktop Friend Actions (strictly server-verified friendStatus when signed in)
+        const actions = el('div', 'member-actions');
+        const st = signedIn ? (u.friendStatus || 'none') : null;
+        if (!signedIn) {
+          const loginCta = el('a', 'ch-action-primary-full', en ? 'Sign in to add friend' : 'Iniciar sesión para agregar amistad');
+          loginCta.href = '/login?next=' + encodeURIComponent('/member/?id=' + memberId);
+          actions.appendChild(loginCta);
+        } else if (st === 'self') {
+          const editBtn = el('a', 'ch-action-primary-full', en ? 'Edit my profile' : 'Editar mi perfil');
+          editBtn.href = '/login';
+          actions.appendChild(editBtn);
+        } else if (st === 'none') {
+          const addBtn = el('button', 'ch-action-primary-full', friendBusy ? (en ? 'Sending…' : 'Enviando…') : (en ? 'Add friend' : 'Agregar amistad'));
+          addBtn.type = 'button';
+          addBtn.disabled = friendBusy;
+          addBtn.addEventListener('click', () => void runFriendMutation('send'));
+          actions.appendChild(addBtn);
+        } else if (st === 'incoming') {
+          const rowBtns = el('div', 'member-btn-row');
+          const acceptBtn = el('button', 'ch-action-primary-full', en ? 'Accept request' : 'Aceptar solicitud');
+          acceptBtn.type = 'button';
+          acceptBtn.disabled = friendBusy;
+          acceptBtn.addEventListener('click', () => void runFriendMutation('accept'));
+          const declineBtn = el('button', 'ch-btn-secondary', en ? 'Decline' : 'Rechazar');
+          declineBtn.type = 'button';
+          declineBtn.disabled = friendBusy;
+          declineBtn.addEventListener('click', () => void runFriendMutation('decline'));
+          rowBtns.append(acceptBtn, declineBtn);
+          actions.appendChild(rowBtns);
+        } else if (st === 'outgoing') {
+          const rowBtns = el('div', 'member-btn-row');
+          rowBtns.appendChild(el('span', 'member-status-pill', en ? 'Request sent' : 'Solicitud enviada'));
+          const cancelBtn = el('button', 'ch-btn-secondary', en ? 'Cancel request' : 'Cancelar solicitud');
+          cancelBtn.type = 'button';
+          cancelBtn.disabled = friendBusy;
+          cancelBtn.addEventListener('click', () => void runFriendMutation('cancel'));
+          rowBtns.appendChild(cancelBtn);
+          actions.appendChild(rowBtns);
+        } else if (st === 'friends') {
+          const rowBtns = el('div', 'member-btn-row');
+          rowBtns.appendChild(el('span', 'member-status-pill is-friend', en ? 'Friends ✓' : 'Amistades ✓'));
+          if (confirmUnfriend) {
+            const yesBtn = el('button', 'ch-btn-secondary', en ? 'Confirm remove' : 'Confirmar quitar');
+            yesBtn.type = 'button';
+            yesBtn.disabled = friendBusy;
+            yesBtn.addEventListener('click', () => void runFriendMutation('unfriend'));
+            const noBtn = el('button', 'ch-btn-secondary', en ? 'Cancel' : 'Cancelar');
+            noBtn.type = 'button';
+            noBtn.disabled = friendBusy;
+            noBtn.addEventListener('click', () => { confirmUnfriend = false; render(); });
+            rowBtns.append(yesBtn, noBtn);
+          } else {
+            const rmBtn = el('button', 'ch-btn-secondary', en ? 'Remove friend' : 'Quitar amistad');
+            rmBtn.type = 'button';
+            rmBtn.disabled = friendBusy;
+            rmBtn.addEventListener('click', () => { confirmUnfriend = true; render(); });
+            rowBtns.appendChild(rmBtn);
+          }
+          actions.appendChild(rowBtns);
+        }
+
+        const open = el('a', 'ch-btn-secondary member-app-link', en ? 'Open Profile in App' : 'Abrir perfil en la App');
+        open.href = appDeepLink;
+        actions.appendChild(open);
+        card.appendChild(actions);
       }
-      const btns = [...document.querySelectorAll('[data-mem-lang]')];
-      const syncMemLang = (next, broadcast = false) => {
-        lang = next === 'en' ? 'en' : 'es';
-        btns.forEach(x => { const on = x.dataset.memLang === lang; x.classList.toggle('is-active', on); x.setAttribute('aria-pressed', String(on)); });
+
+      async function loadProfile() {
+        if (!memberId) { render(); return; }
+        const seq = ++fetchSeq;
+        loadError = false;
+        try {
+          let data = null;
+          if (window.EBPAuth?.isSignedIn?.()) {
+            const res = await window.EBPAuth.apiFetch('/users/' + encodeURIComponent(memberId) + '/public-profile', {
+              method: 'GET',
+              keepSessionOn401: true,
+            });
+            if (seq !== fetchSeq) return;
+            if (!res?.ok || !res.data?.user) throw new Error('err');
+            data = res.data;
+          } else {
+            const r = await fetch(API_BASE + '/users/' + encodeURIComponent(memberId) + '/public-profile', {
+              mode: 'cors',
+              credentials: 'omit',
+              cache: 'no-store',
+              referrerPolicy: 'no-referrer',
+            });
+            if (seq !== fetchSeq) return;
+            if (!r.ok) throw new Error('err');
+            data = await r.json();
+            if (!data?.user) throw new Error('err');
+          }
+          cachedUser = data.user;
+          loadError = false;
+        } catch {
+          if (seq !== fetchSeq) return;
+          loadError = true;
+        }
         render();
-        if (broadcast && window.EBPLang?.get?.() !== lang) window.EBPLang?.set?.(lang);
+      }
+
+      const syncMemLang = next => {
+        lang = next === 'en' ? 'en' : 'es';
+        render();
       };
-      btns.forEach(b => b.addEventListener('click', () => syncMemLang(b.dataset.memLang, true)));
       window.addEventListener('ebp:langchange', ev => {
         const next = ev?.detail?.lang === 'en' ? 'en' : 'es';
-        if (next !== lang) syncMemLang(next, false);
+        if (next !== lang) syncMemLang(next);
       });
-      try {
-        const s = localStorage.getItem('ebp_web_lang') || localStorage.getItem('ebp-lang');
-        if (s === 'en') lang = 'en';
-      } catch {}
-      syncMemLang(window.EBPLang?.get?.() || lang, false);
-      if (memberId) {
-        fetch(API_BASE + '/users/' + encodeURIComponent(memberId) + '/public-profile', { mode: 'cors' })
-          .then(r => { if (!r.ok) throw new Error('err'); return r.json(); })
-          .then(d => { if (!d?.user) throw new Error('err'); cachedUser = d.user; render(); })
-          .catch(() => { loadError = true; render(); });
+      window.addEventListener('ebp:authchange', () => {
+        confirmUnfriend = false;
+        actionNotice = '';
+        void loadProfile();
+      });
+      function boot() {
+        try {
+          const s = localStorage.getItem('ebp_web_lang') || localStorage.getItem('ebp-lang');
+          if (s === 'en') lang = 'en';
+        } catch {}
+        syncMemLang(window.EBPLang?.get?.() || lang);
+        void loadProfile();
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot, { once: true });
+      } else {
+        boot();
       }
     })();
     </script>

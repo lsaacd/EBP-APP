@@ -147,6 +147,9 @@
       memberPending: 'Pendiente',
       memberCancelTip: 'Cancelar solicitud',
       memberProfileTip: 'Ver perfil',
+      memberErrVerify: 'Verifica tu correo electrónico para enviar o aceptar solicitudes.',
+      memberErrRate: 'Has realizado demasiadas solicitudes. Intenta más tarde.',
+      memberErrGeneric: 'No se pudo completar la acción. Intenta de nuevo.',
       photosLabel: 'Fotografías del templo (opcional)',
       photosDrop: 'Haz clic o arrastra hasta 3 fotos (JPG, PNG o WebP)',
       photosLimitNote: 'Se optimizan automáticamente (máx. 1.5 MB por foto · exterior o fachada)',
@@ -318,6 +321,9 @@
       memberPending: 'Pending',
       memberCancelTip: 'Cancel request',
       memberProfileTip: 'View profile',
+      memberErrVerify: 'Verify your email address to send or accept friend requests.',
+      memberErrRate: 'Too many requests. Please try again later.',
+      memberErrGeneric: 'Could not complete that action. Please try again.',
       photosLabel: 'Church photos (optional)',
       photosDrop: 'Click or drag up to 3 photos (JPG, PNG, or WebP)',
       photosLimitNote: 'Auto-optimized before upload (max 1.5 MB/photo · exterior or front view)',
@@ -2285,10 +2291,12 @@
       }
       return parts.join(' · ');
     }
+    const VALID_MEMBER_ID_RE = /^[a-z0-9-]{8,64}$/i;
     function safeAvatarUrl(u) {
       if (typeof u !== 'string') return null;
+      const prefix = window.EBPAuth?.AVATAR_CDN_PREFIX || 'https://audio.himnarioebp.com/';
       const s = u.trim();
-      return /^https:\/\//i.test(s) ? s : null;
+      return s.startsWith(prefix) ? s : null;
     }
     function makeMemberAvatar(m, cls) {
       const wrap = el('span', cls);
@@ -2297,9 +2305,10 @@
       if (url) {
         const img = document.createElement('img');
         img.src = url;
-        img.alt = m.name || '';
+        img.alt = '';
         img.loading = 'lazy';
         img.decoding = 'async';
+        img.referrerPolicy = 'no-referrer';
         img.onerror = () => { wrap.textContent = fallback; };
         wrap.appendChild(img);
       } else {
@@ -2458,13 +2467,15 @@
       }
 
       async function handleFriendAction(m) {
-        if (!window.EBPAuth?.isSignedIn?.() || state.busyIds.has(m.id)) return;
+        if (!window.EBPAuth?.isSignedIn?.() || !VALID_MEMBER_ID_RE.test(String(m?.id || '')) || state.busyIds.has(m.id)) return;
         state.busyIds.add(m.id);
         renderMembersUI();
         try {
           let res;
           if (m.friendStatus === 'outgoing') {
             res = await window.EBPAuth.apiFetch(`/friends/${encodeURIComponent(m.id)}`, { method: 'DELETE' });
+          } else if (m.friendStatus === 'incoming') {
+            res = await window.EBPAuth.apiFetch(`/friends/requests/${encodeURIComponent(m.id)}/accept`, { method: 'POST' });
           } else {
             res = await window.EBPAuth.apiFetch('/friends/requests', {
               method: 'POST',
@@ -2473,8 +2484,16 @@
           }
           if (res?.ok && res.data?.friendStatus) {
             m.friendStatus = res.data.friendStatus;
+          } else if (res?.status === 429 || res?.data?.error === 'rate_limited') {
+            showToast(tr('memberErrRate'));
+          } else if (res?.status === 403 || res?.data?.error === 'email_not_verified') {
+            showToast(tr('memberErrVerify'));
+          } else if (res && !res.ok) {
+            showToast(tr('memberErrGeneric'));
           }
-        } catch {}
+        } catch {
+          showToast(tr('memberErrGeneric'));
+        }
         state.busyIds.delete(m.id);
         renderMembersUI();
       }
