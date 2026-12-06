@@ -6,11 +6,12 @@
  const make=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text!=null)e.textContent=text;return e;};
  function bookmark(button,saved){if(!button)return;const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add('bookmark-icon');path.setAttribute('d','M6 3.5h12v17l-6-4-6 4Z');path.setAttribute('fill',saved?'currentColor':'none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.8');path.setAttribute('stroke-linejoin','round');svg.append(path);const slot=button.querySelector('[data-fav-ico]');if(slot){slot.replaceChildren(svg);button.classList.toggle('is-active',saved);}else button.replaceChildren(svg);}
  function endVerse(){
-  const block=make('aside','end-verse'),ns='http://www.w3.org/2000/svg',sparkle=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
-  sparkle.setAttribute('viewBox','0 0 48 48');sparkle.setAttribute('aria-hidden','true');path.setAttribute('d','m18 9 4 10 10 4-10 4-4 10-4-10-10-4 10-4ZM36 3l2.5 6.5L45 12l-6.5 2.5L36 21l-2.5-6.5L27 12l6.5-2.5ZM36 29l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z');path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','2');sparkle.append(path);
+  const block=make('aside','end-verse');
+  const mark=make('div','end-verse-mark');mark.setAttribute('aria-hidden','true');
+  mark.innerHTML='<span class="end-verse-rule"></span><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 1.8 14.3 9.7 22.2 12l-7.9 2.3L12 22.2 9.7 14.3 1.8 12l7.9-2.3Z"/></svg><span class="end-verse-rule"></span>';
   const quote=make('blockquote','',''),reference=make('p','verse-reference','');
   const favoritesVerse=route==='favoritos';quote.textContent=favoritesVerse?'“Alabad á Jehová, porque es bueno; Porque para siempre es su misericordia.”':'“Cantad alegres a Dios, habitantes de toda la tierra.”';reference.textContent=favoritesVerse?'SALMOS 136:1':'SALMO 100:1';
-  block.setAttribute('aria-label','Versículo al final del himnario');block.append(sparkle,quote,reference);return block;
+  block.setAttribute('aria-label','Versículo al final del himnario');block.append(mark,quote,reference);return block;
  }
  const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const data=window.HYMNS_DB?.hymns;
@@ -177,8 +178,8 @@
   $('lyrics').style.setProperty('--size',`${size}px`);
   $('lyrics').style.setProperty('--leading',leading.toFixed(2));
  }
- function fillLyrics(target,h){target.replaceChildren();let verse=0;const coro=/^((?:\d+\s*(?:er|do|ro|to|ndo|er\.|do\.|ro\.|to\.)?\s*)?coro)[:\s]*/i;h.lyrics.split(/\n\s*\n/).filter(Boolean).forEach(s=>{const match=s.trim().match(coro),block=make('section',match?'stanza chorus':'stanza');block.append(make('h3','stanza-label',match?match[1].toUpperCase():String(++verse)),make('p','stanza-lines',match?s.trim().replace(coro,''):s));target.append(block);});target.append(endVerse());applyReaderTypography();}
- function readingPreview(id=active){const h=byId.get(id),copy=document.querySelector('#reader .reading').cloneNode(true);copy.classList.add('flip-reading');copy.querySelector('.reader-end-nav')?.remove();copy.querySelector('#feedback')?.remove();copy.querySelector('#report')?.remove();copy.querySelector('#audio-status')?.remove();copy.querySelector('#hymn-community-section')?.remove();if(id!==active){copy.querySelector('#number').textContent=`${id.startsWith('E')?'Estribillo':'Himno'} ${h.number}`;copy.querySelector('#title').textContent=h.title;copy.querySelector('#meta').textContent=[h.author,h.reference,...h.categories].filter(Boolean).join(' · ');fillLyrics(copy.querySelector('#lyrics'),h);}for(const name of ['number','title','meta','lyrics'])copy.querySelector(`#${name}`).classList.add(`flip-${name}`);copy.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));copy.removeAttribute('id');return copy;}
+ function fillLyrics(target,h){target.replaceChildren();let verse=0;const coro=/^((?:\d+\s*(?:er|do|ro|to|ndo|er\.|do\.|ro\.|to\.)?\s*)?coro)[:\s]*/i;h.lyrics.split(/\n\s*\n/).filter(Boolean).forEach(s=>{const match=s.trim().match(coro),block=make('section',match?'stanza chorus':'stanza');block.append(make('h3','stanza-label',match?match[1].toUpperCase():String(++verse)),make('p','stanza-lines',match?s.trim().replace(coro,''):s));target.append(block);});applyReaderTypography();}
+ function readingPreview(id=active){const h=byId.get(id),copy=document.querySelector('#reader .reading').cloneNode(true);copy.classList.add('flip-reading');copy.querySelector('.reader-end-nav')?.remove();copy.querySelector('.end-verse')?.remove();copy.querySelector('#feedback')?.remove();copy.querySelector('#report')?.remove();copy.querySelector('#audio-status')?.remove();copy.querySelector('#hymn-community-section')?.remove();if(id!==active){copy.querySelector('#number').textContent=`${id.startsWith('E')?'Estribillo':'Himno'} ${h.number}`;copy.querySelector('#title').textContent=h.title;copy.querySelector('#meta').textContent=[h.author,h.reference,...h.categories].filter(Boolean).join(' · ');fillLyrics(copy.querySelector('#lyrics'),h);}for(const name of ['number','title','meta','lyrics'])copy.querySelector(`#${name}`).classList.add(`flip-${name}`);copy.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));copy.removeAttribute('id');return copy;}
  function shortHymnTag(id){const h=byId.get(id);if(!h)return '';return `${id.startsWith('E')?'Est.':'#'} ${h.number}`;}
  let mobMenuOpen=false;
  function setMobMenu(open){
@@ -245,6 +246,7 @@
   const labelText=`${id.startsWith('E')?'Estribillo':'Himno'} ${h.number}`;
   $('number').textContent=labelText;$('title').textContent=h.title;$('meta').textContent=[h.author,h.reference,...h.categories].filter(Boolean).join(' · ');
   fillLyrics($('lyrics'),h);$('feedback').textContent='';$('audio-error').hidden=true;
+  const verseSlot=$('reader-end-verse-slot');if(verseSlot)verseSlot.replaceChildren(endVerse());
   if($('audio-status'))$('audio-status').textContent=h.hasAudio?'♪ Grabación disponible':'Audio por agregar';
   $('report').href=`/feedback?hymn=${encodeURIComponent(id)}&title=${encodeURIComponent(h.title)}`;
   if(!sequence.includes(id))sequence=data.filter(x=>x.id.startsWith('E')===id.startsWith('E')).map(x=>x.id);const pos=sequence.indexOf(id);
@@ -256,8 +258,8 @@
   if($('next-lbl'))$('next-lbl').textContent=nextId?shortHymnTag(nextId):'';
   $('prev').setAttribute('aria-label',prevH?`Leer alabanza anterior: ${prevH.title}`:'No hay alabanza anterior');
   $('next').setAttribute('aria-label',nextH?`Leer alabanza siguiente: ${nextH.title}`:'No hay alabanza siguiente');
-  if($('end-prev')){$('end-prev').disabled=!prevH;if($('end-prev-t'))$('end-prev-t').textContent=prevH?`${prevH.number} · ${prevH.title}`:'';}
-  if($('end-next')){$('end-next').disabled=!nextH;if($('end-next-t'))$('end-next-t').textContent=nextH?`${nextH.number} · ${nextH.title}`:'';}
+  if($('end-prev')){$('end-prev').disabled=!prevH;$('end-prev').setAttribute('aria-label',prevH?`Anterior: ${prevH.number} · ${prevH.title}`:'No hay alabanza anterior');if($('end-prev-t'))$('end-prev-t').textContent=prevH?`${prevH.number} · ${prevH.title}`:'';}
+  if($('end-next')){$('end-next').disabled=!nextH;$('end-next').setAttribute('aria-label',nextH?`Siguiente: ${nextH.number} · ${nextH.title}`:'No hay alabanza siguiente');if($('end-next-t'))$('end-next-t').textContent=nextH?`${nextH.number} · ${nextH.title}`:'';}
   $('reader').hidden=false;document.body.classList.add('reading-page');
   desktopPlayer?.setReader(id,sequence);document.title=`${h.id} · ${h.title} — El Buen Pastor`;
   window.EBPHymnComments?.setHymn?.(id,h.title);

@@ -1,5 +1,16 @@
 # App editing
 
+## December 6, 2026 — Mid-Side Realistic Page Flip, Unified Scripture Verse Typography & Compact Single-Line Bottom Prev/Next Pills (`himnarioebp.com` `v20261206-v41`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`8243c757`** (`https://8243c757.ebp-himnario.pages.dev`) *(supersedes `6dcd5ceb`, `v20261206-v41`)*:
+  - **Mid-Side / Center-Edge Realistic Page Flipping (`docs/js/page-flip.js`, `docs/css/reading-player.css`):** Removed the center-edge hover dead zone (`24%–74%` height) so hovering the vertical middle of either side lifts a realistic near-vertical curved paper edge that smoothly morphs into top/bottom corner curls; widened desktop grab zones (`clamp(96px, 24vw, 340px)`) and added horizontal drag support across open page whitespace (preserving native mouse text selection over hymn lyrics) with relative pull distance and gentle directional tilt.
+  - **Unified Scripture Verse UI & Typography (`docs/js/library.js`, `docs/css/unified.css`, `docs/identidad.html`, `docs/index.html`):** Upgraded `.end-verse` to a clean, container-less editorial composition (subtle hairline + 4-point star divider, high-contrast italic optical **Newsreader** `500`, and bold **Host Grotesk** `SALMO 100:1` / `SALMOS 136:1` pill badge), aligned Homepage `.verse-widget` and `/identidad` `.identity-quote` to the same typography and citation-pill language, and moved `.end-verse` + `#report` into `#reader-footer` outside `#lyrics` and `<article class="reading">` so neither ever renders inside the flipping page.
+  - **Compact Single-Line Bottom Navigation (`docs/index.html`, `docs/js/library.js`, `docs/css/reading-player.css`):** Replaced the tall two-line `Anterior` / `Siguiente` boxes with slim `36px` single-line Host Grotesk pills (`‹ 1 · Title` / `3 · Title ›`) with gliding SVG chevrons and Light burgundy / Dark warm-ivory hover states.
+  - **Cache bust (`docs/index.html`, `docs/identidad.html`):** Bumped `reading-player.css`, `unified.css`, `page-flip.js`, and `library.js` to `v=20261206-v41`.
+- **Verification:** `node --check`, `tsc --noEmit`, all 17 `scripts/test-*.cjs` suites (`215/215` tests passed), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; local (`127.0.0.1:4196`) and live production (`https://himnarioebp.com/himnos/2` and `https://himnarioebp.com/identidad`, `1440×900`) QA verified `v20261206-v41` assets, `0` JS console errors, middle-right curl hover with `0` verse/report leaks inside `.ebp-curl-overlay`, `36px` single-line prev/next pills, container-less `.end-verse` + `#report` inside `#reader-footer`, and clean `/identidad` `.identity-quote`.
+
+---
+
 ## December 6, 2026 — Simplified Text Settings (`8–96 px` / `0.85×–2.80×`), Redesigned Listas Modal & Page, and Proyector 3D Stanza Page Curl (`himnarioebp.com` `v20261206-v40`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`6dcd5ceb`** (`https://6dcd5ceb.ebp-himnario.pages.dev`) *(supersedes `8508d69c`, `v20261206-v40`)*:

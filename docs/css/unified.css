@@ -1253,10 +1253,17 @@ body.dark .verse-widget {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
 .verse-widget-ref {
-  font: 700 12.5px/1 var(--font-sans); letter-spacing: .04em; text-transform: uppercase;
+  display: inline-flex; align-items: center;
+  padding: 5px 11px; border-radius: 999px;
+  font: 700 11px/1 var(--font-sans); letter-spacing: .10em; text-transform: uppercase;
   color: var(--ebp-burgundy);
+  background: rgba(110, 22, 25, 0.085);
 }
-body.dark .verse-widget-ref { color: #c8bfb2; }
+body.dark .verse-widget-ref {
+  color: #e6dfd3;
+  background: rgba(252, 249, 242, 0.09);
+  border: 1px solid rgba(252, 249, 242, 0.12);
+}
 .verse-widget-nav { display: inline-flex; gap: 8px; }
 .verse-widget-nav button {
   width: 34px; height: 34px; padding: 0; border-radius: 999px;
@@ -1266,9 +1273,11 @@ body.dark .verse-widget-ref { color: #c8bfb2; }
 }
 .verse-widget-nav button:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 28%, transparent); background: var(--surface); }
 .verse-widget-text {
-  margin: 0; min-height: 68px;
-  font: 500 clamp(16px, 1.45vw, 18.5px)/1.44 var(--font-serif);
-  color: var(--ink); letter-spacing: -.005em;
+  margin: 2px 0 0; min-height: 72px;
+  font: italic 500 clamp(17.5px, 1.5vw, 20px)/1.52 var(--font-serif);
+  font-optical-sizing: auto;
+  color: var(--ink); letter-spacing: -.008em;
+  text-wrap: balance;
 }
 .verse-widget-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -1478,11 +1487,123 @@ body.dark .doc-article a:not(.ch-btn-primary):not(.ch-btn-secondary) { color: #f
 .doc-article .privacy-fact span { display: block; font: 400 13px/1.45 var(--font-sans); color: var(--muted); }
 .doc-article .section-num { color: var(--muted); margin-right: 4px; }
 
-.identity-quote {
-  margin: 28px 0 36px; padding: 24px 28px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line);
-  font: italic 500 clamp(19px, 2vw, 24px)/1.5 var(--font-serif); color: var(--ebp-burgundy);
+/* ── Unified Editorial Scripture Verses (.end-verse, .identity-quote) ── */
+.end-verse {
+  text-align: center;
+  max-width: 600px;
+  margin: 44px auto 24px;
+  padding: 20px 20px 18px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ink);
 }
-body.dark .identity-quote { color: #fcf9f2; }
+body.dark .end-verse {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.end-verse-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 16px;
+  color: var(--ebp-burgundy);
+}
+body.dark .end-verse-mark {
+  color: rgba(252, 249, 242, 0.56);
+}
+.end-verse-rule {
+  display: inline-block;
+  width: 38px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.34;
+}
+.end-verse-mark svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+  opacity: 0.78;
+}
+.end-verse blockquote {
+  font: italic 500 clamp(19px, 2.15vw, 23px)/1.56 var(--font-serif);
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  max-width: 480px;
+  margin: 0 auto 16px;
+  color: rgba(23, 18, 17, 0.88);
+  opacity: 1;
+}
+body.dark .end-verse blockquote {
+  color: rgba(252, 249, 242, 0.92);
+}
+.end-verse .verse-reference {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 13px;
+  border-radius: 999px;
+  margin: 0;
+  font: 700 11px/1 var(--font-sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ebp-burgundy);
+  background: rgba(110, 22, 25, 0.085);
+  opacity: 1;
+}
+body.dark .end-verse .verse-reference {
+  color: #e6dfd3;
+  background: rgba(252, 249, 242, 0.09);
+  border: 1px solid rgba(252, 249, 242, 0.12);
+}
+@media (max-width: 600px) {
+  .end-verse { margin: 32px auto 18px; padding: 16px 14px 14px; }
+  .end-verse blockquote { font-size: 18.5px; line-height: 1.52; margin-bottom: 14px; }
+  .end-verse .verse-reference { font-size: 10.5px; padding: 5px 11px; }
+}
+
+.identity-quote {
+  position: relative;
+  margin: 28px 0 36px;
+  padding: 26px 28px 24px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(110, 22, 25, 0.036) 0%, rgba(110, 22, 25, 0.015) 100%);
+  border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+  border-left: 3.5px solid var(--ebp-burgundy);
+  font: italic 500 clamp(19.5px, 2vw, 23px)/1.56 var(--font-serif);
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: rgba(23, 18, 17, 0.90);
+}
+body.dark .identity-quote {
+  background: linear-gradient(180deg, rgba(252, 249, 242, 0.052) 0%, rgba(252, 249, 242, 0.022) 100%);
+  border-color: rgba(252, 249, 242, 0.11);
+  border-left-color: rgba(252, 249, 242, 0.55);
+  color: rgba(252, 249, 242, 0.94);
+}
+.identity-quote footer {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 14px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font: 700 11px/1.2 var(--font-sans);
+  font-style: normal;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--ebp-burgundy);
+  background: rgba(110, 22, 25, 0.085);
+}
+body.dark .identity-quote footer {
+  color: #e6dfd3;
+  background: rgba(252, 249, 242, 0.09);
+  border: 1px solid rgba(252, 249, 242, 0.12);
+}
 
 .fb-tabs { display: inline-flex; gap: 6px; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); margin: 22px 0; }
 .fb-tab { border: 0; border-radius: 999px; padding: 9px 18px; background: transparent; color: var(--muted); font: 600 14px/1 var(--font-sans); cursor: pointer; }

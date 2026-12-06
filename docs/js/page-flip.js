@@ -554,6 +554,43 @@ window.EBPPageFlip = (() => {
       destroySession();
     }
 
+    function getHoverTarget(relY, side, W, H) {
+      const sideChar = side === 'right' ? 'r' : 'l';
+      const topZone = H * 0.24;
+      const botZone = H * 0.74;
+      const midY = H * 0.49;
+
+      if (relY <= topZone) {
+        return {
+          corner: `t${sideChar}`,
+          px: side === 'right' ? W - 116 : 116,
+          py: 74,
+          midSide: false,
+        };
+      }
+      if (relY >= botZone) {
+        return {
+          corner: `b${sideChar}`,
+          px: side === 'right' ? W - 116 : 116,
+          py: H - 74,
+          midSide: false,
+        };
+      }
+
+      // Middle / center-side zone: sleek near-vertical page-edge curl that smoothly morphs into corners
+      const isUpper = relY < midY;
+      const span = isUpper ? (midY - topZone) : (botZone - midY);
+      const u = Math.min(1, Math.abs(relY - midY) / Math.max(1, span));
+      const tx = 92 + 24 * u;
+      const ty = 8 + 66 * (u * u);
+      return {
+        corner: `${isUpper ? 't' : 'b'}${sideChar}`,
+        px: side === 'right' ? W - tx : tx,
+        py: isUpper ? ty : (H - ty),
+        midSide: true,
+      };
+    }
+
     function handleEdgeMove(e, side) {
       if (drag || reduced.matches || isBlocked()) return;
       const dir = side === 'right' ? 1 : -1;
@@ -562,22 +599,13 @@ window.EBPPageFlip = (() => {
         return;
       }
       const { topOffset, W, H } = getDims();
-      const relY = e.clientY - topOffset;
-      const nearBottom = relY > H * 0.62;
-      const nearTop = relY < H * 0.24;
-      if (!nearBottom && !nearTop) {
-        if (hoverPeel && session) {
-          const isLeft = session.corner[1] === 'l', isTop = session.corner[0] === 't';
-          animateTo(isLeft ? 1 : W - 1, isTop ? 0 : H, 150, 0, destroySession);
-        }
-        return;
-      }
-      const corner = (nearTop ? 't' : 'b') + (side === 'right' ? 'r' : 'l');
-      if (!session || session.corner !== corner) {
-        if (!openSession(dir, corner)) return;
+      const relY = Math.max(0, Math.min(H, e.clientY - topOffset));
+      const target = getHoverTarget(relY, side, W, H);
+      if (!session || session.corner !== target.corner) {
+        if (!openSession(dir, target.corner)) return;
         hoverPeel = true;
       }
-      paintPoint(side === 'right' ? W - 116 : 116, nearTop ? 74 : H - 74);
+      paintPoint(target.px, target.py);
     }
 
     function handleEdgeLeave() {
@@ -594,7 +622,9 @@ window.EBPPageFlip = (() => {
 
     function startDrag(e, forcedSide = null) {
       if (isBlocked() || e.isPrimary === false || e.button !== 0) return;
-      if (e.target.closest('button, a, input, textarea, select, [contenteditable], .reader-header, .reader-smart-rail, .mob-menu-fab, .mob-tools-menu, .mob-menu-backdrop, .reader-end-nav, .audio-dock, #reader-text-settings, .hc-sheet')) return;
+      if (e.target.closest('button, a, input, textarea, select, [contenteditable], .reader-header, .reader-smart-rail, .mob-menu-fab, .mob-tools-menu, .mob-menu-backdrop, .reader-end-nav, .reader-footer, .audio-dock, #reader-text-settings, .hc-sheet')) return;
+      // On desktop center-canvas mouse drag (outside edge zones), preserve native text selection over lyrics/headings
+      if (!forcedSide && e.pointerType === 'mouse' && e.target.closest('.stanza-lines, .stanza-label, #title, #meta, .end-verse')) return;
 
       const { topOffset, W, H } = getDims();
       const relY = Math.max(0, Math.min(H, e.clientY - topOffset));
@@ -603,10 +633,17 @@ window.EBPPageFlip = (() => {
 
       if (forcedSide && !available(dir)) return;
 
-      const corner = (relY < H * 0.36 ? 't' : 'b') + (side === 'right' ? 'r' : 'l');
+      const midSide = relY > H * 0.24 && relY < H * 0.74;
+      const sideChar = side === 'right' ? 'r' : 'l';
+      const corner = (relY < (midSide ? H * 0.49 : H * 0.36) ? 't' : 'b') + sideChar;
+      const wasHoverPeel = hoverPeel && session && session.direction === dir;
+      const initPull = wasHoverPeel
+        ? (side === 'right' ? Math.max(24, W - session.px) : Math.max(24, session.px))
+        : (forcedSide ? Math.max(28, Math.min(112, (side === 'right' ? (W - e.clientX) : e.clientX) * 0.75)) : 28);
+
       hoverPeel = false;
       drag = {
-        id: e.pointerId, side, dir, corner, topOffset,
+        id: e.pointerId, side, dir, corner, midSide, initPull, topOffset,
         startX: e.clientX, startY: e.clientY,
         lastX: e.clientX, lastT: performance.now(), velocity: 0,
         scrollY: window.scrollY,
@@ -616,15 +653,22 @@ window.EBPPageFlip = (() => {
         edgeRight.classList.add('is-dragging');
         edgeLeft.classList.add('is-dragging');
         if (!session || session.corner !== corner) openSession(dir, corner);
-        const mappedX = side === 'right' ? W - Math.max(24, (W - e.clientX) * 1.9) : Math.max(24, e.clientX * 1.9);
-        paintPoint(mappedX, relY);
+        const mappedX = side === 'right' ? W - initPull : initPull;
+        const initY = midSide
+          ? (corner[0] === 't' ? 10 : H - 10)
+          : relY;
+        paintPoint(mappedX, initY);
         e.currentTarget.setPointerCapture?.(e.pointerId);
       }
     }
 
     edgeRight.addEventListener('pointerdown', e => startDrag(e, 'right'));
     edgeLeft.addEventListener('pointerdown', e => startDrag(e, 'left'));
-    root.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !drag) startDrag(e, null); });
+    root.addEventListener('pointerdown', e => {
+      if (drag) return;
+      if (e.target === edgeRight || e.target === edgeLeft) return;
+      if (e.pointerType === 'touch' || e.pointerType === 'mouse') startDrag(e, null);
+    });
 
     window.addEventListener('pointermove', e => {
       if (!drag || e.pointerId !== drag.id) return;
@@ -636,14 +680,17 @@ window.EBPPageFlip = (() => {
           drag = null;
           return;
         }
-        if (Math.abs(dx) < 16) return;
+        if (Math.abs(dx) < 14) return;
         const dir = dx < 0 ? 1 : -1;
         if (!available(dir)) { drag = null; return; }
         drag.started = true;
         drag.dir = dir;
         drag.side = dir > 0 ? 'right' : 'left';
         const relY = Math.max(0, Math.min(H, e.clientY - topOffset));
-        drag.corner = (relY < H * 0.36 ? 't' : 'b') + (drag.side === 'right' ? 'r' : 'l');
+        drag.midSide = relY > H * 0.24 && relY < H * 0.74;
+        const sideChar = drag.side === 'right' ? 'r' : 'l';
+        drag.corner = (relY < (drag.midSide ? H * 0.49 : H * 0.36) ? 't' : 'b') + sideChar;
+        drag.initPull = 26;
         if (!reduced.matches) openSession(drag.dir, drag.corner);
       }
       const now = performance.now();
@@ -654,11 +701,25 @@ window.EBPPageFlip = (() => {
         drag.lastT = now;
       }
       if (!reduced.matches && session) {
-        const relY = e.clientY - topOffset;
-        const mappedX = drag.side === 'right'
-          ? W - Math.max(2, (W - e.clientX) * 1.95)
-          : Math.max(2, e.clientX * 1.95);
-        paintPoint(mappedX, relY);
+        const moved = drag.dir > 0 ? (drag.startX - e.clientX) : (e.clientX - drag.startX);
+        const pullPx = Math.max(6, drag.initPull + moved * 1.65);
+        const mappedX = drag.side === 'right' ? (W - pullPx) : pullPx;
+        if (drag.midSide) {
+          const sideChar = drag.side === 'right' ? 'r' : 'l';
+          if (Math.abs(dy) > 20) {
+            const wantCorner = (dy > 0 ? 't' : 'b') + sideChar;
+            if (session.corner !== wantCorner) {
+              openSession(drag.dir, wantCorner);
+              drag.corner = wantCorner;
+            }
+          }
+          const ty = Math.max(4, Math.min(H * 0.52, 8 + Math.abs(dy) * 0.65));
+          const py = session.corner[0] === 't' ? ty : (H - ty);
+          paintPoint(mappedX, py);
+        } else {
+          const relY = Math.max(0, Math.min(H, e.clientY - topOffset));
+          paintPoint(mappedX, relY);
+        }
       }
     });
 
@@ -691,7 +752,9 @@ window.EBPPageFlip = (() => {
       if (commit && targetId) {
         const targetX = direction > 0 ? -W : 2 * W;
         const targetY = isTop ? 0 : H;
-        animateTo(targetX, targetY, quickTapOnEdge ? 400 : 270, quickTapOnEdge ? -Math.min(180, H * 0.22) : 0, () => {
+        const arcMag = d.midSide ? Math.min(54, H * 0.065) : Math.min(180, H * 0.22);
+        const arcLift = quickTapOnEdge ? (isTop ? arcMag : -arcMag) : 0;
+        animateTo(targetX, targetY, quickTapOnEdge ? 410 : 270, arcLift, () => {
           destroySession();
           onNavigate(targetId);
         });
