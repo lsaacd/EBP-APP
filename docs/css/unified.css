@@ -1265,25 +1265,21 @@ body.dark #library .category-chips button[aria-pressed="true"] { background: #fc
 body.dark .list-viewport .num { color: #fcf9f2; }
 
 #reader { background: var(--bg); color: var(--ink); }
-#reader .reader-brand { font-family: var(--font-serif); font-weight: 700; color: var(--ebp-burgundy); }
-body.dark #reader .reader-brand { color: #fcf9f2; }
-#reader :is(#number, .flip-number) { font: 500 13px/1.4 var(--font-sans); letter-spacing: 2.6px; text-transform: uppercase; color: var(--muted); }
-#reader :is(#title, .flip-title) { font: 700 clamp(34px, 4.2vw, 48px)/1.18 var(--font-serif); color: var(--ebp-burgundy); letter-spacing: -.015em; }
+#reader :is(#number, .flip-number) { font: 400 24px/1.3 var(--font-serif); color: var(--muted); }
+#reader :is(#title, .flip-title) { font: 700 clamp(34px, 4.3vw, 56px)/1.12 var(--font-serif); color: var(--ebp-burgundy); letter-spacing: -.02em; }
 body.dark #reader :is(#title, .flip-title) { color: #fcf9f2; }
-#reader :is(#meta, .flip-meta) { font: 500 12px/1.6 var(--font-sans); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
-#reader :is(#lyrics, .flip-lyrics) { font: 400 var(--size, 24px)/1.78 var(--font-serif); color: var(--ink); }
-#reader .stanza { margin: 0 0 48px; }
-#reader .stanza-label { font: 700 14px/1.4 var(--font-sans); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+#reader :is(#meta, .flip-meta) { font: 500 11.5px/1.6 var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+#reader :is(#lyrics, .flip-lyrics) { font: 400 var(--size, 26px)/1.92 var(--font-serif); color: var(--ink); }
+#reader .stanza { margin: 0 0 54px; }
+#reader .stanza-label { font: 700 12px/1.4 var(--font-sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
 #reader .chorus .stanza-label { color: var(--ebp-burgundy); opacity: 1; }
-body.dark #reader .chorus .stanza-label { color: #ffffff; opacity: 1; }
-#reader .chorus .stanza-lines { font-style: italic; opacity: 0.88; }
+body.dark #reader .chorus .stanza-label { color: #fcf9f2; opacity: 1; }
+#reader .chorus .stanza-lines { font-style: italic; opacity: 0.92; }
 
-/* Preserve exact live Cloudflare reading-player.css floating audio dock & reader pill natively! */
-.reader-pill button, .dock-eyebrow, .dock-artist { font-family: var(--font-sans); }
+/* Concept 22 adaptive Light/Dark floating dock typography */
+.dock-eyebrow, .dock-time, .dock-artist { font-family: var(--font-sans); }
 .dock-title { font-family: var(--font-serif) !important; }
-body.dark .audio-dock .dock-play { background: #fcf9f2; color: #0b0a0a; }
-body.dark .reader-pill #reader-listen:not(:disabled) { background: #fcf9f2; color: #0b0a0a; }
-body.dark .reader-header button { color: #fcf9f2; }
+body.dark .audio-dock .dock-play { background: #fcf9f2; color: #140909; }
 @media (max-width: 600px) {
   #library { padding: 92px 16px 76px; }
 }

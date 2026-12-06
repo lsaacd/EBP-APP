@@ -1,8 +1,10 @@
 /* Congregation display: one stanza at a time, controlled by buttons or keys. */
 document.addEventListener('DOMContentLoaded',()=>{
  const launch=document.createElement('button');launch.type='button';launch.id='reader-project';launch.setAttribute('aria-label','Proyectar alabanza');launch.title='Proyectar: mostrar las estrofas para la congregación';
- launch.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18M4 3v13h16V3M12 16v5m-4 0 4-3 4 3"/><path d="m10 7 5 3-5 3Z"/></svg>';
- document.querySelector('.reader-header-actions').prepend(launch);
+ const projSvg='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18M4 3v13h16V3M12 16v5m-4 0 4-3 4 3"/><path d="m10 7 5 3-5 3Z"/></svg>';
+ const railTools=document.getElementById('reader-rail-tools');
+ if(railTools){launch.className='sr-btn';launch.innerHTML=`<span class="sr-ico">${projSvg}</span><span class="sr-lbl">Proyector</span>`;const listenBtn=document.getElementById('reader-listen');if(listenBtn&&listenBtn.parentNode===railTools)listenBtn.after(launch);else railTools.prepend(launch);}
+ else{launch.innerHTML=projSvg;document.querySelector('.reader-header-actions')?.prepend(launch);}
  const screen=document.createElement('div');screen.className='projection-screen';document.body.append(screen);const view=document.createElement('section');view.hidden=true;view.setAttribute('role','dialog');view.setAttribute('aria-modal','true');view.className='projection';view.setAttribute('aria-label','Proyección de alabanzas');
  const heading=document.createElement('p'),text=document.createElement('div'),controls=document.createElement('div'),tabs=document.createElement('div'),help=document.createElement('p');
  heading.className='projection-title';const numberLabel=document.createElement('span'),titleLabel=document.createElement('span'),metaLabel=document.createElement('div');numberLabel.className='projection-title-number';titleLabel.className='projection-title-main';metaLabel.className='projection-slide-label';heading.append(numberLabel,titleLabel);text.className='projection-lyrics';text.setAttribute('aria-live','polite');const lyricsLines=document.createElement('div');lyricsLines.className='projection-lyrics-lines';text.append(lyricsLines);controls.className='projection-controls';tabs.className='projection-tabs';

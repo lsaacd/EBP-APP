@@ -627,6 +627,60 @@
       }
     }
 
+    // 1b. Reader simplified top-right account slot (#reader-auth-slot)
+    const readerSlot = document.getElementById('reader-auth-slot');
+    if (readerSlot) {
+      readerSlot.replaceChildren();
+      if (session?.user) {
+        const u = session.user;
+        const btn = document.createElement('button');
+        btn.id = 'ebp-reader-auth';
+        btn.type = 'button';
+        btn.className = 'cwb-auth-btn is-signed-in';
+        btn.setAttribute('aria-haspopup', 'menu');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-label', `${t.account}: ${u.name || u.email}`);
+        btn.title = u.name || u.email || t.account;
+        const avatarSrc = safeAvatarUrl(u);
+        const avatarWrap = document.createElement('span');
+        avatarWrap.className = 'cwb-auth-avatar';
+        if (avatarSrc) {
+          const img = document.createElement('img');
+          img.src = avatarSrc;
+          img.alt = '';
+          img.width = 36;
+          img.height = 36;
+          avatarWrap.appendChild(img);
+        } else {
+          avatarWrap.textContent = (u.initials || 'U').slice(0, 2).toUpperCase();
+        }
+        btn.append(avatarWrap);
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const pop = ensureAuthPopover();
+          if (!pop.hidden) {
+            closeAuthPopover(false);
+            return;
+          }
+          window.EBPLang?.closeMenu?.();
+          populateAuthPopover();
+          pop.hidden = false;
+          positionAuthPopover(btn);
+          btn.setAttribute('aria-expanded', 'true');
+        });
+        readerSlot.appendChild(btn);
+      } else {
+        const link = document.createElement('a');
+        link.id = 'ebp-reader-auth';
+        link.className = 'cwb-auth-btn';
+        link.href = `/login?next=${encodeURIComponent(location.pathname || '/himnos')}`;
+        link.setAttribute('aria-label', t.drawerSignInTitle);
+        link.title = t.drawerSignInTitle;
+        link.innerHTML = USER_SVG;
+        readerSlot.appendChild(link);
+      }
+    }
+
     // 2. Mobile Vaul drawer account item
     const drawerBody = document.querySelector('#cwb-drawer .cwb-drawer-body');
     if (drawerBody) {
@@ -681,7 +735,8 @@
     document.addEventListener('pointerdown', e => {
       if (!authPopoverEl || authPopoverEl.hidden) return;
       const anchor = document.getElementById('ebp-nav-auth');
-      if (authPopoverEl.contains(e.target) || anchor?.contains(e.target)) return;
+      const readerAnchor = document.getElementById('ebp-reader-auth');
+      if (authPopoverEl.contains(e.target) || anchor?.contains(e.target) || readerAnchor?.contains(e.target)) return;
       closeAuthPopover(false);
     });
     document.addEventListener('keydown', e => {

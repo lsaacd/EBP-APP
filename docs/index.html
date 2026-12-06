@@ -38,38 +38,38 @@
     <link rel="stylesheet" href="/css/library.css?v=20261204-v23" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/website.css?v=20261204-v23" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/refinements.css?v=20261204-v23" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/css/reading-player.css?v=20261204-v23" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="/css/reading-player.css?v=20261205-v33" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/catalog.css?v=20261204-v23" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/css/projection.css?v=20261204-v23" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="/css/projection.css?v=20261205-v33" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/sharing.css?v=20261204-v23" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/css/hymn-comments.css?v=20261205-v28" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/css/unified.css?v=20261205-v31">
+    <link rel="stylesheet" href="/css/hymn-comments.css?v=20261205-v33" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="/css/unified.css?v=20261205-v33">
     <noscript>
         <link rel="stylesheet" href="/css/library.css?v=20261204-v23">
         <link rel="stylesheet" href="/css/website.css?v=20261204-v23">
         <link rel="stylesheet" href="/css/refinements.css?v=20261204-v23">
-        <link rel="stylesheet" href="/css/reading-player.css?v=20261204-v23">
+        <link rel="stylesheet" href="/css/reading-player.css?v=20261205-v33">
         <link rel="stylesheet" href="/css/catalog.css?v=20261204-v23">
-        <link rel="stylesheet" href="/css/projection.css?v=20261204-v23">
+        <link rel="stylesheet" href="/css/projection.css?v=20261205-v33">
         <link rel="stylesheet" href="/css/sharing.css?v=20261204-v23">
-        <link rel="stylesheet" href="/css/hymn-comments.css?v=20261205-v28">
+        <link rel="stylesheet" href="/css/hymn-comments.css?v=20261205-v33">
     </noscript>
     <script defer src="/data/hymns-data.js?v=20261204-v23"></script>
     <script defer src="/js/search-engine.js?v=20261204-v23"></script>
-    <script defer src="/js/page-flip.js?v=20261204-v23"></script>
-    <script defer src="/js/library.js?v=20261205-v25"></script>
-    <script defer src="/js/projection.js?v=20261204-v23"></script>
+    <script defer src="/js/page-flip.js?v=20261205-v33"></script>
+    <script defer src="/js/library.js?v=20261205-v33"></script>
+    <script defer src="/js/projection.js?v=20261205-v33"></script>
     <script defer src="/js/pdf-export.js?v=20261204-v23"></script>
     <script defer src="/js/sharing.js?v=20261204-v23"></script>
 </head>
 <body>
     <script src="/js/ui-icons.js?v=20261204-v23"></script>
     <script defer src="/js/storage-config.js?v=20261204-v23"></script>
-    <script defer src="/js/audio-player.js?v=20261205-v25"></script>
+    <script defer src="/js/audio-player.js?v=20261205-v33"></script>
     <script defer src="/js/simple-shared.js?v=20261204-v23"></script>
-    <script defer src="/js/web-auth.js?v=20261205-v29"></script>
-    <script defer src="/js/hymn-comments.js?v=20261205-v27"></script>
-    <script defer src="/js/unified.js?v=20261205-v31"></script>
+    <script defer src="/js/web-auth.js?v=20261205-v33"></script>
+    <script defer src="/js/hymn-comments.js?v=20261205-v33"></script>
+    <script defer src="/js/unified.js?v=20261205-v33"></script>
     <!-- UNIFIED FLOATING TRANSPARENT -> PILL NAVBAR (Tinder-Style Full SVG Mobile + 19px Calm Two-Layer Hover Desktop) -->
     <div class="cwb-nav-shell">
         <header class="website-header cwb-pill">
@@ -713,14 +713,64 @@
 
     <section id="reader" hidden role="main" aria-labelledby="title">
         <header class="reader-header">
-            <button id="close" aria-label="Volver al himnario">←</button>
-            <a class="reader-brand" href="/himnos">Himnario El Buen Pastor</a>
-            <div class="reader-header-actions">
-                <button id="reader-add-list" aria-label="Agregar a una lista">☷＋</button>
-                <button id="favorite" aria-label="Guardar en favoritos"></button>
-                <button id="share" aria-label="Compartir"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg></button>
+            <div class="reader-top-left">
+                <button id="close" class="reader-back-btn" type="button" aria-label="Salir de la letra y volver al catálogo">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                    <span data-i18n="nav_hymns">Himnos</span>
+                </button>
+                <span class="reader-top-sep" aria-hidden="true"></span>
+                <a class="reader-brand" href="/himnos" aria-label="Himnario El Buen Pastor">
+                    <img class="logo-light" src="/images/branding/ebp-logo-light-on-web.svg" alt="El Buen Pastor" width="118" height="24">
+                    <img class="logo-dark" src="/images/branding/ebp-logo-dark-on-web.svg" alt="El Buen Pastor" width="118" height="24" loading="lazy">
+                </a>
+            </div>
+            <nav class="reader-stepper" aria-label="Navegar entre alabanzas">
+                <button id="prev" class="step-btn" type="button" aria-label="Alabanza anterior">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                    <span id="prev-lbl" class="step-lbl"></span>
+                </button>
+                <span class="step-sep" aria-hidden="true"></span>
+                <span id="reader-stepper-cur" class="step-cur"></span>
+                <span class="step-sep" aria-hidden="true"></span>
+                <button id="next" class="step-btn" type="button" aria-label="Alabanza siguiente">
+                    <span id="next-lbl" class="step-lbl"></span>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+            </nav>
+            <div class="reader-top-right">
+                <button id="reader-theme" class="reader-icon-btn" type="button" aria-label="Cambiar tema"></button>
+                <div id="reader-auth-slot" class="reader-auth-slot"></div>
             </div>
         </header>
+
+        <nav id="reader-smart-rail" class="reader-smart-rail" aria-label="Comunidad y herramientas de lectura">
+            <div id="reader-rail-community" class="reader-rail-group"></div>
+            <span class="sr-sep" aria-hidden="true"></span>
+            <div id="reader-rail-tools" class="reader-rail-group reader-header-actions">
+                <button id="reader-listen" class="sr-btn" type="button" aria-label="Abrir audio de este himno" hidden>
+                    <span class="sr-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7Z"/></svg></span>
+                    <span class="sr-lbl">Audio</span>
+                </button>
+                <button id="reader-add-list" class="sr-btn" type="button" aria-label="Agregar a una lista">
+                    <span class="sr-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h13M3 11h13M3 16h8M18 13v8M14 17h8"/></svg></span>
+                    <span class="sr-lbl">Listas</span>
+                </button>
+                <button id="favorite" class="sr-btn" type="button" aria-label="Guardar en favoritos">
+                    <span class="sr-ico" data-fav-ico></span>
+                    <span class="sr-lbl">Favorito</span>
+                </button>
+                <button id="share" class="sr-btn" type="button" aria-label="Compartir">
+                    <span class="sr-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg></span>
+                    <span class="sr-lbl">Compartir</span>
+                </button>
+                <button id="reader-text" class="sr-btn" type="button" aria-controls="reader-text-settings" aria-expanded="false" aria-label="Tamaño del texto">
+                    <span class="sr-ico sr-ico-tt">Tᴛ</span>
+                    <span class="sr-lbl">Texto</span>
+                    <span class="sr-cnt" id="rail-font-sz">26px</span>
+                </button>
+            </div>
+        </nav>
+
         <article class="reading">
             <p id="number"></p>
             <h1 id="title" tabindex="-1"></h1>
@@ -728,17 +778,32 @@
             <div id="lyrics"></div>
             <p id="feedback" role="status"></p>
             <a id="report" href="/feedback">Reportar un error o colaborar con audio ↗</a>
-            <div class="reading-nav"><button id="prev">← Anterior</button><span id="audio-status"></span><button id="next">Siguiente →</button></div>
+            <span id="audio-status" class="sr-only"></span>
+            <nav class="reader-end-nav" aria-label="Alabanza anterior o siguiente">
+                <button id="end-prev" class="end-nav-btn" type="button"><small>← Anterior</small><strong id="end-prev-t"></strong></button>
+                <button id="end-next" class="end-nav-btn is-next" type="button"><small>Siguiente →</small><strong id="end-next-t"></strong></button>
+            </nav>
         </article>
-        <div class="reader-controls">
-            <section id="reader-text-settings" hidden aria-label="Opciones de texto">
-                <div class="text-settings-heading"><div><p>LECTURA</p><h2>Tamaño del texto</h2></div><button id="reader-text-close" aria-label="Cerrar">×</button></div>
-                <div class="font-preview" aria-hidden="true"><span id="reader-font-preview">Aa</span><span>Una lectura a tu medida</span></div>
-                <div class="font-size-controls"><button id="smaller">−</button><div class="font-range-wrap"><input id="reader-font-size" type="range" min="12" max="64" step="1"><div class="font-range-labels"><span>12 px</span><span>64 px</span></div></div><button id="larger">＋</button></div>
-                <div class="text-settings-footer"><label class="font-pixel-field"><input id="reader-font-pixels" type="number" min="12" max="64" step="1" inputmode="numeric"><span>px</span></label><button id="reader-font-reset">Restablecer · 26 px</button></div>
-            </section>
-            <div class="reader-pill"><button id="reader-text" aria-controls="reader-text-settings" aria-expanded="false">Tᴛ <span>Texto</span></button><button id="reader-theme">☾ Oscuro</button><button id="reader-listen">▶ Audio</button></div>
-        </div>
+
+        <section id="reader-text-settings" hidden aria-label="Opciones de texto">
+            <div class="text-settings-heading"><div><p>LECTURA</p><h2>Tamaño del texto</h2></div><button id="reader-text-close" type="button" aria-label="Cerrar">×</button></div>
+            <div class="font-preview" aria-hidden="true"><span id="reader-font-preview">Aa</span><span>Una lectura a tu medida</span></div>
+            <div class="font-size-controls"><button id="smaller" type="button" aria-label="Reducir texto">−</button><div class="font-range-wrap"><input id="reader-font-size" type="range" min="12" max="64" step="1"><div class="font-range-labels"><span>12 px</span><span>64 px</span></div></div><button id="larger" type="button" aria-label="Aumentar texto">＋</button></div>
+            <div class="text-settings-footer"><label class="font-pixel-field"><input id="reader-font-pixels" type="number" min="12" max="64" step="1" inputmode="numeric"><span>px</span></label><button id="reader-font-reset" type="button">Restablecer · 26 px</button></div>
+        </section>
+
+        <button id="reopen-audio" class="reopen-audio" type="button" hidden aria-label="Abrir reproductor de audio">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
+            <span>Audio</span>
+        </button>
+
+        <div id="mob-menu-backdrop" class="mob-menu-backdrop" aria-hidden="true"></div>
+        <aside id="mob-tools-menu" class="mob-tools-menu" role="dialog" aria-label="Herramientas y comunidad" hidden></aside>
+        <button id="mob-menu-fab" class="mob-menu-fab" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="mob-tools-menu" aria-label="Abrir herramientas del himno">
+            <svg class="ico-lines" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            <svg class="ico-x" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+
         <audio id="audio" preload="none" hidden></audio>
         <p id="audio-error" role="status" hidden>No se pudo cargar la grabación. La letra sigue disponible.</p>
     </section>

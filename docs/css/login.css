@@ -31,18 +31,6 @@ body.dark .auth-card {
   text-align: center;
   margin-bottom: 24px;
 }
-.auth-brand-mark {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 14px;
-}
-.auth-brand-mark img {
-  height: 34px;
-  width: auto;
-  display: block;
-}
-body:not(.dark) .auth-brand-mark .logo-dark { display: none; }
-body.dark .auth-brand-mark .logo-light { display: none; }
 
 .auth-eyebrow {
   margin: 0 0 8px;
@@ -56,8 +44,8 @@ body.dark .auth-eyebrow {
 }
 .auth-card-head h1 {
   margin: 0 0 8px;
-  font: 600 clamp(28px, 4.2vw, 34px)/1.12 var(--font-serif);
-  letter-spacing: -0.02em;
+  font: 700 clamp(28px, 4.2vw, 34px)/1.12 var(--font-sans);
+  letter-spacing: -0.03em;
   color: var(--ink);
 }
 .auth-lead {

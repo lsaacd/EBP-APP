@@ -1,6 +1,9 @@
 /* =========================================================================
-   EBP Web Hymn Community — Likes & Synced Comments for #reader
+   EBP Web Hymn Community — Concept 22 Left Rail + Right Slide-Over Glass Sheet
    1:1 synced with iOS & Android app (verseId = "hymn-<slug>")
+   - Zero Worker API calls while signed out (strict login-only gate)
+   - Real Likes (1), Dislikes (-1, with Admin-only count), and Threaded Comments
+   - Exact EBP App YouTube-style cuff-less ThumbIcon + 8-Spark Radial Like Burst
    ========================================================================= */
 (() => {
   'use strict';
@@ -9,14 +12,34 @@
   const AVATAR_PREFIX = 'https://audio.himnarioebp.com/';
   const SUMMARY_CACHE_MS = 30_000;
 
+  const THUMB_PATH = 'M3.8 10.6C2.8 11 2.2 11.9 2.2 13V18.2C2.2 19.5 3.1 20.6 4.4 20.8L7.4 21.4C9 21.8 10.8 22 12.8 22H17.4C19.1 22 20.4 20.9 20.7 19.3C20.8 18.7 20.7 18.1 20.4 17.6C21.3 17.1 21.9 16.2 21.9 15.1C21.9 14.2 21.5 13.5 20.9 12.9C21.6 12.3 22 11.3 21.8 10.2C21.6 8.8 20.4 7.8 18.9 7.8H14.8C15.3 6.2 15.6 4.4 15.3 3.1C15 1.9 14.1 1.3 12.9 1.3C12.1 1.3 11.5 1.8 11.2 2.6C10.4 5 8.8 7.7 6.3 9.5C5.4 10.1 4.6 10.4 3.8 10.6Z';
+
+  function thumbUpSvg(filled, sz = 18) {
+    return filled
+      ? `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="currentColor" aria-hidden="true"><path d="${THUMB_PATH}"/></svg>`
+      : `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${THUMB_PATH}"/></svg>`;
+  }
+
+  function thumbDownSvg(filled, sz = 18) {
+    return filled
+      ? `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="currentColor" style="transform:scaleY(-1)" aria-hidden="true"><path d="${THUMB_PATH}"/></svg>`
+      : `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" style="transform:scaleY(-1)" aria-hidden="true"><path d="${THUMB_PATH}"/></svg>`;
+  }
+
+  const HEART_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
+  const HEART_FILLED_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
+  const COMMENT_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+
   const TEXT = {
     es: {
       likeBtn: 'Me gusta',
+      dislikeBtn: 'No me gusta',
       commentsBtn: 'Comentarios',
-      heading: 'Reflexiones de la congregación',
+      eyebrow: 'COMUNIDAD',
+      heading: 'Reflexiones',
       sortNewest: 'Recientes',
       sortTop: 'Destacados',
-      signInPrompt: 'Inicia sesión para dar me gusta y ver o publicar comentarios en esta alabanza.',
+      signInPrompt: 'Inicia sesión para dar me gusta, valorar y ver o publicar reflexiones en esta alabanza.',
       signInCta: 'Iniciar sesión',
       ugcPrompt: 'Para comentar, confirma que compartirás con respeto, sin enlaces externos ni lenguaje ofensivo.',
       ugcAccept: 'Aceptar normas',
@@ -37,7 +60,7 @@
       reportedMsg: 'Reporte enviado para revisión.',
       deletedMsg: 'Comentario eliminado.',
       updatedMsg: 'Comentario actualizado.',
-      loading: 'Cargando comentarios…',
+      loading: 'Cargando reflexiones…',
       empty: 'Aún no hay comentarios en esta alabanza. ¡Sé el primero en compartir una reflexión!',
       loadMore: 'Cargar más comentarios',
       wordsLeft: n => `${n} / 100 palabras`,
@@ -52,11 +75,13 @@
     },
     en: {
       likeBtn: 'Like',
+      dislikeBtn: 'Dislike',
       commentsBtn: 'Comments',
-      heading: 'Congregation reflections',
+      eyebrow: 'COMMUNITY',
+      heading: 'Reflections',
       sortNewest: 'Newest',
       sortTop: 'Top',
-      signInPrompt: 'Sign in to like and view or post comments on this hymn.',
+      signInPrompt: 'Sign in to like, rate, and view or post reflections on this hymn.',
       signInCta: 'Sign in',
       ugcPrompt: 'To comment, please agree to post respectfully without external links or offensive language.',
       ugcAccept: 'Accept guidelines',
@@ -77,7 +102,7 @@
       reportedMsg: 'Report sent for moderation.',
       deletedMsg: 'Comment deleted.',
       updatedMsg: 'Comment updated.',
-      loading: 'Loading comments…',
+      loading: 'Loading reflections…',
       empty: 'No comments on this hymn yet. Be the first to share a reflection!',
       loadMore: 'Load more comments',
       wordsLeft: n => `${n} / 100 words`,
@@ -141,14 +166,49 @@
     }
   }
 
-  const HEART_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
-  const HEART_FILLED_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
-  const COMMENT_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+  function triggerLikeSpark(host) {
+    if (!host) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    host.classList.add('ebp-spark-host');
+    const svg = host.querySelector('svg');
+    if (svg) {
+      svg.classList.remove('ebp-thumb-pop');
+      void svg.getBoundingClientRect();
+      svg.classList.add('ebp-thumb-pop');
+    }
+    const ring = document.createElement('span');
+    ring.className = 'ebp-spark-ring';
+    const colors = document.body.classList.contains('dark') || host.closest('.full-player')
+      ? ['#fcf9f2', '#e8dfd1', '#c8bfb2', '#fcf9f2']
+      : ['#6e1619', '#9a292d', '#b84247', '#6e1619'];
+    for (let i = 0; i < 8; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'ebp-spark-dot';
+      const angle = (i * 45) * (Math.PI / 180);
+      const radius = i % 2 === 0 ? 22 : 17;
+      dot.style.setProperty('--sx', `${(Math.cos(angle) * radius).toFixed(1)}px`);
+      dot.style.setProperty('--sy', `${(Math.sin(angle) * radius).toFixed(1)}px`);
+      dot.style.background = colors[i % colors.length];
+      ring.appendChild(dot);
+    }
+    host.appendChild(ring);
+    setTimeout(() => ring.remove(), 560);
+  }
+
+  function triggerDislikePop(host) {
+    if (!host) return;
+    const svg = host.querySelector('svg');
+    if (!svg) return;
+    svg.classList.remove('ebp-thumb-pop');
+    void svg.getBoundingClientRect();
+    svg.classList.add('ebp-thumb-pop');
+  }
 
   const summaryCache = new Map();
   let activeRawId = '';
   let activeSlug = '';
-  let currentSummary = { likesCount: 0, commentsCount: 0, myReaction: 0 };
+  let activeTitle = '';
+  let currentSummary = { likesCount: 0, dislikesCount: null, commentsCount: 0, myReaction: 0 };
   let isOpen = false;
   let sortMode = 'newest';
   let comments = [];
@@ -158,19 +218,36 @@
   let likeInFlight = false;
   let reqSeq = 0;
 
-  let rootEl = null;
+  let railLikeBtn = null;
+  let railLikeIco = null;
+  let railLikeBadge = null;
+  let railLikeCnt = null;
+  let railLikeLbl = null;
+
+  let railDislikeBtn = null;
+  let railDislikeIco = null;
+  let railDislikeCnt = null;
+  let railDislikeLbl = null;
+
+  let railCmtBtn = null;
+  let railCmtBadge = null;
+  let railCmtCnt = null;
+  let railCmtLbl = null;
+
+  let backdropEl = null;
+  let sheetEl = null;
+  let eyebrowEl = null;
+  let headingEl = null;
+  let subTitleEl = null;
   let guestGateEl = null;
   let guestGateTextEl = null;
   let guestGateLinkEl = null;
   let barEl = null;
-  let likeBtn = null;
-  let likeCountEl = null;
-  let toggleBtn = null;
-  let cmtCountEl = null;
-  let panelEl = null;
-  let headingEl = null;
+  let sheetLikeBtn = null;
+  let sheetDislikeBtn = null;
   let statusEl = null;
   let gateSlot = null;
+  let sheetFootEl = null;
   let composerForm = null;
   let composerInput = null;
   let composerWordEl = null;
@@ -207,6 +284,10 @@
     return Boolean(window.EBPAuth?.isSignedIn?.());
   }
 
+  function isAdmin() {
+    return Boolean(window.EBPAuth?.isAdmin?.());
+  }
+
   function loginUrlWithNext() {
     const target = activeRawId
       ? `/himnos/${encodeURIComponent(activeRawId)}`
@@ -214,50 +295,123 @@
     return `/login?next=${encodeURIComponent(target)}`;
   }
 
+  function notifyUpdate() {
+    window.dispatchEvent(new CustomEvent('ebp:community-change', {
+      detail: {
+        rawId: activeRawId,
+        slug: activeSlug,
+        signedIn: isSignedIn(),
+        admin: isAdmin(),
+        summary: { ...currentSummary },
+        sheetOpen: isOpen,
+      },
+    }));
+  }
+
   function ensureDom() {
-    if (rootEl) return rootEl;
-    const reading = document.querySelector('#reader .reading');
-    const nav = reading?.querySelector('.reading-nav');
-    if (!reading) return null;
+    if (sheetEl) return sheetEl;
 
-    rootEl = el('section', 'hymn-community');
-    rootEl.id = 'hymn-community-section';
-    rootEl.setAttribute('aria-label', tr().commentsBtn);
+    // 1. Hydrate Concept 22 Left Rail Community Controls (ZERO duplicate controls in dock!)
+    const railHost = document.getElementById('reader-rail-community');
+    if (railHost && !railLikeBtn) {
+      railHost.replaceChildren();
 
-    // Login-only gate shown to signed-out visitors (0 Worker API calls!)
-    guestGateEl = el('div', 'hc-login-only');
-    guestGateEl.hidden = true;
-    const gateLeft = el('div', 'hc-login-only-left');
-    gateLeft.innerHTML = `${COMMENT_SVG}`;
-    guestGateTextEl = el('span', '', tr().signInPrompt);
-    gateLeft.appendChild(guestGateTextEl);
-    guestGateLinkEl = el('a', 'hc-banner-cta', tr().signInCta);
-    guestGateLinkEl.href = loginUrlWithNext();
-    guestGateEl.append(gateLeft, guestGateLinkEl);
-    rootEl.appendChild(guestGateEl);
+      railLikeBtn = el('button', 'sr-btn');
+      railLikeBtn.id = 'hc-rail-like';
+      railLikeBtn.type = 'button';
+      railLikeBtn.setAttribute('aria-pressed', 'false');
+      railLikeIco = el('span', 'sr-ico');
+      railLikeIco.innerHTML = thumbUpSvg(false, 18);
+      railLikeBadge = el('span', 'sr-badge-dot', '0');
+      railLikeBadge.hidden = true;
+      railLikeLbl = el('span', 'sr-lbl', tr().likeBtn);
+      railLikeCnt = el('span', 'sr-cnt', '0');
+      railLikeCnt.hidden = true;
+      railLikeBtn.append(railLikeIco, railLikeBadge, railLikeLbl, railLikeCnt);
 
-    barEl = el('div', 'hc-bar');
-    barEl.hidden = true;
-    likeBtn = el('button', 'hc-pill-btn');
-    likeBtn.type = 'button';
-    likeBtn.setAttribute('aria-pressed', 'false');
-    likeBtn.innerHTML = `${HEART_SVG}<span data-hc-like-lbl></span><span class="hc-count" data-hc-like-cnt>0</span>`;
-    likeCountEl = likeBtn.querySelector('[data-hc-like-cnt]');
+      railDislikeBtn = el('button', 'sr-btn');
+      railDislikeBtn.id = 'hc-rail-dislike';
+      railDislikeBtn.type = 'button';
+      railDislikeBtn.setAttribute('aria-pressed', 'false');
+      railDislikeIco = el('span', 'sr-ico');
+      railDislikeIco.innerHTML = thumbDownSvg(false, 18);
+      railDislikeLbl = el('span', 'sr-lbl', tr().dislikeBtn);
+      railDislikeCnt = el('span', 'sr-cnt is-admin', '0');
+      railDislikeCnt.hidden = true;
+      railDislikeBtn.append(railDislikeIco, railDislikeLbl, railDislikeCnt);
 
-    toggleBtn = el('button', 'hc-pill-btn');
-    toggleBtn.type = 'button';
-    toggleBtn.setAttribute('aria-expanded', 'false');
-    toggleBtn.innerHTML = `${COMMENT_SVG}<span data-hc-cmt-lbl></span><span class="hc-count" data-hc-cmt-cnt>0</span>`;
-    cmtCountEl = toggleBtn.querySelector('[data-hc-cmt-cnt]');
+      railCmtBtn = el('button', 'sr-btn');
+      railCmtBtn.id = 'hc-rail-cmt';
+      railCmtBtn.type = 'button';
+      railCmtBtn.setAttribute('aria-expanded', 'false');
+      const cmtIco = el('span', 'sr-ico');
+      cmtIco.innerHTML = COMMENT_SVG;
+      railCmtBadge = el('span', 'sr-badge-dot', '0');
+      railCmtBadge.hidden = true;
+      railCmtLbl = el('span', 'sr-lbl', tr().commentsBtn);
+      railCmtCnt = el('span', 'sr-cnt', '0');
+      railCmtCnt.hidden = true;
+      railCmtBtn.append(cmtIco, railCmtBadge, railCmtLbl, railCmtCnt);
 
-    barEl.append(likeBtn, toggleBtn);
-    rootEl.appendChild(barEl);
+      railHost.append(railLikeBtn, railDislikeBtn, railCmtBtn);
 
-    panelEl = el('div', 'hc-panel');
-    panelEl.hidden = true;
+      railLikeBtn.addEventListener('click', () => {
+        if (!isSignedIn()) { openSheet(); return; }
+        void handleToggleLike();
+      });
+      railDislikeBtn.addEventListener('click', () => {
+        if (!isSignedIn()) { openSheet(); return; }
+        void handleReaction(-1);
+      });
+      railCmtBtn.addEventListener('click', () => toggleSheet());
+    }
 
-    const head = el('div', 'hc-panel-head');
+    // 2. Build Right Slide-Over Glass Comments Sheet
+    backdropEl = el('div', 'hc-backdrop');
+    backdropEl.setAttribute('aria-hidden', 'true');
+    backdropEl.addEventListener('click', () => closeSheet());
+
+    sheetEl = el('aside', 'hc-sheet');
+    sheetEl.id = 'hymn-comments-sheet';
+    sheetEl.setAttribute('role', 'dialog');
+    sheetEl.setAttribute('aria-modal', 'true');
+    sheetEl.setAttribute('aria-labelledby', 'hc-sheet-title');
+    sheetEl.setAttribute('aria-hidden', 'true');
+
+    const grab = el('div', 'hc-sheet-grab');
+    grab.setAttribute('aria-hidden', 'true');
+
+    const head = el('div', 'hc-sheet-head');
+    const topRow = el('div', 'hc-sheet-top');
+    const titleWrap = el('div');
+    eyebrowEl = el('p', 'hc-sheet-eyebrow', tr().eyebrow);
     headingEl = el('h2', '', tr().heading);
+    headingEl.id = 'hc-sheet-title';
+    subTitleEl = el('p', 'hc-sheet-sub', '');
+    titleWrap.append(eyebrowEl, headingEl, subTitleEl);
+
+    const closeBtn = el('button', 'hc-sheet-close', '×');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Cerrar comentarios');
+    closeBtn.addEventListener('click', () => closeSheet());
+    topRow.append(titleWrap, closeBtn);
+
+    barEl = el('div', 'hc-sheet-bar');
+    barEl.hidden = true;
+    const barLeft = el('div', 'hc-bar-left');
+
+    sheetLikeBtn = el('button', 'hc-pill-btn');
+    sheetLikeBtn.type = 'button';
+    sheetLikeBtn.setAttribute('aria-pressed', 'false');
+    sheetLikeBtn.addEventListener('click', () => void handleToggleLike());
+
+    sheetDislikeBtn = el('button', 'hc-pill-btn');
+    sheetDislikeBtn.type = 'button';
+    sheetDislikeBtn.setAttribute('aria-pressed', 'false');
+    sheetDislikeBtn.addEventListener('click', () => void handleReaction(-1));
+
+    barLeft.append(sheetLikeBtn, sheetDislikeBtn);
+
     const sortGroup = el('div', 'hc-sort-group');
     sortGroup.setAttribute('role', 'group');
     ['newest', 'top'].forEach(mode => {
@@ -272,13 +426,41 @@
       });
       sortGroup.appendChild(b);
     });
-    head.append(headingEl, sortGroup);
+
+    barEl.append(barLeft, sortGroup);
+    head.append(topRow, barEl);
+
+    const body = el('div', 'hc-sheet-body');
+
+    // Login-only gate shown to signed-out visitors (0 Worker API calls!)
+    guestGateEl = el('div', 'hc-login-only');
+    guestGateEl.hidden = true;
+    const gateLeft = el('div', 'hc-login-only-left');
+    gateLeft.innerHTML = COMMENT_SVG;
+    guestGateTextEl = el('span', '', tr().signInPrompt);
+    gateLeft.appendChild(guestGateTextEl);
+    guestGateLinkEl = el('a', 'hc-banner-cta', tr().signInCta);
+    guestGateLinkEl.href = loginUrlWithNext();
+    guestGateEl.append(gateLeft, guestGateLinkEl);
 
     statusEl = el('p', 'hc-status');
     statusEl.setAttribute('role', 'status');
     statusEl.hidden = true;
 
     gateSlot = el('div');
+    listEl = el('div', 'hc-list');
+
+    moreWrap = el('div', 'hc-more-wrap');
+    moreWrap.hidden = true;
+    moreBtn = el('button', 'hc-pill-btn', tr().loadMore);
+    moreBtn.type = 'button';
+    moreBtn.addEventListener('click', () => void fetchComments(true));
+    moreWrap.appendChild(moreBtn);
+
+    body.append(guestGateEl, statusEl, gateSlot, listEl, moreWrap);
+
+    sheetFootEl = el('div', 'hc-sheet-foot');
+    sheetFootEl.hidden = true;
 
     composerForm = el('form', 'hc-composer');
     composerForm.hidden = true;
@@ -292,33 +474,10 @@
     composerSubmit.type = 'submit';
     foot.append(composerWordEl, composerSubmit);
     composerForm.append(composerInput, foot);
+    sheetFootEl.appendChild(composerForm);
 
-    listEl = el('div', 'hc-list');
-    moreWrap = el('div', 'hc-more-wrap');
-    moreWrap.hidden = true;
-    moreBtn = el('button', 'hc-pill-btn', tr().loadMore);
-    moreBtn.type = 'button';
-    moreBtn.addEventListener('click', () => void fetchComments(true));
-    moreWrap.appendChild(moreBtn);
-
-    panelEl.append(head, statusEl, gateSlot, composerForm, listEl, moreWrap);
-    rootEl.appendChild(panelEl);
-
-    if (nav) reading.insertBefore(rootEl, nav);
-    else reading.appendChild(rootEl);
-
-    likeBtn.addEventListener('click', () => void handleToggleLike());
-    toggleBtn.addEventListener('click', () => {
-      if (!isSignedIn()) return;
-      isOpen = !isOpen;
-      panelEl.hidden = !isOpen;
-      toggleBtn.setAttribute('aria-expanded', String(isOpen));
-      toggleBtn.classList.toggle('is-active', isOpen);
-      if (isOpen) {
-        renderGateAndComposer();
-        void fetchComments(false);
-      }
-    });
+    sheetEl.append(grab, head, body, sheetFootEl);
+    document.body.append(backdropEl, sheetEl);
 
     composerInput.addEventListener('input', () => {
       const w = countWords(composerInput.value);
@@ -335,13 +494,58 @@
       });
     });
 
-    return rootEl;
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && isOpen && !document.querySelector('dialog[open]')) {
+        e.preventDefault();
+        closeSheet();
+      }
+    });
+
+    return sheetEl;
+  }
+
+  function openSheet() {
+    ensureDom();
+    if (!sheetEl) return;
+    isOpen = true;
+    backdropEl.classList.add('is-open');
+    sheetEl.classList.add('is-open');
+    sheetEl.setAttribute('aria-hidden', 'false');
+    if (railCmtBtn) {
+      railCmtBtn.setAttribute('aria-expanded', 'true');
+      railCmtBtn.classList.add('is-active');
+    }
+    applyAuthVisibility();
+    syncBarUI();
+    if (isSignedIn()) {
+      renderGateAndComposer();
+      void fetchComments(false);
+    }
+    notifyUpdate();
+  }
+
+  function closeSheet() {
+    if (!isOpen) return;
+    isOpen = false;
+    backdropEl?.classList.remove('is-open');
+    sheetEl?.classList.remove('is-open');
+    sheetEl?.setAttribute('aria-hidden', 'true');
+    if (railCmtBtn) {
+      railCmtBtn.setAttribute('aria-expanded', 'false');
+      railCmtBtn.classList.remove('is-active');
+    }
+    notifyUpdate();
+  }
+
+  function toggleSheet() {
+    if (isOpen) closeSheet();
+    else openSheet();
   }
 
   function syncSortUI() {
-    if (!panelEl) return;
+    if (!sheetEl) return;
     const d = tr();
-    panelEl.querySelectorAll('[data-hc-sort]').forEach(b => {
+    sheetEl.querySelectorAll('[data-hc-sort]').forEach(b => {
       const m = b.dataset.hcSort;
       b.classList.toggle('is-active', m === sortMode);
       b.textContent = m === 'newest' ? d.sortNewest : d.sortTop;
@@ -360,39 +564,95 @@
 
   function syncBarUI() {
     syncGuestGateUI();
-    if (!likeBtn || !toggleBtn) return;
     const d = tr();
-    const liked = currentSummary.myReaction === 1;
-    likeBtn.classList.toggle('is-active', liked);
-    likeBtn.setAttribute('aria-pressed', String(liked));
-    const oldSvg = likeBtn.querySelector('svg');
-    if (oldSvg) oldSvg.outerHTML = liked ? HEART_FILLED_SVG : HEART_SVG;
-    likeBtn.querySelector('[data-hc-like-lbl]').textContent = d.likeBtn;
-    likeCountEl.textContent = String(currentSummary.likesCount || 0);
+    const signed = isSignedIn();
+    const adm = isAdmin();
+    const liked = signed && currentSummary.myReaction === 1;
+    const disliked = signed && currentSummary.myReaction === -1;
+    const likesCount = signed ? Number(currentSummary.likesCount || 0) : 0;
+    const commentsCount = signed ? Number(currentSummary.commentsCount || 0) : 0;
+    const showAdminDislikes = signed && adm && currentSummary.dislikesCount != null && Number(currentSummary.dislikesCount) > 0;
+    const dislikesCount = showAdminDislikes ? Number(currentSummary.dislikesCount) : 0;
 
-    toggleBtn.querySelector('[data-hc-cmt-lbl]').textContent = d.commentsBtn;
-    cmtCountEl.textContent = String(currentSummary.commentsCount || 0);
+    if (eyebrowEl) eyebrowEl.textContent = d.eyebrow;
     if (headingEl) headingEl.textContent = d.heading;
+    if (subTitleEl) subTitleEl.textContent = activeTitle || '';
+
+    if (railLikeBtn) {
+      railLikeBtn.classList.toggle('is-active', liked);
+      railLikeBtn.setAttribute('aria-pressed', String(liked));
+      railLikeBtn.setAttribute('aria-label', d.likeBtn);
+      if (railLikeIco) railLikeIco.innerHTML = thumbUpSvg(liked, 18);
+      if (railLikeLbl) railLikeLbl.textContent = d.likeBtn;
+      if (railLikeBadge) {
+        railLikeBadge.hidden = !signed || likesCount === 0;
+        railLikeBadge.textContent = String(likesCount);
+      }
+      if (railLikeCnt) {
+        railLikeCnt.hidden = !signed;
+        railLikeCnt.textContent = String(likesCount);
+      }
+    }
+
+    if (railDislikeBtn) {
+      railDislikeBtn.classList.toggle('is-active', disliked);
+      railDislikeBtn.setAttribute('aria-pressed', String(disliked));
+      railDislikeBtn.setAttribute('aria-label', d.dislikeBtn);
+      if (railDislikeIco) railDislikeIco.innerHTML = thumbDownSvg(disliked, 18);
+      if (railDislikeLbl) railDislikeLbl.textContent = d.dislikeBtn;
+      if (railDislikeCnt) {
+        railDislikeCnt.hidden = !showAdminDislikes;
+        railDislikeCnt.textContent = String(dislikesCount);
+      }
+    }
+
+    if (railCmtBtn) {
+      railCmtBtn.setAttribute('aria-label', d.commentsBtn);
+      if (railCmtLbl) railCmtLbl.textContent = d.commentsBtn;
+      if (railCmtBadge) {
+        railCmtBadge.hidden = !signed || commentsCount === 0;
+        railCmtBadge.textContent = String(commentsCount);
+      }
+      if (railCmtCnt) {
+        railCmtCnt.hidden = !signed;
+        railCmtCnt.textContent = String(commentsCount);
+      }
+    }
+
+    if (sheetLikeBtn) {
+      sheetLikeBtn.classList.toggle('is-active', liked);
+      sheetLikeBtn.setAttribute('aria-pressed', String(liked));
+      sheetLikeBtn.setAttribute('aria-label', d.likeBtn);
+      sheetLikeBtn.innerHTML = `${thumbUpSvg(liked, 15)}<span>${likesCount}</span>`;
+    }
+
+    if (sheetDislikeBtn) {
+      sheetDislikeBtn.classList.toggle('is-active', disliked);
+      sheetDislikeBtn.setAttribute('aria-pressed', String(disliked));
+      sheetDislikeBtn.setAttribute('aria-label', d.dislikeBtn);
+      sheetDislikeBtn.innerHTML = `${thumbDownSvg(disliked, 15)}${showAdminDislikes ? `<span class="hc-admin-pill">${dislikesCount}</span>` : ''}`;
+    }
+
     if (composerInput) composerInput.placeholder = d.placeholder;
     if (composerSubmit && !composerSubmit.disabled) composerSubmit.textContent = d.postBtn;
     if (moreBtn) moreBtn.textContent = d.loadMore;
     syncSortUI();
+    notifyUpdate();
   }
 
   function applyAuthVisibility() {
-    if (!rootEl) return;
+    if (!sheetEl) return;
     const signed = isSignedIn();
     if (guestGateEl) guestGateEl.hidden = signed;
     if (barEl) barEl.hidden = !signed;
+    if (sheetFootEl) sheetFootEl.hidden = !signed;
     if (!signed) {
-      isOpen = false;
       comments = [];
       nextCursor = null;
-      if (panelEl) panelEl.hidden = true;
-      if (toggleBtn) {
-        toggleBtn.setAttribute('aria-expanded', 'false');
-        toggleBtn.classList.remove('is-active');
-      }
+      if (gateSlot) gateSlot.innerHTML = '';
+      if (listEl) listEl.innerHTML = '';
+      if (moreWrap) moreWrap.hidden = true;
+      if (composerForm) composerForm.hidden = true;
       setStatus('');
     }
   }
@@ -405,16 +665,12 @@
 
     if (!u) {
       composerForm.hidden = true;
-      const box = el('div', 'hc-banner');
-      box.appendChild(el('span', '', d.signInPrompt));
-      const a = el('a', 'hc-banner-cta', d.signInCta);
-      a.href = '/login';
-      box.appendChild(a);
-      gateSlot.appendChild(box);
+      if (sheetFootEl) sheetFootEl.hidden = true;
       return;
     }
     if (!u.emailVerified) {
       composerForm.hidden = true;
+      if (sheetFootEl) sheetFootEl.hidden = true;
       const box = el('div', 'hc-banner');
       box.appendChild(el('span', '', d.verifyPrompt));
       const a = el('a', 'hc-banner-cta', d.verifyCta);
@@ -425,6 +681,7 @@
     }
     if (!u.ugcTermsAccepted) {
       composerForm.hidden = true;
+      if (sheetFootEl) sheetFootEl.hidden = true;
       const box = el('div', 'hc-banner');
       box.appendChild(el('span', '', d.ugcPrompt));
       const btn = el('button', 'hc-banner-cta', d.ugcAccept);
@@ -440,32 +697,53 @@
       gateSlot.appendChild(box);
       return;
     }
+    if (sheetFootEl) sheetFootEl.hidden = false;
     composerForm.hidden = false;
   }
 
-  async function handleToggleLike() {
-    if (!activeSlug || !isSignedIn() || likeInFlight) return;
+  async function handleReaction(targetVal) {
+    if (!activeSlug || !isSignedIn() || likeInFlight) return { sparked: false, disliked: false };
     const d = tr();
     const u = window.EBPAuth?.getUser?.();
-    if (!u) return;
+    if (!u) return { sparked: false, disliked: false };
     if (!u.emailVerified) {
-      isOpen = true;
-      panelEl.hidden = false;
-      toggleBtn.setAttribute('aria-expanded', 'true');
-      toggleBtn.classList.add('is-active');
+      openSheet();
       renderGateAndComposer();
       setStatus(d.verifyPrompt, false);
-      return;
+      return { sparked: false, disliked: false };
     }
+
     likeInFlight = true;
     const prev = { ...currentSummary };
-    const nextReaction = prev.myReaction === 1 ? 0 : 1;
+    const nextReaction = prev.myReaction === targetVal ? 0 : targetVal;
+    let nextLikes = prev.likesCount || 0;
+    let nextDislikes = prev.dislikesCount;
+
+    if (prev.myReaction === 1) nextLikes = Math.max(0, nextLikes - 1);
+    if (nextReaction === 1) nextLikes += 1;
+
+    if (nextDislikes != null) {
+      if (prev.myReaction === -1) nextDislikes = Math.max(0, nextDislikes - 1);
+      if (nextReaction === -1) nextDislikes += 1;
+    }
+
     currentSummary = {
       ...prev,
       myReaction: nextReaction,
-      likesCount: Math.max(0, (prev.likesCount || 0) + (nextReaction === 1 ? 1 : -1)),
+      likesCount: nextLikes,
+      dislikesCount: nextDislikes,
     };
+    const sparked = nextReaction === 1;
+    const disliked = nextReaction === -1;
     syncBarUI();
+    if (sparked) {
+      triggerLikeSpark(railLikeIco);
+      if (isOpen) triggerLikeSpark(sheetLikeBtn);
+    } else if (disliked) {
+      triggerDislikePop(railDislikeIco);
+      if (isOpen) triggerDislikePop(sheetDislikeBtn);
+    }
+
     try {
       const res = await apiCall(`/hymns/${encodeURIComponent(activeSlug)}/reaction`, {
         method: 'POST',
@@ -475,12 +753,18 @@
         currentSummary = prev;
         syncBarUI();
         setStatus(res.status === 429 ? d.errRate : d.errGeneric, false);
-      } else {
-        summaryCache.set(activeSlug, { ts: Date.now(), summary: { ...currentSummary } });
+        return { sparked: false, disliked: false };
       }
+      summaryCache.set(activeSlug, { ts: Date.now(), summary: { ...currentSummary } });
+      return { sparked, disliked };
     } finally {
       likeInFlight = false;
     }
+  }
+
+  async function handleToggleLike() {
+    if (!activeSlug || !isSignedIn() || likeInFlight) return;
+    return handleReaction(1);
   }
 
   async function fetchSummary(slug) {
@@ -497,6 +781,7 @@
     if (res.ok && res.data) {
       currentSummary = {
         likesCount: Number(res.data.likesCount || 0),
+        dislikesCount: res.data.dislikesCount == null ? null : Number(res.data.dislikesCount),
         commentsCount: Number(res.data.commentsCount || 0),
         myReaction: Number(res.data.myReaction || 0),
       };
@@ -790,11 +1075,12 @@
     moreWrap.hidden = !nextCursor;
   }
 
-  function setHymn(rawId) {
+  function setHymn(rawId, titleText = '') {
     const slug = slugifyHymnId(rawId);
     if (!slug) return;
-    if (!ensureDom()) return;
+    ensureDom();
     activeRawId = String(rawId || '').trim();
+    activeTitle = titleText || document.getElementById('title')?.textContent || '';
     if (slug === activeSlug) {
       applyAuthVisibility();
       syncBarUI();
@@ -802,23 +1088,44 @@
     }
     activeSlug = slug;
     reqSeq++;
-    currentSummary = { likesCount: 0, commentsCount: 0, myReaction: 0 };
-    isOpen = false;
+    currentSummary = { likesCount: 0, dislikesCount: null, commentsCount: 0, myReaction: 0 };
     comments = [];
     nextCursor = null;
     loadErr = false;
-    panelEl.hidden = true;
-    toggleBtn.setAttribute('aria-expanded', 'false');
-    toggleBtn.classList.remove('is-active');
     setStatus('');
     applyAuthVisibility();
     syncBarUI();
     if (isSignedIn()) {
       void fetchSummary(slug);
+      if (isOpen) {
+        renderGateAndComposer();
+        void fetchComments(false);
+      }
     }
   }
 
-  window.EBPHymnComments = { setHymn };
+  async function react(val, sparkHost) {
+    if (!isSignedIn()) {
+      openSheet();
+      return { sparked: false, disliked: false };
+    }
+    const res = val === 1 ? await handleToggleLike() : await handleReaction(-1);
+    if (sparkHost && res?.sparked) triggerLikeSpark(sparkHost);
+    if (sparkHost && res?.disliked) triggerDislikePop(sparkHost);
+    return res || { sparked: false, disliked: false };
+  }
+
+  window.EBPHymnComments = {
+    setHymn,
+    openSheet,
+    closeSheet,
+    toggleSheet,
+    react,
+    getSummary: () => ({ ...currentSummary, signedIn: isSignedIn(), admin: isAdmin(), slug: activeSlug }),
+    spark: triggerLikeSpark,
+    popDislike: triggerDislikePop,
+    icons: { thumbUp: thumbUpSvg, thumbDown: thumbDownSvg, comment: COMMENT_SVG },
+  };
 
   window.addEventListener('ebp:langchange', () => {
     syncBarUI();

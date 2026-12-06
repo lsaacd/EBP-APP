@@ -8,8 +8,6 @@
 .projection-controls button:hover{background:#454545}.projection-controls button:focus-visible{outline:2px solid white;outline-offset:2px}
 .projection-tabs button[aria-pressed=true]{background:#fff;color:#111;border-color:#fff}.projection-controls p{color:#bbb;margin:8px 0 0;font-size:12px}
 .projection-screen:fullscreen .projection{padding-bottom:0}.projection-screen:fullscreen .projection .projection-controls{opacity:1}.projection-screen:fullscreen .projection .projection-controls:hover,.projection-screen:fullscreen .projection .projection-controls:focus-within{opacity:1}
-.reading-page #reader .reader-header{grid-template-columns:210px minmax(0,1fr) 210px}
-@media(max-width:600px){.reading-page #reader .reader-header{grid-template-columns:38px minmax(0,1fr) 152px}}
 
 .projection-screen:fullscreen{background:#050505;width:100vw;height:100dvh}.projection-lyrics:focus{outline:none}
 
