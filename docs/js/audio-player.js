@@ -98,7 +98,7 @@ window.EBPAudio = {
 
     const activeTrackId = () => current || previewId;
 
-    // ── 1. CONCEPT 22 AUDIO-ONLY FLOATING DOCK ──
+    // ── 1. SPOTIFY-INSPIRED EBP FLOATING DOCK (CLEAN 3-ZONE + HOVER SCRUBBER) ──
     const dock = make('section', 'audio-dock');
     dock.hidden = true;
     dock.setAttribute('aria-label', 'Reproductor de alabanzas');
@@ -106,17 +106,60 @@ window.EBPAudio = {
     const identity = button('Abrir reproductor completo', '', () => openFull());
     identity.className = 'dock-identity';
     const title = make('span', 'dock-title');
-    const timeReadout = make('span', 'dock-time', '0:00 / --:-- · 1×');
-    const identityText = make('span', '');
-    identityText.append(make('span', 'dock-eyebrow', 'REPRODUCIENDO'), title, timeReadout);
+    const dockSub = make('span', 'dock-sub', '');
+    const timeReadout = make('span', 'dock-mob-time', '0:00 / 0:00');
+    const identityText = make('span', 'dock-id-text');
+    identityText.append(title, dockSub, timeReadout);
     identity.append(image('dock-cover'), identityText);
 
+    const dockCenter = make('div', 'dock-center');
     const transport = make('div', 'dock-transport');
+    const dockRandom = button('Activar reproducción aleatoria', '', () => {
+      shuffle = !shuffle;
+      sync();
+    });
+    dockRandom.className = 'dock-mode-btn dock-shuffle';
     const prev = button('Audio anterior', '', () => skip(-1));
     const toggle = button('Reproducir', '', () => toggleAudio());
     const next = button('Audio siguiente', '', () => skip(1));
+    const dockRepeat = button('Cambiar repetición', '', () => {
+      repeat = repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off';
+      audio.loop = repeat === 'one';
+      sync();
+    });
+    dockRepeat.className = 'dock-mode-btn dock-repeat';
     toggle.className = 'dock-play';
-    transport.append(prev, toggle, next);
+    transport.append(dockRandom, prev, toggle, next, dockRepeat);
+
+    // Spotify-style timeline: Elapsed | Scrub Track + Hover Time Bubble | Duration
+    const dockTimeline = make('div', 'dock-timeline');
+    const dockElapsed = make('span', 'dock-ts is-elapsed', '0:00');
+    const dockDuration = make('span', 'dock-ts is-duration', '0:00');
+    const progWrap = make('div', 'dock-prog-wrap');
+    const progTrack = make('div', 'dock-prog-track');
+    const progFill = make('div', 'dock-prog-fill');
+    const progThumb = make('span', 'dock-prog-thumb');
+    progThumb.setAttribute('aria-hidden', 'true');
+    const progTip = make('span', 'dock-scrub-tip', '0:00');
+    progTip.setAttribute('aria-hidden', 'true');
+    progTrack.append(progFill);
+    const seek = make('input', '');
+    seek.type = 'range';
+    seek.min = '0';
+    seek.max = '0';
+    seek.step = '.1';
+    seek.value = '0';
+    seek.disabled = true;
+    seek.setAttribute('aria-label', 'Posición del audio');
+    seek.oninput = () => {
+      if (Number.isFinite(audio.duration)) {
+        audio.currentTime = Number(seek.value);
+        syncTime();
+      }
+    };
+    progWrap.append(progTip, progTrack, progThumb, seek);
+    dockTimeline.append(dockElapsed, progWrap, dockDuration);
+    dockCenter.append(transport, dockTimeline);
 
     const actions = make('div', 'dock-actions');
     const dockSpeed = button('Cambiar velocidad de reproducción', '1×', () => cycleRate());
@@ -143,35 +186,16 @@ window.EBPAudio = {
 
     actions.append(dockSpeed, volWrap, expandDock, close);
 
-    // Interactive bottom edge progress bar
-    const progWrap = make('div', 'dock-prog-wrap');
-    const progTrack = make('div', 'dock-prog-track');
-    const progFill = make('div', 'dock-prog-fill');
-    progTrack.append(progFill);
-    const seek = make('input', '');
-    seek.type = 'range';
-    seek.min = '0';
-    seek.max = '0';
-    seek.step = '.1';
-    seek.value = '0';
-    seek.disabled = true;
-    seek.setAttribute('aria-label', 'Posición del audio');
-    seek.oninput = () => {
-      if (Number.isFinite(audio.duration)) {
-        audio.currentTime = Number(seek.value);
-        syncTime();
-      }
-    };
-    progWrap.append(progTrack, seek);
-
     const message = make('p', 'dock-message');
     message.setAttribute('role', 'status');
 
-    dock.append(identity, transport, actions, progWrap, message);
+    dock.append(identity, dockCenter, actions, message);
     document.body.append(dock);
 
+    icon(dockRandom, 'shuffle');
     icon(prev, 'previous');
     icon(next, 'next');
+    icon(dockRepeat, 'repeat');
     icon(expandDock, 'expand');
     icon(close, 'close');
 
@@ -203,6 +227,9 @@ window.EBPAudio = {
     const fullArtist = make('p', 'full-artist');
 
     const fullTimeline = make('div', 'full-timeline');
+    const fullSeekWrap = make('div', 'full-seek-wrap');
+    const fullTip = make('span', 'full-scrub-tip', '0:00');
+    fullTip.setAttribute('aria-hidden', 'true');
     const fullSeek = make('input', '');
     const fullTimes = make('div', 'full-times');
     const fullElapsed = make('span', '', '0:00');
@@ -220,8 +247,9 @@ window.EBPAudio = {
         syncTime();
       }
     };
+    fullSeekWrap.append(fullTip, fullSeek);
     fullTimes.append(fullElapsed, fullDuration);
-    fullTimeline.append(fullSeek, fullTimes);
+    fullTimeline.append(fullSeekWrap, fullTimes);
 
     const fullTransport = make('div', 'full-transport');
     const fullRandom = button('Activar reproducción aleatoria', '', () => {
@@ -393,8 +421,33 @@ window.EBPAudio = {
     dock.tabIndex = 0;
     dock.setAttribute('aria-description', 'Haz clic en el reproductor o pulsa Intro para ampliarlo.');
     dock.addEventListener('click', e => {
-      if (!e.target.closest('button,input,a,select,textarea,label,.dock-prog-wrap')) openFull();
+      if (!e.target.closest('button,input,a,select,textarea,label,.dock-prog-wrap,.dock-timeline')) openFull();
     });
+
+    function bindScrubHover(wrapEl, tipEl, rangeEl) {
+      const showAt = clientX => {
+        const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+        if (!dur) { tipEl.classList.remove('is-visible'); return; }
+        const rect = wrapEl.getBoundingClientRect();
+        if (!rect.width) return;
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        tipEl.textContent = timestamp(ratio * dur);
+        tipEl.style.left = `${(ratio * 100).toFixed(2)}%`;
+        tipEl.classList.add('is-visible');
+      };
+      wrapEl.addEventListener('pointermove', e => showAt(e.clientX));
+      wrapEl.addEventListener('pointerenter', e => showAt(e.clientX));
+      wrapEl.addEventListener('pointerleave', () => tipEl.classList.remove('is-visible'));
+      rangeEl.addEventListener('input', () => {
+        const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+        if (!dur) return;
+        const ratio = Math.max(0, Math.min(1, Number(rangeEl.value) / dur));
+        tipEl.textContent = timestamp(Number(rangeEl.value));
+        tipEl.style.left = `${(ratio * 100).toFixed(2)}%`;
+      });
+    }
+    bindScrubHover(progWrap, progTip, seek);
+    bindScrubHover(fullSeekWrap, fullTip, fullSeek);
     dock.addEventListener('keydown', e => {
       if (e.target === dock && e.key === 'Enter') { e.preventDefault(); openFull(); }
     });
@@ -581,7 +634,9 @@ window.EBPAudio = {
 
       if (h) {
         const credit = h.audioCredit?.name ? `@${h.audioCredit.name}` : (h.author || 'Himnario El Buen Pastor');
+        const numLabel = String(h.id).startsWith('E') ? `Estribillo ${h.number}` : `Himno ${h.number}`;
         title.textContent = h.title;
+        dockSub.textContent = numLabel;
         fullTitle.textContent = h.title;
         fullArtist.textContent = credit;
         mark(fullFavorite, isFavorite(tid));
@@ -593,10 +648,15 @@ window.EBPAudio = {
       next.disabled = !h || (!shuffle && (pos < 0 || pos >= activeQueue.length - 1) && repeat !== 'all');
       fullPrev.disabled = prev.disabled;
       fullNext.disabled = next.disabled;
+      const repLabel = `Repetición: ${repeat === 'off' ? 'desactivada' : repeat === 'all' ? 'toda la lista' : 'un himno'}`;
+      dockRandom.setAttribute('aria-pressed', String(shuffle));
       fullRandom.setAttribute('aria-pressed', String(shuffle));
+      dockRepeat.setAttribute('aria-pressed', String(repeat !== 'off'));
+      dockRepeat.dataset.repeat = repeat;
+      dockRepeat.setAttribute('aria-label', repLabel);
       fullRepeat.setAttribute('aria-pressed', String(repeat !== 'off'));
       fullRepeat.dataset.repeat = repeat;
-      fullRepeat.setAttribute('aria-label', `Repetición: ${repeat === 'off' ? 'desactivada' : repeat === 'all' ? 'toda la lista' : 'un himno'}`);
+      fullRepeat.setAttribute('aria-label', repLabel);
       fullStatus.textContent = message.textContent;
 
       document.querySelectorAll('.track-cover').forEach(b => {
@@ -736,12 +796,15 @@ window.EBPAudio = {
         input.style.setProperty('--seek-progress', pct);
         input.setAttribute('aria-valuetext', `${timestamp(curSec)} de ${hasDur ? timestamp(audio.duration) : '0:00'}`);
       }
+      progWrap.style.setProperty('--seek-progress', pct);
       progFill.style.setProperty('--seek-progress', pct);
       const curStr = timestamp(curSec);
       const durStr = hasDur ? timestamp(audio.duration) : '0:00';
+      dockElapsed.textContent = curStr;
+      dockDuration.textContent = durStr;
       fullElapsed.textContent = curStr;
       fullDuration.textContent = durStr;
-      timeReadout.textContent = hasDur ? `${curStr} / ${durStr} · ${playbackRate}×` : `Listo para escuchar · ${playbackRate}×`;
+      timeReadout.textContent = hasDur ? `${curStr} / ${durStr}` : '0:00 / 0:00';
     }
 
     audio.addEventListener('loadedmetadata', syncTime);

@@ -1,5 +1,16 @@
 # App editing
 
+## December 6, 2026 — Spotify-Inspired 3-Zone Audio Dock, Hover Timestamp Scrubber & Single Speed Display (`himnarioebp.com` `v20261206-v36`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`ea240441`** (`https://ea240441.ebp-himnario.pages.dev`) *(supersedes `86524323`, `v20261206-v36`)*:
+  - **Spotify-Style 3-Zone Floating Dock (`docs/js/audio-player.js`, `docs/css/reading-player.css`, `docs/index.html`):**
+    - Simplified left identity to artwork + serif title + calm `Himno N` subtitle on desktop, removing the `REPRODUCIENDO` eyebrow and the redundant `· 1×` speed readout next to the timestamp so speed (`1×`) appears once.
+    - Centered `Shuffle · Prev · Play · Next · Repeat` (with subtle active indicator dots under Shuffle and Repeat) above left elapsed and right duration timestamps (`0:00 ———— 3:00`).
+    - Added a hover-reveal circular scrubber thumb and a live floating `m:ss` timestamp preview bubble tracking the cursor along the seek bar in both the bottom floating dock (`.dock-scrub-tip`) and the full pop-up player (`.full-scrub-tip`), while keeping the mobile (`<= 700px`) bar at a compact `68px` height (`16px` gap below `#mob-menu-fab`).
+- **Verification:** `node --check`, `tsc --noEmit`, all 16 `scripts/test-*.cjs` suites, `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed. Local (`127.0.0.1:4196`) and live production (`https://himnarioebp.com/himnos/1`, `1440×900`) QA verified `v20261206-v36` assets, `0` JS console errors, `0` logged-out Worker calls, single `1×` readout, unclipped live hover timestamp bubbles on both the dock and full player, and clean `68px` mobile layout.
+
+---
+
 ## December 5, 2026 — Wide-Screen Header Centering, Darker Paper Curl, Zero Dead Space + Leading Control & Active Favorites Color Fix (`himnarioebp.com` `v20261205-v35`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`86524323`** (`https://86524323.ebp-himnario.pages.dev`) *(supersedes `f4e895be`, `v20261205-v35`)*:

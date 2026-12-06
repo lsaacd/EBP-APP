@@ -941,7 +941,7 @@ body.dark .ts-preset-btn.is-active {
 #reader-font-reset:hover { color: var(--accent); }
 body.dark #reader-font-reset:hover { color: #fcf9f2; }
 
-/* ── 5. CONCEPT-19 AUDIO-ONLY ADAPTIVE FLOATING DOCK (ZERO DUPLICATES!) ── */
+/* ── 5. SPOTIFY-INSPIRED EBP FLOATING DOCK (CENTER TIMELINE + HOVER TIME BUBBLE) ── */
 .audio-dock {
   position: fixed;
   left: 50%;
@@ -949,10 +949,10 @@ body.dark #reader-font-reset:hover { color: #fcf9f2; }
   bottom: max(16px, var(--reader-bottom));
   transform: translateX(-50%);
   z-index: 40;
-  width: min(840px, calc(100vw - 24px));
+  width: min(940px, calc(100vw - 28px));
   min-height: 82px;
   border-radius: 26px;
-  padding: 12px 16px 14px 18px;
+  padding: 10px 18px 11px;
   background: var(--reader-dock-bg);
   backdrop-filter: blur(26px) saturate(1.25);
   -webkit-backdrop-filter: blur(26px) saturate(1.25);
@@ -960,10 +960,10 @@ body.dark #reader-font-reset:hover { color: #fcf9f2; }
   box-shadow: var(--reader-dock-shadow);
   color: var(--ink);
   display: grid;
-  grid-template-columns: minmax(210px, 1.15fr) auto auto;
+  grid-template-columns: minmax(175px, 1fr) minmax(290px, 1.5fr) minmax(175px, 1fr);
   align-items: center;
-  gap: 18px;
-  overflow: hidden;
+  gap: 16px;
+  overflow: visible;
   cursor: pointer;
 }
 .audio-dock:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -972,10 +972,10 @@ body.dark #reader-font-reset:hover { color: #fcf9f2; }
 .audio-dock .dock-identity {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 12px;
   text-align: left;
   min-width: 0;
-  padding: 2px 6px 2px 2px;
+  padding: 3px 6px 3px 2px;
   border: 0;
   border-radius: 14px;
   background: transparent;
@@ -986,44 +986,50 @@ body.dark #reader-font-reset:hover { color: #fcf9f2; }
 .audio-dock .dock-identity:hover {
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
-.audio-dock .dock-identity > span { min-width: 0; }
+.audio-dock .dock-id-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .audio-dock .dock-cover {
-  width: 52px;
-  height: 52px;
-  border-radius: 13px;
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
   object-fit: cover;
   flex-shrink: 0;
-  box-shadow: 0 5px 14px rgba(23, 18, 17, 0.18);
-}
-.dock-eyebrow {
-  display: block;
-  font: 700 9.5px/1 var(--font-sans);
-  letter-spacing: 0.16em;
-  color: var(--muted);
-  margin-bottom: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  box-shadow: 0 4px 12px rgba(23, 18, 17, 0.16);
 }
 .dock-title {
   display: block;
-  font: 700 italic 18px/1.16 var(--font-serif);
+  font: 700 italic 16.5px/1.18 var(--font-serif);
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.dock-time {
+.dock-sub {
   display: block;
   font: 500 11.5px/1.2 var(--font-sans);
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock-mob-time {
+  display: none;
+  font: 500 11px/1.2 var(--font-sans);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
-  margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.dock-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
 .dock-transport {
   display: flex;
   align-items: center;
@@ -1035,7 +1041,8 @@ body.dark #reader-font-reset:hover { color: #fcf9f2; }
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
 }
 .audio-dock button:not(.dock-identity):not(.dock-play) {
   position: relative;
@@ -1047,10 +1054,10 @@ body.dark #reader-font-reset:hover { color: #fcf9f2; }
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  height: 38px;
-  min-width: 38px;
-  padding: 0 9px;
-  font: 600 12.5px/1 var(--font-sans);
+  height: 32px;
+  min-width: 32px;
+  padding: 0 7px;
+  font: 600 12px/1 var(--font-sans);
   font-variant-numeric: tabular-nums;
   transition: background-color 140ms ease, color 140ms ease, transform 130ms ease;
 }
@@ -1062,46 +1069,83 @@ body.dark .audio-dock button:not(.dock-identity):not(.dock-play):not(.is-fast):h
   background: rgba(252, 249, 242, 0.14);
   color: #ffffff;
 }
-.audio-dock button:disabled { opacity: 0.32; cursor: default; }
+.audio-dock button:disabled { opacity: 0.30; cursor: default; }
+
+/* Spotify Active Indicator Dot under Shuffle & Repeat */
+.audio-dock button.dock-mode-btn[aria-pressed="true"] {
+  color: var(--accent, #6e1619);
+}
+body.dark .audio-dock button.dock-mode-btn[aria-pressed="true"] {
+  color: #fcf9f2;
+}
+.audio-dock button.dock-mode-btn[aria-pressed="true"]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: currentColor;
+}
+.audio-dock button.dock-repeat[data-repeat="one"]::before {
+  content: '1';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent, #6e1619);
+  color: #fcf9f2;
+  font: 700 8px/12px var(--font-sans);
+  text-align: center;
+}
+body.dark .audio-dock button.dock-repeat[data-repeat="one"]::before {
+  background: #fcf9f2;
+  color: #140909;
+}
+
 section.audio-dock button.dock-play {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: var(--accent, #6e1619);
   color: #fcf9f2;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(110, 22, 25, 0.28);
+  box-shadow: 0 4px 14px rgba(110, 22, 25, 0.28);
   transition: transform 130ms ease, background-color 140ms ease, box-shadow 140ms ease, filter 140ms ease;
 }
 section.audio-dock button.dock-play:hover:not(:disabled) {
   background: #871d21;
   color: #ffffff;
   filter: brightness(1.07);
-  box-shadow: 0 8px 24px rgba(135, 29, 33, 0.36);
+  box-shadow: 0 6px 20px rgba(135, 29, 33, 0.36);
   transform: scale(1.06);
 }
-section.audio-dock button.dock-play:active { transform: scale(0.96); }
+section.audio-dock button.dock-play:active { transform: scale(0.95); }
 body.dark section.audio-dock button.dock-play {
   background: #fcf9f2;
   color: #140909;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45);
 }
 body.dark section.audio-dock button.dock-play:hover:not(:disabled) {
   background: #ffffff;
   color: #140909;
   filter: brightness(1.06);
-  box-shadow: 0 0 22px rgba(255, 255, 255, 0.28), 0 8px 22px rgba(0, 0, 0, 0.50);
+  box-shadow: 0 0 22px rgba(255, 255, 255, 0.28), 0 6px 18px rgba(0, 0, 0, 0.50);
   transform: scale(1.06);
 }
-.audio-dock svg { width: 18px; height: 18px; display: block; }
-.audio-dock .dock-play svg { width: 20px; height: 20px; }
+.audio-dock svg { width: 16px; height: 16px; display: block; }
+.audio-dock .dock-play svg { width: 17px; height: 17px; }
 
 section.audio-dock button.dock-speed.is-fast {
   background: var(--accent);
@@ -1122,11 +1166,11 @@ body.dark section.audio-dock button.dock-speed.is-fast:hover:not(:disabled) {
   box-shadow: 0 0 16px rgba(255, 255, 255, 0.28);
 }
 .audio-dock .dock-close {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
   padding: 0;
-  margin-left: 4px;
+  margin-left: 2px;
   border: 1px solid var(--line);
   background: var(--reader-surface-2);
 }
@@ -1134,10 +1178,10 @@ body.dark section.audio-dock button.dock-speed.is-fast:hover:not(:disabled) {
 .dock-volume-group {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 .dock-volume {
-  width: 72px;
+  width: 66px;
   height: 20px;
   margin: 0;
   padding: 0;
@@ -1160,53 +1204,145 @@ body.dark .dock-volume::-moz-range-progress { background: #fcf9f2; }
 .dock-volume::-webkit-slider-thumb {
   appearance: none;
   -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
-  margin-top: -4px;
-  border: 2px solid var(--bg);
+  width: 11px;
+  height: 11px;
+  margin-top: -3.5px;
+  border: 0;
   border-radius: 50%;
   background: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  transition: opacity 140ms ease, transform 140ms ease;
 }
-body.dark .dock-volume::-webkit-slider-thumb { background: #fcf9f2; border-color: #161314; }
-.dock-volume::-moz-range-thumb { width: 10px; height: 10px; border: 2px solid var(--bg); border-radius: 50%; background: var(--accent); }
-body.dark .dock-volume::-moz-range-thumb { background: #fcf9f2; border-color: #161314; }
+.dock-volume-group:hover .dock-volume::-webkit-slider-thumb,
+.dock-volume:focus-visible::-webkit-slider-thumb { opacity: 1; }
+body.dark .dock-volume::-webkit-slider-thumb { background: #ffffff; }
+.dock-volume::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--accent); }
+body.dark .dock-volume::-moz-range-thumb { background: #ffffff; }
 
-/* Bottom Edge Scrubbable Progress Track */
-.dock-prog-wrap {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 0;
-  height: 10px;
+/* Spotify-Style Center Timeline: Elapsed | Track + Hover Bubble | Duration */
+.dock-timeline {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  max-width: 440px;
+}
+.dock-ts {
+  font: 500 11px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  min-width: 34px;
+  flex-shrink: 0;
+  user-select: none;
+}
+.dock-ts.is-elapsed { text-align: right; }
+.dock-ts.is-duration { text-align: left; }
+
+.dock-prog-wrap {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
 }
 .dock-prog-track {
   width: 100%;
-  height: 3px;
+  height: 4px;
   border-radius: 99px;
-  background: var(--line);
+  background: var(--reader-line-strong);
   overflow: hidden;
   pointer-events: none;
-  transition: height 140ms ease;
 }
-.dock-prog-wrap:hover .dock-prog-track { height: 4px; }
+body.dark .dock-prog-track {
+  background: rgba(252, 249, 242, 0.20);
+}
 .dock-prog-fill {
   height: 100%;
   width: var(--seek-progress, 0%);
-  background: var(--accent);
+  background: var(--ink);
   border-radius: 99px;
-  transition: width 120ms linear;
+  transition: width 100ms linear, background-color 140ms ease;
 }
-body.dark .dock-prog-fill { background: #fcf9f2; }
+.dock-prog-wrap:hover .dock-prog-fill,
+.dock-prog-wrap:focus-within .dock-prog-fill {
+  background: var(--accent, #6e1619);
+}
+body.dark .dock-prog-fill { background: rgba(252, 249, 242, 0.88); }
+body.dark .dock-prog-wrap:hover .dock-prog-fill,
+body.dark .dock-prog-wrap:focus-within .dock-prog-fill {
+  background: #ffffff;
+}
+.dock-prog-thumb {
+  position: absolute;
+  top: 50%;
+  left: var(--seek-progress, 0%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent, #6e1619);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+}
+body.dark .dock-prog-thumb {
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.60);
+}
+.dock-prog-wrap:hover .dock-prog-thumb,
+.dock-prog-wrap:focus-within .dock-prog-thumb {
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
+}
 .dock-prog-wrap input[type="range"] {
   position: absolute;
-  inset: -4px 0 0;
+  inset: 0;
   width: 100%;
-  height: 14px;
+  height: 100%;
   margin: 0;
   opacity: 0;
   cursor: pointer;
+}
+
+/* Floating Hover Timestamp Bubble (Spotify "0:17" Scrub Preview) */
+.dock-scrub-tip,
+.full-scrub-tip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  transform: translate(-50%, 4px);
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: #171211;
+  color: #fcf9f2;
+  font: 600 11.5px/1.15 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 12;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+body.dark .dock-scrub-tip,
+.full-scrub-tip {
+  background: #282425;
+  color: #fcf9f2;
+  border: 1px solid rgba(252, 249, 242, 0.14);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.62);
+}
+.dock-scrub-tip.is-visible,
+.full-scrub-tip.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.full-seek-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
 }
 
 .dock-message {
@@ -1826,12 +1962,13 @@ body.dark .ebp-curl-front-crease.is-top {
     left: 78px;
   }
   .audio-dock {
-    width: min(820px, calc(100vw - 24px));
+    width: min(880px, calc(100vw - 24px));
+    grid-template-columns: minmax(150px, 0.9fr) minmax(260px, 1.55fr) auto;
     gap: 12px;
-    padding: 11px 14px 13px 16px;
+    padding: 10px 14px 11px;
   }
   .dock-volume {
-    width: 56px;
+    width: 52px;
   }
 }
 
@@ -1839,6 +1976,7 @@ body.dark .ebp-curl-front-crease.is-top {
   .reader-top-sep,
   #reader .reader-brand { display: none; }
   .dock-volume-group { display: none; }
+  .audio-dock { grid-template-columns: minmax(135px, 0.85fr) minmax(220px, 1.5fr) auto; }
   .full-player { padding: 24px; width: min(940px, calc(100vw - 28px)); }
   .full-player-body { gap: 28px; }
 }
@@ -2083,16 +2221,32 @@ body.dark .ebp-curl-front-crease.is-top {
     min-height: 68px;
     height: 68px;
     border-radius: 22px;
-    padding: 8px 10px 10px 12px;
+    padding: 8px 10px 11px 12px;
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 6px;
+    overflow: hidden;
   }
   .audio-dock .dock-identity { gap: 10px; padding: 0; }
   .audio-dock .dock-cover { width: 42px; height: 42px; border-radius: 10px; }
-  .dock-eyebrow { display: none; }
+  .dock-sub { display: none; }
+  .dock-mob-time { display: block; }
   .dock-title { font-size: 15.5px; line-height: 1.2; }
-  .dock-time { font-size: 11px; margin-top: 2px; }
+  .dock-center { gap: 0; width: auto; }
   .dock-transport { gap: 1px; }
+  section.audio-dock button.dock-mode-btn { display: none !important; }
+  .dock-timeline {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 2px;
+    max-width: none;
+    gap: 0;
+  }
+  .dock-ts { display: none; }
+  .dock-prog-wrap { height: 10px; align-items: flex-end; }
+  .dock-prog-track { height: 3px; }
+  .dock-prog-thumb,
+  .dock-scrub-tip { display: none !important; }
   .audio-dock button:not(.dock-identity):not(.dock-play) { width: 32px; height: 32px; min-width: 32px; padding: 0; }
   section.audio-dock button.dock-play { width: 40px; height: 40px; min-width: 40px; }
   .audio-dock .dock-close { width: 30px; height: 30px; min-width: 30px; margin-left: 2px; }
