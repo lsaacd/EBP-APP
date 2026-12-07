@@ -15,6 +15,10 @@ import { lightTheme, darkTheme } from './theme';
 type Theme = typeof lightTheme;
 export type AppearanceMode = 'system' | 'light' | 'dark';
 
+export const DEFAULT_LINE_HEIGHT_MULTIPLIER = 1.65;
+export const MIN_LINE_HEIGHT_MULTIPLIER = 1.10;
+export const MAX_LINE_HEIGHT_MULTIPLIER = 2.60;
+
 interface ThemeContextType {
   theme: Theme;
   isDarkMode: boolean;
@@ -24,6 +28,8 @@ interface ThemeContextType {
   fontSizeMultiplier: number;
   changeFontSize: (val: number) => void;
   setFontSizeMultiplier: (val: number) => void;
+  lineHeightMultiplier: number;
+  setLineHeightMultiplier: (val: number) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
@@ -36,6 +42,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const systemColorScheme = useColorScheme();
   const [appearanceMode, setAppearanceModeState] = useState<AppearanceMode>('light');
   const [fontSizeMultiplier, setFontSizeMultiplierState] = useState(1.0);
+  const [lineHeightMultiplier, setLineHeightMultiplierState] = useState(DEFAULT_LINE_HEIGHT_MULTIPLIER);
   const [isLoaded, setIsLoaded] = useState(false);
 
   const isDarkMode =
@@ -51,10 +58,12 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           'appearanceMode',
           'isDarkMode',
           'fontSizeMultiplier',
+          'lineHeightMultiplier',
         ]);
         const storedMode = entries[0]?.[1];
         const storedTheme = entries[1]?.[1];
         const storedSize = entries[2]?.[1];
+        const storedLeading = entries[3]?.[1];
 
         if (storedMode === 'system' || storedMode === 'light' || storedMode === 'dark') {
           setAppearanceModeState(storedMode);
@@ -64,6 +73,16 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         if (storedSize !== null && storedSize !== undefined) {
           const parsed = parseFloat(storedSize);
           if (!isNaN(parsed)) setFontSizeMultiplierState(parsed);
+        }
+        if (storedLeading !== null && storedLeading !== undefined) {
+          const parsedLead = parseFloat(storedLeading);
+          if (Number.isFinite(parsedLead)) {
+            const clampedLead = Math.min(
+              MAX_LINE_HEIGHT_MULTIPLIER,
+              Math.max(MIN_LINE_HEIGHT_MULTIPLIER, Math.round(parsedLead * 20) / 20),
+            );
+            setLineHeightMultiplierState(clampedLead);
+          }
         }
       } catch (e) {
         console.error('Failed to load settings', e);
@@ -105,6 +124,13 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     );
   }, [fontSizeMultiplier, isLoaded]);
 
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('lineHeightMultiplier', lineHeightMultiplier.toFixed(2)).catch(
+      console.error
+    );
+  }, [lineHeightMultiplier, isLoaded]);
+
   const setAppearanceMode = useCallback((mode: AppearanceMode) => {
     setAppearanceModeState(mode);
   }, []);
@@ -127,6 +153,16 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   // Alias for components that call setFontSizeMultiplier directly
   const setFontSizeMultiplier = changeFontSize;
 
+  const setLineHeightMultiplier = useCallback((val: number) => {
+    if (!Number.isFinite(val)) return;
+    const rounded = Math.round(val * 20) / 20;
+    const clamped = Math.min(
+      MAX_LINE_HEIGHT_MULTIPLIER,
+      Math.max(MIN_LINE_HEIGHT_MULTIPLIER, rounded),
+    );
+    setLineHeightMultiplierState(clamped);
+  }, []);
+
   // ── Memoize theme object so consumers don't re-render on unrelated changes ─
   const theme = useMemo(
     () => (isDarkMode ? (darkTheme as unknown as Theme) : lightTheme),
@@ -144,6 +180,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       fontSizeMultiplier,
       changeFontSize,
       setFontSizeMultiplier,
+      lineHeightMultiplier,
+      setLineHeightMultiplier,
     }),
     [
       theme,
@@ -154,6 +192,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       fontSizeMultiplier,
       changeFontSize,
       setFontSizeMultiplier,
+      lineHeightMultiplier,
+      setLineHeightMultiplier,
     ],
   );
 

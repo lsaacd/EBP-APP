@@ -1,15 +1,24 @@
 /**
- * pdfLayout — Pure layout engine for the "Preparar PDF" editor (app port of `docs/js/pdf-export.js`).
+ * pdfLayout — Unified pure TypeScript layout engine for the native iOS & Android
+ * "Preparar PDF e Imprimir" studio (100% parity with website `docs/js/pdf-export.js` v46).
  *
- * The same plan drives both the live in-app preview (react-native-svg) and the exported PDF
- * (expo-print), so what the user sees in the preview is exactly what gets printed.
+ * Single source of truth driving:
+ *  1. Apple Native `PDFKit` (`UIGraphicsPDFRenderer` + `PDFView` + `QLPreviewController` + AirPrint)
+ *  2. Fallback `react-native-svg` multi-page preview
+ *  3. Fallback `expo-print` multi-page HTML export
  *
- * Page geometry is in PDF points (72pt = 1in), Letter size:
- * - single: portrait 612 × 792, one copy.
- * - two-up: landscape 792 × 612, two identical 396pt-wide copies with a dashed cut line.
+ * Defaults (v46 parity):
+ *  - Paper: Letter (`8.5 × 11 in`, `215.9 × 279.4 mm`) or A4 (`8.27 × 11.69 in`, `210 × 297 mm`)
+ *  - Columns: strictly `1 col.` by default (never auto-switches to 2); balances cleanly when user picks `2 col.`
+ *  - Content: ONLY `fitOnePage` + `includeTitle` checked by default (Title + Lyrics only, no divider line)
  */
+import type { NativePdfDrawOp, NativePdfPayload } from '../modules/native-pdf-kit';
 
 export type PdfFormat = 'single' | 'two-up';
+export type PdfPaper = 'letter' | 'a4';
+export type PdfFontFamily = 'editorial' | 'classic' | 'modern';
+export type PdfAlign = 'center' | 'left';
+export type PdfInk = 'classic' | 'mono';
 
 export interface PdfHymn {
   id: string | number;
@@ -18,59 +27,188 @@ export interface PdfHymn {
   lyrics?: string;
   author?: string;
   reference?: string;
+  categories?: string[];
 }
 
 export interface PdfOptions {
   format: PdfFormat;
   columns: 1 | 2;
-  includeTitle: boolean;
-}
-
-export interface PdfRow {
-  text: string;
-  /** Horizontal center of the text, relative to the copy's left edge. */
-  x: number;
-  /** Top of the text box. */
-  y: number;
-  size: number;
-  italic?: boolean;
-  bold?: boolean;
-  chorus?: boolean;
-}
-
-export interface PdfPlan {
-  page: PageGeometry;
-  fits: boolean;
-  rows: PdfRow[];
-  titles: string[];
-  start: number;
-  /** Final font size in pt after shrinking to fit. */
+  paper: PdfPaper;
+  font: PdfFontFamily;
   fontSize: number;
-  /** True when the requested size had to be reduced to fit the whole hymn. */
-  reduced: boolean;
+  leading: number;
+  align: PdfAlign;
+  ink: PdfInk;
+  fitOnePage: boolean;
+  includeTitle: boolean;
+  includeEyebrow: boolean;
+  includeRule: boolean;
+  includeMeta: boolean;
+  includeFooter: boolean;
 }
 
 export interface PageGeometry {
   w: number;
   h: number;
   copyW: number;
-  margin: number;
-  top: number;
-  limit: number;
+  padX: number;
+  padTop: number;
+  padBot: number;
 }
 
-export const PDF_MIN_FONT = 4;
-export const PDF_MAX_FONT = 28;
-export const PDF_DEFAULT_FONT = 13;
-export const PDF_AUTO_FIT_START = 20;
-const COLUMN_GAP = 14;
-const TITLE_SIZE = 21;
-const TITLE_LINE = 25;
+export interface PdfPlacedStanza {
+  chorus: boolean;
+  label: string;
+  lines: string[];
+  y: number;
+  labelY: number;
+  linesStartY: number;
+}
 
-export function pageGeometry(format: PdfFormat): PageGeometry {
+export interface PdfPage {
+  cols: PdfPlacedStanza[][];
+}
+
+export interface PdfInkPalette {
+  ink: string;
+  accent: string;
+  muted: string;
+  rule: string;
+  cut: string;
+}
+
+export interface PdfPlan {
+  page: PageGeometry;
+  isTwoUp: boolean;
+  colCount: 1 | 2;
+  colGap: number;
+  innerW: number;
+  colW: number;
+  fontSize: number;
+  requestedSize: number;
+  leading: number;
+  lineStep: number;
+  labelSize: number;
+  labelStep: number;
+  stanzaGap: number;
+  titleSize: number;
+  titleLineH: number;
+  eyebrowSize: number;
+  metaSize: number;
+  titleLines: string[];
+  metaLines: string[];
+  hasHeader: boolean;
+  headerBottomY: number;
+  limitY: number;
+  pages: PdfPage[];
+  fitsOnePage: boolean;
+  reduced: boolean;
+}
+
+export interface SvgFonts {
+  editorial: string;
+  classic: string;
+  modern: string;
+  ui: string;
+}
+
+export const PDF_PREFS_STORAGE_KEY = 'ebp-pdf-prefs-v2';
+
+export const PDF_MIN_FONT = 7;
+export const PDF_MAX_FONT = 36;
+export const PDF_DEFAULT_FONT = 13.5;
+export const PDF_MIN_LEADING = 0.85;
+export const PDF_MAX_LEADING = 2.80;
+export const PDF_DEFAULT_LEADING = 1.38;
+
+export const PDF_DEFAULT_OPTIONS: PdfOptions = {
+  format: 'single',
+  columns: 1,
+  paper: 'letter',
+  font: 'editorial',
+  fontSize: PDF_DEFAULT_FONT,
+  leading: PDF_DEFAULT_LEADING,
+  align: 'center',
+  ink: 'classic',
+  fitOnePage: true,
+  includeTitle: true,
+  includeEyebrow: false,
+  includeRule: false,
+  includeMeta: false,
+  includeFooter: false,
+};
+
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+const roundHalf = (v: number) => Math.round(v * 2) / 2;
+const roundStep05 = (v: number) => Math.round(v * 20) / 20;
+
+export function sanitizePdfOptions(raw: unknown): PdfOptions {
+  const out: PdfOptions = { ...PDF_DEFAULT_OPTIONS };
+  if (!raw || typeof raw !== 'object') return out;
+  const r = raw as Record<string, unknown>;
+  if (r.format === 'single' || r.format === 'two-up') out.format = r.format;
+  if (r.columns === 1 || r.columns === 2) out.columns = r.columns;
+  if (r.paper === 'letter' || r.paper === 'a4') out.paper = r.paper;
+  if (r.font === 'editorial' || r.font === 'classic' || r.font === 'modern') out.font = r.font;
+  if (Number.isFinite(Number(r.fontSize))) out.fontSize = clamp(roundHalf(Number(r.fontSize)), PDF_MIN_FONT, PDF_MAX_FONT);
+  if (Number.isFinite(Number(r.leading))) out.leading = clamp(roundStep05(Number(r.leading)), PDF_MIN_LEADING, PDF_MAX_LEADING);
+  if (r.align === 'center' || r.align === 'left') out.align = r.align;
+  if (r.ink === 'classic' || r.ink === 'mono') out.ink = r.ink;
+  if (typeof r.fitOnePage === 'boolean') out.fitOnePage = r.fitOnePage;
+  if (typeof r.includeTitle === 'boolean') out.includeTitle = r.includeTitle;
+  if (typeof r.includeEyebrow === 'boolean') out.includeEyebrow = r.includeEyebrow;
+  if (typeof r.includeRule === 'boolean') out.includeRule = r.includeRule;
+  if (typeof r.includeMeta === 'boolean') out.includeMeta = r.includeMeta;
+  if (typeof r.includeFooter === 'boolean') out.includeFooter = r.includeFooter;
+  return out;
+}
+
+export function pageGeometry(format: PdfFormat, paper: PdfPaper = 'letter'): PageGeometry {
+  if (paper === 'a4') {
+    return format === 'two-up'
+      ? { w: 841.89, h: 595.28, copyW: 420.945, padX: 24, padTop: 26, padBot: 26 }
+      : { w: 595.28, h: 841.89, copyW: 595.28, padX: 42, padTop: 38, padBot: 36 };
+  }
   return format === 'two-up'
-    ? { w: 792, h: 612, copyW: 396, margin: 22, top: 72, limit: 574 }
-    : { w: 612, h: 792, copyW: 612, margin: 36, top: 70, limit: 752 };
+    ? { w: 792, h: 612, copyW: 396, padX: 24, padTop: 26, padBot: 26 }
+    : { w: 612, h: 792, copyW: 612, padX: 44, padTop: 38, padBot: 36 };
+}
+
+export function paperDimensionsNote(
+  paper: PdfPaper,
+  format: PdfFormat,
+  language: 'es' | 'en' = 'es',
+): string {
+  const twoUp = format === 'two-up';
+  if (paper === 'a4') {
+    if (!twoUp) return '8.27 × 11.69 in (210 × 297 mm)';
+    return language === 'en'
+      ? '11.69 × 8.27 in (297 × 210 mm) · two 5.85 × 8.27 in copies'
+      : '11.69 × 8.27 in (297 × 210 mm) · 2 copias de 5.85 × 8.27 in';
+  }
+  if (!twoUp) return '8.5 × 11 in (215.9 × 279.4 mm)';
+  return language === 'en'
+    ? '11 × 8.5 in (279.4 × 215.9 mm) · two 5.5 × 8.5 in copies'
+    : '11 × 8.5 in (279.4 × 215.9 mm) · 2 copias de 5.5 × 8.5 in';
+}
+
+export function getInkPalette(ink: PdfInk): PdfInkPalette {
+  if (ink === 'mono') {
+    return {
+      ink: '#111111',
+      accent: '#111111',
+      muted: '#4a4a4a',
+      rule: '#c8c8c8',
+      cut: '#888888',
+    };
+  }
+  return {
+    ink: '#171211',
+    accent: '#6e1619',
+    muted: '#5f5650',
+    rule: '#ded7ca',
+    cut: '#9c9288',
+  };
 }
 
 export function hymnKindLabel(hymn: PdfHymn, language: 'es' | 'en' = 'es'): string {
@@ -81,133 +219,582 @@ export function hymnKindLabel(hymn: PdfHymn, language: 'es' | 'en' = 'es'): stri
   return `${isChorus ? 'Estribillo' : 'Himno'} ${hymn.number}`;
 }
 
-/** Default columns used by the website when the editor opens. */
-export function defaultColumnsFor(hymn: PdfHymn): 1 | 2 {
-  return (hymn.lyrics || '').split('\n').length > 28 ? 2 : 1;
+export function hymnMetaLine(hymn: PdfHymn): string {
+  const cats = Array.isArray(hymn.categories) ? hymn.categories : [];
+  return [hymn.author, hymn.reference, ...cats].filter(Boolean).join(' · ');
 }
 
-// ── Text measurement (serif estimate, slightly generous so lines never overflow) ──
-const NARROW = new Set("iljtfrI.,;:'!|()[]-’‘\u00a1".split(''));
+/** Always defaults to 1 column (never auto-switches long hymns to 2 columns). */
+export function defaultColumnsFor(_hymn?: PdfHymn): 1 | 2 {
+  return 1;
+}
+
+// ── Text width estimation (generous serif/sans metrics so lines never clip) ──
+const NARROW = new Set("iljtfrI.,;:'!|()[]-’‘¡".split(''));
 const WIDE = new Set('mwMW'.split(''));
 
-export function estimateTextWidth(text: string, size: number, bold = false, italic = false): number {
+export function estimateTextWidth(
+  text: string,
+  size: number,
+  bold = false,
+  italic = false,
+  font: PdfFontFamily = 'editorial',
+): number {
   let units = 0;
   for (const ch of text) {
-    if (ch === ' ') units += 0.26;
-    else if (NARROW.has(ch)) units += 0.3;
-    else if (WIDE.has(ch)) units += 0.82;
-    else if (ch >= 'A' && ch <= 'Z') units += 0.68;
-    else if (/[ÁÉÍÓÚÑÜ¿]/.test(ch)) units += 0.68;
-    else units += 0.52;
+    if (ch === ' ') units += 0.27;
+    else if (NARROW.has(ch)) units += 0.30;
+    else if (WIDE.has(ch)) units += 0.84;
+    else if (ch >= 'A' && ch <= 'Z') units += 0.69;
+    else if (/[ÁÉÍÓÚÑÜ¿]/.test(ch)) units += 0.69;
+    else units += 0.53;
   }
-  const weight = bold ? 1.08 : 1;
-  const slant = italic ? 0.97 : 1;
-  return units * size * weight * slant;
+  const familyScale = font === 'modern' ? 1.03 : font === 'classic' ? 1.02 : 1.0;
+  const weight = bold ? 1.08 : 1.0;
+  const slant = italic ? 0.98 : 1.0;
+  return units * size * familyScale * weight * slant;
 }
 
-function wrap(text: string, width: number, size: number, bold = false, italic = false): string[] {
+function wrapLines(
+  text: string,
+  maxWidth: number,
+  size: number,
+  bold = false,
+  italic = false,
+  font: PdfFontFamily = 'editorial',
+): string[] {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  if (!words.length) return [''];
   const lines: string[] = [];
-  let line = '';
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (line && estimateTextWidth(candidate, size, bold, italic) > width) {
-      lines.push(line);
-      line = word;
+  let cur = '';
+  for (const w of words) {
+    const cand = cur ? `${cur} ${w}` : w;
+    if (cur && estimateTextWidth(cand, size, bold, italic, font) > maxWidth) {
+      lines.push(cur);
+      cur = w;
     } else {
-      line = candidate;
+      cur = cand;
     }
   }
-  if (line) lines.push(line);
-  return lines.length ? lines : [''];
+  if (cur) lines.push(cur);
+  return lines;
 }
 
 const CHORUS_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
 
-function measure(hymn: PdfHymn, f: number, opts: PdfOptions) {
-  const p = pageGeometry(opts.format);
-  const count = opts.columns;
-  const width = (p.copyW - p.margin * 2 - (count - 1) * COLUMN_GAP) / count;
-  const titles = wrap(hymn.title, p.copyW - p.margin * 2, TITLE_SIZE, true);
-  const start = opts.includeTitle
-    ? p.top + titles.length * TITLE_LINE + (hymn.author ? 15 : 0) + (hymn.reference ? 15 : 0) + 22
-    : 28;
+interface ParsedStanza {
+  chorus: boolean;
+  label: string;
+  lines: string[];
+}
 
-  let col = 0;
-  let y = start;
+function parseStanzas(hymn: PdfHymn): ParsedStanza[] {
+  const stanzas: ParsedStanza[] = [];
   let verse = 0;
-  let maxCol = 0;
-  const rows: PdfRow[] = [];
-  const blocks = (hymn.lyrics || '').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+  const blocks = String(hymn.lyrics || '')
+    .split(/\n\s*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean);
 
-  for (const raw of blocks) {
-    const match = raw.match(CHORUS_RE);
-    const chorus = Boolean(match);
-    const body = match ? raw.slice(match[0].length) : raw;
+  for (const block of blocks) {
+    const m = block.match(CHORUS_RE);
+    const chorus = Boolean(m);
+    const body = m ? block.slice(m[0].length).trim() : block;
     const lines = body
       .split('\n')
-      .flatMap((line) => wrap(line.trim(), width - 8, f, false, chorus));
-    const blockHeight = f * 0.8 + lines.length * f * 1.28 + f * 0.9;
-
-    if (y > start && y + blockHeight > p.limit && blockHeight <= p.limit - start) {
-      col++;
-      y = start;
-    }
-    maxCol = Math.max(maxCol, col);
-    const center = p.margin + col * (width + COLUMN_GAP) + width / 2;
-    rows.push({
-      text: chorus && match ? match[1].toUpperCase() : String(++verse),
-      x: center,
-      y,
-      size: Math.max(4, f * 0.68),
-      bold: true,
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lines.length) continue;
+    stanzas.push({
       chorus,
+      label: chorus && m ? m[1].toUpperCase() : String(++verse),
+      lines,
     });
-    y += f * 0.8;
-
-    for (const line of lines) {
-      if (y + f * 1.28 > p.limit) {
-        col++;
-        y = start;
-        maxCol = Math.max(maxCol, col);
-      }
-      const lineCenter = p.margin + col * (width + COLUMN_GAP) + width / 2;
-      rows.push({ text: line, x: lineCenter, y, size: f, italic: chorus });
-      y += f * 1.28;
-    }
-    y += f * 0.9;
   }
-
-  return { page: p, fits: maxCol < count, rows, titles, start };
+  return stanzas;
 }
 
-/**
- * Builds a plan at the requested size, shrinking in 0.25pt steps until the whole hymn fits
- * on one page (same rule as the website).
- */
-export function buildPdfPlan(hymn: PdfHymn, requested: number, opts: PdfOptions): PdfPlan {
-  const req = Number.isFinite(requested)
-    ? Math.max(PDF_MIN_FONT, Math.min(PDF_MAX_FONT, requested))
+function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfPlan {
+  const page = pageGeometry(opts.format, opts.paper);
+  const isTwoUp = opts.format === 'two-up';
+  const colCount: 1 | 2 = opts.columns === 2 ? 2 : 1;
+  const colGap = isTwoUp ? 14 : 24;
+  const innerW = page.copyW - page.padX * 2;
+  const colW = (innerW - (colCount - 1) * colGap) / colCount;
+  const footerReserve = opts.includeFooter ? 28 : 4;
+  const limitY = page.h - page.padBot - footerReserve;
+
+  const titleSize = isTwoUp ? 16 : 21;
+  const titleLineH = titleSize * 1.18;
+  const eyebrowSize = isTwoUp ? 7.5 : 8.5;
+  const metaSize = isTwoUp ? 8 : 9;
+  const metaText = opts.includeMeta ? hymnMetaLine(hymn) : '';
+
+  const titleLines = opts.includeTitle
+    ? wrapLines(hymn.title || '', innerW - 4, titleSize, true, false, opts.font)
+    : [];
+  const metaLines = metaText
+    ? wrapLines(metaText, innerW - 8, metaSize, false, false, 'modern')
+    : [];
+  const hasHeader = Boolean(
+    opts.includeEyebrow || titleLines.length || metaLines.length || opts.includeRule,
+  );
+
+  let headerBottomY = page.padTop;
+  if (opts.includeEyebrow) headerBottomY += eyebrowSize + (titleLines.length || metaLines.length ? 7 : 6);
+  if (titleLines.length) headerBottomY += titleLines.length * titleLineH;
+  if (metaLines.length) headerBottomY += (titleLines.length || opts.includeEyebrow ? 5 : 0) + metaLines.length * (metaSize * 1.32);
+  if (opts.includeRule) headerBottomY += isTwoUp ? 16 : 20;
+  else if (hasHeader) headerBottomY += isTwoUp ? 14 : 18;
+
+  const lineStep = fontSizePt * opts.leading;
+  const labelSize = Math.max(6.5, fontSizePt * 0.66);
+  const labelStep = labelSize + Math.max(2.5, fontSizePt * (0.24 + Math.max(0, opts.leading - 0.9) * 0.22));
+  const stanzaGap = Math.max(5.5, fontSizePt * (0.50 + Math.max(0, opts.leading - 0.9) * 0.48));
+
+  const stanzas = parseStanzas(hymn);
+  const pages: PdfPage[] = [{ cols: Array.from({ length: colCount }, () => []) }];
+  let pageIdx = 0;
+  let colIdx = 0;
+  let y = headerBottomY;
+
+  const colTopForPage = (idx: number) =>
+    idx === 0 ? headerBottomY : page.padTop + (opts.includeTitle || opts.includeEyebrow ? 18 : 0);
+
+  function advanceColumn() {
+    colIdx += 1;
+    if (colIdx >= colCount) {
+      colIdx = 0;
+      pageIdx += 1;
+      pages.push({ cols: Array.from({ length: colCount }, () => []) });
+    }
+    y = colTopForPage(pageIdx);
+  }
+
+  for (const st of stanzas) {
+    const wrapped = st.lines.flatMap((l) => wrapLines(l, colW - 6, fontSizePt, false, st.chorus, opts.font));
+    const blockH = labelStep + wrapped.length * lineStep;
+    const colStart = colTopForPage(pageIdx);
+    const avail = limitY - colStart;
+
+    if (y > colStart + 0.5 && y + blockH > limitY && blockH <= avail) {
+      advanceColumn();
+    }
+
+    if (blockH <= limitY - y + 0.5 || (y <= colTopForPage(pageIdx) + 0.5 && blockH <= avail + 0.5)) {
+      const startY = y;
+      pages[pageIdx].cols[colIdx].push({
+        chorus: st.chorus,
+        label: st.label,
+        lines: wrapped,
+        y: startY,
+        labelY: startY,
+        linesStartY: startY + labelStep,
+      });
+      y = startY + blockH + stanzaGap;
+    } else {
+      let remaining = wrapped.slice();
+      let firstChunk = true;
+      while (remaining.length) {
+        const curStart = colTopForPage(pageIdx);
+        if (y > curStart + 0.5 && y + (firstChunk ? labelStep : 0) + lineStep > limitY) {
+          advanceColumn();
+        }
+        const startY = y;
+        const headerH = firstChunk ? labelStep : 0;
+        const maxLines = Math.max(1, Math.floor((limitY - startY - headerH) / lineStep));
+        const chunk = remaining.splice(0, maxLines);
+        pages[pageIdx].cols[colIdx].push({
+          chorus: st.chorus,
+          label: firstChunk ? st.label : '',
+          lines: chunk,
+          y: startY,
+          labelY: startY,
+          linesStartY: startY + headerH,
+        });
+        y = startY + headerH + chunk.length * lineStep + (remaining.length ? 0 : stanzaGap);
+        firstChunk = false;
+        if (remaining.length) advanceColumn();
+      }
+    }
+  }
+
+  // When user intentionally chooses 2 columns and everything fit in col 1, balance evenly across both columns
+  if (colCount === 2 && pages.length === 1 && pages[0].cols[0].length >= 2 && pages[0].cols[1].length === 0) {
+    const items = pages[0].cols[0];
+    const itemH = (it: PdfPlacedStanza) => (it.label ? labelStep : 0) + it.lines.length * lineStep;
+    const sumH = (list: PdfPlacedStanza[]) =>
+      list.reduce((acc, it, i) => acc + itemH(it) + (i > 0 ? stanzaGap : 0), 0);
+    let bestSplit = 1;
+    let bestDiff = Infinity;
+    for (let s = 1; s < items.length; s++) {
+      const diff = Math.abs(sumH(items.slice(0, s)) - sumH(items.slice(s)));
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestSplit = s;
+      }
+    }
+    const leftItems = items.slice(0, bestSplit);
+    const rightItems = items.slice(bestSplit).map((it) => ({ ...it }));
+    let ry = headerBottomY;
+    for (const it of rightItems) {
+      const hh = it.label ? labelStep : 0;
+      it.y = ry;
+      it.labelY = ry;
+      it.linesStartY = ry + hh;
+      ry += hh + it.lines.length * lineStep + stanzaGap;
+    }
+    pages[0].cols[0] = leftItems;
+    pages[0].cols[1] = rightItems;
+  }
+
+  return {
+    page,
+    isTwoUp,
+    colCount,
+    colGap,
+    innerW,
+    colW,
+    fontSize: fontSizePt,
+    requestedSize: opts.fontSize,
+    leading: opts.leading,
+    lineStep,
+    labelSize,
+    labelStep,
+    stanzaGap,
+    titleSize,
+    titleLineH,
+    eyebrowSize,
+    metaSize,
+    titleLines,
+    metaLines,
+    hasHeader,
+    headerBottomY,
+    limitY,
+    pages,
+    fitsOnePage: pages.length === 1,
+    reduced: false,
+  };
+}
+
+export function findMaxOnePageSize(hymn: PdfHymn, opts: PdfOptions, maxPt = 30): number {
+  let lo = 6;
+  let hi = maxPt;
+  let best = 6;
+  for (let i = 0; i < 12; i++) {
+    const mid = Math.round(((lo + hi) / 2) * 4) / 4;
+    if (layoutAtSize(hymn, mid, opts).fitsOnePage) {
+      best = mid;
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return clamp(Math.floor(best * 2) / 2, 6, maxPt);
+}
+
+export function buildPdfPlan(hymn: PdfHymn, opts: PdfOptions): PdfPlan {
+  const req = Number.isFinite(opts.fontSize)
+    ? clamp(roundHalf(opts.fontSize), PDF_MIN_FONT, PDF_MAX_FONT)
     : PDF_DEFAULT_FONT;
   let actual = req;
-  let plan = measure(hymn, actual, opts);
-  while (!plan.fits && actual > 1) {
-    actual = Math.max(1, actual - 0.25);
-    plan = measure(hymn, actual, opts);
+  let plan = layoutAtSize(hymn, actual, opts);
+  let reduced = false;
+  if (opts.fitOnePage && !plan.fitsOnePage) {
+    while (!plan.fitsOnePage && actual > 6) {
+      actual = Math.max(6, Math.round((actual - 0.25) * 4) / 4);
+      plan = layoutAtSize(hymn, actual, opts);
+    }
+    reduced = actual < req - 0.01;
   }
-  return { ...plan, fontSize: Math.round(actual * 100) / 100, reduced: actual < req };
+  return {
+    ...plan,
+    fontSize: Math.round(actual * 100) / 100,
+    requestedSize: req,
+    reduced,
+  };
 }
 
-export function pdfStatusText(plan: PdfPlan, opts: PdfOptions, language: 'es' | 'en' = 'es'): string {
-  const size = plan.fontSize;
-  if (language === 'en') {
-    const head = opts.format === 'two-up' ? '2 copies' : '1 page';
-    return `${head} · ${size} pt text${plan.reduced ? ' · Size reduced to fit the whole hymn.' : ''}`;
+export function pdfStatusText(
+  plan: PdfPlan,
+  opts: PdfOptions,
+  language: 'es' | 'en' = 'es',
+): string {
+  const countText = plan.isTwoUp
+    ? language === 'en'
+      ? '2 landscape copies'
+      : '2 copias apaisadas'
+    : plan.pages.length === 1
+      ? language === 'en'
+        ? '1 page'
+        : '1 página'
+      : language === 'en'
+        ? `${plan.pages.length} pages`
+        : `${plan.pages.length} páginas`;
+  const paperShort =
+    opts.paper === 'a4'
+      ? 'A4 (8.27×11.69 in)'
+      : language === 'en'
+        ? 'Letter (8.5×11 in)'
+        : 'Carta (8.5×11 in)';
+  const parts = [countText, paperShort, `${plan.fontSize} pt`, `${opts.leading.toFixed(2)}×`];
+  if (plan.reduced) {
+    parts.push(language === 'en' ? 'Auto-fitted to 1 page' : 'Ajustado a 1 pág.');
   }
-  const head = opts.format === 'two-up' ? '2 copias' : '1 página';
-  return `${head} · Letra de ${size} pt${plan.reduced ? ' · Tamaño ajustado para incluir toda la alabanza.' : ''}`;
+  return parts.join(' · ');
 }
 
-// ── SVG rendering (shared by preview and PDF) ──────────────────────────────
+export function pdfSafeFilename(hymn: PdfHymn, language: 'es' | 'en' = 'es'): string {
+  const raw = `${hymnKindLabel(hymn, language)} - ${hymn.title || ''}`;
+  const clean = raw.replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().slice(0, 140);
+  return clean || 'himno';
+}
+
+// ── 1. Native Apple PDFKit Draw-Ops Emitter (Exact Match!) ──────────────────
+
+function pushCopyDrawOps(
+  ops: NativePdfDrawOp[],
+  offsetX: number,
+  hymn: PdfHymn,
+  pageObj: PdfPage,
+  pageIndex: number,
+  totalPages: number,
+  plan: PdfPlan,
+  opts: PdfOptions,
+  language: 'es' | 'en',
+) {
+  const pal = getInkPalette(opts.ink);
+  const align = opts.align;
+  const xBase = offsetX + plan.page.padX;
+  const innerW = plan.innerW;
+  const kind = hymnKindLabel(hymn, language);
+  const pageBadge = language === 'en' ? `Page ${pageIndex + 1} / ${totalPages}` : `Pág. ${pageIndex + 1} / ${totalPages}`;
+
+  if (plan.hasHeader && pageIndex === 0) {
+    let y = plan.page.padTop;
+    if (opts.includeEyebrow) {
+      ops.push({
+        kind: 'text',
+        text: `HIMNARIO EL BUEN PASTOR · ${kind.toUpperCase()}`,
+        x: xBase,
+        y,
+        boxWidth: innerW,
+        size: plan.eyebrowSize,
+        family: 'ui',
+        bold: false,
+        align,
+        letterSpacing: 1.1,
+        color: pal.muted,
+      });
+      y += plan.eyebrowSize + (plan.titleLines.length || plan.metaLines.length ? 7 : 6);
+    }
+
+    if (plan.titleLines.length) {
+      for (const tl of plan.titleLines) {
+        ops.push({
+          kind: 'text',
+          text: tl,
+          x: xBase,
+          y,
+          boxWidth: innerW,
+          size: plan.titleSize,
+          family: opts.font,
+          bold: true,
+          align,
+          color: pal.accent,
+        });
+        y += plan.titleLineH;
+      }
+    }
+
+    if (plan.metaLines.length) {
+      if (plan.titleLines.length || opts.includeEyebrow) y += 5;
+      for (const ml of plan.metaLines) {
+        ops.push({
+          kind: 'text',
+          text: ml,
+          x: xBase,
+          y,
+          boxWidth: innerW,
+          size: plan.metaSize,
+          family: 'ui',
+          align,
+          color: pal.muted,
+        });
+        y += plan.metaSize * 1.32;
+      }
+    }
+
+    if (opts.includeRule) {
+      const ruleY = plan.headerBottomY - (plan.isTwoUp ? 9 : 11);
+      ops.push({
+        kind: 'line',
+        x1: xBase,
+        y1: ruleY,
+        x2: offsetX + plan.page.copyW - plan.page.padX,
+        y2: ruleY,
+        width: 0.75,
+        color: pal.rule,
+      });
+    }
+  } else if ((opts.includeTitle || opts.includeEyebrow) && pageIndex > 0) {
+    const y = plan.page.padTop;
+    const contLabel =
+      opts.includeEyebrow && opts.includeTitle
+        ? `${kind} · ${hymn.title || ''}`
+        : opts.includeTitle
+          ? hymn.title || ''
+          : kind;
+    ops.push({
+      kind: 'text',
+      text: contLabel,
+      x: xBase,
+      y,
+      boxWidth: innerW * 0.75,
+      size: 8,
+      family: 'ui',
+      align: 'left',
+      color: pal.muted,
+    });
+    ops.push({
+      kind: 'text',
+      text: pageBadge,
+      x: xBase + innerW * 0.7,
+      y,
+      boxWidth: innerW * 0.3,
+      size: 8,
+      family: 'ui',
+      align: 'right',
+      color: pal.muted,
+    });
+    ops.push({
+      kind: 'line',
+      x1: xBase,
+      y1: y + 12,
+      x2: offsetX + plan.page.copyW - plan.page.padX,
+      y2: y + 12,
+      width: 0.6,
+      color: pal.rule,
+    });
+  }
+
+  pageObj.cols.forEach((colStanzas, colIdx) => {
+    const colLeft = xBase + colIdx * (plan.colW + plan.colGap);
+    for (const st of colStanzas) {
+      if (st.label) {
+        ops.push({
+          kind: 'text',
+          text: st.label,
+          x: colLeft,
+          y: st.labelY,
+          boxWidth: plan.colW,
+          size: plan.labelSize,
+          family: 'ui',
+          bold: true,
+          align,
+          letterSpacing: 0.8,
+          color: st.chorus ? pal.accent : pal.muted,
+        });
+      }
+      let ly = st.linesStartY;
+      for (const line of st.lines) {
+        ops.push({
+          kind: 'text',
+          text: line,
+          x: colLeft,
+          y: ly,
+          boxWidth: plan.colW,
+          size: plan.fontSize,
+          family: opts.font,
+          italic: st.chorus,
+          align,
+          color: st.chorus ? pal.accent : pal.ink,
+        });
+        ly += plan.lineStep;
+      }
+    }
+  });
+
+  if (opts.includeFooter) {
+    const fy = plan.page.h - plan.page.padBot - 10;
+    const leftTxt = `himnarioebp.com · ${kind}`;
+    if (totalPages > 1) {
+      ops.push({
+        kind: 'text',
+        text: leftTxt,
+        x: xBase,
+        y: fy,
+        boxWidth: innerW * 0.72,
+        size: 8,
+        family: 'ui',
+        align: 'left',
+        color: pal.muted,
+      });
+      ops.push({
+        kind: 'text',
+        text: pageBadge,
+        x: xBase + innerW * 0.7,
+        y: fy,
+        boxWidth: innerW * 0.3,
+        size: 8,
+        family: 'ui',
+        align: 'right',
+        color: pal.muted,
+      });
+    } else {
+      ops.push({
+        kind: 'text',
+        text: leftTxt,
+        x: xBase,
+        y: fy,
+        boxWidth: innerW,
+        size: 8,
+        family: 'ui',
+        align,
+        color: pal.muted,
+      });
+    }
+  }
+}
+
+export function buildNativePdfPayload(
+  hymn: PdfHymn,
+  plan: PdfPlan,
+  opts: PdfOptions,
+  language: 'es' | 'en' = 'es',
+): NativePdfPayload {
+  const pal = getInkPalette(opts.ink);
+  const total = plan.pages.length;
+  const pages = plan.pages.map((pg, idx) => {
+    const ops: NativePdfDrawOp[] = [];
+    pushCopyDrawOps(ops, 0, hymn, pg, idx, total, plan, opts, language);
+    if (plan.isTwoUp) {
+      pushCopyDrawOps(ops, plan.page.copyW, hymn, pg, idx, total, plan, opts, language);
+      ops.push({
+        kind: 'line',
+        x1: plan.page.copyW,
+        y1: 12,
+        x2: plan.page.copyW,
+        y2: plan.page.h - 12,
+        width: 0.9,
+        color: pal.cut,
+        dashed: true,
+      });
+    }
+    return { ops };
+  });
+
+  return {
+    pageWidth: plan.page.w,
+    pageHeight: plan.page.h,
+    filename: pdfSafeFilename(hymn, language),
+    title: `${hymnKindLabel(hymn, language)} · ${hymn.title}`,
+    author: hymn.author || 'Himnario El Buen Pastor',
+    pages,
+  };
+}
+
+// ── 2. Fallback Multi-Page SVG & HTML Renderer (Android / Pre-Build #50) ────
 
 const escapeXml = (value: string) =>
   value
@@ -217,101 +804,66 @@ const escapeXml = (value: string) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
 
-export interface SvgFonts {
-  serif: string;
-  sans: string;
-}
+const baseline = (y: number, size: number) => (y + size * 0.82).toFixed(2);
 
-/** Baseline offset for a text whose box top is `y` (alphabetic baseline ≈ 0.8em). */
-const baseline = (y: number, size: number) => (y + size * 0.8).toFixed(2);
-
-function copySvg(
-  hymn: PdfHymn,
-  plan: PdfPlan,
-  opts: PdfOptions,
-  offset: number,
-  fonts: SvgFonts,
-  language: 'es' | 'en' = 'es',
-): string {
-  const p = plan.page;
-  const cx = (offset + p.copyW / 2).toFixed(2);
-  const parts: string[] = [];
-  const serif = escapeXml(fonts.serif);
-  const sans = escapeXml(fonts.sans);
-
-  if (opts.includeTitle) {
-    parts.push(
-      `<text x="${cx}" y="${baseline(28, 9)}" font-family="${sans}" font-size="9" fill="#555555" text-anchor="middle">${escapeXml(`HIMNARIO EL BUEN PASTOR · ${hymnKindLabel(hymn, language).toUpperCase()}`)}</text>`
-    );
-    let y = 51;
-    for (const line of plan.titles) {
-      parts.push(
-        `<text x="${cx}" y="${baseline(y, TITLE_SIZE)}" font-family="${serif}" font-size="${TITLE_SIZE}" font-weight="bold" fill="#20201d" text-anchor="middle">${escapeXml(line)}</text>`
-      );
-      y += TITLE_LINE;
-    }
-    for (const meta of [hymn.author, hymn.reference]) {
-      if (!meta) continue;
-      parts.push(
-        `<text x="${cx}" y="${baseline(y, 9)}" font-family="${sans}" font-size="9" fill="#555555" text-anchor="middle">${escapeXml(meta)}</text>`
-      );
-      y += 15;
-    }
-    const ruleY = (plan.start - 14).toFixed(2);
-    parts.push(
-      `<line x1="${offset + p.margin}" y1="${ruleY}" x2="${offset + p.copyW - p.margin}" y2="${ruleY}" stroke="#dddddd" stroke-width="0.5"/>`
-    );
-  }
-
-  for (const row of plan.rows) {
-    const attrs = [
-      `x="${(offset + row.x).toFixed(2)}"`,
-      `y="${baseline(row.y, row.size)}"`,
-      `font-family="${serif}"`,
-      `font-size="${row.size.toFixed(2)}"`,
-      `fill="${row.chorus ? '#6e1619' : '#20201d'}"`,
-      'text-anchor="middle"',
-    ];
-    if (row.bold) attrs.push('font-weight="bold"');
-    if (row.italic) attrs.push('font-style="italic"');
-    parts.push(`<text ${attrs.join(' ')}>${escapeXml(row.text)}</text>`);
-  }
-  return parts.join('');
-}
-
-export function buildPdfSvg(
+export function buildPdfPageSvgs(
   hymn: PdfHymn,
   plan: PdfPlan,
   opts: PdfOptions,
   fonts: SvgFonts,
   language: 'es' | 'en' = 'es',
-): string {
-  const p = plan.page;
-  let body = `<rect x="0" y="0" width="${p.w}" height="${p.h}" fill="#ffffff"/>`;
-  body += copySvg(hymn, plan, opts, 0, fonts, language);
-  if (opts.format === 'two-up') {
-    body += copySvg(hymn, plan, opts, p.copyW, fonts, language);
-    body += `<line x1="${p.copyW}" y1="0" x2="${p.copyW}" y2="${p.h}" stroke="#999999" stroke-width="0.8" stroke-dasharray="5,4"/>`;
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${p.w} ${p.h}" width="${p.w}" height="${p.h}">${body}</svg>`;
+): string[] {
+  const payload = buildNativePdfPayload(hymn, plan, opts, language);
+  const { w, h } = plan.page;
+
+  const fontFor = (fam: 'editorial' | 'classic' | 'modern' | 'ui') => {
+    if (fam === 'classic') return escapeXml(fonts.classic);
+    if (fam === 'modern') return escapeXml(fonts.modern);
+    if (fam === 'ui') return escapeXml(fonts.ui);
+    return escapeXml(fonts.editorial);
+  };
+
+  return payload.pages.map((pg) => {
+    const parts: string[] = [`<rect width="${w}" height="${h}" fill="#ffffff"/>`];
+    for (const op of pg.ops) {
+      if (op.kind === 'line') {
+        const dash = op.dashed ? ' stroke-dasharray="5 4"' : '';
+        parts.push(
+          `<line x1="${op.x1.toFixed(2)}" y1="${op.y1.toFixed(2)}" x2="${op.x2.toFixed(2)}" y2="${op.y2.toFixed(2)}" stroke="${escapeXml(op.color)}" stroke-width="${(op.width ?? 0.75).toFixed(2)}"${dash}/>`,
+        );
+      } else {
+        const anchor = op.align === 'left' ? 'start' : op.align === 'right' ? 'end' : 'middle';
+        const tx =
+          op.align === 'left'
+            ? op.x
+            : op.align === 'right'
+              ? op.x + op.boxWidth
+              : op.x + op.boxWidth / 2;
+        const attrs = [
+          `x="${tx.toFixed(2)}"`,
+          `y="${baseline(op.y, op.size)}"`,
+          `font-family="${fontFor(op.family)}"`,
+          `font-size="${op.size.toFixed(2)}"`,
+          `fill="${escapeXml(op.color)}"`,
+          `text-anchor="${anchor}"`,
+        ];
+        if (op.bold) attrs.push('font-weight="bold"');
+        if (op.italic) attrs.push('font-style="italic"');
+        if (op.letterSpacing) attrs.push(`letter-spacing="${op.letterSpacing.toFixed(2)}"`);
+        parts.push(`<text ${attrs.join(' ')}>${escapeXml(op.text)}</text>`);
+      }
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${parts.join('')}</svg>`;
+  });
 }
 
-/**
- * HTML document for expo-print. The SVG scales to the page width, so the output is correct
- * regardless of how the platform maps CSS pixels to PDF points. `widthPercent` lets the caller
- * shrink slightly if rounding ever spills onto a second page.
- */
-export function buildPdfHtml(svg: string, plan: PdfPlan, widthPercent = 99.6): string {
-  const p = plan.page;
-  return `<!doctype html><html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><style>
-    @page { size: ${p.w / 72}in ${p.h / 72}in; margin: 0; }
-    html, body { margin: 0; padding: 0; background: #ffffff; }
-    .page { width: 100%; overflow: hidden; page-break-after: avoid; break-after: avoid; }
-    .page svg { display: block; width: ${widthPercent}%; height: auto; margin: 0 auto; }
-  </style></head><body><div class="page">${svg.replace(/ width="\d+" height="\d+">/, '>')}</div></body></html>`;
+export function buildPdfHtml(svgs: string[], plan: PdfPlan, scalePct = 100): string {
+  const { w, h } = plan.page;
+  const pageBlocks = svgs
+    .map(
+      (svg, idx) =>
+        `<div class="pg"${idx < svgs.length - 1 ? ' style="page-break-after:always;break-after:page;"' : ''}>${svg}</div>`,
+    )
+    .join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:${w}pt ${h}pt;margin:0}html,body{margin:0;padding:0;background:#fff}.pg{width:${w}pt;height:${(h - 1).toFixed(2)}pt;overflow:hidden;display:flex;align-items:center;justify-content:center}svg{display:block;width:${scalePct}%;height:auto;max-height:100%}</style></head><body>${pageBlocks}</body></html>`;
 }
-
-export function pdfFileBaseName(hymn: PdfHymn, language: 'es' | 'en' = 'es'): string {
-  return `${hymnKindLabel(hymn, language)} - ${hymn.title}`.replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim();
-}
-

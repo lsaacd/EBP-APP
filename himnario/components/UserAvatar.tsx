@@ -8,6 +8,30 @@ import { Image } from 'expo-image';
 import { fonts } from '../theme/theme';
 import AppMenuIcon from './AppMenuIcon';
 
+const TRUSTED_AVATAR_ORIGIN = 'https://audio.himnarioebp.com/';
+const LOCAL_PREVIEW_PREFIXES = ['file://', 'ph://', 'content://', 'assets-library://'];
+
+/**
+ * Restricts remote avatar URLs strictly to our Cloudflare R2 CDN (`https://audio.himnarioebp.com/`)
+ * while permitting local device preview URIs during avatar picking/cropping.
+ * Mirrors desktop v44 SSRF & IP-tracking defense-in-depth.
+ */
+export function sanitizeTrustedAvatarUri(raw?: string | null): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (LOCAL_PREVIEW_PREFIXES.some((p) => trimmed.startsWith(p))) return trimmed;
+  if (!trimmed.startsWith(TRUSTED_AVATAR_ORIGIN)) return null;
+  try {
+    const u = new URL(trimmed);
+    if (u.origin !== 'https://audio.himnarioebp.com') return null;
+    if (u.pathname.includes('..') || u.pathname.includes('\\')) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
 export interface UserAvatarProps {
   uri?: string | null;
   initials: string;
@@ -37,7 +61,7 @@ export default function UserAvatar({
   editBadgeIconColor = '#FFFFFF',
   editBadgeBorderColor = '#FFFFFF',
 }: UserAvatarProps) {
-  const cleanUri = typeof uri === 'string' && uri.trim() ? uri.trim() : null;
+  const cleanUri = sanitizeTrustedAvatarUri(uri);
   const [failedUri, setFailedUri] = useState<string | null>(null);
 
   const showImage = Boolean(cleanUri && cleanUri !== failedUri);

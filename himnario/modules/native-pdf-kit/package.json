@@ -1,0 +1,7 @@
+{
+  "name": "native-pdf-kit",
+  "version": "1.0.0",
+  "description": "Native iOS PDFKit, UIGraphicsPDFRenderer, QuickLook, and AirPrint module for Himnario El Buen Pastor",
+  "main": "index.ts",
+  "types": "index.ts"
+}

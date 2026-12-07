@@ -196,7 +196,10 @@ export default function MemberProfileScreen() {
 
   const loadMemberData = useCallback(
     async (isPullRefresh = false) => {
-      if (!memberId) return;
+      if (!memberId || !/^[a-z0-9_-]{1,64}$/i.test(memberId)) {
+        setLoading(false);
+        return;
+      }
       const seq = ++fetchSeqRef.current;
       if (isPullRefresh) setRefreshing(true);
       else if (!profileRef.current && !isSelf) setLoading(true);

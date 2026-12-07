@@ -50,6 +50,38 @@ type ModOverview = {
   approvedChoirs: number;
   totalComments: number;
   activePushDevices: number;
+  activeSessions?: number;
+  pendingChurchUpdates?: number;
+  webFeedbackCount?: number;
+};
+
+type ModChurchUpdate = {
+  id: string;
+  churchId: string;
+  status: 'pending' | 'approved' | 'rejected';
+  changeTypes?: string[];
+  proposed?: Record<string, unknown>;
+  reason?: string | null;
+  submitterName?: string | null;
+  submitterContact?: string | null;
+  createdAt?: number;
+  current?: {
+    id: string;
+    name: string;
+    city: string;
+    state?: string | null;
+  } | null;
+};
+
+type ModWebFeedback = {
+  id: string;
+  formType?: string | null;
+  category?: string | null;
+  hymnRef?: string | null;
+  platform?: string | null;
+  message: string;
+  contactEmail?: string | null;
+  createdAt?: number;
 };
 
 type ModReport = {
@@ -122,6 +154,7 @@ type ModMember = {
   createdAt?: number | null;
   commentsCount?: number;
   providers?: string[];
+  activeSessions?: number;
 };
 
 type HymnReactionStat = {
@@ -161,6 +194,8 @@ export default function ModerationScreenIOS({
   const [overview, setOverview] = useState<ModOverview | null>(null);
   const [reports, setReports] = useState<ModReport[]>([]);
   const [churches, setChurches] = useState<ModChurch[]>([]);
+  const [churchUpdates, setChurchUpdates] = useState<ModChurchUpdate[]>([]);
+  const [webFeedback, setWebFeedback] = useState<ModWebFeedback[]>([]);
   const [choirs, setChoirs] = useState<ModChoir[]>([]);
   const [reactions, setReactions] = useState<HymnReactionStat[]>([]);
 
@@ -240,16 +275,20 @@ export default function ModerationScreenIOS({
     if (!isAdmin) return;
     setError(null);
     try {
-      const [ovRes, repRes, chRes, coRes, reactRes] = await Promise.allSettled([
+      const [ovRes, repRes, chRes, updRes, fbRes, coRes, reactRes] = await Promise.allSettled([
         api<ModOverview>('/mod/overview'),
         api<{ reports: ModReport[] }>('/mod/reports'),
         api<{ churches: ModChurch[] }>('/mod/churches'),
+        api<{ updates: ModChurchUpdate[] }>('/mod/church-updates'),
+        api<{ feedback: ModWebFeedback[] }>('/mod/feedback'),
         api<{ choirs: ModChoir[] }>('/mod/choirs'),
         api<{ hymns: HymnReactionStat[] }>('/mod/hymns/reactions'),
       ]);
       if (ovRes.status === 'fulfilled') setOverview(ovRes.value);
       if (repRes.status === 'fulfilled') setReports(repRes.value.reports || []);
       if (chRes.status === 'fulfilled') setChurches(chRes.value.churches || []);
+      if (updRes.status === 'fulfilled') setChurchUpdates(updRes.value.updates || []);
+      if (fbRes.status === 'fulfilled') setWebFeedback(fbRes.value.feedback || []);
       if (coRes.status === 'fulfilled') setChoirs(coRes.value.choirs || []);
       if (reactRes.status === 'fulfilled') setReactions(reactRes.value.hymns || []);
     } catch (e) {
@@ -437,9 +476,11 @@ export default function ModerationScreenIOS({
 
   const pendingChurches = churches.filter((c) => c.status === 'pending');
   const approvedChurches = churches.filter((c) => c.status === 'approved');
+  const pendingUpdates = churchUpdates.filter((u) => u.status === 'pending');
   const pendingChoirs = choirs.filter((c) => c.status === 'pending');
   const approvedChoirs = choirs.filter((c) => c.status === 'approved');
-  const totalPending = reports.length + pendingChurches.length + pendingChoirs.length;
+  const totalPending =
+    reports.length + pendingChurches.length + pendingUpdates.length + pendingChoirs.length;
 
   const renderKpiTile = (
     key: string,
@@ -1217,6 +1258,183 @@ export default function ModerationScreenIOS({
               </Section>
             ) : null}
 
+            {/* Pending Church Update Requests (Desktop v29 parity) */}
+            {pendingUpdates.length > 0 ? (
+              <Section title={`${t.modChurchUpdatesTitle} (${pendingUpdates.length})`}>
+                {pendingUpdates.map((upd) => {
+                  const churchTitle = upd.current?.name
+                    ? churchDisplayName(upd.current.name, upd.current.city)
+                    : upd.churchId;
+                  const changeSummary = Array.isArray(upd.changeTypes) && upd.changeTypes.length > 0
+                    ? upd.changeTypes.join(' · ')
+                    : '';
+                  return (
+                    <SwipeActions key={upd.id}>
+                      <VStack alignment="leading" spacing={6} modifiers={[padding({ vertical: 4 })]}>
+                        <Text modifiers={[font({ textStyle: 'body', weight: 'semibold' })]}>
+                          {churchTitle}
+                        </Text>
+                        {changeSummary ? (
+                          <Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), foregroundStyle(secondaryStyle)]}>
+                            {changeSummary}
+                          </Text>
+                        ) : null}
+                        {upd.reason ? (
+                          <Text modifiers={[font({ textStyle: 'footnote' }), foregroundStyle(secondaryStyle), lineLimit(3)]}>
+                            {upd.reason}
+                          </Text>
+                        ) : null}
+                        {upd.submitterName || upd.submitterContact ? (
+                          <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(secondaryStyle)]}>
+                            {[upd.submitterName, upd.submitterContact].filter(Boolean).join(' · ')}
+                          </Text>
+                        ) : null}
+                        <HStack alignment="center" spacing={8}>
+                          <Button
+                            modifiers={[
+                              buttonStyle('borderedProminent'),
+                              buttonBorderShape('capsule'),
+                              controlSize('small'),
+                              tint(prominentFill),
+                              disabled(Boolean(busyId)),
+                            ]}
+                            onPress={() =>
+                              void runAction(
+                                `app-upd-${upd.id}`,
+                                async () => {
+                                  await api(`/mod/church-updates/${upd.id}/approve`, 'POST', {});
+                                  await loadAll();
+                                },
+                                t.modUpdateApprovedToast,
+                              )
+                            }
+                          >
+                            <Text
+                              modifiers={[
+                                font({ textStyle: 'footnote', weight: 'semibold' }),
+                                foregroundStyle({ type: 'color', color: prominentInk }),
+                              ]}
+                            >
+                              {t.modApproveAction}
+                            </Text>
+                          </Button>
+                          <Button
+                            role="destructive"
+                            modifiers={[
+                              buttonStyle('bordered'),
+                              buttonBorderShape('capsule'),
+                              controlSize('small'),
+                              disabled(Boolean(busyId)),
+                            ]}
+                            onPress={() =>
+                              confirmDestructive(t.modRejectAction, churchTitle, () => {
+                                void runAction(
+                                  `rej-upd-${upd.id}`,
+                                  async () => {
+                                    await api(`/mod/church-updates/${upd.id}/reject`, 'POST', {});
+                                    await loadAll();
+                                  },
+                                  t.modUpdateRejectedToast,
+                                );
+                              })
+                            }
+                          >
+                            <Text modifiers={[font({ textStyle: 'footnote', weight: 'semibold' })]}>
+                              {t.modRejectAction}
+                            </Text>
+                          </Button>
+                        </HStack>
+                      </VStack>
+                      <SwipeActions.Actions edge="leading" allowsFullSwipe={false}>
+                        <Button
+                          label={t.modApproveAction}
+                          systemImage="checkmark"
+                          onPress={() =>
+                            void runAction(
+                              `app-upd-${upd.id}`,
+                              async () => {
+                                await api(`/mod/church-updates/${upd.id}/approve`, 'POST', {});
+                                await loadAll();
+                              },
+                              t.modUpdateApprovedToast,
+                            )
+                          }
+                        />
+                      </SwipeActions.Actions>
+                      <SwipeActions.Actions edge="trailing" allowsFullSwipe={false}>
+                        <Button
+                          role="destructive"
+                          label={t.modRejectAction}
+                          systemImage="xmark"
+                          onPress={() =>
+                            confirmDestructive(t.modRejectAction, churchTitle, () => {
+                              void runAction(
+                                `rej-upd-${upd.id}`,
+                                async () => {
+                                  await api(`/mod/church-updates/${upd.id}/reject`, 'POST', {});
+                                  await loadAll();
+                                },
+                                t.modUpdateRejectedToast,
+                              );
+                            })
+                          }
+                        />
+                      </SwipeActions.Actions>
+                    </SwipeActions>
+                  );
+                })}
+              </Section>
+            ) : null}
+
+            {/* Web Feedback Inbox (Desktop v29 parity) */}
+            {webFeedback.length > 0 ? (
+              <Section title={`${t.modWebFeedbackTitle} (${webFeedback.length})`}>
+                {webFeedback.slice(0, 12).map((fb) => {
+                  const head = [fb.category || fb.formType, fb.hymnRef, fb.platform]
+                    .filter(Boolean)
+                    .join(' · ');
+                  return (
+                    <SwipeActions key={fb.id}>
+                      <VStack alignment="leading" spacing={4} modifiers={[padding({ vertical: 3 })]}>
+                        {head ? (
+                          <Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), foregroundStyle(secondaryStyle)]}>
+                            {head}
+                          </Text>
+                        ) : null}
+                        <Text modifiers={[font({ textStyle: 'footnote' }), lineLimit(4)]}>
+                          {fb.message}
+                        </Text>
+                        {fb.contactEmail ? (
+                          <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(secondaryStyle)]}>
+                            {fb.contactEmail}
+                          </Text>
+                        ) : null}
+                      </VStack>
+                      <SwipeActions.Actions edge="trailing" allowsFullSwipe={false}>
+                        <Button
+                          role="destructive"
+                          label={t.delete}
+                          systemImage="trash"
+                          onPress={() =>
+                            confirmDestructive(t.delete, t.modDeleteFeedbackConfirm, () => {
+                              void runAction(
+                                `del-fb-${fb.id}`,
+                                async () => {
+                                  await api(`/mod/feedback/${fb.id}`, 'DELETE');
+                                  await loadAll();
+                                },
+                                t.modFeedbackDeletedToast,
+                              );
+                            })
+                          }
+                        />
+                      </SwipeActions.Actions>
+                    </SwipeActions>
+                  );
+                })}
+              </Section>
+            ) : null}
+
             {/* Recent Comments Preview directly on Inbox so Admin always sees live activity */}
             <Section
               title={t.modRecentCommentsTitle}
@@ -1628,6 +1846,33 @@ export default function ModerationScreenIOS({
                                       await loadMembers(memberQuery, memberFilter);
                                     },
                                     t.modClearAvatarDone,
+                                  );
+                                },
+                              )
+                            }
+                          />
+                        ) : null}
+                        {m.id !== user?.id ? (
+                          <Button
+                            label={
+                              (m.activeSessions ?? 0) > 0
+                                ? `${t.modRevokeSessions} (${m.activeSessions})`
+                                : t.modRevokeSessions
+                            }
+                            systemImage="rectangle.portrait.and.arrow.right"
+                            onPress={() =>
+                              confirmDestructive(
+                                t.modRevokeSessions,
+                                t.modRevokeSessionsConfirm,
+                                () => {
+                                  void runAction(
+                                    `revoke-sess-${m.id}`,
+                                    async () => {
+                                      await api(`/mod/users/${m.id}/revoke-sessions`, 'POST', {});
+                                      await loadMembers(memberQuery, memberFilter);
+                                      await loadAll();
+                                    },
+                                    t.modSessionsRevokedToast,
                                   );
                                 },
                               )

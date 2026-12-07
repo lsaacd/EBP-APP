@@ -8,6 +8,11 @@ import UIKit
 // treats it as a static preview that only becomes interactive after a tap;
 // presented directly it is interactive immediately and brings its own close
 // button and place label.
+//
+// In v2.1.0, when a street address (`primaryTitle` + optional `secondaryTitle`)
+// is supplied, we first resolve a real street-front MKMapItem via MKLocalSearch
+// within 250 m of the verified church coordinates so MapKit aims the Look Around
+// camera directly toward the temple entrance rather than a nearby side street.
 public class AppleLookAroundModule: Module {
   public func definition() -> ModuleDefinition {
     Name("AppleLookAround")
@@ -29,29 +34,75 @@ public class AppleLookAroundModule: Module {
     AsyncFunction("presentLookAround") { (lat: Double, lng: Double, primaryTitle: String?, secondaryTitle: String?, doneLabel: String?, promise: Promise) in
       if #available(iOS 16.0, *) {
         let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lng)
-
-        // Asking for the place (a map item) rather than a bare coordinate lets
-        // MapKit choose the vantage point and heading that face the building.
-        let mapItem = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
-        if let title = primaryTitle, !title.isEmpty {
-          mapItem.name = title
+        guard CLLocationCoordinate2DIsValid(coordinate) else {
+          promise.resolve(false)
+          return
         }
 
-        let placeRequest = MKLookAroundSceneRequest(mapItem: mapItem)
-        placeRequest.getSceneWithCompletionHandler { placeScene, _ in
-          if let scene = placeScene {
-            Self.present(scene: scene, promise: promise)
-            return
+        let trimmedPrimary = primaryTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let trimmedSecondary = secondaryTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        let fallbackFlow: () -> Void = {
+          let fallbackItem = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
+          if !trimmedPrimary.isEmpty {
+            fallbackItem.name = trimmedPrimary
           }
-          // No scene for the place: fall back to the nearest imagery.
-          let nearbyRequest = MKLookAroundSceneRequest(coordinate: coordinate)
-          nearbyRequest.getSceneWithCompletionHandler { nearbyScene, _ in
-            guard let scene = nearbyScene else {
-              promise.resolve(false)
+          let placeRequest = MKLookAroundSceneRequest(mapItem: fallbackItem)
+          placeRequest.getSceneWithCompletionHandler { placeScene, _ in
+            if let scene = placeScene {
+              Self.present(scene: scene, promise: promise)
               return
             }
-            Self.present(scene: scene, promise: promise)
+            let nearbyRequest = MKLookAroundSceneRequest(coordinate: coordinate)
+            nearbyRequest.getSceneWithCompletionHandler { nearbyScene, _ in
+              guard let scene = nearbyScene else {
+                promise.resolve(false)
+                return
+              }
+              Self.present(scene: scene, promise: promise)
+            }
           }
+        }
+
+        if !trimmedPrimary.isEmpty {
+          let query = trimmedSecondary.isEmpty ? trimmedPrimary : "\(trimmedPrimary), \(trimmedSecondary)"
+          let searchReq = MKLocalSearch.Request()
+          searchReq.naturalLanguageQuery = query
+          searchReq.region = MKCoordinateRegion(
+            center: coordinate,
+            latitudinalMeters: 350,
+            longitudinalMeters: 350
+          )
+
+          let targetLocation = CLLocation(latitude: lat, longitude: lng)
+          MKLocalSearch(request: searchReq).start { response, _ in
+            // Pick the closest resolved street-front MKMapItem within 250 m so we never
+            // jump to a similarly-named street in another city.
+            let bestItem = response?.mapItems
+              .compactMap { item -> (MKMapItem, CLLocationDistance)? in
+                let loc = item.placemark.location ?? CLLocation(
+                  latitude: item.placemark.coordinate.latitude,
+                  longitude: item.placemark.coordinate.longitude
+                )
+                let dist = loc.distance(from: targetLocation)
+                return dist <= 250 ? (item, dist) : nil
+              }
+              .min(by: { $0.1 < $1.1 })?.0
+
+            if let resolved = bestItem {
+              MKLookAroundSceneRequest(mapItem: resolved).getSceneWithCompletionHandler { scene, _ in
+                if let resolvedScene = scene {
+                  Self.present(scene: resolvedScene, promise: promise)
+                } else {
+                  fallbackFlow()
+                }
+              }
+            } else {
+              fallbackFlow()
+            }
+          }
+        } else {
+          fallbackFlow()
         }
       } else {
         promise.resolve(false)

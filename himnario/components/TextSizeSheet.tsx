@@ -36,7 +36,12 @@ import Slider from '@react-native-community/slider';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from '../utils/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../theme/ThemeContext';
+import {
+  DEFAULT_LINE_HEIGHT_MULTIPLIER,
+  MAX_LINE_HEIGHT_MULTIPLIER,
+  MIN_LINE_HEIGHT_MULTIPLIER,
+  useTheme,
+} from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
 import { fonts } from '../theme/theme';
@@ -59,7 +64,14 @@ export interface TextSizeSheetProps {
 }
 
 export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) {
-  const { theme, isDarkMode, fontSizeMultiplier, setFontSizeMultiplier } = useTheme();
+  const {
+    theme,
+    isDarkMode,
+    fontSizeMultiplier,
+    setFontSizeMultiplier,
+    lineHeightMultiplier,
+    setLineHeightMultiplier,
+  } = useTheme();
   const { t } = useLanguage();
   const { currentHymnId, showFullPlayer, miniPlayerHeight } = useNowPlaying();
   const insets = useSafeAreaInsets();
@@ -169,7 +181,9 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
   }));
 
   const isIOS = Platform.OS === 'ios';
-  const isDefault = currentPx === BASE_PX;
+  const isDefault =
+    currentPx === BASE_PX &&
+    Math.abs(lineHeightMultiplier - DEFAULT_LINE_HEIGHT_MULTIPLIER) < 0.01;
 
   const content = (
     <View style={styles.inner}>
@@ -221,6 +235,7 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               applyPx(BASE_PX, false);
+              setLineHeightMultiplier(DEFAULT_LINE_HEIGHT_MULTIPLIER);
             }}
           >
             <Text
@@ -252,12 +267,12 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
             styles.previewText,
             {
               color: theme.onSurface,
-              fontSize: Math.min(42, currentPx),
-              lineHeight: Math.round(Math.min(42, currentPx) * 1.45),
+              fontSize: Math.min(34, currentPx),
+              lineHeight: Math.round(Math.min(34, currentPx) * lineHeightMultiplier),
             },
           ]}
         >
-          {t.textSizePreview}
+          {t.textSizePreviewMultiline}
         </Text>
       </View>
 
@@ -310,6 +325,70 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
         >
           <MaterialIcons name="add" size={20} color={theme.primary} />
         </TouchableOpacity>
+      </View>
+
+      {/* Line Spacing (Interlineado) Controls */}
+      <View
+        style={[
+          styles.brightnessWrap,
+          { borderTopColor: theme.outlineVariant + '30' },
+        ]}
+      >
+        <View style={styles.brightnessHeader}>
+          <Text style={[styles.brightnessLabel, { color: theme.onSurface }]}>
+            {t.lineSpacingTitle}
+          </Text>
+          <Text style={[styles.brightnessVal, { color: theme.onSurfaceVariant }]}>
+            {`${lineHeightMultiplier.toFixed(2)}×`}
+          </Text>
+        </View>
+        <View style={styles.controlsRow}>
+          <TouchableOpacity
+            style={[
+              styles.stepBtn,
+              {
+                backgroundColor: theme.surfaceVariants.containerHighest,
+                opacity: lineHeightMultiplier <= MIN_LINE_HEIGHT_MULTIPLIER + 0.005 ? 0.35 : 1,
+              },
+            ]}
+            disabled={lineHeightMultiplier <= MIN_LINE_HEIGHT_MULTIPLIER + 0.005}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setLineHeightMultiplier(lineHeightMultiplier - 0.05);
+            }}
+            accessibilityLabel={t.lineSpacingDecrease}
+          >
+            <MaterialIcons name="remove" size={20} color={theme.primary} />
+          </TouchableOpacity>
+          <Slider
+            style={styles.slider}
+            minimumValue={MIN_LINE_HEIGHT_MULTIPLIER}
+            maximumValue={MAX_LINE_HEIGHT_MULTIPLIER}
+            step={0.05}
+            value={lineHeightMultiplier}
+            onValueChange={(val) => setLineHeightMultiplier(val)}
+            minimumTrackTintColor={theme.primary}
+            maximumTrackTintColor={theme.surfaceVariants.containerHighest}
+            thumbTintColor={theme.primary}
+          />
+          <TouchableOpacity
+            style={[
+              styles.stepBtn,
+              {
+                backgroundColor: theme.surfaceVariants.containerHighest,
+                opacity: lineHeightMultiplier >= MAX_LINE_HEIGHT_MULTIPLIER - 0.005 ? 0.35 : 1,
+              },
+            ]}
+            disabled={lineHeightMultiplier >= MAX_LINE_HEIGHT_MULTIPLIER - 0.005}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setLineHeightMultiplier(lineHeightMultiplier + 0.05);
+            }}
+            accessibilityLabel={t.lineSpacingIncrease}
+          >
+            <MaterialIcons name="add" size={20} color={theme.primary} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Sanctuary Reading Brightness */}

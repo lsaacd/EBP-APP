@@ -42,6 +42,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from '../utils/haptics';
 import { showSuccessToast } from '../utils/toast';
 import { MaterialIcons } from '@expo/vector-icons';
+import AppMenuIcon from './AppMenuIcon';
 import HymnQrPanel from './HymnQrPanel';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
@@ -190,6 +191,13 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
     setMode('pdf');
   };
 
+  const handleCopyLink = async () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    await Clipboard.setStringAsync(publicUrl);
+    setStatusMessage(t.shareLinkCopiedToast);
+    showSuccessToast(t.shareLinkCopiedToast);
+  };
+
   const handleCopyLyrics = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await Clipboard.setStringAsync(fullLyricsText);
@@ -199,36 +207,39 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
 
   const options = [
     {
-      key: 'messages',
-      icon: 'sms' as const,
-      iconBg: 'rgba(52, 199, 89, 0.16)',
-      iconColor: '#34C759',
-      title: t.shareMessages,
-      subtitle: t.shareSheetMessagesAndMoreAppsOnYour,
-      onPress: handleMessages,
-    },
-    {
-      key: 'whatsapp',
-      icon: 'whatsapp' as const,
-      iconFamily: 'fontawesome' as const,
-      iconBg: 'rgba(37, 211, 102, 0.16)',
-      iconColor: '#25D366',
-      title: t.shareWhatsApp,
-      subtitle: t.shareWhatsAppSub,
-      onPress: handleWhatsApp,
+      key: 'copy-link',
+      iosIcon: 'link' as const,
+      androidIcon: 'link' as const,
+      iconBg: theme.primary + '18',
+      iconColor: theme.primary,
+      title: t.shareCopyLink,
+      subtitle: t.shareCopyLinkSub,
+      onPress: handleCopyLink,
     },
     {
       key: 'pdf',
-      icon: 'picture-as-pdf' as const,
+      iosIcon: 'doc.richtext' as const,
+      androidIcon: 'picture-as-pdf' as const,
       iconBg: theme.primary + '18',
       iconColor: theme.primary,
       title: t.shareSheetCreatePdf,
-      subtitle: t.shareSheetChooseFormatSizeAndColumns,
+      subtitle: t.sharePdfSubV2,
       onPress: handleOpenPdf,
     },
     {
+      key: 'copy-lyrics',
+      iosIcon: 'doc.on.doc' as const,
+      androidIcon: 'content-copy' as const,
+      iconBg: theme.primary + '18',
+      iconColor: theme.primary,
+      title: t.shareCopyLyrics,
+      subtitle: t.shareCopyLyricsSub,
+      onPress: handleCopyLyrics,
+    },
+    {
       key: 'qr',
-      icon: 'qr-code-2' as const,
+      iosIcon: 'qrcode' as const,
+      androidIcon: 'qr-code-2' as const,
       iconBg: theme.primary + '18',
       iconColor: theme.primary,
       title: t.hymnQrOption,
@@ -240,13 +251,26 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
       },
     },
     {
-      key: 'copy-lyrics',
-      icon: 'content-copy' as const,
-      iconBg: theme.primary + '18',
-      iconColor: theme.primary,
-      title: t.shareCopyLyrics,
-      subtitle: t.shareCopyLyricsSub,
-      onPress: handleCopyLyrics,
+      key: 'whatsapp',
+      iosIcon: 'message.fill' as const,
+      androidIcon: 'chat' as const,
+      brandImage: 'whatsapp' as const,
+      iconBg: 'rgba(37, 211, 102, 0.16)',
+      iconColor: '#25D366',
+      title: t.shareWhatsApp,
+      subtitle: t.shareWhatsAppSub,
+      onPress: handleWhatsApp,
+    },
+    {
+      key: 'messages',
+      iosIcon: 'square.and.arrow.up' as const,
+      androidIcon: 'share' as const,
+      brandImage: 'imessage' as const,
+      iconBg: 'rgba(52, 199, 89, 0.16)',
+      iconColor: '#34C759',
+      title: t.shareMoreApps,
+      subtitle: t.shareMoreAppsSub,
+      onPress: handleMessages,
     },
   ];
 
@@ -330,13 +354,18 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
             ]}
             onPress={opt.onPress}
           >
-            <View style={[styles.optionIconWrap, { backgroundColor: opt.key === 'whatsapp' || (isIOS && opt.key === 'messages') ? 'transparent' : opt.iconBg }]}>
-              {isIOS && opt.key === 'messages' ? (
+            <View style={[styles.optionIconWrap, { backgroundColor: opt.brandImage === 'whatsapp' || (isIOS && opt.brandImage === 'imessage') ? 'transparent' : opt.iconBg }]}>
+              {isIOS && opt.brandImage === 'imessage' ? (
                 <Image source={require('../assets/images/imessage-brand.png')} style={{ width: 38, height: 38 }} resizeMode="contain" />
-              ) : opt.iconFamily === 'fontawesome' ? (
+              ) : opt.brandImage === 'whatsapp' ? (
                 <Image source={require('../assets/images/whatsapp-brand.png')} style={{ width: 38, height: 38 }} resizeMode="contain" />
               ) : (
-                <MaterialIcons name={opt.icon} size={22} color={opt.iconColor} />
+                <AppMenuIcon
+                  ios={opt.iosIcon}
+                  android={opt.androidIcon}
+                  size={20}
+                  color={opt.iconColor}
+                />
               )}
             </View>
             <View style={styles.optionTextCol}>
@@ -459,6 +488,7 @@ const styles = StyleSheet.create({
   pdfSheet: {
     height: '92%',
     maxHeight: '92%',
+    paddingHorizontal: 0,
   },
   pdfInner: {
     flex: 1,

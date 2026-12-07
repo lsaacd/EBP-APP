@@ -1020,6 +1020,25 @@ export default function ChurchesScreen() {
     [t],
   );
 
+  const openGoogleStreetView = useCallback(async (church: VerifiedChurch) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      if (Platform.OS === "android") {
+        const androidSvUrl = `google.streetview:cbll=${church.lat},${church.lng}`;
+        const canOpen = await Linking.canOpenURL(androidSvUrl).catch(() => false);
+        if (canOpen) {
+          await Linking.openURL(androidSvUrl);
+          return;
+        }
+      }
+      // Universal Link opens the native Google Maps iOS app if installed, or Safari 360° Street View cleanly
+      const webPanoUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${church.lat},${church.lng}`;
+      await Linking.openURL(webPanoUrl);
+    } catch {
+      // Ignore cancelled link
+    }
+  }, []);
+
   const openDirections = useCallback(
     (church: VerifiedChurch) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -3204,6 +3223,7 @@ export default function ChurchesScreen() {
                 isPending={selectedChurch.status === "pending"}
                 onDirections={() => openDirections(selectedChurch)}
                 onStreetPreview={() => void openStreetPreview(selectedChurch)}
+                onGoogleStreetView={() => void openGoogleStreetView(selectedChurch)}
                 onToggleMyChurch={() => void handleSetMyChurch(selectedChurch)}
                 onOpenQr={() => {
                   Haptics.selectionAsync();

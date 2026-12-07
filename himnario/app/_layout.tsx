@@ -458,7 +458,9 @@ function ThemedStack() {
           options={{
             presentation: 'formSheet',
             sheetGrabberVisible: true,
-            sheetAllowedDetents: [0.62, 0.78],
+            sheetAllowedDetents: [0.56, 0.84],
+            sheetLargestUndimmedDetentIndex: 0,
+            sheetExpandsWhenScrolledToEdge: true,
             headerShown: false,
             contentStyle: {
               backgroundColor: isIOSLiquidGlass

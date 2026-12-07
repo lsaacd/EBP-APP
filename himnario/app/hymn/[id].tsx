@@ -52,6 +52,7 @@ import { sendFeedbackEmail } from '../../utils/feedback';
 import { useHymnCommunity } from '../../utils/hymnCommunity';
 import { showSuccessToast } from '../../utils/toast';
 import PageFlipTransition, { type FlipDirection } from '../../components/PageFlipTransition';
+import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
 
 // Module-level constants — defined outside the component so they are never
 // recreated on each render. CORO_RE detects chorus stanzas by their prefix.
@@ -80,7 +81,7 @@ export default function HymnDetail() {
   const router = useRouter();
   const navigation = useNavigation();
   const isFocused = useIsFocused();
-  const { theme, isDarkMode, fontSizeMultiplier, toggleTheme } = useTheme();
+  const { theme, isDarkMode, fontSizeMultiplier, lineHeightMultiplier, toggleTheme } = useTheme();
   const { favoriteIds, isFavorite, toggleFavorite } = useFavorites();
   const { addRecent } = useRecentHymns();
   const { playlists } = usePlaylists();
@@ -295,6 +296,8 @@ export default function HymnDetail() {
   }, [hymn, addRecent, isFocused]);
 
   const lyricFontSize = Math.round(22 * fontSizeMultiplier);
+  const lyricLineHeight = Math.round(lyricFontSize * lineHeightMultiplier);
+  const stanzaMarginBottom = Math.round(22 + Math.max(0, lineHeightMultiplier - 1.1) * 14);
   // Theme-reactive coro label colour: Sacred Ink burgundy in light, pure white in dark
   const CORO_COLOR = isDarkMode ? '#ffffff' : '#6e1619';
 
@@ -342,7 +345,7 @@ export default function HymnDetail() {
           </View>
           <View style={styles.lyricsArea}>
             {previewStanzas.map((stanza: { isCoro: boolean; text: string; coroLabel?: string }, idx: number) => (
-              <View key={idx} style={styles.stanzaBlock}>
+              <View key={idx} style={[styles.stanzaBlock, { marginBottom: stanzaMarginBottom }]}>
                 <Text
                   style={[
                     styles.stanzaLabel,
@@ -355,7 +358,7 @@ export default function HymnDetail() {
                 <Text style={[
                   styles.stanzaText,
                   stanza.isCoro && styles.stanzaTextCoro,
-                  { color: theme.onSurface, fontSize: lyricFontSize, lineHeight: lyricFontSize * 2 },
+                  { color: theme.onSurface, fontSize: lyricFontSize, lineHeight: lyricLineHeight },
                 ]}>
                   {stanza.text}
                 </Text>
@@ -604,7 +607,7 @@ export default function HymnDetail() {
             {/* ─── Stanzas ──────────────────────────────── */}
             <View style={styles.lyricsArea}>
               {stanzas.map((stanza, idx) => (
-                <View key={idx} style={styles.stanzaBlock}>
+                <View key={idx} style={[styles.stanzaBlock, { marginBottom: stanzaMarginBottom }]}>
                   {/* Side label — 'Coro' in red/white, or verse number in primary colour */}
                   <Text
                     style={[
@@ -618,7 +621,7 @@ export default function HymnDetail() {
                   <Text style={[
                     styles.stanzaText,
                     stanza.isCoro && styles.stanzaTextCoro,
-                    { color: theme.onSurface, fontSize: lyricFontSize, lineHeight: lyricFontSize * 2 },
+                    { color: theme.onSurface, fontSize: lyricFontSize, lineHeight: lyricLineHeight },
                   ]}>
                     {stanza.text}
                   </Text>
@@ -695,7 +698,11 @@ export default function HymnDetail() {
                   accessibilityLabel={t.textSize}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setTextSizeSheetVisible(true);
+                    if (Platform.OS === 'ios' && getExpoSwiftUI()) {
+                      router.push('/text-size-sheet' as any);
+                    } else {
+                      setTextSizeSheetVisible(true);
+                    }
                   }}
                   style={({ pressed }) => [styles.readerControlBtn, pressed && { opacity: 0.65 }]}
                 >

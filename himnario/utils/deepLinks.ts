@@ -10,10 +10,18 @@
  */
 
 const SITE_ORIGIN = 'https://himnarioebp.com';
+const SAFE_ENTITY_ID_RE = /^[a-z0-9_-]{1,64}$/i;
+
+export function isValidEntityId(id: string | null | undefined): boolean {
+  const s = String(id || '').trim();
+  return Boolean(s) && SAFE_ENTITY_ID_RE.test(s);
+}
 
 export function profileShareUrl(memberId: string): string {
   const clean = String(memberId || '').trim();
-  if (!clean) return `${SITE_ORIGIN}/app/`;
+  if (!clean || clean.includes('..') || clean.includes('/') || clean.includes('\\')) {
+    return `${SITE_ORIGIN}/app/`;
+  }
   return `${SITE_ORIGIN}/member/?id=${encodeURIComponent(clean)}`;
 }
 
@@ -74,11 +82,12 @@ export function resolveDeepLinkPath(rawInput: string): string {
   const memberPathMatch = cleanPath.match(/^\/member\/([^/]+)$/i);
   if (memberPathMatch) {
     const id = safeDecode(memberPathMatch[1]).trim();
-    if (id) return `/member/${encodeURIComponent(id)}`;
+    if (isValidEntityId(id)) return `/member/${encodeURIComponent(id)}`;
+    return '/(tabs)/home';
   }
   if (/^\/member$/i.test(cleanPath)) {
     const qId = searchParams?.get('id')?.trim();
-    if (qId) return `/member/${encodeURIComponent(qId)}`;
+    if (isValidEntityId(qId)) return `/member/${encodeURIComponent(qId!)}`;
     return '/(tabs)/home';
   }
 
@@ -86,11 +95,12 @@ export function resolveDeepLinkPath(rawInput: string): string {
   const churchPathMatch = cleanPath.match(/^\/churches\/([^/]+)$/i);
   if (churchPathMatch) {
     const id = safeDecode(churchPathMatch[1]).trim();
-    if (id) return `/churches?id=${encodeURIComponent(id)}`;
+    if (isValidEntityId(id)) return `/churches?id=${encodeURIComponent(id)}`;
+    return '/churches';
   }
   if (/^\/churches$/i.test(cleanPath)) {
     const qId = searchParams?.get('id')?.trim();
-    if (qId) return `/churches?id=${encodeURIComponent(qId)}`;
+    if (isValidEntityId(qId)) return `/churches?id=${encodeURIComponent(qId!)}`;
     return '/churches';
   }
 

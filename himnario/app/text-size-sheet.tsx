@@ -6,7 +6,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from '../utils/haptics';
-import { useTheme } from '../theme/ThemeContext';
+import {
+  DEFAULT_LINE_HEIGHT_MULTIPLIER,
+  MAX_LINE_HEIGHT_MULTIPLIER,
+  MIN_LINE_HEIGHT_MULTIPLIER,
+  useTheme,
+} from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getExpoSwiftUI, isIOSLiquidGlassAvailable } from '../utils/expoSwiftUI';
 import {
@@ -23,12 +28,20 @@ const MAX_PX = 64;
 
 export default function TextSizeSheetScreen() {
   const router = useRouter();
-  const { theme, isDarkMode, fontSizeMultiplier, setFontSizeMultiplier } = useTheme();
+  const {
+    theme,
+    isDarkMode,
+    fontSizeMultiplier,
+    setFontSizeMultiplier,
+    lineHeightMultiplier,
+    setLineHeightMultiplier,
+  } = useTheme();
   const { t, hymnLanguage } = useLanguage();
   const swiftUI = getExpoSwiftUI();
 
   const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
   const lastHapticPxRef = useRef(currentPx);
+  const lastHapticLeadRef = useRef(Math.round(lineHeightMultiplier * 20));
   const [brightnessPct, setBrightnessPct] = useState<number | null>(null);
   const [brightnessOverridden, setBrightnessOverridden] = useState(() =>
     hasSanctuaryBrightnessOverride(),
@@ -77,6 +90,7 @@ export default function TextSizeSheetScreen() {
     disabled,
     font,
     foregroundStyle,
+    lineSpacing,
     monospacedDigit,
     multilineTextAlignment,
     padding,
@@ -86,7 +100,9 @@ export default function TextSizeSheetScreen() {
   const scheme = isDarkMode ? 'dark' : 'light';
   const accentTint = isDarkMode ? '#FFFFFF' : theme.primary;
   const secondaryStyle = { type: 'hierarchical' as const, style: 'secondary' as const };
-  const isDefault = currentPx === BASE_PX;
+  const isDefault =
+    currentPx === BASE_PX &&
+    Math.abs(lineHeightMultiplier - DEFAULT_LINE_HEIGHT_MULTIPLIER) < 0.01;
   const hasGlass = isIOSLiquidGlassAvailable();
   const secondaryBtnStyle = hasGlass ? 'glass' : 'bordered';
   const primaryBtnStyle = hasGlass ? 'glassProminent' : 'borderedProminent';
@@ -98,6 +114,20 @@ export default function TextSizeSheetScreen() {
       Haptics.selectionAsync().catch(() => {});
     }
     setFontSizeMultiplier(clamped / BASE_PX);
+  };
+
+  const applyLeading = (nextVal: number) => {
+    const rounded = Math.round(nextVal * 20) / 20;
+    const clamped = Math.min(
+      MAX_LINE_HEIGHT_MULTIPLIER,
+      Math.max(MIN_LINE_HEIGHT_MULTIPLIER, rounded),
+    );
+    const bucket = Math.round(clamped * 20);
+    if (bucket !== lastHapticLeadRef.current) {
+      lastHapticLeadRef.current = bucket;
+      Haptics.selectionAsync().catch(() => {});
+    }
+    setLineHeightMultiplier(clamped);
   };
 
   const applyBrightnessPct = (nextPct: number) => {
@@ -137,6 +167,7 @@ export default function TextSizeSheetScreen() {
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 applyPx(BASE_PX);
+                applyLeading(DEFAULT_LINE_HEIGHT_MULTIPLIER);
               }}
               modifiers={[
                 buttonStyle(secondaryBtnStyle),
@@ -189,12 +220,13 @@ export default function TextSizeSheetScreen() {
                     font({
                       design: 'serif',
                       weight: 'regular',
-                      size: Math.min(42, currentPx),
+                      size: Math.min(34, currentPx),
                     }),
+                    lineSpacing(Math.max(0, Math.round(Math.min(34, currentPx) * (lineHeightMultiplier - 1.15)))),
                     multilineTextAlignment('center'),
                   ]}
                 >
-                  {t.textSizePreview}
+                  {t.textSizePreviewMultiline}
                 </Text>
               </VStack>
             </Section>
@@ -259,6 +291,83 @@ export default function TextSizeSheetScreen() {
                     buttonStyle(secondaryBtnStyle),
                     controlSize('regular'),
                     disabled(currentPx >= MAX_PX),
+                  ]}
+                />
+              </HStack>
+            </Section>
+
+            {/* Line Spacing (Interlineado) Native iOS 26 Control */}
+            <Section>
+              <LabeledContent
+                label={
+                  <Label
+                    title={t.lineSpacingTitle}
+                    icon={
+                      <SwiftUIImage
+                        systemName="arrow.up.and.down.text.horizontal"
+                        modifiers={[foregroundStyle({ type: 'color', color: accentTint })]}
+                      />
+                    }
+                  />
+                }
+              >
+                <Text
+                  modifiers={[
+                    monospacedDigit(),
+                    contentTransition('numericText'),
+                    animation(Animation.default, Math.round(lineHeightMultiplier * 20)),
+                    font({ textStyle: 'body', weight: 'semibold' }),
+                    foregroundStyle(secondaryStyle),
+                  ]}
+                >
+                  {`${lineHeightMultiplier.toFixed(2)}×`}
+                </Text>
+              </LabeledContent>
+
+              <Slider
+                value={lineHeightMultiplier}
+                min={MIN_LINE_HEIGHT_MULTIPLIER}
+                max={MAX_LINE_HEIGHT_MULTIPLIER}
+                step={0.05}
+                onValueChange={applyLeading}
+              />
+
+              <HStack alignment="center" spacing={12} modifiers={[padding({ vertical: 4 })]}>
+                <Button
+                  label="−"
+                  systemImage="minus"
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    applyLeading(lineHeightMultiplier - 0.05);
+                  }}
+                  modifiers={[
+                    buttonStyle(secondaryBtnStyle),
+                    controlSize('regular'),
+                    disabled(lineHeightMultiplier <= MIN_LINE_HEIGHT_MULTIPLIER + 0.005),
+                  ]}
+                />
+                <Spacer />
+                <Text
+                  modifiers={[
+                    monospacedDigit(),
+                    font({ textStyle: 'subheadline', weight: 'medium' }),
+                    foregroundStyle(secondaryStyle),
+                  ]}
+                >
+                  {`${MIN_LINE_HEIGHT_MULTIPLIER.toFixed(2)}×–${MAX_LINE_HEIGHT_MULTIPLIER.toFixed(2)}×`}
+                </Text>
+                <Spacer />
+                <Button
+                  label="+"
+                  systemImage="plus"
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    applyLeading(lineHeightMultiplier + 0.05);
+                  }}
+                  modifiers={[
+                    buttonStyle(secondaryBtnStyle),
+                    controlSize('regular'),
+                    disabled(lineHeightMultiplier >= MAX_LINE_HEIGHT_MULTIPLIER - 0.005),
                   ]}
                 />
               </HStack>

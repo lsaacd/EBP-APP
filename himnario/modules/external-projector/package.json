@@ -1,0 +1,7 @@
+{
+  "name": "external-projector",
+  "version": "1.0.0",
+  "description": "Native iOS AirPlay & HDMI External Display Projector module for Himnario El Buen Pastor",
+  "main": "index.ts",
+  "types": "index.ts"
+}

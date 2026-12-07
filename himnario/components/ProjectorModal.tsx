@@ -37,6 +37,12 @@ import * as Haptics from '../utils/haptics';
 import { useLanguage } from '../context/LanguageContext';
 import { fonts } from '../theme/theme';
 import GlassSurface from './GlassSurface';
+import {
+  dismissExternalProjector,
+  isExternalDisplayConnected,
+  presentExternalSlide,
+  subscribeExternalDisplay,
+} from '../modules/external-projector';
 
 export interface ProjectorStanza {
   isCoro: boolean;
@@ -85,6 +91,9 @@ export default function ProjectorModal({
     height: Dimensions.get('window').height * 0.6,
   });
   const [showTapHint, setShowTapHint] = useState(false);
+  const [externalConnected, setExternalConnected] = useState(() =>
+    isExternalDisplayConnected(),
+  );
   const tapHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Page-turn animation values
@@ -271,6 +280,12 @@ export default function ProjectorModal({
   );
 
   const currentStanza = stanzas[index] ?? stanzas[0];
+  const nextStanza = index + 1 < stanzas.length ? stanzas[index + 1] : null;
+
+  useEffect(() => {
+    setExternalConnected(isExternalDisplayConnected());
+    return subscribeExternalDisplay(setExternalConnected);
+  }, []);
 
   // Auto-fit font size calculation so the entire stanza fits on screen
   const autoFontSize = useMemo(() => {
@@ -312,6 +327,43 @@ export default function ProjectorModal({
   const stanzaBadge = currentStanza?.isCoro
     ? currentStanza.coroLabel || (hymnLanguage === 'en' ? 'CHORUS' : t.projectorChorus)
     : t.projectorStanza.replace('{n}', String(currentStanza?.verseNum ?? index + 1));
+
+  // Sync live slide onto any connected AirPlay / HDMI external display while ProjectorModal is open
+  useEffect(() => {
+    if (!visible) {
+      void dismissExternalProjector();
+      return;
+    }
+    if (!externalConnected || !currentStanza) return;
+    const scale = manualFont ? Math.max(0.65, Math.min(1.6, manualFont / Math.max(18, autoFontSize))) : 1.0;
+    void presentExternalSlide({
+      header: `${hymnPrefix} ${hymn.number} · ${hymn.title}`,
+      stanzaLabel: stanzaBadge,
+      lyrics: currentStanza.text,
+      isCoro: currentStanza.isCoro,
+      dark: projectorDark,
+      blank,
+      scale,
+    });
+  }, [
+    visible,
+    externalConnected,
+    currentStanza,
+    hymnPrefix,
+    hymn.number,
+    hymn.title,
+    stanzaBadge,
+    projectorDark,
+    blank,
+    manualFont,
+    autoFontSize,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      void dismissExternalProjector();
+    };
+  }, []);
 
   const handleStageTap = (evt: any) => {
     const x = evt.nativeEvent.locationX;
@@ -385,9 +437,29 @@ export default function ProjectorModal({
                 </Text>
               </TouchableOpacity>
 
-              <Text style={[styles.counterText, { color: muted }]}>
-                {index + 1} / {stanzas.length}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {externalConnected && (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 999,
+                      backgroundColor: 'rgba(52, 199, 89, 0.18)',
+                    }}
+                  >
+                    <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#34C759' }} />
+                    <Text style={{ ...fonts.sansSemiBold, fontSize: 11, color: '#34C759' }}>
+                      {t.projectorExternalConnected}
+                    </Text>
+                  </View>
+                )}
+                <Text style={[styles.counterText, { color: muted }]}>
+                  {index + 1} / {stanzas.length}
+                </Text>
+              </View>
             </View>
           )}
 
@@ -526,6 +598,28 @@ export default function ProjectorModal({
                 { paddingBottom: bottomPad },
               ]}
             >
+              {externalConnected && nextStanza ? (
+                <View
+                  style={{
+                    marginBottom: 8,
+                    paddingHorizontal: 14,
+                    paddingVertical: 8,
+                    borderRadius: 14,
+                    backgroundColor: chipBg,
+                  }}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={{ ...fonts.sansSemiBold, fontSize: 11, color: muted }}
+                  >
+                    {`${t.projectorNextPreview} ${
+                      nextStanza.isCoro
+                        ? nextStanza.coroLabel || t.projectorChorus
+                        : t.projectorStanza.replace('{n}', String(nextStanza.verseNum))
+                    } — ${nextStanza.text.split('\n')[0] ?? ''}`}
+                  </Text>
+                </View>
+              ) : null}
               <GlassSurface
                 forceDark={projectorDark}
                 intensity={55}

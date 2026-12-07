@@ -44,6 +44,7 @@ export interface ChurchDetailActionBarProps {
   isPending: boolean;
   onDirections: () => void;
   onStreetPreview: () => void;
+  onGoogleStreetView?: () => void;
   onToggleMyChurch: () => void;
   onOpenQr: () => void;
   onCopyAddress: () => void;
@@ -61,6 +62,7 @@ export default function ChurchDetailActionBar({
   isPending,
   onDirections,
   onStreetPreview,
+  onGoogleStreetView,
   onToggleMyChurch,
   onOpenQr,
   onCopyAddress,
@@ -195,6 +197,77 @@ export default function ChurchDetailActionBar({
     );
   };
 
+  const lookMenuActions = useMemo<MenuAction[]>(() => {
+    const iconTint = isDarkMode ? "#FFFFFF" : "#1C1C1E";
+    return [
+      {
+        id: "apple-look-around",
+        title: t.churchLookApple,
+        subtitle: t.churchLookAppleNote,
+        image: isIOS ? "binoculars.fill" : undefined,
+        imageColor: isIOS ? iconTint : undefined,
+      },
+      {
+        id: "google-street-view",
+        title: t.churchLookGoogle,
+        subtitle: t.churchLookGoogleSub,
+        image: isIOS ? "globe.americas" : undefined,
+        imageColor: isIOS ? iconTint : undefined,
+      },
+    ];
+  }, [
+    isDarkMode,
+    isIOS,
+    t.churchLookApple,
+    t.churchLookAppleNote,
+    t.churchLookGoogle,
+    t.churchLookGoogleSub,
+  ]);
+
+  const handleLookMenuEvent = (id: string) => {
+    Haptics.selectionAsync().catch(() => {});
+    if (id === "apple-look-around") onStreetPreview();
+    else if (id === "google-street-view") (onGoogleStreetView ?? onStreetPreview)();
+  };
+
+  const openFallbackLookMenu = () => {
+    Haptics.selectionAsync().catch(() => {});
+    if (!isIOS || !onGoogleStreetView) {
+      onStreetPreview();
+      return;
+    }
+    Alert.alert(t.churchLookAround, t.churchLookAppleNote, [
+      { text: t.churchLookApple, onPress: onStreetPreview },
+      { text: t.churchLookGoogle, onPress: onGoogleStreetView },
+      { text: t.cancel, style: "cancel" },
+    ]);
+  };
+
+  const lookTileInner = (
+    <View style={styles.tileHit}>
+      {isLookingAround ? (
+        <ActivityIndicator size="small" color={theme.primary} />
+      ) : (
+        <>
+          <AppMenuIcon
+            ios="binoculars.fill"
+            android="streetview"
+            color={theme.onSurface}
+            size={17}
+          />
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            style={[styles.tileLabel, { color: theme.onSurface }]}
+          >
+            {isIOS ? t.churchLookAroundShort : t.churchStreetViewShort}
+          </Text>
+        </>
+      )}
+    </View>
+  );
+
   const primaryLabel = driveTimeLabel
     ? `${t.churchDirections} · ${driveTimeLabel}`
     : t.churchDirections;
@@ -250,37 +323,29 @@ export default function ChurchDetailActionBar({
 
       {/* 2. Balanced Single Row of 4 Icon-Over-Label Tiles */}
       <View style={styles.tilesRow}>
-        {/* Look Around / Street View */}
+        {/* Look Around / Street View (iOS native UIMenu: Apple Look Around + Google Street View) */}
         {renderTileShell(
           "street",
-          <Pressable
-            disabled={isLookingAround}
-            onPress={onStreetPreview}
-            accessibilityRole="button"
-            accessibilityLabel={isIOS ? t.churchLookAround : t.churchStreetView}
-            style={({ pressed }) => [styles.tileHit, pressed && { opacity: 0.76 }]}
-          >
-            {isLookingAround ? (
-              <ActivityIndicator size="small" color={theme.primary} />
-            ) : (
-              <>
-                <AppMenuIcon
-                  ios="binoculars.fill"
-                  android="streetview"
-                  color={theme.onSurface}
-                  size={17}
-                />
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.85}
-                  style={[styles.tileLabel, { color: theme.onSurface }]}
-                >
-                  {isIOS ? t.churchLookAroundShort : t.churchStreetViewShort}
-                </Text>
-              </>
-            )}
-          </Pressable>,
+          isIOS && onGoogleStreetView && HAS_NATIVE_MENU ? (
+            <MenuView
+              onPressAction={({ nativeEvent }) => handleLookMenuEvent(nativeEvent.event)}
+              actions={lookMenuActions}
+              shouldOpenOnLongPress={false}
+              style={styles.menuFill}
+            >
+              {lookTileInner}
+            </MenuView>
+          ) : (
+            <Pressable
+              disabled={isLookingAround}
+              onPress={openFallbackLookMenu}
+              accessibilityRole="button"
+              accessibilityLabel={isIOS ? t.churchLookAround : t.churchStreetView}
+              style={({ pressed }) => [styles.tileHit, pressed && { opacity: 0.76 }]}
+            >
+              {lookTileInner}
+            </Pressable>
+          ),
         )}
 
         {/* My Church / Your Church (high-contrast emerald icon + crisp primary label) */}
