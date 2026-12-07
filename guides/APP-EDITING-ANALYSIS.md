@@ -1,5 +1,14 @@
 # App editing
 
+## December 6, 2026 — iOS `v2.1.0` Native Build #51 (`2.1.0-sdk58-1`, `NativePdfKit` + `ExternalProjector` + `MKLocalSearch` Look Around + Desktop Parity)
+
+- **EAS iOS Production Build #51 (`v2.1.0`, runtime `2.1.0-sdk58-1`):** Queued **`e91c493f-3c29-4c95-bdfc-e6a9704c006e`** (`commit dff52e2`) with scheduled TestFlight auto-submission **`e3b4f3c7-469b-411c-93c8-66a0722eed81`** *(do not run manual `eas submit`)*:
+  - Added 2 new zero-bloat local Apple Swift modules (`himnario/modules/native-pdf-kit/` for `UIGraphicsPDFRenderer`, inline `PDFKit.PDFView`, `QLPreviewController` Quick Look/Apple Pencil Markup, and AirPrint; `himnario/modules/external-projector/` for `UIWindowScene`/`UIScreen` AirPlay & HDMI church projection with operator next-stanza preview in `ProjectorModal.tsx`) and upgraded `AppleLookAroundModule.swift` with `MKLocalSearch` street-front resolution.
+  - Shipped all 6 desktop-to-iOS parity workstreams: rebuilt `pdfLayout.ts` & native iOS 26 SwiftUI `PdfEditor.tsx` (Carta/A4 inches notes, strict `1 col.` default + balanced manual `2 col.`, 3 native fonts, `7–36 pt`, `Interlineado`, alignment, Classic/Mono ink, multi-page large print, Title + Lyrics-only defaults), Reader `Interlineado` + Apple Books non-dimmed `/text-size-sheet`, reordered SF Symbols `ShareSheet.tsx`, Churches dual `Mirar` native `UIMenu` (`Apple Look Around` + `Google Street View`), iOS Admin Moderation parity (`church-updates`, `web_feedback`, `revoke-sessions`), and strict R2 avatar allowlist + deep-link entity ID validation.
+- **Verification:** `tsc --noEmit` (`0` errors), all 18 `scripts/test-*.cjs` suites (`223/223` passed including new `scripts/test-pdf-layout.cjs`), `scripts/test-web-search.js` (`761`), `python scripts/audit-secrets.py` (`0` findings across `3,502` files), and local Metro iOS production export (`expo export --platform ios`, `2,656` modules) passed. Swift compilation & TestFlight upload are running on EAS cloud (`e91c493f`).
+
+---
+
 ## December 6, 2026 — Share Modal Ordering & PDF Studio Paper Inches / Title-Only Defaults (`himnarioebp.com` `v20261206-v46`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`c1ebd917`** (`https://c1ebd917.ebp-himnario.pages.dev`) *(supersedes `9c6e7e87`, `v20261206-v46`)*:

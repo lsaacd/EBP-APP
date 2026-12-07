@@ -1,5 +1,17 @@
 # Native builds and updates
 
+## December 6, 2026 — iOS `v2.1.0` Native Build #51 (`2.1.0-sdk58-1`, `NativePdfKit` + `ExternalProjector` + `MKLocalSearch` Look Around + Desktop Parity)
+
+- **EAS iOS Production Build #51 (`2.1.0`, runtime `2.1.0-sdk58-1`, Xcode 27 / Expo SDK 58):**
+  - **Build ID:** `e91c493f-3c29-4c95-bdfc-e6a9704c006e` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/e91c493f-3c29-4c95-bdfc-e6a9704c006e`, commit `dff52e2`)
+  - **Auto-Submission ID (TestFlight / App Store Connect):** `e3b4f3c7-469b-411c-93c8-66a0722eed81` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/submissions/e3b4f3c7-469b-411c-93c8-66a0722eed81`) — **do not run manual `eas submit`**.
+  - **New Native Apple Swift Modules (`himnario/modules/`):**
+    - `NativePdfKit` (`UIGraphicsPDFRenderer` vector PDF, inline `PDFKit.PDFView`, `QLPreviewController` Quick Look & Apple Pencil Markup, native `UIPrintInteractionController` AirPrint; system New York / Georgia / SF Pro fonts, zero bundled Apple font files).
+    - `ExternalProjector` (`UIWindowScene` / `UIScreen` AirPlay & HDMI external church display slide presenter with private operator controls & next-stanza preview in `ProjectorModal.tsx`).
+    - Upgraded `AppleLookAroundModule.swift` with `MKLocalSearch` street-front resolution (within 250 m of verified coordinates, with coordinate fallback) + `LSApplicationQueriesSchemes` (`comgooglemaps`, `whatsapp`) in `himnario/app.json`.
+  - **All 6 Desktop-to-iOS Parity Workstreams:** Full `v46` PDF Studio (`pdfLayout.ts` + native iOS 26 SwiftUI `Form` in `PdfEditor.tsx` with Carta/A4 inch notes, strict `1 col.` default + balanced manual `2 col.`, 3 fonts, `7–36 pt` + `Máximo 1 pág.` + `Como lector`, `Interlineado`, alignment, Classic/Mono ink, multi-page large print, Title + Lyrics-only defaults under `ebp-pdf-prefs-v2`); Reader `Interlineado` (`ThemeContext.tsx`) + Apple Books non-dimmed `/text-size-sheet`; reordered SF Symbols `ShareSheet.tsx`; Churches dual `Mirar` native `UIMenu` (`Apple Look Around` with accuracy note + `Google Street View`); iOS Admin Moderation parity (`church-updates`, `web_feedback`, `revoke-sessions`); strict R2 avatar CDN allowlist (`UserAvatar.tsx`) + deep-link entity ID validation (`deepLinks.ts`, `app/member/[id].tsx`).
+- **Verification:** `tsc --noEmit` (`0` errors), all 18 `scripts/test-*.cjs` suites (`223/223` passed including new `scripts/test-pdf-layout.cjs`), `scripts/test-web-search.js` (`761`), `python scripts/audit-secrets.py` (`0` findings across `3,502` files), and local Metro iOS production export (`expo export --platform ios`, React Compiler + Hermes, `2,656` modules) passed prior to queuing Build #51.
+
 ## December 6, 2026 — Share Modal Ordering & PDF Studio Paper Inches / Title-Only Defaults (`himnarioebp.com` `v20261206-v46`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`c1ebd917`** (`https://c1ebd917.ebp-himnario.pages.dev`) *(supersedes `9c6e7e87`, `v20261206-v46`)*:
