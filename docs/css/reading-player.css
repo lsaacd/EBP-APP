@@ -2944,14 +2944,32 @@ body.dark .playlist-track-play:hover {
   #reader *, .full-player *, .reader-smart-rail { transition: none !important; scroll-behavior: auto; }
 }
 @media print {
+  html, body, html.dark, body.dark {
+    background: #ffffff !important;
+    color: #171211 !important;
+    color-scheme: light !important;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --card: #ffffff;
+    --ink: #171211;
+    --muted: #5f5650;
+    --accent: #6e1619;
+    --line: #ded7ca;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   .reader-header, .reader-smart-rail, .mob-menu-fab, .mob-tools-menu, .mob-menu-backdrop,
-  .reader-end-nav, .reader-footer, #reader-text-settings, .audio-dock, .reopen-audio, .ebp-curl-edge, .ebp-curl-overlay {
+  .reader-end-nav, .reader-footer, #reader-text-settings, .audio-dock, .reopen-audio, .ebp-curl-edge, .ebp-curl-overlay,
+  .cwb-nav-shell, .cwb-drawer, .cwb-backdrop {
     display: none !important;
   }
   #reader #number {
     display: block !important;
     font: 400 20px/1.3 var(--font-serif);
-    color: var(--muted);
+    color: #5f5650 !important;
     margin: 0 0 8px;
   }
+  #reader #title { color: #6e1619 !important; }
+  #reader #lyrics, #reader .stanza { color: #171211 !important; }
+  #reader .chorus { color: #6e1619 !important; }
 }

@@ -1,5 +1,12 @@
 # Native builds and updates
 
+## December 6, 2026 — Unified `Ctrl+P` & PDF Studio + `/churches/` Duplicate `Mirar` Cleanup (`himnarioebp.com` `v20261206-v45`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`9c6e7e87`** (`https://9c6e7e87.ebp-himnario.pages.dev`) *(supersedes `c7f5354c`, `v20261206-v45`)*:
+  - **Unified Print & PDF Engine (`docs/js/pdf-export.js`, `docs/js/library.js`, `docs/js/sharing.js`, `docs/css/sharing.css`, `docs/css/reading-player.css`, `docs/index.html`):** Built a single WYSIWYG layout engine powering `Ctrl+P` (`#ebp-print-root` + dynamic `@page { size; margin: 0; }`), the 2-column live PDF Studio, and multi-page `%PDF-1.4` download with full typography controls (Font family cards: Newsreader / Georgia / Host Grotesk; Size `7–36 pt` + `Máximo 1 pág.` + `Como lector`; Interlineado `0.85×–2.80×`; Alignment; 1-page vs 2-up landscape with cut line; 1/2 columns; Letter/A4; Classic vs Monochrome ink; multi-page large print; zero Dark-Mode print bleed; sticky footer actions).
+  - **`/churches/` Duplicate `Mirar` Removal (`docs/js/churches-pro.js`, `docs/css/churches-pro.css`, `docs/churches/index.html`):** Removed the duplicate top `Mirar` action tile and `.ch-look-chooser`, keeping a clean 4-tile bar (`App | Copiar | Compartir | QR`) plus the single compact `Mirar` card (`Apple` | `Google ↗`) below `Horarios de culto`.
+- **Verification:** `node --check`, `tsc --noEmit`, all 17 `scripts/test-*.cjs` suites (`216/216`), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; local Dark & Light browser QA verified `/churches/` and `/himnos/186` PDF Studio + `Ctrl+P` + PDF download.
+
 ## December 5, 2026 — Official Doctrinal Entity & Branded Keyword SEO Upgrade (`himnarioebp.com` `v20261205-v32`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`edc192bd`** (`https://edc192bd.ebp-himnario.pages.dev`) *(supersedes `9925037a`, `v20261205-v32`)*:

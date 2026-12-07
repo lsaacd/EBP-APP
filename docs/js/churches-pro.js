@@ -44,7 +44,6 @@
       lookGoogle: 'Google',
       lookAppleTip: 'Abrir vista de calle en Apple Mapas',
       lookGoogleTip: 'Abrir vista de calle en Google Maps',
-      lookChooseLabel: 'Vista de calle',
       lookUnavailable: 'Vista de calle no disponible en esta ubicación.',
       copy: 'Copiar',
       copied: '¡Copiada!',
@@ -218,7 +217,6 @@
       lookGoogle: 'Google',
       lookAppleTip: 'Open street view in Apple Maps',
       lookGoogleTip: 'Open street view in Google Maps',
-      lookChooseLabel: 'Street view',
       lookUnavailable: 'Street view is unavailable at this location.',
       copy: 'Copy',
       copied: 'Copied!',
@@ -1461,12 +1459,6 @@
     function syncLookTileActiveState() {
       const pipOpen = Boolean(laPip && !laPip.hidden);
       const tileOpen = Boolean(pipOpen && activeLookAroundPipChurch && activeLookAroundPipChurch.id === selectedId);
-      const chooserOpen = Boolean(detailWrap?.querySelector('[data-look-chooser]:not([hidden])'));
-      const btn = detailWrap?.querySelector('[data-look-tile]');
-      if (btn) {
-        btn.classList.toggle('is-look-active', tileOpen || chooserOpen);
-        btn.setAttribute('aria-pressed', String(tileOpen || chooserOpen));
-      }
       detailWrap?.querySelectorAll('[data-look-apple]').forEach(ab => {
         ab.classList.toggle('is-look-active', tileOpen);
         ab.setAttribute('aria-pressed', String(tileOpen));
@@ -2103,45 +2095,8 @@
         return alts;
       }
 
-      // Compact Glass Action Tiles: Mirar/Look (Apple & Google!) | App | Copiar | Compartir | QR
+      // Compact Glass Action Tiles: App | Copiar | Compartir | QR
       const tiles = el('div', 'ch-action-tiles-4');
-
-      let lookChooser = null;
-      if (hasCoords) {
-        const lookTile = el('button', 'ch-action-tile');
-        lookTile.type = 'button';
-        lookTile.dataset.lookTile = '1';
-        lookTile.setAttribute('aria-pressed', 'false');
-        lookTile.innerHTML = `${BINOCULARS_SVG}<span>${tr('lookBtn')}</span>`;
-        lookTile.addEventListener('click', () => {
-          if (!lookChooser) return;
-          lookChooser.hidden = !lookChooser.hidden;
-          syncLookTileActiveState();
-        });
-        tiles.appendChild(lookTile);
-
-        lookChooser = el('div', 'ch-look-chooser');
-        lookChooser.dataset.lookChooser = '1';
-        lookChooser.hidden = true;
-        const chooserRow = el('div', 'ch-look-chooser-row');
-        chooserRow.appendChild(el('span', 'ch-look-chooser-title', tr('lookChooseLabel')));
-        const chooserClose = el('button', 'ch-mini-pill', '×');
-        chooserClose.type = 'button';
-        chooserClose.setAttribute('aria-label', tr('done'));
-        chooserClose.addEventListener('click', () => {
-          lookChooser.hidden = true;
-          syncLookTileActiveState();
-        });
-        chooserRow.appendChild(chooserClose);
-        lookChooser.append(
-          chooserRow,
-          buildStreetViewAlternatives(() => {
-            lookChooser.hidden = true;
-            syncLookTileActiveState();
-          }),
-          el('p', 'ch-lookaround-note', tr('lookAroundNote')),
-        );
-      }
 
       const appTile = el('a', 'ch-action-tile');
       appTile.href = `el-buen-pastor-himnario://churches?id=${encodeURIComponent(c.id)}`;
@@ -2176,7 +2131,6 @@
       qrTile.addEventListener('click', () => openQrModal(c));
       tiles.appendChild(qrTile);
       detailWrap.appendChild(tiles);
-      if (lookChooser) detailWrap.appendChild(lookChooser);
 
       // 5. Live Service Times Card with "Hoy · 7:00 PM" / "En curso" Badge (iOS parity!)
       const rows = parseServiceTimes(c.serviceTimes);

@@ -1,5 +1,19 @@
 # App editing
 
+## December 6, 2026 — Unified `Ctrl+P` & PDF Studio + `/churches/` Duplicate `Mirar` Cleanup (`himnarioebp.com` `v20261206-v45`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`9c6e7e87`** (`https://9c6e7e87.ebp-himnario.pages.dev`) *(supersedes `c7f5354c`, `v20261206-v45`)*:
+  - **Unified `Ctrl+P` & PDF Studio (`docs/js/pdf-export.js`, `docs/js/library.js`, `docs/js/sharing.js`, `docs/css/sharing.css`, `docs/css/reading-player.css`, `docs/index.html`):**
+    - `library.js` now emits `ebp:hymnchange` & `ebp:typography-change` and exposes `EBPApp.getCurrentHymn()` / `EBPApp.getTypography()`.
+    - `pdf-export.js` builds one shared WYSIWYG layout plan powering `#ebp-print-root` + dynamic `@page { size: <letter|A4> <portrait|landscape>; margin: 0; }` (`Ctrl+P` & **Imprimir (Ctrl+P)**), the live scaled 2-column Studio preview, and high-DPI multi-page `%PDF-1.4` download (**Descargar PDF**).
+    - Eliminated Dark Mode light-grey print bleed (`@media print` forces `#ffffff` paper and `#171211` / `#6e1619` crisp ink, hides open `<dialog>` and `::backdrop`, and isolates sheet tags as `div`s immune to global `header`/`footer` CSS rules).
+    - Added all reader font & print controls (persisted in `localStorage` `'ebp-pdf-prefs-v1'`, bilingual ES/EN): visual Font family cards (`Newsreader`, `Clásica` Georgia, `Moderna` Host Grotesk), Size (`7–36 pt` slider + `−`/`+` + numeric pill + `Máximo 1 pág.` + `Como lector`), **Interlineado** (`0.85×–2.80×`), Alignment (`Centrado` / `Izquierda`), Format (`1 página` / `2 copias` landscape with dashed cut line), Columns (`1 col.` / `2 col.`), Paper (`Carta` / `A4`), Ink (`Clásico` / `Blanco y negro`), multi-page large-print toggle, header/meta/footer checkboxes, and sticky action footer.
+    - Selecting **Imprimir / PDF** inside Share closes the Share dialog cleanly before opening the PDF Studio.
+  - **`/churches/` Duplicate `Mirar` Tile Removed (`docs/js/churches-pro.js`, `docs/css/churches-pro.css`, `docs/churches/index.html`):** Removed the redundant top `[data-look-tile]` action button and `.ch-look-chooser` dropdown so the top action row displays 4 clean tiles (`App | Copiar | Compartir | QR`) and the single compact `Mirar` card (`Apple` | `Google ↗`) sits cleanly below `Horarios de culto`.
+- **Verification:** `node --check` (`library.js`, `pdf-export.js`, `sharing.js`, `churches-pro.js`), `tsc --noEmit`, all 17 `scripts/test-*.cjs` suites (`216/216`), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; local Dark & Light browser QA verified `/churches/` and `/himnos/186` PDF Studio (including 1-page, 2-up landscape, multi-page `24 pt`, monochrome ink, live `Ctrl+P` print root, and `386 KB` `application/pdf` download) with zero console errors.
+
+---
+
 ## December 6, 2026 — Navbar Duplicate Cleanup, Full Desktop Friend Requests & Web Security Hardening (`himnarioebp.com` `v20261206-v44`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`c7f5354c`** (`https://c7f5354c.ebp-himnario.pages.dev`) *(supersedes `89b68573`, `v20261206-v44`)*:

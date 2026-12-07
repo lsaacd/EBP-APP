@@ -1378,37 +1378,6 @@ body.dark .ch-look-alt-btn.is-look-active {
   opacity: 0.56;
   margin-left: -2px;
 }
-.ch-look-chooser {
-  padding: 11px 12px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.ch-look-chooser[hidden] { display: none !important; }
-body.dark .ch-look-chooser { background: rgba(255, 255, 255, 0.04); }
-.ch-look-chooser-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.ch-look-chooser-title {
-  font: 600 12px/1.2 var(--font-sans);
-  letter-spacing: 0.02em;
-  color: var(--muted);
-}
-.ch-look-chooser .ch-look-alts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-.ch-look-chooser .ch-look-alt-btn {
-  height: 36px;
-  width: 100%;
-}
 .ch-lookaround-note {
   margin: 0;
   padding: 0 4px;
