@@ -50,7 +50,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { useLanguage, type Language } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
-import { sendFeedbackEmail } from '../../utils/feedback';
+import { openFeedbackSheet } from '../../utils/feedback';
 import {
   offlineAudio,
   refreshOfflineAudio,
@@ -459,7 +459,7 @@ export default function SettingsScreenAndroid() {
               materialColors={materialColors}
               onPress={() => {
                 Haptics.selectionAsync().catch(() => {});
-                sendFeedbackEmail(language);
+                openFeedbackSheet(router);
               }}
             />
             <ActionRow

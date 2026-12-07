@@ -30,7 +30,7 @@ import { useLanguage, type Language } from '../../context/LanguageContext';
 import { useAuth, computeUserInitials } from '../../context/AuthContext';
 import UserAvatar from '../UserAvatar';
 import { useNowPlaying } from '../../context/NowPlayingContext';
-import { sendFeedbackEmail } from '../../utils/feedback';
+import { openFeedbackSheet } from '../../utils/feedback';
 import {
   offlineAudio,
   refreshOfflineAudio,
@@ -702,7 +702,7 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
                     showFeedbackCta
                       ? () => {
                           Haptics.selectionAsync().catch(() => {});
-                          sendFeedbackEmail(language);
+                          openFeedbackSheet(router);
                         }
                       : openRateApp
                   }
@@ -771,7 +771,7 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
               modifiers={[foregroundStyle(primaryStyle)]}
               onPress={() => {
                 Haptics.selectionAsync().catch(() => {});
-                sendFeedbackEmail(language);
+                openFeedbackSheet(router);
               }}
             >
               <HStack alignment="center">

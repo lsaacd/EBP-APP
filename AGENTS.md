@@ -2,7 +2,7 @@
 
 Shared notes for every coding agent on this project: **Codex, Antigravity and Claude**. Codex and Antigravity both read this file automatically; Claude reads [CLAUDE.md](CLAUDE.md), which holds the full handoff (live state, rules, exact commands). Read CLAUDE.md before changing anything.
 
-> **Last updated:** December 6, 2026 (**`main` / `app-web-parity` / `sdk-58` on Expo SDK 58 / Xcode 27 `v2.1.0` (`2.1.0-sdk58-1`)**: iOS Build #51 `e91c493f` queued w/ auto-submit `e3b4f3c7` (`NativePdfKit`, `ExternalProjector`, `MKLocalSearch` Look Around & desktop parity); live App Store `v2.0.0` iOS Build #49 `953d1c0e` + iOS OTA #7 `52809324` + Android `versionCode 5` AAB `4953ac9c` + Android OTA #3 `60894b28` + legacy iOS update-prompt OTAs v3 `1.1.0` `758781c8`, `1.0.0` `f1d59707`, `2.0.0-release-5` `40a71b45`; Pages `c1ebd917` (`v46`); Worker `3c1e7873`; D1 `0022_church_update_requests`; legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`).
+> **Last updated:** December 7, 2026 (**`main` / `app-web-parity` / `sdk-58` on Expo SDK 58 / Xcode 27 `v2.1.0` (`2.1.0-sdk58-1`)**: iOS Build #51 `e91c493f` `FINISHED` w/ auto-submit `e3b4f3c7` + iOS OTA #1 `01a252df` (`NativePdfKit`, `ExternalProjector`, `MKLocalSearch` Look Around, desktop parity, Hymn #364 fix & native `/feedback-sheet`); live App Store `v2.0.0` iOS Build #49 `953d1c0e` + iOS OTA #7 `52809324` + Android `versionCode 5` AAB `4953ac9c` + Android OTA #3 `60894b28` + legacy iOS update-prompt OTAs v3 `1.1.0` `758781c8`, `1.0.0` `f1d59707`, `2.0.0-release-5` `40a71b45`; Pages `5d71ec1a`; Worker `1ac3e253`; D1 `0022_church_update_requests`; legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`).
 
 ## Before you start
 

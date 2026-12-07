@@ -212,7 +212,7 @@ const handler = {
       if (mapKitResponse) return mapKitResponse;
 
       const webFormsResponse = await handleWebForms(request, env, ctx, {
-        path, json: jsonResponse, getClientIp, rateLimitResponse,
+        path, json: jsonResponse, getClientIp, rateLimitResponse, authenticate: authenticateRequest,
       });
       if (webFormsResponse) return webFormsResponse;
 

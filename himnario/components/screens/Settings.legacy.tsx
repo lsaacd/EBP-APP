@@ -26,7 +26,7 @@ import {
   Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { useTheme } from '../../theme/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth, computeUserInitials } from '../../context/AuthContext';
@@ -36,7 +36,7 @@ import { fonts } from '../../theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 import { LinearGradient } from 'expo-linear-gradient';
-import { sendFeedbackEmail } from '../../utils/feedback';
+import { openFeedbackSheet } from '../../utils/feedback';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import OfflineAudioCard from '../OfflineAudioCard';
 import AppShareSheet from '../AppShareSheet';
@@ -52,6 +52,7 @@ const IS_IPAD = Platform.OS === 'ios' && Boolean((Platform as any).isPad);
 
 export default function SettingsScreen() {
   const navigation = useNavigation();
+  const router = useRouter();
   const { theme, isDarkMode, toggleTheme, fontSizeMultiplier, setFontSizeMultiplier } = useTheme();
   const { t, language, hymnLanguage, setLanguage, setHymnLanguage } = useLanguage();
   const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
@@ -434,7 +435,7 @@ export default function SettingsScreen() {
         {/* Report Error / Enviar sugerencia */}
         <TouchableOpacity
           style={[styles.card, { backgroundColor: theme.surfaceVariants.containerLow }]}
-          onPress={() => sendFeedbackEmail(language)}
+          onPress={() => openFeedbackSheet(router)}
         >
           <View style={styles.cardRow}>
             <View style={styles.cardInfo}>

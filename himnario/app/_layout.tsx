@@ -279,7 +279,10 @@ function ThemedStack() {
   const isMyProfile = pathname === '/my-profile' || pathname.startsWith('/my-profile/');
   const isHymn = pathname.startsWith('/hymn/');
   const isTextSizeSheet = pathname === '/text-size-sheet';
-  const isFormSheetOverlay = pathname === '/auth-sheet' || pathname === '/about-sheet';
+  const isFormSheetOverlay =
+    pathname === '/auth-sheet' ||
+    pathname === '/about-sheet' ||
+    pathname === '/feedback-sheet';
   const isIOSLiquidGlass = isIOSLiquidGlassAvailable();
   const hasSwiftUIAuthSheet = isIOS && Boolean(getExpoSwiftUI());
 
@@ -485,6 +488,34 @@ function ThemedStack() {
                 : ((isDarkMode ? 'dark' : 'light') as 'dark' | 'light')
               : undefined,
             headerTitle: t.about,
+            headerTintColor: isDarkMode ? '#ffffff' : theme.primary,
+            headerTitleStyle: { color: adaptiveTitleColor },
+            headerUserInterfaceStyle: isDarkMode ? 'dark' : 'light',
+            contentStyle: {
+              backgroundColor: isIOSLiquidGlass
+                ? 'transparent'
+                : isDarkMode
+                  ? '#141414'
+                  : '#FAF5EE',
+            },
+          }}
+        />
+        <Stack.Screen
+          name="feedback-sheet"
+          options={{
+            presentation: 'formSheet',
+            sheetGrabberVisible: true,
+            sheetAllowedDetents: [0.86, 1.0],
+            sheetExpandsWhenScrolledToEdge: true,
+            headerShown: isIOS,
+            headerTransparent: true,
+            headerShadowVisible: false,
+            headerBlurEffect: isIOS
+              ? isIOSLiquidGlass
+                ? undefined
+                : ((isDarkMode ? 'dark' : 'light') as 'dark' | 'light')
+              : undefined,
+            headerTitle: t.feedbackSheetTitleGeneral,
             headerTintColor: isDarkMode ? '#ffffff' : theme.primary,
             headerTitleStyle: { color: adaptiveTitleColor },
             headerUserInterfaceStyle: isDarkMode ? 'dark' : 'light',

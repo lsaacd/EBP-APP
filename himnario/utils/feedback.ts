@@ -1,18 +1,84 @@
-import { Alert, Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
+import { AUTH_SYNC_API_URL } from '../context/AuthContext';
 
 const FEEDBACK_BASE_URL = 'https://himnarioebp.com/feedback.html';
 
+export type FeedbackFormType = 'audio' | 'site';
+export type FeedbackCategory =
+  | 'lyrics_error'
+  | 'audio_error'
+  | 'missing_audio'
+  | 'submit_audio'
+  | 'suggestion'
+  | 'bug'
+  | 'projector'
+  | 'other';
+
+export interface OpenFeedbackSheetParams {
+  hymnNumber?: string | number;
+  hymnTitle?: string;
+  defaultCategory?: FeedbackCategory;
+}
+
+export interface SubmitAppFeedbackPayload {
+  formType: FeedbackFormType;
+  category: FeedbackCategory;
+  hymnRef?: string;
+  message: string;
+  contactEmail?: string;
+  elapsedMs?: number;
+  token?: string | null;
+}
+
+export interface SubmitAppFeedbackResult {
+  ok: boolean;
+  id?: string;
+  errorCode?: string;
+  status?: number;
+}
+
+/**
+ * Opens the native in-app report / feedback sheet (`/feedback-sheet`).
+ * Keeps reports structured (category + required description) and submits
+ * directly to the Cloudflare Worker inbox without exposing any personal email
+ * or opening empty `mailto:` templates.
+ */
+export const openFeedbackSheet = (
+  router: { push: (href: any) => void },
+  params?: OpenFeedbackSheetParams,
+) => {
+  const query: Record<string, string> = {};
+  if (params?.hymnNumber !== undefined && String(params.hymnNumber).trim() !== '') {
+    query.hymnNumber = String(params.hymnNumber);
+  }
+  if (params?.hymnTitle && params.hymnTitle.trim() !== '') {
+    query.hymnTitle = params.hymnTitle.trim();
+  }
+  if (params?.defaultCategory) {
+    query.category = params.defaultCategory;
+  }
+  router.push({
+    pathname: '/feedback-sheet',
+    params: query,
+  });
+};
+
+/**
+ * Opens the Turnstile-protected quick feedback form on himnarioebp.com
+ * as a fallback if the native endpoint is unreachable.
+ */
 export const openFeedbackForm = async (
   hymnNumber?: string | number,
-  hymnTitle?: string
+  hymnTitle?: string,
 ) => {
-  const params = new URLSearchParams({ form: 'audio' });
-  if (hymnNumber !== undefined) {
+  const params = new URLSearchParams({ form: hymnNumber !== undefined ? 'audio' : 'site' });
+  if (hymnNumber !== undefined && String(hymnNumber).trim() !== '') {
     params.set('hymn', `#${hymnNumber}`);
   }
-  if (hymnTitle !== undefined) {
-    params.set('title', hymnTitle);
+  if (hymnTitle !== undefined && hymnTitle.trim() !== '') {
+    params.set('title', hymnTitle.trim());
   }
   const formUrl = `${FEEDBACK_BASE_URL}?${params.toString()}`;
 
@@ -25,72 +91,54 @@ export const openFeedbackForm = async (
   }
 };
 
-/**
- * Prompts the user to report an error or send a suggestion via the quick web form
- * (which requires no email setup on their phone) or via their email app (with automatic
- * fallback to the web form if mailto: fails).
- *
- * @param language - Current language code ('es' or 'en')
- * @param hymnNumber - Optional hymn or estribillo number (e.g. 45 or 'E32')
- * @param hymnTitle - Optional hymn or estribillo title
- */
-export const sendFeedbackEmail = (
-  language: 'es' | 'en',
-  hymnNumber?: string | number,
-  hymnTitle?: string
-) => {
-  const email = 'isaacduran167@gmail.com';
-  let subject = '';
-  let body = '';
+function resolveMobilePlatform(): 'ios' | 'ipad' | 'android' {
+  if (Platform.OS === 'android') return 'android';
+  if (Platform.OS === 'ios' && (Platform as { isPad?: boolean }).isPad) return 'ipad';
+  return 'ios';
+}
 
-  if (hymnNumber !== undefined && hymnTitle !== undefined) {
-    if (language === 'es') {
-      subject = `Reportar error en Alabanza #${hymnNumber} — ${hymnTitle}`;
-      body = `Paz de Dios hermano,\n\nTe saludo en el amor de nuestro Señor Jesucristo. Encontré un detalle en la alabanza #${hymnNumber} ("${hymnTitle}"):\n\n[Por favor describe el error de letra o audio aquí]\n\nDios te bendiga,\n— Enviado desde Himnario El Buen Pastor`;
-    } else {
-      subject = `Report error in Hymn #${hymnNumber} — ${hymnTitle}`;
-      body = `Peace of God brother,\n\nGreetings in the love of our Lord Jesus Christ. I found an issue in hymn #${hymnNumber} ("${hymnTitle}"):\n\n[Please describe the lyric or audio error here]\n\nMay God bless you,\n— Sent from El Buen Pastor Hymnal`;
-    }
-  } else {
-    if (language === 'es') {
-      subject = 'Reportar error o sugerencia en Himnario EBP';
-      body = `Paz de Dios hermano,\n\nTe saludo en el amor de nuestro Señor Jesucristo. Me gustaría compartir la siguiente observación o sugerencia:\n\nAlabanza # (si aplica):\nDetalle:\n\nDios te bendiga,\n— Enviado desde Himnario El Buen Pastor`;
-    } else {
-      subject = 'Report an error or suggestion in El Buen Pastor Hymnal';
-      body = `Peace of God brother,\n\nGreetings in the love of our Lord Jesus Christ. I would like to share the following issue or suggestion:\n\nHymn # (if applicable):\nDetails:\n\nMay God bless you,\n— Sent from El Buen Pastor Hymnal`;
-    }
+/**
+ * Submits structured feedback from the native mobile app straight to
+ * `POST /app/feedback` (stored in Cloudflare D1 `web_feedback` + admin notification).
+ */
+export const submitAppFeedback = async (
+  payload: SubmitAppFeedbackPayload,
+): Promise<SubmitAppFeedbackResult> => {
+  const platform = resolveMobilePlatform();
+  const appVersion = Constants.expoConfig?.version ?? '2.1.0';
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-EBP-Client': `ebp-mobile-${platform}`,
+  };
+  if (payload.token) {
+    headers.Authorization = `Bearer ${payload.token}`;
   }
 
-  const mailtoUrl = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-
-  const openMailWithFallback = () => {
-    Linking.openURL(mailtoUrl).catch(() => {
-      void openFeedbackForm(hymnNumber, hymnTitle);
+  try {
+    const res = await fetch(`${AUTH_SYNC_API_URL}/app/feedback`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        formType: payload.formType,
+        category: payload.category,
+        hymnRef: payload.hymnRef?.trim() || undefined,
+        platform,
+        appVersion,
+        message: payload.message.trim(),
+        contactEmail: payload.contactEmail?.trim() || undefined,
+        elapsedMs: payload.elapsedMs,
+      }),
     });
-  };
-
-  Alert.alert(
-    language === 'es' ? 'Reportar error o sugerencia' : 'Report error or suggestion',
-    language === 'es'
-      ? 'Elige cómo deseas enviarnos tu reporte. El formulario rápido funciona directamente sin necesidad de tener correo configurado en tu teléfono.'
-      : 'Choose how you would like to send your report. The quick form works directly without needing an email app configured on your phone.',
-    [
-      {
-        text: language === 'es' ? 'Formulario rápido (Recomendado)' : 'Quick Form (Recommended)',
-        isPreferred: true,
-        onPress: () => {
-          void openFeedbackForm(hymnNumber, hymnTitle);
-        },
-      },
-      {
-        text: language === 'es' ? 'Enviar por correo electrónico' : 'Send via Email App',
-        onPress: openMailWithFallback,
-      },
-      {
-        text: language === 'es' ? 'Cancelar' : 'Cancel',
-        style: 'cancel',
-      },
-    ],
-    { cancelable: true }
-  );
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.ok) {
+      return { ok: true, id: typeof data.id === 'string' ? data.id : undefined, status: res.status };
+    }
+    return {
+      ok: false,
+      status: res.status,
+      errorCode: typeof data?.error === 'string' ? data.error : 'request_failed',
+    };
+  } catch {
+    return { ok: false, errorCode: 'network_error' };
+  }
 };

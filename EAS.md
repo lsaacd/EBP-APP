@@ -1,8 +1,19 @@
 # Native builds and updates
 
+## December 7, 2026 — Hymn #364 Duplicate Header Fix & Native In-App Report Sheet (`v2.1.0-sdk58-1` iOS OTA #1 + Worker + Pages)
+
+- **EAS iOS Production OTA #1 (`2.1.0-sdk58-1`, branch `production`, platform `ios`):**
+  - **Update ID:** `01a252df-8df2-73c5-804a-5e64b9d53179` (`https://u.expo.dev/update/01a252df-8df2-73c5-804a-5e64b9d53179`, group `9c22aa1b-b0df-439c-97bf-552049335ed6`)
+  - **Changes:** Removed the duplicated `364 ¿Saber Quieres Por Qué Canto Tan Gozoso?` header line inside Hymn #364's lyrics (`alabanzasPaginas.js`), and replaced the `mailto:` placeholder report flow (`utils/feedback.ts`) with the native iOS 26 Liquid Glass `formSheet` (`/feedback-sheet`) submitting directly to `POST /app/feedback` with category pills, a 10-character minimum, optional contact email, and offline web-form fallback (zero personal Gmail exposed in client code).
+- **Cloudflare Worker (`ebp-himnario-sync`):** Version **`1ac3e253-fbc8-448b-8117-c15fc0bd8d42`** *(supersedes `3c1e7873`)* at `https://ebp-himnario-sync.himnario.workers.dev`:
+  - Added `POST /app/feedback` (`web-forms.js`, `index.js`) with `X-EBP-Client` check, browser `Origin` block, optional Bearer auth, honeypot + elapsed time + IP/user rate limits + 10-char minimum, new `audio_error` category, D1 `web_feedback` storage (visible in iOS Moderation → Feedback), and `[App Feedback]` admin email notification.
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`5d71ec1a`** (`https://5d71ec1a.ebp-himnario.pages.dev`) *(supersedes `c1ebd917`)*:
+  - Regenerated `docs/data/hymns-data.js`, `docs/hymn/364/index.html`, `docs/himno/364/index.html`, and `docs/sitemap.xml` with Hymn #364's clean stanza numbering (`1`–`3` + `CORO`) and SEO/Open Graph descriptions.
+- **Verification:** `tsc --noEmit` (`0` errors), all 18 `scripts/test-*.cjs` suites (including Test 9 for `POST /app/feedback`, `9/9`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,503` files), live Worker `POST /app/feedback` validation check (`HTTP 400` on `<10` chars), and live `https://himnarioebp.com/hymn/364/` check (`DUP_FOUND=False`, `STANZA1_OK=True`).
+
 ## December 6, 2026 — iOS `v2.1.0` Native Build #51 (`2.1.0-sdk58-1`, `NativePdfKit` + `ExternalProjector` + `MKLocalSearch` Look Around + Desktop Parity)
 
-- **EAS iOS Production Build #51 (`2.1.0`, runtime `2.1.0-sdk58-1`, Xcode 27 / Expo SDK 58):**
+- **EAS iOS Production Build #51 (`2.1.0`, runtime `2.1.0-sdk58-1`, Xcode 27 / Expo SDK 58) — `FINISHED` (Dec 6, 6 min build):**
   - **Build ID:** `e91c493f-3c29-4c95-bdfc-e6a9704c006e` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/e91c493f-3c29-4c95-bdfc-e6a9704c006e`, commit `dff52e2`)
   - **Auto-Submission ID (TestFlight / App Store Connect):** `e3b4f3c7-469b-411c-93c8-66a0722eed81` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/submissions/e3b4f3c7-469b-411c-93c8-66a0722eed81`) — **do not run manual `eas submit`**.
   - **New Native Apple Swift Modules (`himnario/modules/`):**

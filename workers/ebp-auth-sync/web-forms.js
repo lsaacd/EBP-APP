@@ -31,12 +31,13 @@ const ALLOWED_HOSTNAMES = new Set([
 ]);
 
 const FEEDBACK_CATEGORIES = {
-  audio: new Set(['lyrics_error', 'missing_audio', 'submit_audio', 'other']),
+  audio: new Set(['lyrics_error', 'audio_error', 'missing_audio', 'submit_audio', 'other']),
   site: new Set(['suggestion', 'bug', 'projector', 'other']),
 };
 
 const FEEDBACK_CATEGORY_LABELS = {
   lyrics_error: 'Error en letra',
+  audio_error: 'Error en audio',
   missing_audio: 'Falta grabación',
   submit_audio: 'Compartir grabación de audio',
   suggestion: 'Sugerencia',
@@ -46,6 +47,7 @@ const FEEDBACK_CATEGORY_LABELS = {
 };
 
 const ALLOWED_PLATFORMS = new Set(['', 'ios', 'ipad', 'android', 'web', 'projector']);
+const ALLOWED_MOBILE_PLATFORMS = new Set(['ios', 'ipad', 'android']);
 const ALLOWED_CHANGE_TYPES = new Set(['hours', 'pastor', 'address', 'photos', 'other']);
 const CHANGE_TYPE_LABELS = {
   hours: 'Horarios de culto',
@@ -457,16 +459,203 @@ function parseChurchUpdateInput(body, live) {
   };
 }
 
+async function deliverFeedback(
+  env,
+  {
+    source,
+    formType,
+    category,
+    hymnRef,
+    platform,
+    appVersion = null,
+    message,
+    contactEmail,
+    senderName = null,
+  },
+) {
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const categoryLabel = FEEDBACK_CATEGORY_LABELS[category] || category;
+  const typeLabel = formType === 'audio' ? 'Alabanzas y audio' : 'Sitio web, app y proyector';
+  const badgePrefix = source === 'app' ? 'App Feedback' : 'Web Feedback';
+  const subjectParts = [
+    `[${badgePrefix}] ${categoryLabel}`,
+    hymnRef ? `— ${hymnRef}` : null,
+  ].filter(Boolean);
+  const subject = subjectParts.join(' ').replace(/[\r\n]+/g, ' ').slice(0, 140);
+
+  const platformLine = platform
+    ? appVersion
+      ? `${platform} (v${appVersion})`
+      : platform
+    : null;
+
+  const textLines = [
+    `Origen: ${source === 'app' ? 'App móvil' : 'Sitio web'}`,
+    `Tipo: ${typeLabel}`,
+    `Categoría: ${categoryLabel}`,
+    hymnRef ? `Alabanza: ${hymnRef}` : null,
+    platformLine ? `Plataforma: ${platformLine}` : null,
+    senderName ? `Usuario: ${senderName}` : null,
+    contactEmail ? `Correo de contacto: ${contactEmail}` : 'Correo de contacto: (no proporcionado)',
+    `ID: ${id}`,
+    '',
+    'Mensaje:',
+    message,
+  ].filter((line) => line !== null);
+
+  const htmlBody = `<!doctype html><html lang="es"><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fcf9f2;color:#171211;padding:24px;">
+      <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e6dfd5;border-radius:16px;padding:24px;">
+        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#6e1619;">HIMNARIO EL BUEN PASTOR · ${escapeHtml(badgePrefix.toUpperCase())}</p>
+        <h2 style="margin:0 0 14px;font-size:20px;">${escapeHtml(categoryLabel)}${hymnRef ? ` · ${escapeHtml(hymnRef)}` : ''}</h2>
+        <p style="margin:0 0 6px;font-size:14px;color:#5f5650;"><strong>Sección:</strong> ${escapeHtml(typeLabel)}</p>
+        ${platformLine ? `<p style="margin:0 0 6px;font-size:14px;color:#5f5650;"><strong>Plataforma:</strong> ${escapeHtml(platformLine)}</p>` : ''}
+        ${senderName ? `<p style="margin:0 0 6px;font-size:14px;color:#5f5650;"><strong>Usuario:</strong> ${escapeHtml(senderName)}</p>` : ''}
+        <p style="margin:0 0 16px;font-size:14px;color:#5f5650;"><strong>Contacto:</strong> ${contactEmail ? escapeHtml(contactEmail) : 'No proporcionado'}</p>
+        <div style="padding:16px;border-radius:12px;background:#f5efe6;white-space:pre-wrap;font-size:15px;line-height:1.6;">${escapeHtml(message)}</div>
+        <p style="margin:16px 0 0;font-size:12px;color:#8a7f76;">ID de registro: ${escapeHtml(id)}</p>
+      </div>
+    </body></html>`;
+
+  let emailSent = 0;
+  if (env.EMAIL_ENABLED === 'true' && typeof env.EMAIL?.send === 'function') {
+    try {
+      await env.EMAIL.send({
+        to: ADMIN_EMAIL,
+        from: env.EMAIL_FROM,
+        subject,
+        text: textLines.join('\n'),
+        html: htmlBody,
+      });
+      emailSent = 1;
+    } catch {
+      emailSent = 0;
+    }
+  }
+
+  let dbSaved = false;
+  if (env.DB) {
+    try {
+      await env.DB.prepare(
+        `INSERT INTO web_feedback (id, form_type, category, hymn_ref, platform, message, contact_email, email_sent, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+      )
+        .bind(id, formType, category, hymnRef, platformLine || null, message, contactEmail, emailSent, now)
+        .run();
+      dbSaved = true;
+    } catch {
+      dbSaved = false;
+    }
+  }
+
+  if (!emailSent && !dbSaved) {
+    throw new RequestError(503, 'feedback_delivery_unavailable');
+  }
+
+  return { ok: true, id, saved: dbSaved, notified: emailSent === 1 };
+}
+
 export async function handleWebForms(
   request,
   env,
   ctx,
-  { path, json, getClientIp, rateLimitResponse, fetchImpl = fetch },
+  { path, json, getClientIp, rateLimitResponse, authenticate = null, fetchImpl = fetch },
 ) {
   if (path === '/turnstile/config' && request.method === 'GET') {
     const siteKey = String(env?.TURNSTILE_SITE_KEY || '').trim() || null;
     const configured = Boolean(siteKey && String(env?.TURNSTILE_SECRET || '').trim());
     return json({ configured, siteKey }, 200);
+  }
+
+  if (path === '/app/feedback' && request.method === 'POST') {
+    // Reject browser-origin requests so web clients stay behind Turnstile on POST /feedback
+    if (request.headers.get('Origin')) {
+      throw new RequestError(403, 'origin_not_allowed');
+    }
+    const clientHeader = String(request.headers.get('X-EBP-Client') || '').trim().toLowerCase();
+    if (!clientHeader || !/^(ios|ipad|android|ebp-mobile)/i.test(clientHeader)) {
+      throw new RequestError(400, 'invalid_client');
+    }
+
+    const { body } = await parseJsonBody(request);
+
+    if (
+      (typeof body.website === 'string' && body.website.trim().length > 0) ||
+      (typeof body.company === 'string' && body.company.trim().length > 0)
+    ) {
+      return json({ ok: true, id: 'accepted' }, 200);
+    }
+
+    if (typeof body.elapsedMs === 'number' && Number.isFinite(body.elapsedMs) && body.elapsedMs < 1200) {
+      throw new RequestError(400, 'submitted_too_fast');
+    }
+
+    let authUser = null;
+    if (typeof authenticate === 'function' && request.headers.get('Authorization')) {
+      authUser = await authenticate(request, env);
+      if (authUser && authUser.suspended_at != null) {
+        throw new RequestError(403, 'account_suspended');
+      }
+    }
+
+    const clientIp = getClientIp(request);
+    const hourQuota = await checkRateLimit(env, `app-feedback-hr:${clientIp}`, {
+      windowMs: 60 * 60 * 1000,
+      maxAttempts: 5,
+      blockDurationMs: 30 * 60 * 1000,
+      increment: true,
+    });
+    if (!hourQuota.allowed) return rateLimitResponse(hourQuota.retryAfterSeconds);
+
+    const dayQuota = await checkRateLimit(env, `app-feedback-day:${clientIp}`, {
+      windowMs: 24 * 60 * 60 * 1000,
+      maxAttempts: 15,
+      blockDurationMs: 2 * 60 * 60 * 1000,
+      increment: true,
+    });
+    if (!dayQuota.allowed) return rateLimitResponse(dayQuota.retryAfterSeconds);
+
+    if (authUser) {
+      const userQuota = await checkRateLimit(env, `app-feedback-user-hr:${authUser.id}`, {
+        windowMs: 60 * 60 * 1000,
+        maxAttempts: 5,
+        blockDurationMs: 30 * 60 * 1000,
+        increment: true,
+      });
+      if (!userQuota.allowed) return rateLimitResponse(userQuota.retryAfterSeconds);
+    }
+
+    const formType = body.formType === 'audio' ? 'audio' : body.formType === 'site' ? 'site' : null;
+    if (!formType) throw new RequestError(400, 'invalid_form_type');
+
+    const category = typeof body.category === 'string' ? body.category.trim() : '';
+    if (!FEEDBACK_CATEGORIES[formType].has(category)) {
+      throw new RequestError(400, 'invalid_category');
+    }
+
+    const hymnRef = cleanSingleLine(body.hymnRef, 120);
+    const platformRaw = typeof body.platform === 'string' ? body.platform.trim().toLowerCase() : '';
+    const platform = ALLOWED_MOBILE_PLATFORMS.has(platformRaw) ? platformRaw : '';
+    if (!platform) {
+      throw new RequestError(400, 'invalid_platform');
+    }
+    const appVersion = cleanSingleLine(body.appVersion, 32);
+    const message = cleanMultiLine(body.message, 10, 2000);
+    const contactEmail = cleanOptionalEmail(body.contactEmail) || (authUser?.email ? String(authUser.email).toLowerCase() : null);
+    const senderName = authUser?.name ? cleanSingleLine(String(authUser.name), 80) : null;
+
+    const result = await deliverFeedback(env, {
+      source: 'app',
+      formType,
+      category,
+      hymnRef,
+      platform,
+      appVersion,
+      message,
+      contactEmail,
+      senderName,
+    });
+    return json(result, 201);
   }
 
   if (path === '/feedback' && request.method === 'POST') {
@@ -529,76 +718,16 @@ export async function handleWebForms(
     const message = cleanMultiLine(body.message, 10, 2000);
     const contactEmail = cleanOptionalEmail(body.contactEmail);
 
-    const id = crypto.randomUUID();
-    const now = Date.now();
-    const categoryLabel = FEEDBACK_CATEGORY_LABELS[category] || category;
-    const typeLabel = formType === 'audio' ? 'Alabanzas y audio' : 'Sitio web, app y proyector';
-    const subjectParts = [
-      `[Web Feedback] ${categoryLabel}`,
-      hymnRef ? `— ${hymnRef}` : null,
-    ].filter(Boolean);
-    const subject = subjectParts.join(' ').replace(/[\r\n]+/g, ' ').slice(0, 140);
-
-    const textLines = [
-      `Tipo: ${typeLabel}`,
-      `Categoría: ${categoryLabel}`,
-      hymnRef ? `Alabanza: ${hymnRef}` : null,
-      platform ? `Plataforma: ${platform}` : null,
-      contactEmail ? `Correo de contacto: ${contactEmail}` : 'Correo de contacto: (no proporcionado)',
-      `ID: ${id}`,
-      '',
-      'Mensaje:',
+    const result = await deliverFeedback(env, {
+      source: 'web',
+      formType,
+      category,
+      hymnRef,
+      platform,
       message,
-    ].filter((line) => line !== null);
-
-    const htmlBody = `<!doctype html><html lang="es"><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fcf9f2;color:#171211;padding:24px;">
-      <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e6dfd5;border-radius:16px;padding:24px;">
-        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#6e1619;">HIMNARIO EL BUEN PASTOR · WEB FEEDBACK</p>
-        <h2 style="margin:0 0 14px;font-size:20px;">${escapeHtml(categoryLabel)}${hymnRef ? ` · ${escapeHtml(hymnRef)}` : ''}</h2>
-        <p style="margin:0 0 6px;font-size:14px;color:#5f5650;"><strong>Sección:</strong> ${escapeHtml(typeLabel)}</p>
-        ${platform ? `<p style="margin:0 0 6px;font-size:14px;color:#5f5650;"><strong>Plataforma:</strong> ${escapeHtml(platform)}</p>` : ''}
-        <p style="margin:0 0 16px;font-size:14px;color:#5f5650;"><strong>Contacto:</strong> ${contactEmail ? escapeHtml(contactEmail) : 'No proporcionado'}</p>
-        <div style="padding:16px;border-radius:12px;background:#f5efe6;white-space:pre-wrap;font-size:15px;line-height:1.6;">${escapeHtml(message)}</div>
-        <p style="margin:16px 0 0;font-size:12px;color:#8a7f76;">ID de registro: ${escapeHtml(id)}</p>
-      </div>
-    </body></html>`;
-
-    let emailSent = 0;
-    if (env.EMAIL_ENABLED === 'true' && typeof env.EMAIL?.send === 'function') {
-      try {
-        await env.EMAIL.send({
-          to: ADMIN_EMAIL,
-          from: env.EMAIL_FROM,
-          subject,
-          text: textLines.join('\n'),
-          html: htmlBody,
-        });
-        emailSent = 1;
-      } catch {
-        emailSent = 0;
-      }
-    }
-
-    let dbSaved = false;
-    if (env.DB) {
-      try {
-        await env.DB.prepare(
-          `INSERT INTO web_feedback (id, form_type, category, hymn_ref, platform, message, contact_email, email_sent, created_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
-        )
-          .bind(id, formType, category, hymnRef, platform || null, message, contactEmail, emailSent, now)
-          .run();
-        dbSaved = true;
-      } catch {
-        dbSaved = false;
-      }
-    }
-
-    if (!emailSent && !dbSaved) {
-      throw new RequestError(503, 'feedback_delivery_unavailable');
-    }
-
-    return json({ ok: true, id, saved: dbSaved, notified: emailSent === 1 }, 201);
+      contactEmail,
+    });
+    return json(result, 201);
   }
 
   if (path === '/churches/public-submit' && request.method === 'POST') {

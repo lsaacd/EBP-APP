@@ -48,7 +48,7 @@ import GlassSurface, { GlassGroup } from '../../components/GlassSurface';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { hasHymnAudio } from '../../data/audioRegistry';
 import { offlineAudio } from '../../audio/offline-audio';
-import { sendFeedbackEmail } from '../../utils/feedback';
+import { openFeedbackSheet } from '../../utils/feedback';
 import { useHymnCommunity } from '../../utils/hymnCommunity';
 import { showSuccessToast } from '../../utils/toast';
 import PageFlipTransition, { type FlipDirection } from '../../components/PageFlipTransition';
@@ -642,7 +642,12 @@ export default function HymnDetail() {
               ) : null}
               {/* Report error link */}
               <TouchableOpacity
-                onPress={() => sendFeedbackEmail(language, hymn.number, hymn.title)}
+                onPress={() =>
+                  openFeedbackSheet(router, {
+                    hymnNumber: hymn.number,
+                    hymnTitle: hymn.title,
+                  })
+                }
                 style={styles.footerReportBtn}
                 activeOpacity={0.7}
               >

@@ -764,7 +764,149 @@ async function run() {
     passed++;
   }
 
-  console.log(`PASS: ${passed}/8 web-forms & church-updates unit tests passed`);
+  // ── Test 9: Native mobile POST /app/feedback (D1 + email + guards) ────────
+  {
+    const db = createMockDb();
+    const sentEmails = [];
+    const env = {
+      DB: db,
+      EMAIL_ENABLED: 'true',
+      EMAIL_FROM: 'noreply@himnarioebp.com',
+      EMAIL: {
+        async send(msg) {
+          sentEmails.push(msg);
+        },
+      },
+    };
+    const deps = (authUser = null) => ({
+      path: '/app/feedback',
+      json: makeJsonRes,
+      getClientIp: () => '198.51.100.42',
+      rateLimitResponse: (s) => makeJsonRes({ error: 'rate_limited', retryAfterSeconds: s }, 429),
+      authenticate: async () => authUser,
+    });
+
+    // Browser Origin must be blocked (web clients must use Turnstile /feedback)
+    let originBlocked = false;
+    try {
+      await handleWebForms(
+        new Request('https://ebp-himnario-sync.himnario.workers.dev/app/feedback', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://himnarioebp.com',
+            'X-EBP-Client': 'ebp-mobile-ios',
+          },
+          body: JSON.stringify({
+            formType: 'audio',
+            category: 'lyrics_error',
+            platform: 'ios',
+            message: 'Error de prueba desde navegador.',
+            elapsedMs: 3000,
+          }),
+        }),
+        env,
+        null,
+        deps(),
+      );
+    } catch (e) {
+      originBlocked = e?.status === 403 && e?.code === 'origin_not_allowed';
+    }
+    assert.ok(originBlocked, 'Browser Origin MUST be rejected on /app/feedback');
+
+    // Missing X-EBP-Client must be rejected
+    let clientBlocked = false;
+    try {
+      await handleWebForms(
+        new Request('https://ebp-himnario-sync.himnario.workers.dev/app/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            formType: 'audio',
+            category: 'lyrics_error',
+            platform: 'ios',
+            message: 'Mensaje sin encabezado de cliente.',
+            elapsedMs: 3000,
+          }),
+        }),
+        env,
+        null,
+        deps(),
+      );
+    } catch (e) {
+      clientBlocked = e?.status === 400 && e?.code === 'invalid_client';
+    }
+    assert.ok(clientBlocked, 'Missing X-EBP-Client MUST be rejected on /app/feedback');
+
+    // Short / blank message must be rejected (< 10 chars)
+    let shortBlocked = false;
+    try {
+      await handleWebForms(
+        new Request('https://ebp-himnario-sync.himnario.workers.dev/app/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-EBP-Client': 'ebp-mobile-ios' },
+          body: JSON.stringify({
+            formType: 'audio',
+            category: 'audio_error',
+            platform: 'ios',
+            hymnRef: '#364 · ¿Saber Quieres Por Qué Canto Tan Gozoso?',
+            message: '   corto ',
+            elapsedMs: 3000,
+          }),
+        }),
+        env,
+        null,
+        deps(),
+      );
+    } catch (e) {
+      shortBlocked = e?.status === 400 && e?.code === 'message_too_short';
+    }
+    assert.ok(shortBlocked, 'Message shorter than 10 chars MUST be rejected');
+
+    // Valid authenticated iOS hymn report stores to D1 and sends admin email
+    const authUser = {
+      id: 'usr-app-1',
+      email: 'hermano@example.com',
+      name: 'Hermano Prueba',
+      suspended_at: null,
+    };
+    const okRes = await handleWebForms(
+      new Request('https://ebp-himnario-sync.himnario.workers.dev/app/feedback', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-EBP-Client': 'ebp-mobile-ios',
+          Authorization: 'Bearer ' + 'a'.repeat(64),
+        },
+        body: JSON.stringify({
+          formType: 'audio',
+          category: 'audio_error',
+          platform: 'ios',
+          appVersion: '2.1.0',
+          hymnRef: '#364 · ¿Saber Quieres Por Qué Canto Tan Gozoso?',
+          message: 'El título aparecía repetido arriba de la primera estrofa.',
+          elapsedMs: 4200,
+        }),
+      }),
+      env,
+      null,
+      deps(authUser),
+    );
+    assert.strictEqual(okRes.status, 201);
+    const okData = await okRes.json();
+    assert.strictEqual(okData.ok, true);
+    assert.strictEqual(okData.saved, true);
+    assert.strictEqual(okData.notified, true);
+    assert.strictEqual(db.feedbackRows.length, 1);
+    assert.strictEqual(db.feedbackRows[0].category, 'audio_error');
+    assert.strictEqual(db.feedbackRows[0].contact_email, 'hermano@example.com');
+    assert.strictEqual(db.feedbackRows[0].platform, 'ios (v2.1.0)');
+    assert.strictEqual(sentEmails.length, 1);
+    assert.ok(sentEmails[0].subject.includes('[App Feedback]'));
+    passed++;
+  }
+
+  console.log(`PASS: ${passed}/9 web-forms & church-updates unit tests passed`);
 }
 
 run().catch((err) => {
