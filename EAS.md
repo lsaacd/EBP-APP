@@ -1,5 +1,12 @@
 # Native builds and updates
 
+## December 6, 2026 — Share Modal Ordering & PDF Studio Paper Inches / Title-Only Defaults (`himnarioebp.com` `v20261206-v46`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`c1ebd917`** (`https://c1ebd917.ebp-himnario.pages.dev`) *(supersedes `9c6e7e87`, `v20261206-v46`)*:
+  - **Share Modal (`docs/js/sharing.js`, `docs/css/sharing.css`):** Reordered options into clean pairs (**Copiar enlace** · **Imprimir / PDF**, **Copiar letra** · **Archivo TXT**, **WhatsApp** · **Facebook**) with full-width span on odd last tile (**Más opciones**).
+  - **PDF Studio Defaults & Paper Dimensions (`docs/js/pdf-export.js`, `docs/css/sharing.css`, `docs/index.html`):** Added dynamic inch + mm paper dimension notes (`8.5 × 11 in` Carta / `8.27 × 11.69 in` A4 + landscape/half-sheet notes in 2-up), removed automatic 2-column switching (keeps `1 col.` default; balances both columns neatly when user manually selects `2 col.`), split header checkboxes cleanly (`Ajustar automáticamente a 1 página`, `Incluir título`, `Encabezado (Himnario · número)`, `Línea separadora`, `Mostrar autor y categoría`, `Pie de página`), and set defaults & `Restablecer valores` (`ebp-pdf-prefs-v2`) to Title + Lyrics only with no divider line.
+- **Verification:** `node --check`, `tsc --noEmit`, all 17 `scripts/test-*.cjs` suites (`216/216`), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; local Dark Mode QA on `/himnos/1` verified Share order, strict `1 col.`, inch notes, Title+Lyrics-only defaults, balanced manual `2 col.`, and `488 KB` PDF download.
+
 ## December 6, 2026 — Unified `Ctrl+P` & PDF Studio + `/churches/` Duplicate `Mirar` Cleanup (`himnarioebp.com` `v20261206-v45`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`9c6e7e87`** (`https://9c6e7e87.ebp-himnario.pages.dev`) *(supersedes `c7f5354c`, `v20261206-v45`)*:

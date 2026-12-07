@@ -1,5 +1,17 @@
 # App editing
 
+## December 6, 2026 — Share Modal Ordering & PDF Studio Paper Inches / Title-Only Defaults (`himnarioebp.com` `v20261206-v46`)
+
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`c1ebd917`** (`https://c1ebd917.ebp-himnario.pages.dev`) *(supersedes `9c6e7e87`, `v20261206-v46`)*:
+  - **Share Modal (`docs/js/sharing.js`, `docs/css/sharing.css`):** Grouped actions into clean pairs (**Copiar enlace** · **Imprimir / PDF**, **Copiar letra** · **Archivo TXT**, **WhatsApp** · **Facebook**) with `.share-options .share-option:last-child:nth-child(odd) { grid-column: 1 / -1; }` so **Más opciones** spans full width cleanly without an orphan gap.
+  - **PDF Studio (`docs/js/pdf-export.js`, `docs/css/sharing.css`, `docs/index.html`):**
+    - Added live inch + mm paper dimension helper beneath **Papel** and in the bottom summary (`8.5 × 11 in (215.9 × 279.4 mm)` Carta, `8.27 × 11.69 in (210 × 297 mm)` A4, plus landscape + half-sheet inches in `2 copias`).
+    - Removed automatic `2 col.` switching so `Columnas` always stays `1 col.` by default (even on 31-line hymns like Hymn 1), and added balanced 2-column stanza splitting when a user explicitly chooses `2 col.`.
+    - Split content toggles independently (`Ajustar automáticamente a 1 página`, `Incluir título`, `Encabezado (Himnario · número)`, `Línea separadora`, `Mostrar autor y categoría`, `Pie de página (himnarioebp.com)`) and bumped storage key to `ebp-pdf-prefs-v2` so defaults and `Restablecer valores` check only auto-fit + title and render Title + Lyrics cleanly with no divider line.
+- **Verification:** `node --check`, `tsc --noEmit`, all 17 `scripts/test-*.cjs` suites (`216/216`), `scripts/test-web-search.js` (`761`), and `python scripts/audit-secrets.py` (`0` findings across `3,491` files) passed; local Dark Mode QA on `/himnos/1` verified Share order, strict `1 col.`, inch/mm notes, balanced manual `2 col.`, Title + Lyrics-only sheet, reset behavior, and `488 KB` PDF download with `0` console errors.
+
+---
+
 ## December 6, 2026 — Unified `Ctrl+P` & PDF Studio + `/churches/` Duplicate `Mirar` Cleanup (`himnarioebp.com` `v20261206-v45`)
 
 - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deployed **`9c6e7e87`** (`https://9c6e7e87.ebp-himnario.pages.dev`) *(supersedes `c7f5354c`, `v20261206-v45`)*:

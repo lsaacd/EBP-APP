@@ -30,11 +30,11 @@
  window.EBPSharing={open(h){
   if(!h)return;opener=document.activeElement;subtitle.textContent=`${label(h)} · ${h.title}`;grid.replaceChildren();status.textContent='';const url=publicURL(h);
   option('Copiar enlace','Enlace permanente con vista previa y reproductor',async()=>{if(navigator.clipboard){await navigator.clipboard.writeText(url);status.textContent='Enlace copiado. Al pegarlo mostrará la vista previa.';}else{const t=make('textarea','share-copy');t.value=url;dialog.append(t);t.select();const ok=document.execCommand('copy');t.remove();status.textContent=ok?'Enlace copiado.':'No se pudo copiar automáticamente.';}});
+  option('Imprimir / PDF','Personaliza fuente, interlineado y descarga o imprime',()=>{dialog.close();window.EBPPDF.open(h);});
+  option('Copiar letra','Copiar el texto completo de las estrofas',async()=>{if(navigator.clipboard){await navigator.clipboard.writeText(text(h));status.textContent='Letra copiada.';}else{const t=make('textarea','share-copy');t.value=text(h);dialog.append(t);t.select();const ok=document.execCommand('copy');t.remove();status.textContent=ok?'Letra copiada.':'Usa Descargar TXT para guardar la letra.';}});
+  option('Archivo TXT','Descargar la letra para adjuntar a un mensaje',()=>download(h));
   option('WhatsApp','Enviar enlace con vista previa de audio y letra',()=>window.open('https://wa.me/?text='+encodeURIComponent(`${label(h)} · ${h.title}\nHimnario El Buen Pastor\n\n${url}`),'_blank','noopener,noreferrer'));
   const facebook=option('Facebook','Compartir el enlace de esta alabanza',()=>window.open('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url),'_blank','noopener,noreferrer'));facebook.disabled=!url;
-  option('Copiar letra','Copiar el texto completo de las estrofas',async()=>{if(navigator.clipboard){await navigator.clipboard.writeText(text(h));status.textContent='Letra copiada.';}else{const t=make('textarea','share-copy');t.value=text(h);dialog.append(t);t.select();const ok=document.execCommand('copy');t.remove();status.textContent=ok?'Letra copiada.':'Usa Descargar TXT para guardar la letra.';}});
-  option('Imprimir / PDF','Personaliza fuente, interlineado y descarga o imprime',()=>{dialog.close();window.EBPPDF.open(h);});
-  option('Archivo TXT','Descargar la letra para adjuntar a un mensaje',()=>download(h));
   if(navigator.share)option('Más opciones','Mensajes y aplicaciones de tu dispositivo',async()=>{try{await navigator.share({title:`${label(h)} · ${h.title}`,text:`${label(h)} · ${h.title} — Himnario El Buen Pastor`,url:url});}catch(e){if(e.name!=='AbortError')status.textContent='No se pudo abrir el menú del sistema.';}});
   note.textContent='El enlace muestra la vista previa con portada y permite abrir la app en iPhone o leer en la web.';
   if(!dialog.open)dialog.showModal();

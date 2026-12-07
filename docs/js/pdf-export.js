@@ -8,7 +8,7 @@
    ========================================================================= */
 'use strict';
 (() => {
-  const PREFS_KEY = 'ebp-pdf-prefs-v1';
+  const PREFS_KEY = 'ebp-pdf-prefs-v2';
   const CORO_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|er\.|do\.|ro\.|to\.)?\s*)?coro)[:\s]*/i;
 
   const FONTS = {
@@ -57,7 +57,7 @@
 
   const DEFAULTS = {
     layout: 'single',       // 'single' | 'two-up'
-    columns: 1,             // 1 | 2
+    columns: 1,             // 1 | 2 (never auto-switched to 2)
     paper: 'letter',        // 'letter' | 'a4'
     font: 'newsreader',     // 'newsreader' | 'georgia' | 'grotesk'
     fontSize: 13.5,         // 7..36 pt
@@ -66,9 +66,10 @@
     ink: 'classic',         // 'classic' | 'mono'
     fitOnePage: true,
     includeTitle: true,
-    includeMeta: true,
-    includeFooter: true,
-    customColumns: false,
+    includeEyebrow: false,
+    includeRule: false,
+    includeMeta: false,
+    includeFooter: false,
     customLeading: false,
   };
 
@@ -86,6 +87,12 @@
       lblPaper: 'Papel',
       optLetter: 'Carta',
       optA4: 'A4',
+      paperNoteLetterSingle: '8.5 × 11 in (215.9 × 279.4 mm)',
+      paperNoteLetterTwoUp: '11 × 8.5 in (279.4 × 215.9 mm) · 2 copias de 5.5 × 8.5 in',
+      paperNoteA4Single: '8.27 × 11.69 in (210 × 297 mm)',
+      paperNoteA4TwoUp: '11.69 × 8.27 in (297 × 210 mm) · 2 copias de 5.85 × 8.27 in',
+      paperShortLetter: 'Carta (8.5×11 in)',
+      paperShortA4: 'A4 (8.27×11.69 in)',
       secType: 'Tipografía',
       lblFont: 'Fuente',
       lblSize: 'Tamaño',
@@ -100,7 +107,9 @@
       optClassic: 'Clásico',
       optMono: 'Blanco y negro',
       chkFit: 'Ajustar automáticamente a 1 página',
-      chkTitle: 'Incluir encabezado y título',
+      chkTitle: 'Incluir título',
+      chkEyebrow: 'Encabezado (Himnario · número)',
+      chkRule: 'Línea separadora',
       chkMeta: 'Mostrar autor y categoría',
       chkFooter: 'Pie de página (himnarioebp.com)',
       btnReset: 'Restablecer valores',
@@ -130,6 +139,12 @@
       lblPaper: 'Paper',
       optLetter: 'Letter',
       optA4: 'A4',
+      paperNoteLetterSingle: '8.5 × 11 in (215.9 × 279.4 mm)',
+      paperNoteLetterTwoUp: '11 × 8.5 in (279.4 × 215.9 mm) · two 5.5 × 8.5 in copies',
+      paperNoteA4Single: '8.27 × 11.69 in (210 × 297 mm)',
+      paperNoteA4TwoUp: '11.69 × 8.27 in (297 × 210 mm) · two 5.85 × 8.27 in copies',
+      paperShortLetter: 'Letter (8.5×11 in)',
+      paperShortA4: 'A4 (8.27×11.69 in)',
       secType: 'Typography',
       lblFont: 'Font',
       lblSize: 'Size',
@@ -144,7 +159,9 @@
       optClassic: 'Classic',
       optMono: 'Black & white',
       chkFit: 'Auto-fit to 1 page',
-      chkTitle: 'Include header & title',
+      chkTitle: 'Include title',
+      chkEyebrow: 'Header (Hymnal · number)',
+      chkRule: 'Divider line',
       chkMeta: 'Show author & category',
       chkFooter: 'Footer (himnarioebp.com)',
       btnReset: 'Reset defaults',
@@ -195,9 +212,10 @@
         if (raw.ink === 'classic' || raw.ink === 'mono') out.ink = raw.ink;
         if (typeof raw.fitOnePage === 'boolean') out.fitOnePage = raw.fitOnePage;
         if (typeof raw.includeTitle === 'boolean') out.includeTitle = raw.includeTitle;
+        if (typeof raw.includeEyebrow === 'boolean') out.includeEyebrow = raw.includeEyebrow;
+        if (typeof raw.includeRule === 'boolean') out.includeRule = raw.includeRule;
         if (typeof raw.includeMeta === 'boolean') out.includeMeta = raw.includeMeta;
         if (typeof raw.includeFooter === 'boolean') out.includeFooter = raw.includeFooter;
-        if (typeof raw.customColumns === 'boolean') out.customColumns = raw.customColumns;
         if (typeof raw.customLeading === 'boolean') out.customLeading = raw.customLeading;
       }
     } catch {}
@@ -291,7 +309,7 @@
     const footerReserve = p.includeFooter ? 28 : 4;
     const limitY = spec.h - spec.padBot - footerReserve;
 
-    // Header measurement (Page 1 only)
+    // Header measurement (Page 1 only — every element independently optional)
     const titleSize = isTwoUp ? 16 : 21;
     const titleLineH = titleSize * 1.18;
     const eyebrowSize = isTwoUp ? 7.5 : 8.5;
@@ -300,17 +318,17 @@
     const titleLines = p.includeTitle
       ? wrapLines(h.title || '', innerW - 4, canvasFontSpec(p.font, titleSize, false, true))
       : [];
-    const metaLines = p.includeTitle && metaText
+    const metaLines = metaText
       ? wrapLines(metaText, innerW - 8, `500 ${metaSize}px 'Host Grotesk', Arial, sans-serif`)
       : [];
+    const hasHeader = Boolean(p.includeEyebrow || titleLines.length || metaLines.length || p.includeRule);
 
     let headerBottomY = spec.padTop;
-    if (p.includeTitle) {
-      headerBottomY += eyebrowSize + 7;
-      headerBottomY += titleLines.length * titleLineH;
-      if (metaLines.length) headerBottomY += 5 + metaLines.length * (metaSize * 1.32);
-      headerBottomY += isTwoUp ? 16 : 20;
-    }
+    if (p.includeEyebrow) headerBottomY += eyebrowSize + (titleLines.length || metaLines.length ? 7 : 6);
+    if (titleLines.length) headerBottomY += titleLines.length * titleLineH;
+    if (metaLines.length) headerBottomY += (titleLines.length || p.includeEyebrow ? 5 : 0) + metaLines.length * (metaSize * 1.32);
+    if (p.includeRule) headerBottomY += isTwoUp ? 16 : 20;
+    else if (hasHeader) headerBottomY += isTwoUp ? 14 : 18;
 
     const lineStep = fontSizePt * p.leading;
     const labelSize = Math.max(6.5, fontSizePt * 0.66);
@@ -323,7 +341,7 @@
     let colIdx = 0;
     let y = headerBottomY;
 
-    const colTopForPage = idx => (idx === 0 ? headerBottomY : spec.padTop + (p.includeTitle ? 18 : 0));
+    const colTopForPage = idx => (idx === 0 ? headerBottomY : spec.padTop + (p.includeTitle || p.includeEyebrow ? 18 : 0));
 
     function advanceColumn() {
       colIdx += 1;
@@ -386,6 +404,31 @@
       }
     }
 
+    // If user explicitly chose 2 columns and all stanzas fit in column 1, balance cleanly across both columns
+    if (colCount === 2 && pages.length === 1 && pages[0].cols[0].length >= 2 && pages[0].cols[1].length === 0) {
+      const items = pages[0].cols[0];
+      const itemH = it => (it.label ? labelStep : 0) + it.lines.length * lineStep;
+      const sumH = list => list.reduce((acc, it, i) => acc + itemH(it) + (i > 0 ? stanzaGap : 0), 0);
+      let bestSplit = 1;
+      let bestDiff = Infinity;
+      for (let s = 1; s < items.length; s++) {
+        const diff = Math.abs(sumH(items.slice(0, s)) - sumH(items.slice(s)));
+        if (diff < bestDiff) { bestDiff = diff; bestSplit = s; }
+      }
+      const leftItems = items.slice(0, bestSplit);
+      const rightItems = items.slice(bestSplit);
+      let ry = headerBottomY;
+      for (const it of rightItems) {
+        const hh = it.label ? labelStep : 0;
+        it.y = ry;
+        it.labelY = ry;
+        it.linesStartY = ry + hh;
+        ry += hh + it.lines.length * lineStep + stanzaGap;
+      }
+      pages[0].cols[0] = leftItems;
+      pages[0].cols[1] = rightItems;
+    }
+
     return {
       spec,
       isTwoUp,
@@ -405,6 +448,7 @@
       metaSize,
       titleLines,
       metaLines,
+      hasHeader,
       headerBottomY,
       limitY,
       pages,
@@ -474,19 +518,24 @@
     copy.style.color = pal.ink;
     copy.style.textAlign = p.align === 'left' ? 'left' : 'center';
 
-    if (p.includeTitle && pageIndex === 0) {
+    if (plan.hasHeader && pageIndex === 0) {
       const head = el('div', 'ebp-sheet-head');
-      const eye = el('div', 'ebp-sheet-eyebrow', `${tr('brandHeader')} · ${kindLabel(h)}`);
-      eye.style.fontSize = `${plan.eyebrowSize}pt`;
-      eye.style.color = pal.muted;
-      head.appendChild(eye);
+      if (!p.includeRule) head.style.marginBottom = `${plan.isTwoUp ? 14 : 18}pt`;
+      if (p.includeEyebrow) {
+        const eye = el('div', 'ebp-sheet-eyebrow', `${tr('brandHeader')} · ${kindLabel(h)}`);
+        eye.style.fontSize = `${plan.eyebrowSize}pt`;
+        eye.style.color = pal.muted;
+        head.appendChild(eye);
+      }
 
-      const h1 = el('div', 'ebp-sheet-title', h.title || '');
-      h1.style.fontFamily = fontInfo.titleCss;
-      h1.style.fontSize = `${plan.titleSize}pt`;
-      h1.style.lineHeight = '1.18';
-      h1.style.color = pal.accent;
-      head.appendChild(h1);
+      if (p.includeTitle) {
+        const h1 = el('div', 'ebp-sheet-title', h.title || '');
+        h1.style.fontFamily = fontInfo.titleCss;
+        h1.style.fontSize = `${plan.titleSize}pt`;
+        h1.style.lineHeight = '1.18';
+        h1.style.color = pal.accent;
+        head.appendChild(h1);
+      }
 
       const m = p.includeMeta ? metaLine(h) : '';
       if (m) {
@@ -496,16 +545,23 @@
         head.appendChild(metaEl);
       }
 
-      const rule = el('div', 'ebp-sheet-rule');
-      rule.style.background = pal.rule;
-      head.appendChild(rule);
+      if (p.includeRule) {
+        const rule = el('div', 'ebp-sheet-rule');
+        rule.style.background = pal.rule;
+        head.appendChild(rule);
+      }
       copy.appendChild(head);
-    } else if (p.includeTitle && pageIndex > 0) {
+    } else if ((p.includeTitle || p.includeEyebrow) && pageIndex > 0) {
       const cont = el('div', 'ebp-sheet-cont');
       cont.style.color = pal.muted;
       cont.style.borderBottomColor = pal.rule;
+      const contLabel = p.includeEyebrow && p.includeTitle
+        ? `${kindLabel(h)} · ${h.title || ''}`
+        : p.includeTitle
+          ? (h.title || '')
+          : kindLabel(h);
       cont.append(
-        el('span', '', `${kindLabel(h)} · ${h.title || ''}`),
+        el('span', '', contLabel),
         el('span', '', tr('pageBadge')(pageIndex + 1, totalPages)),
       );
       copy.appendChild(cont);
@@ -623,22 +679,26 @@
     ctx.textAlign = alignLeft ? 'left' : 'center';
     const headX = alignLeft ? xBase : xCenter;
 
-    if (p.includeTitle && pageIndex === 0) {
+    if (plan.hasHeader && pageIndex === 0) {
       let y = plan.spec.padTop;
-      ctx.fillStyle = pal.muted;
-      ctx.font = `600 ${plan.eyebrowSize}px 'Host Grotesk', Arial, sans-serif`;
-      ctx.fillText(`${tr('brandHeader')} · ${kindLabel(h)}`, headX, y);
-      y += plan.eyebrowSize + 7;
+      if (p.includeEyebrow) {
+        ctx.fillStyle = pal.muted;
+        ctx.font = `600 ${plan.eyebrowSize}px 'Host Grotesk', Arial, sans-serif`;
+        ctx.fillText(`${tr('brandHeader')} · ${kindLabel(h)}`, headX, y);
+        y += plan.eyebrowSize + (plan.titleLines.length || plan.metaLines.length ? 7 : 6);
+      }
 
-      ctx.fillStyle = pal.accent;
-      ctx.font = canvasFontSpec(p.font, plan.titleSize, false, true);
-      for (const tl of plan.titleLines) {
-        ctx.fillText(tl, headX, y);
-        y += plan.titleLineH;
+      if (plan.titleLines.length) {
+        ctx.fillStyle = pal.accent;
+        ctx.font = canvasFontSpec(p.font, plan.titleSize, false, true);
+        for (const tl of plan.titleLines) {
+          ctx.fillText(tl, headX, y);
+          y += plan.titleLineH;
+        }
       }
 
       if (plan.metaLines.length) {
-        y += 5;
+        if (plan.titleLines.length || p.includeEyebrow) y += 5;
         ctx.fillStyle = pal.muted;
         ctx.font = `500 ${plan.metaSize}px 'Host Grotesk', Arial, sans-serif`;
         for (const ml of plan.metaLines) {
@@ -647,19 +707,26 @@
         }
       }
 
-      const ruleY = plan.headerBottomY - (plan.isTwoUp ? 9 : 11);
-      ctx.strokeStyle = pal.rule;
-      ctx.lineWidth = 0.75;
-      ctx.beginPath();
-      ctx.moveTo(xBase, ruleY);
-      ctx.lineTo(offsetX + plan.spec.copyW - plan.spec.padX, ruleY);
-      ctx.stroke();
-    } else if (p.includeTitle && pageIndex > 0) {
+      if (p.includeRule) {
+        const ruleY = plan.headerBottomY - (plan.isTwoUp ? 9 : 11);
+        ctx.strokeStyle = pal.rule;
+        ctx.lineWidth = 0.75;
+        ctx.beginPath();
+        ctx.moveTo(xBase, ruleY);
+        ctx.lineTo(offsetX + plan.spec.copyW - plan.spec.padX, ruleY);
+        ctx.stroke();
+      }
+    } else if ((p.includeTitle || p.includeEyebrow) && pageIndex > 0) {
       const y = plan.spec.padTop;
       ctx.fillStyle = pal.muted;
       ctx.font = `600 8px 'Host Grotesk', Arial, sans-serif`;
       ctx.textAlign = 'left';
-      ctx.fillText(`${kindLabel(h)} · ${h.title || ''}`, xBase, y);
+      const contLabel = p.includeEyebrow && p.includeTitle
+        ? `${kindLabel(h)} · ${h.title || ''}`
+        : p.includeTitle
+          ? (h.title || '')
+          : kindLabel(h);
+      ctx.fillText(contLabel, xBase, y);
       ctx.textAlign = 'right';
       ctx.fillText(tr('pageBadge')(pageIndex + 1, totalPages), offsetX + plan.spec.copyW - plan.spec.padX, y);
       ctx.strokeStyle = pal.rule;
@@ -857,7 +924,7 @@
   const colsSeg = makeSegGroup('columns', [
     { value: 1, label: tr('optCol1') },
     { value: 2, label: tr('optCol2') },
-  ], v => { prefs.columns = Number(v); prefs.customColumns = true; savePrefs(); updateAll(); });
+  ], v => { prefs.columns = Number(v); savePrefs(); updateAll(); });
   colsRow.append(colsLbl, colsSeg.seg);
 
   const paperRow = el('div', 'pdf-ctrl-row');
@@ -868,7 +935,9 @@
   ], v => { prefs.paper = v; savePrefs(); updateAll(); });
   paperRow.append(paperLbl, paperSeg.seg);
 
-  secLayout.append(formatRow, colsRow, paperRow);
+  const paperNoteEl = el('p', 'pdf-paper-note', tr('paperNoteLetterSingle'));
+
+  secLayout.append(formatRow, colsRow, paperRow, paperNoteEl);
 
   // 2. Typography section (All reader font features!)
   const secType = makeSection('secType');
@@ -969,10 +1038,12 @@
 
   const fitToggle = makeToggle('pdf-fit-one', 'chkFit', v => { prefs.fitOnePage = v; savePrefs(); updateAll(); });
   const titleToggle = makeToggle('pdf-include-title', 'chkTitle', v => { prefs.includeTitle = v; savePrefs(); updateAll(); });
+  const eyebrowToggle = makeToggle('pdf-include-eyebrow', 'chkEyebrow', v => { prefs.includeEyebrow = v; savePrefs(); updateAll(); });
+  const ruleToggle = makeToggle('pdf-include-rule', 'chkRule', v => { prefs.includeRule = v; savePrefs(); updateAll(); });
   const metaToggle = makeToggle('pdf-include-meta', 'chkMeta', v => { prefs.includeMeta = v; savePrefs(); updateAll(); });
   const footerToggle = makeToggle('pdf-include-footer', 'chkFooter', v => { prefs.includeFooter = v; savePrefs(); updateAll(); });
   const checksWrap = el('div', 'pdf-checks');
-  checksWrap.append(fitToggle.lbl, titleToggle.lbl, metaToggle.lbl, footerToggle.lbl);
+  checksWrap.append(fitToggle.lbl, titleToggle.lbl, eyebrowToggle.lbl, ruleToggle.lbl, metaToggle.lbl, footerToggle.lbl);
   secStyle.appendChild(checksWrap);
 
   const resetBtn = el('button', 'pdf-reset-btn', tr('btnReset'));
@@ -980,7 +1051,6 @@
   resetBtn.dataset.pdfI18n = 'btnReset';
   resetBtn.addEventListener('click', () => {
     prefs = { ...DEFAULTS };
-    if (activeHymn && activeHymn.lyrics.split('\n').length > 28) prefs.columns = 2;
     savePrefs();
     updateAll();
   });
@@ -1167,9 +1237,15 @@
 
     fitToggle.cb.checked = prefs.fitOnePage;
     titleToggle.cb.checked = prefs.includeTitle;
+    eyebrowToggle.cb.checked = prefs.includeEyebrow;
+    ruleToggle.cb.checked = prefs.includeRule;
     metaToggle.cb.checked = prefs.includeMeta;
-    metaToggle.cb.disabled = !prefs.includeTitle;
     footerToggle.cb.checked = prefs.includeFooter;
+
+    const isTwoUp = prefs.layout === 'two-up';
+    paperNoteEl.textContent = prefs.paper === 'a4'
+      ? tr(isTwoUp ? 'paperNoteA4TwoUp' : 'paperNoteA4Single')
+      : tr(isTwoUp ? 'paperNoteLetterTwoUp' : 'paperNoteLetterSingle');
 
     const pSp = printBtn.querySelector('span');
     if (pSp) pSp.textContent = tr('btnPrint');
@@ -1182,7 +1258,7 @@
         : plan.pages.length === 1
           ? tr('pageSingular')
           : tr('pagePlural')(plan.pages.length);
-      const paperTxt = prefs.paper === 'a4' ? tr('optA4') : tr('optLetter');
+      const paperTxt = prefs.paper === 'a4' ? tr('paperShortA4') : tr('paperShortLetter');
       const parts = [countText, paperTxt, `${plan.fontSize} pt`, `${prefs.leading.toFixed(2)}×`];
       if (plan.wasShrunk) parts.push(tr('shrunkNote'));
       statusOut.textContent = parts.join(' · ');
@@ -1222,9 +1298,6 @@
   // Sync automatically with active hymn & reader typography so Ctrl+P ALWAYS matches!
   window.addEventListener('ebp:hymnchange', ev => {
     activeHymn = ev?.detail?.hymn || null;
-    if (activeHymn && !prefs.customColumns) {
-      prefs.columns = activeHymn.lyrics.split('\n').length > 28 ? 2 : 1;
-    }
     syncPrintSheet(activeHymn, prefs);
   });
 
@@ -1257,9 +1330,6 @@
       if (!h) return;
       activeHymn = h;
       opener = document.activeElement;
-      if (!prefs.customColumns) {
-        prefs.columns = h.lyrics.split('\n').length > 28 ? 2 : 1;
-      }
       if (!prefs.customLeading && window.EBPApp?.getTypography) {
         const typo = window.EBPApp.getTypography();
         if (Number.isFinite(typo?.leading)) prefs.leading = clamp(roundStep05(typo.leading), 0.85, 2.80);
@@ -1278,9 +1348,6 @@
   const initialHymn = window.EBPApp?.getCurrentHymn?.();
   if (initialHymn) {
     activeHymn = initialHymn;
-    if (!prefs.customColumns) {
-      prefs.columns = activeHymn.lyrics.split('\n').length > 28 ? 2 : 1;
-    }
     syncPrintSheet(activeHymn, prefs);
   }
 })();
