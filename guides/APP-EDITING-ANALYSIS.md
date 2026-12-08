@@ -1,5 +1,19 @@
 # App editing
 
+## December 8, 2026 — TestFlight QA Batch (7 Screenshots): Blank `/feedback-sheet`, `v2.0.0` Liquid Glass Churches & `TextSizeSheet` (`0.85×`), Desktop Web Header Logo & ShareSheet Badges (`2.1.0-sdk58-1` iOS OTA #6)
+
+- **Root Causes & Fixes (from owner's 7 TestFlight screenshots):**
+  - **Blank `/feedback-sheet` (`25900.jpg`, `31144.jpg`):** `RNSScreen.mm`'s `tryFindDescendantScrollView` traverses `subviews[0]` to size a `formSheet` `ScrollView`; the sibling `<Animated.View>` placed before `<KeyboardAvoidingView><ScrollView>` intercepted `subviews[0]` and collapsed the form to `0px`. Fixed `himnario/app/feedback-sheet.tsx` by animating the translucent-to-solid swipe-up backdrop directly on the root `<Animated.View>` via Reanimated `interpolateColor` with `<ScrollView automaticallyAdjustKeyboardInsets>` as `subviews[0]` (both form & success views inside), and removed `scrollEdgeEffects` glare from `himnario/app/_layout.tsx`.
+  - **Churches Liquid Glass Sheets (`75659.jpg`):** Removed `stableBackdrop` from all three Churches sheets (`selectedCard`, `detailSheet`, `submitSheet`) in `himnario/app/churches.tsx` so they render `v2.0.0`'s native iOS 26 `GlassView` (`glassEffectStyle="regular"`, `intensity={74/76}`) instead of an opaque `BlurView` slab.
+  - **`v2.0.0` `TextSizeSheet` & Lower Line Spacing (`80843.jpg`, `1625.jpg`):** Restored `v2.0.0`'s top `<SheetGrabber />` pill, editable `[ 22 px ]` input + `Restablecer` header, and slider scrollers in `himnario/components/TextSizeSheet.tsx`; lowered `MIN_LINE_HEIGHT_MULTIPLIER` in `himnario/theme/ThemeContext.tsx` from `1.10×` to `0.85×` with a full `0.85×–2.60×` `Interlineado` slider scroller and smooth stanza-gap scaling in `himnario/app/hymn/[id].tsx`.
+  - **Desktop Web Header Logo (`93694.jpg`):** Rasterized official desktop web SVG logos (`docs/images/branding/ebp-logo-{light,dark}-on-web.svg`) to crisp trimmed PNGs (`himnario/assets/images/ebp-logo-{light,dark}-header.png`, `628×134`) and centered them in `himnario/app/hymn/[id].tsx` (`146×31`).
+  - **ShareSheet Option Badges (`57084.jpg`):** Added `38×38` Apple-style squircle SVG badges (`ShareOptionGraphic`) for **Crear PDF** (crimson folded page + `PDF` ribbon), **Copiar enlace** (blue link), **Copiar letra** (Sacred Ink burgundy lyric sheet), and **Código QR** (slate QR grid) in `himnario/components/ShareSheet.tsx` matching WhatsApp & Messages.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #6 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a257d6-ce43-782e-be17-4ad8615fbdaa`** (`https://u.expo.dev/update/01a257d6-ce43-782e-be17-4ad8615fbdaa`, group `67d8aebc-2935-480f-929e-1e19ac890763`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings on `feedback-sheet.tsx`, `TextSizeSheet.tsx`, `hymn/[id].tsx`, `ThemeContext.tsx`), all 18 `scripts/test-*.cjs` suites (`TOTAL_FAILED=0`), `python scripts/audit-secrets.py` (`0` findings across `3,504` files), visual verification of rasterized header logos & ShareSheet SVG badges, and Metro iOS bundle export (`2,657` modules, `134` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 8, 2026 — Apple Books Opaque Page-Curl Overlap Fix & Live Scroll Sync (`2.1.0-sdk58-1` iOS OTA #5)
 
 - **Root Cause (TestFlight screenshot `89969.jpg`):** `PageFlipTransition.tsx` Layer 2 (`styles.front`) and the active `<SafeAreaView>`/`<ScrollView>` in `himnario/app/hymn/[id].tsx` had no opaque `backgroundColor`, causing the revealed incoming hymn underlay (`zIndex: 1`) to bleed directly through the un-curled half of the active hymn (`zIndex: 3`).

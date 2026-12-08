@@ -1,5 +1,16 @@
 # Native builds and updates
 
+## December 8, 2026 — TestFlight QA Fixes: Blank `/feedback-sheet`, `v2.0.0` Churches Liquid Glass & `TextSizeSheet` (`0.85×`), Desktop Web Header Logo & Share Option Icons (`2.1.0-sdk58-1` iOS OTA #6)
+
+- **Changes (`himnario/app/feedback-sheet.tsx`, `himnario/app/_layout.tsx`, `himnario/app/churches.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/theme/ThemeContext.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/ShareSheet.tsx`, `himnario/assets/images/ebp-logo-{light,dark}-header.png`):**
+  - **Blank `/feedback-sheet` Fix:** Removed the `subviews[0]` sibling `<Animated.View>` and `<KeyboardAvoidingView>` wrapper that prevented `RNSScreen.tryFindDescendantScrollView` from sizing the `formSheet` `ScrollView` on iOS 26; animated the swipe-up translucent-to-solid background directly on the root `<Animated.View>` via Reanimated `interpolateColor` with `<ScrollView automaticallyAdjustKeyboardInsets>` as `subviews[0]`, and removed `scrollEdgeEffects` glare in `_layout.tsx`.
+  - **`v2.0.0` Native Liquid Glass Churches Sheets:** Removed `stableBackdrop` from all three Churches sheets (`selectedCard`, `detailSheet`, `submitSheet`) in `churches.tsx`, restoring native iOS 26 `GlassView` (`glassEffectStyle="regular"`, `intensity={74/76}`) while preserving centered headers and 1-tap smart `Mirar`.
+  - **`v2.0.0` `TextSizeSheet` & Lower Line Spacing (`0.85×`):** Restored `v2.0.0`'s top `<SheetGrabber />` pill, editable `px` input + `Restablecer` header, and slider scrollers; lowered `MIN_LINE_HEIGHT_MULTIPLIER` in `ThemeContext.tsx` from `1.10×` to `0.85×` with a full `0.85×–2.60×` `Interlineado` slider scroller and harmonic stanza-gap scaling.
+  - **Desktop Web Header Logo & Share Option Badges:** Rasterized official light/dark desktop web SVG logos (`ebp-logo-light-header.png` / `ebp-logo-dark-header.png`) into the dead-centered reader header (`146×31`), and added crisp `38×38` iOS-style squircle SVG badges for **Crear PDF**, **Copiar enlace**, **Copiar letra**, and **Código QR** in `ShareSheet.tsx`.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #6 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a257d6-ce43-782e-be17-4ad8615fbdaa` (`https://u.expo.dev/update/01a257d6-ce43-782e-be17-4ad8615fbdaa`, group `67d8aebc-2935-480f-929e-1e19ac890763`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings on `feedback-sheet.tsx`, `TextSizeSheet.tsx`, `hymn/[id].tsx`, `ThemeContext.tsx`), all 18 `scripts/test-*.cjs` suites (`TOTAL_FAILED=0`), `python scripts/audit-secrets.py` (`0` findings across `3,504` files), visual verification of rasterized desktop web logos & ShareSheet SVG badges, and Metro iOS bundle export (`2,657` modules, `134` assets).
+
 ## December 8, 2026 — Apple Books Opaque Page-Curl Overlap Fix & Live Scroll Sync (`2.1.0-sdk58-1` iOS OTA #5)
 
 - **Changes (`himnario/components/PageFlipTransition.tsx`, `himnario/app/hymn/[id].tsx`):**
