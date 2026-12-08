@@ -1,5 +1,20 @@
 # App editing
 
+## December 8, 2026 — Reader & Settings Polish: One-Line Titles, Direct 1-Tap Cloud Sync, Fast Interruptible Arrows, Native iOS 26/27 Segmented `TextSizeSheet`, Settings `Interlineado` & Crisp `ShareSheet` PNG Icons (`2.1.0-sdk58-1` iOS OTA #7)
+
+- **Changes (`himnario/app/hymn/[id].tsx`, `himnario/components/PageFlipTransition.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/components/ShareSheet.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/components/screens/Settings.android.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/assets/images/share-icon-{pdf,lyrics,qr,link}.png`):**
+  - **One-Line Hymn Titles:** Added `computeSingleLineTitleSize()` + `numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.58}` across both active hymn header and curl underlays so every hymn title fits cleanly centered on 1 line.
+  - **Direct 1-Tap Cloud Sync & Simplified Popover:** Wired signed-in Cloud card taps directly to `syncNow()` / `resolveSyncConflict('local')` with an inline spinner + toast (`Sincronizado con la nube`) instead of launching a second Auth modal; narrowed popover (`268pt`) and removed `…` truncation (`Guardar en lista`, `Compartir y PDF`).
+  - **Fast Interruptible `<` / `>` Arrows:** Added `cancel()` + monotonic `turnToken` to `PageFlipTransition.tsx`, lowered single-tap curl duration to `250ms`, removed the `navDisabled` `120ms` cooldown, and made consecutive taps interrupt and step straight through `hymnList` with zero dropped taps.
+  - **Smarter iOS 26/27 `TextSizeSheet`:** Replaced 3 vertically stacked sliders with a compact native SwiftUI `@expo/ui` segmented Liquid Glass switcher (`Tamaño` | `Espacio` | `Brillo`) driving a single native SwiftUI Liquid Glass `Slider` + `−`/`+` step buttons, editable `px` pill, top `<SheetGrabber />`, and quick `Interlineado` presets (`1.00×`, `1.40×`, `1.85×`).
+  - **Settings `Interlineado` (`0.85×–2.60×`):** Added `Interlineado` slider + live 2-line preview `lineSpacing` in `Settings.ios.tsx` and `Settings.android.tsx`, and fixed `Tamaño de Fuente` wrapping on iOS by moving `Restablecer` cleanly beneath the preview.
+  - **Crisp `ShareSheet` PNG Icons & Restored `v2.0.0` Order:** Pre-rendered 4 `@3x` (`132×132`) PNG icons using `imessage-brand.png`'s exact Apple continuous squircle mask and restored `v2.0.0`'s chronological order (**Más apps** → **WhatsApp** → **Crear PDF** → **Código QR** → **Copiar letra** → **Copiar enlace**).
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #7 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25815-637e-77bd-8b79-f45dd2fe2703`** (`https://u.expo.dev/update/01a25815-637e-77bd-8b79-f45dd2fe2703`, group `5a2f58b8-02e1-4fc9-b5a3-9ea96a78a7b3`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings across all edited files), all 18 `scripts/test-*.cjs` suites (`TOTAL_FAILED=0`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,504` files), side-by-side visual check of all 6 ShareSheet PNG icons on dark & light strips, and Metro iOS bundle export (`2,661` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 8, 2026 — TestFlight QA Batch (7 Screenshots): Blank `/feedback-sheet`, `v2.0.0` Liquid Glass Churches & `TextSizeSheet` (`0.85×`), Desktop Web Header Logo & ShareSheet Badges (`2.1.0-sdk58-1` iOS OTA #6)
 
 - **Root Causes & Fixes (from owner's 7 TestFlight screenshots):**
