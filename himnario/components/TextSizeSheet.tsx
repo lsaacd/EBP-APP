@@ -507,10 +507,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   iosPopoverWrap: {
-    marginHorizontal: 16,
-    maxWidth: 420,
-    width: '100%',
-    alignSelf: 'center',
+    marginHorizontal: 18,
   },
   iosPopover: {
     borderRadius: 24,
@@ -518,7 +515,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 14,
+    maxWidth: 420,
     width: '100%',
+    alignSelf: 'center',
     shadowRadius: 22,
     shadowOffset: { width: 0, height: 10 },
   },
