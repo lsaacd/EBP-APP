@@ -21,6 +21,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import {
+  ActivityIndicator,
   BackHandler,
   Dimensions,
   Image,
@@ -32,6 +33,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Animated, {
@@ -96,6 +98,14 @@ const IS_IPAD = Platform.OS === 'ios' && Boolean((Platform as any).isPad);
 const HEADER_LOGO_LIGHT = require('../../assets/images/ebp-logo-light-header.png');
 const HEADER_LOGO_DARK = require('../../assets/images/ebp-logo-dark-header.png');
 
+/** Computes a balanced single-line editorial serif title size that stays grand for short titles and fits long ones cleanly on 1 line. */
+function computeSingleLineTitleSize(title: string, canvasWidth: number): number {
+  const usable = Math.max(260, Math.min(680, canvasWidth - 48));
+  const len = Math.max(1, title.trim().length);
+  const estimated = Math.floor((usable / len) * 1.92);
+  return Math.min(34, Math.max(17, estimated));
+}
+
 type Stanza = { isCoro: boolean; text: string; verseNum: number; coroLabel?: string };
 
 function parseHymnStanzas(lyrics: string, hymnLanguage: 'es' | 'en'): Stanza[] {
@@ -129,8 +139,9 @@ export default function HymnDetail() {
   const { addRecent } = useRecentHymns();
   const { playlists } = usePlaylists();
   const { t, language, hymnLanguage } = useLanguage();
-  const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
+  const { user, isSyncing, syncBlocked, openAuthSheet, syncNow, resolveSyncConflict } = useAuth();
   const insets = useSafeAreaInsets();
+  const { width: viewportWidth } = useWindowDimensions();
 
   const allHymns = useMemo(() => {
     const isEstribillo = String(id).startsWith('E');
@@ -195,7 +206,7 @@ export default function HymnDetail() {
   const pageFlipRef = useRef<PageFlipTransitionHandle>(null);
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollOffsetY = useSharedValue(0);
-  const turnInFlightRef = useRef(false);
+  const inFlightNavRef = useRef<{ index: number; hymn: any; dir: FlipDirection } | null>(null);
   const [flipDirection, setFlipDirection] = useState<FlipDirection>('right');
   const [quickMenuHymnId, setQuickMenuHymnId] = useState<string | null>(null);
   const currentIdKey = String(id);
@@ -215,7 +226,6 @@ export default function HymnDetail() {
   const [projectorVisible, setProjectorVisible] = useState(false);
   const [shareSheetVisible, setShareSheetVisible] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const [navDisabled, setNavDisabled] = useState(false);
 
   const quickMenuAnim = useSharedValue(0);
   useEffect(() => {
@@ -235,18 +245,12 @@ export default function HymnDetail() {
     return () => sub.remove();
   }, [quickMenuOpen, setQuickMenuOpen]);
 
-  // Synchronously reset scroll position to top when active hymn ID commits so it matches revealed underlay
+  // Synchronously reset scroll position and clear in-flight turn when active hymn ID commits
   useLayoutEffect(() => {
+    inFlightNavRef.current = null;
     scrollOffsetY.set(0);
     scrollViewRef.current?.scrollTo({ y: 0, animated: false });
   }, [id, scrollOffsetY]);
-
-  // Clear turn lock whenever active hymn ID commits
-  useEffect(() => {
-    turnInFlightRef.current = false;
-    const timer = setTimeout(() => setNavDisabled(false), 120);
-    return () => clearTimeout(timer);
-  }, [id]);
 
   const handleScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -301,48 +305,99 @@ export default function HymnDetail() {
     [favSortParam, isFromFavorites, playlistId, router],
   );
 
-  const goToPrev = useCallback(() => {
-    if (!prevHymn || navDisabled || turnInFlightRef.current) return;
-    turnInFlightRef.current = true;
-    setNavDisabled(true);
-    setQuickMenuHymnId(null);
-    setFlipDirection('left');
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const startedCurl = pageFlipRef.current?.turn('left') ?? false;
-    if (!startedCurl) {
-      commitNavigateToHymn(prevHymn, 'left');
-    }
-  }, [commitNavigateToHymn, navDisabled, prevHymn]);
+  // Fast interruptible desktop-style arrow flipping: single tap plays a snappy 250ms paper curl;
+  // rapid consecutive taps immediately cancel & step forward/backward with zero dropped taps!
+  const triggerArrowFlip = useCallback(
+    (dir: FlipDirection) => {
+      const delta = dir === 'right' ? 1 : -1;
+      setQuickMenuHymnId(null);
 
-  const goToNext = useCallback(() => {
-    if (!nextHymn || navDisabled || turnInFlightRef.current) return;
-    turnInFlightRef.current = true;
-    setNavDisabled(true);
-    setQuickMenuHymnId(null);
-    setFlipDirection('right');
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const startedCurl = pageFlipRef.current?.turn('right') ?? false;
-    if (!startedCurl) {
-      commitNavigateToHymn(nextHymn, 'right');
-    }
-  }, [commitNavigateToHymn, navDisabled, nextHymn]);
+      if (inFlightNavRef.current) {
+        pageFlipRef.current?.cancel();
+        const nextIdx = inFlightNavRef.current.index + delta;
+        const stepTarget = nextIdx >= 0 && nextIdx < hymnList.length ? hymnList[nextIdx] : null;
+        if (!stepTarget) {
+          const fallback = inFlightNavRef.current.hymn;
+          inFlightNavRef.current = null;
+          if (fallback) commitNavigateToHymn(fallback, dir);
+          return;
+        }
+        inFlightNavRef.current = { index: nextIdx, hymn: stepTarget, dir };
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        commitNavigateToHymn(stepTarget, dir);
+        return;
+      }
+
+      const targetIndex = currentIndex + delta;
+      const targetHymn =
+        targetIndex >= 0 && targetIndex < hymnList.length ? hymnList[targetIndex] : null;
+      if (!targetHymn) return;
+
+      inFlightNavRef.current = { index: targetIndex, hymn: targetHymn, dir };
+      setFlipDirection(dir);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const startedCurl = pageFlipRef.current?.turn(dir, { duration: 250 }) ?? false;
+      if (!startedCurl) {
+        commitNavigateToHymn(targetHymn, dir);
+      }
+    },
+    [commitNavigateToHymn, currentIndex, hymnList],
+  );
+
+  const goToPrev = useCallback(() => triggerArrowFlip('left'), [triggerArrowFlip]);
+  const goToNext = useCallback(() => triggerArrowFlip('right'), [triggerArrowFlip]);
 
   /** Commits route navigation once either a swipe curl or programmatic button curl completes */
   const handleSwipeFlip = useCallback(
     (dir: FlipDirection) => {
-      if (dir === 'right' && nextHymn) {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        commitNavigateToHymn(nextHymn, 'right');
-      } else if (dir === 'left' && prevHymn) {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        commitNavigateToHymn(prevHymn, 'left');
+      const targetHymn =
+        inFlightNavRef.current?.hymn ??
+        (dir === 'right' ? nextHymn : prevHymn);
+      if (targetHymn) {
+        if (!inFlightNavRef.current) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
+        commitNavigateToHymn(targetHymn, dir);
       } else {
-        turnInFlightRef.current = false;
-        setNavDisabled(false);
+        inFlightNavRef.current = null;
       }
     },
     [commitNavigateToHymn, nextHymn, prevHymn],
   );
+
+  /** Direct 1-tap cloud sync when signed in (no second AuthSheet popup!); opens sign-in only when signed out */
+  const handleCloudSyncPress = useCallback(async () => {
+    if (!user) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setQuickMenuOpen(false);
+      openAuthSheet();
+      return;
+    }
+    if (isSyncing) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      if (syncBlocked) {
+        await resolveSyncConflict('local');
+      } else {
+        await syncNow();
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showSuccessToast(t.readerSyncedToast);
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showSuccessToast(t.readerSyncErrorToast);
+    }
+  }, [
+    isSyncing,
+    openAuthSheet,
+    resolveSyncConflict,
+    setQuickMenuOpen,
+    syncBlocked,
+    syncNow,
+    t.readerSyncErrorToast,
+    t.readerSyncedToast,
+    user,
+  ]);
 
   // ── Music Player via global context ──────────────────────────────────
   const { showFullPlayer, openPlayer, currentHymnId, miniPlayerHeight } = useNowPlaying();
@@ -462,6 +517,7 @@ export default function HymnDetail() {
       if (!hymnData) return null;
       const localizedPreview = getLocalizedHymn(hymnData, hymnLanguage);
       const previewStanzas = parseHymnStanzas(localizedPreview.lyrics, hymnLanguage);
+      const previewTitleSize = computeSingleLineTitleSize(localizedPreview.title, viewportWidth);
       const bgStyle = options?.transparentBg
         ? styles.previewTransparent
         : { backgroundColor: theme.background };
@@ -472,7 +528,19 @@ export default function HymnDetail() {
             <Text style={[styles.hymnNumber, { color: theme.onSurfaceVariant }]}>
               {numberLabel(localizedPreview)}
             </Text>
-            <Text style={[styles.hymnTitle, { color: TITLE_COLOR }]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.58}
+              style={[
+                styles.hymnTitle,
+                {
+                  color: TITLE_COLOR,
+                  fontSize: previewTitleSize,
+                  lineHeight: Math.round(previewTitleSize * 1.2),
+                },
+              ]}
+            >
               {localizedPreview.title}
             </Text>
 
@@ -579,6 +647,7 @@ export default function HymnDetail() {
       stanzaMarginBottom,
       t.appName,
       theme,
+      viewportWidth,
     ],
   );
 
@@ -614,12 +683,13 @@ export default function HymnDetail() {
   }
 
   const stanzas = parseHymnStanzas(hymn.lyrics, hymnLanguage);
+  const activeTitleSize = computeSingleLineTitleSize(hymn.title, viewportWidth);
   const hymnIsFav = isFavorite(String(hymn.id));
   const cloudActive = Boolean(user) || hymnIsFav || hymnSummary.myReaction !== 0;
   const syncStatusLabel = isSyncing
     ? t.authSyncingStatus
     : syncBlocked
-      ? t.authSyncPausedStatus
+      ? t.readerSyncNowHint
       : t.authSyncedStatus;
 
   const menuAccent = isDarkMode ? '#FCF9F2' : theme.primary;
@@ -630,14 +700,11 @@ export default function HymnDetail() {
 
   const quickMenuContent = (
     <View style={styles.quickMenuInner}>
-      {/* 1. Cloud Sync Status Row */}
+      {/* 1. Direct One-Tap Cloud Sync Row (syncs immediately when signed in; no second Auth popup) */}
       <Pressable
         accessibilityRole="button"
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setQuickMenuOpen(false);
-          openAuthSheet();
-        }}
+        disabled={isSyncing}
+        onPress={() => void handleCloudSyncPress()}
         style={({ pressed }) => [
           styles.cloudStatusCard,
           { backgroundColor: pressed ? menuPressedBg : menuChipBg },
@@ -651,29 +718,29 @@ export default function HymnDetail() {
             },
           ]}
         >
-          <AppMenuIcon
-            ios={
-              !user
-                ? 'icloud'
-                : isSyncing
-                  ? 'arrow.clockwise.icloud'
+          {isSyncing ? (
+            <ActivityIndicator size="small" color={menuAccent} />
+          ) : (
+            <AppMenuIcon
+              ios={
+                !user
+                  ? 'icloud'
                   : syncBlocked
-                    ? 'exclamationmark.icloud'
+                    ? 'arrow.clockwise.icloud'
                     : 'checkmark.icloud.fill'
-            }
-            android={
-              !user
-                ? 'cloud-queue'
-                : isSyncing
-                  ? 'sync'
+              }
+              android={
+                !user
+                  ? 'cloud-queue'
                   : syncBlocked
-                    ? 'cloud-off'
+                    ? 'sync'
                     : 'cloud-done'
-            }
-            size={18}
-            containerSize={20}
-            color={menuAccent}
-          />
+              }
+              size={18}
+              containerSize={20}
+              color={!user ? menuAccent : syncBlocked ? menuAccent : '#34C759'}
+            />
+          )}
         </View>
         <View style={styles.cloudStatusCopy}>
           <Text style={[styles.cloudStatusTitle, { color: theme.onSurface }]} numberOfLines={1}>
@@ -686,14 +753,25 @@ export default function HymnDetail() {
             {user ? syncStatusLabel : t.readerCloudSignInHint}
           </Text>
         </View>
-        <AppMenuIcon
-          ios="chevron.right"
-          android="chevron-right"
-          size={13}
-          containerSize={15}
-          weight="semibold"
-          color={theme.onSurfaceVariant}
-        />
+        {user ? (
+          <AppMenuIcon
+            ios="arrow.triangle.2.circlepath"
+            android="sync"
+            size={15}
+            containerSize={18}
+            weight="semibold"
+            color={menuAccent}
+          />
+        ) : (
+          <AppMenuIcon
+            ios="chevron.right"
+            android="chevron-right"
+            size={13}
+            containerSize={15}
+            weight="semibold"
+            color={theme.onSurfaceVariant}
+          />
+        )}
       </Pressable>
 
       {/* 2. Compact Favorite & Reaction Chips */}
@@ -990,7 +1068,7 @@ export default function HymnDetail() {
         pageKey={String(id)}
         direction={flipDirection}
         onSwipeFlip={handleSwipeFlip}
-        gestureEnabled={!navDisabled && !quickMenuOpen}
+        gestureEnabled={!quickMenuOpen}
         hasPrev={Boolean(prevHymn)}
         hasNext={Boolean(nextHymn)}
         isDarkMode={isDarkMode}
@@ -1011,12 +1089,24 @@ export default function HymnDetail() {
             onScroll={handleScroll}
             scrollEventThrottle={32}
           >
-            {/* ─── Optically Centered Editorial Hymn Title Section ─── */}
+            {/* ─── Optically Centered One-Line Editorial Hymn Title ─── */}
             <View style={styles.hymnHeader}>
               <Text style={[styles.hymnNumber, { color: theme.onSurfaceVariant }]}>
                 {numberLabel(hymn)}
               </Text>
-              <Text style={[styles.hymnTitle, { color: TITLE_COLOR }]}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.58}
+                style={[
+                  styles.hymnTitle,
+                  {
+                    color: TITLE_COLOR,
+                    fontSize: activeTitleSize,
+                    lineHeight: Math.round(activeTitleSize * 1.2),
+                  },
+                ]}
+              >
                 {hymn.title}
               </Text>
 
@@ -1322,18 +1412,16 @@ export default function HymnDetail() {
         </>
       )}
 
-      {/* ── Prev / Next hymn navigation buttons (trigger realistic parabolic paper curl) ── */}
+      {/* ── Prev / Next hymn navigation buttons (fast interruptible desktop-speed flipping) ── */}
       {prevHymn ? (
         <TouchableOpacity
           style={[
             styles.hymnNavBtn,
             styles.hymnNavBtnLeft,
             { bottom: navBtnBottom },
-            navDisabled && { opacity: 0.15 },
           ]}
           onPress={goToPrev}
           activeOpacity={0.6}
-          disabled={navDisabled}
           hitSlop={{ top: 10, bottom: 6, left: 8, right: 8 }}
         >
           <MaterialIcons name="chevron-left" size={20} color={theme.onSurfaceVariant} />
@@ -1348,11 +1436,9 @@ export default function HymnDetail() {
             styles.hymnNavBtn,
             styles.hymnNavBtnRight,
             { bottom: navBtnBottom },
-            navDisabled && { opacity: 0.15 },
           ]}
           onPress={goToNext}
           activeOpacity={0.6}
-          disabled={navDisabled}
           hitSlop={{ top: 10, bottom: 6, left: 8, right: 8 }}
         >
           <Text style={[styles.hymnNavBtnText, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
@@ -1517,24 +1603,24 @@ const styles = StyleSheet.create({
   quickMenuAnchor: {
     position: 'absolute',
     right: 14,
-    width: Math.min(292, windowWidth - 28),
+    width: Math.min(268, windowWidth - 28),
     zIndex: 90,
   },
   quickMenuGlass: {
-    borderRadius: 24,
+    borderRadius: 22,
     borderCurve: 'continuous',
-    padding: 12,
+    padding: 10,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 10 },
   },
   quickMenuAndroidCard: {
-    borderRadius: 22,
-    padding: 12,
+    borderRadius: 20,
+    padding: 10,
     borderWidth: StyleSheet.hairlineWidth,
     elevation: 14,
   },
   quickMenuInner: {
-    gap: 9,
+    gap: 8,
   },
   cloudStatusCard: {
     flexDirection: 'row',
@@ -1648,10 +1734,11 @@ const styles = StyleSheet.create({
   },
   hymnTitle: {
     ...fonts.bold,
-    fontSize: 34,
-    lineHeight: 40,
+    fontSize: 32,
+    lineHeight: 38,
     letterSpacing: -0.5,
     textAlign: 'center',
+    width: '100%',
     maxWidth: 680,
   },
   metaRow: {

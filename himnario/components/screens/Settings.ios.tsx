@@ -25,7 +25,12 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import * as Haptics from '../../utils/haptics';
-import { useTheme } from '../../theme/ThemeContext';
+import {
+  DEFAULT_LINE_HEIGHT_MULTIPLIER,
+  MAX_LINE_HEIGHT_MULTIPLIER,
+  MIN_LINE_HEIGHT_MULTIPLIER,
+  useTheme,
+} from '../../theme/ThemeContext';
 import { useLanguage, type Language } from '../../context/LanguageContext';
 import { useAuth, computeUserInitials } from '../../context/AuthContext';
 import UserAvatar from '../UserAvatar';
@@ -76,6 +81,8 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
     setAppearanceMode,
     fontSizeMultiplier,
     setFontSizeMultiplier,
+    lineHeightMultiplier,
+    setLineHeightMultiplier,
   } = useTheme();
   const { t, language, hymnLanguage, setLanguage, setHymnLanguage } = useLanguage();
   const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
@@ -89,6 +96,10 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
 
   const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
   const lastHapticPxRef = useRef(currentPx);
+  const lastHapticLeadingRef = useRef(Math.round(lineHeightMultiplier * 20));
+  const isDefaultTypography =
+    currentPx === BASE_PX &&
+    Math.abs(lineHeightMultiplier - DEFAULT_LINE_HEIGHT_MULTIPLIER) < 0.01;
   const firstEventTime = useSharedValue(0);
   const lastContainerW = useSharedValue(0);
   const restOffsetY = useSharedValue<number | null>(null);
@@ -147,6 +158,7 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
     font,
     foregroundStyle,
     frame,
+    lineSpacing,
     listRowBackground,
     listRowInsets,
     listSectionMargins,
@@ -207,6 +219,20 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
       Haptics.selectionAsync().catch(() => {});
     }
     setFontSizeMultiplier(clamped / BASE_PX);
+  };
+
+  const applyLineSpacing = (nextVal: number) => {
+    const rounded = Math.round(nextVal * 20) / 20;
+    const clamped = Math.min(
+      MAX_LINE_HEIGHT_MULTIPLIER,
+      Math.max(MIN_LINE_HEIGHT_MULTIPLIER, rounded),
+    );
+    const tick = Math.round(clamped * 20);
+    if (tick !== lastHapticLeadingRef.current) {
+      lastHapticLeadingRef.current = tick;
+      Haptics.selectionAsync().catch(() => {});
+    }
+    setLineHeightMultiplier(clamped);
   };
 
   const confirmDownload = () => {
@@ -442,29 +468,17 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
                 />
               }
             >
-              <HStack alignment="center" spacing={8}>
-                {currentPx !== BASE_PX && (
-                  <Button
-                    label={t.textSizeReset}
-                    onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      setFontSizeMultiplier(1.0);
-                    }}
-                    modifiers={[buttonStyle('bordered'), controlSize('mini'), tint(accentTint)]}
-                  />
-                )}
-                <Text
-                  modifiers={[
-                    monospacedDigit(),
-                    contentTransition('numericText'),
-                    animation(Animation.default, currentPx),
-                    font({ textStyle: 'body', weight: 'semibold' }),
-                    foregroundStyle(secondaryStyle),
-                  ]}
-                >
-                  {`${currentPx} px`}
-                </Text>
-              </HStack>
+              <Text
+                modifiers={[
+                  monospacedDigit(),
+                  contentTransition('numericText'),
+                  animation(Animation.default, currentPx),
+                  font({ textStyle: 'body', weight: 'semibold' }),
+                  foregroundStyle(secondaryStyle),
+                ]}
+              >
+                {`${currentPx} px`}
+              </Text>
             </LabeledContent>
 
             <Slider
@@ -476,11 +490,41 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
               modifiers={[tint(accentTint)]}
             />
 
+            <LabeledContent
+              label={
+                <Label
+                  title={t.lineSpacingTitle}
+                  icon={renderTintedIcon('arrow.up.and.down.text.horizontal')}
+                />
+              }
+            >
+              <Text
+                modifiers={[
+                  monospacedDigit(),
+                  contentTransition('numericText'),
+                  animation(Animation.default, Math.round(lineHeightMultiplier * 20)),
+                  font({ textStyle: 'body', weight: 'semibold' }),
+                  foregroundStyle(secondaryStyle),
+                ]}
+              >
+                {`${lineHeightMultiplier.toFixed(2)}×`}
+              </Text>
+            </LabeledContent>
+
+            <Slider
+              value={lineHeightMultiplier}
+              min={MIN_LINE_HEIGHT_MULTIPLIER}
+              max={MAX_LINE_HEIGHT_MULTIPLIER}
+              step={0.05}
+              onValueChange={applyLineSpacing}
+              modifiers={[tint(accentTint)]}
+            />
+
             <HStack alignment="center">
               <Spacer />
               <VStack
                 alignment="center"
-                spacing={8}
+                spacing={10}
                 modifiers={[padding({ vertical: 10, horizontal: 6 })]}
               >
                 <Text
@@ -488,7 +532,7 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
                     font({
                       design: 'serif',
                       weight: 'bold',
-                      size: Math.min(38, Math.max(28, Math.round(currentPx * 1.45))),
+                      size: Math.min(34, Math.max(24, Math.round(currentPx * 1.35))),
                     }),
                     foregroundStyle({ type: 'color', color: accentTint }),
                     multilineTextAlignment('center'),
@@ -501,15 +545,30 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
                     font({
                       design: 'serif',
                       weight: 'regular',
-                      size: Math.min(42, currentPx),
+                      size: Math.min(38, currentPx),
                     }),
+                    lineSpacing(
+                      Math.max(
+                        0,
+                        Math.round(Math.min(38, currentPx) * (lineHeightMultiplier - 1.0)),
+                      ),
+                    ),
                     multilineTextAlignment('center'),
                   ]}
                 >
-                  {hymnLanguage === 'en'
-                    ? 'O Lord my God, when I in awesome wonder…'
-                    : 'Señor, mi Dios, al contemplar los cielos…'}
+                  {t.textSizePreviewMultiline}
                 </Text>
+                {!isDefaultTypography && (
+                  <Button
+                    label={t.textSizeReset}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setFontSizeMultiplier(1.0);
+                      setLineHeightMultiplier(DEFAULT_LINE_HEIGHT_MULTIPLIER);
+                    }}
+                    modifiers={[buttonStyle('bordered'), controlSize('mini'), tint(accentTint)]}
+                  />
+                )}
               </VStack>
               <Spacer />
             </HStack>

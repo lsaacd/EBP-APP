@@ -29,8 +29,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 export type FlipDirection = 'left' | 'right';
 
 export interface PageFlipTransitionHandle {
-  /** Trigger a realistic physical parabolic paper-curl turn programmatically (`'right'` = next, `'left'` = prev). */
-  turn: (dir: FlipDirection) => boolean;
+  /** Trigger a snappy physical parabolic paper-curl turn programmatically (`'right'` = next, `'left'` = prev). */
+  turn: (dir: FlipDirection, opts?: { duration?: number }) => boolean;
+  /** Cancel an in-flight programmatic curl immediately (enables fast desktop-speed rapid arrow tapping). */
+  cancel: () => void;
 }
 
 export type PageFlipTransitionProps = {
@@ -229,6 +231,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
     }, [hasPrev, hasNext, svHasNext, svHasPrev]);
 
     const safetyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const turnTokenRef = useRef(0);
     const clearSafetyTimer = useCallback(() => {
       if (safetyResetTimerRef.current) {
         clearTimeout(safetyResetTimerRef.current);
@@ -237,12 +240,13 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
     }, []);
 
     const resetToRest = useCallback(() => {
+      turnTokenRef.current += 1;
       clearSafetyTimer();
       cancelAnimation(svAnimT);
-      svUseArc.value = 0;
-      svAnimT.value = 0;
-      svAnimating.value = 0;
-      svActive.value = 0;
+      svUseArc.set(0);
+      svAnimT.set(0);
+      svAnimating.set(0);
+      svActive.set(0);
     }, [clearSafetyTimer, svActive, svAnimT, svAnimating, svUseArc]);
 
     // Reset synchronously on pageKey commit so there is zero 1-frame flash between underlay and new active page
@@ -268,7 +272,10 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
     );
 
     const notifyFlipComplete = useCallback(
-      (dir: FlipDirection) => {
+      (dir: FlipDirection, token?: number) => {
+        if (typeof token === 'number' && token !== turnTokenRef.current) {
+          return;
+        }
         clearSafetyTimer();
         // Safety fallback in case parent chooses not to change pageKey
         safetyResetTimerRef.current = setTimeout(() => {
@@ -279,18 +286,21 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       [clearSafetyTimer, onSwipeFlip, resetToRest],
     );
 
-    // Imperative programmatic page-curl turn (used when tapping `< 290` or `292 >` buttons)
+    // Imperative programmatic page-curl turn (snappy & interruptible for rapid `< prev` / `next >` taps)
     useImperativeHandle(
       ref,
       () => ({
-        turn(dir: FlipDirection): boolean {
+        cancel() {
+          resetToRest();
+        },
+        turn(dir: FlipDirection, opts?: { duration?: number }): boolean {
           const dirNum = dir === 'right' ? 1 : -1;
           if (dirNum > 0 && !hasNext) return false;
           if (dirNum < 0 && !hasPrev) return false;
-          if (svAnimating.value === 1) return false;
 
           clearSafetyTimer();
           cancelAnimation(svAnimT);
+          const myToken = ++turnTokenRef.current;
 
           const W = svW.value;
           const H = svH.value;
@@ -298,31 +308,34 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           const startY = H - 22;
           const targetX = dirNum > 0 ? -W : 2 * W;
           const targetY = H;
-          const arcLift = -Math.min(180, H * 0.22);
+          const arcLift = -Math.min(160, H * 0.2);
+          const duration = opts?.duration ?? 250;
 
-          svDir.value = dirNum;
-          svIsTop.value = 0;
-          svMidSide.value = 0;
-          svPx.value = startX;
-          svPy.value = startY;
-          svFromX.value = startX;
-          svFromY.value = startY;
-          svToX.value = targetX;
-          svToY.value = targetY;
-          svArcLiftY.value = arcLift;
-          svAnimT.value = 0;
-          svUseArc.value = 1;
-          svAnimating.value = 1;
-          svActive.value = 1;
+          svDir.set(dirNum);
+          svIsTop.set(0);
+          svMidSide.set(0);
+          svPx.set(startX);
+          svPy.set(startY);
+          svFromX.set(startX);
+          svFromY.set(startY);
+          svToX.set(targetX);
+          svToY.set(targetY);
+          svArcLiftY.set(arcLift);
+          svAnimT.set(0);
+          svUseArc.set(1);
+          svAnimating.set(1);
+          svActive.set(1);
 
-          svAnimT.value = withTiming(
-            1,
-            { duration: 400, easing: Easing.out(Easing.cubic) },
-            (finished) => {
-              if (finished) {
-                runOnJS(notifyFlipComplete)(dir);
-              }
-            },
+          svAnimT.set(
+            withTiming(
+              1,
+              { duration, easing: Easing.out(Easing.cubic) },
+              (finished) => {
+                if (finished) {
+                  runOnJS(notifyFlipComplete)(dir, myToken);
+                }
+              },
+            ),
           );
           return true;
         },
@@ -332,6 +345,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
         hasNext,
         hasPrev,
         notifyFlipComplete,
+        resetToRest,
         svActive,
         svAnimT,
         svAnimating,

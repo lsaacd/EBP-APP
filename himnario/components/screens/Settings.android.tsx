@@ -46,7 +46,12 @@ import {
   Shapes,
 } from '@expo/ui/jetpack-compose/modifiers';
 import * as Haptics from '../../utils/haptics';
-import { useTheme } from '../../theme/ThemeContext';
+import {
+  DEFAULT_LINE_HEIGHT_MULTIPLIER,
+  MAX_LINE_HEIGHT_MULTIPLIER,
+  MIN_LINE_HEIGHT_MULTIPLIER,
+  useTheme,
+} from '../../theme/ThemeContext';
 import { useLanguage, type Language } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
@@ -148,6 +153,8 @@ export default function SettingsScreenAndroid() {
     setAppearanceMode,
     fontSizeMultiplier,
     setFontSizeMultiplier,
+    lineHeightMultiplier,
+    setLineHeightMultiplier,
   } = useTheme();
   const { t, language, hymnLanguage, setLanguage, setHymnLanguage } = useLanguage();
   const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
@@ -169,6 +176,9 @@ export default function SettingsScreenAndroid() {
   }, []);
 
   const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
+  const isDefaultTypography =
+    currentPx === BASE_PX &&
+    Math.abs(lineHeightMultiplier - DEFAULT_LINE_HEIGHT_MULTIPLIER) < 0.01;
   const hasMiniPlayer = Boolean(currentHymnId) && !showFullPlayer;
   const bottomPad =
     ANDROID_BOTTOM_BAR_HEIGHT + androidBottomInset(insets.bottom) + (hasMiniPlayer ? 84 : 24);
@@ -311,23 +321,52 @@ export default function SettingsScreenAndroid() {
                     }}
                     modifiers={[fillMaxWidth()]}
                   />
+                  <Row
+                    horizontalArrangement="spaceBetween"
+                    verticalAlignment="center"
+                    modifiers={[fillMaxWidth()]}
+                  >
+                    <Text style={{ typography: 'titleMedium' }}>{t.lineSpacingTitle}</Text>
+                    <Text
+                      color={materialColors.primary}
+                      style={{ typography: 'labelLarge', fontWeight: '600' }}
+                    >
+                      {`${lineHeightMultiplier.toFixed(2)}×`}
+                    </Text>
+                  </Row>
+                  <Slider
+                    value={lineHeightMultiplier}
+                    min={MIN_LINE_HEIGHT_MULTIPLIER}
+                    max={MAX_LINE_HEIGHT_MULTIPLIER}
+                    steps={Math.round((MAX_LINE_HEIGHT_MULTIPLIER - MIN_LINE_HEIGHT_MULTIPLIER) * 20) - 1}
+                    onValueChange={(nextVal) => {
+                      const snapped = Math.round(nextVal * 20) / 20;
+                      if (
+                        snapped >= MIN_LINE_HEIGHT_MULTIPLIER &&
+                        snapped <= MAX_LINE_HEIGHT_MULTIPLIER
+                      ) {
+                        setLineHeightMultiplier(snapped);
+                      }
+                    }}
+                    modifiers={[fillMaxWidth()]}
+                  />
                   <Text
                     color={materialColors.onSurface}
                     style={{
                       fontFamily: 'serif',
                       fontSize: Math.min(34, currentPx),
+                      lineHeight: Math.round(Math.min(34, currentPx) * lineHeightMultiplier),
                       fontWeight: '500',
                     }}
                   >
-                    {hymnLanguage === 'en'
-                      ? 'O Lord my God, when I in awesome wonder…'
-                      : 'Señor, mi Dios, al contemplar los cielos…'}
+                    {t.textSizePreviewMultiline}
                   </Text>
-                  {currentPx !== BASE_PX ? (
+                  {!isDefaultTypography ? (
                     <OutlinedButton
                       onClick={() => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                         setFontSizeMultiplier(1.0);
+                        setLineHeightMultiplier(DEFAULT_LINE_HEIGHT_MULTIPLIER);
                       }}
                     >
                       <Text>{t.textSizeReset}</Text>
