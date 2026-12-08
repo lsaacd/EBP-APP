@@ -1,27 +1,22 @@
 /**
- * TextSizeSheet — Reader text-size control inspired by the website's "Texto" popover.
+ * TextSizeSheet — Compact floating Liquid Glass hover popover anchored directly
+ * above the bottom `AA TEXTO | OSCURO` reader bar (iOS) and compact M3 sheet (Android).
  *
- * Features:
- * - Live Newsreader preview line
- * - Slider (12–64 px) + 1 px (− / +) step buttons
- * - Direct numeric input (12–64 px)
- * - Instant Reset to default (22 px, multiplier 1.0)
- * - iOS: Floating glass popover card with Haptics.selectionAsync() ticks
- * - Android: Material 3 bottom sheet card
- * - Closes on outside tap or Android back button
+ * Designed so the live hymn directly behind the popover resizes, adjusts line spacing,
+ * and brightens/dims visibly in real time without a redundant preview card:
+ *   1. Compact Font Size row (`A−` · smooth 12–64 px slider · `A+` + `px` badge & Reset pill)
+ *   2. Compact `Interlineado` row (`−` · `1.65×` · `+`)
+ *   3. Slim Sanctuary Reading Brightness row (`sun.min` · slider · `sun.max.fill` + Auto reset pill)
  */
-import SheetGrabber from './SheetGrabber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
   Modal,
   Platform,
   Pressable,
-  TextInput,
-  KeyboardAvoidingView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
   useWindowDimensions,
 } from 'react-native';
 import Animated, {
@@ -33,7 +28,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Slider from '@react-native-community/slider';
-import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from '../utils/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -46,6 +40,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
 import { fonts } from '../theme/theme';
 import GlassSurface from './GlassSurface';
+import SheetGrabber from './SheetGrabber';
+import AppMenuIcon from './AppMenuIcon';
 import { buildSheetPanGesture } from '../utils/useSheetBackdropGesture';
 import {
   hasSanctuaryBrightnessOverride,
@@ -75,24 +71,21 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
   const { t } = useLanguage();
   const { currentHymnId, showFullPlayer, miniPlayerHeight } = useNowPlaying();
   const insets = useSafeAreaInsets();
+
+  const isIOS = Platform.OS === 'ios';
   const miniPlayerVisible = Boolean(currentHymnId) && !showFullPlayer;
   const resolvedMiniPlayerHeight = miniPlayerHeight > 0 ? miniPlayerHeight : 57;
   const iosPillBottom = Math.max(insets.bottom, 22);
   const iosPopoverBottom = miniPlayerVisible
-    ? iosPillBottom + 55 + resolvedMiniPlayerHeight + 2
-    : iosPillBottom + 54 + 4;
+    ? iosPillBottom + 55 + resolvedMiniPlayerHeight + 10
+    : iosPillBottom + 54 + 10;
 
   const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
-  const [inputText, setInputText] = useState(String(currentPx));
   const lastHapticPx = useRef(currentPx);
   const [brightnessPct, setBrightnessPct] = useState<number | null>(null);
   const [brightnessOverridden, setBrightnessOverridden] = useState(() =>
     hasSanctuaryBrightnessOverride(),
   );
-
-  useEffect(() => {
-    setInputText(String(currentPx));
-  }, [currentPx, visible]);
 
   useEffect(() => {
     if (!visible) return;
@@ -111,27 +104,30 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
     const clamped = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(px)));
     if (withHaptic && clamped !== lastHapticPx.current) {
       lastHapticPx.current = clamped;
-      if (Platform.OS === 'ios') {
-        Haptics.selectionAsync();
+      if (isIOS) {
+        Haptics.selectionAsync().catch(() => {});
       }
     }
     setFontSizeMultiplier(clamped / BASE_PX);
   };
 
-  const handleInputCommit = () => {
-    const parsed = parseInt(inputText, 10);
-    if (Number.isFinite(parsed)) {
-      applyPx(parsed, true);
-    } else {
-      setInputText(String(currentPx));
-    }
+  const stepLeading = (delta: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const next = Math.round((lineHeightMultiplier + delta) * 20) / 20;
+    const clamped = Math.min(
+      MAX_LINE_HEIGHT_MULTIPLIER,
+      Math.max(MIN_LINE_HEIGHT_MULTIPLIER, next),
+    );
+    setLineHeightMultiplier(clamped);
   };
 
   const { height: windowHeight } = useWindowDimensions();
-  const travel = Math.max(360, windowHeight * 0.55);
+  const travel = isIOS ? 180 : Math.max(300, windowHeight * 0.45);
   const progress = useSharedValue(1);
   const dragOrigin = useSharedValue(0);
-  const spring = { damping: 28, stiffness: 240, mass: 1, overshootClamping: true };
+  const spring = isIOS
+    ? { damping: 28, stiffness: 340, mass: 0.85, overshootClamping: true }
+    : { damping: 28, stiffness: 240, mass: 1, overshootClamping: true };
 
   const finishClose = useCallback(() => {
     onClose();
@@ -161,7 +157,7 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
     dragOrigin,
     travel,
     onFinishDismiss: finishClose,
-    collapseRatio: 0.42,
+    collapseRatio: 0.36,
   });
 
   const headerPan = buildSheetPanGesture({
@@ -169,69 +165,67 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
     dragOrigin,
     travel,
     onFinishDismiss: finishClose,
-    collapseRatio: 0.42,
+    collapseRatio: 0.36,
   });
 
   const backdropAnimStyle = useAnimatedStyle(() => ({
     opacity: Math.max(0, Math.min(1, 1 - progress.value)),
   }));
 
-  const sheetAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: progress.value * travel }],
-  }));
+  const popoverAnimStyle = useAnimatedStyle(() => {
+    if (isIOS) {
+      const p = Math.max(0, Math.min(1.2, progress.value));
+      return {
+        opacity: Math.max(0, Math.min(1, 1 - p * 0.95)),
+        transform: [
+          { translateY: p * 24 },
+          { scale: 1 - Math.min(1, p) * 0.045 },
+        ],
+      };
+    }
+    return {
+      transform: [{ translateY: progress.value * travel }],
+    };
+  });
 
-  const isIOS = Platform.OS === 'ios';
-  const isDefault =
+  const isDefaultTypography =
     currentPx === BASE_PX &&
     Math.abs(lineHeightMultiplier - DEFAULT_LINE_HEIGHT_MULTIPLIER) < 0.01;
+  const canDecreaseLeading = lineHeightMultiplier > MIN_LINE_HEIGHT_MULTIPLIER + 0.005;
+  const canIncreaseLeading = lineHeightMultiplier < MAX_LINE_HEIGHT_MULTIPLIER - 0.005;
+
+  const chipBg = isDarkMode ? 'rgba(255,255,255,0.11)' : 'rgba(110,22,25,0.08)';
+  const subtlePillBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(23,18,17,0.06)';
+  const dividerColor = isDarkMode ? 'rgba(255,255,255,0.11)' : 'rgba(23,18,17,0.09)';
+  const trackMaxTint = isDarkMode ? 'rgba(255,255,255,0.20)' : 'rgba(23,18,17,0.14)';
+  const accentColor = isDarkMode ? '#FCF9F2' : theme.primary;
 
   const content = (
     <View style={styles.inner}>
-      {/* Top Row: Label, Direct Number Input, Reset */}
+      {/* Row 1 Header: Title + live px badge + Reset pill */}
       <GestureDetector gesture={headerPan}>
         <View style={styles.headerRow}>
-        <Text style={[styles.title, { color: theme.onSurface }]}>
-          {t.textSizeTitle}
-        </Text>
-
-        <View style={styles.headerActions}>
-          {/* Direct numeric px input */}
-          <View
-            style={[
-              styles.pxInputWrap,
-              {
-                backgroundColor: theme.surfaceVariants.containerHighest,
-                borderColor: theme.outlineVariant + '44',
-              },
-            ]}
-          >
-            <TextInput
-              value={inputText}
-              onChangeText={setInputText}
-              onBlur={handleInputCommit}
-              onSubmitEditing={handleInputCommit}
-              keyboardType="number-pad"
-              returnKeyType="done"
-              maxLength={2}
-               selectTextOnFocus
-              style={[styles.pxInput, { color: theme.primary }]}
-              accessibilityLabel={t.textSizeTitle}
-            />
-            <Text style={[styles.pxUnit, { color: theme.onSurfaceVariant }]}>px</Text>
+          <View style={styles.titleGroup}>
+            <Text style={[styles.title, { color: theme.onSurface }]} numberOfLines={1}>
+              {t.textSizeTitle}
+            </Text>
+            <View style={[styles.valueBadge, { backgroundColor: subtlePillBg }]}>
+              <Text style={[styles.valueBadgeText, { color: theme.onSurfaceVariant }]}>
+                {`${currentPx} px`}
+              </Text>
+            </View>
           </View>
 
-          {/* Reset button */}
           <TouchableOpacity
             style={[
-              styles.resetBtn,
+              styles.resetPill,
               {
-                backgroundColor: isDefault
-                  ? theme.surfaceVariants.containerHighest
-                  : theme.primary + '16',
-                opacity: isDefault ? 0.45 : 1,
+                backgroundColor: isDefaultTypography ? subtlePillBg : chipBg,
+                opacity: isDefaultTypography ? 0.42 : 1,
               },
             ]}
-            disabled={isDefault}
+            disabled={isDefaultTypography}
+            activeOpacity={0.7}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               applyPx(BASE_PX, false);
@@ -241,59 +235,35 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
             <Text
               style={[
                 styles.resetText,
-                { color: isDefault ? theme.onSurfaceVariant : theme.primary },
+                { color: isDefaultTypography ? theme.onSurfaceVariant : accentColor },
               ]}
             >
               {t.textSizeReset}
             </Text>
           </TouchableOpacity>
         </View>
-      </View>
       </GestureDetector>
 
-      {/* Live Newsreader Preview */}
-      <View
-        style={[
-          styles.previewBox,
-          {
-            backgroundColor: isDarkMode ? 'rgba(0,0,0,0.38)' : 'rgba(252,249,242,0.85)',
-            borderColor: theme.outlineVariant + '28',
-          },
-        ]}
-      >
-        <Text
-          numberOfLines={2}
-          style={[
-            styles.previewText,
-            {
-              color: theme.onSurface,
-              fontSize: Math.min(34, currentPx),
-              lineHeight: Math.round(Math.min(34, currentPx) * lineHeightMultiplier),
-            },
-          ]}
-        >
-          {t.textSizePreviewMultiline}
-        </Text>
-      </View>
-
-      {/* 1px Step Buttons + Slider */}
+      {/* Row 1 Controls: Compact A− [Slider] A+ */}
       <View style={styles.controlsRow}>
         <TouchableOpacity
           style={[
             styles.stepBtn,
             {
-              backgroundColor: theme.surfaceVariants.containerHighest,
+              backgroundColor: subtlePillBg,
               opacity: currentPx <= MIN_PX ? 0.35 : 1,
             },
           ]}
           disabled={currentPx <= MIN_PX}
+          activeOpacity={0.7}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             applyPx(currentPx - 1, false);
           }}
-          accessibilityLabel="−"
+          accessibilityRole="button"
+          accessibilityLabel={t.textSizeDecrease}
         >
-          <MaterialIcons name="remove" size={20} color={theme.primary} />
+          <Text style={[styles.stepLabelSmall, { color: accentColor }]}>A−</Text>
         </TouchableOpacity>
 
         <Slider
@@ -303,133 +273,105 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
           step={1}
           value={currentPx}
           onValueChange={(val) => applyPx(val, true)}
-          minimumTrackTintColor={theme.primary}
-          maximumTrackTintColor={theme.surfaceVariants.containerHighest}
-          thumbTintColor={theme.primary}
+          minimumTrackTintColor={accentColor}
+          maximumTrackTintColor={trackMaxTint}
+          thumbTintColor={isIOS ? undefined : accentColor}
         />
 
         <TouchableOpacity
           style={[
             styles.stepBtn,
             {
-              backgroundColor: theme.surfaceVariants.containerHighest,
+              backgroundColor: subtlePillBg,
               opacity: currentPx >= MAX_PX ? 0.35 : 1,
             },
           ]}
           disabled={currentPx >= MAX_PX}
+          activeOpacity={0.7}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             applyPx(currentPx + 1, false);
           }}
-          accessibilityLabel="+"
+          accessibilityRole="button"
+          accessibilityLabel={t.textSizeIncrease}
         >
-          <MaterialIcons name="add" size={20} color={theme.primary} />
+          <Text style={[styles.stepLabelLarge, { color: accentColor }]}>A+</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Line Spacing (Interlineado) Controls */}
-      <View
-        style={[
-          styles.brightnessWrap,
-          { borderTopColor: theme.outlineVariant + '30' },
-        ]}
-      >
-        <View style={styles.brightnessHeader}>
-          <Text style={[styles.brightnessLabel, { color: theme.onSurface }]}>
+      {/* Row 2: Compact Interlineado (− 1.65× +) */}
+      <View style={[styles.sectionRow, { borderTopColor: dividerColor }]}>
+        <View style={styles.leadingLabelWrap}>
+          <AppMenuIcon
+            ios="arrow.up.and.down.text.horizontal"
+            android="format-line-spacing"
+            size={16}
+            containerSize={18}
+            color={accentColor}
+          />
+          <Text style={[styles.rowLabel, { color: theme.onSurface }]} numberOfLines={1}>
             {t.lineSpacingTitle}
           </Text>
-          <Text style={[styles.brightnessVal, { color: theme.onSurfaceVariant }]}>
-            {`${lineHeightMultiplier.toFixed(2)}×`}
-          </Text>
         </View>
-        <View style={styles.controlsRow}>
+
+        <View style={[styles.stepperCapsule, { backgroundColor: subtlePillBg }]}>
           <TouchableOpacity
-            style={[
-              styles.stepBtn,
-              {
-                backgroundColor: theme.surfaceVariants.containerHighest,
-                opacity: lineHeightMultiplier <= MIN_LINE_HEIGHT_MULTIPLIER + 0.005 ? 0.35 : 1,
-              },
-            ]}
-            disabled={lineHeightMultiplier <= MIN_LINE_HEIGHT_MULTIPLIER + 0.005}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setLineHeightMultiplier(lineHeightMultiplier - 0.05);
-            }}
+            style={[styles.stepperBtn, !canDecreaseLeading && { opacity: 0.32 }]}
+            disabled={!canDecreaseLeading}
+            activeOpacity={0.65}
+            onPress={() => stepLeading(-0.05)}
+            accessibilityRole="button"
             accessibilityLabel={t.lineSpacingDecrease}
           >
-            <MaterialIcons name="remove" size={20} color={theme.primary} />
+            <AppMenuIcon
+              ios="minus"
+              android="remove"
+              size={15}
+              containerSize={16}
+              weight="semibold"
+              color={accentColor}
+            />
           </TouchableOpacity>
-          <Slider
-            style={styles.slider}
-            minimumValue={MIN_LINE_HEIGHT_MULTIPLIER}
-            maximumValue={MAX_LINE_HEIGHT_MULTIPLIER}
-            step={0.05}
-            value={lineHeightMultiplier}
-            onValueChange={(val) => setLineHeightMultiplier(val)}
-            minimumTrackTintColor={theme.primary}
-            maximumTrackTintColor={theme.surfaceVariants.containerHighest}
-            thumbTintColor={theme.primary}
-          />
+
+          <View style={[styles.stepperDivider, { backgroundColor: dividerColor }]} />
+
+          <Text style={[styles.leadingReadout, { color: theme.onSurface }]}>
+            {`${lineHeightMultiplier.toFixed(2)}×`}
+          </Text>
+
+          <View style={[styles.stepperDivider, { backgroundColor: dividerColor }]} />
+
           <TouchableOpacity
-            style={[
-              styles.stepBtn,
-              {
-                backgroundColor: theme.surfaceVariants.containerHighest,
-                opacity: lineHeightMultiplier >= MAX_LINE_HEIGHT_MULTIPLIER - 0.005 ? 0.35 : 1,
-              },
-            ]}
-            disabled={lineHeightMultiplier >= MAX_LINE_HEIGHT_MULTIPLIER - 0.005}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setLineHeightMultiplier(lineHeightMultiplier + 0.05);
-            }}
+            style={[styles.stepperBtn, !canIncreaseLeading && { opacity: 0.32 }]}
+            disabled={!canIncreaseLeading}
+            activeOpacity={0.65}
+            onPress={() => stepLeading(0.05)}
+            accessibilityRole="button"
             accessibilityLabel={t.lineSpacingIncrease}
           >
-            <MaterialIcons name="add" size={20} color={theme.primary} />
+            <AppMenuIcon
+              ios="plus"
+              android="add"
+              size={15}
+              containerSize={16}
+              weight="semibold"
+              color={accentColor}
+            />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Sanctuary Reading Brightness */}
-      {brightnessPct !== null && (
-        <View
-          style={[
-            styles.brightnessWrap,
-            { borderTopColor: theme.outlineVariant + '30' },
-          ]}
-        >
-          <View style={styles.brightnessHeader}>
-            <Text style={[styles.brightnessLabel, { color: theme.onSurface }]}>
-              {t.brightnessTitle}
-            </Text>
-            <View style={styles.headerActions}>
-              <Text style={[styles.brightnessVal, { color: theme.onSurfaceVariant }]}>
-                {`${brightnessPct}%`}
-              </Text>
-              {brightnessOverridden && (
-                <TouchableOpacity
-                  style={[styles.resetBtn, { backgroundColor: theme.primary + '16' }]}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setBrightnessOverridden(false);
-                    void restoreSanctuaryBrightness().then((restored) => {
-                      if (typeof restored === 'number') {
-                        setBrightnessPct(Math.min(100, Math.max(8, Math.round(restored * 100))));
-                      }
-                    });
-                  }}
-                >
-                  <Text style={[styles.resetText, { color: theme.primary }]}>
-                    {t.brightnessReset}
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-
+      {/* Row 3: Slim Sanctuary Reading Brightness Row */}
+      {brightnessPct !== null ? (
+        <View style={[styles.brightnessBlock, { borderTopColor: dividerColor }]}>
           <View style={styles.controlsRow}>
-            <MaterialIcons name="brightness-low" size={19} color={theme.onSurfaceVariant} />
+            <AppMenuIcon
+              ios="sun.min"
+              android="brightness-low"
+              size={16}
+              containerSize={18}
+              color={theme.onSurfaceVariant}
+            />
             <Slider
               style={styles.slider}
               minimumValue={8}
@@ -442,14 +384,39 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
                 setBrightnessOverridden(true);
                 void setSanctuaryBrightness(next / 100);
               }}
-              minimumTrackTintColor={theme.primary}
-              maximumTrackTintColor={theme.surfaceVariants.containerHighest}
-              thumbTintColor={theme.primary}
+              minimumTrackTintColor={accentColor}
+              maximumTrackTintColor={trackMaxTint}
+              thumbTintColor={isIOS ? undefined : accentColor}
             />
-            <MaterialIcons name="brightness-high" size={20} color={theme.primary} />
+            <AppMenuIcon
+              ios="sun.max.fill"
+              android="brightness-high"
+              size={18}
+              containerSize={20}
+              color={accentColor}
+            />
+            {brightnessOverridden ? (
+              <TouchableOpacity
+                style={[styles.autoPill, { backgroundColor: chipBg }]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setBrightnessOverridden(false);
+                  void restoreSanctuaryBrightness().then((restored) => {
+                    if (typeof restored === 'number') {
+                      setBrightnessPct(Math.min(100, Math.max(8, Math.round(restored * 100))));
+                    }
+                  });
+                }}
+              >
+                <Text style={[styles.autoPillText, { color: accentColor }]}>
+                  {t.brightnessReset}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
-      )}
+      ) : null}
     </View>
   );
 
@@ -463,29 +430,40 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
       navigationBarTranslucent
       onRequestClose={animateClose}
     >
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <KeyboardAvoidingView
-          behavior={isIOS ? 'padding' : undefined}
-          style={styles.overlay}
-        >
+      <GestureHandlerRootView style={styles.gestureRoot}>
+        <View style={styles.overlay}>
           <Animated.View
             pointerEvents="none"
-            style={[StyleSheet.absoluteFill, styles.backdropBg, backdropAnimStyle]}
+            style={[
+              StyleSheet.absoluteFill,
+              isIOS ? styles.iosBackdropBg : styles.androidBackdropBg,
+              backdropAnimStyle,
+            ]}
           />
           <GestureDetector gesture={backdropPan}>
             <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
           </GestureDetector>
 
-          <Animated.View style={[{ width: '100%' }, sheetAnimStyle]}>
+          <Animated.View pointerEvents="box-none" style={[styles.sheetHost, popoverAnimStyle]}>
             {isIOS ? (
               <View
-                style={{
-                  marginHorizontal: 16,
-                  marginBottom: iosPopoverBottom,
-                }}
+                pointerEvents="box-none"
+                style={[
+                  styles.iosPopoverWrap,
+                  { marginBottom: iosPopoverBottom },
+                ]}
               >
-                <SheetGrabber />
-                <GlassSurface intensity={65} style={styles.iosPopover}>
+                <GlassSurface
+                  intensity={68}
+                  glassEffectStyle="regular"
+                  style={[
+                    styles.iosPopover,
+                    {
+                      shadowColor: '#000000',
+                      shadowOpacity: isDarkMode ? 0.46 : 0.14,
+                    },
+                  ]}
+                >
                   {content}
                 </GlassSurface>
               </View>
@@ -504,49 +482,58 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               </View>
             )}
           </Animated.View>
-        </KeyboardAvoidingView>
+        </View>
       </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  gestureRoot: {
+    flex: 1,
+  },
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
   },
-  backdropBg: {
+  // Near-clear iOS backdrop so live hymn typography & brightness changes show clearly behind the Liquid Glass popover
+  iosBackdropBg: {
+    backgroundColor: 'rgba(0,0,0,0.08)',
+  },
+  androidBackdropBg: {
     backgroundColor: 'rgba(0,0,0,0.28)',
+  },
+  sheetHost: {
+    width: '100%',
+  },
+  iosPopoverWrap: {
+    marginHorizontal: 16,
+    maxWidth: 420,
+    width: '100%',
+    alignSelf: 'center',
   },
   iosPopover: {
     borderRadius: 24,
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 18,
-    maxWidth: 540,
+    borderCurve: 'continuous',
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 14,
     width: '100%',
-    alignSelf: 'center',
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 10 },
   },
   androidSheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     paddingTop: 10,
     elevation: 16,
-    maxWidth: 600,
+    maxWidth: 540,
     width: '100%',
     alignSelf: 'center',
   },
   inner: {
-    gap: 14,
-  },
-  grabber: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    opacity: 0.35,
-    marginBottom: 2,
+    gap: 10,
   },
   headerRow: {
     flexDirection: 'row',
@@ -554,57 +541,35 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  title: {
-    ...fonts.sansSemiBold,
-    fontSize: 16,
-  },
-  headerActions: {
+  titleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 1,
   },
-  pxInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    gap: 3,
+  title: {
+    ...fonts.sansSemiBold,
+    fontSize: 15,
+    letterSpacing: -0.2,
   },
-  pxInput: {
-    ...fonts.sansBold,
-    fontSize: 14,
-    minWidth: 26,
-    textAlign: 'right',
-    padding: 0,
+  valueBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
-  pxUnit: {
-    ...fonts.sansMedium,
+  valueBadgeText: {
+    ...fonts.sansSemiBold,
     fontSize: 12,
-    opacity: 0.7,
+    fontVariant: ['tabular-nums'],
   },
-  resetBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
+  resetPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
   resetText: {
     ...fonts.sansSemiBold,
     fontSize: 12.5,
-  },
-  previewBox: {
-    minHeight: 74,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previewText: {
-    ...fonts.regular,
-    textAlign: 'center',
   },
   controlsRow: {
     flexDirection: 'row',
@@ -612,33 +577,82 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stepBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  stepLabelSmall: {
+    ...fonts.sansBold,
+    fontSize: 13,
+    letterSpacing: -0.3,
+  },
+  stepLabelLarge: {
+    ...fonts.sansBold,
+    fontSize: 15.5,
+    letterSpacing: -0.3,
+  },
   slider: {
     flex: 1,
-    height: 40,
+    height: 34,
   },
-  brightnessWrap: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 12,
-    gap: 6,
-  },
-  brightnessHeader: {
+  sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    gap: 10,
   },
-  brightnessLabel: {
+  leadingLabelWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flexShrink: 1,
+  },
+  rowLabel: {
     ...fonts.sansSemiBold,
-    fontSize: 14,
+    fontSize: 13.5,
+    letterSpacing: -0.1,
   },
-  brightnessVal: {
+  stepperCapsule: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 999,
+    height: 34,
+    paddingHorizontal: 4,
+  },
+  stepperBtn: {
+    width: 34,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 16,
+  },
+  leadingReadout: {
     ...fonts.sansSemiBold,
     fontSize: 13,
+    fontVariant: ['tabular-nums'],
+    minWidth: 52,
+    textAlign: 'center',
+    paddingHorizontal: 6,
+  },
+  brightnessBlock: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 9,
+  },
+  autoPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  autoPillText: {
+    ...fonts.sansSemiBold,
+    fontSize: 11.5,
   },
 });
-

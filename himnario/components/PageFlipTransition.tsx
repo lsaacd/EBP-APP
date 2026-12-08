@@ -1,41 +1,44 @@
 /**
- * PageFlipTransition — Realistic 3D book-style page-flip engine for hymn navigation.
+ * PageFlipTransition — 120fps Physical 3-Layer Paper-Curl Engine for Hymn Navigation.
  *
- * Key differences from the previous version:
- *   1. Renders adjacent hymn content (prev/next) as UNDERLAY pages so the user
- *      sees the destination hymn during the swipe — not a blank background.
- *   2. Uses the BookSpine and PageShadow sub-components for visual depth.
- *   3. The foreground page folds away with 3D perspective + rotateY + scale,
- *      while the background page scales up from a slightly-zoomed-out resting state.
- *
- * Built for react-native-reanimated v4 + react-native-gesture-handler v2.28+
- * (uses Gesture.Pan / GestureDetector — NOT the legacy PanGestureHandler).
+ * Mirrors the companion website's Turn.js / Heyzine fold-bisector paper-curl engine
+ * (`docs/js/page-flip.js` + `docs/css/reading-player.css`) natively on the UI thread
+ * with react-native-reanimated v4 + react-native-gesture-handler v2:
+ *   - Zero static book spine or left grey gradient bar at rest (pure serene reading canvas).
+ *   - Layer 1: Revealed incoming hymn underlay + seam-locked cast shadow + dynamic turn-only spine shadow.
+ *   - Layer 2: Diagonal fold-clipped active foreground page (stationary pixels, preserves ScrollView scroll offset).
+ *   - Layer 3: Dark flipped-page underside drop shadow + curled reverse-paper leaf with mirrored ink bleed-through
+ *              and crease-locked 3D cylindrical specular highlight.
+ *   - Supports top-corner, sleek angled mid-side, and bottom-corner swipe gestures as well as
+ *     imperative `< prev` / `next >` parabolic button turns (`ref.current?.turn(dir)`).
  */
-import React, { useEffect } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { Dimensions, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
-  Extrapolation,
-  interpolate,
+  cancelAnimation,
   runOnJS,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
-  type WithTimingConfig,
 } from 'react-native-reanimated';
-import { PageShadow } from './PageFlip/PageShadow';
-import { BookSpine } from './PageFlip/BookSpine';
+import { LinearGradient } from 'expo-linear-gradient';
 
-// ── Types ─────────────────────────────────────────────────
 export type FlipDirection = 'left' | 'right';
 
+export interface PageFlipTransitionHandle {
+  /** Trigger a realistic physical parabolic paper-curl turn programmatically (`'right'` = next, `'left'` = prev). */
+  turn: (dir: FlipDirection) => boolean;
+}
+
 export type PageFlipTransitionProps = {
-  /** Unique key for the current page — resets animations when changed */
+  /** Unique key for the current page — resets curl cleanly when the hymn route commits */
   pageKey: string;
   /** Direction of the last transition */
   direction: FlipDirection;
-  /** Called when the user completes a swipe-to-flip gesture */
+  /** Called when a swipe or programmatic turn finishes curling across the page */
   onSwipeFlip?: (direction: FlipDirection) => void;
   /** Whether swipe gestures are enabled */
   gestureEnabled?: boolean;
@@ -43,266 +46,1128 @@ export type PageFlipTransitionProps = {
   hasPrev?: boolean;
   /** Whether there is a next page to flip to */
   hasNext?: boolean;
-  /** The current page content */
+  /** The current interactive page content */
   children: React.ReactNode;
-  /** Render function for the previous page preview (shown underneath during right swipe) */
+  /** Render function for the previous page preview (revealed underneath during left-to-right curl) */
   renderPrevPage?: () => React.ReactNode;
-  /** Render function for the next page preview (shown underneath during left swipe) */
+  /** Render function for the next page preview (revealed underneath during right-to-left curl) */
   renderNextPage?: () => React.ReactNode;
-  /** Theme mode — drives shadow intensity */
+  /** Optional lightweight preview of the current page for subtle mirrored ink bleed-through on the curled back flap */
+  renderCurrentBack?: () => React.ReactNode;
+  /** Theme mode — drives warm cream vs obsidian underside paper & shadow intensities */
   isDarkMode: boolean;
 };
 
-// ── Constants ─────────────────────────────────────────────
-const SCREEN_W = Dimensions.get('window').width;
+interface FoldGeometry {
+  active: number;
+  dir: number; // 1 = next (curling right edge leftward), -1 = prev (curling left edge rightward)
+  isTop: number; // 1 = top corner, 0 = bottom corner
+  liftOp: number;
+  spineOp: number;
+  clipTx: number;
+  clipTy: number;
+  clipDeg: number;
+  frontTx: number;
+  frontTy: number;
+  frontDeg: number;
+  fwrapTx: number;
+  fwrapTy: number;
+  fwrapDeg: number;
+  fpageTx: number;
+  fpageTy: number;
+  fpageDeg: number;
+  shadeTx: number;
+  shadeTy: number;
+  shadeDeg: number;
+}
 
-const FLIP_CONFIG: WithTimingConfig = {
-  duration: 480,
-  easing: Easing.out(Easing.quad),
+const REST_GEOMETRY: FoldGeometry = {
+  active: 0,
+  dir: 1,
+  isTop: 0,
+  liftOp: 0,
+  spineOp: 0,
+  clipTx: 0,
+  clipTy: 0,
+  clipDeg: 0,
+  frontTx: 0,
+  frontTy: 0,
+  frontDeg: 0,
+  fwrapTx: 0,
+  fwrapTy: 0,
+  fwrapDeg: 0,
+  fpageTx: 0,
+  fpageTy: 0,
+  fpageDeg: 0,
+  shadeTx: 0,
+  shadeTy: 0,
+  shadeDeg: 0,
 };
 
-// ── Component ─────────────────────────────────────────────
-export default function PageFlipTransition({
-  pageKey,
-  direction,
-  onSwipeFlip,
-  gestureEnabled = true,
-  hasPrev = false,
-  hasNext = false,
-  children,
-  renderPrevPage,
-  renderNextPage,
-  isDarkMode,
-}: PageFlipTransitionProps) {
-  // ── Animation Shared Values ──────────────────────────────
-  
-  // dragX: Tracks the active touch's horizontal displacement in absolute pixels.
-  // Swiping left yields negative values; swiping right yields positive values.
-  const dragX = useSharedValue(0);
-  
-  // startX: Records the starting position of the dragX at the moment the gesture initiates.
-  const startX = useSharedValue(0);
-  
-  // progress: Normalizes dragX relative to the screen width (values ranging from -1.0 to +1.0).
-  // This normalized float acts as the driver for all physical and visual interpolations.
-  const progress = useSharedValue(0);
-  
-  // isAnimating: A thread-safe boolean lock that prevents touch input from interrupting
-  // active snapping/timing animations.
-  const isAnimating = useSharedValue(false);
-
-  // ── Reset Cycle ─────────────────────────────────────────
-  // Whenever the active page changes (identified by pageKey), we instantly reset all animation
-  // shared values to zero and release any locks to allow immediate user interaction on the new page.
-  useEffect(() => {
-    dragX.value = 0;
-    progress.value = 0;
-    isAnimating.value = false;
-  }, [pageKey]);
-
-  // handleFlipComplete: Bridging function to notify the React state tree that the flip animation
-  // has completed. Triggered at the end of the physics timing loop.
-  const handleFlipComplete = (dir: FlipDirection) => {
-    if (onSwipeFlip) onSwipeFlip(dir);
+/**
+ * Converts a CSS transform `translate(tx, ty) rotate(deg)` around local pivot `(ox, oy)`
+ * into an algebraically identical React Native center-pivot `(w/2, h/2)` translation + rotation.
+ */
+function toCenterPivot(
+  tx: number,
+  ty: number,
+  deg: number,
+  ox: number,
+  oy: number,
+  w: number,
+  h: number,
+): { tx: number; ty: number; deg: number } {
+  'worklet';
+  const rad = (deg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const dx = ox - w * 0.5;
+  const dy = oy - h * 0.5;
+  return {
+    tx: tx + dx - (dx * cos - dy * sin),
+    ty: ty + dy - (dx * sin + dy * cos),
+    deg,
   };
+}
 
-  // ── Gesture Handler (Gesture.Pan) ─────────────────────────
-  // Implements the gesture interface powered by react-native-gesture-handler.
-  const panGesture = Gesture.Pan()
-    .enabled(gestureEnabled)
-    .activeOffsetX([-15, 15]) // Ignore tiny jittery taps; require a 15px horizontal intent
-    .onStart(() => {
-      'worklet'; // Mark as a worklet to ensure this runs at 120fps on the UI thread
-      if (isAnimating.value) return;
-      startX.value = dragX.value;
-    })
-    .onUpdate((event) => {
-      'worklet';
-      if (isAnimating.value) return;
+/** Two-pass Heyzine w() two-circle spine-hinge physical paper radius constraint. */
+function clampToSpineWorklet(
+  px: number,
+  py: number,
+  isLeft: boolean,
+  isTop: boolean,
+  W: number,
+  H: number,
+): { x: number; y: number } {
+  'worklet';
+  const isRight = !isLeft;
+  const cornerY = isTop ? 0 : H;
+  const spineX = isRight ? 0 : W;
+  const diag = Math.hypot(W, H);
 
-      let newX = startX.value + event.translationX;
+  let x = px;
+  let y = py;
+  for (let pass = 0; pass < 2; pass += 1) {
+    // Hinge 1: same-edge spine corner (radius W)
+    const dx1 = x - spineX;
+    const dy1 = y - cornerY;
+    const d1 = Math.hypot(dx1, dy1);
+    if (d1 > W && d1 > 0.001) {
+      x = spineX + (dx1 * W) / d1;
+      y = cornerY + (dy1 * W) / d1;
+    }
+    // Hinge 2: opposite spine corner (radius hypot(W, H))
+    const oppY = H - cornerY;
+    const dx2 = x - spineX;
+    const dy2 = y - oppY;
+    const d2 = Math.hypot(dx2, dy2);
+    if (d2 > diag && d2 > 0.001) {
+      x = spineX + (dx2 * diag) / d2;
+      y = oppY + (dy2 * diag) / d2;
+    }
+  }
+  x = isRight ? Math.min(W - 1, x) : Math.max(1, x);
+  return { x, y };
+}
 
-      // ── Spring-back dampening (Rubber banding) ──────────
-      // If the user tries to turn pages when there is no neighboring hymn (e.g., swiping past
-      // the first or last song), we damp the touch offset by 85% to give organic resistance.
-      if (newX > 0 && !hasPrev) newX = newX * 0.15;
-      if (newX < 0 && !hasNext) newX = newX * 0.15;
+const INITIAL_WIN = Dimensions.get('window');
 
-      dragX.value = newX;
-      progress.value = newX / SCREEN_W;
-    })
-    .onEnd((event) => {
-      'worklet';
-      if (isAnimating.value) return;
-
-      const velocity = event.velocityX;
-      const dragDistance = dragX.value;
-      const threshold = SCREEN_W * 0.35; // Flip happens if dragged past 35% of screen width
-
-      // ── Snap Point Physics ──────────────────────────────
-      // Choose whether to complete the turn (snap to ±SCREEN_W) or bounce back to rest (snap to 0).
-      // A quick flick (velocity exceeding 500px/sec) in the correct direction triggers a flip instantly.
-      let targetX = 0;
-      if (dragDistance < -threshold || (dragDistance < 0 && velocity < -500)) {
-        if (hasNext) targetX = -SCREEN_W;
-      } else if (dragDistance > threshold || (dragDistance > 0 && velocity > 500)) {
-        if (hasPrev) targetX = SCREEN_W;
-      }
-
-      isAnimating.value = true;
-
-      // ── Velocity-Aware Custom Snapping Duration ──────────
-      // The snap timing is calculated using the distance left to travel and initial flick speed.
-      // High-speed flicks result in brief, snappy transitions; slow releases transition smoothly.
-      const remainingDistance = Math.abs(dragX.value - targetX);
-      const velocityFactor = Math.min(Math.abs(velocity) / 2000, 1);
-      const baseDuration = FLIP_CONFIG.duration ?? 480;
-      const duration = Math.max(
-        baseDuration * (1 - velocityFactor * 0.5) * (remainingDistance / SCREEN_W),
-        180, // Minimum duration clamp to avoid abrupt visually jarring snaps
-      );
-
-      // Animate drag offset and progress in sync
-      dragX.value = withTiming(targetX, { ...FLIP_CONFIG, duration });
-      progress.value = withTiming(
-        targetX / SCREEN_W,
-        { ...FLIP_CONFIG, duration },
-        () => {
-          if (targetX !== 0) {
-            // Success! Determine flip direction and safely dispatch state transition to the JS thread.
-            const finishedDir: FlipDirection = targetX < 0 ? 'right' : 'left';
-            runOnJS(handleFlipComplete)(finishedDir);
-          } else {
-            // Bounced back to original page; unlock animations
-            isAnimating.value = false;
-          }
-        },
-      );
+const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransitionProps>(
+  function PageFlipTransition(
+    {
+      pageKey,
+      onSwipeFlip,
+      gestureEnabled = true,
+      hasPrev = false,
+      hasNext = false,
+      children,
+      renderPrevPage,
+      renderNextPage,
+      renderCurrentBack,
+      isDarkMode,
+    },
+    ref,
+  ) {
+    const [dims, setDims] = useState(() => {
+      const w = Math.max(320, Math.round(INITIAL_WIN.width));
+      const h = Math.max(320, Math.round(INITIAL_WIN.height));
+      return { w, h, x: Math.ceil(Math.hypot(w, h)) + 8 };
     });
 
-  // ── Animated styles ─────────────────────────────────────
+    const svW = useSharedValue(dims.w);
+    const svH = useSharedValue(dims.h);
+    const svX = useSharedValue(dims.x);
 
-  // 1. Foreground active page: Folds away in 3D space.
-  // Combines 3D perspective projection, Y-axis rotation (up to 75deg), and subtle scale-down (to 92%)
-  // to give a paper sheet folding-away depth sensation.
-  const activePageStyle = useAnimatedStyle(() => {
-    // Maps progress (-1 to 1) into degrees rotation.
-    // Right-to-left swipe yields positive 75deg tilt; left-to-right yields negative 75deg tilt.
-    const rotateY = interpolate(
-      progress.value,
-      [-1, 0, 1],
-      [75, 0, -75],
-      Extrapolation.CLAMP,
+    // Curl state shared values (driven 100% on UI thread)
+    const svActive = useSharedValue(0); // 0 = rest, 1 = dragging or animating
+    const svAnimating = useSharedValue(0); // 1 = settling/completing animation locked
+    const svDir = useSharedValue(1); // 1 = next (right-to-left), -1 = prev (left-to-right)
+    const svIsTop = useSharedValue(0); // 1 = top corner, 0 = bottom corner
+    const svMidSide = useSharedValue(0); // 1 = initiated in middle 50% vertical zone
+
+    // Current peeled corner point (px, py)
+    const svPx = useSharedValue(dims.w - 1);
+    const svPy = useSharedValue(dims.h);
+
+    // Parabolic release / programmatic turn interpolators
+    const svUseArc = useSharedValue(0);
+    const svAnimT = useSharedValue(0);
+    const svFromX = useSharedValue(0);
+    const svFromY = useSharedValue(0);
+    const svToX = useSharedValue(0);
+    const svToY = useSharedValue(0);
+    const svArcLiftY = useSharedValue(0);
+
+    const svHasPrev = useSharedValue(hasPrev ? 1 : 0);
+    const svHasNext = useSharedValue(hasNext ? 1 : 0);
+    useEffect(() => {
+      svHasPrev.value = hasPrev ? 1 : 0;
+      svHasNext.value = hasNext ? 1 : 0;
+    }, [hasPrev, hasNext, svHasNext, svHasPrev]);
+
+    const safetyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const clearSafetyTimer = useCallback(() => {
+      if (safetyResetTimerRef.current) {
+        clearTimeout(safetyResetTimerRef.current);
+        safetyResetTimerRef.current = null;
+      }
+    }, []);
+
+    const resetToRest = useCallback(() => {
+      clearSafetyTimer();
+      cancelAnimation(svAnimT);
+      svUseArc.value = 0;
+      svAnimT.value = 0;
+      svAnimating.value = 0;
+      svActive.value = 0;
+    }, [clearSafetyTimer, svActive, svAnimT, svAnimating, svUseArc]);
+
+    // Reset synchronously on pageKey commit so there is zero 1-frame flash between underlay and new active page
+    useLayoutEffect(() => {
+      resetToRest();
+    }, [pageKey, resetToRest]);
+
+    useEffect(() => clearSafetyTimer, [clearSafetyTimer]);
+
+    const handleLayout = useCallback(
+      (e: LayoutChangeEvent) => {
+        const w = Math.max(240, Math.round(e.nativeEvent.layout.width));
+        const h = Math.max(240, Math.round(e.nativeEvent.layout.height));
+        if (w !== dims.w || h !== dims.h) {
+          const x = Math.ceil(Math.hypot(w, h)) + 8;
+          svW.value = w;
+          svH.value = h;
+          svX.value = x;
+          setDims({ w, h, x });
+        }
+      },
+      [dims.h, dims.w, svH, svW, svX],
     );
 
-    // Subtle scale shrink creates a beautiful ambient distance effect.
-    const scale = interpolate(
-      Math.abs(progress.value),
-      [0, 1],
-      [1, 0.92],
-      Extrapolation.CLAMP,
+    const notifyFlipComplete = useCallback(
+      (dir: FlipDirection) => {
+        clearSafetyTimer();
+        // Safety fallback in case parent chooses not to change pageKey
+        safetyResetTimerRef.current = setTimeout(() => {
+          resetToRest();
+        }, 650);
+        onSwipeFlip?.(dir);
+      },
+      [clearSafetyTimer, onSwipeFlip, resetToRest],
     );
 
-    // Parallax factor: Displacing translateX by 60% of the drag creates an organic folding paper curl.
-    const translateX = dragX.value * 0.6;
+    // Imperative programmatic page-curl turn (used when tapping `< 290` or `292 >` buttons)
+    useImperativeHandle(
+      ref,
+      () => ({
+        turn(dir: FlipDirection): boolean {
+          const dirNum = dir === 'right' ? 1 : -1;
+          if (dirNum > 0 && !hasNext) return false;
+          if (dirNum < 0 && !hasPrev) return false;
+          if (svAnimating.value === 1) return false;
 
-    return {
-      transform: [
-        { perspective: 1200 }, // Standard viewport lens distance for natural 3D projection
-        { translateX },
-        { rotateY: `${rotateY}deg` },
-        { scale },
-      ],
-      opacity: interpolate(
-        Math.abs(progress.value),
-        [0, 0.8, 1],
-        [1, 0.7, 0.3], // Slightly dim/fade the page as it folds off-screen
-        Extrapolation.CLAMP,
-      ),
-      zIndex: 2,
-    };
-  });
+          clearSafetyTimer();
+          cancelAnimation(svAnimT);
 
-  // 2. Background underlay page: Slides/scales forward.
-  // Initially starts 5% scaled-down and partially transparent. As the user swipes the foreground,
-  // the background underlay smoothly scales to 1.0 and goes to full opacity.
-  const backgroundPageStyle = useAnimatedStyle(() => {
-    const absProgress = Math.abs(progress.value);
+          const W = svW.value;
+          const H = svH.value;
+          const startX = dirNum > 0 ? W - 28 : 28;
+          const startY = H - 22;
+          const targetX = dirNum > 0 ? -W : 2 * W;
+          const targetY = H;
+          const arcLift = -Math.min(180, H * 0.22);
 
-    return {
-      opacity: interpolate(
-        absProgress,
-        [0, 0.15, 1],
-        [0, 0.6, 1], // Fades in quickly at start of swipe so there's no black flash
-        Extrapolation.CLAMP,
-      ),
-      transform: [
-        {
-          scale: interpolate(
-            absProgress,
-            [0, 1],
-            [0.95, 1],
-            Extrapolation.CLAMP,
-          ),
+          svDir.value = dirNum;
+          svIsTop.value = 0;
+          svMidSide.value = 0;
+          svPx.value = startX;
+          svPy.value = startY;
+          svFromX.value = startX;
+          svFromY.value = startY;
+          svToX.value = targetX;
+          svToY.value = targetY;
+          svArcLiftY.value = arcLift;
+          svAnimT.value = 0;
+          svUseArc.value = 1;
+          svAnimating.value = 1;
+          svActive.value = 1;
+
+          svAnimT.value = withTiming(
+            1,
+            { duration: 400, easing: Easing.out(Easing.cubic) },
+            (finished) => {
+              if (finished) {
+                runOnJS(notifyFlipComplete)(dir);
+              }
+            },
+          );
+          return true;
         },
+      }),
+      [
+        clearSafetyTimer,
+        hasNext,
+        hasPrev,
+        notifyFlipComplete,
+        svActive,
+        svAnimT,
+        svAnimating,
+        svArcLiftY,
+        svDir,
+        svFromX,
+        svFromY,
+        svH,
+        svIsTop,
+        svMidSide,
+        svPx,
+        svPy,
+        svToX,
+        svToY,
+        svUseArc,
+        svW,
       ],
-      zIndex: 1,
-    };
-  });
+    );
 
-  // 3. Dynamic display toggles:
-  // Decouples rendering pipeline to ensure that during a left swipe, only the NEXT page's
-  // underlay renders, and during a right swipe, only the PREVIOUS page renders.
-  const showNextStyle = useAnimatedStyle(() => ({
-    display: progress.value <= 0 ? 'flex' : 'none',
-  }));
+    // ── Interactive Pan Gesture (120fps UI-thread worklet) ───────────────
+    const panGesture = Gesture.Pan()
+      .enabled(gestureEnabled)
+      .activeOffsetX([-14, 14])
+      .failOffsetY([-18, 18])
+      .onStart((e) => {
+        'worklet';
+        if (svAnimating.value === 1) return;
 
-  const showPrevStyle = useAnimatedStyle(() => ({
-    display: progress.value >= 0 ? 'flex' : 'none',
-  }));
+        const W = svW.value;
+        const H = svH.value;
+        const dirNum = e.translationX <= 0 ? 1 : -1;
+        const relY = Math.max(0, Math.min(H, e.y));
+        const midSide = relY > H * 0.24 && relY < H * 0.74;
+        const isTop = relY < (midSide ? H * 0.49 : H * 0.36);
 
-  // ── Render Tree ──────────────────────────────────────────
-  // The layout layers are structured as follows:
-  // Layer 1 (Underlays): The next or previous static hymn previews (rendered behind).
-  // Layer 2 (Foreground): The active page, containing the full interactive scroll and BookSpine.
-  // Layer 3 (Overlay Shadows): The floating PageShadow that spans the fold crest.
-  return (
-    <GestureDetector gesture={panGesture}>
-      <View style={styles.container}>
-        {/* Underlay: Next Page Preview (rendered during left swiping) */}
-        {hasNext && renderNextPage && (
-          <Animated.View style={[StyleSheet.absoluteFill, backgroundPageStyle, showNextStyle]}>
-            {renderNextPage()}
+        svDir.value = dirNum;
+        svMidSide.value = midSide ? 1 : 0;
+        svIsTop.value = isTop ? 1 : 0;
+        svUseArc.value = 0;
+
+        const initPull = 20;
+        svPx.value = dirNum > 0 ? W - initPull : initPull;
+        svPy.value = midSide ? (isTop ? 12 : H - 12) : Math.max(2, Math.min(H - 2, relY));
+        svActive.value = 1;
+      })
+      .onUpdate((e) => {
+        'worklet';
+        if (svAnimating.value === 1 || svActive.value === 0) return;
+
+        const W = svW.value;
+        const H = svH.value;
+        const dirNum = svDir.value;
+        const canTurn = dirNum > 0 ? svHasNext.value === 1 : svHasPrev.value === 1;
+        const rawMoved = dirNum > 0 ? -e.translationX : e.translationX;
+        const clampedMoved = Math.max(0, rawMoved);
+
+        // Tactile bound-page resistance when at Hymn #1 or last hymn; natural 1.55x paper pull otherwise
+        const pullPx = canTurn
+          ? Math.max(6, Math.min(W * 1.96, 20 + clampedMoved * 1.55))
+          : Math.max(4, Math.min(46, clampedMoved * 0.2));
+
+        const mappedX = dirNum > 0 ? W - pullPx : pullPx;
+
+        if (svMidSide.value === 1) {
+          if (Math.abs(e.translationY) > 22) {
+            svIsTop.value = e.translationY > 0 ? 1 : 0;
+          }
+          const ty = Math.max(6, Math.min(H * 0.52, 10 + Math.abs(e.translationY) * 0.65));
+          svPy.value = svIsTop.value === 1 ? ty : H - ty;
+        } else {
+          const relY = Math.max(2, Math.min(H - 2, e.y));
+          svPy.value = relY;
+        }
+        svPx.value = mappedX;
+      })
+      .onEnd((e) => {
+        'worklet';
+        if (svAnimating.value === 1 || svActive.value === 0) return;
+
+        const W = svW.value;
+        const H = svH.value;
+        const dirNum = svDir.value;
+        const isTop = svIsTop.value === 1;
+        const canTurn = dirNum > 0 ? svHasNext.value === 1 : svHasPrev.value === 1;
+        const moved = dirNum > 0 ? -e.translationX : e.translationX;
+        const speedToward = dirNum > 0 ? -e.velocityX : e.velocityX;
+
+        const commit =
+          canTurn &&
+          speedToward > -360 &&
+          (moved > W * 0.22 || (moved > 24 && speedToward > 420));
+
+        svFromX.value = svPx.value;
+        svFromY.value = svPy.value;
+
+        if (commit) {
+          const targetX = dirNum > 0 ? -W : 2 * W;
+          const targetY = isTop ? 0 : H;
+          const speedBoost = Math.min(1, Math.max(0, speedToward / 2200));
+          const remRatio = Math.min(1, Math.abs(targetX - svPx.value) / (2 * W));
+          const duration = Math.round(Math.max(185, Math.min(320, 310 * remRatio * (1 - speedBoost * 0.35) + 95)));
+          const subtleArc = svMidSide.value === 1 ? (isTop ? 24 : -24) : (isTop ? 48 : -48);
+
+          svToX.value = targetX;
+          svToY.value = targetY;
+          svArcLiftY.value = subtleArc * remRatio;
+          svAnimT.value = 0;
+          svUseArc.value = 1;
+          svAnimating.value = 1;
+
+          const finishedDir: FlipDirection = dirNum > 0 ? 'right' : 'left';
+          svAnimT.value = withTiming(
+            1,
+            { duration, easing: Easing.out(Easing.cubic) },
+            (finished) => {
+              if (finished) {
+                runOnJS(notifyFlipComplete)(finishedDir);
+              }
+            },
+          );
+        } else {
+          // Smoothly lay the peeled paper corner back flat onto the page
+          const restX = dirNum > 0 ? W - 1 : 1;
+          const restY = isTop ? 0 : H;
+          svToX.value = restX;
+          svToY.value = restY;
+          svArcLiftY.value = 0;
+          svAnimT.value = 0;
+          svUseArc.value = 1;
+          svAnimating.value = 1;
+
+          svAnimT.value = withTiming(
+            1,
+            { duration: 210, easing: Easing.out(Easing.cubic) },
+            (finished) => {
+              if (finished) {
+                svUseArc.value = 0;
+                svAnimating.value = 0;
+                svActive.value = 0;
+              }
+            },
+          );
+        }
+      });
+
+    // ── Single-Pass UI-Thread Fold Solver (computed once per frame) ──────
+    const fold = useDerivedValue<FoldGeometry>(() => {
+      if (svActive.value === 0) {
+        return REST_GEOMETRY;
+      }
+
+      const W = svW.value;
+      const H = svH.value;
+      const X = svX.value;
+      const dir = svDir.value;
+      const isLeft = dir < 0;
+      const isTop = svIsTop.value === 1;
+
+      let pxIn = svPx.value;
+      let pyIn = svPy.value;
+      if (svUseArc.value === 1) {
+        const t = svAnimT.value;
+        pxIn = svFromX.value + (svToX.value - svFromX.value) * t;
+        pyIn =
+          svFromY.value +
+          (svToY.value - svFromY.value) * t +
+          Math.sin(t * Math.PI) * svArcLiftY.value;
+      }
+
+      const clamped = clampToSpineWorklet(pxIn, pyIn, isLeft, isTop, W, H);
+      const ox = isLeft ? 0 : W;
+      const oy = isTop ? 0 : H;
+
+      let px = isLeft ? Math.max(1, clamped.x) : Math.min(W - 1, clamped.x);
+      let py = clamped.y;
+
+      // Exact 2-iteration Turn.js / Heyzine Y() fold-bisector solver
+      let c = 0;
+      let F = 0;
+      let Wx = 0;
+      let Wy = 0;
+      let Hx = 0;
+      let Hy = 0;
+      let Rx = 0;
+      let Ry = 0;
+
+      for (let depth = 0; depth < 3; depth += 1) {
+        const tx = ox ? ox - px : px;
+        const ty = oy ? oy - py : py;
+        const nxMid = isLeft ? W - tx * 0.5 : px + tx * 0.5;
+        const nyMid = ty * 0.5;
+
+        c = Math.PI * 0.5 - Math.atan2(ty, Math.max(0.0001, tx));
+        F = (c / Math.PI) * 180;
+
+        const pAngle = c - Math.atan2(nyMid, nxMid);
+        const u = Math.max(0, Math.sin(pAngle) * Math.hypot(nxMid, nyMid));
+        Wx = u * Math.sin(c);
+        Wy = u * Math.cos(c);
+        Hx = 0;
+        Hy = 0;
+
+        if (c > Math.PI * 0.5) {
+          Wx = Wx + Math.abs((Wy * ty) / Math.max(0.0001, tx));
+          Wy = 0;
+          if (depth < 2 && Math.round(Wx * Math.tan(Math.PI - c)) < H) {
+            const rad = H * H + 2 * nxMid * tx;
+            if (rad > 0) {
+              py = Math.sqrt(rad);
+              if (isTop) py = H - py;
+              continue;
+            }
+          }
+          const hAng = Math.PI - c;
+          const sinH = Math.max(0.001, Math.sin(hAng));
+          const fLen = X - H / sinH;
+          Hx = Math.round(fLen * Math.cos(hAng));
+          Hy = Math.round(fLen * Math.sin(hAng));
+          if (isLeft) Hx = -Hx;
+          if (isTop) Hy = -Hy;
+        }
+
+        const rawTan = Math.tan(c);
+        const tanC = Math.abs(rawTan) < 0.0001 ? (rawTan < 0 ? -0.0001 : 0.0001) : rawTan;
+        const WxRound = Math.round(Wx);
+        const WyRound = Math.round(Wy);
+        const P = Math.round(WyRound / tanC + WxRound);
+        const m = Math.max(0, W - P);
+        const gCos = m * Math.cos(2 * c);
+        const vSin = m * Math.sin(2 * c);
+        Rx = Math.round(isLeft ? m - gCos : P + gCos);
+        Ry = Math.round(isTop ? vSin : H - vSin);
+        Wx = WxRound;
+        Wy = WyRound;
+        break;
+      }
+
+      const oxF = isLeft ? 1 : 0;
+      const oyF = isTop ? 0 : 1;
+      const nx = isLeft ? Wx : -Wx;
+      const ny = isTop ? Wy : -Wy;
+      const deg = isLeft === isTop ? F : -F;
+      const uOff = (W - X) * oxF;
+      const hOff = (H - X) * oyF;
+      const nudge = Math.abs(deg) !== 90 ? (isLeft ? -0.5 : 0.5) : 0;
+
+      const clipTf = toCenterPivot(
+        -nx + uOff - nudge,
+        -ny + hOff,
+        -deg,
+        oxF * X,
+        oyF * X,
+        X,
+        X,
+      );
+
+      const degRad = (deg * Math.PI) / 180;
+      const cosD = Math.cos(degRad);
+      const sinD = Math.sin(degRad);
+      const fnx = nx + nudge;
+      const rFrontX = fnx * cosD - ny * sinD;
+      const rFrontY = fnx * sinD + ny * cosD;
+      const frontTf = toCenterPivot(rFrontX, rFrontY, deg, oxF * W, oyF * H, W, H);
+
+      const fwrapTf = toCenterPivot(
+        -nx + Hx + uOff,
+        -ny + Hy + hOff,
+        -deg,
+        oxF * X,
+        oyF * X,
+        X,
+        X,
+      );
+
+      const fTx = nx + Rx - Hx - W * oxF;
+      const fTy = ny + Ry - Hy - H * oyF;
+      const reflectDeg = Math.abs(deg) < 0.001 ? 180 : 180 - 2 * deg;
+      const rfTx = fTx * cosD - fTy * sinD;
+      const rfTy = fTx * sinD + fTy * cosD;
+      const fpageTf = toCenterPivot(rfTx, rfTy, deg + reflectDeg, oxF * W, oyF * H, W, H);
+
+      const negRefRad = (-reflectDeg * Math.PI) / 180;
+      const cosR = Math.cos(negRefRad);
+      const sinR = Math.sin(negRefRad);
+      const sTx = -fTx * cosR + fTy * sinR;
+      const sTy = -fTx * sinR - fTy * cosR;
+      const shadeTf = toCenterPivot(sTx, sTy, -reflectDeg - deg, oxF * X, oyF * X, X, X);
+
+      const cornerX = isLeft ? 0 : W;
+      const cornerY = isTop ? 0 : H;
+      const liftPx = Math.hypot(px - cornerX, py - cornerY);
+      const maxSpan = 2 * W;
+      const turnFrac = Math.min(1, Math.max(0, liftPx / Math.max(1, maxSpan)));
+      // Fade shadows smoothly at very start of lift and at final 6% sweep-off
+      const liftIn = Math.min(1, Math.max(0, liftPx / 46));
+      const liftOut = turnFrac > 0.92 ? Math.max(0, (1 - turnFrac) / 0.08) : 1;
+      const liftOp = liftIn * liftOut;
+      const spineOp = Math.sin(turnFrac * Math.PI) * liftIn;
+
+      return {
+        active: 1,
+        dir,
+        isTop: isTop ? 1 : 0,
+        liftOp,
+        spineOp,
+        clipTx: clipTf.tx,
+        clipTy: clipTf.ty,
+        clipDeg: clipTf.deg,
+        frontTx: -uOff + frontTf.tx,
+        frontTy: -hOff + frontTf.ty,
+        frontDeg: frontTf.deg,
+        fwrapTx: fwrapTf.tx,
+        fwrapTy: fwrapTf.ty,
+        fwrapDeg: fwrapTf.deg,
+        fpageTx: -uOff + fpageTf.tx,
+        fpageTy: -hOff + fpageTf.ty,
+        fpageDeg: fpageTf.deg,
+        shadeTx: uOff + shadeTf.tx,
+        shadeTy: hOff + shadeTf.ty,
+        shadeDeg: shadeTf.deg,
+      };
+    });
+
+    // ── Animated Layer Styles ────────────────────────────────────────────
+    const nextUnderlayStyle = useAnimatedStyle(() => ({
+      opacity: fold.value.active === 1 && fold.value.dir > 0 ? 1 : 0,
+    }));
+
+    const prevUnderlayStyle = useAnimatedStyle(() => ({
+      opacity: fold.value.active === 1 && fold.value.dir < 0 ? 1 : 0,
+    }));
+
+    const castWrapStyle = useAnimatedStyle(() => {
+      const f = fold.value;
+      if (f.active === 0) {
+        return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }] };
+      }
+      return {
+        opacity: 1,
+        transform: [
+          { translateX: f.clipTx },
+          { translateY: f.clipTy },
+          { rotate: `${f.clipDeg}deg` },
+        ],
+      };
+    });
+
+    const castBandBottomStyle = useAnimatedStyle(() => ({
+      opacity: fold.value.active === 1 && fold.value.isTop === 0 ? fold.value.liftOp : 0,
+    }));
+
+    const castBandTopStyle = useAnimatedStyle(() => ({
+      opacity: fold.value.active === 1 && fold.value.isTop === 1 ? fold.value.liftOp : 0,
+    }));
+
+    const clipStyle = useAnimatedStyle(() => {
+      const f = fold.value;
+      if (f.active === 0) {
+        return {
+          transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }],
+        };
+      }
+      return {
+        transform: [
+          { translateX: f.clipTx },
+          { translateY: f.clipTy },
+          { rotate: `${f.clipDeg}deg` },
+        ],
+      };
+    });
+
+    const frontStyle = useAnimatedStyle(() => {
+      const f = fold.value;
+      if (f.active === 0) {
+        return {
+          transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }],
+        };
+      }
+      return {
+        transform: [
+          { translateX: f.frontTx },
+          { translateY: f.frontTy },
+          { rotate: `${f.frontDeg}deg` },
+        ],
+      };
+    });
+
+    const fwrapStyle = useAnimatedStyle(() => {
+      const f = fold.value;
+      if (f.active === 0) {
+        return {
+          opacity: 0,
+          transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }],
+        };
+      }
+      return {
+        opacity: 1,
+        transform: [
+          { translateX: f.fwrapTx },
+          { translateY: f.fwrapTy },
+          { rotate: `${f.fwrapDeg}deg` },
+        ],
+      };
+    });
+
+    const undersideWrapStyle = useAnimatedStyle(() => {
+      const f = fold.value;
+      if (f.active === 0) {
+        return {
+          opacity: 0,
+          transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }],
+        };
+      }
+      return {
+        opacity: f.liftOp,
+        transform: [
+          { translateX: f.fwrapTx },
+          { translateY: f.fwrapTy },
+          { rotate: `${f.fwrapDeg}deg` },
+        ],
+      };
+    });
+
+    const fpageStyle = useAnimatedStyle(() => {
+      const f = fold.value;
+      if (f.active === 0) {
+        return {
+          transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }],
+        };
+      }
+      return {
+        transform: [
+          { translateX: f.fpageTx },
+          { translateY: f.fpageTy },
+          { rotate: `${f.fpageDeg}deg` },
+        ],
+      };
+    });
+
+    const flapShadeStyle = useAnimatedStyle(() => {
+      const f = fold.value;
+      if (f.active === 0) {
+        return {
+          transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }],
+        };
+      }
+      return {
+        transform: [
+          { translateX: f.shadeTx },
+          { translateY: f.shadeTy },
+          { rotate: `${f.shadeDeg}deg` },
+        ],
+      };
+    });
+
+    const flapBandBottomStyle = useAnimatedStyle(() => ({
+      opacity: fold.value.active === 1 && fold.value.isTop === 0 ? fold.value.liftOp : 0,
+    }));
+
+    const flapBandTopStyle = useAnimatedStyle(() => ({
+      opacity: fold.value.active === 1 && fold.value.isTop === 1 ? fold.value.liftOp : 0,
+    }));
+
+    // Dynamic spine shadow — STRICTLY opacity 0 at rest so normal reading has zero left grey bar
+    const dynamicSpineStyle = useAnimatedStyle(() => ({
+      opacity: fold.value.active === 1 ? fold.value.spineOp : 0,
+    }));
+
+    // Theme-reactive paper curl palette (matches desktop `docs/css/reading-player.css`)
+    const backPaperBg = isDarkMode ? '#262123' : '#EDE3D2';
+    const backPaperBorder = isDarkMode ? 'rgba(252,249,242,0.18)' : 'rgba(23,18,17,0.13)';
+    const castColors: [string, string, string, string] = isDarkMode
+      ? ['rgba(0,0,0,0.82)', 'rgba(0,0,0,0.40)', 'rgba(0,0,0,0.11)', 'rgba(0,0,0,0)']
+      : ['rgba(22,14,10,0.34)', 'rgba(22,14,10,0.15)', 'rgba(22,14,10,0.04)', 'rgba(22,14,10,0)'];
+    const flapColors: [string, string, string, string, string] = isDarkMode
+      ? [
+          'rgba(0,0,0,0.52)',
+          'rgba(252,249,242,0.16)',
+          'rgba(252,249,242,0.05)',
+          'rgba(0,0,0,0.14)',
+          'rgba(0,0,0,0)',
+        ]
+      : [
+          'rgba(28,18,13,0.24)',
+          'rgba(255,253,249,0.74)',
+          'rgba(255,252,246,0.26)',
+          'rgba(42,28,20,0.07)',
+          'rgba(42,28,20,0)',
+        ];
+    const flapLocations: [number, number, number, number, number] = [0, 0.16, 0.38, 0.72, 1];
+    const undersideEdgeNear = isDarkMode ? 'rgba(0,0,0,0.72)' : 'rgba(20,12,10,0.26)';
+    const undersideEdgeMid = isDarkMode ? 'rgba(0,0,0,0.28)' : 'rgba(20,12,10,0.09)';
+    const undersideEdgeFar = 'rgba(0,0,0,0)';
+    const spineColors: [string, string, string] = isDarkMode
+      ? ['rgba(0,0,0,0.62)', 'rgba(0,0,0,0.18)', 'rgba(0,0,0,0)']
+      : ['rgba(22,14,10,0.20)', 'rgba(22,14,10,0.05)', 'rgba(22,14,10,0)'];
+
+    return (
+      <GestureDetector gesture={panGesture}>
+        <View style={styles.container} onLayout={handleLayout}>
+          {/* Layer 1A: Revealed Next Hymn Underlay (during right-to-left curl) */}
+          {hasNext && renderNextPage ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, styles.underlay, nextUnderlayStyle]}
+            >
+              {renderNextPage()}
+            </Animated.View>
+          ) : null}
+
+          {/* Layer 1B: Revealed Previous Hymn Underlay (during left-to-right curl) */}
+          {hasPrev && renderPrevPage ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, styles.underlay, prevUnderlayStyle]}
+            >
+              {renderPrevPage()}
+            </Animated.View>
+          ) : null}
+
+          {/* Layer 1.5: Cast Shadow strictly on the revealed incoming page underneath the fold */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.castWrap,
+              { width: dims.x, height: dims.x },
+              castWrapStyle,
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.castBand,
+                { top: dims.x },
+                castBandBottomStyle,
+              ]}
+            >
+              <LinearGradient
+                colors={castColors}
+                locations={[0, 0.3, 0.66, 1]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+            </Animated.View>
+            <Animated.View
+              style={[
+                styles.castBand,
+                { top: -58 },
+                castBandTopStyle,
+              ]}
+            >
+              <LinearGradient
+                colors={castColors}
+                locations={[0, 0.3, 0.66, 1]}
+                start={{ x: 0, y: 1 }}
+                end={{ x: 0, y: 0 }}
+                style={StyleSheet.absoluteFill}
+              />
+            </Animated.View>
           </Animated.View>
-        )}
 
-        {/* Underlay: Previous Page Preview (rendered during right swiping) */}
-        {hasPrev && renderPrevPage && (
-          <Animated.View style={[StyleSheet.absoluteFill, backgroundPageStyle, showPrevStyle]}>
-            {renderPrevPage()}
+          {/* Layer 2: Active Foreground Hymn Page clipped cleanly along the diagonal fold crease */}
+          <Animated.View
+            style={[
+              styles.clip,
+              { width: dims.x, height: dims.x },
+              clipStyle,
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.front,
+                { width: dims.w, height: dims.h },
+                frontStyle,
+              ]}
+            >
+              {children}
+            </Animated.View>
           </Animated.View>
-        )}
 
-        {/* Foreground Page: Contains current active hymn content */}
-        <Animated.View style={[styles.page, activePageStyle]}>
-          {children}
-          <BookSpine isDarkMode={isDarkMode} />
-        </Animated.View>
+          {/* Layer 3A: Dark Flipped-Page Underside Drop Shadow cast onto the flat front page */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.undersideWrap,
+              { width: dims.x, height: dims.x },
+              undersideWrapStyle,
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.fpageShadow,
+                {
+                  width: dims.w,
+                  height: dims.h,
+                  shadowOpacity: isDarkMode ? 0.8 : 0.28,
+                },
+                fpageStyle,
+              ]}
+            >
+              {/* Hardware-accelerated 4-edge feathered drop shadow for cross-platform iOS + Android depth */}
+              <LinearGradient
+                colors={[undersideEdgeNear, undersideEdgeMid, undersideEdgeFar]}
+                start={{ x: 1, y: 0 }}
+                end={{ x: 0, y: 0 }}
+                style={styles.featherLeft}
+              />
+              <LinearGradient
+                colors={[undersideEdgeNear, undersideEdgeMid, undersideEdgeFar]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.featherRight}
+              />
+              <LinearGradient
+                colors={[undersideEdgeNear, undersideEdgeMid, undersideEdgeFar]}
+                start={{ x: 0, y: 1 }}
+                end={{ x: 0, y: 0 }}
+                style={styles.featherTop}
+              />
+              <LinearGradient
+                colors={[undersideEdgeNear, undersideEdgeMid, undersideEdgeFar]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={styles.featherBottom}
+              />
+            </Animated.View>
+          </Animated.View>
 
-        {/* Dynamic folding shadow overlay */}
-        <PageShadow progress={progress} width={SCREEN_W} />
-      </View>
-    </GestureDetector>
-  );
-}
+          {/* Layer 3B: Curled Reverse-Paper Leaf (warm underside paper + mirrored bleed-through + 3D cylinder sheen) */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.fwrap,
+              { width: dims.x, height: dims.x },
+              fwrapStyle,
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.fpage,
+                {
+                  width: dims.w,
+                  height: dims.h,
+                  backgroundColor: backPaperBg,
+                  borderColor: backPaperBorder,
+                },
+                fpageStyle,
+              ]}
+            >
+              {renderCurrentBack ? (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.fpageBackMirror,
+                    { opacity: isDarkMode ? 0.11 : 0.14 },
+                  ]}
+                >
+                  {renderCurrentBack()}
+                </View>
+              ) : null}
+
+              {/* Crease-locked 3D cylindrical curl shading clipped strictly inside the paper triangle */}
+              <Animated.View
+                style={[
+                  styles.flapShade,
+                  { width: dims.x, height: dims.x },
+                  flapShadeStyle,
+                ]}
+              >
+                <Animated.View style={[styles.flapBandBottom, flapBandBottomStyle]}>
+                  <LinearGradient
+                    colors={flapColors}
+                    locations={flapLocations}
+                    start={{ x: 0, y: 1 }}
+                    end={{ x: 0, y: 0 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                </Animated.View>
+                <Animated.View style={[styles.flapBandTop, flapBandTopStyle]}>
+                  <LinearGradient
+                    colors={flapColors}
+                    locations={flapLocations}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                </Animated.View>
+              </Animated.View>
+            </Animated.View>
+          </Animated.View>
+
+          {/* Dynamic Spine Hinge Shadow — 100% invisible at rest (zero left grey bar during normal reading) */}
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.dynamicSpine, dynamicSpineStyle]}
+          >
+            <LinearGradient
+              colors={spineColors}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={StyleSheet.absoluteFill}
+            />
+          </Animated.View>
+        </View>
+      </GestureDetector>
+    );
+  },
+);
+
+export default PageFlipTransition;
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  page: {
-    flex: 1,
-    backfaceVisibility: 'hidden', // Prevents flickers on older Android GPUs
     overflow: 'hidden',
+  },
+  underlay: {
+    zIndex: 1,
+    overflow: 'hidden',
+  },
+  castWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    zIndex: 2,
+    overflow: 'visible',
+  },
+  castBand: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 58,
+  },
+  clip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    zIndex: 3,
+    overflow: 'hidden',
+  },
+  front: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    overflow: 'hidden',
+  },
+  undersideWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    zIndex: 4,
+    overflow: 'hidden',
+  },
+  fpageShadow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    backgroundColor: 'rgba(0,0,0,0.01)',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 14,
+    overflow: 'visible',
+  },
+  featherLeft: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: -20,
+    width: 20,
+  },
+  featherRight: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: -20,
+    width: 20,
+  },
+  featherTop: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: -20,
+    height: 20,
+  },
+  featherBottom: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -20,
+    height: 20,
+  },
+  fwrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    zIndex: 5,
+    overflow: 'hidden',
+  },
+  fpage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  fpageBackMirror: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    transform: [{ scaleX: -1 }],
+    overflow: 'hidden',
+  },
+  flapShade: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+  },
+  flapBandBottom: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 82,
+  },
+  flapBandTop: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    height: 82,
+  },
+  dynamicSpine: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 26,
+    zIndex: 6,
   },
 });

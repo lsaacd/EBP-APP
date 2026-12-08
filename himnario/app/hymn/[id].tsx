@@ -3,45 +3,59 @@
  *
  * Responsibility:
  * - Fetches hymn data based on the `id` parameter.
- * - Displays the hymn title, number, author, and reference.
- * - Renders the lyrics formatted into stanzas.
- * - Provides floating controls for font size, theme, and audio playback.
- * - Manages "Recently Viewed" history and "Favorites" toggling.
- *
- * @returns {React.JSX.Element} The rendered Hymn Detail screen.
+ * - Renders a simplified 3-zone header (`✕` left, mathematically centered `Himnario EBP`,
+ *   1 top-right Cloud / Quick-Actions button revealing a floating Liquid Glass popover).
+ * - Displays optically centered hymn number, editorial serif title, author/reference,
+ *   and stanzas with trailing-kerning compensation and balanced desktop spacing.
+ * - Integrates 120fps 3-layer physical paper-curl transitions for both swipe gestures
+ *   and `< prev` / `next >` page-number taps.
+ * - Provides floating Liquid Glass bottom controls (`AA TEXTO` hover popover, theme toggle, audio).
  */
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Pressable,
-  Platform,
+  BackHandler,
   Dimensions,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useIsFocused, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { MenuView } from '@react-native-menu/menu';
+import { LinearGradient } from 'expo-linear-gradient';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../../data/alabanzasEnglish';
 import { fonts } from '../../theme/theme';
-import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from '../../utils/haptics';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useRecentHymns } from '../../context/RecentHymnsContext';
 import { usePlaylists } from '../../context/PlaylistsContext';
-import { useLanguage } from '../../context/LanguageContext';
-import { LinearGradient } from 'expo-linear-gradient';
+import { strings, useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
 import AddToPlaylistModal from '../../components/AddToPlaylistModal';
 import TextSizeSheet from '../../components/TextSizeSheet';
 import ProjectorModal from '../../components/ProjectorModal';
 import ShareSheet from '../../components/ShareSheet';
 import VerseDiscussionSheet from '../../components/VerseDiscussionSheet';
 import AppMenuIcon from '../../components/AppMenuIcon';
-import WebIcon from '../../components/WebIcon';
 import AndroidReaderControls from '../../components/AndroidReaderControls';
 import { ANDROID_BOTTOM_BAR_HEIGHT, androidBottomInset } from '../../components/androidBottomLayout';
 import GlassSurface, { GlassGroup } from '../../components/GlassSurface';
@@ -51,8 +65,10 @@ import { offlineAudio } from '../../audio/offline-audio';
 import { openFeedbackSheet } from '../../utils/feedback';
 import { useHymnCommunity } from '../../utils/hymnCommunity';
 import { showSuccessToast } from '../../utils/toast';
-import PageFlipTransition, { type FlipDirection } from '../../components/PageFlipTransition';
-import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
+import PageFlipTransition, {
+  type FlipDirection,
+  type PageFlipTransitionHandle,
+} from '../../components/PageFlipTransition';
 
 // Module-level constants — defined outside the component so they are never
 // recreated on each render. CORO_RE detects chorus stanzas by their prefix.
@@ -71,8 +87,29 @@ function formatChorusLabel(rawLabel: string | undefined, hymnLanguage: 'es' | 'e
   }
   return upper.replace(/\bCHORUS\b/, 'CORO');
 }
+
 const IS_IPAD = Platform.OS === 'ios' && Boolean((Platform as any).isPad);
+
 type Stanza = { isCoro: boolean; text: string; verseNum: number; coroLabel?: string };
+
+function parseHymnStanzas(lyrics: string, hymnLanguage: 'es' | 'en'): Stanza[] {
+  let verseCounter = 0;
+  return lyrics.split('\n\n').map((raw: string) => {
+    const trimmed = raw.trimStart();
+    const match = trimmed.match(CORO_RE);
+    const isCoro = Boolean(match);
+    const coroLabel = isCoro ? formatChorusLabel(match![1], hymnLanguage) : undefined;
+    const text = isCoro ? trimmed.replace(CORO_RE, '').trim() : trimmed;
+    if (!isCoro) verseCounter += 1;
+    return { isCoro, text, verseNum: isCoro ? 0 : verseCounter, coroLabel };
+  });
+}
+
+const QUICK_MENU_SPRING = {
+  damping: 26,
+  stiffness: 360,
+  mass: 0.75,
+};
 
 export default function HymnDetail() {
   const { id, playlistId, source, sort } = useLocalSearchParams();
@@ -86,27 +123,25 @@ export default function HymnDetail() {
   const { addRecent } = useRecentHymns();
   const { playlists } = usePlaylists();
   const { t, language, hymnLanguage } = useLanguage();
+  const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
   const insets = useSafeAreaInsets();
 
-  // Combine both for navigation
   const allHymns = useMemo(() => {
-    // If we want seamless navigation between himnos and estribillos, we can concatenate them.
-    // However, since estribillos are a separate list, it might be better to only navigate within the same type.
     const isEstribillo = String(id).startsWith('E');
     return isEstribillo ? estribillosData : hymnsData;
   }, [id]);
 
   const activePlaylist = useMemo(() => {
     if (!playlistId) return null;
-    return playlists.find(p => String(p.id) === String(playlistId)) || null;
+    return playlists.find((p) => String(p.id) === String(playlistId)) || null;
   }, [playlistId, playlists]);
 
   const hymnList = useMemo(() => {
     if (activePlaylist) {
       const combined = [...hymnsData, ...estribillosData];
-      return activePlaylist.hymnIds.map((hId: string) => {
-        return combined.find(h => String(h.id) === String(hId));
-      }).filter(Boolean);
+      return activePlaylist.hymnIds
+        .map((hId: string) => combined.find((h) => String(h.id) === String(hId)))
+        .filter(Boolean);
     }
     if (isFromFavorites && favoriteIds.length > 0) {
       const combined = [...hymnsData, ...estribillosData];
@@ -130,10 +165,12 @@ export default function HymnDetail() {
         });
       } else if (favSortParam === 'alpha') {
         list.sort((a: any, b: any) =>
-          getLocalizedHymn(a, displayLang).title.localeCompare(getLocalizedHymn(b, displayLang).title),
+          getLocalizedHymn(a, displayLang).title.localeCompare(
+            getLocalizedHymn(b, displayLang).title,
+          ),
         );
       }
-      if (list.some(h => String(h.id) === String(id))) {
+      if (list.some((h) => String(h.id) === String(id))) {
         return list;
       }
     }
@@ -145,15 +182,73 @@ export default function HymnDetail() {
     [id, hymnList],
   );
   const prevHymn = currentIndex > 0 ? hymnList[currentIndex - 1] : null;
-  const nextHymn = currentIndex >= 0 && currentIndex < hymnList.length - 1 ? hymnList[currentIndex + 1] : null;
+  const nextHymn =
+    currentIndex >= 0 && currentIndex < hymnList.length - 1 ? hymnList[currentIndex + 1] : null;
 
-  // ── Page-flip navigation ────────────────────────────────────
+  // ── Page-flip & modal state ──────────────────────────────────────────
+  const pageFlipRef = useRef<PageFlipTransitionHandle>(null);
+  const turnInFlightRef = useRef(false);
   const [flipDirection, setFlipDirection] = useState<FlipDirection>('right');
+  const [quickMenuHymnId, setQuickMenuHymnId] = useState<string | null>(null);
+  const currentIdKey = String(id);
+  const quickMenuOpen = quickMenuHymnId === currentIdKey;
+  const setQuickMenuOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      setQuickMenuHymnId((prevId) => {
+        const wasOpen = prevId === currentIdKey;
+        const shouldOpen = typeof next === 'function' ? next(wasOpen) : next;
+        return shouldOpen ? currentIdKey : null;
+      });
+    },
+    [currentIdKey],
+  );
   const [playlistModalVisible, setPlaylistModalVisible] = useState(false);
   const [textSizeSheetVisible, setTextSizeSheetVisible] = useState(false);
   const [projectorVisible, setProjectorVisible] = useState(false);
   const [shareSheetVisible, setShareSheetVisible] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [navDisabled, setNavDisabled] = useState(false);
+
+  const quickMenuAnim = useSharedValue(0);
+  useEffect(() => {
+    if (quickMenuOpen) {
+      quickMenuAnim.value = withSpring(1, QUICK_MENU_SPRING);
+    } else {
+      quickMenuAnim.value = withTiming(0, { duration: 150 });
+    }
+  }, [quickMenuAnim, quickMenuOpen]);
+
+  useEffect(() => {
+    if (!quickMenuOpen || Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setQuickMenuOpen(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [quickMenuOpen, setQuickMenuOpen]);
+
+  // Clear turn lock whenever active hymn ID commits
+  useEffect(() => {
+    turnInFlightRef.current = false;
+    const timer = setTimeout(() => setNavDisabled(false), 120);
+    return () => clearTimeout(timer);
+  }, [id]);
+
+  const quickMenuPopoverStyle = useAnimatedStyle(() => {
+    const p = quickMenuAnim.value;
+    return {
+      opacity: p,
+      transform: [
+        { translateY: (1 - p) * -10 },
+        { scale: 0.94 + p * 0.06 },
+      ],
+    };
+  });
+
+  const quickMenuBackdropStyle = useAnimatedStyle(() => ({
+    opacity: quickMenuAnim.value,
+  }));
+
   const offlineSnapshot = useSyncExternalStore(offlineAudio.subscribe, offlineAudio.getSnapshot);
   const {
     commentVerseId,
@@ -163,58 +258,80 @@ export default function HymnDetail() {
     refresh: refreshHymnCommunity,
   } = useHymnCommunity(String(id));
 
-  // Hard cooldown — disables buttons for 1s after any tap
-  const [navDisabled, setNavDisabled] = useState(false);
+  const commitNavigateToHymn = useCallback(
+    (targetHymn: any, dir: FlipDirection) => {
+      if (!targetHymn) return;
+      setFlipDirection(dir);
+      if (playlistId) {
+        router.replace({ pathname: '/hymn/[id]', params: { id: targetHymn.id, playlistId } });
+      } else if (isFromFavorites) {
+        router.replace({
+          pathname: '/hymn/[id]',
+          params: { id: targetHymn.id, source: 'favorites', sort: favSortParam },
+        });
+      } else {
+        router.replace(`/hymn/${targetHymn.id}`);
+      }
+    },
+    [favSortParam, isFromFavorites, playlistId, router],
+  );
 
   const goToPrev = useCallback(() => {
-    if (!prevHymn || navDisabled) return;
+    if (!prevHymn || navDisabled || turnInFlightRef.current) return;
+    turnInFlightRef.current = true;
     setNavDisabled(true);
+    setQuickMenuHymnId(null);
     setFlipDirection('left');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (playlistId) {
-      router.replace({ pathname: '/hymn/[id]', params: { id: prevHymn.id, playlistId } });
-    } else if (isFromFavorites) {
-      router.replace({ pathname: '/hymn/[id]', params: { id: prevHymn.id, source: 'favorites', sort: favSortParam } });
-    } else {
-      router.replace(`/hymn/${prevHymn.id}`);
+    const startedCurl = pageFlipRef.current?.turn('left') ?? false;
+    if (!startedCurl) {
+      commitNavigateToHymn(prevHymn, 'left');
     }
-    setTimeout(() => setNavDisabled(false), 800);
-  }, [prevHymn, navDisabled, router, playlistId, isFromFavorites, favSortParam]);
+  }, [commitNavigateToHymn, navDisabled, prevHymn]);
 
   const goToNext = useCallback(() => {
-    if (!nextHymn || navDisabled) return;
+    if (!nextHymn || navDisabled || turnInFlightRef.current) return;
+    turnInFlightRef.current = true;
     setNavDisabled(true);
+    setQuickMenuHymnId(null);
     setFlipDirection('right');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (playlistId) {
-      router.replace({ pathname: '/hymn/[id]', params: { id: nextHymn.id, playlistId } });
-    } else if (isFromFavorites) {
-      router.replace({ pathname: '/hymn/[id]', params: { id: nextHymn.id, source: 'favorites', sort: favSortParam } });
-    } else {
-      router.replace(`/hymn/${nextHymn.id}`);
+    const startedCurl = pageFlipRef.current?.turn('right') ?? false;
+    if (!startedCurl) {
+      commitNavigateToHymn(nextHymn, 'right');
     }
-    setTimeout(() => setNavDisabled(false), 800);
-  }, [nextHymn, navDisabled, router, playlistId, isFromFavorites, favSortParam]);
+  }, [commitNavigateToHymn, navDisabled, nextHymn]);
 
-  /** Handle swipe-to-flip gestures from the PageFlipTransition component */
-  const handleSwipeFlip = useCallback((dir: FlipDirection) => {
-    if (dir === 'right' && nextHymn) {
-      goToNext();
-    } else if (dir === 'left' && prevHymn) {
-      goToPrev();
-    }
-  }, [goToNext, goToPrev, nextHymn, prevHymn]);
+  /** Commits route navigation once either a swipe curl or programmatic button curl completes */
+  const handleSwipeFlip = useCallback(
+    (dir: FlipDirection) => {
+      if (dir === 'right' && nextHymn) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        commitNavigateToHymn(nextHymn, 'right');
+      } else if (dir === 'left' && prevHymn) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        commitNavigateToHymn(prevHymn, 'left');
+      } else {
+        turnInFlightRef.current = false;
+        setNavDisabled(false);
+      }
+    },
+    [commitNavigateToHymn, nextHymn, prevHymn],
+  );
 
-  // ── Music Player via global context ──────────────────────────
+  // ── Music Player via global context ──────────────────────────────────
   const { showFullPlayer, openPlayer, currentHymnId, miniPlayerHeight } = useNowPlaying();
 
   // Anchor prev/next page numbers flush directly on top of MiniPlayer (or the bottom control bar)
-  const miniPlayerVisible = !!currentHymnId && !showFullPlayer;
+  const miniPlayerVisible = Boolean(currentHymnId) && !showFullPlayer;
   const resolvedMiniPlayerHeight =
     miniPlayerHeight > 0 ? miniPlayerHeight : Platform.OS === 'android' ? 74 : 57;
-  const dockTop = Platform.OS === 'android'
-    ? androidBottomInset(insets.bottom) + ANDROID_BOTTOM_BAR_HEIGHT + (miniPlayerVisible ? resolvedMiniPlayerHeight : 0)
-    : Math.max(insets.bottom, 22) + (miniPlayerVisible ? 55 + resolvedMiniPlayerHeight : 54);
+  const dockTop =
+    Platform.OS === 'android'
+      ? androidBottomInset(insets.bottom) +
+        ANDROID_BOTTOM_BAR_HEIGHT +
+        (miniPlayerVisible ? resolvedMiniPlayerHeight : 0)
+      : Math.max(insets.bottom, 22) + (miniPlayerVisible ? 55 + resolvedMiniPlayerHeight : 54);
   const navBtnBottom = dockTop + 4;
 
   const hymnAudio = (h: any) => hasHymnAudio(String(h?.id ?? ''));
@@ -255,7 +372,9 @@ export default function HymnDetail() {
       openPlayer(String(h.id), activePlaylist.hymnIds, { label: activePlaylist.name });
     } else if (isFromFavorites) {
       const favQueue = hymnList.map((item: any) => String(item.id));
-      openPlayer(String(h.id), favQueue.length > 0 ? favQueue : favoriteIds, { label: t.myFavorites });
+      openPlayer(String(h.id), favQueue.length > 0 ? favQueue : favoriteIds, {
+        label: t.myFavorites,
+      });
     } else {
       openPlayer(String(h.id), null);
     }
@@ -269,7 +388,6 @@ export default function HymnDetail() {
     showSuccessToast(wasFav ? t.toastFavoriteRemoved : t.toastFavoriteAdded);
   };
 
-  // "HIMNO N.º 243" / "HYMN NO. 243" above the title (choruses say ESTRIBILLO / CHORUS).
   const numberLabel = useCallback(
     (h: { id: string | number; number: string | number }) =>
       (String(h.id).startsWith('E') ? t.chorusNumberLabel : t.hymnNumberLabel).replace(
@@ -290,93 +408,145 @@ export default function HymnDetail() {
     [rawHymn, hymnLanguage],
   );
 
-  // Record this hymn as recently viewed only when focused (not during long-press Link.Preview peek)
   useEffect(() => {
     if (hymn && isFocused) addRecent(String(hymn.id));
   }, [hymn, addRecent, isFocused]);
 
   const lyricFontSize = Math.round(22 * fontSizeMultiplier);
   const lyricLineHeight = Math.round(lyricFontSize * lineHeightMultiplier);
-  const stanzaMarginBottom = Math.round(22 + Math.max(0, lineHeightMultiplier - 1.1) * 14);
-  // Theme-reactive coro label colour: Sacred Ink burgundy in light, pure white in dark
-  const CORO_COLOR = isDarkMode ? '#ffffff' : '#6e1619';
+  // Single clean editorial stanza gap (~24–27pt at rest, scaling gently with lineHeightMultiplier; zero double gap!)
+  const stanzaMarginBottom = Math.round(24 + Math.max(0, lineHeightMultiplier - 1.4) * 12);
+  // Theme-reactive coro label colour: Sacred Ink burgundy in light, warm cream-white in dark
+  const CORO_COLOR = isDarkMode ? '#FCF9F2' : '#6e1619';
+  const TITLE_COLOR = isDarkMode ? '#FCF9F2' : theme.primary;
 
-  // Memoize Stack.Screen options so setOptions is only called when the
-  // background colour actually changes — prevents an infinite setState loop
-  // that occurs when a fresh object is passed to Stack.Screen on every render.
-  const screenOptions = useMemo(() => ({
-    animation: 'fade' as const,
-    gestureEnabled: false,
-    headerShown: false,
-    contentStyle: { backgroundColor: theme.background },
-  }), [theme.background]);
+  // Use animation: 'none' on intra-hymn replace so completed paper curls commit instantaneously without double-fading
+  const screenOptions = useMemo(
+    () => ({
+      animation: 'none' as const,
+      gestureEnabled: false,
+      headerShown: false,
+      contentStyle: { backgroundColor: theme.background },
+    }),
+    [theme.background],
+  );
 
-  // ── Static hymn preview for swipe underlays ─────────────────────────
-  // Renders a lightweight, non-interactive snapshot of a hymn's title + lyrics.
-  // Shown underneath the current page during swipe gestures.
-  const renderStaticHymnPreview = useCallback((hymnData: typeof hymn | null) => {
-    if (!hymnData) return null;
-    const localizedPreview = getLocalizedHymn(hymnData, hymnLanguage);
+  // ── Pixel-identical static hymn canvas for curl underlays & back-of-page bleed-through ──
+  const renderStaticHymnPreview = useCallback(
+    (hymnData: any) => {
+      if (!hymnData) return null;
+      const localizedPreview = getLocalizedHymn(hymnData, hymnLanguage);
+      const previewStanzas = parseHymnStanzas(localizedPreview.lyrics, hymnLanguage);
 
-    // Quick stanza split without complex context
-    const previewStanzas = localizedPreview.lyrics.split('\n\n').map((raw: string) => {
-      const trimmed = raw.trimStart();
-      const match = trimmed.match(CORO_RE);
-      const isCoro = !!match;
-      const coroLabel = isCoro ? formatChorusLabel(match![1], hymnLanguage) : undefined;
-      const text = isCoro ? trimmed.replace(CORO_RE, '').trim() : trimmed;
-      return { isCoro, text, coroLabel };
-    });
-
-    return (
-      <View style={[styles.root, { backgroundColor: theme.background }]}>
-        <ScrollView
-          contentContainerStyle={styles.scroll}
-          showsVerticalScrollIndicator={false}
-          scrollEnabled={false}
-        >
-          <View style={styles.hymnHeader}>
-            <Text style={[styles.hymnNumber, { color: theme.onSurfaceVariant }]}>
-              {numberLabel(localizedPreview)}
-            </Text>
-            <Text style={[styles.hymnTitle, { color: theme.primary }]}>
-              {localizedPreview.title}
-            </Text>
-          </View>
-          <View style={styles.lyricsArea}>
-            {previewStanzas.map((stanza: { isCoro: boolean; text: string; coroLabel?: string }, idx: number) => (
-              <View key={idx} style={[styles.stanzaBlock, { marginBottom: stanzaMarginBottom }]}>
-                <Text
-                  style={[
-                    styles.stanzaLabel,
-                    { color: theme.outline, opacity: 0.5 },
-                    stanza.isCoro && { color: CORO_COLOR, opacity: 1 },
-                  ]}
-                >
-                  {stanza.isCoro ? (stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)) : ''}
+      return (
+        <View style={[styles.root, { backgroundColor: theme.background }]}>
+          <SafeAreaView style={styles.safe} edges={['left', 'right']}>
+            <ScrollView
+              contentContainerStyle={[styles.scroll, IS_IPAD && styles.tabletCenter]}
+              showsVerticalScrollIndicator={false}
+              scrollEnabled={false}
+            >
+              <View style={styles.hymnHeader}>
+                <Text style={[styles.hymnNumber, { color: theme.onSurfaceVariant }]}>
+                  {numberLabel(localizedPreview)}
                 </Text>
-                <Text style={[
-                  styles.stanzaText,
-                  stanza.isCoro && styles.stanzaTextCoro,
-                  { color: theme.onSurface, fontSize: lyricFontSize, lineHeight: lyricLineHeight },
-                ]}>
-                  {stanza.text}
+                <Text style={[styles.hymnTitle, { color: TITLE_COLOR }]}>
+                  {localizedPreview.title}
+                </Text>
+
+                {(localizedPreview.author || localizedPreview.reference) ? (
+                  <View style={styles.metaRow}>
+                    {localizedPreview.author ? (
+                      <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
+                        {localizedPreview.author.toUpperCase()}
+                      </Text>
+                    ) : null}
+                    {localizedPreview.author && localizedPreview.reference ? (
+                      <View
+                        style={[
+                          styles.metaDot,
+                          { backgroundColor: theme.outlineVariant, opacity: 0.35 },
+                        ]}
+                      />
+                    ) : null}
+                    {localizedPreview.reference ? (
+                      <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
+                        {localizedPreview.reference.toUpperCase()}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={styles.lyricsArea}>
+                {previewStanzas.map((stanza, idx) => (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.stanzaBlock,
+                      idx < previewStanzas.length - 1 && { marginBottom: stanzaMarginBottom },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.stanzaLabel,
+                        stanza.isCoro
+                          ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
+                          : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
+                      ]}
+                    >
+                      {stanza.isCoro
+                        ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
+                        : String(stanza.verseNum)}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.stanzaText,
+                        stanza.isCoro && styles.stanzaTextCoro,
+                        {
+                          color: theme.onSurface,
+                          fontSize: lyricFontSize,
+                          lineHeight: lyricLineHeight,
+                        },
+                      ]}
+                    >
+                      {stanza.text}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              <View style={[styles.hymnFooter, { borderTopColor: theme.outlineVariant + '1A' }]}>
+                <Text style={[styles.footerText, { color: theme.onSurfaceVariant }]}>
+                  {localizedPreview.author ? localizedPreview.author : t.appName}
                 </Text>
               </View>
-            ))}
-          </View>
-          <View style={{ height: 180 }} />
-        </ScrollView>
-      </View>
-    );
-  }, [theme, lyricFontSize, CORO_COLOR, hymnLanguage, numberLabel]);
+
+              <View style={{ height: 180 }} />
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      );
+    },
+    [
+      CORO_COLOR,
+      TITLE_COLOR,
+      hymnLanguage,
+      lyricFontSize,
+      lyricLineHeight,
+      numberLabel,
+      stanzaMarginBottom,
+      t.appName,
+      theme,
+    ],
+  );
 
   if (!hymn) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
         <TouchableOpacity
           onPress={handleClose}
-          style={[styles.iconBtn, { marginTop: insets.top }]}
+          style={[styles.headerSideBtn, { marginTop: insets.top, marginLeft: 10 }]}
         >
           <MaterialIcons name="close" size={26} color={theme.outline} />
         </TouchableOpacity>
@@ -389,32 +559,302 @@ export default function HymnDetail() {
     );
   }
 
-  // Split lyrics into stanzas at blank lines and classify each one.
-  // A stanza is a 'coro' if its first line starts with "Coro" (case-insensitive).
-  // The leading "Coro:" / "Coro" prefix is stripped from the displayed text
-  // so it doesn't appear twice — the label in the gutter acts as the marker.
-  let verseCounter = 0;
-  const stanzas: Stanza[] = hymn.lyrics.split('\n\n').map((raw: string) => {
-    const trimmed = raw.trimStart();
-    const match = trimmed.match(CORO_RE);
-    const isCoro = !!match;
-    const coroLabel = isCoro ? formatChorusLabel(match[1], hymnLanguage) : undefined;
-    const text = isCoro ? trimmed.replace(CORO_RE, '').trim() : trimmed;
+  const stanzas = parseHymnStanzas(hymn.lyrics, hymnLanguage);
+  const hymnIsFav = isFavorite(String(hymn.id));
+  const cloudActive = Boolean(user) || hymnIsFav || hymnSummary.myReaction !== 0;
+  const syncStatusLabel = isSyncing
+    ? t.authSyncingStatus
+    : syncBlocked
+      ? t.authSyncPausedStatus
+      : t.authSyncedStatus;
 
-    if (!isCoro) verseCounter++;
-    return { isCoro, text, verseNum: isCoro ? 0 : verseCounter, coroLabel };
-  });
+  const menuAccent = isDarkMode ? '#FCF9F2' : theme.primary;
+  const menuDivider = isDarkMode ? 'rgba(255,255,255,0.11)' : 'rgba(23,18,17,0.09)';
+  const menuChipBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(23,18,17,0.05)';
+  const menuChipActiveBg = isDarkMode ? 'rgba(252,249,242,0.18)' : 'rgba(110,22,25,0.12)';
+  const menuPressedBg = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(23,18,17,0.06)';
+
+  const quickMenuContent = (
+    <View style={styles.quickMenuInner}>
+      {/* 1. Cloud Sync Status Row */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          setQuickMenuOpen(false);
+          openAuthSheet();
+        }}
+        style={({ pressed }) => [
+          styles.cloudStatusCard,
+          { backgroundColor: pressed ? menuPressedBg : menuChipBg },
+        ]}
+      >
+        <View
+          style={[
+            styles.cloudIconCircle,
+            {
+              backgroundColor: isDarkMode ? 'rgba(252,249,242,0.12)' : 'rgba(110,22,25,0.10)',
+            },
+          ]}
+        >
+          <AppMenuIcon
+            ios={
+              !user
+                ? 'icloud'
+                : isSyncing
+                  ? 'arrow.clockwise.icloud'
+                  : syncBlocked
+                    ? 'exclamationmark.icloud'
+                    : 'checkmark.icloud.fill'
+            }
+            android={
+              !user
+                ? 'cloud-queue'
+                : isSyncing
+                  ? 'sync'
+                  : syncBlocked
+                    ? 'cloud-off'
+                    : 'cloud-done'
+            }
+            size={18}
+            containerSize={20}
+            color={menuAccent}
+          />
+        </View>
+        <View style={styles.cloudStatusCopy}>
+          <Text style={[styles.cloudStatusTitle, { color: theme.onSurface }]} numberOfLines={1}>
+            {user ? user.displayName || t.readerCloudAccountRow : t.authSignIn}
+          </Text>
+          <Text
+            style={[styles.cloudStatusSub, { color: theme.onSurfaceVariant }]}
+            numberOfLines={1}
+          >
+            {user ? syncStatusLabel : t.readerCloudSignInHint}
+          </Text>
+        </View>
+        <AppMenuIcon
+          ios="chevron.right"
+          android="chevron-right"
+          size={13}
+          containerSize={15}
+          weight="semibold"
+          color={theme.onSurfaceVariant}
+        />
+      </Pressable>
+
+      {/* 2. Compact Favorite & Reaction Chips */}
+      <View style={styles.quickReactRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={hymnIsFav ? t.offlineAudioBadge : t.save}
+          onPress={() => handleBookmark(hymn)}
+          style={({ pressed }) => [
+            styles.quickReactChip,
+            styles.quickReactChipFlex,
+            {
+              backgroundColor: hymnIsFav ? menuChipActiveBg : menuChipBg,
+              opacity: pressed ? 0.72 : 1,
+            },
+          ]}
+        >
+          <AppMenuIcon
+            ios={hymnIsFav ? 'bookmark.fill' : 'bookmark'}
+            android={hymnIsFav ? 'bookmark' : 'bookmark-border'}
+            size={15}
+            containerSize={17}
+            color={hymnIsFav ? menuAccent : theme.onSurface}
+          />
+          <Text
+            style={[
+              styles.quickReactText,
+              { color: hymnIsFav ? menuAccent : theme.onSurface },
+            ]}
+            numberOfLines={1}
+          >
+            {hymnIsFav ? t.offlineAudioBadge : t.save}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.playerLike}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            reactToHymn(1);
+          }}
+          style={({ pressed }) => [
+            styles.quickReactChip,
+            {
+              backgroundColor: hymnSummary.myReaction === 1 ? menuChipActiveBg : menuChipBg,
+              opacity: pressed ? 0.72 : 1,
+            },
+          ]}
+        >
+          <AppMenuIcon
+            ios={hymnSummary.myReaction === 1 ? 'hand.thumbsup.fill' : 'hand.thumbsup'}
+            android={hymnSummary.myReaction === 1 ? 'thumb-up' : 'thumb-up-off-alt'}
+            size={15}
+            containerSize={17}
+            color={hymnSummary.myReaction === 1 ? menuAccent : theme.onSurface}
+          />
+          {hymnSummary.likesCount > 0 ? (
+            <Text
+              style={[
+                styles.quickReactCount,
+                { color: hymnSummary.myReaction === 1 ? menuAccent : theme.onSurfaceVariant },
+              ]}
+            >
+              {String(hymnSummary.likesCount)}
+            </Text>
+          ) : null}
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.playerDislike}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            reactToHymn(-1);
+          }}
+          style={({ pressed }) => [
+            styles.quickReactChip,
+            {
+              backgroundColor: hymnSummary.myReaction === -1 ? menuChipActiveBg : menuChipBg,
+              opacity: pressed ? 0.72 : 1,
+            },
+          ]}
+        >
+          <AppMenuIcon
+            ios={hymnSummary.myReaction === -1 ? 'hand.thumbsdown.fill' : 'hand.thumbsdown'}
+            android={hymnSummary.myReaction === -1 ? 'thumb-down' : 'thumb-down-off-alt'}
+            size={15}
+            containerSize={17}
+            color={hymnSummary.myReaction === -1 ? menuAccent : theme.onSurface}
+          />
+          {isAdmin &&
+          typeof hymnSummary.dislikesCount === 'number' &&
+          hymnSummary.dislikesCount > 0 ? (
+            <Text style={[styles.quickReactCount, { color: '#D97706' }]}>
+              {String(hymnSummary.dislikesCount)}
+            </Text>
+          ) : null}
+        </Pressable>
+      </View>
+
+      <View style={[styles.quickMenuDivider, { backgroundColor: menuDivider }]} />
+
+      {/* 3. Action List: Save to Playlist, Projector, Share / Print PDF, Comments */}
+      <View style={styles.quickActionList}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setQuickMenuOpen(false);
+            setPlaylistModalVisible(true);
+          }}
+          style={({ pressed }) => [
+            styles.quickActionItem,
+            pressed && { backgroundColor: menuPressedBg },
+          ]}
+        >
+          <AppMenuIcon
+            ios="text.badge.plus"
+            android="playlist-add"
+            size={18}
+            containerSize={20}
+            color={menuAccent}
+          />
+          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+            {t.readerAddToPlaylist}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setQuickMenuOpen(false);
+            setProjectorVisible(true);
+          }}
+          style={({ pressed }) => [
+            styles.quickActionItem,
+            pressed && { backgroundColor: menuPressedBg },
+          ]}
+        >
+          <AppMenuIcon
+            ios="tv"
+            android="present-to-all"
+            size={17}
+            containerSize={20}
+            color={menuAccent}
+          />
+          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+            {t.readerProjectorAction}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setQuickMenuOpen(false);
+            handleShare(hymn);
+          }}
+          style={({ pressed }) => [
+            styles.quickActionItem,
+            pressed && { backgroundColor: menuPressedBg },
+          ]}
+        >
+          <AppMenuIcon
+            ios="square.and.arrow.up"
+            android="share"
+            size={17}
+            containerSize={20}
+            color={menuAccent}
+          />
+          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+            {t.readerShareAndPdfAction}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setQuickMenuOpen(false);
+            setCommentsOpen(true);
+          }}
+          style={({ pressed }) => [
+            styles.quickActionItem,
+            pressed && { backgroundColor: menuPressedBg },
+          ]}
+        >
+          <AppMenuIcon
+            ios="bubble.left"
+            android="chat-bubble-outline"
+            size={17}
+            containerSize={20}
+            color={menuAccent}
+          />
+          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+            {t.playerComments}
+          </Text>
+          {hymnSummary.commentsCount > 0 ? (
+            <View style={[styles.commentsCountPill, { backgroundColor: menuChipBg }]}>
+              <Text style={[styles.commentsCountText, { color: theme.onSurfaceVariant }]}>
+                {String(hymnSummary.commentsCount)}
+              </Text>
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
+    </View>
+  );
+
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
-
-      {/* ── Per-screen modal options (Expo Router pattern) ───────────────
-          Declaring options here (not in _layout.tsx) avoids the
-          "extraneous route" warning from Expo Router's file-system
-          auto-discovery. presentation:'modal' triggers the native
-          iOS page-sheet with swipe-down dismiss + drag handle.     */}
       <Stack.Screen options={screenOptions} />
 
-      {/* ─── Modal Header — static (no collapsible; sheet has native drag-dismiss) ── */}
+      {/* ─── Simplified 3-Zone Header (`✕` Left | Mathematically Centered `Himnario EBP` | 1 Cloud/Menu Button Right) ── */}
       <View
         style={[
           styles.headerContainer,
@@ -422,129 +862,57 @@ export default function HymnDetail() {
         ]}
       >
         <View style={styles.header}>
-          {/* ✕ Close — top-left, standard iOS modal position */}
-          <TouchableOpacity style={styles.iconBtn} onPress={handleClose}>
+          <TouchableOpacity
+            style={styles.headerSideBtn}
+            onPress={handleClose}
+            activeOpacity={0.65}
+            accessibilityRole="button"
+            accessibilityLabel={t.close}
+          >
             <MaterialIcons name="close" size={24} color={theme.outline} />
           </TouchableOpacity>
 
-          {/* App title — centred */}
-          <Text style={[styles.headerTitle, { color: theme.primary }]} numberOfLines={1}>
-            Himnario EBP
-          </Text>
-
-          {/* Playlist, Bookmark + Share — top-right */}
-          <View style={styles.headerRight}>
-            <TouchableOpacity
-              style={styles.iconBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setProjectorVisible(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={t.projectHymn}
-            >
-              <MaterialIcons name="present-to-all" size={24} color={theme.primary} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.iconBtn} onPress={() => setPlaylistModalVisible(true)}>
-              {Platform.OS === 'android' ? <WebIcon name="list" color={theme.primary} size={26} /> : <MaterialIcons name="playlist-add" size={28} color={theme.primary} />}
-            </TouchableOpacity>
-            <MenuView
-              themeVariant={isDarkMode ? 'dark' : 'light'}
-              shouldOpenOnLongPress={false}
-              actions={[
-                {
-                  id: 'favorite',
-                  title: isFavorite(String(hymn.id))
-                    ? t.offlineAudioBadge
-                    : t.save,
-                  state: isFavorite(String(hymn.id)) ? 'on' : 'off',
-                  image: Platform.select({
-                    ios: isFavorite(String(hymn.id)) ? 'bookmark.fill' : 'bookmark',
-                    default: undefined,
-                  }),
-                  imageColor: isFavorite(String(hymn.id)) ? theme.primary : theme.onSurface,
-                },
-                {
-                  id: 'like',
-                  title: `${t.playerLike}${
-                    hymnSummary.likesCount > 0 ? ` (${hymnSummary.likesCount})` : ''
-                  }`,
-                  state: hymnSummary.myReaction === 1 ? 'on' : 'off',
-                  image: Platform.select({
-                    ios: hymnSummary.myReaction === 1 ? 'hand.thumbsup.fill' : 'hand.thumbsup',
-                    default: undefined,
-                  }),
-                  imageColor: hymnSummary.myReaction === 1 ? theme.primary : theme.onSurface,
-                },
-                {
-                  id: 'dislike',
-                  title: `${t.playerDislike}${
-                    isAdmin &&
-                    typeof hymnSummary.dislikesCount === 'number' &&
-                    hymnSummary.dislikesCount > 0
-                      ? ` (${hymnSummary.dislikesCount})`
-                      : ''
-                  }`,
-                  state: hymnSummary.myReaction === -1 ? 'on' : 'off',
-                  image: Platform.select({
-                    ios: hymnSummary.myReaction === -1 ? 'hand.thumbsdown.fill' : 'hand.thumbsdown',
-                    default: undefined,
-                  }),
-                  imageColor: hymnSummary.myReaction === -1 ? theme.primary : theme.onSurface,
-                },
-                {
-                  id: 'comments',
-                  title: `${t.playerComments}${
-                    hymnSummary.commentsCount > 0 ? ` (${hymnSummary.commentsCount})` : ''
-                  }`,
-                  image: Platform.select({
-                    ios: 'bubble.left',
-                    default: undefined,
-                  }),
-                  imageColor: theme.onSurface,
-                },
-              ]}
-              onPressAction={({ nativeEvent }) => {
-                const action = nativeEvent.event;
-                if (action === 'favorite') {
-                  handleBookmark(hymn);
-                } else if (action === 'like') {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  reactToHymn(1);
-                } else if (action === 'dislike') {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  reactToHymn(-1);
-                } else if (action === 'comments') {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setCommentsOpen(true);
-                }
-              }}
-            >
-              <View
-                style={styles.iconBtn}
-                accessibilityRole="button"
-                accessibilityLabel={t.readerCommunityAndFavorites}
-              >
-                <AppMenuIcon
-                  ios={
-                    isFavorite(String(hymn.id)) || hymnSummary.myReaction !== 0
-                      ? 'cloud.fill'
-                      : 'cloud'
-                  }
-                  android={
-                    isFavorite(String(hymn.id)) || hymnSummary.myReaction !== 0
-                      ? 'cloud'
-                      : 'cloud-queue'
-                  }
-                  size={23}
-                  color={theme.primary}
-                />
-              </View>
-            </MenuView>
-            <TouchableOpacity style={styles.iconBtn} onPress={() => handleShare(hymn)}>
-              {Platform.OS === 'android' ? <WebIcon name="share" color={theme.primary} size={24} /> : <MaterialIcons name="share" size={24} color={theme.primary} />}
-            </TouchableOpacity>
+          <View pointerEvents="none" style={styles.headerTitleCenterWrap}>
+            <Text style={[styles.headerTitle, { color: TITLE_COLOR }]} numberOfLines={1}>
+              Himnario EBP
+            </Text>
           </View>
+
+          <TouchableOpacity
+            style={[
+              styles.headerSideBtn,
+              quickMenuOpen && {
+                backgroundColor: isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(110,22,25,0.09)',
+                borderRadius: 20,
+              },
+            ]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setQuickMenuOpen((prev) => !prev);
+            }}
+            activeOpacity={0.65}
+            accessibilityRole="button"
+            accessibilityLabel={t.readerQuickActionsButton}
+          >
+            <AppMenuIcon
+              ios={cloudActive ? 'cloud.fill' : 'cloud'}
+              android={cloudActive ? 'cloud' : 'cloud-queue'}
+              size={22}
+              containerSize={24}
+              color={TITLE_COLOR}
+            />
+            {Boolean(user) && !syncBlocked ? (
+              <View
+                style={[
+                  styles.cloudSyncedDot,
+                  {
+                    backgroundColor: '#34C759',
+                    borderColor: theme.background,
+                  },
+                ]}
+              />
+            ) : null}
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -554,38 +922,39 @@ export default function HymnDetail() {
           isDarkMode ? 'rgba(1,1,1,0.92)' : 'rgba(250,245,238,0.95)',
           isDarkMode ? 'rgba(1,1,1,0.0)' : 'rgba(250,245,238,0.0)',
         ]}
-        style={[styles.statusBarScrim, { height: insets.top + 16 }]}
+        style={[styles.statusBarScrim, { height: insets.top + 14 }]}
         pointerEvents="none"
       />
 
+      {/* ── 120fps 3-Layer Physical Paper-Curl Reader Canvas ──── */}
       <PageFlipTransition
+        ref={pageFlipRef}
         pageKey={String(id)}
         direction={flipDirection}
         onSwipeFlip={handleSwipeFlip}
-        gestureEnabled={!navDisabled}
-        hasPrev={!!prevHymn}
-        hasNext={!!nextHymn}
+        gestureEnabled={!navDisabled && !quickMenuOpen}
+        hasPrev={Boolean(prevHymn)}
+        hasNext={Boolean(nextHymn)}
         isDarkMode={isDarkMode}
         renderPrevPage={() => renderStaticHymnPreview(prevHymn)}
         renderNextPage={() => renderStaticHymnPreview(nextHymn)}
+        renderCurrentBack={() => renderStaticHymnPreview(rawHymn)}
       >
         <SafeAreaView style={styles.safe} edges={['left', 'right']}>
-          {/* ─── Scrollable Lyrics Canvas ─────────────────────────── */}
           <ScrollView
             contentContainerStyle={[styles.scroll, IS_IPAD && styles.tabletCenter]}
             showsVerticalScrollIndicator={false}
           >
-            {/* ─── Hymn Title Section ────────────────────── */}
+            {/* ─── Optically Centered Editorial Hymn Title Section ─── */}
             <View style={styles.hymnHeader}>
               <Text style={[styles.hymnNumber, { color: theme.onSurfaceVariant }]}>
                 {numberLabel(hymn)}
               </Text>
-              <Text style={[styles.hymnTitle, { color: theme.primary }]}>
+              <Text style={[styles.hymnTitle, { color: TITLE_COLOR }]}>
                 {hymn.title}
               </Text>
 
-              {/* Author / Reference row */}
-              {(hymn.author || hymn.reference) && (
+              {(hymn.author || hymn.reference) ? (
                 <View style={styles.metaRow}>
                   {hymn.author ? (
                     <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
@@ -593,7 +962,12 @@ export default function HymnDetail() {
                     </Text>
                   ) : null}
                   {hymn.author && hymn.reference ? (
-                    <View style={[styles.metaDot, { backgroundColor: theme.outlineVariant, opacity: 0.3 }]} />
+                    <View
+                      style={[
+                        styles.metaDot,
+                        { backgroundColor: theme.outlineVariant, opacity: 0.35 },
+                      ]}
+                    />
                   ) : null}
                   {hymn.reference ? (
                     <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
@@ -601,46 +975,58 @@ export default function HymnDetail() {
                     </Text>
                   ) : null}
                 </View>
-              )}
+              ) : null}
             </View>
 
-            {/* ─── Stanzas ──────────────────────────────── */}
+            {/* ─── Optically Centered Stanzas ──────────────────────── */}
             <View style={styles.lyricsArea}>
               {stanzas.map((stanza, idx) => (
-                <View key={idx} style={[styles.stanzaBlock, { marginBottom: stanzaMarginBottom }]}>
-                  {/* Side label — 'Coro' in red/white, or verse number in primary colour */}
+                <View
+                  key={idx}
+                  style={[
+                    styles.stanzaBlock,
+                    idx < stanzas.length - 1 && { marginBottom: stanzaMarginBottom },
+                  ]}
+                >
                   <Text
                     style={[
                       styles.stanzaLabel,
-                      { color: theme.outline, opacity: 0.5 },
-                      stanza.isCoro && { color: CORO_COLOR, opacity: 1 },
+                      stanza.isCoro
+                        ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
+                        : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
                     ]}
                   >
-                    {stanza.isCoro ? (stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)) : String(stanza.verseNum)}
+                    {stanza.isCoro
+                      ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
+                      : String(stanza.verseNum)}
                   </Text>
-                  <Text style={[
-                    styles.stanzaText,
-                    stanza.isCoro && styles.stanzaTextCoro,
-                    { color: theme.onSurface, fontSize: lyricFontSize, lineHeight: lyricLineHeight },
-                  ]}>
+                  <Text
+                    style={[
+                      styles.stanzaText,
+                      stanza.isCoro && styles.stanzaTextCoro,
+                      {
+                        color: theme.onSurface,
+                        fontSize: lyricFontSize,
+                        lineHeight: lyricLineHeight,
+                      },
+                    ]}
+                  >
                     {stanza.text}
                   </Text>
                 </View>
               ))}
             </View>
 
-            {/* Footer */}
+            {/* ─── Footer ──────────────────────────────────────────── */}
             <View style={[styles.hymnFooter, { borderTopColor: theme.outlineVariant + '1A' }]}>
               <Text style={[styles.footerText, { color: theme.onSurfaceVariant }]}>
-                {hymn.author ? `${hymn.author}` : 'Himnario El Buen Pastor'}
+                {hymn.author ? `${hymn.author}` : t.appName}
               </Text>
-              {/* Audio credit line — shows channel name when available */}
               {hymn.audioCredit?.name ? (
                 <Text style={[styles.creditText, { color: theme.onSurfaceVariant }]}>
-                  🎵 Audio: @{hymn.audioCredit.name}
+                  {`Audio: @${hymn.audioCredit.name}`}
                 </Text>
               ) : null}
-              {/* Report error link */}
               <TouchableOpacity
                 onPress={() =>
                   openFeedbackSheet(router, {
@@ -651,16 +1037,16 @@ export default function HymnDetail() {
                 style={styles.footerReportBtn}
                 activeOpacity={0.7}
               >
-                <MaterialIcons name="mail-outline" size={15} color={theme.primary} />
+                <MaterialIcons name="mail-outline" size={15} color={TITLE_COLOR} />
                 <Text
-                  style={[styles.footerReportText, { color: theme.primary }]}
+                  style={[styles.footerReportText, { color: TITLE_COLOR }]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.82}
                 >
                   {t.reportHymnError}
                 </Text>
-                <MaterialIcons name="chevron-right" size={16} color={theme.primary} />
+                <MaterialIcons name="chevron-right" size={16} color={TITLE_COLOR} />
               </TouchableOpacity>
             </View>
 
@@ -669,10 +1055,68 @@ export default function HymnDetail() {
         </SafeAreaView>
       </PageFlipTransition>
 
-      {/* Android matches the website; iOS uses Apple Books–style split Liquid Glass toolbar + bottom scrim. */}
+      {/* ─── Floating Top-Right Liquid Glass Quick-Actions Popover ─────── */}
+      {quickMenuOpen ? (
+        <View pointerEvents="box-none" style={styles.quickMenuOverlay}>
+          <Animated.View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, styles.quickMenuScrim, quickMenuBackdropStyle]}
+          />
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setQuickMenuOpen(false);
+            }}
+          />
+          <Animated.View
+            style={[
+              styles.quickMenuAnchor,
+              {
+                top: insets.top + 48,
+              },
+              quickMenuPopoverStyle,
+            ]}
+          >
+            {Platform.OS === 'ios' ? (
+              <GlassSurface
+                intensity={72}
+                glassEffectStyle="regular"
+                style={[
+                  styles.quickMenuGlass,
+                  {
+                    shadowColor: '#000000',
+                    shadowOpacity: isDarkMode ? 0.5 : 0.16,
+                  },
+                ]}
+              >
+                {quickMenuContent}
+              </GlassSurface>
+            ) : (
+              <View
+                style={[
+                  styles.quickMenuAndroidCard,
+                  {
+                    backgroundColor: theme.surfaceVariants.containerLow,
+                    borderColor: menuDivider,
+                  },
+                ]}
+              >
+                {quickMenuContent}
+              </View>
+            )}
+          </Animated.View>
+        </View>
+      ) : null}
+
+      {/* ─── Bottom Reading Controls (`AA TEXTO | OSCURO` + `▶ Play`) ──── */}
       {Platform.OS === 'android' ? (
-        <AndroidReaderControls onText={() => setTextSizeSheetVisible(true)} onTheme={toggleTheme}
-          onAudio={() => handlePlayAudio(hymn)} hasAudio={hymnAudio(hymn)} />
+        <AndroidReaderControls
+          onText={() => setTextSizeSheetVisible(true)}
+          onTheme={toggleTheme}
+          onAudio={() => handlePlayAudio(hymn)}
+          hasAudio={hymnAudio(hymn)}
+        />
       ) : (
         <>
           <LinearGradient
@@ -703,11 +1147,8 @@ export default function HymnDetail() {
                   accessibilityLabel={t.textSize}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    if (Platform.OS === 'ios' && getExpoSwiftUI()) {
-                      router.push('/text-size-sheet' as any);
-                    } else {
-                      setTextSizeSheetVisible(true);
-                    }
+                    setQuickMenuOpen(false);
+                    setTextSizeSheetVisible(true);
                   }}
                   style={({ pressed }) => [styles.readerControlBtn, pressed && { opacity: 0.65 }]}
                 >
@@ -719,7 +1160,10 @@ export default function HymnDetail() {
                     weight="medium"
                     color={theme.primary}
                   />
-                  <Text style={[styles.readerControlLabel, { color: theme.onSurface }]} numberOfLines={1}>
+                  <Text
+                    style={[styles.readerControlLabel, { color: theme.onSurface }]}
+                    numberOfLines={1}
+                  >
                     {t.textSize}
                   </Text>
                 </Pressable>
@@ -743,7 +1187,10 @@ export default function HymnDetail() {
                     weight="medium"
                     color={theme.primary}
                   />
-                  <Text style={[styles.readerControlLabel, { color: theme.onSurface }]} numberOfLines={1}>
+                  <Text
+                    style={[styles.readerControlLabel, { color: theme.onSurface }]}
+                    numberOfLines={1}
+                  >
                     {isDarkMode ? t.lightMode : t.darkMode}
                   </Text>
                 </Pressable>
@@ -753,7 +1200,7 @@ export default function HymnDetail() {
               {hymnAudio(hymn) ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Audio"
+                  accessibilityLabel={t.audio}
                   onPress={() => handlePlayAudio(hymn)}
                   style={({ pressed }) => [
                     styles.readerAudioCircle,
@@ -772,7 +1219,7 @@ export default function HymnDetail() {
                     weight="semibold"
                     color={theme.onPrimary}
                   />
-                  {offlineSnapshot.savedIds.has(String(hymn.id)) && (
+                  {offlineSnapshot.savedIds.has(String(hymn.id)) ? (
                     <View
                       style={[
                         styles.savedBadgeDot,
@@ -784,7 +1231,7 @@ export default function HymnDetail() {
                         },
                       ]}
                     />
-                  )}
+                  ) : null}
                 </Pressable>
               ) : (
                 <GlassSurface
@@ -809,11 +1256,15 @@ export default function HymnDetail() {
         </>
       )}
 
-
-      {/* ── Prev / Next hymn navigation buttons (bottom edges) ───── */}
-      {prevHymn && (
+      {/* ── Prev / Next hymn navigation buttons (trigger realistic parabolic paper curl) ── */}
+      {prevHymn ? (
         <TouchableOpacity
-          style={[styles.hymnNavBtn, styles.hymnNavBtnLeft, { bottom: navBtnBottom }, navDisabled && { opacity: 0.15 }]}
+          style={[
+            styles.hymnNavBtn,
+            styles.hymnNavBtnLeft,
+            { bottom: navBtnBottom },
+            navDisabled && { opacity: 0.15 },
+          ]}
           onPress={goToPrev}
           activeOpacity={0.6}
           disabled={navDisabled}
@@ -824,10 +1275,15 @@ export default function HymnDetail() {
             {prevHymn.number}
           </Text>
         </TouchableOpacity>
-      )}
-      {nextHymn && (
+      ) : null}
+      {nextHymn ? (
         <TouchableOpacity
-          style={[styles.hymnNavBtn, styles.hymnNavBtnRight, { bottom: navBtnBottom }, navDisabled && { opacity: 0.15 }]}
+          style={[
+            styles.hymnNavBtn,
+            styles.hymnNavBtnRight,
+            { bottom: navBtnBottom },
+            navDisabled && { opacity: 0.15 },
+          ]}
           onPress={goToNext}
           activeOpacity={0.6}
           disabled={navDisabled}
@@ -838,24 +1294,22 @@ export default function HymnDetail() {
           </Text>
           <MaterialIcons name="chevron-right" size={20} color={theme.onSurfaceVariant} />
         </TouchableOpacity>
-      )}
-
-      {/* Playback presentation is owned once by the root layout. */}
+      ) : null}
 
       {/* ─── Add to Playlist Modal ───────────────────────── */}
-      <AddToPlaylistModal 
-        visible={playlistModalVisible} 
-        onClose={() => setPlaylistModalVisible(false)} 
-        hymnId={String(hymn.id)} 
+      <AddToPlaylistModal
+        visible={playlistModalVisible}
+        onClose={() => setPlaylistModalVisible(false)}
+        hymnId={String(hymn.id)}
       />
 
-      {/* ─── Text Size Popover / Sheet (Workstream C) ────── */}
+      {/* ─── Compact Floating AA TEXTO Liquid Glass Popover ── */}
       <TextSizeSheet
         visible={textSizeSheetVisible}
         onClose={() => setTextSizeSheetVisible(false)}
       />
 
-      {/* ─── Projector / Presentation Mode (Workstream D) ── */}
+      {/* ─── Projector / Presentation Mode ───────────────── */}
       <ProjectorModal
         visible={projectorVisible}
         onClose={() => setProjectorVisible(false)}
@@ -864,7 +1318,7 @@ export default function HymnDetail() {
         initialDarkMode={isDarkMode}
       />
 
-      {/* ─── Unified Share Sheet (Workstream E) ──────────── */}
+      {/* ─── Unified Share & Print PDF Sheet ─────────────── */}
       <ShareSheet
         visible={shareSheetVisible}
         onClose={() => setShareSheetVisible(false)}
@@ -884,15 +1338,14 @@ export default function HymnDetail() {
           en: { ref: `${hymn.number} · ${hymn.title}`, text: '' },
         }}
         titleOverride={{
-          es: 'Comentarios del himno',
-          en: 'Hymn comments',
+          es: strings.es.readerHymnCommentsTitle,
+          en: strings.en.readerHymnCommentsTitle,
         }}
-        subtitleOverride={`${String(id).startsWith('E') ? (language === 'en' ? 'Chorus' : 'Estribillo') : (language === 'en' ? 'Hymn' : 'Himno')} ${hymn.number} · ${hymn.title}`}
+        subtitleOverride={`${String(id).startsWith('E') ? t.readerChorusWord : t.readerHymnWord} ${hymn.number} · ${hymn.title}`}
         onChanged={() => {
           void refreshHymnCommunity();
         }}
       />
-
     </View>
   );
 }
@@ -927,6 +1380,7 @@ const styles = StyleSheet.create({
     ...fonts.sansBold,
     fontSize: 13,
     letterSpacing: 0.3,
+    fontVariant: ['tabular-nums'],
   },
   statusBarScrim: {
     position: 'absolute',
@@ -936,60 +1390,218 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
 
+  // Simplified 3-Zone Header with mathematically dead-center title
   headerContainer: {
-    // Static positioning — no absolute needed; sits at top of flex column
     left: 0,
     right: 0,
-    zIndex: 10,
+    zIndex: 30,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingBottom: 12,
+    justifyContent: 'space-between',
+    minHeight: 46,
+    paddingHorizontal: 10,
+    paddingBottom: 6,
+  },
+  headerSideBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitleCenterWrap: {
+    position: 'absolute',
+    left: 56,
+    right: 56,
+    top: 0,
+    bottom: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
-    flex: 1,
     ...fonts.bold,
     fontSize: 20,
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
     textAlign: 'center',
   },
-  headerRight: { flexDirection: 'row' },
-  iconBtn: { padding: 8 },
-
-  scroll: {
-    paddingHorizontal: 24,
+  cloudSyncedDot: {
+    position: 'absolute',
+    top: 9,
+    right: 7,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    borderWidth: 1.5,
   },
 
-  hymnHeader: {
+  // Floating Top-Right Liquid Glass Quick-Actions Popover
+  quickMenuOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 88,
+  },
+  quickMenuScrim: {
+    backgroundColor: 'rgba(0,0,0,0.06)',
+  },
+  quickMenuAnchor: {
+    position: 'absolute',
+    right: 14,
+    width: Math.min(292, windowWidth - 28),
+    zIndex: 90,
+  },
+  quickMenuGlass: {
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    padding: 12,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+  },
+  quickMenuAndroidCard: {
+    borderRadius: 22,
+    padding: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    elevation: 14,
+  },
+  quickMenuInner: {
+    gap: 9,
+  },
+  cloudStatusCard: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 64,
+    gap: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderRadius: 15,
+    borderCurve: 'continuous',
   },
-  hymnNumber: {
-    ...fonts.sansMedium,
-    fontSize: 13,
-    letterSpacing: 2.6,
-    marginBottom: 12,
+  cloudIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  hymnTitle: {
-    ...fonts.bold,
-    fontSize: 38,
-    textAlign: 'center',
-    lineHeight: 46,
+  cloudStatusCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
   },
-  metaRow: {
+  cloudStatusTitle: {
+    ...fonts.sansSemiBold,
+    fontSize: 13.5,
+    letterSpacing: -0.1,
+  },
+  cloudStatusSub: {
+    ...fonts.sansRegular,
+    fontSize: 11.5,
+  },
+  quickReactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  quickReactChip: {
+    height: 36,
+    paddingHorizontal: 11,
+    borderRadius: 12,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-    marginTop: 24,
+    gap: 5,
+  },
+  quickReactChipFlex: {
+    flex: 1,
+    minWidth: 0,
+  },
+  quickReactText: {
+    ...fonts.sansSemiBold,
+    fontSize: 12.5,
+    flexShrink: 1,
+  },
+  quickReactCount: {
+    ...fonts.sansSemiBold,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  quickMenuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 4,
+  },
+  quickActionList: {
+    gap: 2,
+  },
+  quickActionItem: {
+    minHeight: 40,
+    paddingHorizontal: 11,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  quickActionLabel: {
+    ...fonts.sansSemiBold,
+    fontSize: 14,
+    letterSpacing: -0.1,
+    flex: 1,
+  },
+  commentsCountPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+  },
+  commentsCountText: {
+    ...fonts.sansSemiBold,
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+
+  // Editorial Hymn Typography & Optical Centering (matches `docs/css/reading-player.css`)
+  scroll: {
+    paddingHorizontal: 24,
+  },
+  hymnHeader: {
+    alignItems: 'center',
+    paddingTop: 10,
+    marginBottom: 24,
+  },
+  hymnNumber: {
+    ...fonts.sansSemiBold,
+    fontSize: 11.5,
+    letterSpacing: 2.6,
+    paddingLeft: 2.6, // Exact compensation for iOS CoreText trailing kerning
+    textAlign: 'center',
+    marginBottom: 8,
+    opacity: 0.78,
+  },
+  hymnTitle: {
+    ...fonts.bold,
+    fontSize: 34,
+    lineHeight: 40,
+    letterSpacing: -0.5,
+    textAlign: 'center',
+    maxWidth: 680,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 10,
   },
   metaText: {
     ...fonts.sansMedium,
-    fontSize: 12,
-    letterSpacing: 2,
-    opacity: 0.6,
+    fontSize: 11,
+    letterSpacing: 1.8,
+    paddingLeft: 1.8, // Exact trailing kerning compensation
+    textAlign: 'center',
+    opacity: 0.68,
   },
   metaDot: {
     width: 4,
@@ -998,48 +1610,59 @@ const styles = StyleSheet.create({
   },
 
   lyricsArea: {
-    gap: 48,
+    // No `gap: 48` — `stanzaMarginBottom` on each stanzaBlock owns vertical rhythm cleanly
   },
   stanzaBlock: {
-    alignItems: 'stretch',
+    alignItems: 'center',
   },
-  // Side label shared base — verse number or 'Coro'
   stanzaLabel: {
     ...fonts.sansBold,
-    fontSize: 14,
-    letterSpacing: 2,
+    fontSize: 12,
+    lineHeight: 16,
     textTransform: 'uppercase',
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: 7,
+  },
+  stanzaLabelVerse: {
+    letterSpacing: 0,
+    paddingLeft: 0,
+    fontVariant: ['tabular-nums'],
+    opacity: 0.85,
+  },
+  stanzaLabelCoro: {
+    letterSpacing: 2.2,
+    paddingLeft: 2.2, // Exact trailing kerning compensation so `CORO` is dead-center
+    opacity: 1,
   },
   stanzaText: {
     ...fonts.regular,
     textAlign: 'center',
     width: '100%',
   },
-  // Coro stanzas get a subtle italic treatment to visually differentiate them
   stanzaTextCoro: {
     ...fonts.regularItalic,
-    opacity: 0.88,
+    opacity: 0.92,
   },
 
   hymnFooter: {
-    marginTop: 80,
-    paddingTop: 32,
+    marginTop: 40,
+    paddingTop: 24,
     borderTopWidth: 1,
     alignItems: 'center',
   },
   footerText: {
     ...fonts.regularItalic,
     fontSize: 14,
-    opacity: 0.4,
+    opacity: 0.45,
+    textAlign: 'center',
   },
   creditText: {
     ...fonts.regularItalic,
     fontSize: 12,
-    opacity: 0.35,
+    opacity: 0.38,
     letterSpacing: 0.3,
     marginTop: 8,
+    textAlign: 'center',
   },
   footerReportBtn: {
     flexDirection: 'row',
@@ -1047,7 +1670,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'center',
     gap: 6,
-    marginTop: 20,
+    marginTop: 18,
     paddingVertical: 8,
     paddingHorizontal: 12,
     maxWidth: '100%',
@@ -1125,35 +1748,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  floatPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-evenly',
-    alignSelf: 'stretch',
-    marginHorizontal: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 100,
-    ...Platform.select({
-      android: { elevation: 2 },
-      ios: {
-        shadowOpacity: 0.3,
-        shadowRadius: 14,
-      },
-    }),
-  },
-  controlItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  controlCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   savedBadgeDot: {
     position: 'absolute',
     top: 2,
@@ -1163,22 +1757,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1.5,
     borderColor: '#ffffff',
-  },
-  controlCirclePlay: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-    // shadowColor / shadowOpacity set inline (theme-reactive — no red glow in dark mode)
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 8,
-  },
-  controlLabel: {
-    ...fonts.sansRegular,
-    fontSize: 11,
-    letterSpacing: 0.5,
   },
   controlDivider: {
     width: 1,
