@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 8, 2026 — Apple Books Opaque Page-Curl Overlap Fix & Live Scroll Sync (`2.1.0-sdk58-1` iOS OTA #5)
+
+- **Changes (`himnario/components/PageFlipTransition.tsx`, `himnario/app/hymn/[id].tsx`):**
+  - Added solid opaque `pageBackgroundColor` (`theme.background`: `#010101` dark / `#fcf9f2` light) to Layer 2 (`styles.front`), container, underlays, and `<SafeAreaView>`/`<ScrollView>` (`collapsable={false}` on rotated clip layers), eliminating overlapping text between current and incoming hymns during page curls.
+  - Replaced nested `ScrollView` inside curl previews with lightweight clipped containers, synchronized the reverse-paper mirrored bleed-through (`opacity: 0.08–0.09`, transparent background) to live `scrollOffsetY` via React Compiler-safe `.set()`, synchronously reset scroll to top on hymn commit (`useLayoutEffect`), refined Apple Books matte reverse-paper tones (`#1B1B1E` dark / `#F1EAE0` light), soft `68px` cast shadow & `26px` feathered underside shadow, 1:1.42 corner tracking, and `onFinalize` gesture cancellation recovery.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #5 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a257cb-4f85-739b-a59e-fc4c200f294c` (`https://u.expo.dev/update/01a257cb-4f85-739b-a59e-fc4c200f294c`, group `20c32e4b-d044-4389-aef4-9ee5538f129b`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings), all 18 `scripts/test-*.cjs` suites (`TOTAL_FAILED=0`), `python scripts/audit-secrets.py` (`0` findings across `3,504` files), zero uncurled-side clip leaks across all 4 corners/sweeps, and Metro iOS production bundle export (`2,655` modules).
+
 ## December 8, 2026 — `v2.1.0` UI Overhaul: 3-Layer Paper Curl, 1-Icon Reader Bar, Floating `AA TEXTO` Popover, Desktop PDF Studio, 1-Tap `Mirar` & Liquid Glass Sheet Frost (`2.1.0-sdk58-1` iOS OTA #4)
 
 - **Changes (`himnario/app/hymn/[id].tsx`, `himnario/components/PageFlipTransition.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/text-size-sheet.tsx`, `himnario/components/PdfEditor.tsx`, `himnario/components/ShareSheet.tsx`, `himnario/components/GlassSurface.tsx`, `himnario/app/churches.tsx`, `himnario/components/churches/ChurchDetailActionBar.tsx`, `himnario/app/_layout.tsx`, `himnario/context/LanguageContext.tsx`):**

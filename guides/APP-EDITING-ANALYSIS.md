@@ -1,5 +1,18 @@
 # App editing
 
+## December 8, 2026 — Apple Books Opaque Page-Curl Overlap Fix & Live Scroll Sync (`2.1.0-sdk58-1` iOS OTA #5)
+
+- **Root Cause (TestFlight screenshot `89969.jpg`):** `PageFlipTransition.tsx` Layer 2 (`styles.front`) and the active `<SafeAreaView>`/`<ScrollView>` in `himnario/app/hymn/[id].tsx` had no opaque `backgroundColor`, causing the revealed incoming hymn underlay (`zIndex: 1`) to bleed directly through the un-curled half of the active hymn (`zIndex: 3`).
+- **Fixes (`himnario/components/PageFlipTransition.tsx`, `himnario/app/hymn/[id].tsx`):**
+  - Added solid opaque `pageBackgroundColor` (`theme.background`) to `styles.container`, Layer 1 underlays, Layer 2 `styles.front`, and `<SafeAreaView>`/`<ScrollView>` with `collapsable={false}` on rotated clip layers so current and incoming hymns never overlap.
+  - Replaced nested preview `ScrollView`s with lightweight clipped views, memoized `prevPagePreview`/`nextPagePreview`/`currentBackPreview`, synced the subtle reverse-paper mirrored bleed-through (`opacity: 0.08` dark / `0.09` light, transparent background) to live `scrollOffsetY` via React Compiler-safe `.set()`, and synchronously reset scroll to `y: 0` on hymn commit (`useLayoutEffect`).
+  - Refined Apple Books matte reverse-paper tones (`#1B1B1E` dark / `#F1EAE0` light), `68px` cast shadow, `26px` feathered underside shadow, `88px` cylindrical specular sheen, 1:1.42 corner tracking, and `onFinalize` gesture recovery.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #5 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a257cb-4f85-739b-a59e-fc4c200f294c`** (`https://u.expo.dev/update/01a257cb-4f85-739b-a59e-fc4c200f294c`, group `20c32e4b-d044-4389-aef4-9ee5538f129b`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings), all 18 `scripts/test-*.cjs` suites (`TOTAL_FAILED=0`), `python scripts/audit-secrets.py` (`0` findings across `3,504` files), Node sweep check (`0` uncurled-side clip leaks across all 4 corners), and Metro iOS export (`2,655` modules). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 8, 2026 — `v2.1.0` UI Overhaul: 3-Layer Paper Curl, 1-Icon Reader Bar, Floating `AA TEXTO` Popover, Desktop PDF Studio, 1-Tap `Mirar` & Liquid Glass Sheet Frost (`2.1.0-sdk58-1` iOS OTA #4)
 
 - **Hymn Reader, 3-Layer Paper Curl & Floating `AA TEXTO` Popover (`himnario/app/hymn/[id].tsx`, `himnario/components/PageFlipTransition.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/text-size-sheet.tsx`, `himnario/context/LanguageContext.tsx`):**
