@@ -23,6 +23,7 @@ import React, {
 import {
   BackHandler,
   Dimensions,
+  Image,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
@@ -92,6 +93,8 @@ function formatChorusLabel(rawLabel: string | undefined, hymnLanguage: 'es' | 'e
 }
 
 const IS_IPAD = Platform.OS === 'ios' && Boolean((Platform as any).isPad);
+const HEADER_LOGO_LIGHT = require('../../assets/images/ebp-logo-light-header.png');
+const HEADER_LOGO_DARK = require('../../assets/images/ebp-logo-dark-header.png');
 
 type Stanza = { isCoro: boolean; text: string; verseNum: number; coroLabel?: string };
 
@@ -436,8 +439,8 @@ export default function HymnDetail() {
 
   const lyricFontSize = Math.round(22 * fontSizeMultiplier);
   const lyricLineHeight = Math.round(lyricFontSize * lineHeightMultiplier);
-  // Single clean editorial stanza gap (~24–27pt at rest, scaling gently with lineHeightMultiplier; zero double gap!)
-  const stanzaMarginBottom = Math.round(24 + Math.max(0, lineHeightMultiplier - 1.4) * 12);
+  // Editorial stanza rhythm scaling smoothly across the full 0.85×–2.60× line-spacing range
+  const stanzaMarginBottom = Math.max(12, Math.round(24 + (lineHeightMultiplier - 1.4) * 14));
   // Theme-reactive coro label colour: Sacred Ink burgundy in light, warm cream-white in dark
   const CORO_COLOR = isDarkMode ? '#FCF9F2' : '#6e1619';
   const TITLE_COLOR = isDarkMode ? '#FCF9F2' : theme.primary;
@@ -924,9 +927,13 @@ export default function HymnDetail() {
           </TouchableOpacity>
 
           <View pointerEvents="none" style={styles.headerTitleCenterWrap}>
-            <Text style={[styles.headerTitle, { color: TITLE_COLOR }]} numberOfLines={1}>
-              Himnario EBP
-            </Text>
+            <Image
+              source={isDarkMode ? HEADER_LOGO_DARK : HEADER_LOGO_LIGHT}
+              style={styles.headerLogo}
+              resizeMode="contain"
+              accessibilityRole="image"
+              accessibilityLabel="El Buen Pastor"
+            />
           </View>
 
           <TouchableOpacity
@@ -1481,11 +1488,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
-    ...fonts.bold,
-    fontSize: 20,
-    letterSpacing: 0.2,
-    textAlign: 'center',
+  headerLogo: {
+    width: 146,
+    height: 31,
   },
   cloudSyncedDot: {
     position: 'absolute',

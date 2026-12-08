@@ -5,11 +5,9 @@
  * Submits directly to `POST /app/feedback` -> D1 `web_feedback` + admin notification,
  * enforcing a 10-character minimum so blank placeholder reports can never be sent.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Animated,
-  KeyboardAvoidingView,
   type LayoutChangeEvent,
   Platform,
   Pressable,
@@ -20,6 +18,12 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from '../utils/haptics';
@@ -68,28 +72,45 @@ export default function FeedbackSheetScreen() {
   const isIOS = Platform.OS === 'ios';
   const hasGlass = isIOSLiquidGlassAvailable();
   const headerAccent = isDarkMode ? '#FFFFFF' : theme.primary;
-  const openedAtRef = useRef<number>(Date.now());
+  const openedAtRef = useRef<number>(0);
+  useEffect(() => {
+    openedAtRef.current = Date.now();
+  }, []);
 
   // Liquid Glass at the compact 0.68 detent; smoothly fades to solid opaque
   // white (Light Mode) or deep charcoal (Dark Mode) when the user swipes up.
-  const [isExpanded, setIsExpanded] = useState(false);
-  const solidBgAnim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(solidBgAnim, {
-      toValue: isExpanded ? 1 : 0,
-      duration: 210,
-      useNativeDriver: true,
-    }).start();
-  }, [isExpanded, solidBgAnim]);
+  // Animated directly on the root View so ScrollView stays subviews[0] for iOS 26 formSheet sizing!
+  const expandedProgress = useSharedValue(0);
+  const isExpandedRef = useRef(false);
 
-  const handleRootLayout = (e: LayoutChangeEvent) => {
-    if (!isIOS || !hasGlass) return;
-    const h = e.nativeEvent.layout.height;
-    const expanded = h > windowHeight * 0.76;
-    if (expanded !== isExpanded) {
-      setIsExpanded(expanded);
+  const handleRootLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      if (!isIOS || !hasGlass) return;
+      const h = e.nativeEvent.layout.height;
+      const expanded = h > windowHeight * 0.76;
+      if (expanded !== isExpandedRef.current) {
+        isExpandedRef.current = expanded;
+        expandedProgress.set(withTiming(expanded ? 1 : 0, { duration: 210 }));
+      }
+    },
+    [expandedProgress, hasGlass, isIOS, windowHeight],
+  );
+
+  const solidSheetBg = isDarkMode ? '#141414' : '#FFFFFF';
+  const rootAnimatedBgStyle = useAnimatedStyle(() => {
+    if (!isIOS || !hasGlass) {
+      return { backgroundColor: solidSheetBg };
     }
-  };
+    return {
+      backgroundColor: interpolateColor(
+        expandedProgress.value,
+        [0, 1],
+        isDarkMode
+          ? ['rgba(20,20,20,0)', 'rgba(20,20,20,1)']
+          : ['rgba(255,255,255,0)', 'rgba(255,255,255,1)'],
+      ),
+    };
+  }, [hasGlass, isDarkMode, isIOS, solidSheetBg]);
 
   const categories = useMemo<CategoryOption[]>(() => {
     if (isHymnContext) {
@@ -201,7 +222,6 @@ export default function FeedbackSheetScreen() {
   }, [hymnNumber, hymnTitle, isHymnContext]);
 
   // Apple-native calm surfaces & crisp contrast (works on both Liquid Glass and solid white/dark)
-  const solidSheetBg = isDarkMode ? '#141414' : '#FFFFFF';
   const fieldBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(23,18,17,0.055)';
   const fieldBorder = isDarkMode ? 'rgba(255,255,255,0.11)' : 'rgba(23,18,17,0.09)';
   const chipBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(23,18,17,0.055)';
@@ -283,28 +303,10 @@ export default function FeedbackSheetScreen() {
   };
 
   return (
-    <View
+    <Animated.View
       onLayout={handleRootLayout}
-      style={[
-        styles.root,
-        {
-          backgroundColor:
-            isIOS && hasGlass ? 'transparent' : solidSheetBg,
-        },
-      ]}
+      style={[styles.root, rootAnimatedBgStyle]}
     >
-      {isIOS && hasGlass ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              backgroundColor: solidSheetBg,
-              opacity: solidBgAnim,
-            },
-          ]}
-        />
-      ) : null}
       <Stack.Screen
         options={{
           title: sheetTitle,
@@ -356,10 +358,19 @@ export default function FeedbackSheetScreen() {
         </View>
       )}
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={isIOS ? 'padding' : undefined}
-        keyboardVerticalOffset={isIOS ? 56 : 0}
+      {/* ScrollView MUST be the direct first subview of root on iOS so react-native-screens
+          RNSScreen.tryFindDescendantScrollView sizes it reliably inside formSheet detents. */}
+      <ScrollView
+        style={styles.scroll}
+        contentInsetAdjustmentBehavior={isIOS ? 'automatic' : undefined}
+        automaticallyAdjustKeyboardInsets={isIOS}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          submitted ? styles.successScrollContent : styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 20) + 24 },
+        ]}
       >
         {submitted ? (
           <View style={styles.successWrap}>
@@ -419,16 +430,7 @@ export default function FeedbackSheetScreen() {
             </Pressable>
           </View>
         ) : (
-          <ScrollView
-            contentInsetAdjustmentBehavior={isIOS ? 'automatic' : undefined}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.scrollContent,
-              { paddingBottom: Math.max(insets.bottom, 20) + 20 },
-            ]}
-          >
+          <>
             {/* Compact hymn context pill */}
             {isHymnContext ? (
               <View
@@ -674,16 +676,23 @@ export default function FeedbackSheetScreen() {
                 {submitting ? t.feedbackSheetSending : submitLabel}
               </Text>
             </Pressable>
-          </ScrollView>
+          </>
         )}
-      </KeyboardAvoidingView>
-    </View>
+      </ScrollView>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  successScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
   },
   headerCloseBtn: {
     width: 32,

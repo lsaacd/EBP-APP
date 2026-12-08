@@ -2069,9 +2069,8 @@ export default function ChurchesScreen() {
             ]}
           >
             <GlassSurface
-              stableBackdrop
               glassEffectStyle="regular"
-              intensity={82}
+              intensity={74}
               style={[
                 styles.selectedCard,
                 !isIOS && { backgroundColor: cardBg, borderColor: cardBorder },
@@ -2725,9 +2724,8 @@ export default function ChurchesScreen() {
           background={
             isIOS ? (
               <GlassSurface
-                stableBackdrop
                 glassEffectStyle="regular"
-                intensity={82}
+                intensity={76}
                 style={[
                   StyleSheet.absoluteFill,
                   { borderTopLeftRadius: 26, borderTopRightRadius: 26 },
@@ -3895,9 +3893,8 @@ export default function ChurchesScreen() {
             >
               {isIOS ? (
                 <GlassSurface
-                  stableBackdrop
                   glassEffectStyle="regular"
-                  intensity={82}
+                  intensity={76}
                   style={styles.submitGlassBg}
                 />
               ) : null}

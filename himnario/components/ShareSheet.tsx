@@ -42,6 +42,15 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from '../utils/haptics';
 import { showSuccessToast } from '../utils/toast';
 import { MaterialIcons } from '@expo/vector-icons';
+import Svg, {
+  Defs,
+  G,
+  LinearGradient as SvgLinearGradient,
+  Path,
+  Rect,
+  Stop,
+  Text as SvgText,
+} from 'react-native-svg';
 import AppMenuIcon from './AppMenuIcon';
 import HymnQrPanel from './HymnQrPanel';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -53,6 +62,142 @@ import PdfEditor from './PdfEditor';
 
 
 const DEFAULT_COVER = require('../assets/images/EBP_HYMN_COVER.png');
+
+/**
+ * Rich iOS-style 38×38 graphic squircle icon badges for ShareSheet actions so every
+ * option (PDF, Copy Link, Copy Lyrics, QR) matches the visual clarity of WhatsApp & Messages.
+ */
+function ShareOptionGraphic({ kind }: { kind: 'copy-link' | 'pdf' | 'copy-lyrics' | 'qr' }) {
+  if (kind === 'pdf') {
+    return (
+      <Svg width={38} height={38} viewBox="0 0 40 40">
+        <Defs>
+          <SvgLinearGradient id="pdfBg" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#EF4444" />
+            <Stop offset="1" stopColor="#B91C1C" />
+          </SvgLinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="40" height="40" rx="9.5" fill="url(#pdfBg)" />
+        {/* White folded-corner sheet */}
+        <Path
+          d="M11 7.5 H23.5 L29 13 V31.5 C29 32.6 28.1 33.5 27 33.5 H11 C9.9 33.5 9 32.6 9 31.5 V9.5 C9 8.4 9.9 7.5 11 7.5 Z"
+          fill="#FFFFFF"
+        />
+        {/* Folded corner dog-ear */}
+        <Path d="M23.5 7.5 V12 C23.5 12.6 23.9 13 24.5 13 H29 Z" fill="#FECACA" />
+        {/* Subtle document lyric lines */}
+        <Rect x="12.5" y="13.5" width="8.5" height="1.8" rx="0.9" fill="#CBD5E1" />
+        <Rect x="12.5" y="17.2" width="13" height="1.8" rx="0.9" fill="#CBD5E1" />
+        {/* Bold crimson PDF ribbon */}
+        <Rect x="7.5" y="21.5" width="25" height="9.2" rx="3" fill="#B91C1C" />
+        <SvgText
+          x="20"
+          y="28.6"
+          fill="#FFFFFF"
+          fontSize="7.8"
+          fontWeight="800"
+          textAnchor="middle"
+          letterSpacing="0.5"
+        >
+          PDF
+        </SvgText>
+      </Svg>
+    );
+  }
+
+  if (kind === 'copy-link') {
+    return (
+      <Svg width={38} height={38} viewBox="0 0 40 40">
+        <Defs>
+          <SvgLinearGradient id="linkBg" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#38A1FF" />
+            <Stop offset="1" stopColor="#0066E5" />
+          </SvgLinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="40" height="40" rx="9.5" fill="url(#linkBg)" />
+        <G
+          transform="rotate(-45 20 20)"
+          stroke="#FFFFFF"
+          strokeWidth="2.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        >
+          <Path d="M16.8 15.5 H13.5 C10.8 15.5 8.8 17.5 8.8 20 C8.8 22.5 10.8 24.5 13.5 24.5 H16.8" />
+          <Path d="M23.2 15.5 H26.5 C29.2 15.5 31.2 17.5 31.2 20 C31.2 22.5 29.2 24.5 26.5 24.5 H23.2" />
+          <Path d="M15.2 20 H24.8" />
+        </G>
+      </Svg>
+    );
+  }
+
+  if (kind === 'copy-lyrics') {
+    return (
+      <Svg width={38} height={38} viewBox="0 0 40 40">
+        <Defs>
+          <SvgLinearGradient id="lyricsBg" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#9B2226" />
+            <Stop offset="1" stopColor="#651215" />
+          </SvgLinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="40" height="40" rx="9.5" fill="url(#lyricsBg)" />
+        {/* Back page peek */}
+        <Rect
+          x="13.5"
+          y="8"
+          width="17.5"
+          height="21.5"
+          rx="3"
+          fill="rgba(255,255,255,0.28)"
+        />
+        {/* Front crisp white lyrics sheet */}
+        <Rect x="9.5" y="11" width="18" height="21.5" rx="3" fill="#FFFFFF" />
+        {/* Centered stanza lines */}
+        <Rect x="14.5" y="15.2" width="8" height="2" rx="1" fill="#8B1E24" />
+        <Rect x="12.5" y="19.5" width="12" height="1.8" rx="0.9" fill="#94A3B8" />
+        <Rect x="13.5" y="23" width="10" height="1.8" rx="0.9" fill="#94A3B8" />
+        <Rect x="12.5" y="26.5" width="12" height="1.8" rx="0.9" fill="#94A3B8" />
+      </Svg>
+    );
+  }
+
+  // QR code crisp graphic badge
+  return (
+    <Svg width={38} height={38} viewBox="0 0 40 40">
+      <Defs>
+        <SvgLinearGradient id="qrBg" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#3F3F46" />
+          <Stop offset="1" stopColor="#18181B" />
+        </SvgLinearGradient>
+      </Defs>
+      <Rect
+        x="0.5"
+        y="0.5"
+        width="39"
+        height="39"
+        rx="9.5"
+        fill="url(#qrBg)"
+        stroke="rgba(255,255,255,0.18)"
+        strokeWidth="1"
+      />
+      {/* Top-left finder */}
+      <Rect x="8.5" y="8.5" width="9" height="9" rx="1.8" stroke="#FFFFFF" strokeWidth="2.1" fill="none" />
+      <Rect x="11.5" y="11.5" width="3" height="3" rx="0.6" fill="#FFFFFF" />
+      {/* Top-right finder */}
+      <Rect x="22.5" y="8.5" width="9" height="9" rx="1.8" stroke="#FFFFFF" strokeWidth="2.1" fill="none" />
+      <Rect x="25.5" y="11.5" width="3" height="3" rx="0.6" fill="#FFFFFF" />
+      {/* Bottom-left finder */}
+      <Rect x="8.5" y="22.5" width="9" height="9" rx="1.8" stroke="#FFFFFF" strokeWidth="2.1" fill="none" />
+      <Rect x="11.5" y="25.5" width="3" height="3" rx="0.6" fill="#FFFFFF" />
+      {/* Bottom-right QR modules */}
+      <Rect x="22" y="22" width="3.2" height="3.2" rx="0.7" fill="#FFFFFF" />
+      <Rect x="28.3" y="22" width="3.2" height="3.2" rx="0.7" fill="#FFFFFF" />
+      <Rect x="25.1" y="25.2" width="3.2" height="3.2" rx="0.7" fill="#FFFFFF" />
+      <Rect x="22" y="28.3" width="3.2" height="3.2" rx="0.7" fill="#FFFFFF" />
+      <Rect x="28.3" y="28.3" width="3.2" height="3.2" rx="0.7" fill="#FFFFFF" />
+    </Svg>
+  );
+}
 
 export interface ShareableHymn {
   id: string | number;
@@ -404,18 +549,25 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
             ]}
             onPress={opt.onPress}
           >
-            <View style={[styles.optionIconWrap, { backgroundColor: opt.brandImage === 'whatsapp' || (isIOS && opt.brandImage === 'imessage') ? 'transparent' : opt.iconBg }]}>
+            <View style={[styles.optionIconWrap, { backgroundColor: 'transparent' }]}>
               {isIOS && opt.brandImage === 'imessage' ? (
                 <Image source={require('../assets/images/imessage-brand.png')} style={{ width: 38, height: 38 }} resizeMode="contain" />
               ) : opt.brandImage === 'whatsapp' ? (
                 <Image source={require('../assets/images/whatsapp-brand.png')} style={{ width: 38, height: 38 }} resizeMode="contain" />
+              ) : opt.key === 'copy-link' ||
+                opt.key === 'pdf' ||
+                opt.key === 'copy-lyrics' ||
+                opt.key === 'qr' ? (
+                <ShareOptionGraphic kind={opt.key} />
               ) : (
-                <AppMenuIcon
-                  ios={opt.iosIcon}
-                  android={opt.androidIcon}
-                  size={20}
-                  color={opt.iconColor}
-                />
+                <View style={[styles.optionIconFallback, { backgroundColor: opt.iconBg }]}>
+                  <AppMenuIcon
+                    ios={opt.iosIcon}
+                    android={opt.androidIcon}
+                    size={20}
+                    color={opt.iconColor}
+                  />
+                </View>
               )}
             </View>
             <View style={styles.optionTextCol}>
@@ -679,6 +831,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  optionIconFallback: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   optionTextCol: {
     flex: 1,

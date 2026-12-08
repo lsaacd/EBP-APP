@@ -527,16 +527,12 @@ function ThemedStack() {
               fontWeight: '700',
             },
             headerUserInterfaceStyle: isDarkMode ? 'dark' : 'light',
-            scrollEdgeEffects: {
-              top: 'soft',
-              bottom: 'soft',
-            },
             contentStyle: {
               backgroundColor: isIOSLiquidGlass
                 ? 'transparent'
                 : isDarkMode
                   ? '#141414'
-                  : '#FAF5EE',
+                  : '#FFFFFF',
             },
           }}
         />

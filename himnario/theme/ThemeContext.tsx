@@ -16,7 +16,7 @@ type Theme = typeof lightTheme;
 export type AppearanceMode = 'system' | 'light' | 'dark';
 
 export const DEFAULT_LINE_HEIGHT_MULTIPLIER = 1.65;
-export const MIN_LINE_HEIGHT_MULTIPLIER = 1.10;
+export const MIN_LINE_HEIGHT_MULTIPLIER = 0.85;
 export const MAX_LINE_HEIGHT_MULTIPLIER = 2.60;
 
 interface ThemeContextType {
