@@ -480,8 +480,10 @@ function ThemedStack() {
             presentation: 'formSheet',
             sheetGrabberVisible: true,
             sheetAllowedDetents: [0.78, 1.0],
+            sheetExpandsWhenScrolledToEdge: true,
             headerShown: isIOS,
             headerTransparent: true,
+            headerShadowVisible: false,
             headerBlurEffect: isIOS
               ? isIOSLiquidGlass
                 ? undefined
@@ -491,6 +493,10 @@ function ThemedStack() {
             headerTintColor: isDarkMode ? '#ffffff' : theme.primary,
             headerTitleStyle: { color: adaptiveTitleColor },
             headerUserInterfaceStyle: isDarkMode ? 'dark' : 'light',
+            scrollEdgeEffects: {
+              top: 'soft',
+              bottom: 'soft',
+            },
             contentStyle: {
               backgroundColor: isIOSLiquidGlass
                 ? 'transparent'
@@ -521,12 +527,16 @@ function ThemedStack() {
               fontWeight: '700',
             },
             headerUserInterfaceStyle: isDarkMode ? 'dark' : 'light',
+            scrollEdgeEffects: {
+              top: 'soft',
+              bottom: 'soft',
+            },
             contentStyle: {
               backgroundColor: isIOSLiquidGlass
                 ? 'transparent'
                 : isDarkMode
                   ? '#141414'
-                  : '#FFFFFF',
+                  : '#FAF5EE',
             },
           }}
         />

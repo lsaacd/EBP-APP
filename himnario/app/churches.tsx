@@ -993,7 +993,11 @@ export default function ChurchesScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       setLookingAroundId(church.id);
       try {
-        if (Platform.OS === "ios") {
+        const hasValidCoords =
+          Number.isFinite(church.lat) &&
+          Number.isFinite(church.lng) &&
+          (Math.abs(church.lat) > 0.0001 || Math.abs(church.lng) > 0.0001);
+        if (Platform.OS === "ios" && hasValidCoords) {
           const presented = await presentAppleLookAround(church.lat, church.lng, {
             primaryTitle: church.address,
             secondaryTitle: `${church.city}${church.state ? `, ${church.state}` : ""}`,
@@ -1001,7 +1005,7 @@ export default function ChurchesScreen() {
           });
           if (presented) return;
         }
-        if (Platform.OS === "android") {
+        if (Platform.OS === "android" && hasValidCoords) {
           const androidSvUrl = `google.streetview:cbll=${church.lat},${church.lng}`;
           const canOpen = await Linking.canOpenURL(androidSvUrl).catch(() => false);
           if (canOpen) {
@@ -1009,7 +1013,13 @@ export default function ChurchesScreen() {
             return;
           }
         }
-        const webPanoUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${church.lat},${church.lng}`;
+        const webPanoUrl = hasValidCoords
+          ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${church.lat},${church.lng}`
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+              [church.address, church.city, church.state, church.country]
+                .filter(Boolean)
+                .join(", "),
+            )}`;
         await Linking.openURL(webPanoUrl);
       } catch {
         // Ignore cancelled link
@@ -1019,25 +1029,6 @@ export default function ChurchesScreen() {
     },
     [t],
   );
-
-  const openGoogleStreetView = useCallback(async (church: VerifiedChurch) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    try {
-      if (Platform.OS === "android") {
-        const androidSvUrl = `google.streetview:cbll=${church.lat},${church.lng}`;
-        const canOpen = await Linking.canOpenURL(androidSvUrl).catch(() => false);
-        if (canOpen) {
-          await Linking.openURL(androidSvUrl);
-          return;
-        }
-      }
-      // Universal Link opens the native Google Maps iOS app if installed, or Safari 360° Street View cleanly
-      const webPanoUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${church.lat},${church.lng}`;
-      await Linking.openURL(webPanoUrl);
-    } catch {
-      // Ignore cancelled link
-    }
-  }, []);
 
   const openDirections = useCallback(
     (church: VerifiedChurch) => {
@@ -1831,15 +1822,15 @@ export default function ChurchesScreen() {
   const bgSurface = isDarkMode ? "#0D0D0F" : "#F6F3EC";
   const cardBg = hasIOSGlass
     ? isDarkMode
-      ? "rgba(255,255,255,0.085)"
-      : "rgba(255,255,255,0.62)"
+      ? "rgba(255,255,255,0.09)"
+      : "rgba(255,255,255,0.72)"
     : isDarkMode
       ? "#1C1C1E"
       : "#FFFFFF";
   const cardBorder = hasIOSGlass
     ? isDarkMode
       ? "rgba(255,255,255,0.14)"
-      : "rgba(255,255,255,0.78)"
+      : "rgba(255,255,255,0.82)"
     : isDarkMode
       ? "rgba(255,255,255,0.10)"
       : "rgba(0,0,0,0.07)";
@@ -2078,8 +2069,9 @@ export default function ChurchesScreen() {
             ]}
           >
             <GlassSurface
+              stableBackdrop
               glassEffectStyle="regular"
-              intensity={74}
+              intensity={82}
               style={[
                 styles.selectedCard,
                 !isIOS && { backgroundColor: cardBg, borderColor: cardBorder },
@@ -2733,8 +2725,9 @@ export default function ChurchesScreen() {
           background={
             isIOS ? (
               <GlassSurface
+                stableBackdrop
                 glassEffectStyle="regular"
-                intensity={76}
+                intensity={82}
                 style={[
                   StyleSheet.absoluteFill,
                   { borderTopLeftRadius: 26, borderTopRightRadius: 26 },
@@ -3223,7 +3216,6 @@ export default function ChurchesScreen() {
                 isPending={selectedChurch.status === "pending"}
                 onDirections={() => openDirections(selectedChurch)}
                 onStreetPreview={() => void openStreetPreview(selectedChurch)}
-                onGoogleStreetView={() => void openGoogleStreetView(selectedChurch)}
                 onToggleMyChurch={() => void handleSetMyChurch(selectedChurch)}
                 onOpenQr={() => {
                   Haptics.selectionAsync();
@@ -3865,7 +3857,11 @@ export default function ChurchesScreen() {
               <Animated.View
                 style={[
                   StyleSheet.absoluteFill,
-                  { backgroundColor: "rgba(0,0,0,0.48)" },
+                  {
+                    backgroundColor: isIOS
+                      ? "rgba(0,0,0,0.22)"
+                      : "rgba(0,0,0,0.45)",
+                  },
                   submitBackdropStyle,
                 ]}
               >
@@ -3899,8 +3895,9 @@ export default function ChurchesScreen() {
             >
               {isIOS ? (
                 <GlassSurface
+                  stableBackdrop
                   glassEffectStyle="regular"
-                  intensity={76}
+                  intensity={82}
                   style={styles.submitGlassBg}
                 />
               ) : null}
@@ -3940,20 +3937,27 @@ export default function ChurchesScreen() {
                         </Text>
                       </Pressable>
                     </GlassSurface>
-                    <Text
-                      style={[
-                        styles.submitTitle,
-                        isIOS && styles.submitTitleIOS,
-                        { color: theme.onSurface },
-                      ]}
-                      numberOfLines={1}
+                    <View
+                      pointerEvents="none"
+                      style={styles.submitTitleCenterOverlay}
                     >
-                      {editingChurch
-                        ? editingChurch.status === "pending"
-                          ? t.churchReviewShortTitle
-                          : t.churchEditShortTitle
-                        : t.churchNewShortTitle}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.submitTitle,
+                          isIOS && styles.submitTitleIOS,
+                          { color: theme.onSurface },
+                        ]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.85}
+                      >
+                        {editingChurch
+                          ? editingChurch.status === "pending"
+                            ? t.churchReviewShortTitle
+                            : t.churchEditShortTitle
+                          : t.churchNewShortTitle}
+                      </Text>
+                    </View>
                     <Pressable
                       disabled={submitting}
                       onPress={() => void handleSubmitChurch()}
@@ -5526,10 +5530,18 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   submitTitleRow: {
+    position: "relative",
+    minHeight: 38,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
+  },
+  submitTitleCenterOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 104,
   },
   submitCancelPill: {
     height: 36,
@@ -5559,7 +5571,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   submitTitle: {
-    flex: 1,
     textAlign: "center",
     ...fonts.bold,
     fontSize: 19,

@@ -279,31 +279,72 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
 
   const menuBody = (
     <View style={styles.inner}>
-      {/* Grabber */}
-      <View style={styles.grabber} />
-
-      {/* Header */}
+      {/* Centered Header */}
       <View style={styles.headerRow}>
-        <Text style={[styles.headerTitle, { color: theme.onSurface }]}>
-          {t.shareHymnTitle}
-        </Text>
-        <TouchableOpacity
-          onPress={animateClose}
-          style={[styles.closeBtn, { backgroundColor: theme.surfaceVariants.containerHighest }]}
-          accessibilityLabel={t.close}
-        >
-          <MaterialIcons name="close" size={18} color={theme.onSurfaceVariant} />
-        </TouchableOpacity>
+        <View style={styles.closeBtnSpacer} />
+        <View pointerEvents="none" style={styles.headerCenterOverlay}>
+          <Text
+            style={[styles.headerTitle, { color: theme.onSurface }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+          >
+            {t.shareHymnTitle}
+          </Text>
+        </View>
+        {isIOS ? (
+          <GlassSurface
+            isInteractive
+            glassEffectStyle="regular"
+            intensity={58}
+            style={styles.closeGlassBtn}
+          >
+            <Pressable
+              onPress={animateClose}
+              hitSlop={8}
+              style={styles.closeBtnHit}
+              accessibilityRole="button"
+              accessibilityLabel={t.close}
+            >
+              <AppMenuIcon
+                ios="xmark"
+                android="close"
+                size={13}
+                weight="bold"
+                color={theme.onSurface}
+              />
+            </Pressable>
+          </GlassSurface>
+        ) : (
+          <TouchableOpacity
+            onPress={animateClose}
+            style={[styles.closeBtn, { backgroundColor: theme.surfaceVariants.containerHighest }]}
+            accessibilityRole="button"
+            accessibilityLabel={t.close}
+          >
+            <MaterialIcons name="close" size={18} color={theme.onSurfaceVariant} />
+          </TouchableOpacity>
+        )}
       </View>
 
-      {/* Hymn Preview Card */}
+          {/* Hymn Preview Card */}
       <View
         style={[
           styles.previewCard,
           variant === 'player' && styles.playerCard,
           {
-            backgroundColor: isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(110,22,25,0.05)',
-            borderColor: theme.outlineVariant + '26',
+            backgroundColor: isIOS
+              ? isDarkMode
+                ? 'rgba(255,255,255,0.08)'
+                : 'rgba(255,255,255,0.68)'
+              : isDarkMode
+                ? 'rgba(255,255,255,0.05)'
+                : 'rgba(110,22,25,0.05)',
+            borderColor: isIOS
+              ? isDarkMode
+                ? 'rgba(255,255,255,0.14)'
+                : 'rgba(255,255,255,0.82)'
+              : theme.outlineVariant + '26',
           },
         ]}
       >
@@ -345,11 +386,20 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
             style={({ pressed }) => [
               styles.optionRow,
               {
-                backgroundColor:
-                  pressed && isIOS
-                    ? theme.surfaceVariants.containerHighest
-                    : theme.surfaceVariants.containerLowest,
-                borderColor: theme.outlineVariant + '22',
+                backgroundColor: isIOS
+                  ? pressed
+                    ? isDarkMode
+                      ? 'rgba(255,255,255,0.14)'
+                      : 'rgba(255,255,255,0.88)'
+                    : isDarkMode
+                      ? 'rgba(255,255,255,0.085)'
+                      : 'rgba(255,255,255,0.72)'
+                  : theme.surfaceVariants.containerLowest,
+                borderColor: isIOS
+                  ? isDarkMode
+                    ? 'rgba(255,255,255,0.13)'
+                    : 'rgba(255,255,255,0.82)'
+                  : theme.outlineVariant + '22',
               },
             ]}
             onPress={opt.onPress}
@@ -390,12 +440,10 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
 
   const sheetBody = isPdf ? (
     <View style={styles.pdfInner}>
-      <View style={[styles.grabber, { marginBottom: 10 }]} />
       <PdfEditor hymn={hymn} onBack={() => setMode('menu')} onClose={onClose} />
     </View>
   ) : mode === 'qr' ? (
     <View style={styles.inner}>
-      <View style={styles.grabber} />
       <HymnQrPanel
         url={publicUrl}
         label={label}
@@ -420,7 +468,11 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
       <GestureHandlerRootView style={styles.overlay}>
         <Animated.View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}
+          style={[
+            StyleSheet.absoluteFill,
+            isIOS ? styles.backdropIOS : styles.backdrop,
+            backdropStyle,
+          ]}
         />
         <GestureDetector gesture={backdropPan}>
           <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
@@ -431,12 +483,16 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
             <SheetGrabber />
             {isIOS ? (
               <GlassSurface
-                intensity={65}
+                intensity={82}
                 stableBackdrop
                 style={[
                   styles.iosSheet,
-                  isPdf && { height: pdfHeight },
-                  { paddingBottom: Math.max(insets.bottom, 20) + 12 },
+                  isPdf && [styles.pdfSheet, { height: pdfHeight }],
+                  {
+                    paddingBottom: isPdf
+                      ? Math.max(insets.bottom, 16)
+                      : Math.max(insets.bottom, 20) + 12,
+                  },
                 ]}
               >
                 {sheetBody}
@@ -445,10 +501,12 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
               <View
                 style={[
                   styles.androidSheet,
-                  isPdf && { height: pdfHeight },
+                  isPdf && [styles.pdfSheet, { height: pdfHeight }],
                   {
                     backgroundColor: theme.surfaceVariants.containerLow,
-                    paddingBottom: Math.max(insets.bottom, 20) + 14,
+                    paddingBottom: isPdf
+                      ? Math.max(insets.bottom, 16)
+                      : Math.max(insets.bottom, 20) + 14,
                   },
                 ]}
               >
@@ -470,25 +528,28 @@ const styles = StyleSheet.create({
   backdrop: {
     backgroundColor: 'rgba(0,0,0,0.42)',
   },
+  backdropIOS: {
+    backgroundColor: 'rgba(0,0,0,0.22)',
+  },
   iosSheet: {
     width: '100%',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 14,
   },
   androidSheet: {
     width: '100%',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 14,
     elevation: 18,
   },
   pdfSheet: {
-    height: '92%',
-    maxHeight: '92%',
     paddingHorizontal: 0,
+    paddingTop: 8,
+    overflow: 'hidden',
   },
   pdfInner: {
     flex: 1,
@@ -496,21 +557,41 @@ const styles = StyleSheet.create({
   inner: {
     gap: 14,
   },
-  grabber: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    opacity: 0.35,
-  },
   headerRow: {
+    position: 'relative',
+    minHeight: 34,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  headerCenterOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 44,
+  },
   headerTitle: {
     ...fonts.bold,
-    fontSize: 21,
+    fontSize: 20,
+    textAlign: 'center',
+  },
+  closeBtnSpacer: {
+    width: 32,
+    height: 32,
+  },
+  closeGlassBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeBtnHit: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   closeBtn: {
     width: 32,

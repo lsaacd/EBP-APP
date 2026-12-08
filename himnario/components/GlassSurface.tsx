@@ -91,7 +91,7 @@ export interface GlassSurfaceProps {
   tonalColor?: string;
   /** Force dark appearance (e.g. inside dark projector, verse art, or full player) */
   forceDark?: boolean;
-  /** Use a predictable frosted backing in sheets and legibility overlays */
+  /** Use a clean translucent frosted sheet backing in bottom sheets and legibility overlays */
   stableBackdrop?: boolean;
   /** Optional counter to force a fresh native GlassView mount if a parent hides via opacity */
   refreshKey?: number;
@@ -114,8 +114,17 @@ export default function GlassSurface({
 
   if (Platform.OS === 'ios') {
     const useLiquid = checkLiquidGlass();
-    const borderColor = dark ? 'rgba(255,255,255,0.13)' : 'rgba(110,22,25,0.10)';
+    const borderColor = stableBackdrop
+      ? dark
+        ? 'rgba(255,255,255,0.16)'
+        : 'rgba(255,255,255,0.68)'
+      : dark
+        ? 'rgba(255,255,255,0.13)'
+        : 'rgba(110,22,25,0.10)';
     const washColor = dark ? 'rgba(20,20,20,0.62)' : 'rgba(252,249,242,0.74)';
+    const sheetFrostColor = dark
+      ? 'rgba(22,22,25,0.62)'
+      : 'rgba(255,255,255,0.52)';
 
     if (useLiquid && CachedGlassView && !stableBackdrop) {
       const GlassViewComp = CachedGlassView;
@@ -137,8 +146,16 @@ export default function GlassSurface({
     return (
       <View style={[styles.iosContainer, { borderColor }, style]}>
         <BlurView
-          intensity={intensity}
-          tint={dark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
+          intensity={stableBackdrop ? Math.max(intensity, 82) : intensity}
+          tint={
+            stableBackdrop
+              ? dark
+                ? 'systemThickMaterialDark'
+                : 'systemThickMaterialLight'
+              : dark
+                ? 'systemChromeMaterialDark'
+                : 'systemChromeMaterialLight'
+          }
           style={StyleSheet.absoluteFill}
         />
         <View
@@ -146,11 +163,7 @@ export default function GlassSurface({
           style={[
             StyleSheet.absoluteFill,
             {
-              backgroundColor: stableBackdrop
-                ? dark
-                  ? 'rgba(24,24,24,0.94)'
-                  : 'rgba(252,249,242,0.96)'
-                : washColor,
+              backgroundColor: stableBackdrop ? sheetFrostColor : washColor,
             },
           ]}
         />
