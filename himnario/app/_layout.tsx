@@ -505,7 +505,7 @@ function ThemedStack() {
           options={{
             presentation: 'formSheet',
             sheetGrabberVisible: true,
-            sheetAllowedDetents: [0.86, 1.0],
+            sheetAllowedDetents: [0.68, 0.96],
             sheetExpandsWhenScrolledToEdge: true,
             headerShown: isIOS,
             headerTransparent: true,
@@ -515,7 +515,6 @@ function ThemedStack() {
                 ? undefined
                 : ((isDarkMode ? 'dark' : 'light') as 'dark' | 'light')
               : undefined,
-            headerTitle: t.feedbackSheetTitleGeneral,
             headerTintColor: isDarkMode ? '#ffffff' : theme.primary,
             headerTitleStyle: { color: adaptiveTitleColor },
             headerUserInterfaceStyle: isDarkMode ? 'dark' : 'light',

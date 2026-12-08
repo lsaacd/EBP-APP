@@ -1,5 +1,13 @@
 # Native builds and updates
 
+## December 8, 2026 — Native Report Sheet UI & Typography Polish (`2.0.0-sdk58-1` iOS OTA #9 + Android OTA #5)
+
+- **Changes:** Switched `/feedback-sheet` UI typography from book serif (`fonts.regular`/`fonts.bold`) to native platform sans-serif (`fonts.sans*` → San Francisco on iOS, Roboto on Android), fixed dynamic `headerTitle` ("Reportar error" on hymns vs "Enviar comentario" in Settings), tuned sheet detents to `[0.68, 0.96]`, aligned hymn categories in a clean 2×2 grid (*Letra*, *Audio*, *Falta audio*, *Otro*), collapsed signed-in email into a 1-line `Responder a <email> · Cambiar` row, removed redundant copy/`0/2000` noise, and upgraded Dark Mode contrast.
+- **Live SDK 58 `2.0.0` iOS OTA #9 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.0.0-sdk58-1"` — App Store Build #49):**
+  - **Update ID:** `01a2575a-36bb-7afb-a03f-b837fc2ea076` (`https://u.expo.dev/update/01a2575a-36bb-7afb-a03f-b837fc2ea076`, group `0beba582-7760-4003-ad5e-a4fbfbab5b81`)
+- **Live SDK 58 `2.0.0` Android OTA #5 (`--branch production --environment production --platform android`, `runtimeVersion: "2.0.0-sdk58-1"` — `versionCode 5`):**
+  - **Update ID:** `01a2575b-7ad9-7565-b373-820d74443010` (`https://u.expo.dev/update/01a2575b-7ad9-7565-b373-820d74443010`, group `e09c9b97-9144-4dc0-b952-6e635ed3cf6c`)
+
 ## December 8, 2026 — Server-Backed Trusted Admin Devices (D1 `0023` + Worker `3d9619da` + Pages `b7e15106` `v47` + iOS `2.1.0` OTA #2)
 
 - **Cloudflare D1 (`ebp-himnario-db`):** Applied `workers/ebp-auth-sync/migrations/0023_admin_trusted_devices.sql` on remote (`25` tables, `admin_trusted_devices`).

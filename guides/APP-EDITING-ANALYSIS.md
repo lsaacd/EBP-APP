@@ -1,5 +1,18 @@
 # App editing
 
+## December 8, 2026 — Native Feedback Sheet (`/feedback-sheet`) UI/UX & Typography Polish
+
+- **Typography & Layout Simplification (`himnario/app/feedback-sheet.tsx`, `himnario/app/_layout.tsx`, `himnario/context/LanguageContext.tsx`):**
+  - Switched all UI labels, pills, inputs, hints, and buttons from book serif (`fonts.regular`/`fonts.bold`) to native platform sans-serif (`fonts.sansRegular`/`fonts.sansSemiBold`/`fonts.sansBold` → Apple San Francisco on iOS, Roboto on Android).
+  - Fixed header title override (`headerTitle` in `feedback-sheet.tsx`) so hymn reports display **"Reportar error"** instead of **"Enviar comentario"**, and tuned sheet detents to `[0.68, 0.96]`.
+  - Removed the redundant intro paragraph, uppercase field headers, and `0/2000` counter; aligned hymn report options into a clean 2×2 pill grid (*Letra*, *Audio*, *Falta audio*, *Otro*); collapsed signed-in contact email into a quiet 1-line `Responder a <email> · Cambiar` row; upgraded Dark Mode active chips & primary CTA to crisp white-on-dark Apple sheet contrast; and added interactive swipe-down keyboard dismiss without jarring initial `autoFocus`.
+- **Published (`2.0.0-sdk58-1`):**
+  - iOS OTA #9 (`2.0.0-sdk58-1`, App Store Build #49): **`01a2575a-36bb-7afb-a03f-b837fc2ea076`** (group `0beba582-7760-4003-ad5e-a4fbfbab5b81`)
+  - Android OTA #5 (`2.0.0-sdk58-1`, `versionCode 5`): **`01a2575b-7ad9-7565-b373-820d74443010`** (group `e09c9b97-9144-4dc0-b952-6e635ed3cf6c`)
+- **Verification:** `tsc --noEmit` (`0` errors) on both `main` and isolated `2.0.0-sdk58-1` worktree.
+
+---
+
 ## December 8, 2026 — Server-Backed Trusted Admin Devices (90-Day Persistence + Remote Revoke on Web & iOS)
 
 - **Cloudflare D1 & Worker (`workers/ebp-auth-sync/migrations/0023_admin_trusted_devices.sql`, `schema.sql`, `community.js`, `index.js`):**

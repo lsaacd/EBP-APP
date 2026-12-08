@@ -1,10 +1,9 @@
 /**
- * FeedbackSheet Route (`/feedback-sheet`) — Native iOS 26 Liquid Glass `formSheet`
- * (and clean Android sheet) for structured hymn error reports & app feedback.
+ * FeedbackSheet Route (`/feedback-sheet`) — Clean, native iOS 26 Liquid Glass `formSheet`
+ * (and Android fallback) using San Francisco / system sans-serif UI typography.
  *
- * Submits directly to `POST /app/feedback` -> D1 `web_feedback` (visible in
- * Moderation → Feedback) + admin notification email, with a 10-character minimum
- * so blank placeholder reports can never be sent and no personal admin email is exposed.
+ * Submits directly to `POST /app/feedback` -> D1 `web_feedback` + admin notification,
+ * enforcing a 10-character minimum so blank placeholder reports can never be sent.
  */
 import React, { useMemo, useRef, useState } from 'react';
 import {
@@ -64,7 +63,7 @@ export default function FeedbackSheetScreen() {
 
   const isIOS = Platform.OS === 'ios';
   const hasGlass = isIOSLiquidGlassAvailable();
-  const headerAccent = isDarkMode ? '#ffffff' : theme.primary;
+  const headerAccent = isDarkMode ? '#FFFFFF' : theme.primary;
   const openedAtRef = useRef<number>(Date.now());
 
   const categories = useMemo<CategoryOption[]>(() => {
@@ -149,6 +148,7 @@ export default function FeedbackSheetScreen() {
   const [customHymnRef, setCustomHymnRef] = useState('');
   const [message, setMessage] = useState('');
   const [contactEmail, setContactEmail] = useState(user?.email ?? '');
+  const [editingEmail, setEditingEmail] = useState(!user?.email);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -165,24 +165,28 @@ export default function FeedbackSheetScreen() {
     ? t.feedbackSheetTitleHymn
     : t.feedbackSheetTitleGeneral;
 
+  const submitLabel = isHymnContext
+    ? t.feedbackSheetSubmit
+    : t.feedbackSheetSubmitGeneral;
+
   const formattedHymnBanner = useMemo(() => {
     if (!isHymnContext) return '';
     if (hymnNumber && hymnTitle) return `#${hymnNumber} · ${hymnTitle}`;
     return hymnNumber ? `#${hymnNumber}` : hymnTitle;
   }, [hymnNumber, hymnTitle, isHymnContext]);
 
-  const surfaceCardBg = isDarkMode
-    ? 'rgba(255,255,255,0.06)'
-    : 'rgba(255,255,255,0.88)';
-  const surfaceBorder = isDarkMode
-    ? 'rgba(255,255,255,0.10)'
-    : 'rgba(23,18,17,0.09)';
-  const chipBg = isDarkMode
-    ? 'rgba(255,255,255,0.07)'
-    : 'rgba(23,18,17,0.05)';
-  const primaryFill = isDarkMode ? '#C84B4F' : theme.primary;
-  const primaryText = '#FFFFFF';
-  const mutedText = theme.onSurfaceVariant;
+  // Apple-native calm surfaces & crisp contrast
+  const fieldBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.92)';
+  const fieldBorder = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(23,18,17,0.08)';
+  const chipBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(23,18,17,0.05)';
+  const chipActiveBg = isDarkMode ? '#FFFFFF' : theme.primary;
+  const chipActiveInk = isDarkMode ? '#141112' : '#FFFFFF';
+  const ctaActiveBg = isDarkMode ? '#FFFFFF' : theme.primary;
+  const ctaActiveInk = isDarkMode ? '#141112' : '#FFFFFF';
+  const ctaDisabledBg = isDarkMode ? 'rgba(255,255,255,0.13)' : 'rgba(23,18,17,0.09)';
+  const ctaDisabledInk = isDarkMode ? 'rgba(255,255,255,0.42)' : 'rgba(23,18,17,0.36)';
+  const mutedText = isDarkMode ? 'rgba(255,255,255,0.60)' : 'rgba(23,18,17,0.56)';
+  const placeholderColor = isDarkMode ? 'rgba(255,255,255,0.38)' : 'rgba(23,18,17,0.40)';
 
   const handleSelectCategory = (id: FeedbackCategory) => {
     Haptics.selectionAsync().catch(() => {});
@@ -265,6 +269,7 @@ export default function FeedbackSheetScreen() {
       <Stack.Screen
         options={{
           title: sheetTitle,
+          headerTitle: sheetTitle,
           headerRight: isIOS
             ? () => (
                 <Pressable
@@ -280,7 +285,7 @@ export default function FeedbackSheetScreen() {
                     ios="xmark"
                     android="close"
                     color={headerAccent}
-                    size={18}
+                    size={17}
                     containerSize={20}
                     weight="semibold"
                   />
@@ -299,9 +304,9 @@ export default function FeedbackSheetScreen() {
             accessibilityRole="button"
             accessibilityLabel={t.close}
             onPress={handleClose}
-            style={[styles.fallbackCloseBtn, { backgroundColor: primaryFill }]}
+            style={[styles.fallbackCloseBtn, { backgroundColor: ctaActiveBg }]}
           >
-            <Text style={[styles.fallbackCloseText, { color: primaryText }]}>
+            <Text style={[styles.fallbackCloseText, { color: ctaActiveInk }]}>
               {t.close}
             </Text>
           </Pressable>
@@ -318,15 +323,19 @@ export default function FeedbackSheetScreen() {
             <View
               style={[
                 styles.successIconRing,
-                { backgroundColor: isDarkMode ? 'rgba(72,187,120,0.16)' : 'rgba(34,139,34,0.10)' },
+                {
+                  backgroundColor: isDarkMode
+                    ? 'rgba(52,211,153,0.16)'
+                    : 'rgba(22,163,74,0.10)',
+                },
               ]}
             >
               <AppMenuIcon
                 ios="checkmark.circle.fill"
                 android="check-circle"
-                color={isDarkMode ? '#6EE7B7' : '#1E7E34'}
-                size={44}
-                containerSize={48}
+                color={isDarkMode ? '#34D399' : '#15803D'}
+                size={40}
+                containerSize={44}
                 weight="semibold"
               />
             </View>
@@ -340,10 +349,13 @@ export default function FeedbackSheetScreen() {
               <View
                 style={[
                   styles.hymnPillSuccess,
-                  { backgroundColor: surfaceCardBg, borderColor: surfaceBorder },
+                  { backgroundColor: fieldBg, borderColor: fieldBorder },
                 ]}
               >
-                <Text style={[styles.hymnPillSuccessText, { color: theme.onSurface }]}>
+                <Text
+                  style={[styles.hymnPillSuccessText, { color: theme.onSurface }]}
+                  numberOfLines={1}
+                >
                   {formattedHymnBanner}
                 </Text>
               </View>
@@ -354,11 +366,11 @@ export default function FeedbackSheetScreen() {
               style={({ pressed }) => [
                 styles.submitBtn,
                 styles.doneBtn,
-                { backgroundColor: primaryFill },
+                { backgroundColor: ctaActiveBg },
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Text style={[styles.submitBtnText, { color: primaryText }]}>
+              <Text style={[styles.submitBtnText, { color: ctaActiveInk }]}>
                 {t.feedbackSheetDone}
               </Text>
             </Pressable>
@@ -367,48 +379,40 @@ export default function FeedbackSheetScreen() {
           <ScrollView
             contentInsetAdjustmentBehavior={isIOS ? 'automatic' : undefined}
             keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator
-            indicatorStyle={isDarkMode ? 'white' : 'black'}
+            keyboardDismissMode="interactive"
+            showsVerticalScrollIndicator={false}
             contentContainerStyle={[
               styles.scrollContent,
-              { paddingBottom: Math.max(insets.bottom, 24) + 24 },
+              { paddingBottom: Math.max(insets.bottom, 20) + 20 },
             ]}
           >
-            <Text style={[styles.subtitle, { color: mutedText }]}>
-              {isHymnContext
-                ? t.feedbackSheetSubtitleHymn
-                : t.feedbackSheetSubtitleGeneral}
-            </Text>
-
+            {/* Compact hymn context pill */}
             {isHymnContext ? (
               <View
                 style={[
-                  styles.hymnCard,
-                  { backgroundColor: surfaceCardBg, borderColor: surfaceBorder },
+                  styles.hymnPill,
+                  { backgroundColor: fieldBg, borderColor: fieldBorder },
                 ]}
               >
                 <AppMenuIcon
                   ios="music.note"
                   android="music-note"
-                  color={primaryFill}
-                  size={18}
-                  containerSize={24}
+                  color={isDarkMode ? '#E5A3A6' : theme.primary}
+                  size={15}
+                  containerSize={18}
                   weight="semibold"
                 />
                 <Text
-                  style={[styles.hymnCardText, { color: theme.onSurface }]}
-                  numberOfLines={2}
+                  style={[styles.hymnPillText, { color: theme.onSurface }]}
+                  numberOfLines={1}
                 >
                   {formattedHymnBanner}
                 </Text>
               </View>
             ) : null}
 
-            {/* Category selector */}
-            <Text style={[styles.sectionLabel, { color: mutedText }]}>
-              {t.feedbackSheetCategoryLabel}
-            </Text>
-            <View style={styles.chipWrap}>
+            {/* Clean category pills */}
+            <View style={isHymnContext ? styles.chipGrid2x2 : styles.chipWrap}>
               {categories.map((cat) => {
                 const active = cat.id === selectedCategory;
                 return (
@@ -419,17 +423,18 @@ export default function FeedbackSheetScreen() {
                     onPress={() => handleSelectCategory(cat.id)}
                     style={({ pressed }) => [
                       styles.chip,
+                      isHymnContext && styles.chipHalf,
                       {
-                        backgroundColor: active ? primaryFill : chipBg,
-                        borderColor: active ? primaryFill : surfaceBorder,
+                        backgroundColor: active ? chipActiveBg : chipBg,
+                        borderColor: active ? chipActiveBg : fieldBorder,
                       },
-                      pressed && { opacity: 0.8 },
+                      pressed && { opacity: 0.78 },
                     ]}
                   >
                     <AppMenuIcon
                       ios={cat.iosIcon}
                       android={cat.androidIcon}
-                      color={active ? primaryText : theme.onSurface}
+                      color={active ? chipActiveInk : theme.onSurface}
                       size={14}
                       containerSize={16}
                       weight="semibold"
@@ -437,8 +442,9 @@ export default function FeedbackSheetScreen() {
                     <Text
                       style={[
                         styles.chipText,
-                        { color: active ? primaryText : theme.onSurface },
+                        { color: active ? chipActiveInk : theme.onSurface },
                       ]}
+                      numberOfLines={1}
                     >
                       {cat.label}
                     </Text>
@@ -447,41 +453,28 @@ export default function FeedbackSheetScreen() {
               })}
             </View>
 
-            {/* Optional hymn reference when opened from Settings */}
+            {/* Optional hymn reference (Settings flow only) */}
             {!isHymnContext ? (
-              <View style={styles.fieldBlock}>
-                <Text style={[styles.sectionLabel, { color: mutedText }]}>
-                  {t.feedbackSheetHymnOptionalLabel}
-                </Text>
-                <TextInput
-                  value={customHymnRef}
-                  onChangeText={setCustomHymnRef}
-                  placeholder={t.feedbackSheetHymnOptionalPlaceholder}
-                  placeholderTextColor={mutedText}
-                  maxLength={80}
-                  returnKeyType="next"
-                  style={[
-                    styles.inputSingle,
-                    {
-                      color: theme.onSurface,
-                      backgroundColor: surfaceCardBg,
-                      borderColor: surfaceBorder,
-                    },
-                  ]}
-                />
-              </View>
+              <TextInput
+                value={customHymnRef}
+                onChangeText={setCustomHymnRef}
+                placeholder={t.feedbackSheetHymnOptionalPlaceholder}
+                placeholderTextColor={placeholderColor}
+                maxLength={80}
+                returnKeyType="next"
+                style={[
+                  styles.inputSingle,
+                  {
+                    color: theme.onSurface,
+                    backgroundColor: fieldBg,
+                    borderColor: fieldBorder,
+                  },
+                ]}
+              />
             ) : null}
 
-            {/* Required description */}
-            <View style={styles.fieldBlock}>
-              <View style={styles.labelRow}>
-                <Text style={[styles.sectionLabel, { color: mutedText, marginBottom: 0 }]}>
-                  {t.feedbackSheetDetailsLabel}
-                </Text>
-                <Text style={[styles.charCounter, { color: mutedText }]}>
-                  {`${trimmedMessage.length}/${MAX_MESSAGE_LEN}`}
-                </Text>
-              </View>
+            {/* Clean message box */}
+            <View style={styles.messageBlock}>
               <TextInput
                 value={message}
                 onChangeText={(val) => {
@@ -493,32 +486,54 @@ export default function FeedbackSheetScreen() {
                     ? t.feedbackSheetDetailsPlaceholderHymn
                     : t.feedbackSheetDetailsPlaceholderGeneral
                 }
-                placeholderTextColor={mutedText}
+                placeholderTextColor={placeholderColor}
                 multiline
                 maxLength={MAX_MESSAGE_LEN}
                 textAlignVertical="top"
-                autoFocus
                 style={[
                   styles.inputMulti,
                   {
                     color: theme.onSurface,
-                    backgroundColor: surfaceCardBg,
-                    borderColor: surfaceBorder,
+                    backgroundColor: fieldBg,
+                    borderColor: fieldBorder,
                   },
                 ]}
               />
-              {charsRemaining > 0 ? (
-                <Text style={[styles.helperHint, { color: mutedText }]}>
-                  {t.feedbackSheetMinCharsHint}
+              {trimmedMessage.length > 0 && charsRemaining > 0 ? (
+                <Text style={[styles.subtleHint, { color: mutedText }]}>
+                  {t.feedbackSheetMinCharsHint.replace('{n}', String(charsRemaining))}
                 </Text>
               ) : null}
             </View>
 
-            {/* Optional contact email */}
-            <View style={styles.fieldBlock}>
-              <Text style={[styles.sectionLabel, { color: mutedText }]}>
-                {t.feedbackSheetEmailLabel}
-              </Text>
+            {/* Compact contact email row (1-line summary when signed in; compact optional field for guests) */}
+            {!editingEmail && contactEmail.trim().length > 0 ? (
+              <View style={styles.emailSummaryRow}>
+                <Text
+                  style={[styles.emailSummaryText, { color: mutedText }]}
+                  numberOfLines={1}
+                >
+                  {`${t.feedbackSheetReplyTo} ${contactEmail.trim()}`}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setEditingEmail(true);
+                  }}
+                  hitSlop={8}
+                >
+                  <Text
+                    style={[
+                      styles.emailChangeBtn,
+                      { color: isDarkMode ? '#FFFFFF' : theme.primary },
+                    ]}
+                  >
+                    {t.feedbackSheetChangeEmail}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
               <TextInput
                 value={contactEmail}
                 onChangeText={(val) => {
@@ -526,7 +541,7 @@ export default function FeedbackSheetScreen() {
                   if (errorMsg) setErrorMsg(null);
                 }}
                 placeholder={t.feedbackSheetEmailPlaceholder}
-                placeholderTextColor={mutedText}
+                placeholderTextColor={placeholderColor}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -535,15 +550,12 @@ export default function FeedbackSheetScreen() {
                   styles.inputSingle,
                   {
                     color: theme.onSurface,
-                    backgroundColor: surfaceCardBg,
-                    borderColor: surfaceBorder,
+                    backgroundColor: fieldBg,
+                    borderColor: fieldBorder,
                   },
                 ]}
               />
-              <Text style={[styles.helperHint, { color: mutedText }]}>
-                {t.feedbackSheetEmailHint}
-              </Text>
-            </View>
+            )}
 
             {errorMsg ? (
               <View
@@ -551,11 +563,11 @@ export default function FeedbackSheetScreen() {
                   styles.errorBox,
                   {
                     backgroundColor: isDarkMode
-                      ? 'rgba(220,38,38,0.16)'
-                      : 'rgba(185,28,28,0.08)',
+                      ? 'rgba(239,68,68,0.14)'
+                      : 'rgba(185,28,28,0.07)',
                     borderColor: isDarkMode
-                      ? 'rgba(248,113,113,0.35)'
-                      : 'rgba(185,28,28,0.25)',
+                      ? 'rgba(248,113,113,0.32)'
+                      : 'rgba(185,28,28,0.22)',
                   },
                 ]}
               >
@@ -602,16 +614,21 @@ export default function FeedbackSheetScreen() {
               style={({ pressed }) => [
                 styles.submitBtn,
                 {
-                  backgroundColor: primaryFill,
-                  opacity: !canSubmit ? 0.42 : pressed ? 0.85 : 1,
+                  backgroundColor: canSubmit ? ctaActiveBg : ctaDisabledBg,
+                  opacity: pressed && canSubmit ? 0.86 : 1,
                 },
               ]}
             >
               {submitting ? (
-                <ActivityIndicator color={primaryText} size="small" />
+                <ActivityIndicator color={ctaActiveInk} size="small" />
               ) : null}
-              <Text style={[styles.submitBtnText, { color: primaryText }]}>
-                {submitting ? t.feedbackSheetSending : t.feedbackSheetSubmit}
+              <Text
+                style={[
+                  styles.submitBtnText,
+                  { color: canSubmit ? ctaActiveInk : ctaDisabledInk },
+                ]}
+              >
+                {submitting ? t.feedbackSheetSending : submitLabel}
               </Text>
             </Pressable>
           </ScrollView>
@@ -639,8 +656,9 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   fallbackTitle: {
-    ...fonts.bold,
+    ...fonts.sansBold,
     fontSize: 20,
+    letterSpacing: -0.3,
   },
   fallbackCloseBtn: {
     paddingHorizontal: 14,
@@ -648,74 +666,63 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   fallbackCloseText: {
-    ...fonts.semiBold,
+    ...fonts.sansSemiBold,
     fontSize: 14,
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 12,
+    paddingTop: 8,
+    gap: 14,
   },
-  subtitle: {
-    ...fonts.regular,
-    fontSize: 15,
-    lineHeight: 21,
-    marginBottom: 16,
-  },
-  hymnCard: {
+  hymnPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 11,
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 18,
   },
-  hymnCardText: {
-    ...fonts.bold,
-    fontSize: 16,
+  hymnPillText: {
+    ...fonts.sansSemiBold,
+    fontSize: 14.5,
     flex: 1,
+    letterSpacing: -0.15,
   },
-  sectionLabel: {
-    ...fonts.semiBold,
-    fontSize: 11,
-    letterSpacing: 0.7,
-    marginBottom: 8,
-  },
-  labelRow: {
+  chipGrid2x2: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  charCounter: {
-    ...fonts.regular,
-    fontSize: 11,
+    flexWrap: 'wrap',
+    gap: 8,
   },
   chipWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 18,
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  chipText: {
-    ...fonts.semiBold,
-    fontSize: 13,
+  chipHalf: {
+    flexGrow: 1,
+    flexBasis: '46%',
   },
-  fieldBlock: {
-    marginBottom: 18,
+  chipText: {
+    ...fonts.sansSemiBold,
+    fontSize: 14,
+    letterSpacing: -0.1,
+  },
+  messageBlock: {
+    gap: 6,
   },
   inputSingle: {
-    ...fonts.regular,
+    ...fonts.sansRegular,
     fontSize: 15,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 14,
@@ -723,31 +730,46 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   inputMulti: {
-    ...fonts.regular,
-    fontSize: 15,
+    ...fonts.sansRegular,
+    fontSize: 15.5,
     lineHeight: 22,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minHeight: 116,
+    borderRadius: 16,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    minHeight: 124,
   },
-  helperHint: {
-    ...fonts.regular,
-    fontSize: 12,
-    marginTop: 6,
+  subtleHint: {
+    ...fonts.sansRegular,
+    fontSize: 12.5,
+    paddingHorizontal: 4,
+  },
+  emailSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 4,
+  },
+  emailSummaryText: {
+    ...fonts.sansRegular,
+    fontSize: 13,
+    flex: 1,
+  },
+  emailChangeBtn: {
+    ...fonts.sansSemiBold,
+    fontSize: 13,
   },
   errorBox: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 13,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    marginBottom: 16,
-    gap: 8,
+    gap: 6,
   },
   errorText: {
-    ...fonts.medium,
-    fontSize: 13,
+    ...fonts.sansMedium,
+    fontSize: 13.5,
     lineHeight: 19,
   },
   fallbackLinkBtn: {
@@ -755,8 +777,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   fallbackLinkText: {
-    ...fonts.semiBold,
-    fontSize: 13,
+    ...fonts.sansSemiBold,
+    fontSize: 13.5,
     textDecorationLine: 'underline',
   },
   submitBtn: {
@@ -767,35 +789,37 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingVertical: 15,
     paddingHorizontal: 20,
-    marginTop: 4,
+    marginTop: 2,
   },
   submitBtnText: {
-    ...fonts.semiBold,
+    ...fonts.sansSemiBold,
     fontSize: 16,
+    letterSpacing: -0.2,
   },
   successWrap: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 28,
-    paddingBottom: 40,
+    paddingBottom: 36,
   },
   successIconRing: {
-    width: 78,
-    height: 78,
-    borderRadius: 39,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 18,
+    marginBottom: 16,
   },
   successTitle: {
-    ...fonts.bold,
-    fontSize: 24,
+    ...fonts.sansBold,
+    fontSize: 22,
+    letterSpacing: -0.3,
     textAlign: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   successBody: {
-    ...fonts.regular,
+    ...fonts.sansRegular,
     fontSize: 15,
     lineHeight: 22,
     textAlign: 'center',
@@ -809,7 +833,7 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   hymnPillSuccessText: {
-    ...fonts.semiBold,
+    ...fonts.sansSemiBold,
     fontSize: 13,
   },
   doneBtn: {
