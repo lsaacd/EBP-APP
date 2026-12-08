@@ -1,5 +1,24 @@
 # Native builds and updates
 
+## December 8, 2026 — Server-Backed Trusted Admin Devices (D1 `0023` + Worker `3d9619da` + Pages `b7e15106` `v47` + iOS `2.1.0` OTA #2)
+
+- **Cloudflare D1 (`ebp-himnario-db`):** Applied `workers/ebp-auth-sync/migrations/0023_admin_trusted_devices.sql` on remote (`25` tables, `admin_trusted_devices`).
+- **Cloudflare Worker (`ebp-himnario-sync`):** Version **`3d9619da-7447-41ce-a3c9-8114d00e2c00`** *(supersedes `1ac3e253`)* at `https://ebp-himnario-sync.himnario.workers.dev`:
+  - Added 6 admin-only `/mod/trusted-devices` routes (`GET`, `POST`, `POST /bind`, `PATCH /:id`, `DELETE /:id`, `DELETE ?keepCurrent=1`) with SHA-256 hashed 32-byte device tokens, 5-device cap, 90-day rolling TTL, and immediate session deletion on remote revoke; added `PATCH` and `X-EBP-Device-Token` to `CORS_HEADERS`.
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`b7e15106`** (`https://b7e15106.ebp-himnario.pages.dev`) *(supersedes `5d71ec1a`, `v20261208-v47`)*:
+  - Untrusted/shared computers remain strictly `sessionStorage`-only for Admin logins; explicitly trusted devices persist in `localStorage` (`ebp_web_admin_trusted_v1`) for 90 days with cross-tab sync and instant `401` remote wipe. Added **Dispositivos de confianza (Admin)** card to Admin Console Overview (`docs/js/web-auth.js`, `docs/js/login.js`, `docs/css/login.css`, `docs/login.html`, `web-auth.js?v=20261208-v47`).
+- **EAS iOS Production OTA #2 (`2.1.0-sdk58-1`, branch `production`, platform `ios` — TestFlight Build #51):**
+  - **Update ID:** `01a2574b-582c-79ef-aaf2-fdfc8987465c` (`https://u.expo.dev/update/01a2574b-582c-79ef-aaf2-fdfc8987465c`, group `69be258e-bdd2-4fd3-ba40-1ba52d31b10c`) — adds native SwiftUI **Dispositivos web de confianza** remote-revoke list to iOS Moderation (`ModerationScreen.ios.tsx`, `LanguageContext.tsx`).
+- **Verification:** `node --check`, `tsc --noEmit` (`0` errors), all 18 `scripts/test-*.cjs` suites (including SQLite end-to-end test in `test-web-hymn-comments.cjs`, `4/4`), `python scripts/audit-secrets.py` (`0` findings across `3,504` files), live Worker `GET /mod/trusted-devices` (`HTTP 403` anon), and live `https://himnarioebp.com/login` (`HAS_CARD=True`, `HAS_V47=True`).
+
+## December 8, 2026 — Backport OTA for Live `v2.0.0` (`2.0.0-sdk58-1`): Hymn #364 Fix & Native Report Sheet (iOS OTA #8 + Android OTA #4)
+
+- **Source:** Isolated worktree from final `2.0.0-sdk58-1` commit `aa2ce66` + pure-JS mobile patch from `721d642` (`himnario/data/alabanzasPaginas.js`, `himnario/app/feedback-sheet.tsx`, `himnario/utils/feedback.ts`, `himnario/app/_layout.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/screens/Settings.*.tsx`, `himnario/context/LanguageContext.tsx`). Verified `tsc --noEmit` (`0` errors) and `runtimeVersion: "2.0.0-sdk58-1"`.
+- **Live SDK 58 `2.0.0` iOS OTA #8 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.0.0-sdk58-1"` — App Store Build #49):**
+  - **Update ID:** `01a25744-6731-7e8e-838d-9919c4fd7276` (`https://u.expo.dev/update/01a25744-6731-7e8e-838d-9919c4fd7276`, group `01cf45f1-9ad6-4f7a-b103-3e26b4ee5e52`)
+- **Live SDK 58 `2.0.0` Android OTA #4 (`--branch production --environment production --platform android`, `runtimeVersion: "2.0.0-sdk58-1"` — `versionCode 5`):**
+  - **Update ID:** `01a25745-df93-745c-b03a-b1ffd78e5a70` (`https://u.expo.dev/update/01a25745-df93-745c-b03a-b1ffd78e5a70`, group `9c63de41-c035-4e16-af3c-6606dc8bfd19`)
+
 ## December 7, 2026 — Hymn #364 Duplicate Header Fix & Native In-App Report Sheet (`v2.1.0-sdk58-1` iOS OTA #1 + Worker + Pages)
 
 - **EAS iOS Production OTA #1 (`2.1.0-sdk58-1`, branch `production`, platform `ios`):**

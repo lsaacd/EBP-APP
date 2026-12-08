@@ -1165,6 +1165,12 @@ export const strings = {
     modUpdateRejectedToast: "Actualización rechazada",
     modNoPendingUpdates: "No hay solicitudes de actualización pendientes.",
     modNoWebFeedback: "No hay mensajes en el buzón web.",
+    modTrustedDevicesTitle: "Dispositivos web de confianza",
+    modRevokeDevice: "Revocar",
+    modRevokeDeviceConfirm: "¿Revocar este dispositivo? Su sesión web de administrador se cerrará de inmediato.",
+    modDeviceRevokedToast: "Dispositivo revocado",
+    modRevokeAllDevices: "Revocar todos los dispositivos web",
+    modRevokeAllDevicesConfirm: "Se cerrarán todas las sesiones web de administrador en tus navegadores de confianza.",
   },
   en: {
     homeMenu: "Hymnal menu",
@@ -2322,6 +2328,12 @@ export const strings = {
     modUpdateRejectedToast: "Update rejected",
     modNoPendingUpdates: "No pending church update requests.",
     modNoWebFeedback: "No messages in the web inbox.",
+    modTrustedDevicesTitle: "Trusted web devices",
+    modRevokeDevice: "Revoke",
+    modRevokeDeviceConfirm: "Revoke this device? Its web Admin session will be signed out immediately.",
+    modDeviceRevokedToast: "Device revoked",
+    modRevokeAllDevices: "Revoke all web devices",
+    modRevokeAllDevicesConfirm: "All trusted web Admin sessions across your browsers will be signed out immediately.",
   },
 };
 

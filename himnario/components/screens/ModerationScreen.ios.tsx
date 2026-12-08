@@ -164,6 +164,17 @@ type HymnReactionStat = {
   updatedAt: number;
 };
 
+type ModTrustedDevice = {
+  id: string;
+  label: string;
+  deviceType: 'desktop' | 'laptop' | 'phone' | 'tablet' | 'other';
+  browserHint: string | null;
+  createdAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+  isCurrent: boolean;
+};
+
 const ADMIN_EMAIL = 'isaacduran167@gmail.com';
 const BUILTIN_CHOIRS = new Set(['esmirna', 'maranatha', 'filadelfia']);
 
@@ -196,6 +207,7 @@ export default function ModerationScreenIOS({
   const [churches, setChurches] = useState<ModChurch[]>([]);
   const [churchUpdates, setChurchUpdates] = useState<ModChurchUpdate[]>([]);
   const [webFeedback, setWebFeedback] = useState<ModWebFeedback[]>([]);
+  const [trustedDevices, setTrustedDevices] = useState<ModTrustedDevice[]>([]);
   const [choirs, setChoirs] = useState<ModChoir[]>([]);
   const [reactions, setReactions] = useState<HymnReactionStat[]>([]);
 
@@ -275,12 +287,13 @@ export default function ModerationScreenIOS({
     if (!isAdmin) return;
     setError(null);
     try {
-      const [ovRes, repRes, chRes, updRes, fbRes, coRes, reactRes] = await Promise.allSettled([
+      const [ovRes, repRes, chRes, updRes, fbRes, devRes, coRes, reactRes] = await Promise.allSettled([
         api<ModOverview>('/mod/overview'),
         api<{ reports: ModReport[] }>('/mod/reports'),
         api<{ churches: ModChurch[] }>('/mod/churches'),
         api<{ updates: ModChurchUpdate[] }>('/mod/church-updates'),
         api<{ feedback: ModWebFeedback[] }>('/mod/feedback'),
+        api<{ devices: ModTrustedDevice[] }>('/mod/trusted-devices'),
         api<{ choirs: ModChoir[] }>('/mod/choirs'),
         api<{ hymns: HymnReactionStat[] }>('/mod/hymns/reactions'),
       ]);
@@ -289,6 +302,7 @@ export default function ModerationScreenIOS({
       if (chRes.status === 'fulfilled') setChurches(chRes.value.churches || []);
       if (updRes.status === 'fulfilled') setChurchUpdates(updRes.value.updates || []);
       if (fbRes.status === 'fulfilled') setWebFeedback(fbRes.value.feedback || []);
+      if (devRes.status === 'fulfilled') setTrustedDevices(devRes.value.devices || []);
       if (coRes.status === 'fulfilled') setChoirs(coRes.value.choirs || []);
       if (reactRes.status === 'fulfilled') setReactions(reactRes.value.hymns || []);
     } catch (e) {
@@ -1432,6 +1446,88 @@ export default function ModerationScreenIOS({
                     </SwipeActions>
                   );
                 })}
+              </Section>
+            ) : null}
+
+            {/* Trusted Admin Web Devices (Remote Revoke) */}
+            {trustedDevices.length > 0 ? (
+              <Section title={`${t.modTrustedDevicesTitle} (${trustedDevices.length})`}>
+                {trustedDevices.map((dev) => {
+                  const iconName =
+                    dev.deviceType === 'phone'
+                      ? 'iphone'
+                      : dev.deviceType === 'tablet'
+                        ? 'ipad'
+                        : dev.deviceType === 'laptop'
+                          ? 'laptopcomputer'
+                          : 'desktopcomputer';
+                  const sub = [
+                    dev.browserHint,
+                    dev.lastSeenAt ? formatModRelativeTime(dev.lastSeenAt, es) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+                  return (
+                    <SwipeActions key={dev.id}>
+                      <HStack alignment="center" spacing={10} modifiers={[padding({ vertical: 3 })]}>
+                        <SwiftUIImage
+                          systemName={iconName as any}
+                          size={18}
+                          modifiers={[foregroundStyle({ type: 'color', color: theme.primary })]}
+                        />
+                        <VStack alignment="leading" spacing={2}>
+                          <Text modifiers={[font({ textStyle: 'subheadline', weight: 'semibold' }), lineLimit(1)]}>
+                            {dev.label}
+                          </Text>
+                          {sub ? (
+                            <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(secondaryStyle), lineLimit(1)]}>
+                              {sub}
+                            </Text>
+                          ) : null}
+                        </VStack>
+                        <Spacer />
+                      </HStack>
+                      <SwipeActions.Actions edge="trailing" allowsFullSwipe={false}>
+                        <Button
+                          role="destructive"
+                          label={t.modRevokeDevice}
+                          systemImage="trash"
+                          onPress={() =>
+                            confirmDestructive(t.modRevokeDevice, t.modRevokeDeviceConfirm, () => {
+                              void runAction(
+                                `rev-dev-${dev.id}`,
+                                async () => {
+                                  await api(`/mod/trusted-devices/${dev.id}`, 'DELETE');
+                                  await loadAll();
+                                },
+                                t.modDeviceRevokedToast,
+                              );
+                            })
+                          }
+                        />
+                      </SwipeActions.Actions>
+                    </SwipeActions>
+                  );
+                })}
+                {trustedDevices.length > 1 ? (
+                  <Button
+                    role="destructive"
+                    label={t.modRevokeAllDevices}
+                    systemImage="xmark.shield"
+                    onPress={() =>
+                      confirmDestructive(t.modRevokeAllDevices, t.modRevokeAllDevicesConfirm, () => {
+                        void runAction(
+                          'rev-dev-all',
+                          async () => {
+                            await api('/mod/trusted-devices', 'DELETE');
+                            await loadAll();
+                          },
+                          t.modDeviceRevokedToast,
+                        );
+                      })
+                    }
+                  />
+                ) : null}
               </Section>
             ) : null}
 

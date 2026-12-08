@@ -284,3 +284,21 @@ CREATE INDEX IF NOT EXISTS idx_oauth_identities_user ON oauth_identities(user_id
 ALTER TABLE users ADD COLUMN avatar_url TEXT;
 ALTER TABLE users ADD COLUMN google_avatar_url TEXT;
 ALTER TABLE users ADD COLUMN avatar_removed_at INTEGER;
+
+-- Server-backed trusted devices for Admin web console sessions (90-day rolling trust + remote revoke).
+CREATE TABLE IF NOT EXISTS admin_trusted_devices (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  device_token_hash TEXT UNIQUE NOT NULL,
+  session_token_hash TEXT,
+  label TEXT NOT NULL,
+  device_type TEXT NOT NULL DEFAULT 'desktop',
+  browser_hint TEXT,
+  created_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  revoked_at INTEGER,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_admin_trusted_devices_user
+  ON admin_trusted_devices(user_id, revoked_at, expires_at);

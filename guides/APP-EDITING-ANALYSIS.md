@@ -1,5 +1,26 @@
 # App editing
 
+## December 8, 2026 — Server-Backed Trusted Admin Devices (90-Day Persistence + Remote Revoke on Web & iOS)
+
+- **Cloudflare D1 & Worker (`workers/ebp-auth-sync/migrations/0023_admin_trusted_devices.sql`, `schema.sql`, `community.js`, `index.js`):**
+  - Added `admin_trusted_devices` table and 6 admin-only `/mod/trusted-devices` endpoints (`GET`, `POST`, `POST /bind`, `PATCH /:id`, `DELETE /:id`, `DELETE ?keepCurrent=1`) with SHA-256 hashed 32-byte device tokens, 5-device cap, 90-day rolling TTL (extending the linked `sessions` row), and immediate session deletion on remote revoke.
+  - Added `PATCH` and `X-EBP-Device-Token` to Worker `CORS_HEADERS`.
+- **Website Auth & Admin Console (`docs/js/web-auth.js`, `docs/js/login.js`, `docs/css/login.css`, `docs/login.html`, core HTML `web-auth.js?v=20261208-v47`):**
+  - Untrusted/shared computers remain strictly `sessionStorage`-only for Admin logins (auto-clearing on tab close).
+  - Explicitly trusted devices (PC, Laptop, Phone, Tablet) persist Admin sessions in `localStorage` (`ebp_web_admin_trusted_v1`) across tabs & restarts for 90 days, auto-rebind on fresh sign-in via `ebp_web_admin_device_v1`, sync across tabs via `storage` events, and wipe immediately on remote `401` revocation.
+  - Added **Dispositivos de confianza (Admin)** card to Admin Console Overview with auto-detected device label/type picker, **Confiar en este dispositivo (90 días)**, rename, revoke, and **Revocar los demás**.
+- **iOS Moderation Remote Revoke (`himnario/components/screens/ModerationScreen.ios.tsx`, `himnario/context/LanguageContext.tsx`):**
+  - Added native SwiftUI **Dispositivos web de confianza** section in iOS Moderation listing trusted web browsers with swipe-to-revoke and **Revocar todos los dispositivos web**.
+- **Published:**
+  - Remote Cloudflare D1 (`ebp-himnario-db`): Applied `0023_admin_trusted_devices.sql` (`25` tables).
+  - Cloudflare Worker (`ebp-himnario-sync`): **`3d9619da-7447-41ce-a3c9-8114d00e2c00`**
+  - Cloudflare Pages (`ebp-himnario`): **`b7e15106`** (`https://b7e15106.ebp-himnario.pages.dev`, `v20261208-v47`)
+  - EAS iOS Production OTA #2 (`2.1.0-sdk58-1`): **`01a2574b-582c-79ef-aaf2-fdfc8987465c`** (group `69be258e-bdd2-4fd3-ba40-1ba52d31b10c`)
+  - Backport `2.0.0-sdk58-1` OTAs for Hymn #364 & native `/feedback-sheet`: iOS OTA #8 **`01a25744-6731-7e8e-838d-9919c4fd7276`**, Android OTA #4 **`01a25745-df93-745c-b03a-b1ffd78e5a70`**.
+- **Verification:** `node --check`, `tsc --noEmit` (`0` errors), all 18 `scripts/test-*.cjs` suites (including new SQLite end-to-end test in `scripts/test-web-hymn-comments.cjs`, `4/4` passed), `python scripts/audit-secrets.py` (`0` findings across `3,504` files), live Worker `GET /mod/trusted-devices` (`HTTP 403` anon), and live `https://himnarioebp.com/login` (`HAS_CARD=True`, `HAS_V47=True`).
+
+---
+
 ## December 7, 2026 — Hymn #364 Duplicate Header Fix & Native In-App Feedback Sheet (`POST /app/feedback`)
 
 - **Hymn #364 Lyric Cleanup (`himnario/data/alabanzasPaginas.js`, `docs/data/hymns-data.js`, `docs/hymn/364/index.html`, `docs/himno/364/index.html`):**

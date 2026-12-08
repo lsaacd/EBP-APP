@@ -2,7 +2,9 @@
    EBP Web Auth & Cloud Sync Controller (himnarioebp.com)
    - Zero Worker requests for anonymous visitors (local browser storage only)
    - Reuses live Cloudflare Worker (ebp-himnario-sync) auth, OAuth & /sync
-   - Admin sessions stay in sessionStorage (auto-clear on tab close)
+   - Admin sessions default to sessionStorage (auto-clear on tab close) unless
+     the device is explicitly registered in D1 admin_trusted_devices (90-day
+     localStorage persistence with instant remote revocation)
    - Member sessions stay in localStorage & sync Favorites + Playlists
    ========================================================================= */
 (() => {
@@ -14,6 +16,8 @@
   const AVATAR_CDN_PREFIX = 'https://audio.himnarioebp.com/';
   const MEMBER_STORAGE_KEY = 'ebp_web_session_v1';
   const ADMIN_STORAGE_KEY = 'ebp_web_admin_session_v1';
+  const ADMIN_TRUSTED_STORAGE_KEY = 'ebp_web_admin_trusted_v1';
+  const ADMIN_DEVICE_TOKEN_KEY = 'ebp_web_admin_device_v1';
   const HYMN_ID_RE = /^(?:E)?\d{1,4}(?: [AB])?$/;
 
   const NAV_TEXT = {
@@ -172,7 +176,7 @@
     return { mergedFavs, mergedPlaylists, hadLocalOnly };
   }
 
-  // ── Session Persistence (Admin -> sessionStorage; Member -> localStorage) ──
+  // ── Session Persistence (Untrusted Admin -> sessionStorage; Trusted Admin & Member -> localStorage) ──
   let session = null;
   let cloudMeta = {
     updatedAt: 0,
@@ -180,12 +184,84 @@
     preferences: {},
   };
 
+  function readSavedDeviceRecord() {
+    try {
+      const raw = localStorage.getItem(ADMIN_DEVICE_TOKEN_KEY);
+      if (!raw) return null;
+      const parsed = safeJsonParse(raw, null);
+      if (parsed && typeof parsed.deviceToken === 'string' && /^[a-f0-9]{64}$/i.test(parsed.deviceToken)) {
+        return parsed;
+      }
+    } catch {}
+    return null;
+  }
+
+  function writeSavedDeviceRecord(rec) {
+    try {
+      if (!rec) localStorage.removeItem(ADMIN_DEVICE_TOKEN_KEY);
+      else localStorage.setItem(ADMIN_DEVICE_TOKEN_KEY, JSON.stringify(rec));
+    } catch {}
+  }
+
+  function detectDeviceDefaults() {
+    const ua = String(navigator.userAgent || '');
+    let browser = 'Browser';
+    if (/Edg\//i.test(ua)) browser = 'Edge';
+    else if (/OPR\//i.test(ua)) browser = 'Opera';
+    else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+    else if (/CriOS|Chrome\//i.test(ua)) browser = 'Chrome';
+    else if (/Safari\//i.test(ua)) browser = 'Safari';
+
+    let os = 'Desktop';
+    let deviceType = 'desktop';
+    let deviceName = 'PC';
+    if (/iPhone/i.test(ua)) {
+      os = 'iOS';
+      deviceType = 'phone';
+      deviceName = 'iPhone';
+    } else if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) {
+      os = 'iPadOS';
+      deviceType = 'tablet';
+      deviceName = 'iPad';
+    } else if (/Android/i.test(ua)) {
+      os = 'Android';
+      deviceType = /Mobile/i.test(ua) ? 'phone' : 'tablet';
+      deviceName = deviceType === 'phone' ? 'Android' : 'Android Tablet';
+    } else if (/Macintosh|Mac OS X/i.test(ua)) {
+      os = 'macOS';
+      deviceType = 'laptop';
+      deviceName = 'Mac';
+    } else if (/Windows/i.test(ua)) {
+      os = 'Windows';
+      deviceType = 'desktop';
+      deviceName = 'Windows PC';
+    } else if (/Linux/i.test(ua)) {
+      os = 'Linux';
+      deviceType = 'desktop';
+      deviceName = 'Linux PC';
+    }
+    return {
+      label: `${deviceName} · ${browser}`,
+      deviceType,
+      browserHint: `${browser} · ${os}`,
+    };
+  }
+
   function loadStoredSession() {
     try {
       const adminRaw = sessionStorage.getItem(ADMIN_STORAGE_KEY);
       if (adminRaw) {
         const parsed = safeJsonParse(adminRaw, null);
-        if (parsed?.token && parsed?.user?.id) return parsed;
+        if (parsed?.token && parsed?.user?.id) return { ...parsed, trusted: false };
+      }
+    } catch {}
+    try {
+      const trustedRaw = localStorage.getItem(ADMIN_TRUSTED_STORAGE_KEY);
+      if (trustedRaw) {
+        const parsed = safeJsonParse(trustedRaw, null);
+        if (parsed?.token && parsed?.user?.id && parsed?.user?.role === 'admin') {
+          return { ...parsed, trusted: true };
+        }
       }
     } catch {}
     try {
@@ -198,18 +274,33 @@
     return null;
   }
 
-  function persistSession(next) {
-    session = next;
+  function persistSession(next, opts = {}) {
+    const prevTrusted = Boolean(session?.trusted);
+    const shouldTrustAdmin =
+      next?.user?.role === 'admin'
+        ? opts.trusted !== undefined
+          ? Boolean(opts.trusted)
+          : next.trusted !== undefined
+            ? Boolean(next.trusted)
+            : prevTrusted
+        : false;
+    session = next ? { ...next, ...(next.user?.role === 'admin' ? { trusted: shouldTrustAdmin } : {}) } : null;
     try { sessionStorage.removeItem(ADMIN_STORAGE_KEY); } catch {}
+    try { localStorage.removeItem(ADMIN_TRUSTED_STORAGE_KEY); } catch {}
     try { localStorage.removeItem(MEMBER_STORAGE_KEY); } catch {}
-    if (next && next.token && next.user) {
+    if (session && session.token && session.user) {
       const payload = JSON.stringify({
-        token: next.token,
-        user: next.user,
-        updatedAt: next.updatedAt || 0,
+        token: session.token,
+        user: session.user,
+        updatedAt: session.updatedAt || 0,
+        ...(session.trusted ? { trusted: true, trustedDeviceId: session.trustedDeviceId || null } : {}),
       });
-      if (next.user.role === 'admin') {
-        try { sessionStorage.setItem(ADMIN_STORAGE_KEY, payload); } catch {}
+      if (session.user.role === 'admin') {
+        if (session.trusted) {
+          try { localStorage.setItem(ADMIN_TRUSTED_STORAGE_KEY, payload); } catch {}
+        } else {
+          try { sessionStorage.setItem(ADMIN_STORAGE_KEY, payload); } catch {}
+        }
       } else {
         try { localStorage.setItem(MEMBER_STORAGE_KEY, payload); } catch {}
       }
@@ -221,11 +312,137 @@
   session = loadStoredSession();
   if (session?.updatedAt) cloudMeta.updatedAt = Number(session.updatedAt) || 0;
 
-  function clearSessionLocal() {
+  function clearSessionLocal(forgetTrustedDevice = false) {
     cloudMeta = { updatedAt: 0, recents: [], preferences: {} };
     clearTimeout(syncTimer);
     syncTimer = 0;
+    if (forgetTrustedDevice) writeSavedDeviceRecord(null);
     persistSession(null);
+  }
+
+  async function maybeBindSavedTrustedDevice() {
+    if (!session?.token || session?.user?.role !== 'admin') return false;
+    const saved = readSavedDeviceRecord();
+    if (!saved?.deviceToken) return false;
+    const hints = detectDeviceDefaults();
+    const res = await apiFetch('/mod/trusted-devices/bind', {
+      method: 'POST',
+      body: { deviceToken: saved.deviceToken, browserHint: hints.browserHint },
+      keepSessionOn401: true,
+    });
+    if (res.ok && res.data?.device) {
+      writeSavedDeviceRecord({
+        ...saved,
+        deviceId: res.data.device.id,
+        label: res.data.device.label,
+        deviceType: res.data.device.deviceType,
+      });
+      persistSession(
+        { ...session, trusted: true, trustedDeviceId: res.data.device.id },
+        { trusted: true },
+      );
+      return true;
+    }
+    if (res.status === 403 || res.status === 404) {
+      writeSavedDeviceRecord(null);
+      persistSession({ ...session, trusted: false }, { trusted: false });
+    }
+    return false;
+  }
+
+  async function trustCurrentDevice({ label, deviceType } = {}) {
+    if (!session?.token || session?.user?.role !== 'admin') {
+      return { ok: false, error: 'forbidden' };
+    }
+    const defaults = detectDeviceDefaults();
+    const cleanLabel = String(label || defaults.label).trim().slice(0, 60);
+    const cleanType = deviceType || defaults.deviceType;
+    const res = await apiFetch('/mod/trusted-devices', {
+      method: 'POST',
+      body: {
+        label: cleanLabel,
+        deviceType: cleanType,
+        browserHint: defaults.browserHint,
+      },
+    });
+    if (!res.ok || !res.data?.device || !res.data?.deviceToken) {
+      return { ok: false, status: res.status, error: res.data?.error || 'trust_failed' };
+    }
+    writeSavedDeviceRecord({
+      deviceId: res.data.device.id,
+      deviceToken: res.data.deviceToken,
+      label: res.data.device.label,
+      deviceType: res.data.device.deviceType,
+    });
+    persistSession(
+      { ...session, trusted: true, trustedDeviceId: res.data.device.id },
+      { trusted: true },
+    );
+    return { ok: true, device: res.data.device };
+  }
+
+  async function listTrustedDevices() {
+    if (!session?.token || session?.user?.role !== 'admin') {
+      return { ok: false, devices: [] };
+    }
+    const saved = readSavedDeviceRecord();
+    const headers = saved?.deviceToken ? { 'X-EBP-Device-Token': saved.deviceToken } : {};
+    const res = await apiFetch('/mod/trusted-devices', { method: 'GET', headers });
+    if (!res.ok) return { ok: false, status: res.status, devices: [] };
+    const devices = Array.isArray(res.data?.devices) ? res.data.devices : [];
+    if (session?.trusted && !devices.some(d => d.isCurrent)) {
+      writeSavedDeviceRecord(null);
+      persistSession({ ...session, trusted: false, trustedDeviceId: null }, { trusted: false });
+    }
+    return {
+      ok: true,
+      devices,
+      maxDevices: Number(res.data?.maxDevices || 5),
+      ttlDays: Number(res.data?.ttlDays || 90),
+    };
+  }
+
+  async function renameTrustedDevice(id, { label, deviceType } = {}) {
+    if (!session?.token || session?.user?.role !== 'admin') return { ok: false };
+    const res = await apiFetch(`/mod/trusted-devices/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: {
+        ...(label !== undefined ? { label: String(label).trim() } : {}),
+        ...(deviceType !== undefined ? { deviceType } : {}),
+      },
+    });
+    if (res.ok && res.data?.device) {
+      const saved = readSavedDeviceRecord();
+      if (saved?.deviceId === id) {
+        writeSavedDeviceRecord({ ...saved, label: res.data.device.label, deviceType: res.data.device.deviceType });
+      }
+      return { ok: true, device: res.data.device };
+    }
+    return { ok: false, status: res.status, error: res.data?.error || 'rename_failed' };
+  }
+
+  async function revokeTrustedDevice(id) {
+    if (!session?.token || session?.user?.role !== 'admin') return { ok: false };
+    const res = await apiFetch(`/mod/trusted-devices/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) return { ok: false, status: res.status, error: res.data?.error || 'revoke_failed' };
+    const saved = readSavedDeviceRecord();
+    if (res.data?.revokedCurrent || saved?.deviceId === id) {
+      clearSessionLocal(true);
+    }
+    return { ok: true, revokedCurrent: Boolean(res.data?.revokedCurrent) };
+  }
+
+  async function revokeOtherTrustedDevices() {
+    if (!session?.token || session?.user?.role !== 'admin') return { ok: false };
+    const saved = readSavedDeviceRecord();
+    const headers = saved?.deviceToken ? { 'X-EBP-Device-Token': saved.deviceToken } : {};
+    const res = await apiFetch('/mod/trusted-devices?keepCurrent=1', {
+      method: 'DELETE',
+      headers,
+    });
+    return { ok: res.ok, revokedCount: Number(res.data?.revokedCount || 0) };
   }
 
   async function apiFetch(path, opts = {}) {
@@ -254,7 +471,7 @@
     }
     const data = res.status === 204 ? null : await res.json().catch(() => null);
     if (res.status === 401 && opts.auth !== false && session?.token && !opts.keepSessionOn401) {
-      clearSessionLocal();
+      clearSessionLocal(Boolean(session?.trusted));
     }
     return { ok: res.ok, status: res.status, data };
   }
@@ -294,7 +511,8 @@
     if (!res.ok || !res.data?.token || !res.data?.user) {
       return { ok: false, status: res.status, error: res.data?.error || 'invalid_credentials', retryAfterSeconds: res.data?.retryAfterSeconds };
     }
-    persistSession({ token: res.data.token, user: res.data.user, updatedAt: res.data.data?.updatedAt || 0 });
+    persistSession({ token: res.data.token, user: res.data.user, updatedAt: res.data.data?.updatedAt || 0 }, { trusted: false });
+    if (res.data.user?.role === 'admin') await maybeBindSavedTrustedDevice();
     applyCloudSnapshot(res.data.data, true);
     return { ok: true, user: res.data.user };
   }
@@ -328,7 +546,8 @@
     if (!res.ok || !res.data?.token || !res.data?.user) {
       return { ok: false, status: res.status, error: res.data?.error || 'oauth_failed', retryAfterSeconds: res.data?.retryAfterSeconds };
     }
-    persistSession({ token: res.data.token, user: res.data.user, updatedAt: res.data.data?.updatedAt || 0 });
+    persistSession({ token: res.data.token, user: res.data.user, updatedAt: res.data.data?.updatedAt || 0 }, { trusted: false });
+    if (res.data.user?.role === 'admin') await maybeBindSavedTrustedDevice();
     applyCloudSnapshot(res.data.data, true);
     return { ok: true, user: res.data.user, isNewUser: !!res.data.isNewUser };
   }
@@ -348,7 +567,8 @@
     if (!res.ok || !res.data?.token || !res.data?.user) {
       return { ok: false, status: res.status, error: res.data?.error || 'oauth_failed', retryAfterSeconds: res.data?.retryAfterSeconds };
     }
-    persistSession({ token: res.data.token, user: res.data.user, updatedAt: res.data.data?.updatedAt || 0 });
+    persistSession({ token: res.data.token, user: res.data.user, updatedAt: res.data.data?.updatedAt || 0 }, { trusted: false });
+    if (res.data.user?.role === 'admin') await maybeBindSavedTrustedDevice();
     applyCloudSnapshot(res.data.data, true);
     return { ok: true, user: res.data.user, isNewUser: !!res.data.isNewUser };
   }
@@ -751,7 +971,7 @@
       if (authPopoverEl && !authPopoverEl.hidden) populateAuthPopover();
     });
     window.addEventListener('storage', e => {
-      if (e.key === MEMBER_STORAGE_KEY) {
+      if (e.key === MEMBER_STORAGE_KEY || e.key === ADMIN_TRUSTED_STORAGE_KEY) {
         session = loadStoredSession();
         renderNavAuth();
         window.dispatchEvent(new CustomEvent('ebp:authchange', { detail: { session } }));
@@ -769,6 +989,13 @@
     getToken: () => session?.token || null,
     isSignedIn: () => Boolean(session?.token && session?.user),
     isAdmin: () => Boolean(session?.token && session?.user?.role === 'admin'),
+    isTrustedAdminDevice: () => Boolean(session?.token && session?.user?.role === 'admin' && session?.trusted),
+    detectDeviceDefaults,
+    trustCurrentDevice,
+    listTrustedDevices,
+    renameTrustedDevice,
+    revokeTrustedDevice,
+    revokeOtherTrustedDevices,
     loginEmail,
     registerEmail,
     loginGoogle,

@@ -11,8 +11,8 @@ import { handleWebForms } from './web-forms.js';
  */
 
 const CORS_HEADERS = {
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-EBP-Client',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-EBP-Client, X-EBP-Device-Token',
 };
 
 function jsonResponse(body, status = 200, extraHeaders = {}) {

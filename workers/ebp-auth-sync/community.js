@@ -3086,7 +3086,292 @@ export async function handleCommunity(
     if (!(res.meta?.changes > 0)) fail(404, "not_found");
     return json({ ok: true });
   }
+
+  // ── Admin Trusted Devices (90-day rolling persistence + instant remote revoke) ──
+  if (path === "/mod/trusted-devices" && method === "GET") {
+    const rawDevToken = (request.headers.get("X-EBP-Device-Token") || "").trim();
+    const callerDeviceHash = /^[a-f0-9]{64}$/i.test(rawDevToken)
+      ? await sha256HexLocal(rawDevToken.toLowerCase())
+      : null;
+    const rows = await all(
+      `SELECT id, device_token_hash, session_token_hash, label, device_type, browser_hint, created_at, last_seen_at, expires_at
+       FROM admin_trusted_devices
+       WHERE user_id=?1 AND revoked_at IS NULL AND expires_at>?2
+       ORDER BY last_seen_at DESC
+       LIMIT 20`,
+      user.id,
+      now,
+    );
+    return json(
+      {
+        devices: rows.map((r) => serializeTrustedDevice(r, user.token_hash, callerDeviceHash)),
+        maxDevices: MAX_TRUSTED_ADMIN_DEVICES,
+        ttlDays: 90,
+      },
+      200,
+      { "Cache-Control": "private, no-store" },
+    );
+  }
+  if (path === "/mod/trusted-devices" && method === "POST") {
+    await quota(env, `mod-trust-dev:${user.id}`, 15, 60 * 60 * 1000);
+    const body = await bodyOf(request);
+    const label = cleanDeviceLabel(body.label);
+    const deviceType = cleanDeviceType(body.deviceType);
+    const browserHint = cleanOptionalText(body.browserHint ?? null, 80);
+
+    const activeCountRow = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM admin_trusted_devices WHERE user_id=?1 AND revoked_at IS NULL AND expires_at>?2",
+    )
+      .bind(user.id, now)
+      .first();
+    if (Number(activeCountRow?.n || 0) >= MAX_TRUSTED_ADMIN_DEVICES) {
+      fail(400, "max_trusted_devices");
+    }
+
+    const id = uuid();
+    const deviceToken = randomHexLocal(32);
+    const deviceTokenHash = await sha256HexLocal(deviceToken);
+    const expiresAt = now + TRUSTED_ADMIN_DEVICE_TTL_MS;
+    const stmts = [
+      env.DB.prepare(
+        `INSERT INTO admin_trusted_devices
+         (id, user_id, device_token_hash, session_token_hash, label, device_type, browser_hint, created_at, last_seen_at, expires_at, revoked_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, NULL)`,
+      ).bind(
+        id,
+        user.id,
+        deviceTokenHash,
+        user.token_hash || null,
+        label,
+        deviceType,
+        browserHint,
+        now,
+        expiresAt,
+      ),
+    ];
+    if (user.token_hash) {
+      stmts.push(
+        env.DB.prepare(
+          "UPDATE sessions SET expires_at=MAX(expires_at, ?2) WHERE token_hash=?1 AND user_id=?3",
+        ).bind(user.token_hash, expiresAt, user.id),
+      );
+    }
+    await env.DB.batch(stmts);
+    return json(
+      {
+        ok: true,
+        deviceToken,
+        device: {
+          id,
+          label,
+          deviceType,
+          browserHint,
+          createdAt: now,
+          lastSeenAt: now,
+          expiresAt,
+          isCurrent: true,
+        },
+      },
+      201,
+      { "Cache-Control": "private, no-store" },
+    );
+  }
+  if (path === "/mod/trusted-devices/bind" && method === "POST") {
+    await quota(env, `mod-bind-dev:${user.id}`, 60, 60 * 60 * 1000);
+    const body = await bodyOf(request);
+    const rawToken = typeof body.deviceToken === "string" ? body.deviceToken.trim().toLowerCase() : "";
+    if (!/^[a-f0-9]{64}$/.test(rawToken)) fail(403, "trusted_device_invalid");
+    const tokenHash = await sha256HexLocal(rawToken);
+    const row = await env.DB.prepare(
+      `SELECT id, device_token_hash, session_token_hash, label, device_type, browser_hint, created_at, last_seen_at, expires_at
+       FROM admin_trusted_devices
+       WHERE user_id=?1 AND device_token_hash=?2 AND revoked_at IS NULL AND expires_at>?3`,
+    )
+      .bind(user.id, tokenHash, now)
+      .first();
+    if (!row) fail(403, "trusted_device_invalid");
+
+    const browserHint =
+      body.browserHint !== undefined
+        ? cleanOptionalText(body.browserHint, 80)
+        : row.browser_hint;
+    const expiresAt = now + TRUSTED_ADMIN_DEVICE_TTL_MS;
+    const stmts = [
+      env.DB.prepare(
+        `UPDATE admin_trusted_devices
+         SET session_token_hash=?2, last_seen_at=?3, expires_at=?4, browser_hint=?5
+         WHERE id=?1 AND user_id=?6`,
+      ).bind(row.id, user.token_hash || row.session_token_hash || null, now, expiresAt, browserHint, user.id),
+    ];
+    if (user.token_hash) {
+      stmts.push(
+        env.DB.prepare(
+          "UPDATE sessions SET expires_at=MAX(expires_at, ?2) WHERE token_hash=?1 AND user_id=?3",
+        ).bind(user.token_hash, expiresAt, user.id),
+      );
+    }
+    await env.DB.batch(stmts);
+    return json(
+      {
+        ok: true,
+        device: {
+          id: row.id,
+          label: row.label,
+          deviceType: row.device_type,
+          browserHint,
+          createdAt: Number(row.created_at || now),
+          lastSeenAt: now,
+          expiresAt,
+          isCurrent: true,
+        },
+      },
+      200,
+      { "Cache-Control": "private, no-store" },
+    );
+  }
+  const modTrustedDevMatch = path.match(/^\/mod\/trusted-devices\/([a-z0-9-]+)$/i);
+  if (modTrustedDevMatch && (method === "PATCH" || method === "PUT")) {
+    const devId = modTrustedDevMatch[1];
+    const body = await bodyOf(request);
+    const row = await env.DB.prepare(
+      "SELECT id, label, device_type, browser_hint, created_at, last_seen_at, expires_at, session_token_hash, device_token_hash FROM admin_trusted_devices WHERE id=?1 AND user_id=?2 AND revoked_at IS NULL",
+    )
+      .bind(devId, user.id)
+      .first();
+    if (!row) fail(404, "not_found");
+    const nextLabel = body.label !== undefined ? cleanDeviceLabel(body.label) : row.label;
+    const nextType = body.deviceType !== undefined ? cleanDeviceType(body.deviceType) : row.device_type;
+    await env.DB.prepare(
+      "UPDATE admin_trusted_devices SET label=?2, device_type=?3 WHERE id=?1 AND user_id=?4",
+    )
+      .bind(devId, nextLabel, nextType, user.id)
+      .run();
+    return json(
+      {
+        ok: true,
+        device: serializeTrustedDevice(
+          { ...row, label: nextLabel, device_type: nextType },
+          user.token_hash,
+          null,
+        ),
+      },
+      200,
+      { "Cache-Control": "private, no-store" },
+    );
+  }
+  if (modTrustedDevMatch && method === "DELETE") {
+    const devId = modTrustedDevMatch[1];
+    const row = await env.DB.prepare(
+      "SELECT id, session_token_hash FROM admin_trusted_devices WHERE id=?1 AND user_id=?2 AND revoked_at IS NULL",
+    )
+      .bind(devId, user.id)
+      .first();
+    if (!row) fail(404, "not_found");
+    const stmts = [
+      env.DB.prepare(
+        "UPDATE admin_trusted_devices SET revoked_at=?2 WHERE id=?1 AND user_id=?3",
+      ).bind(devId, now, user.id),
+    ];
+    // Kill the revoked device's active session immediately (even if initiated remotely from phone/laptop).
+    if (row.session_token_hash) {
+      stmts.push(
+        env.DB.prepare("DELETE FROM sessions WHERE token_hash=?1 AND user_id=?2").bind(
+          row.session_token_hash,
+          user.id,
+        ),
+      );
+    }
+    await env.DB.batch(stmts);
+    return json({ ok: true, id: devId, revokedCurrent: Boolean(row.session_token_hash && row.session_token_hash === user.token_hash) });
+  }
+  if (path === "/mod/trusted-devices" && method === "DELETE") {
+    const url = new URL(request.url);
+    const keepCurrent = url.searchParams.get("keepCurrent") === "1";
+    const rawDevToken = (request.headers.get("X-EBP-Device-Token") || "").trim();
+    const callerDeviceHash = /^[a-f0-9]{64}$/i.test(rawDevToken)
+      ? await sha256HexLocal(rawDevToken.toLowerCase())
+      : null;
+    const active = await all(
+      "SELECT id, device_token_hash, session_token_hash FROM admin_trusted_devices WHERE user_id=?1 AND revoked_at IS NULL",
+      user.id,
+    );
+    const targets = active.filter((r) => {
+      if (!keepCurrent) return true;
+      if (callerDeviceHash) return r.device_token_hash !== callerDeviceHash;
+      if (user.token_hash && r.session_token_hash === user.token_hash) return false;
+      return true;
+    });
+    if (targets.length > 0) {
+      const stmts = [];
+      for (const t of targets) {
+        stmts.push(
+          env.DB.prepare(
+            "UPDATE admin_trusted_devices SET revoked_at=?2 WHERE id=?1 AND user_id=?3",
+          ).bind(t.id, now, user.id),
+        );
+        if (t.session_token_hash && (!keepCurrent || t.session_token_hash !== user.token_hash)) {
+          stmts.push(
+            env.DB.prepare("DELETE FROM sessions WHERE token_hash=?1 AND user_id=?2").bind(
+              t.session_token_hash,
+              user.id,
+            ),
+          );
+        }
+      }
+      await env.DB.batch(stmts);
+    }
+    return json({ ok: true, revokedCount: targets.length });
+  }
   return json({ error: "not_found" }, 404);
+}
+
+const MAX_TRUSTED_ADMIN_DEVICES = 5;
+const TRUSTED_ADMIN_DEVICE_TTL_MS = 1000 * 60 * 60 * 24 * 90;
+const ALLOWED_TRUSTED_DEVICE_TYPES = new Set(["desktop", "laptop", "phone", "tablet", "other"]);
+
+function cleanDeviceLabel(val) {
+  if (typeof val !== "string") fail(400, "invalid_device_label");
+  const trimmed = val.replace(/\s+/g, " ").trim();
+  if (trimmed.length < 2 || trimmed.length > 60 || /[<>\u0000-\u001f]/u.test(trimmed)) {
+    fail(400, "invalid_device_label");
+  }
+  return trimmed;
+}
+
+function cleanDeviceType(val) {
+  const s = typeof val === "string" ? val.trim().toLowerCase() : "desktop";
+  return ALLOWED_TRUSTED_DEVICE_TYPES.has(s) ? s : "desktop";
+}
+
+function randomHexLocal(byteLen = 32) {
+  const bytes = new Uint8Array(byteLen);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function sha256HexLocal(input) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function serializeTrustedDevice(row, callerSessionHash, callerDeviceHash) {
+  const isCurrent = callerDeviceHash
+    ? row.device_token_hash === callerDeviceHash
+    : Boolean(callerSessionHash && row.session_token_hash === callerSessionHash);
+  return {
+    id: row.id,
+    label: row.label,
+    deviceType: row.device_type || "desktop",
+    browserHint: row.browser_hint ?? null,
+    createdAt: Number(row.created_at || 0),
+    lastSeenAt: Number(row.last_seen_at || 0),
+    expiresAt: Number(row.expires_at || 0),
+    isCurrent,
+  };
 }
 async function hideComment(env, id, actor, now) {
   await env.DB.batch([

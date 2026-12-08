@@ -278,3 +278,144 @@ test('Web friend requests and profile bundles enforce strict avatar allowlist, I
     assert.doesNotMatch(html, /class="lang-seg-pill"/, `${rel} must not contain duplicate .lang-seg-pill`);
   }
 });
+
+test('Admin trusted devices enforce admin-only guard, 5-device cap, 90-day bind, rename, and instant remote session revocation', async () => {
+  const workerMod = await import(pathToFileURL(path.join(ROOT, 'workers/ebp-auth-sync/index.js')).href);
+  const worker = workerMod.default;
+  const db = initDb();
+  const env = { DB: makeD1(db), EMAIL_ENABLED: 'false' };
+
+  const call = async (method, urlPath, body, token, extraHeaders = {}) => {
+    const headers = {
+      'CF-Connecting-IP': '198.51.100.77',
+      Origin: 'https://himnarioebp.com',
+      ...extraHeaders,
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const req = new Request(`https://ebp-himnario-sync.himnario.workers.dev${urlPath}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const res = await worker.fetch(req, env, {});
+    const data = res.status === 204 ? null : await res.json().catch(() => null);
+    return { status: res.status, data };
+  };
+
+  // Register a normal member & verify email -> must be blocked with 403
+  const memReg = await call('POST', '/auth/register', {
+    name: 'Hermano Miembro',
+    email: 'member-dev@example.com',
+    password: 'StrongPassword123!',
+    language: 'es',
+  });
+  assert.equal(memReg.status, 200);
+  db.prepare('UPDATE users SET email_verified_at=?1 WHERE id=?2').run(Date.now(), memReg.data.user.id);
+  assert.equal((await call('GET', '/mod/trusted-devices', undefined, memReg.data.token)).status, 403);
+  assert.equal(
+    (await call('POST', '/mod/trusted-devices', { label: 'PC', deviceType: 'desktop' }, memReg.data.token)).status,
+    403,
+  );
+
+  // Register admin account + create 2 separate sessions (Desktop PC & iPhone)
+  const admReg = await call('POST', '/auth/register', {
+    name: 'Admin Isaac',
+    email: 'isaacduran167@gmail.com',
+    password: 'AdminPassword123!',
+    language: 'es',
+  });
+  assert.equal(admReg.status, 200);
+  db.prepare("UPDATE users SET role='admin', email_verified_at=?1 WHERE id=?2").run(Date.now(), admReg.data.user.id);
+
+  const pcToken = admReg.data.token;
+  const phoneLogin = await call('POST', '/auth/login', {
+    email: 'isaacduran167@gmail.com',
+    password: 'AdminPassword123!',
+  });
+  assert.equal(phoneLogin.status, 200);
+  const phoneToken = phoneLogin.data.token;
+
+  // Trust PC & Phone
+  const trustPc = await call(
+    'POST',
+    '/mod/trusted-devices',
+    { label: 'Mi PC · Edge', deviceType: 'desktop', browserHint: 'Edge · Windows' },
+    pcToken,
+  );
+  assert.equal(trustPc.status, 201);
+  assert.match(trustPc.data.deviceToken, /^[a-f0-9]{64}$/);
+  assert.equal(trustPc.data.device.label, 'Mi PC · Edge');
+
+  const trustPhone = await call(
+    'POST',
+    '/mod/trusted-devices',
+    { label: 'Mi iPhone · Safari', deviceType: 'phone', browserHint: 'Safari · iOS' },
+    phoneToken,
+  );
+  assert.equal(trustPhone.status, 201);
+
+  // List devices from Phone -> shows 2 devices, Phone marked isCurrent
+  const listRes = await call('GET', '/mod/trusted-devices', undefined, phoneToken, {
+    'X-EBP-Device-Token': trustPhone.data.deviceToken,
+  });
+  assert.equal(listRes.status, 200);
+  assert.equal(listRes.data.devices.length, 2);
+  assert.equal(listRes.data.devices.find((d) => d.id === trustPhone.data.device.id).isCurrent, true);
+  assert.equal(listRes.data.devices.find((d) => d.id === trustPc.data.device.id).isCurrent, false);
+
+  // Rename PC device
+  const renRes = await call(
+    'PATCH',
+    `/mod/trusted-devices/${trustPc.data.device.id}`,
+    { label: 'Desktop Casa', deviceType: 'desktop' },
+    phoneToken,
+  );
+  assert.equal(renRes.status, 200);
+  assert.equal(renRes.data.device.label, 'Desktop Casa');
+
+  // Re-bind PC device token on a fresh login -> succeeds and extends session to ~90 days
+  const pcLogin2 = await call('POST', '/auth/login', {
+    email: 'isaacduran167@gmail.com',
+    password: 'AdminPassword123!',
+  });
+  const pcToken2 = pcLogin2.data.token;
+  const bindRes = await call(
+    'POST',
+    '/mod/trusted-devices/bind',
+    { deviceToken: trustPc.data.deviceToken, browserHint: 'Edge · Windows' },
+    pcToken2,
+  );
+  assert.equal(bindRes.status, 200);
+  assert.equal(bindRes.data.device.label, 'Desktop Casa');
+
+  // Enforce 5-device cap (add 3 more -> 5 total; 6th rejected with 400 max_trusted_devices)
+  for (let i = 3; i <= 5; i++) {
+    const r = await call('POST', '/mod/trusted-devices', { label: `Laptop ${i}`, deviceType: 'laptop' }, phoneToken);
+    assert.equal(r.status, 201);
+  }
+  const sixth = await call('POST', '/mod/trusted-devices', { label: 'Extra 6', deviceType: 'laptop' }, phoneToken);
+  assert.equal(sixth.status, 400);
+  assert.equal(sixth.data.error, 'max_trusted_devices');
+
+  // Remote revoke PC from Phone -> kills pcToken2 session immediately (401) & blocks re-bind (403)
+  const revPc = await call('DELETE', `/mod/trusted-devices/${trustPc.data.device.id}`, undefined, phoneToken);
+  assert.equal(revPc.status, 200);
+  assert.equal((await call('GET', '/sync', undefined, pcToken2)).status, 401);
+  assert.equal(
+    (await call('POST', '/mod/trusted-devices/bind', { deviceToken: trustPc.data.deviceToken }, phoneToken)).status,
+    403,
+  );
+
+  // Revoke all OTHER devices from Phone -> keeps only Phone active
+  const revOthers = await call('DELETE', '/mod/trusted-devices?keepCurrent=1', undefined, phoneToken, {
+    'X-EBP-Device-Token': trustPhone.data.deviceToken,
+  });
+  assert.equal(revOthers.status, 200);
+  assert.equal(revOthers.data.revokedCount, 3);
+  const afterOthers = await call('GET', '/mod/trusted-devices', undefined, phoneToken, {
+    'X-EBP-Device-Token': trustPhone.data.deviceToken,
+  });
+  assert.equal(afterOthers.data.devices.length, 1);
+  assert.equal(afterOthers.data.devices[0].id, trustPhone.data.device.id);
+});

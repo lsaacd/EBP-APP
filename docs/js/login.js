@@ -295,9 +295,30 @@
         hours: 'Horarios', pastor: 'Encargado', address: 'Dirección', photos: 'Fotos', other: 'Otro',
       },
       fbCats: {
-        lyrics_error: 'Error en letra', missing_audio: 'Falta audio', submit_audio: 'Audio enviado',
+        lyrics_error: 'Error en letra', audio_error: 'Error en audio', missing_audio: 'Falta audio', submit_audio: 'Audio enviado',
         suggestion: 'Sugerencia', bug: 'Error técnico', projector: 'Proyector', other: 'Otro',
       },
+      admSessionTrusted: 'Dispositivo de confianza (sesión activa por 90 días)',
+      devTitle: 'Dispositivos de confianza (Admin)',
+      devLead: 'Solo los dispositivos en esta lista mantienen tu sesión de administrador al cerrar la pestaña o reiniciar el navegador. En cualquier otra computadora la sesión se cierra automáticamente.',
+      devTrustPlaceholder: 'Ej. Mi PC · Edge, Mi Laptop, Mi iPhone',
+      devTrustBtn: 'Confiar en este dispositivo (90 días)',
+      devTrusting: 'Guardando…',
+      devMultiHint: 'Para agregar tu teléfono o laptop, abre himnarioebp.com/login en ese dispositivo y toca «Confiar en este dispositivo».',
+      devCurrentBadge: 'Este dispositivo',
+      devLastSeen: 'Último acceso',
+      devExpires: 'Expira',
+      devRename: 'Renombrar',
+      devRevoke: 'Revocar',
+      devRevokeOthers: 'Revocar los demás',
+      devEmpty: 'Ningún dispositivo guardado aún. Tu sesión actual se cerrará al cerrar la pestaña.',
+      devMaxReached: 'Alcanzaste el límite de 5 dispositivos de confianza. Revoca uno para agregar otro.',
+      devRenamePrompt: 'Nuevo nombre para este dispositivo:',
+      devRevokeConfirm: '¿Revocar este dispositivo? Su sesión de administrador se cerrará de inmediato.',
+      devRevokeOthersConfirm: '¿Revocar todos los demás dispositivos de confianza y cerrar sus sesiones?',
+      devTrustedToast: 'Dispositivo de confianza guardado por 90 días.',
+      devRevokedToast: 'Dispositivo revocado y sesión cerrada.',
+      devTypes: { desktop: 'PC', laptop: 'Laptop', phone: 'Teléfono', tablet: 'Tablet', other: 'Otro' },
     },
     en: {
       pageTitle: 'Sign in — Himnario El Buen Pastor',
@@ -553,9 +574,30 @@
         hours: 'Hours', pastor: 'Leader', address: 'Address', photos: 'Photos', other: 'Other',
       },
       fbCats: {
-        lyrics_error: 'Lyrics typo', missing_audio: 'Missing audio', submit_audio: 'Audio submitted',
+        lyrics_error: 'Lyrics typo', audio_error: 'Audio error', missing_audio: 'Missing audio', submit_audio: 'Audio submitted',
         suggestion: 'Suggestion', bug: 'Technical bug', projector: 'Projector', other: 'Other',
       },
+      admSessionTrusted: 'Trusted device (stays signed in for 90 days)',
+      devTitle: 'Trusted Admin Devices',
+      devLead: 'Only devices on this list keep your Admin login cached across tabs and browser restarts. Every other computer automatically clears your session when closed.',
+      devTrustPlaceholder: 'e.g. My Desktop · Edge, My Laptop, My iPhone',
+      devTrustBtn: 'Trust this device (90 days)',
+      devTrusting: 'Saving…',
+      devMultiHint: 'To add your phone or laptop, open himnarioebp.com/login on that device and tap “Trust this device”.',
+      devCurrentBadge: 'This device',
+      devLastSeen: 'Last active',
+      devExpires: 'Expires',
+      devRename: 'Rename',
+      devRevoke: 'Revoke',
+      devRevokeOthers: 'Revoke others',
+      devEmpty: 'No trusted devices yet. Your current session will clear when you close this tab.',
+      devMaxReached: 'You reached the limit of 5 trusted devices. Revoke one to add another.',
+      devRenamePrompt: 'New name for this device:',
+      devRevokeConfirm: 'Revoke this device? Its Admin session will be signed out immediately.',
+      devRevokeOthersConfirm: 'Revoke all other trusted devices and sign out their sessions?',
+      devTrustedToast: 'Trusted device saved for 90 days.',
+      devRevokedToast: 'Device revoked and signed out.',
+      devTypes: { desktop: 'PC', laptop: 'Laptop', phone: 'Phone', tablet: 'Tablet', other: 'Other' },
     },
   };
 
@@ -660,6 +702,8 @@
     comments: [],
     feedback: [],
     reactions: [],
+    trustedDevices: [],
+    maxTrustedDevices: 5,
   };
 
   function getSafeNextPath() {
@@ -1425,7 +1469,7 @@
     if (!window.EBPAuth?.isAdmin?.()) return;
     showAlert($('adm-status'), t().admLoading, '');
     try {
-      const [ov, recentU, up, ch, cho, rep, fb, react] = await Promise.all([
+      const [ov, recentU, up, ch, cho, rep, fb, react, devRes] = await Promise.all([
         window.EBPAuth.apiFetch('/mod/overview'),
         window.EBPAuth.apiFetch('/mod/users?filter=recent'),
         window.EBPAuth.apiFetch('/mod/church-updates'),
@@ -1434,6 +1478,7 @@
         window.EBPAuth.apiFetch('/mod/reports?status=open'),
         window.EBPAuth.apiFetch('/mod/feedback'),
         window.EBPAuth.apiFetch('/mod/hymns/reactions'),
+        window.EBPAuth.listTrustedDevices ? window.EBPAuth.listTrustedDevices() : Promise.resolve({ ok: false, devices: [] }),
       ]);
       if ([ov, recentU, up, ch, cho, rep, fb, react].some(r => r.status === 401 || r.status === 403)) {
         showAlert($('adm-status'), t().admLoadErr, 'warn');
@@ -1450,6 +1495,8 @@
       admState.reports = rep.ok && Array.isArray(rep.data?.reports) ? rep.data.reports : [];
       admState.feedback = fb.ok && Array.isArray(fb.data?.feedback) ? fb.data.feedback : [];
       admState.reactions = react.ok && Array.isArray(react.data?.hymns) ? react.data.hymns : [];
+      admState.trustedDevices = devRes?.ok && Array.isArray(devRes.devices) ? devRes.devices : [];
+      if (devRes?.maxDevices) admState.maxTrustedDevices = devRes.maxDevices;
       admLastUpdatedTs = Date.now();
       showAlert($('adm-status'), '');
       if (admTab === 'accounts' && (usrFilter !== 'recent' || usrQuery.trim())) {
@@ -1506,6 +1553,183 @@
       showAlert($('adm-status'), t().admActionErr, 'warn');
       buttons.forEach(b => { b.disabled = false; });
     }
+  }
+
+  function trustedDeviceIconSvg(deviceType) {
+    if (deviceType === 'phone') {
+      return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>';
+    }
+    if (deviceType === 'tablet') {
+      return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2.5"/><path d="M11 18h2"/></svg>';
+    }
+    if (deviceType === 'laptop') {
+      return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
+  }
+
+  function renderAdminTrustedDevices() {
+    const card = $('adm-trusted-devices-card');
+    if (!card || !window.EBPAuth?.isAdmin?.()) return;
+    const d = t();
+    const devices = Array.isArray(admState.trustedDevices) ? admState.trustedDevices : [];
+    const maxDev = admState.maxTrustedDevices || 5;
+    const currentTrusted = Boolean(window.EBPAuth.isTrustedAdminDevice?.() || devices.some(x => x.isCurrent));
+
+    card.innerHTML = '';
+    const head = el('div', 'adm-surface-head');
+    head.appendChild(el('h3', '', `${d.devTitle} (${devices.length}/${maxDev})`));
+    if (devices.filter(x => !x.isCurrent).length > 0) {
+      const revOthers = el('button', 'adm-btn-neutral', d.devRevokeOthers);
+      revOthers.type = 'button';
+      revOthers.addEventListener('click', async () => {
+        if (!window.confirm(d.devRevokeOthersConfirm)) return;
+        revOthers.disabled = true;
+        const r = await window.EBPAuth.revokeOtherTrustedDevices();
+        if (r?.ok) {
+          showAlert($('adm-status'), d.devRevokedToast, 'success');
+          await loadAllAdminData();
+        } else {
+          showAlert($('adm-status'), d.admActionErr, 'warn');
+          revOthers.disabled = false;
+        }
+      });
+      head.appendChild(revOthers);
+    }
+    card.appendChild(head);
+    card.appendChild(el('p', 'adm-dev-lead', d.devLead));
+
+    // Inline "Trust this device" box when current browser is not yet trusted
+    if (!currentTrusted) {
+      const box = el('div', 'adm-dev-trust-box');
+      if (devices.length >= maxDev) {
+        box.appendChild(el('p', 'adm-dev-hint', d.devMaxReached));
+      } else {
+        const defaults = window.EBPAuth.detectDeviceDefaults?.() || { label: 'Mi PC', deviceType: 'desktop' };
+        let chosenType = defaults.deviceType || 'desktop';
+
+        const row1 = el('div', 'adm-dev-trust-row');
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'adm-dev-input';
+        input.maxLength = 60;
+        input.value = defaults.label || '';
+        input.placeholder = d.devTrustPlaceholder;
+        input.setAttribute('aria-label', d.devTrustPlaceholder);
+
+        const trustBtn = el('button', 'adm-btn-approve', d.devTrustBtn);
+        trustBtn.type = 'button';
+        row1.append(input, trustBtn);
+
+        const typeGroup = el('div', 'adm-dev-type-group');
+        ['desktop', 'laptop', 'phone', 'tablet'].forEach(tk => {
+          const tb = el('button', 'adm-dev-type-btn' + (tk === chosenType ? ' is-active' : ''), d.devTypes[tk] || tk);
+          tb.type = 'button';
+          tb.addEventListener('click', () => {
+            chosenType = tk;
+            typeGroup.querySelectorAll('.adm-dev-type-btn').forEach(b => b.classList.remove('is-active'));
+            tb.classList.add('is-active');
+          });
+          typeGroup.appendChild(tb);
+        });
+
+        trustBtn.addEventListener('click', async () => {
+          const cleanLbl = input.value.trim();
+          if (cleanLbl.length < 2) {
+            input.focus();
+            return;
+          }
+          trustBtn.disabled = true;
+          trustBtn.textContent = d.devTrusting;
+          const res = await window.EBPAuth.trustCurrentDevice({ label: cleanLbl, deviceType: chosenType });
+          if (res?.ok) {
+            showAlert($('adm-status'), d.devTrustedToast, 'success');
+            await loadAllAdminData();
+          } else {
+            showAlert($('adm-status'), res?.error === 'max_trusted_devices' ? d.devMaxReached : d.admActionErr, 'warn');
+            trustBtn.disabled = false;
+            trustBtn.textContent = d.devTrustBtn;
+          }
+        });
+
+        box.append(row1, typeGroup, el('p', 'adm-dev-hint', d.devMultiHint));
+      }
+      card.appendChild(box);
+    } else {
+      card.appendChild(el('p', 'adm-dev-hint', d.devMultiHint));
+    }
+
+    const list = el('div', 'adm-dev-list');
+    if (currentTrusted) list.style.marginTop = '12px';
+
+    if (!devices.length) {
+      list.appendChild(el('p', 'adm-empty', d.devEmpty));
+    } else {
+      devices.forEach(dev => {
+        const row = el('div', 'adm-dev-row' + (dev.isCurrent ? ' is-current' : ''));
+        const main = el('div', 'adm-dev-main');
+        const ico = el('div', 'adm-dev-ico');
+        ico.innerHTML = trustedDeviceIconSvg(dev.deviceType);
+
+        const info = el('div', 'adm-dev-info');
+        const titleLine = el('div', 'adm-dev-title-line');
+        titleLine.appendChild(el('strong', '', dev.label));
+        titleLine.appendChild(el('span', 'adm-chip', d.devTypes[dev.deviceType] || dev.deviceType));
+        if (dev.isCurrent) {
+          const curChip = el('span', 'adm-chip is-green');
+          curChip.append(el('span', 'adm-live-dot'), document.createTextNode(d.devCurrentBadge));
+          titleLine.appendChild(curChip);
+        }
+        const metaParts = [
+          dev.browserHint || null,
+          dev.lastSeenAt ? `${d.devLastSeen}: ${fmtRelative(dev.lastSeenAt)}` : null,
+          dev.expiresAt ? `${d.devExpires}: ${new Date(dev.expiresAt).toLocaleDateString(getLang() === 'en' ? 'en-US' : 'es-MX', { month: 'short', day: 'numeric', year: 'numeric' })}` : null,
+        ].filter(Boolean);
+        info.append(titleLine, el('div', 'adm-dev-meta', metaParts.join(' · ')));
+        main.append(ico, info);
+
+        const actions = el('div', 'adm-dev-actions');
+        const renBtn = el('button', 'adm-btn-neutral', d.devRename);
+        renBtn.type = 'button';
+        renBtn.addEventListener('click', async () => {
+          const next = window.prompt(d.devRenamePrompt, dev.label);
+          if (!next || next.trim().length < 2 || next.trim() === dev.label) return;
+          renBtn.disabled = true;
+          const r = await window.EBPAuth.renameTrustedDevice(dev.id, { label: next.trim() });
+          if (r?.ok) {
+            showAlert($('adm-status'), d.admActionOk, 'success');
+            await loadAllAdminData();
+          } else {
+            showAlert($('adm-status'), d.admActionErr, 'warn');
+            renBtn.disabled = false;
+          }
+        });
+
+        const revBtn = el('button', 'adm-btn-reject', d.devRevoke);
+        revBtn.type = 'button';
+        revBtn.addEventListener('click', async () => {
+          if (!window.confirm(d.devRevokeConfirm)) return;
+          revBtn.disabled = true;
+          const r = await window.EBPAuth.revokeTrustedDevice(dev.id);
+          if (r?.ok) {
+            if (r.revokedCurrent) {
+              render();
+              return;
+            }
+            showAlert($('adm-status'), d.devRevokedToast, 'success');
+            await loadAllAdminData();
+          } else {
+            showAlert($('adm-status'), d.admActionErr, 'warn');
+            revBtn.disabled = false;
+          }
+        });
+
+        actions.append(renBtn, revBtn);
+        row.append(main, actions);
+        list.appendChild(row);
+      });
+    }
+    card.appendChild(list);
   }
 
   function renderAdminAccounts() {
@@ -1672,6 +1896,11 @@
       reactions: d.admTabReactions,
     };
     if ($('adm-section-title')) $('adm-section-title').textContent = titles[admTab] || d.admTabOverview;
+    if ($('adm-session-note')) {
+      $('adm-session-note').textContent = window.EBPAuth?.isTrustedAdminDevice?.()
+        ? d.admSessionTrusted
+        : d.admSessionNote;
+    }
     if ($('adm-last-updated')) {
       $('adm-last-updated').textContent = admLastUpdatedTs ? `${d.admUpdatedPrefix} ${fmtDate(admLastUpdatedTs)}` : '';
     }
@@ -1809,6 +2038,8 @@
       }
       recCard.appendChild(miniList);
     }
+
+    renderAdminTrustedDevices();
 
     // 2. Accounts & Logins
     renderAdminAccounts();
