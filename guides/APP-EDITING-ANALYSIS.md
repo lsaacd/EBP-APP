@@ -1,5 +1,23 @@
 # App editing
 
+## December 8, 2026 — `v2.1.0` UI Overhaul: 3-Layer Paper Curl, 1-Icon Reader Bar, Floating `AA TEXTO` Popover, Desktop PDF Studio, 1-Tap `Mirar` & Liquid Glass Sheet Frost (`2.1.0-sdk58-1` iOS OTA #4)
+
+- **Hymn Reader, 3-Layer Paper Curl & Floating `AA TEXTO` Popover (`himnario/app/hymn/[id].tsx`, `himnario/components/PageFlipTransition.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/text-size-sheet.tsx`, `himnario/context/LanguageContext.tsx`):**
+  - Removed permanent static left grey `<BookSpine />` bar at rest and built a 120fps Reanimated Turn.js/Heyzine 3-layer physical paper-curl engine (revealed incoming hymn underlay + seam-locked cast shadow + dynamic turn-only spine shadow, diagonal fold-clipped foreground page preserving `ScrollView` scroll offset, and curled reverse-paper leaf with mirrored bleed-through, 3D cylindrical specular sheen, and 4-edge feathered drop shadow) across corner/mid-side swipes and `< prev`/`next >` button taps, with verse numbers rendered in curl underlays.
+  - Replaced the 4 crowded top-right icons with 1 top-right Cloud / Quick-Actions button (`40×40` balanced against left `✕`) + absolute dead-center `Himnario EBP` (`left: 56, right: 56`) opening a floating Liquid Glass popover (Cloud Sync status, Favorite/Like/Dislike chips, Save to Playlist, Projector, Share / Print PDF, Comments).
+  - Eliminated the double stanza gap (`lyricsArea.gap: 48` removed, `hymnHeader.marginBottom: 24`), compensated iOS CoreText trailing `letterSpacing` via matching `paddingLeft` on `HIMNO N.°` (`2.6`) and `CORO` (`2.2`), set crisp tabular verse numbers (`letterSpacing: 0, opacity: 0.85, fontSize: 12`), and restored `2.0.0`'s compact floating `AA TEXTO` Liquid Glass hover popover (`marginHorizontal: 18` flush with `floatWrap`, `rgba(0,0,0,0.08)` iOS backdrop, no `/text-size-sheet` push or dummy preview card).
+- **Desktop-Style iPhone PDF Studio (`himnario/components/PdfEditor.tsx`, `himnario/components/ShareSheet.tsx`):**
+  - Eliminated the cold `#F2F2F7` SwiftUI `Form` in favor of a cohesive Sacred Ink Light (`#FAF6EF`/`#FFFFFF` cards) & Dark (`#111010`/`#1A1818` cards) studio matching desktop `v46`, with centered header (`34×34` `<` / `✕`), aspect-framed `<NativePdfView displayDirection="horizontal">` inside a darkroom studio mat + corner `Vista previa` Quick Look/Markup pill (eliminating vertical `.singlePageContinuous` width-fit lyric cropping), 3 visual `Aa` font cards, compact `Tamaño` & `Interlineado` cards, 2-up segmented rows + tabular inch/mm notes, custom Sacred Ink checkboxes, sticky footer, and `ShareSheet.tsx` `isPdf` `paddingHorizontal: 0` edge-to-edge fix.
+- **Churches 1-Tap Smart `Mirar`, Sheet Header Centering & Translucent Liquid Glass Frost (`himnario/components/churches/ChurchDetailActionBar.tsx`, `himnario/app/churches.tsx`, `himnario/components/GlassSurface.tsx`, `himnario/components/ShareSheet.tsx`, `himnario/app/_layout.tsx`):**
+  - Removed the 2-option `MenuView` popup from `Mirar` and restored `2.0.0`'s 1-tap smart behavior (opens native in-app `AppleLookAround` via Build #51 `MKLocalSearch` when accurate, or auto-falls back to Maps / 360° Street View).
+  - Mathematically centered `Nueva iglesia`/`Editar iglesia` (`submitTitleCenterOverlay`) and `ShareSheet` headers via absolute centering overlays and removed duplicate inner grabber bars.
+  - Updated iOS `GlassSurface` `stableBackdrop` to `BlurView` (`systemThickMaterialLight`/`Dark`, `intensity >= 82`, `rgba(255,255,255,0.52)` / `rgba(22,22,25,0.62)` frost) + `0.22` modal scrims so Satellite maps never turn sheets muddy khaki-grey; preserved `/feedback-sheet` in `_layout.tsx`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #4 (TestFlight Build #51, branch `production`, platform `ios`): **`01a257ba-de60-72e7-b389-9334ae73a58f`** (`https://u.expo.dev/update/01a257ba-de60-72e7-b389-9334ae73a58f`, group `531634f0-8f78-4962-aff5-104742dde79c`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 18 `scripts/test-*.cjs` suites, `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,504` files), and Metro iOS production export (`2,655` modules). On-device TestFlight visual pass pending owner review.
+
+---
+
 ## December 8, 2026 — `/feedback-sheet` Bold Music-Player Font & Swipe-Up Opaque Background
 
 - **Changes (`himnario/app/feedback-sheet.tsx`, `himnario/app/_layout.tsx`):**
