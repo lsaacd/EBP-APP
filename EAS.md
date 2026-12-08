@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 8, 2026 — Bold Music-Player Font & Swipe-Up Opaque Background on `/feedback-sheet` (`2.0.0-sdk58-1` iOS OTA #10 + Android OTA #6 + `2.1.0-sdk58-1` iOS OTA #3)
+
+- **Changes (`himnario/app/feedback-sheet.tsx`, `himnario/app/_layout.tsx`):** Matched the Music Player title font (`fonts.sansBold`, SF Pro `700`) across header title, hymn pill, category buttons, and submit button, and added a smooth `210ms` solid-background transition (`#FFFFFF` Light / `#141414` Dark) when swiping the sheet up past `76%` height so iOS 26 Liquid Glass applies only at the compact `0.68` detent.
+- **Live SDK 58 `2.0.0` iOS OTA #10 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.0.0-sdk58-1"` — App Store Build #49):**
+  - **Update ID:** `01a25785-aaff-78b1-a9fb-be10ac36daf5` (`https://u.expo.dev/update/01a25785-aaff-78b1-a9fb-be10ac36daf5`, group `b58718a3-195d-454a-8646-5b8dcc3bf7e0`)
+- **Live SDK 58 `2.0.0` Android OTA #6 (`--branch production --environment production --platform android`, `runtimeVersion: "2.0.0-sdk58-1"` — `versionCode 5`):**
+  - **Update ID:** `01a25787-1873-761e-aa89-86703a91af9f` (`https://u.expo.dev/update/01a25787-1873-761e-aa89-86703a91af9f`, group `25650db8-45e1-4790-a27e-e2ef2241194c`)
+- **TestFlight SDK 58 `2.1.0` iOS OTA #3 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51):**
+  - **Update ID:** `01a25785-9b6f-7cc0-8f5c-dbc76237fbd4` (`https://u.expo.dev/update/01a25785-9b6f-7cc0-8f5c-dbc76237fbd4`, group `25221ab7-d439-493e-b03c-9d3622cbe533`)
+
 ## December 8, 2026 — Native Report Sheet UI & Typography Polish (`2.0.0-sdk58-1` iOS OTA #9 + Android OTA #5)
 
 - **Changes:** Switched `/feedback-sheet` UI typography from book serif (`fonts.regular`/`fonts.bold`) to native platform sans-serif (`fonts.sans*` → San Francisco on iOS, Roboto on Android), fixed dynamic `headerTitle` ("Reportar error" on hymns vs "Enviar comentario" in Settings), tuned sheet detents to `[0.68, 0.96]`, aligned hymn categories in a clean 2×2 grid (*Letra*, *Audio*, *Falta audio*, *Otro*), collapsed signed-in email into a 1-line `Responder a <email> · Cambiar` row, removed redundant copy/`0/2000` noise, and upgraded Dark Mode contrast.

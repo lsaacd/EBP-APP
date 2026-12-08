@@ -1,5 +1,18 @@
 # App editing
 
+## December 8, 2026 — `/feedback-sheet` Bold Music-Player Font & Swipe-Up Opaque Background
+
+- **Changes (`himnario/app/feedback-sheet.tsx`, `himnario/app/_layout.tsx`):**
+  - Applied `fonts.sansBold` (SF Pro `700`, matching MusicPlayer's title font) across header title, hymn badge, category pills, `Cambiar`, and primary submit button, plus `fonts.sansMedium` for inputs.
+  - Added smooth `210ms` `Animated.View` solid backdrop (`#FFFFFF` Light / `#141414` Dark) triggered on layout height `> 76%` of window height so swiping the sheet up transitions cleanly out of translucent iOS 26 Liquid Glass (and back when dragged down). Adjusted light-mode field fills (`rgba(23,18,17,0.055)`) for crisp contrast on both Liquid Glass and solid white.
+- **Published:**
+  - `2.0.0-sdk58-1` iOS OTA #10 (App Store Build #49): **`01a25785-aaff-78b1-a9fb-be10ac36daf5`**
+  - `2.0.0-sdk58-1` Android OTA #6 (`versionCode 5`): **`01a25787-1873-761e-aa89-86703a91af9f`**
+  - `2.1.0-sdk58-1` iOS OTA #3 (TestFlight Build #51): **`01a25785-9b6f-7cc0-8f5c-dbc76237fbd4`**
+- **Verification:** `tsc --noEmit` (`0` errors) on both `main` and isolated `2.0.0-sdk58-1` worktree.
+
+---
+
 ## December 8, 2026 — Native Feedback Sheet (`/feedback-sheet`) UI/UX & Typography Polish
 
 - **Typography & Layout Simplification (`himnario/app/feedback-sheet.tsx`, `himnario/app/_layout.tsx`, `himnario/context/LanguageContext.tsx`):**

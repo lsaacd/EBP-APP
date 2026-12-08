@@ -505,7 +505,7 @@ function ThemedStack() {
           options={{
             presentation: 'formSheet',
             sheetGrabberVisible: true,
-            sheetAllowedDetents: [0.68, 0.96],
+            sheetAllowedDetents: [0.68, 1.0],
             sheetExpandsWhenScrolledToEdge: true,
             headerShown: isIOS,
             headerTransparent: true,
@@ -516,14 +516,17 @@ function ThemedStack() {
                 : ((isDarkMode ? 'dark' : 'light') as 'dark' | 'light')
               : undefined,
             headerTintColor: isDarkMode ? '#ffffff' : theme.primary,
-            headerTitleStyle: { color: adaptiveTitleColor },
+            headerTitleStyle: {
+              color: adaptiveTitleColor,
+              fontWeight: '700',
+            },
             headerUserInterfaceStyle: isDarkMode ? 'dark' : 'light',
             contentStyle: {
               backgroundColor: isIOSLiquidGlass
                 ? 'transparent'
                 : isDarkMode
                   ? '#141414'
-                  : '#FAF5EE',
+                  : '#FFFFFF',
             },
           }}
         />

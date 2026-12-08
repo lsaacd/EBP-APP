@@ -5,16 +5,19 @@
  * Submits directly to `POST /app/feedback` -> D1 `web_feedback` + admin notification,
  * enforcing a 10-character minimum so blank placeholder reports can never be sent.
  */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   KeyboardAvoidingView,
+  type LayoutChangeEvent,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -48,6 +51,7 @@ interface CategoryOption {
 export default function FeedbackSheetScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const { theme, isDarkMode } = useTheme();
   const { t } = useLanguage();
   const { user, token } = useAuth();
@@ -65,6 +69,27 @@ export default function FeedbackSheetScreen() {
   const hasGlass = isIOSLiquidGlassAvailable();
   const headerAccent = isDarkMode ? '#FFFFFF' : theme.primary;
   const openedAtRef = useRef<number>(Date.now());
+
+  // Liquid Glass at the compact 0.68 detent; smoothly fades to solid opaque
+  // white (Light Mode) or deep charcoal (Dark Mode) when the user swipes up.
+  const [isExpanded, setIsExpanded] = useState(false);
+  const solidBgAnim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(solidBgAnim, {
+      toValue: isExpanded ? 1 : 0,
+      duration: 210,
+      useNativeDriver: true,
+    }).start();
+  }, [isExpanded, solidBgAnim]);
+
+  const handleRootLayout = (e: LayoutChangeEvent) => {
+    if (!isIOS || !hasGlass) return;
+    const h = e.nativeEvent.layout.height;
+    const expanded = h > windowHeight * 0.76;
+    if (expanded !== isExpanded) {
+      setIsExpanded(expanded);
+    }
+  };
 
   const categories = useMemo<CategoryOption[]>(() => {
     if (isHymnContext) {
@@ -175,10 +200,11 @@ export default function FeedbackSheetScreen() {
     return hymnNumber ? `#${hymnNumber}` : hymnTitle;
   }, [hymnNumber, hymnTitle, isHymnContext]);
 
-  // Apple-native calm surfaces & crisp contrast
-  const fieldBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.92)';
-  const fieldBorder = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(23,18,17,0.08)';
-  const chipBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(23,18,17,0.05)';
+  // Apple-native calm surfaces & crisp contrast (works on both Liquid Glass and solid white/dark)
+  const solidSheetBg = isDarkMode ? '#141414' : '#FFFFFF';
+  const fieldBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(23,18,17,0.055)';
+  const fieldBorder = isDarkMode ? 'rgba(255,255,255,0.11)' : 'rgba(23,18,17,0.09)';
+  const chipBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(23,18,17,0.055)';
   const chipActiveBg = isDarkMode ? '#FFFFFF' : theme.primary;
   const chipActiveInk = isDarkMode ? '#141112' : '#FFFFFF';
   const ctaActiveBg = isDarkMode ? '#FFFFFF' : theme.primary;
@@ -258,18 +284,35 @@ export default function FeedbackSheetScreen() {
 
   return (
     <View
+      onLayout={handleRootLayout}
       style={[
         styles.root,
         {
           backgroundColor:
-            isIOS && hasGlass ? 'transparent' : theme.background,
+            isIOS && hasGlass ? 'transparent' : solidSheetBg,
         },
       ]}
     >
+      {isIOS && hasGlass ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: solidSheetBg,
+              opacity: solidBgAnim,
+            },
+          ]}
+        />
+      ) : null}
       <Stack.Screen
         options={{
           title: sheetTitle,
           headerTitle: sheetTitle,
+          headerTitleStyle: {
+            color: isDarkMode ? '#FFFFFF' : '#000000',
+            fontWeight: '700',
+          },
           headerRight: isIOS
             ? () => (
                 <Pressable
@@ -666,7 +709,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   fallbackCloseText: {
-    ...fonts.sansSemiBold,
+    ...fonts.sansBold,
     fontSize: 14,
   },
   scrollContent: {
@@ -684,10 +727,10 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   hymnPillText: {
-    ...fonts.sansSemiBold,
-    fontSize: 14.5,
+    ...fonts.sansBold,
+    fontSize: 15,
     flex: 1,
-    letterSpacing: -0.15,
+    letterSpacing: -0.25,
   },
   chipGrid2x2: {
     flexDirection: 'row',
@@ -714,15 +757,15 @@ const styles = StyleSheet.create({
     flexBasis: '46%',
   },
   chipText: {
-    ...fonts.sansSemiBold,
+    ...fonts.sansBold,
     fontSize: 14,
-    letterSpacing: -0.1,
+    letterSpacing: -0.2,
   },
   messageBlock: {
     gap: 6,
   },
   inputSingle: {
-    ...fonts.sansRegular,
+    ...fonts.sansMedium,
     fontSize: 15,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 14,
@@ -730,7 +773,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   inputMulti: {
-    ...fonts.sansRegular,
+    ...fonts.sansMedium,
     fontSize: 15.5,
     lineHeight: 22,
     borderWidth: StyleSheet.hairlineWidth,
@@ -740,7 +783,7 @@ const styles = StyleSheet.create({
     minHeight: 124,
   },
   subtleHint: {
-    ...fonts.sansRegular,
+    ...fonts.sansMedium,
     fontSize: 12.5,
     paddingHorizontal: 4,
   },
@@ -752,12 +795,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   emailSummaryText: {
-    ...fonts.sansRegular,
+    ...fonts.sansMedium,
     fontSize: 13,
     flex: 1,
   },
   emailChangeBtn: {
-    ...fonts.sansSemiBold,
+    ...fonts.sansBold,
     fontSize: 13,
   },
   errorBox: {
@@ -768,7 +811,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   errorText: {
-    ...fonts.sansMedium,
+    ...fonts.sansSemiBold,
     fontSize: 13.5,
     lineHeight: 19,
   },
@@ -777,7 +820,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   fallbackLinkText: {
-    ...fonts.sansSemiBold,
+    ...fonts.sansBold,
     fontSize: 13.5,
     textDecorationLine: 'underline',
   },
@@ -792,9 +835,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   submitBtnText: {
-    ...fonts.sansSemiBold,
+    ...fonts.sansBold,
     fontSize: 16,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
   },
   successWrap: {
     flex: 1,
