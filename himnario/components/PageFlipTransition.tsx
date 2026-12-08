@@ -56,6 +56,8 @@ export type PageFlipTransitionProps = {
   renderCurrentBack?: () => React.ReactNode;
   /** Theme mode — drives warm cream vs obsidian underside paper & shadow intensities */
   isDarkMode: boolean;
+  /** Solid opaque paper color for Layer 1 underlays and Layer 2 foreground page (prevents text bleed-through) */
+  pageBackgroundColor?: string;
 };
 
 interface FoldGeometry {
@@ -185,6 +187,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       renderNextPage,
       renderCurrentBack,
       isDarkMode,
+      pageBackgroundColor,
     },
     ref,
   ) {
@@ -369,7 +372,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
         svIsTop.value = isTop ? 1 : 0;
         svUseArc.value = 0;
 
-        const initPull = 20;
+        const initPull = Math.min(28, Math.max(10, Math.abs(e.translationX)));
         svPx.value = dirNum > 0 ? W - initPull : initPull;
         svPy.value = midSide ? (isTop ? 12 : H - 12) : Math.max(2, Math.min(H - 2, relY));
         svActive.value = 1;
@@ -385,10 +388,10 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
         const rawMoved = dirNum > 0 ? -e.translationX : e.translationX;
         const clampedMoved = Math.max(0, rawMoved);
 
-        // Tactile bound-page resistance when at Hymn #1 or last hymn; natural 1.55x paper pull otherwise
+        // Tactile bound-page resistance when at Hymn #1 or last hymn; natural 1:1.42 Apple Books pull otherwise
         const pullPx = canTurn
-          ? Math.max(6, Math.min(W * 1.96, 20 + clampedMoved * 1.55))
-          : Math.max(4, Math.min(46, clampedMoved * 0.2));
+          ? Math.max(2, Math.min(W * 1.96, 12 + clampedMoved * 1.42))
+          : Math.max(2, Math.min(44, clampedMoved * 0.2));
 
         const mappedX = dirNum > 0 ? W - pullPx : pullPx;
 
@@ -471,6 +474,15 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
               }
             },
           );
+        }
+      })
+      .onFinalize((_e, success) => {
+        'worklet';
+        // Recover cleanly if iOS interrupts the gesture (e.g., Control Center / notification pull-down)
+        if (!success && svActive.value === 1 && svAnimating.value === 0) {
+          svUseArc.value = 0;
+          svAnimT.value = 0;
+          svActive.value = 0;
         }
       });
 
@@ -797,43 +809,52 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       opacity: fold.value.active === 1 ? fold.value.spineOp : 0,
     }));
 
-    // Theme-reactive paper curl palette (matches desktop `docs/css/reading-player.css`)
-    const backPaperBg = isDarkMode ? '#262123' : '#EDE3D2';
-    const backPaperBorder = isDarkMode ? 'rgba(252,249,242,0.18)' : 'rgba(23,18,17,0.13)';
+    // Theme-reactive Apple Books paper-curl palette (solid opaque foreground + crisp matte reverse leaf)
+    const resolvedPageBg = pageBackgroundColor ?? (isDarkMode ? '#010101' : '#fcf9f2');
+    const backPaperBg = isDarkMode ? '#1B1B1E' : '#F1EAE0';
+    const backPaperBorder = isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(23,18,17,0.10)';
     const castColors: [string, string, string, string] = isDarkMode
-      ? ['rgba(0,0,0,0.82)', 'rgba(0,0,0,0.40)', 'rgba(0,0,0,0.11)', 'rgba(0,0,0,0)']
-      : ['rgba(22,14,10,0.34)', 'rgba(22,14,10,0.15)', 'rgba(22,14,10,0.04)', 'rgba(22,14,10,0)'];
+      ? ['rgba(0,0,0,0.88)', 'rgba(0,0,0,0.46)', 'rgba(0,0,0,0.14)', 'rgba(0,0,0,0)']
+      : ['rgba(22,14,10,0.30)', 'rgba(22,14,10,0.13)', 'rgba(22,14,10,0.035)', 'rgba(22,14,10,0)'];
     const flapColors: [string, string, string, string, string] = isDarkMode
       ? [
-          'rgba(0,0,0,0.52)',
-          'rgba(252,249,242,0.16)',
-          'rgba(252,249,242,0.05)',
-          'rgba(0,0,0,0.14)',
+          'rgba(0,0,0,0.58)',
+          'rgba(255,255,255,0.14)',
+          'rgba(255,255,255,0.04)',
+          'rgba(0,0,0,0.16)',
           'rgba(0,0,0,0)',
         ]
       : [
-          'rgba(28,18,13,0.24)',
-          'rgba(255,253,249,0.74)',
-          'rgba(255,252,246,0.26)',
+          'rgba(28,18,13,0.20)',
+          'rgba(255,254,250,0.78)',
+          'rgba(255,252,246,0.28)',
           'rgba(42,28,20,0.07)',
           'rgba(42,28,20,0)',
         ];
-    const flapLocations: [number, number, number, number, number] = [0, 0.16, 0.38, 0.72, 1];
-    const undersideEdgeNear = isDarkMode ? 'rgba(0,0,0,0.72)' : 'rgba(20,12,10,0.26)';
-    const undersideEdgeMid = isDarkMode ? 'rgba(0,0,0,0.28)' : 'rgba(20,12,10,0.09)';
+    const flapLocations: [number, number, number, number, number] = [0, 0.16, 0.4, 0.72, 1];
+    const undersideEdgeNear = isDarkMode ? 'rgba(0,0,0,0.76)' : 'rgba(20,12,10,0.24)';
+    const undersideEdgeMid = isDarkMode ? 'rgba(0,0,0,0.28)' : 'rgba(20,12,10,0.08)';
     const undersideEdgeFar = 'rgba(0,0,0,0)';
     const spineColors: [string, string, string] = isDarkMode
       ? ['rgba(0,0,0,0.62)', 'rgba(0,0,0,0.18)', 'rgba(0,0,0,0)']
-      : ['rgba(22,14,10,0.20)', 'rgba(22,14,10,0.05)', 'rgba(22,14,10,0)'];
+      : ['rgba(22,14,10,0.18)', 'rgba(22,14,10,0.045)', 'rgba(22,14,10,0)'];
 
     return (
       <GestureDetector gesture={panGesture}>
-        <View style={styles.container} onLayout={handleLayout}>
+        <View
+          style={[styles.container, { backgroundColor: resolvedPageBg }]}
+          onLayout={handleLayout}
+        >
           {/* Layer 1A: Revealed Next Hymn Underlay (during right-to-left curl) */}
           {hasNext && renderNextPage ? (
             <Animated.View
               pointerEvents="none"
-              style={[StyleSheet.absoluteFill, styles.underlay, nextUnderlayStyle]}
+              style={[
+                StyleSheet.absoluteFill,
+                styles.underlay,
+                { backgroundColor: resolvedPageBg },
+                nextUnderlayStyle,
+              ]}
             >
               {renderNextPage()}
             </Animated.View>
@@ -843,7 +864,12 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           {hasPrev && renderPrevPage ? (
             <Animated.View
               pointerEvents="none"
-              style={[StyleSheet.absoluteFill, styles.underlay, prevUnderlayStyle]}
+              style={[
+                StyleSheet.absoluteFill,
+                styles.underlay,
+                { backgroundColor: resolvedPageBg },
+                prevUnderlayStyle,
+              ]}
             >
               {renderPrevPage()}
             </Animated.View>
@@ -876,7 +902,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
             <Animated.View
               style={[
                 styles.castBand,
-                { top: -58 },
+                { top: -68 },
                 castBandTopStyle,
               ]}
             >
@@ -890,8 +916,9 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
             </Animated.View>
           </Animated.View>
 
-          {/* Layer 2: Active Foreground Hymn Page clipped cleanly along the diagonal fold crease */}
+          {/* Layer 2: Solid Opaque Active Foreground Hymn Page clipped cleanly along the diagonal fold crease */}
           <Animated.View
+            collapsable={false}
             style={[
               styles.clip,
               { width: dims.x, height: dims.x },
@@ -899,9 +926,10 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
             ]}
           >
             <Animated.View
+              collapsable={false}
               style={[
                 styles.front,
-                { width: dims.w, height: dims.h },
+                { width: dims.w, height: dims.h, backgroundColor: resolvedPageBg },
                 frontStyle,
               ]}
             >
@@ -924,7 +952,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
                 {
                   width: dims.w,
                   height: dims.h,
-                  shadowOpacity: isDarkMode ? 0.8 : 0.28,
+                  shadowOpacity: isDarkMode ? 0.8 : 0.26,
                 },
                 fpageStyle,
               ]}
@@ -957,8 +985,9 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
             </Animated.View>
           </Animated.View>
 
-          {/* Layer 3B: Curled Reverse-Paper Leaf (warm underside paper + mirrored bleed-through + 3D cylinder sheen) */}
+          {/* Layer 3B: Curled Reverse-Paper Leaf (opaque matte underside paper + subtle mirrored ink + 3D cylinder sheen) */}
           <Animated.View
+            collapsable={false}
             pointerEvents="none"
             style={[
               styles.fwrap,
@@ -967,6 +996,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
             ]}
           >
             <Animated.View
+              collapsable={false}
               style={[
                 styles.fpage,
                 {
@@ -983,7 +1013,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
                   pointerEvents="none"
                   style={[
                     styles.fpageBackMirror,
-                    { opacity: isDarkMode ? 0.11 : 0.14 },
+                    { opacity: isDarkMode ? 0.08 : 0.09 },
                   ]}
                 >
                   {renderCurrentBack()}
@@ -1060,7 +1090,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    height: 58,
+    height: 68,
   },
   clip: {
     position: 'absolute',
@@ -1096,29 +1126,29 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     bottom: 0,
-    left: -20,
-    width: 20,
+    left: -26,
+    width: 26,
   },
   featherRight: {
     position: 'absolute',
     top: 0,
     bottom: 0,
-    right: -20,
-    width: 20,
+    right: -26,
+    width: 26,
   },
   featherTop: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: -20,
-    height: 20,
+    top: -26,
+    height: 26,
   },
   featherBottom: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: -20,
-    height: 20,
+    bottom: -26,
+    height: 26,
   },
   fwrap: {
     position: 'absolute',
@@ -1153,14 +1183,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 82,
+    height: 88,
   },
   flapBandTop: {
     position: 'absolute',
     left: 0,
     right: 0,
     top: 0,
-    height: 82,
+    height: 88,
   },
   dynamicSpine: {
     position: 'absolute',

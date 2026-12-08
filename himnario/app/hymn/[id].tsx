@@ -14,6 +14,7 @@
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -22,6 +23,8 @@ import React, {
 import {
   BackHandler,
   Dimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -187,6 +190,8 @@ export default function HymnDetail() {
 
   // ── Page-flip & modal state ──────────────────────────────────────────
   const pageFlipRef = useRef<PageFlipTransitionHandle>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollOffsetY = useSharedValue(0);
   const turnInFlightRef = useRef(false);
   const [flipDirection, setFlipDirection] = useState<FlipDirection>('right');
   const [quickMenuHymnId, setQuickMenuHymnId] = useState<string | null>(null);
@@ -227,12 +232,29 @@ export default function HymnDetail() {
     return () => sub.remove();
   }, [quickMenuOpen, setQuickMenuOpen]);
 
+  // Synchronously reset scroll position to top when active hymn ID commits so it matches revealed underlay
+  useLayoutEffect(() => {
+    scrollOffsetY.set(0);
+    scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+  }, [id, scrollOffsetY]);
+
   // Clear turn lock whenever active hymn ID commits
   useEffect(() => {
     turnInFlightRef.current = false;
     const timer = setTimeout(() => setNavDisabled(false), 120);
     return () => clearTimeout(timer);
   }, [id]);
+
+  const handleScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollOffsetY.set(Math.max(0, e.nativeEvent.contentOffset.y));
+    },
+    [scrollOffsetY],
+  );
+
+  const backScrollAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: -scrollOffsetY.value }],
+  }));
 
   const quickMenuPopoverStyle = useAnimatedStyle(() => {
     const p = quickMenuAnim.value;
@@ -433,97 +455,112 @@ export default function HymnDetail() {
 
   // ── Pixel-identical static hymn canvas for curl underlays & back-of-page bleed-through ──
   const renderStaticHymnPreview = useCallback(
-    (hymnData: any) => {
+    (hymnData: any, options?: { transparentBg?: boolean; syncScroll?: boolean }) => {
       if (!hymnData) return null;
       const localizedPreview = getLocalizedHymn(hymnData, hymnLanguage);
       const previewStanzas = parseHymnStanzas(localizedPreview.lyrics, hymnLanguage);
+      const bgStyle = options?.transparentBg
+        ? styles.previewTransparent
+        : { backgroundColor: theme.background };
 
-      return (
-        <View style={[styles.root, { backgroundColor: theme.background }]}>
-          <SafeAreaView style={styles.safe} edges={['left', 'right']}>
-            <ScrollView
-              contentContainerStyle={[styles.scroll, IS_IPAD && styles.tabletCenter]}
-              showsVerticalScrollIndicator={false}
-              scrollEnabled={false}
-            >
-              <View style={styles.hymnHeader}>
-                <Text style={[styles.hymnNumber, { color: theme.onSurfaceVariant }]}>
-                  {numberLabel(localizedPreview)}
-                </Text>
-                <Text style={[styles.hymnTitle, { color: TITLE_COLOR }]}>
-                  {localizedPreview.title}
-                </Text>
+      const innerContent = (
+        <>
+          <View style={styles.hymnHeader}>
+            <Text style={[styles.hymnNumber, { color: theme.onSurfaceVariant }]}>
+              {numberLabel(localizedPreview)}
+            </Text>
+            <Text style={[styles.hymnTitle, { color: TITLE_COLOR }]}>
+              {localizedPreview.title}
+            </Text>
 
-                {(localizedPreview.author || localizedPreview.reference) ? (
-                  <View style={styles.metaRow}>
-                    {localizedPreview.author ? (
-                      <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
-                        {localizedPreview.author.toUpperCase()}
-                      </Text>
-                    ) : null}
-                    {localizedPreview.author && localizedPreview.reference ? (
-                      <View
-                        style={[
-                          styles.metaDot,
-                          { backgroundColor: theme.outlineVariant, opacity: 0.35 },
-                        ]}
-                      />
-                    ) : null}
-                    {localizedPreview.reference ? (
-                      <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
-                        {localizedPreview.reference.toUpperCase()}
-                      </Text>
-                    ) : null}
-                  </View>
+            {(localizedPreview.author || localizedPreview.reference) ? (
+              <View style={styles.metaRow}>
+                {localizedPreview.author ? (
+                  <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
+                    {localizedPreview.author.toUpperCase()}
+                  </Text>
+                ) : null}
+                {localizedPreview.author && localizedPreview.reference ? (
+                  <View
+                    style={[
+                      styles.metaDot,
+                      { backgroundColor: theme.outlineVariant, opacity: 0.35 },
+                    ]}
+                  />
+                ) : null}
+                {localizedPreview.reference ? (
+                  <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
+                    {localizedPreview.reference.toUpperCase()}
+                  </Text>
                 ) : null}
               </View>
+            ) : null}
+          </View>
 
-              <View style={styles.lyricsArea}>
-                {previewStanzas.map((stanza, idx) => (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.stanzaBlock,
-                      idx < previewStanzas.length - 1 && { marginBottom: stanzaMarginBottom },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.stanzaLabel,
-                        stanza.isCoro
-                          ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
-                          : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
-                      ]}
-                    >
-                      {stanza.isCoro
-                        ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
-                        : String(stanza.verseNum)}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.stanzaText,
-                        stanza.isCoro && styles.stanzaTextCoro,
-                        {
-                          color: theme.onSurface,
-                          fontSize: lyricFontSize,
-                          lineHeight: lyricLineHeight,
-                        },
-                      ]}
-                    >
-                      {stanza.text}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-
-              <View style={[styles.hymnFooter, { borderTopColor: theme.outlineVariant + '1A' }]}>
-                <Text style={[styles.footerText, { color: theme.onSurfaceVariant }]}>
-                  {localizedPreview.author ? localizedPreview.author : t.appName}
+          <View style={styles.lyricsArea}>
+            {previewStanzas.map((stanza, idx) => (
+              <View
+                key={idx}
+                style={[
+                  styles.stanzaBlock,
+                  idx < previewStanzas.length - 1 && { marginBottom: stanzaMarginBottom },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.stanzaLabel,
+                    stanza.isCoro
+                      ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
+                      : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
+                  ]}
+                >
+                  {stanza.isCoro
+                    ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
+                    : String(stanza.verseNum)}
+                </Text>
+                <Text
+                  style={[
+                    styles.stanzaText,
+                    stanza.isCoro && styles.stanzaTextCoro,
+                    {
+                      color: theme.onSurface,
+                      fontSize: lyricFontSize,
+                      lineHeight: lyricLineHeight,
+                    },
+                  ]}
+                >
+                  {stanza.text}
                 </Text>
               </View>
+            ))}
+          </View>
 
-              <View style={{ height: 180 }} />
-            </ScrollView>
+          <View style={[styles.hymnFooter, { borderTopColor: theme.outlineVariant + '1A' }]}>
+            <Text style={[styles.footerText, { color: theme.onSurfaceVariant }]}>
+              {localizedPreview.author ? localizedPreview.author : t.appName}
+            </Text>
+          </View>
+
+          <View style={{ height: 180 }} />
+        </>
+      );
+
+      return (
+        <View style={[styles.root, bgStyle]}>
+          <SafeAreaView style={[styles.safe, bgStyle]} edges={['left', 'right']}>
+            <View style={styles.previewClip}>
+              {options?.syncScroll ? (
+                <Animated.View
+                  style={[styles.scroll, IS_IPAD && styles.tabletCenter, backScrollAnimatedStyle]}
+                >
+                  {innerContent}
+                </Animated.View>
+              ) : (
+                <View style={[styles.scroll, IS_IPAD && styles.tabletCenter]}>
+                  {innerContent}
+                </View>
+              )}
+            </View>
           </SafeAreaView>
         </View>
       );
@@ -531,6 +568,7 @@ export default function HymnDetail() {
     [
       CORO_COLOR,
       TITLE_COLOR,
+      backScrollAnimatedStyle,
       hymnLanguage,
       lyricFontSize,
       lyricLineHeight,
@@ -539,6 +577,19 @@ export default function HymnDetail() {
       t.appName,
       theme,
     ],
+  );
+
+  const prevPagePreview = useMemo(
+    () => renderStaticHymnPreview(prevHymn),
+    [prevHymn, renderStaticHymnPreview],
+  );
+  const nextPagePreview = useMemo(
+    () => renderStaticHymnPreview(nextHymn),
+    [nextHymn, renderStaticHymnPreview],
+  );
+  const currentBackPreview = useMemo(
+    () => renderStaticHymnPreview(rawHymn, { transparentBg: true, syncScroll: true }),
+    [rawHymn, renderStaticHymnPreview],
   );
 
   if (!hymn) {
@@ -936,14 +987,22 @@ export default function HymnDetail() {
         hasPrev={Boolean(prevHymn)}
         hasNext={Boolean(nextHymn)}
         isDarkMode={isDarkMode}
-        renderPrevPage={() => renderStaticHymnPreview(prevHymn)}
-        renderNextPage={() => renderStaticHymnPreview(nextHymn)}
-        renderCurrentBack={() => renderStaticHymnPreview(rawHymn)}
+        pageBackgroundColor={theme.background}
+        renderPrevPage={() => prevPagePreview}
+        renderNextPage={() => nextPagePreview}
+        renderCurrentBack={() => currentBackPreview}
       >
-        <SafeAreaView style={styles.safe} edges={['left', 'right']}>
+        <SafeAreaView
+          style={[styles.safe, { backgroundColor: theme.background }]}
+          edges={['left', 'right']}
+        >
           <ScrollView
+            ref={scrollViewRef}
+            style={[styles.scrollView, { backgroundColor: theme.background }]}
             contentContainerStyle={[styles.scroll, IS_IPAD && styles.tabletCenter]}
             showsVerticalScrollIndicator={false}
+            onScroll={handleScroll}
+            scrollEventThrottle={32}
           >
             {/* ─── Optically Centered Editorial Hymn Title Section ─── */}
             <View style={styles.hymnHeader}>
@@ -1360,6 +1419,9 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   safe: { flex: 1 },
+  scrollView: { flex: 1 },
+  previewClip: { flex: 1, overflow: 'hidden' },
+  previewTransparent: { backgroundColor: 'transparent' },
   container: { flex: 1 },
 
   // Prev / Next hymn tappable navigation buttons
