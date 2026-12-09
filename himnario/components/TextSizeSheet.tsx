@@ -2,14 +2,12 @@
  * TextSizeSheet — Compact unified iOS 26/27 Liquid Glass floating popover anchored
  * directly above the bottom reader bar / MiniPlayer.
  *
- * Shows all three reading controls in one clean card without tab switching:
- * - Tamaño (`12–64 px`)
- * - Interlineado (`0.85×–2.60×`)
- * - Brillo (`8%–100%`)
- *
- * Each row uses a continuous native iOS 26/27 SwiftUI Liquid Glass Slider (whose
- * thumb blooms into Apple's refractive Liquid Glass circle on touch), flanked by
- * tappable SF Symbol step icons, with a single `Restablecer` action in the header.
+ * Shows all three reading controls in one clean card without tab switching, each
+ * paired with its best-fit native/tactile interaction and a single `Restablecer` word:
+ * - Tamaño (`12–64 px`): Continuous native iOS 26/27 SwiftUI Liquid Glass Slider
+ *   (refractive glass circle thumb on touch) flanked by `textformat.size` icons
+ * - Interlineado (`0.85×–2.60×`): Recessed Deargrain-style tactile magnifying `DialRuler`
+ * - Brillo (`8%–100%`): Apple Control Center–style left-to-right `BrightnessPillBar`
  */
 import SheetGrabber from './SheetGrabber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -46,8 +44,11 @@ import { useLanguage } from '../context/LanguageContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
 import { fonts } from '../theme/theme';
 import AppMenuIcon from './AppMenuIcon';
+import BrightnessPillBar from './BrightnessPillBar';
+import DialRuler from './DialRuler';
 import GlassSurface from './GlassSurface';
 import { getExpoSwiftUI } from '../utils/expoSwiftUI';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import { buildSheetPanGesture } from '../utils/useSheetBackdropGesture';
 import {
   hasSanctuaryBrightnessOverride,
@@ -139,6 +140,7 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
   } = useTheme();
   const { t } = useLanguage();
   const { currentHymnId, showFullPlayer, miniPlayerHeight } = useNowPlaying();
+  const { reduceMotion } = useAccessibilityPrefs();
   const insets = useSafeAreaInsets();
   const isIOS = Platform.OS === 'ios';
 
@@ -315,6 +317,10 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
 
   const scheme = isDarkMode ? 'dark' : 'light';
   const accentColor = isDarkMode ? '#FDF9F2' : theme.primary;
+  const accentInk = isDarkMode ? '#141112' : '#FFFFFF';
+  const tickColor = isDarkMode ? 'rgba(255,255,255,0.90)' : 'rgba(28,24,22,0.82)';
+  const trackBg = isDarkMode ? 'rgba(255,255,255,0.09)' : 'rgba(28,24,22,0.06)';
+  const trackBorder = isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(28,24,22,0.09)';
   const iconMuted = isDarkMode ? 'rgba(255,255,255,0.62)' : 'rgba(28,24,22,0.52)';
   const labelMuted = isDarkMode ? 'rgba(255,255,255,0.72)' : 'rgba(28,24,22,0.68)';
   const dividerColor = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(28,24,22,0.08)';
@@ -326,12 +332,13 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
     (val: number) => applyPx(val, true),
     [applyPx],
   );
-  const handleLeadingSliderChange = useCallback(
-    (val: number) => applyLeading(val, true),
+  // DialRuler and BrightnessPillBar handle their own velocity/decade haptics
+  const handleLeadingRulerChange = useCallback(
+    (val: number) => applyLeading(val, false),
     [applyLeading],
   );
-  const handleBrightnessSliderChange = useCallback(
-    (val: number) => applyBrightness(val, true),
+  const handleBrightnessBarChange = useCallback(
+    (val: number) => applyBrightness(val, false),
     [applyBrightness],
   );
 
@@ -446,7 +453,7 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
 
       <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
-      {/* 2. Line Spacing (`Interlineado`) */}
+      {/* 2. Line Spacing (`Interlineado`) — Tactile recessed magnifying DialRuler */}
       <View style={styles.rowBlock}>
         <View style={styles.rowHeader}>
           <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
@@ -480,16 +487,20 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
             />
           </TouchableOpacity>
 
-          <LiquidGlassSlider
+          <DialRuler
             value={lineHeightMultiplier}
             min={MIN_LINE_HEIGHT_MULTIPLIER}
             max={MAX_LINE_HEIGHT_MULTIPLIER}
             step={0.05}
-            onChange={handleLeadingSliderChange}
-            scheme={scheme}
+            majorStep={0.2}
+            onChange={handleLeadingRulerChange}
             accentColor={accentColor}
-            trackMaxTint={trackMaxTint}
-            isIOS={isIOS}
+            tickColor={tickColor}
+            trackBackgroundColor={trackBg}
+            trackBorderColor={trackBorder}
+            accessibilityLabel={t.lineSpacingTitle}
+            accessibilityValueText={`${lineHeightMultiplier.toFixed(2)}×`}
+            reduceMotion={reduceMotion}
           />
 
           <TouchableOpacity
@@ -516,7 +527,7 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
         </View>
       </View>
 
-      {/* 3. Reading Brightness (`Brillo`) */}
+      {/* 3. Reading Brightness (`Brillo`) — Apple Control Center left-to-right pill scroller */}
       {showBrightness ? (
         <>
           <View style={[styles.divider, { backgroundColor: dividerColor }]} />
@@ -531,63 +542,19 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               </Text>
             </View>
 
-            <View style={styles.sliderRow}>
-              <TouchableOpacity
-                style={[styles.flankBtn, { opacity: (brightnessPct ?? 50) <= 8 ? 0.3 : 1 }]}
-                disabled={(brightnessPct ?? 50) <= 8}
-                activeOpacity={0.6}
-                hitSlop={8}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  applyBrightness((brightnessPct ?? 50) - 10, false);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t.brightnessTitle}
-              >
-                <AppMenuIcon
-                  ios="sun.min"
-                  android="brightness-low"
-                  color={iconMuted}
-                  size={17}
-                  containerSize={18}
-                  weight="medium"
-                />
-              </TouchableOpacity>
-
-              <LiquidGlassSlider
-                value={brightnessPct ?? 50}
-                min={8}
-                max={100}
-                step={1}
-                onChange={handleBrightnessSliderChange}
-                scheme={scheme}
-                accentColor={accentColor}
-                trackMaxTint={trackMaxTint}
-                isIOS={isIOS}
-              />
-
-              <TouchableOpacity
-                style={[styles.flankBtn, { opacity: (brightnessPct ?? 50) >= 100 ? 0.3 : 1 }]}
-                disabled={(brightnessPct ?? 50) >= 100}
-                activeOpacity={0.6}
-                hitSlop={8}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  applyBrightness((brightnessPct ?? 50) + 10, false);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t.brightnessTitle}
-              >
-                <AppMenuIcon
-                  ios="sun.max.fill"
-                  android="brightness-high"
-                  color={accentColor}
-                  size={18}
-                  containerSize={19}
-                  weight="medium"
-                />
-              </TouchableOpacity>
-            </View>
+            <BrightnessPillBar
+              value={brightnessPct ?? 50}
+              min={8}
+              max={100}
+              onChange={handleBrightnessBarChange}
+              fillColor={accentColor}
+              fillIconColor={accentInk}
+              trackColor={trackBg}
+              trackBorderColor={trackBorder}
+              trackIconColor={iconMuted}
+              accessibilityLabel={t.brightnessTitle}
+              reduceMotion={reduceMotion}
+            />
           </View>
         </>
       ) : null}
@@ -716,7 +683,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   rowBlock: {
-    gap: 2,
+    gap: 5,
   },
   rowHeader: {
     flexDirection: 'row',

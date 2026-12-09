@@ -1,5 +1,16 @@
 # Native builds and updates
 
+## December 9, 2026 — Unified Hybrid `TextSizeSheet`: Liquid Glass Size Slider + `DialRuler` Line Spacing + Left-Right `BrightnessPillBar` with Single `Restablecer` (`2.1.0-sdk58-1` iOS OTA #11)
+
+- **Changes (`himnario/components/TextSizeSheet.tsx`, `himnario/components/DialRuler.tsx`, `himnario/components/BrightnessPillBar.tsx`):**
+  - Kept all three controls in one compact floating Liquid Glass card with a single top-right `Restablecer` word and zero tab switching or preset pills, pairing each control with its best-fit native/tactile interaction:
+    - **Tamaño (`12–64 px`):** Continuous native iOS 26/27 SwiftUI Liquid Glass `Slider` (refractive glass circle thumb on touch) flanked by tappable `textformat.size.smaller` / `textformat.size.larger` icons + tappable inline `px` input.
+    - **Interlineado (`0.85×–2.60×`):** Compact `38pt` recessed Deargrain-style magnifying `DialRuler` (seamless 0% edge fade, center pointer dot + needle, rigid/selection haptics) flanked by `minus` / `plus`.
+    - **Brillo (`8%–100%`):** Compact `38pt` Apple Control Center–style left-to-right interactive `BrightnessPillBar` (tap or drag anywhere, auto-contrasting left/right sun icons, `10%` & endpoint haptics).
+- **TestFlight SDK 58 `2.1.0` iOS OTA #11 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a25b0c-2b5b-7fe8-99b4-ac2318e6d491` (`https://u.expo.dev/update/01a25b0c-2b5b-7fe8-99b4-ac2318e6d491`, group `a15f903a-7cdb-435d-a1ce-e8cdb086667b`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `python scripts/audit-secrets.py` (`0` findings), and Metro iOS bundle export (`138` assets).
+
 ## December 9, 2026 — Unified Compact 3-Slider Liquid Glass `TextSizeSheet` with Single `Restablecer` Action (`2.1.0-sdk58-1` iOS OTA #10)
 
 - **Changes (`himnario/components/TextSizeSheet.tsx`, removed unused `DialRuler.tsx` & `BrightnessPillBar.tsx`):**
