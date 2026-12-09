@@ -22,10 +22,8 @@ import {
   Text,
   Image,
   StyleSheet,
-  TouchableOpacity,
   Pressable,
   ScrollView,
-  Animated,
   Platform,
   BackHandler,
   Modal,
@@ -36,6 +34,8 @@ import Reanimated, {
   Easing,
   Extrapolation,
   interpolate,
+  runOnJS,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -83,11 +83,34 @@ export default function HomeScreen() {
   const bottomClearance = Math.max(insets.bottom, 20) + (currentHymnId ? 140 : 80);
   const scrollViewRef = useRef<any>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const titleOpacity = scrollY.interpolate({ inputRange: [0, 35], outputRange: [1, 0], extrapolate: 'clamp' });
-  const titleTranslateY = scrollY.interpolate({ inputRange: [0, 40], outputRange: [0, -10], extrapolate: 'clamp' });
+  const scrollY = useSharedValue(0);
   const [headerHidden, setHeaderHidden] = useState(false);
   const [headerGlassEpoch, setHeaderGlassEpoch] = useState(0);
+
+  const syncHeaderHidden = useCallback((hidden: boolean) => {
+    setHeaderHidden((current) => {
+      if (current === hidden) return current;
+      if (current && !hidden && IS_IOS) {
+        setHeaderGlassEpoch((e) => e + 1);
+      }
+      return hidden;
+    });
+  }, []);
+
+  const homeScrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      const y = event.contentOffset.y;
+      scrollY.value = y;
+      runOnJS(syncHeaderHidden)(y >= 35);
+    },
+  });
+
+  const homeHeaderAnimStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [0, 35], [1, 0], Extrapolation.CLAMP),
+    transform: [
+      { translateY: interpolate(scrollY.value, [0, 40], [0, -10], Extrapolation.CLAMP) },
+    ],
+  }));
 
   useEffect(() => {
     setCoverFailedId(null);
@@ -357,17 +380,17 @@ export default function HomeScreen() {
               {t.recentHymns}
             </Text>
             {recentHymns.length > 0 && (
-              <TouchableOpacity
+              <TactilePressable
                 hitSlop={8}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   clearRecent();
                 }}
+                accessibilityLabel={t.churchClear}
               >
                 <Text style={[styles.recentsLabel, { color: theme.primary }]}>
                   {t.churchClear}
                 </Text>
-              </TouchableOpacity>
+              </TactilePressable>
             )}
           </View>
 
@@ -609,13 +632,13 @@ export default function HomeScreen() {
                 </View>
 
                 {/* Bottom Pill Close Action */}
-                <TouchableOpacity
-                  activeOpacity={0.85}
+                <TactilePressable
                   style={[styles.docCloseBtn, { backgroundColor: theme.primary }]}
                   onPress={closeDoctrine}
+                  accessibilityLabel={t.close}
                 >
                   <Text style={[styles.docCloseTxt, { color: theme.onPrimary }]}>{t.close}</Text>
-                </TouchableOpacity>
+                </TactilePressable>
               </ScrollView>
             </View>
           </Reanimated.View>
@@ -624,18 +647,17 @@ export default function HomeScreen() {
     </Modal>
   );
 
-  // Compact Home actions preserve the original scroll-driven header fade.
+  // Compact Home actions preserve the original scroll-driven header fade on the 120Hz UI thread.
   const homeHeader = (
-    <Animated.View
+    <Reanimated.View
       pointerEvents={headerHidden ? "none" : "box-none"}
       onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}
       style={[
         styles.headerContainer,
         {
           paddingTop: insets.top + ipadTopOffset + (IS_IOS ? 2 : 6),
-          opacity: titleOpacity,
-          transform: [{ translateY: titleTranslateY }],
         },
+        homeHeaderAnimStyle,
       ]}
     >
       <View style={[styles.headerTitleRow, IS_IPAD && styles.tabletCenter]}>
@@ -643,7 +665,7 @@ export default function HomeScreen() {
           numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.tabHome}</Text>
         <HomeHeaderActions glassEpoch={headerGlassEpoch} onSearch={handleHeaderSearchPress} />
       </View>
-    </Animated.View>
+    </Reanimated.View>
   );
 
   return (
@@ -653,7 +675,7 @@ export default function HomeScreen() {
       style={[styles.root, { backgroundColor: rootBackgroundColor }]}
     >
       <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-        <Animated.ScrollView
+        <Reanimated.ScrollView
           // Verse-card modals remain React descendants: do not consume their first keyboard tap.
           keyboardShouldPersistTaps="always"
           ref={scrollViewRef}
@@ -661,25 +683,13 @@ export default function HomeScreen() {
           contentInsetAdjustmentBehavior="never"
           automaticallyAdjustContentInsets={false}
           contentContainerStyle={styles.scroll}
-          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-            useNativeDriver: true,
-            listener: (event: any) => {
-              const hidden = event.nativeEvent.contentOffset.y >= 35;
-              setHeaderHidden(current => {
-                if (current === hidden) return current;
-                if (current && !hidden && IS_IOS) {
-                  setHeaderGlassEpoch(e => e + 1);
-                }
-                return hidden;
-              });
-            },
-          })}
+          onScroll={homeScrollHandler}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={true}
           indicatorStyle={isDarkMode ? 'white' : 'black'}
         >
           {scrollContent}
-        </Animated.ScrollView>
+        </Reanimated.ScrollView>
       </SafeAreaView>
 
       <LinearGradient

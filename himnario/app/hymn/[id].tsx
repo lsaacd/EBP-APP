@@ -494,8 +494,17 @@ export default function HymnDetail() {
 
   const lyricFontSize = Math.round(22 * fontSizeMultiplier);
   const lyricLineHeight = Math.round(lyricFontSize * lineHeightMultiplier);
-  // Editorial stanza rhythm scaling smoothly across the full 0.85×–2.60× line-spacing range
-  const stanzaMarginBottom = Math.max(12, Math.round(24 + (lineHeightMultiplier - 1.4) * 14));
+  // Keep CoreText line box >= 1.24× so Line 1 ascenders & Spanish diacritics (¡ÁÉÍÓÚ)
+  // NEVER slice off at compact line-spacing (0.85×–1.20×); pull lines 2+ upward cleanly.
+  const safeLyricLineHeight = Math.max(lyricLineHeight, Math.round(lyricFontSize * 1.24));
+  const tightLineOffset = lyricLineHeight < safeLyricLineHeight ? lyricLineHeight - safeLyricLineHeight : 0;
+  // Proportional editorial vertical rhythm scaling smoothly across 0.85× -> 1.65× -> 2.60×
+  const compactT = Math.max(0, Math.min(1, (lineHeightMultiplier - 0.85) / (1.65 - 0.85)));
+  const spaciousT = Math.max(0, (lineHeightMultiplier - 1.65) / (2.6 - 1.65));
+  const numberMarginBottom = Math.round(2 + compactT * 4 + spaciousT * 4);
+  const headerMarginBottom = Math.round(8 + compactT * 12 + spaciousT * 10);
+  const stanzaLabelMarginBottom = Math.round(2 + compactT * 4 + spaciousT * 4);
+  const stanzaMarginBottom = Math.round(8 + compactT * 14 + spaciousT * 16);
   // Theme-reactive coro label colour: Sacred Ink burgundy in light, warm cream-white in dark
   const CORO_COLOR = isDarkMode ? '#FCF9F2' : '#6e1619';
   const TITLE_COLOR = isDarkMode ? '#FCF9F2' : theme.primary;
@@ -524,8 +533,13 @@ export default function HymnDetail() {
 
       const innerContent = (
         <>
-          <View style={styles.hymnHeader}>
-            <Text style={[styles.hymnNumber, { color: theme.onSurfaceVariant }]}>
+          <View style={[styles.hymnHeader, { marginBottom: headerMarginBottom }]}>
+            <Text
+              style={[
+                styles.hymnNumber,
+                { color: theme.onSurfaceVariant, marginBottom: numberMarginBottom },
+              ]}
+            >
               {numberLabel(localizedPreview)}
             </Text>
             <Text
@@ -580,6 +594,7 @@ export default function HymnDetail() {
                 <Text
                   style={[
                     styles.stanzaLabel,
+                    { marginBottom: stanzaLabelMarginBottom },
                     stanza.isCoro
                       ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
                       : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
@@ -589,19 +604,25 @@ export default function HymnDetail() {
                     ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
                     : String(stanza.verseNum)}
                 </Text>
-                <Text
-                  style={[
-                    styles.stanzaText,
-                    stanza.isCoro && styles.stanzaTextCoro,
-                    {
-                      color: theme.onSurface,
-                      fontSize: lyricFontSize,
-                      lineHeight: lyricLineHeight,
-                    },
-                  ]}
-                >
-                  {stanza.text}
-                </Text>
+                <View style={styles.stanzaLinesWrap}>
+                  {stanza.text.split('\n').map((line, lineIdx) => (
+                    <Text
+                      key={lineIdx}
+                      style={[
+                        styles.stanzaText,
+                        stanza.isCoro && styles.stanzaTextCoro,
+                        {
+                          color: theme.onSurface,
+                          fontSize: lyricFontSize,
+                          lineHeight: safeLyricLineHeight,
+                          marginTop: lineIdx === 0 ? 0 : tightLineOffset,
+                        },
+                      ]}
+                    >
+                      {line}
+                    </Text>
+                  ))}
+                </View>
               </View>
             ))}
           </View>
@@ -640,13 +661,17 @@ export default function HymnDetail() {
       CORO_COLOR,
       TITLE_COLOR,
       backScrollAnimatedStyle,
+      headerMarginBottom,
       hymnLanguage,
       lyricFontSize,
-      lyricLineHeight,
       numberLabel,
+      numberMarginBottom,
+      safeLyricLineHeight,
+      stanzaLabelMarginBottom,
       stanzaMarginBottom,
       t.appName,
       theme,
+      tightLineOffset,
       viewportWidth,
     ],
   );
@@ -1109,8 +1134,13 @@ export default function HymnDetail() {
             scrollEventThrottle={32}
           >
             {/* ─── Optically Centered One-Line Editorial Hymn Title ─── */}
-            <View style={styles.hymnHeader}>
-              <Text style={[styles.hymnNumber, { color: theme.onSurfaceVariant }]}>
+            <View style={[styles.hymnHeader, { marginBottom: headerMarginBottom }]}>
+              <Text
+                style={[
+                  styles.hymnNumber,
+                  { color: theme.onSurfaceVariant, marginBottom: numberMarginBottom },
+                ]}
+              >
                 {numberLabel(hymn)}
               </Text>
               <Text
@@ -1166,6 +1196,7 @@ export default function HymnDetail() {
                   <Text
                     style={[
                       styles.stanzaLabel,
+                      { marginBottom: stanzaLabelMarginBottom },
                       stanza.isCoro
                         ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
                         : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
@@ -1175,19 +1206,25 @@ export default function HymnDetail() {
                       ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
                       : String(stanza.verseNum)}
                   </Text>
-                  <Text
-                    style={[
-                      styles.stanzaText,
-                      stanza.isCoro && styles.stanzaTextCoro,
-                      {
-                        color: theme.onSurface,
-                        fontSize: lyricFontSize,
-                        lineHeight: lyricLineHeight,
-                      },
-                    ]}
-                  >
-                    {stanza.text}
-                  </Text>
+                  <View style={styles.stanzaLinesWrap}>
+                    {stanza.text.split('\n').map((line, lineIdx) => (
+                      <Text
+                        key={lineIdx}
+                        style={[
+                          styles.stanzaText,
+                          stanza.isCoro && styles.stanzaTextCoro,
+                          {
+                            color: theme.onSurface,
+                            fontSize: lyricFontSize,
+                            lineHeight: safeLyricLineHeight,
+                            marginTop: lineIdx === 0 ? 0 : tightLineOffset,
+                          },
+                        ]}
+                      >
+                        {line}
+                      </Text>
+                    ))}
+                  </View>
                 </View>
               ))}
             </View>
@@ -1478,6 +1515,8 @@ export default function HymnDetail() {
       <TextSizeSheet
         visible={textSizeSheetVisible}
         onClose={() => setTextSizeSheetVisible(false)}
+        previewTitle={hymn.title}
+        previewLines={stanzas[0]?.text?.split('\n').filter(Boolean).slice(0, 2)}
       />
 
       {/* ─── Projector / Presentation Mode ───────────────── */}
@@ -1798,6 +1837,12 @@ const styles = StyleSheet.create({
   },
   stanzaBlock: {
     alignItems: 'center',
+    overflow: 'visible',
+  },
+  stanzaLinesWrap: {
+    width: '100%',
+    alignItems: 'center',
+    overflow: 'visible',
   },
   stanzaLabel: {
     ...fonts.sansBold,

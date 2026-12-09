@@ -13,6 +13,11 @@ import {lyricsNavigation} from '../utils/playerPresentation';
  * @returns {React.JSX.Element | null} The application structure or a splash screen while loading.
  */
 import { Stack, useRouter, usePathname } from 'expo-router';
+import {
+  ThemeProvider as NavigationThemeProvider,
+  DarkTheme as NavDarkTheme,
+  DefaultTheme as NavDefaultTheme,
+} from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import {
@@ -34,7 +39,7 @@ import {
   PublicSans_700Bold,
   PublicSans_800ExtraBold,
 } from '@expo-google-fonts/public-sans';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, View, Image, StyleSheet, useColorScheme, Platform, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -79,6 +84,12 @@ import { syncDailyVerseWidget } from '../utils/widgetSync';
 import * as Haptics from '../utils/haptics';
 import { getExpoSwiftUI, isIOSLiquidGlassAvailable } from '../utils/expoSwiftUI';
 import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
+
+// Ensure cold-start deep links (Universal Links, QR scans, Widgets, Siri App Intents)
+// always mount `(tabs)` beneath them so closing/going back lands cleanly in the app.
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
 
 // The background playback service is now registered in the root index.js
 
@@ -403,11 +414,29 @@ function ThemedStack() {
       ? stableSheetMiniPlayerBottom
       : computedMiniPlayerBottom;
 
+  const navTheme = useMemo(() => {
+    const base = isDarkMode ? NavDarkTheme : NavDefaultTheme;
+    return {
+      ...base,
+      dark: isDarkMode,
+      colors: {
+        ...base.colors,
+        primary: isDarkMode ? '#FFFFFF' : theme.primary,
+        background: isDarkMode ? '#010101' : '#fcf9f2',
+        card: isDarkMode ? '#0d0d0d' : '#fcf9f2',
+        text: theme.onSurface,
+        border: isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(23,18,17,0.10)',
+        notification: theme.primary,
+      },
+    };
+  }, [isDarkMode, theme.onSurface, theme.primary]);
+
   return (
-    <View style={{ flex: 1 }}>
-      {/* Status bar text colour tracks the APP's theme, not the system theme. */}
-      <StatusBar style={showFullPlayer || isDarkMode ? 'light' : 'dark'} />
-      <Stack
+    <NavigationThemeProvider value={navTheme}>
+      <View style={{ flex: 1 }}>
+        {/* Status bar text colour tracks the APP's theme, not the system theme. */}
+        <StatusBar style={showFullPlayer || isDarkMode ? 'light' : 'dark'} />
+        <Stack
         screenOptions={{
           headerShown: false,
           statusBarStyle: showFullPlayer || isDarkMode ? 'light' : 'dark',
@@ -634,7 +663,8 @@ function ThemedStack() {
         offset={isPad ? Math.max(insets.top, 20) + 64 : insets.top + 8}
         swipeToDismissDirection="up"
       />
-    </View>
+      </View>
+    </NavigationThemeProvider>
   );
 }
 

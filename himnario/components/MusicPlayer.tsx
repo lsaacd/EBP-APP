@@ -71,6 +71,7 @@ import VerseDiscussionSheet from './VerseDiscussionSheet';
 import AppMenuIcon from './AppMenuIcon';
 import { useHymnCommunity } from '../utils/hymnCommunity';
 import { useNowPlaying } from '../context/NowPlayingContext';
+import { showInfoToast } from '../utils/toast';
 
 // ─────────────────────────────────────────────────────────────
 // Constants
@@ -437,7 +438,19 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
     clearNowPlaying,
     isLoading = false,
     playbackError,
+    sleepTimer,
+    setSleepTimerMinutes,
+    setSleepTimerEndOfHymn,
+    clearSleepTimer,
   } = useNowPlaying();
+
+  const [sleepNowMs, setSleepNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (sleepTimer.mode !== 'deadline') return;
+    setSleepNowMs(Date.now());
+    const id = setInterval(() => setSleepNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [sleepTimer.mode]);
 
   const artwork = expandedArtworkFrame(width,height,insets.top,insets.bottom,Boolean(playbackError));
   const artSize = artwork.width;
@@ -623,6 +636,34 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
     );
     setPlaybackRate(rate);
   };
+
+  const handleSleepTimerAction = (actionId: string) => {
+    Haptics.haptic.selection();
+    if (actionId === 'off') {
+      clearSleepTimer();
+      showInfoToast(t.sleepTimerCancelledToast);
+      return;
+    }
+    if (actionId === 'end') {
+      setSleepTimerEndOfHymn();
+      showInfoToast(t.sleepTimerEndToast);
+      return;
+    }
+    const mins = Number(actionId);
+    if (Number.isFinite(mins) && mins > 0) {
+      setSleepTimerMinutes(mins);
+      showInfoToast(t.sleepTimerActiveToast.replace('{n}', String(mins)));
+    }
+  };
+
+  const sleepRemainingLabel = (() => {
+    if (sleepTimer.mode === 'off') return null;
+    if (sleepTimer.mode === 'endOfHymn') return t.sleepTimerEndOfHymnShort;
+    const remSec = Math.max(0, Math.ceil((sleepTimer.endsAt - sleepNowMs) / 1000));
+    const mins = Math.floor(remSec / 60);
+    const secs = remSec % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  })();
 
   const handlePlayPause = togglePlayPause;
   const handleNext = () => skipNext();
@@ -1291,6 +1332,69 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 </View>
               </MenuView>
 
+              {/* Sleep Timer — Oyelo-style session-only `moon` / `moon.fill` native menu */}
+              <MenuView
+                title={t.sleepTimerTitle}
+                themeVariant="dark"
+                shouldOpenOnLongPress={false}
+                actions={[
+                  {
+                    id: 'off',
+                    title: t.sleepTimerOff,
+                    state: sleepTimer.mode === 'off' ? 'on' : 'off',
+                    image: Platform.select({ ios: 'xmark.circle', default: undefined }),
+                    imageColor: '#ffffff',
+                  },
+                  ...[15, 30, 60].map((mins) => ({
+                    id: String(mins),
+                    title: t.sleepTimerMinutes.replace('{n}', String(mins)),
+                    state: 'off' as const,
+                    image: Platform.select({ ios: 'moon.fill', default: undefined }),
+                    imageColor: '#ffffff',
+                  })),
+                  {
+                    id: 'end',
+                    title: t.sleepTimerEndOfHymn,
+                    state: sleepTimer.mode === 'endOfHymn' ? 'on' : 'off',
+                    image: Platform.select({ ios: 'flag.checkered', default: undefined }),
+                    imageColor: '#ffffff',
+                  },
+                ]}
+                onPressAction={({ nativeEvent }) => {
+                  handleSleepTimerAction(nativeEvent.event);
+                }}
+              >
+                <View
+                  style={styles.bottomAction}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.sleepTimerTitle}
+                >
+                  {sleepRemainingLabel ? (
+                    <View style={styles.sleepBadgeActive}>
+                      <AppMenuIcon
+                        ios="moon.fill"
+                        android="bedtime"
+                        size={12}
+                        containerSize={13}
+                        color="#ffffff"
+                      />
+                      <Text style={styles.sleepBadgeText} numberOfLines={1}>
+                        {sleepRemainingLabel}
+                      </Text>
+                    </View>
+                  ) : (
+                    <AppMenuIcon
+                      ios="moon"
+                      android="bedtime"
+                      size={24}
+                      containerSize={26}
+                      weight="medium"
+                      color="rgba(255,255,255,0.9)"
+                    />
+                  )}
+                </View>
+              </MenuView>
+
               {/* Share */}
               <TouchableOpacity
                 style={styles.bottomAction}
@@ -1651,6 +1755,27 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 13,
     color: 'rgba(255,255,255,0.92)',
+    letterSpacing: -0.2,
+    fontVariant: ['tabular-nums'],
+  },
+  sleepBadgeActive: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    minWidth: 48,
+    height: 30,
+    paddingHorizontal: 8,
+    borderRadius: 15,
+    backgroundColor: 'rgba(185, 28, 28, 0.88)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
+  sleepBadgeText: {
+    fontFamily: SYSTEM_FONT,
+    fontWeight: '700',
+    fontSize: 11.5,
+    color: '#ffffff',
     letterSpacing: -0.2,
     fontVariant: ['tabular-nums'],
   },

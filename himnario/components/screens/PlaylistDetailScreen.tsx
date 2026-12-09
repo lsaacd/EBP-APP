@@ -15,7 +15,6 @@ import {
   Pressable,
   ScrollView,
   FlatList,
-  Animated,
   Image,
   Platform,
   Alert,
@@ -35,6 +34,7 @@ import Reanimated, {
   Easing,
   Extrapolation,
   interpolate,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -50,11 +50,13 @@ import { getLocalizedHymn } from '../../data/alabanzasEnglish';
 import { hasHymnAudio } from '../../data/audioRegistry';
 import { fonts } from '../../theme/theme';
 import * as Haptics from '../../utils/haptics';
+import { showUndoToast } from '../../utils/toast';
 import { useFriends } from '../../utils/friendsStore';
 import { communityError } from '../../utils/communityApi';
 import { churchDisplayName } from '../../utils/churchName';
 import AppMenuIcon from '../AppMenuIcon';
 import GlassSurface from '../GlassSurface';
+import TactilePressable from '../TactilePressable';
 import SheetGrabber from '../SheetGrabber';
 import HymnRowLink from '../HymnRowLink';
 import ListSortMenu, { type ListSortOption } from '../ListSortMenu';
@@ -315,15 +317,28 @@ export default function PlaylistDetailScreen() {
   };
 
   const handleRemoveHymn = (hymnId: string) => {
-    if (id) removeHymnFromPlaylist(String(id), hymnId);
+    if (!id) return;
+    const pid = String(id);
+    removeHymnFromPlaylist(pid, hymnId);
+    showUndoToast(t.removedFromPlaylist, t.undoAction, () => {
+      addHymnToPlaylist(pid, hymnId);
+    });
   };
 
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const headerTitleOpacity = scrollY.interpolate({
-    inputRange: [150, 210],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
+  const scrollY = useSharedValue(0);
+  const playlistScrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
   });
+  const headerTitleAnimStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [150, 210], [0, 1], Extrapolation.CLAMP),
+  }));
+  const heroCoverAnimStyle = useAnimatedStyle(() => ({
+    transform: [
+      { scale: interpolate(scrollY.value, [-60, 0, 220], [1.06, 1, 0.88], Extrapolation.CLAMP) },
+    ],
+  }));
 
   if (!playlist) {
     return (
@@ -349,12 +364,6 @@ export default function PlaylistDetailScreen() {
   const playlistIdSet = new Set(playlist.hymnIds);
   const swiftUI = IS_IOS ? getExpoSwiftUI() : null;
   const withAudioText = t.favoritesWithAudioCount.replace('{n}', String(playableIds.length));
-
-  const heroCoverScale = scrollY.interpolate({
-    inputRange: [-60, 0, 220],
-    outputRange: [1.06, 1, 0.88],
-    extrapolate: 'clamp',
-  });
 
   const toCleanCat = (raw: string) => {
     const trimmed = raw.trim();
@@ -433,12 +442,12 @@ export default function PlaylistDetailScreen() {
           </Pressable>
         </GlassSurface>
 
-        <Animated.Text
+        <Reanimated.Text
           numberOfLines={1}
-          style={[styles.floatingHeaderTitle, { color: primaryInk, opacity: headerTitleOpacity }]}
+          style={[styles.floatingHeaderTitle, { color: primaryInk }, headerTitleAnimStyle]}
         >
           {playlist.name}
-        </Animated.Text>
+        </Reanimated.Text>
 
         {/* Apple Music Unified Top-Right Capsule: [ Share | ··· ] */}
         <GlassSurface
@@ -541,23 +550,20 @@ export default function PlaylistDetailScreen() {
         </GlassSurface>
       </View>
 
-      <Animated.ScrollView
+      <Reanimated.ScrollView
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false}
         contentContainerStyle={[
           { paddingTop: insets.top + ipadTopOffset + 70, flexGrow: 1 },
           isWideTablet && styles.tabletContent,
         ]}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true },
-        )}
+        onScroll={playlistScrollHandler}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
       >
         {/* ── Centered Apple Music Hero Artwork + Title + 3-Button Cluster ── */}
         <View style={[styles.heroSection, { paddingHorizontal: 20 }]}>
-          <Animated.View style={[styles.heroArtworkOuter, { transform: [{ scale: heroCoverScale }] }]}>
+          <Reanimated.View style={[styles.heroArtworkOuter, heroCoverAnimStyle]}>
             {IS_IOS ? (
               <Link.AppleZoomTarget>
                 <View style={styles.heroArtworkTarget}>
@@ -577,7 +583,7 @@ export default function PlaylistDetailScreen() {
                 />
               </View>
             )}
-          </Animated.View>
+          </Reanimated.View>
 
           <Text style={[styles.heroTitle, { color: primaryInk }]}>{playlist.name}</Text>
           <Text style={{ ...fonts.sansMedium, fontSize: 15, color: accentColor, marginTop: 2 }}>
@@ -630,8 +636,7 @@ export default function PlaylistDetailScreen() {
               </Pressable>
             </GlassSurface>
 
-            <TouchableOpacity
-              activeOpacity={0.85}
+            <TactilePressable
               onPress={() =>
                 playlistHymns.length > 0 ? handlePlayPlaylist(false) : openAddHymnsSheet()
               }
@@ -647,6 +652,7 @@ export default function PlaylistDetailScreen() {
                 gap: 8,
                 paddingHorizontal: 20,
               }}
+              accessibilityLabel={playlistHymns.length > 0 ? t.favoritesPlay : t.playlistAddHymns}
             >
               <AppMenuIcon
                 ios={playlistHymns.length > 0 ? 'play.fill' : 'plus'}
@@ -658,7 +664,7 @@ export default function PlaylistDetailScreen() {
               <Text style={{ ...fonts.sansSemiBold, fontSize: 16.5, color: playPillInk }}>
                 {playlistHymns.length > 0 ? t.favoritesPlay : t.playlistAddHymns}
               </Text>
-            </TouchableOpacity>
+            </TactilePressable>
 
             <GlassSurface
               isInteractive
@@ -891,7 +897,7 @@ export default function PlaylistDetailScreen() {
         )}
 
         <View style={{ height: bottomClearance }} />
-      </Animated.ScrollView>
+      </Reanimated.ScrollView>
 
       {/* ── Add Hymns Searchable Picker Sheet (Glorify swipe-down) ── */}
       <Modal

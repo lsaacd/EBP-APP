@@ -15,6 +15,11 @@ import { ALABANZAS_ENGLISH } from '../data/alabanzasEnglish';
 
 const LAST_PLAYED_STORAGE_KEY = '@ebp_last_played_hymn_id';
 
+export type SleepTimerState =
+  | { mode: 'off' }
+  | { mode: 'endOfHymn'; hymnId: string }
+  | { mode: 'deadline'; endsAt: number };
+
 interface NowPlayingState {
   isLoading?: boolean;
   playbackError?: string | null;
@@ -68,6 +73,14 @@ interface NowPlayingState {
   setShuffle: (enabled: boolean) => void;
   /** Cycle repeat mode */
   cycleRepeat: () => void;
+  /** Session-only sleep timer (Oyelo pattern — resets cleanly on relaunch) */
+  sleepTimer: SleepTimerState;
+  /** Start a countdown sleep timer in minutes */
+  setSleepTimerMinutes: (minutes: number) => void;
+  /** Pause automatically as soon as the current hymn finishes */
+  setSleepTimerEndOfHymn: () => void;
+  /** Cancel any active sleep timer */
+  clearSleepTimer: () => void;
 }
 
 const NowPlayingContext = createContext<NowPlayingState | null>(null);
@@ -86,6 +99,38 @@ export function NowPlayingProvider({ children }: { children: React.ReactNode }) 
   const [miniPlayerHeight, setMiniPlayerHeight] = useState(0);
   const [lastPlayedHymnId, setLastPlayedHymnId] = useState<string | null>(null);
   const [queueLabel, setQueueLabel] = useState<string | null>(null);
+  const [sleepTimer, setSleepTimer] = useState<SleepTimerState>({ mode: 'off' });
+
+  // Enforce deadline sleep timer with exact timeout + periodic wall-clock check on wake
+  useEffect(() => {
+    if (sleepTimer.mode !== 'deadline') return;
+    const checkDeadline = () => {
+      if (Date.now() >= sleepTimer.endsAt) {
+        setSleepTimer({ mode: 'off' });
+        void nativePlayer.pause();
+      }
+    };
+    const remaining = Math.max(0, sleepTimer.endsAt - Date.now());
+    const timer = setTimeout(checkDeadline, remaining);
+    const heartbeat = setInterval(checkDeadline, 3000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(heartbeat);
+    };
+  }, [sleepTimer]);
+
+  // Enforce "End of this hymn" sleep timer as soon as track advances
+  useEffect(() => {
+    if (sleepTimer.mode !== 'endOfHymn') return;
+    if (!snapshot.currentHymnId) {
+      setSleepTimer({ mode: 'off' });
+      return;
+    }
+    if (snapshot.currentHymnId !== sleepTimer.hymnId) {
+      setSleepTimer({ mode: 'off' });
+      void nativePlayer.pause();
+    }
+  }, [sleepTimer, snapshot.currentHymnId]);
 
   useEffect(() => {
     setTrackTitleResolver((id, fallbackTitle) =>
@@ -155,6 +200,7 @@ export function NowPlayingProvider({ children }: { children: React.ReactNode }) 
         clearNowPlaying: () => {
           setShowFullPlayer(false);
           setQueueLabel(null);
+          setSleepTimer({ mode: 'off' });
           void nativePlayer.clear();
         },
         togglePlayPause: () => {
@@ -180,6 +226,21 @@ export function NowPlayingProvider({ children }: { children: React.ReactNode }) 
         setShuffle: nativePlayer.setShuffle,
         cycleRepeat: () => {
           void nativePlayer.cycleRepeat();
+        },
+        sleepTimer,
+        setSleepTimerMinutes: (minutes: number) => {
+          const mins = Math.max(1, Math.round(minutes));
+          setSleepTimer({ mode: 'deadline', endsAt: Date.now() + mins * 60_000 });
+        },
+        setSleepTimerEndOfHymn: () => {
+          if (!snapshot.currentHymnId) {
+            setSleepTimer({ mode: 'off' });
+            return;
+          }
+          setSleepTimer({ mode: 'endOfHymn', hymnId: snapshot.currentHymnId });
+        },
+        clearSleepTimer: () => {
+          setSleepTimer({ mode: 'off' });
         },
       }}
     >

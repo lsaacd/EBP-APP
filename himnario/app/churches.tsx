@@ -2770,6 +2770,7 @@ export default function ChurchesScreen() {
                     />
                   </View>
                   <Text
+                    selectable
                     numberOfLines={2}
                     style={[styles.rowSub, { color: mutedText }]}
                   >
@@ -2815,6 +2816,7 @@ export default function ChurchesScreen() {
                     )}
                     {!!selectedChurch.pastorName && (
                       <Text
+                        selectable
                         style={{
                           color: mutedText,
                           ...fonts.sansMedium,

@@ -127,9 +127,18 @@ function LiquidGlassSlider({
 export interface TextSizeSheetProps {
   visible: boolean;
   onClose: () => void;
+  /** Optional current hymn title shown in the live preview card. */
+  previewTitle?: string;
+  /** Optional first two lyric lines of the current hymn shown in the live preview card. */
+  previewLines?: string[];
 }
 
-export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) {
+export default function TextSizeSheet({
+  visible,
+  onClose,
+  previewTitle,
+  previewLines,
+}: TextSizeSheetProps) {
   const {
     theme,
     isDarkMode,
@@ -138,7 +147,7 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
     lineHeightMultiplier,
     setLineHeightMultiplier,
   } = useTheme();
-  const { t } = useLanguage();
+  const { t, hymnLanguage } = useLanguage();
   const { currentHymnId, showFullPlayer, miniPlayerHeight } = useNowPlaying();
   const { reduceMotion } = useAccessibilityPrefs();
   const insets = useSafeAreaInsets();
@@ -368,9 +377,77 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
 
       <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
-      {/* Main 2-column body: Left (Tamaño + Interlineado) | Right (Vertical Control Center Brillo pillar) */}
+      {/* Main 2-column body: Left (Live Preview + Tamaño + Interlineado) | Right (Tall Control Center Brillo pillar) */}
       <View style={styles.bodySplit}>
         <View style={styles.leftColumn}>
+          {/* 0. Compact Live Hymn Preview Card (updates size & zero-clipping line spacing live) */}
+          {(() => {
+            const titleText =
+              previewTitle?.trim() ||
+              (hymnLanguage === 'en' ? 'How Great Thou Art!' : '¡Cuán Grande es Él!');
+            const fallbackLines =
+              hymnLanguage === 'en'
+                ? ['O Lord my God, when I in awesome wonder', 'Consider all the worlds Thy hands have made']
+                : ['Señor, mi Dios, al contemplar los cielos', 'El firmamento y las estrellas mil'];
+            const lines =
+              previewLines && previewLines.length > 0
+                ? previewLines.slice(0, 2)
+                : fallbackLines;
+            // Scale smoothly inside the compact preview box while clearly reflecting 12–64 px changes
+            const previewFontSize = Math.min(26, Math.max(11, Math.round(currentPx * 0.72)));
+            const previewTargetLH = Math.round(previewFontSize * lineHeightMultiplier);
+            const previewSafeLH = Math.max(previewTargetLH, Math.round(previewFontSize * 1.24));
+            const previewOverlap = previewTargetLH < previewSafeLH ? previewTargetLH - previewSafeLH : 0;
+            const previewTitleSize = Math.min(18, Math.max(13, Math.round(previewFontSize * 1.05)));
+            const previewGap = Math.round(
+              2 + Math.max(0, Math.min(1, (lineHeightMultiplier - 0.85) / 0.8)) * 4,
+            );
+            return (
+              <View
+                style={[
+                  styles.previewCard,
+                  {
+                    backgroundColor: trackBg,
+                    borderColor: trackBorder,
+                  },
+                ]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.previewTitle,
+                    {
+                      color: accentColor,
+                      fontSize: previewTitleSize,
+                      marginBottom: previewGap,
+                    },
+                  ]}
+                >
+                  {titleText}
+                </Text>
+                <View style={styles.previewLinesWrap}>
+                  {lines.map((line, i) => (
+                    <Text
+                      key={i}
+                      numberOfLines={1}
+                      style={[
+                        styles.previewLine,
+                        {
+                          color: theme.onSurface,
+                          fontSize: previewFontSize,
+                          lineHeight: previewSafeLH,
+                          marginTop: i === 0 ? 0 : previewOverlap,
+                        },
+                      ]}
+                    >
+                      {line}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+            );
+          })()}
+
           {/* 1. Font Size (`Tamaño`) */}
           <View style={styles.rowBlock}>
             <View style={styles.rowHeader}>
@@ -531,14 +608,11 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
           </View>
         </View>
 
-        {/* 3. Reading Brightness (`Brillo`) — Apple Control Center vertical pillar */}
+        {/* 3. Reading Brightness (`Brillo`) — Sleek, full-height Apple Control Center vertical pillar */}
         {showBrightness ? (
           <>
             <View style={[styles.verticalDivider, { backgroundColor: dividerColor }]} />
             <View style={styles.brightnessColumn}>
-              <Text style={[styles.brightnessEyebrow, { color: labelMuted }]} numberOfLines={1}>
-                {t.textTabBrightness}
-              </Text>
               <BrightnessPillBar
                 value={brightnessPct ?? 50}
                 min={8}
@@ -698,12 +772,33 @@ const styles = StyleSheet.create({
   },
   brightnessColumn: {
     alignItems: 'center',
-    gap: 5,
+    justifyContent: 'center',
   },
-  brightnessEyebrow: {
-    ...fonts.sansMedium,
-    fontSize: 12.5,
+  previewCard: {
+    height: 86,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  previewTitle: {
+    ...fonts.bold,
     textAlign: 'center',
+    letterSpacing: -0.2,
+  },
+  previewLinesWrap: {
+    alignItems: 'center',
+    width: '100%',
+    overflow: 'visible',
+  },
+  previewLine: {
+    ...fonts.regular,
+    textAlign: 'center',
+    width: '100%',
   },
   rowBlock: {
     gap: 4,

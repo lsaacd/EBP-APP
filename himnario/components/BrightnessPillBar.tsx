@@ -1,7 +1,7 @@
 /**
  * BrightnessPillBar — Apple Control Center–style vertical brightness pillar.
  *
- * - Substantial 60pt-wide continuous rounded pillar stretching cleanly beside Tamaño & Interlineado.
+ * - Sleek, tall 52pt-wide continuous rounded pillar stretching the full height beside Live Preview, Tamaño & Interlineado.
  * - Responds immediately on tap or vertical drag (drag up = brighter, drag down = dimmer).
  * - 120Hz Reanimated fill rising from the bottom with auto-contrasting sun icon & bold tabular %.
  * - Fires subtle haptic ticks at every 10% mark and endpoints.
@@ -27,7 +27,7 @@ import { fonts } from '../theme/theme';
 import * as Haptics from '../utils/haptics';
 import AppMenuIcon from './AppMenuIcon';
 
-const PILLAR_WIDTH = 60;
+const PILLAR_WIDTH = 52;
 const MIN_FILL_HEIGHT = 40;
 
 export interface BrightnessPillBarProps {
@@ -228,8 +228,8 @@ export default function BrightnessPillBar({
               ios="sun.max.fill"
               android="brightness-high"
               color={fillIconColor}
-              size={22}
-              containerSize={23}
+              size={20}
+              containerSize={21}
               weight="semibold"
             />
           </View>
@@ -243,8 +243,8 @@ const styles = StyleSheet.create({
   pillar: {
     width: PILLAR_WIDTH,
     flex: 1,
-    minHeight: 118,
-    borderRadius: 20,
+    minHeight: 196,
+    borderRadius: 18,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
   },
   pctLabel: {
     ...fonts.sansBold,
-    fontSize: 12.5,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.2,
   },

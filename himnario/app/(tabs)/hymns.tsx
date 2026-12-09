@@ -25,10 +25,17 @@ import {
   Platform,
   PanResponder,
   LayoutChangeEvent,
-  Animated,
   Keyboard,
   Pressable,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Reanimated, {
+  cancelAnimation,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -176,7 +183,7 @@ export default function HymnListScreen() {
     [t.sortAudioFirst, t.sortAudioFirstShort, t.sortByAZ, t.sortByAZShort, t.sortByNumber, t.sortByNumberShort],
   );
 
-  const bubbleOpacity = useRef(new Animated.Value(0)).current;
+  const bubbleOpacity = useSharedValue(0);
   const bubbleFadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flatListRef = useRef<any>(null);
@@ -188,13 +195,44 @@ export default function HymnListScreen() {
   const sidebarTrackRef = useRef<React.ComponentRef<typeof View>>(null);
   const { currentHymnId, miniPlayerHeight, showFullPlayer } = useNowPlaying();
   const [isFocused, setIsFocused] = useState(false);
-  const blurAnim = useRef(new Animated.Value(0)).current;
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const blurAnim = useSharedValue(0);
+  const bubbleAnimStyle = useAnimatedStyle(() => ({ opacity: bubbleOpacity.value }));
+  const blurOverlayAnimStyle = useAnimatedStyle(() => ({ opacity: blurAnim.value }));
   const isTopFilter = searchFilter === TOP_HYMNS_FILTER;
   const { likes: topLikes, loading: topLoading } = useTopHymns(isTopFilter);
   const isSearchActive =
     isFocused ||
     search.length > 0 ||
     (searchFilter !== 'Todos' && searchFilter !== 'All');
+
+  useEffect(() => {
+    void AsyncStorage.getItem('@ebp_recent_searches')
+      .then((raw) => {
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setRecentSearches(parsed.filter((s) => typeof s === 'string' && s.trim()).slice(0, 5));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const recordRecentSearch = useCallback((rawQuery: string) => {
+    const clean = rawQuery.trim();
+    if (!clean) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())].slice(0, 5);
+      void AsyncStorage.setItem('@ebp_recent_searches', JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const clearRecentSearches = useCallback(() => {
+    Haptics.haptic.selection();
+    setRecentSearches([]);
+    void AsyncStorage.removeItem('@ebp_recent_searches').catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (params?.tab === 'himnos') {
@@ -212,11 +250,7 @@ export default function HymnListScreen() {
   }, [params?.focusSearch, params?.t]);
 
   useEffect(() => {
-    Animated.timing(blurAnim, {
-      toValue: isSearchActive ? 1 : 0,
-      duration: 250,
-      useNativeDriver: true,
-    }).start();
+    blurAnim.value = withTiming(isSearchActive ? 1 : 0, { duration: 220 });
   }, [blurAnim, isSearchActive]);
 
   const contentHeight = useRef(0);
@@ -540,8 +574,8 @@ export default function HymnListScreen() {
           clearTimeout(bubbleFadeTimer.current);
           bubbleFadeTimer.current = null;
         }
-        bubbleOpacity.stopAnimation();
-        bubbleOpacity.setValue(1);
+        cancelAnimation(bubbleOpacity);
+        bubbleOpacity.value = 1;
       }
     },
     [bubbleOpacity, letterIndices]
@@ -551,8 +585,9 @@ export default function HymnListScreen() {
     lastScrolledLetter.current = null;
     if (bubbleFadeTimer.current) clearTimeout(bubbleFadeTimer.current);
     bubbleFadeTimer.current = setTimeout(() => {
-      Animated.timing(bubbleOpacity, { toValue: 0, duration: 180, useNativeDriver: true })
-        .start(({ finished }) => { if (finished) setDraggingLetter(null); });
+      bubbleOpacity.value = withTiming(0, { duration: 180 }, (finished) => {
+        if (finished) runOnJS(setDraggingLetter)(null);
+      });
     }, 120);
   }, [bubbleOpacity]);
   useEffect(() => () => {
@@ -1305,8 +1340,8 @@ export default function HymnListScreen() {
         </View>
 
         {draggingLetter && (
-          <Animated.View
-            style={[styles.draggingBubbleContainer, { opacity: bubbleOpacity }]}
+          <Reanimated.View
+            style={[styles.draggingBubbleContainer, bubbleAnimStyle]}
             pointerEvents="none"
           >
             {Platform.OS === 'ios' ? (
@@ -1327,7 +1362,7 @@ export default function HymnListScreen() {
                 </Text>
               </View>
             )}
-          </Animated.View>
+          </Reanimated.View>
         )}
       </View>
     );
@@ -1402,6 +1437,7 @@ export default function HymnListScreen() {
               href={`/hymn/${hymn.id}`}
               activeOpacity={0.6}
               onNavigate={() => {
+                if (search.trim()) recordRecentSearch(search);
                 Keyboard.dismiss();
                 searchRef.current?.blur();
               }}
@@ -1549,6 +1585,9 @@ export default function HymnListScreen() {
               onChangeText={handleSearchChange}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
+              onSubmitEditing={() => {
+                if (search.trim()) recordRecentSearch(search);
+              }}
               returnKeyType="search"
               autoCorrect={true}
               spellCheck={true}
@@ -1578,10 +1617,11 @@ export default function HymnListScreen() {
         </View>
 
         {/* Blur Overlay & Search Results */}
-        <Animated.View
+        <Reanimated.View
           style={[
             StyleSheet.absoluteFill,
-            { zIndex: 5, opacity: blurAnim, top: insets.top + ipadTopOffset + 60 },
+            { zIndex: 5, top: insets.top + ipadTopOffset + 60 },
+            blurOverlayAnimStyle,
           ]}
           pointerEvents={isSearchActive ? 'auto' : 'none'}
         >
@@ -1736,6 +1776,74 @@ export default function HymnListScreen() {
                   keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
                 >
+                  {/* Instant Direct Number-Jump Card when typing an exact hymn number */}
+                  {(() => {
+                    const numTrim = search.trim();
+                    if (!/^\d{1,3}$/.test(numTrim)) return null;
+                    const exactMatch = globalSearchResults.himnos.find(
+                      (r) => String(r.hymn.number) === numTrim,
+                    );
+                    if (!exactMatch) return null;
+                    const jumpHymn = exactMatch.hymn;
+                    return (
+                      <Pressable
+                        onPress={() => {
+                          recordRecentSearch(numTrim);
+                          Haptics.haptic.tap();
+                          Keyboard.dismiss();
+                          searchRef.current?.blur();
+                          router.push(`/hymn/${jumpHymn.id}` as any);
+                        }}
+                        style={({ pressed }) => [
+                          {
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            paddingHorizontal: 16,
+                            paddingVertical: 13,
+                            borderRadius: 16,
+                            borderCurve: 'continuous',
+                            marginBottom: 18,
+                            backgroundColor: theme.primary,
+                            opacity: pressed ? 0.86 : 1,
+                          },
+                        ]}
+                      >
+                        <View style={{ flex: 1, marginRight: 10 }}>
+                          <Text
+                            style={{
+                              ...fonts.sansBold,
+                              fontSize: 12,
+                              letterSpacing: 0.4,
+                              color: theme.onPrimary,
+                              opacity: 0.85,
+                              fontVariant: ['tabular-nums'],
+                            }}
+                          >
+                            {t.openHymnNumber.replace('{n}', String(jumpHymn.number))}
+                          </Text>
+                          <Text
+                            numberOfLines={1}
+                            style={{
+                              ...fonts.bold,
+                              fontSize: 17,
+                              color: theme.onPrimary,
+                              marginTop: 2,
+                            }}
+                          >
+                            {jumpHymn.title}
+                          </Text>
+                        </View>
+                        <AppMenuIcon
+                          ios="arrow.right.circle.fill"
+                          android="arrow-circle-right"
+                          size={22}
+                          color={theme.onPrimary}
+                        />
+                      </Pressable>
+                    );
+                  })()}
+
                   {/* Results count pill */}
                   <View style={{ alignItems: 'center', marginBottom: 16 }}>
                     <View
@@ -1810,9 +1918,83 @@ export default function HymnListScreen() {
               {globalSearchResults.himnos.length === 0 &&
                 globalSearchResults.estribillos.length === 0 && (
                   <View
-                    style={{ flex: 1, alignItems: 'center', paddingTop: 80, zIndex: 10 }}
-                    pointerEvents="none"
+                    style={{ flex: 1, alignItems: 'center', paddingTop: recentSearches.length > 0 && !search.trim() ? 24 : 80, zIndex: 10 }}
+                    pointerEvents={recentSearches.length > 0 && !search.trim() ? 'box-none' : 'none'}
                   >
+                    {!search.trim() && !isTopFilter && recentSearches.length > 0 ? (
+                      <View style={{ width: '100%', paddingHorizontal: 18, marginBottom: 28 }}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            marginBottom: 10,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              ...fonts.sansSemiBold,
+                              fontSize: 12.5,
+                              letterSpacing: 0.4,
+                              textTransform: 'uppercase',
+                              color: theme.onSurfaceVariant,
+                            }}
+                          >
+                            {t.recentSearches}
+                          </Text>
+                          <Pressable onPress={clearRecentSearches} hitSlop={8}>
+                            <Text
+                              style={{
+                                ...fonts.sansSemiBold,
+                                fontSize: 13,
+                                color: theme.primary,
+                              }}
+                            >
+                              {t.clearRecentSearches}
+                            </Text>
+                          </Pressable>
+                        </View>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                          {recentSearches.map((term) => (
+                            <Pressable
+                              key={term}
+                              onPress={() => {
+                                Haptics.haptic.selection();
+                                handleSearchChange(term);
+                              }}
+                              style={({ pressed }) => ({
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                paddingHorizontal: 13,
+                                paddingVertical: 8,
+                                borderRadius: 999,
+                                backgroundColor: isDarkMode
+                                  ? 'rgba(255,255,255,0.09)'
+                                  : 'rgba(110,22,25,0.08)',
+                                opacity: pressed ? 0.72 : 1,
+                              })}
+                            >
+                              <AppMenuIcon
+                                ios="clock.arrow.circlepath"
+                                android="history"
+                                size={13}
+                                color={theme.primary}
+                              />
+                              <Text
+                                style={{
+                                  ...fonts.sansMedium,
+                                  fontSize: 13.5,
+                                  color: theme.onSurface,
+                                }}
+                              >
+                                {term}
+                              </Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      </View>
+                    ) : null}
                     <View
                       style={{
                         width: 80,
@@ -1870,7 +2052,7 @@ export default function HymnListScreen() {
                 )}
             </View>
           </View>
-        </Animated.View>
+        </Reanimated.View>
 
         {/* Tabs */}
         <View style={{ zIndex: 1 }}>{renderSubTabs()}</View>

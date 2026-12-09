@@ -18,7 +18,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Pressable,
-  Animated,
   Image,
   Platform,
   TextInput,
@@ -38,6 +37,7 @@ import Reanimated, {
   Extrapolation,
   FadeIn,
   interpolate,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -57,6 +57,8 @@ import {
 } from '../../data/hymnCovers';
 import { fonts } from '../../theme/theme';
 import * as Haptics from '../../utils/haptics';
+import { showUndoToast } from '../../utils/toast';
+import TactilePressable from '../TactilePressable';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
 import TabSwipeWrapper from '../TabSwipeWrapper';
@@ -329,20 +331,22 @@ export default function FavoritesScreen() {
     [sortedFavoriteQueueIds, openPlayer, t.myFavorites],
   );
 
-  // ── Scroll & Parallax Animations ──────────────────────────────────────────
+  // ── Scroll & Parallax Animations (120Hz Reanimated v4 UI thread) ──────────
   const scrollViewRef = useRef<any>(null);
-  const scrollY = useRef(new Animated.Value(0)).current;
+  const scrollY = useSharedValue(0);
 
-  const heroArtworkScale = scrollY.interpolate({
-    inputRange: [-60, 0, 220],
-    outputRange: [1.06, 1, 0.88],
-    extrapolate: 'clamp',
+  const favScrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
   });
-  const heroArtworkOpacity = scrollY.interpolate({
-    inputRange: [0, 190],
-    outputRange: [1, 0.35],
-    extrapolate: 'clamp',
-  });
+
+  const heroArtworkAnimStyle = useAnimatedStyle(() => ({
+    transform: [
+      { scale: interpolate(scrollY.value, [-60, 0, 220], [1.06, 1, 0.88], Extrapolation.CLAMP) },
+    ],
+    opacity: interpolate(scrollY.value, [0, 190], [1, 0.35], Extrapolation.CLAMP),
+  }));
 
   const handleScrollToTop = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -641,8 +645,13 @@ export default function FavoritesScreen() {
                 }
                 onAddToPlaylist={() => setPlaylistModalHymnId(idStr)}
                 onRemove={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                   toggleFavorite(idStr);
+                  showUndoToast(
+                    t.removedFromFavorites,
+                    t.undoAction,
+                    () => toggleFavorite(idStr),
+                    hymn.title,
+                  );
                 }}
               />
             </View>
@@ -1007,13 +1016,12 @@ export default function FavoritesScreen() {
               <AppMenuIcon ios="bookmark" android="bookmark-border" size={36} color={accentColor} />
             </View>
             <Text style={[styles.emptyText, { color: mutedSub }]}>{t.noFavoritesYet}</Text>
-            <TouchableOpacity
+            <TactilePressable
               style={[styles.primaryPillBtn, { backgroundColor: playPillBg }]}
-              activeOpacity={0.85}
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 router.push('/hymns');
               }}
+              accessibilityLabel={t.exploreHymns}
             >
               <Text style={[styles.primaryPillText, { color: playPillInk }]}>{t.exploreHymns}</Text>
               <AppMenuIcon
@@ -1023,20 +1031,14 @@ export default function FavoritesScreen() {
                 weight="semibold"
                 color={playPillInk}
               />
-            </TouchableOpacity>
+            </TactilePressable>
           </View>
         ) : (
           <>
             {/* Compact Apple Music 156×156 Parallax Hero Artwork + Editorial Metadata */}
             <View style={styles.heroStage}>
-              <Animated.View
-                style={[
-                  styles.heroCoverShadow,
-                  {
-                    transform: [{ scale: heroArtworkScale }],
-                    opacity: heroArtworkOpacity,
-                  },
-                ]}
+              <Reanimated.View
+                style={[styles.heroCoverShadow, heroArtworkAnimStyle]}
               >
                 <View style={styles.heroCoverClip}>
                   <Image
@@ -1046,7 +1048,7 @@ export default function FavoritesScreen() {
                     onError={() => setFailedCoverId(activeCover.preset.id)}
                   />
                 </View>
-              </Animated.View>
+              </Reanimated.View>
 
               <Text style={[styles.heroTitle, { color: primaryInk }]}>
                 {t.favoritesCollectionTitle}
@@ -1113,8 +1115,7 @@ export default function FavoritesScreen() {
                   </Pressable>
                 </GlassSurface>
 
-                <TouchableOpacity
-                  activeOpacity={0.84}
+                <TactilePressable
                   accessibilityRole="button"
                   accessibilityLabel={t.favoritesPlay}
                   onPress={() => handlePlayFavorites(false)}
@@ -1130,7 +1131,7 @@ export default function FavoritesScreen() {
                   <Text style={[styles.clusterPlayText, { color: playPillInk }]}>
                     {t.favoritesPlay}
                   </Text>
-                </TouchableOpacity>
+                </TactilePressable>
 
                 <GlassSurface
                   isInteractive
@@ -1269,7 +1270,7 @@ export default function FavoritesScreen() {
         </>
       ) : null}
 
-      <Animated.ScrollView
+      <Reanimated.ScrollView
         ref={scrollViewRef}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never"
@@ -1279,16 +1280,13 @@ export default function FavoritesScreen() {
           { paddingTop: searchOpen ? insets.top + ipadTopOffset + 10 : topBarHeight + 6 },
           IS_IPAD && styles.tabletCenter,
         ]}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true },
-        )}
+        onScroll={favScrollHandler}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={true}
         indicatorStyle={isDarkMode ? 'white' : 'black'}
       >
         {scrollContent}
-      </Animated.ScrollView>
+      </Reanimated.ScrollView>
 
       {/* ── Add to Playlist Modal (triggered from any track's `···` menu) ── */}
       <AddToPlaylistModal

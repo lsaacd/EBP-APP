@@ -1,5 +1,18 @@
 # App editing
 
+## December 9, 2026 — Comprehensive `v2.1.0` Reader Fixes + IA/UI/UX/IxD Audit Polish (`2.1.0-sdk58-1` iOS OTA #15)
+
+- **Changes (19 files across `himnario/`):**
+  - **Page-Curl Shadow & `reduceMotion` (`PageFlipTransition.tsx`):** Eliminated the phone corner bowtie/triangle shadow glitch by replacing the 4-strip edge gradients (`Layer 3A`) with a transparent `fwrapShadowHost` using native iOS `CALayer` alpha-silhouette drop shadow around the exact clipped leaf (matching Desktop `filter: drop-shadow(...)` without changing fold math), plus `reduceMotion` support.
+  - **Zero Line-1 Clipping at `0.85×` + Proportional Compact Rhythm (`app/hymn/[id].tsx`):** Kept `0.85×–2.60×` intact while rendering stanza lines individually with safe CoreText height (`>= 1.24×`) and negative `marginTop` on lines 2+ so Line 1 Spanish capitals/accents never clip, and scaled all 4 vertical gaps (`HIMNO N.º → Title`, `Title → Verse 1`, `Label → Line 1`, `Stanza → Stanza`) proportionally as `Interlineado` tightens.
+  - **Option 1 `AA Texto` (`TextSizeSheet.tsx`, `BrightnessPillBar.tsx`):** Added a compact live 2-line preview of the current hymn on top of `Tamaño` & `Interlineado` paired with a sleek, tall (`52pt` wide, full-height) Control Center vertical `Brillo` pillar.
+  - **IA / 120Hz IxD / Devotional UX (`IA-UX-IXD-SKILLS-AUDIT.md`):** Added React Navigation `<ThemeProvider>`, `unstable_settings` root anchor, bilingual `app/+not-found.tsx`, `NativeTabs` `tabPress` haptic, semantic `utils/haptics.ts`, `TactilePressable` `reduceMotion`, Reanimated v4 scroll migrations (`home`, `hymns`, `FavoritesScreen`, `PlaylistDetailScreen`), persisted Recent Searches + instant hymn-number jump in `Himnos`, 1-tap Undo `sonner-native` toasts on Favorite/Playlist removals, Oyelo-style session-only `moon`/`moon.fill` Sleep Timer in `NowPlayingContext` & `MusicPlayer`, and `selectable` address/servant text in `churches.tsx`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #15 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25cd3-f778-7dad-b289-35cb2249dbd5`** (`https://u.expo.dev/update/01a25cd3-f778-7dad-b289-35cb2249dbd5`, group `b5008134-7dd2-4edc-8c44-1e4d8b6746c3`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,508` files), and Metro iOS bundle export (`2,665` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — Minor UI Polish Sweep: Proportional Vertical `Brillo` Pillar, Cleaner `Inicio` Front Page, Unified SF Symbols & Smooth Settings Liquid Glass Sliders (`2.1.0-sdk58-1` iOS OTA #14)
 
 - **Changes (`himnario/components/BrightnessPillBar.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/(tabs)/home.tsx`, `himnario/components/HomeHeaderActions.tsx`, `himnario/app/(tabs)/hymns.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/app/churches.tsx`):**

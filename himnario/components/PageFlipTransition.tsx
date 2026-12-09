@@ -25,6 +25,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 
 export type FlipDirection = 'left' | 'right';
 
@@ -193,6 +194,12 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
     },
     ref,
   ) {
+    const { reduceMotion } = useAccessibilityPrefs();
+    const svReduceMotion = useSharedValue(reduceMotion ? 1 : 0);
+    useEffect(() => {
+      svReduceMotion.value = reduceMotion ? 1 : 0;
+    }, [reduceMotion, svReduceMotion]);
+
     const [dims, setDims] = useState(() => {
       const w = Math.max(320, Math.round(INITIAL_WIN.width));
       const h = Math.max(320, Math.round(INITIAL_WIN.height));
@@ -302,6 +309,11 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           cancelAnimation(svAnimT);
           const myToken = ++turnTokenRef.current;
 
+          if (reduceMotion) {
+            notifyFlipComplete(dir, myToken);
+            return true;
+          }
+
           const W = svW.value;
           const H = svH.value;
           const startX = dirNum > 0 ? W - 28 : 28;
@@ -345,6 +357,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
         hasNext,
         hasPrev,
         notifyFlipComplete,
+        reduceMotion,
         resetToRest,
         svActive,
         svAnimT,
@@ -373,6 +386,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       .onStart((e) => {
         'worklet';
         if (svAnimating.value === 1) return;
+        if (svReduceMotion.value === 1) return;
 
         const W = svW.value;
         const H = svH.value;
@@ -393,6 +407,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       })
       .onUpdate((e) => {
         'worklet';
+        if (svReduceMotion.value === 1) return;
         if (svAnimating.value === 1 || svActive.value === 0) return;
 
         const W = svW.value;
@@ -423,6 +438,14 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       })
       .onEnd((e) => {
         'worklet';
+        if (svReduceMotion.value === 1) {
+          const dirNum = e.translationX <= 0 ? 1 : -1;
+          const canTurn = dirNum > 0 ? svHasNext.value === 1 : svHasPrev.value === 1;
+          if (canTurn && Math.abs(e.translationX) > 48) {
+            runOnJS(notifyFlipComplete)(dirNum > 0 ? 'right' : 'left');
+          }
+          return;
+        }
         if (svAnimating.value === 1 || svActive.value === 0) return;
 
         const W = svW.value;
@@ -760,21 +783,23 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       };
     });
 
-    const undersideWrapStyle = useAnimatedStyle(() => {
+    // Native iOS CALayer alpha-silhouette drop shadow cast around the exact clipped
+    // folded paper polygon (matches Desktop CSS `filter: drop-shadow(...)` with zero
+    // corner notch or overhanging triangle artifacts).
+    const fwrapShadowHostStyle = useAnimatedStyle(() => {
       const f = fold.value;
       if (f.active === 0) {
         return {
-          opacity: 0,
-          transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }],
+          shadowOpacity: 0,
+          shadowOffset: { width: 0, height: 0 },
         };
       }
       return {
-        opacity: f.liftOp,
-        transform: [
-          { translateX: f.fwrapTx },
-          { translateY: f.fwrapTy },
-          { rotate: `${f.fwrapDeg}deg` },
-        ],
+        shadowOpacity: (isDarkMode ? 0.72 : 0.28) * f.liftOp,
+        shadowOffset: {
+          width: f.dir > 0 ? -6 : 6,
+          height: 5,
+        },
       };
     });
 
@@ -846,9 +871,6 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           'rgba(42,28,20,0)',
         ];
     const flapLocations: [number, number, number, number, number] = [0, 0.16, 0.4, 0.72, 1];
-    const undersideEdgeNear = isDarkMode ? 'rgba(0,0,0,0.76)' : 'rgba(20,12,10,0.24)';
-    const undersideEdgeMid = isDarkMode ? 'rgba(0,0,0,0.28)' : 'rgba(20,12,10,0.08)';
-    const undersideEdgeFar = 'rgba(0,0,0,0)';
     const spineColors: [string, string, string] = isDarkMode
       ? ['rgba(0,0,0,0.62)', 'rgba(0,0,0,0.18)', 'rgba(0,0,0,0)']
       : ['rgba(22,14,10,0.18)', 'rgba(22,14,10,0.045)', 'rgba(22,14,10,0)'];
@@ -951,114 +973,79 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
             </Animated.View>
           </Animated.View>
 
-          {/* Layer 3A: Dark Flipped-Page Underside Drop Shadow cast onto the flat front page */}
+          {/* Layer 3: Clipped Reverse-Paper Leaf wrapped in a transparent CALayer shadow host
+              so iOS casts a continuous drop shadow around the exact folded polygon (matching Desktop) */}
           <Animated.View
             pointerEvents="none"
             style={[
-              styles.undersideWrap,
-              { width: dims.x, height: dims.x },
-              undersideWrapStyle,
-            ]}
-          >
-            <Animated.View
-              style={[
-                styles.fpageShadow,
-                {
-                  width: dims.w,
-                  height: dims.h,
-                  shadowOpacity: isDarkMode ? 0.8 : 0.26,
-                },
-                fpageStyle,
-              ]}
-            >
-              {/* Hardware-accelerated 4-edge feathered drop shadow for cross-platform iOS + Android depth */}
-              <LinearGradient
-                colors={[undersideEdgeNear, undersideEdgeMid, undersideEdgeFar]}
-                start={{ x: 1, y: 0 }}
-                end={{ x: 0, y: 0 }}
-                style={styles.featherLeft}
-              />
-              <LinearGradient
-                colors={[undersideEdgeNear, undersideEdgeMid, undersideEdgeFar]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.featherRight}
-              />
-              <LinearGradient
-                colors={[undersideEdgeNear, undersideEdgeMid, undersideEdgeFar]}
-                start={{ x: 0, y: 1 }}
-                end={{ x: 0, y: 0 }}
-                style={styles.featherTop}
-              />
-              <LinearGradient
-                colors={[undersideEdgeNear, undersideEdgeMid, undersideEdgeFar]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 0, y: 1 }}
-                style={styles.featherBottom}
-              />
-            </Animated.View>
-          </Animated.View>
-
-          {/* Layer 3B: Curled Reverse-Paper Leaf (opaque matte underside paper + subtle mirrored ink + 3D cylinder sheen) */}
-          <Animated.View
-            collapsable={false}
-            pointerEvents="none"
-            style={[
-              styles.fwrap,
-              { width: dims.x, height: dims.x },
-              fwrapStyle,
+              styles.fwrapShadowHost,
+              {
+                shadowColor: isDarkMode ? '#000000' : '#140c0a',
+                shadowRadius: isDarkMode ? 16 : 11,
+              },
+              fwrapShadowHostStyle,
             ]}
           >
             <Animated.View
               collapsable={false}
+              pointerEvents="none"
               style={[
-                styles.fpage,
-                {
-                  width: dims.w,
-                  height: dims.h,
-                  backgroundColor: backPaperBg,
-                  borderColor: backPaperBorder,
-                },
-                fpageStyle,
+                styles.fwrap,
+                { width: dims.x, height: dims.x },
+                fwrapStyle,
               ]}
             >
-              {renderCurrentBack ? (
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.fpageBackMirror,
-                    { opacity: isDarkMode ? 0.08 : 0.09 },
-                  ]}
-                >
-                  {renderCurrentBack()}
-                </View>
-              ) : null}
-
-              {/* Crease-locked 3D cylindrical curl shading clipped strictly inside the paper triangle */}
               <Animated.View
+                collapsable={false}
                 style={[
-                  styles.flapShade,
-                  { width: dims.x, height: dims.x },
-                  flapShadeStyle,
+                  styles.fpage,
+                  {
+                    width: dims.w,
+                    height: dims.h,
+                    backgroundColor: backPaperBg,
+                    borderColor: backPaperBorder,
+                  },
+                  fpageStyle,
                 ]}
               >
-                <Animated.View style={[styles.flapBandBottom, flapBandBottomStyle]}>
-                  <LinearGradient
-                    colors={flapColors}
-                    locations={flapLocations}
-                    start={{ x: 0, y: 1 }}
-                    end={{ x: 0, y: 0 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                </Animated.View>
-                <Animated.View style={[styles.flapBandTop, flapBandTopStyle]}>
-                  <LinearGradient
-                    colors={flapColors}
-                    locations={flapLocations}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 0, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
+                {renderCurrentBack ? (
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      styles.fpageBackMirror,
+                      { opacity: isDarkMode ? 0.08 : 0.09 },
+                    ]}
+                  >
+                    {renderCurrentBack()}
+                  </View>
+                ) : null}
+
+                {/* Crease-locked 3D cylindrical curl shading clipped strictly inside the paper triangle */}
+                <Animated.View
+                  style={[
+                    styles.flapShade,
+                    { width: dims.x, height: dims.x },
+                    flapShadeStyle,
+                  ]}
+                >
+                  <Animated.View style={[styles.flapBandBottom, flapBandBottomStyle]}>
+                    <LinearGradient
+                      colors={flapColors}
+                      locations={flapLocations}
+                      start={{ x: 0, y: 1 }}
+                      end={{ x: 0, y: 0 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  </Animated.View>
+                  <Animated.View style={[styles.flapBandTop, flapBandTopStyle]}>
+                    <LinearGradient
+                      colors={flapColors}
+                      locations={flapLocations}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 0, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  </Animated.View>
                 </Animated.View>
               </Animated.View>
             </Animated.View>
@@ -1119,56 +1106,19 @@ const styles = StyleSheet.create({
     left: 0,
     overflow: 'hidden',
   },
-  undersideWrap: {
+  fwrapShadowHost: {
     position: 'absolute',
     top: 0,
     left: 0,
-    zIndex: 4,
-    overflow: 'hidden',
-  },
-  fpageShadow: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    backgroundColor: 'rgba(0,0,0,0.01)',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 14,
+    right: 0,
+    bottom: 0,
+    zIndex: 5,
     overflow: 'visible',
-  },
-  featherLeft: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: -26,
-    width: 26,
-  },
-  featherRight: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    right: -26,
-    width: 26,
-  },
-  featherTop: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: -26,
-    height: 26,
-  },
-  featherBottom: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: -26,
-    height: 26,
   },
   fwrap: {
     position: 'absolute',
     top: 0,
     left: 0,
-    zIndex: 5,
     overflow: 'hidden',
   },
   fpage: {

@@ -215,6 +215,9 @@ function IOSTabs() {
       }}
       minimizeBehavior="never"
       titlePositionAdjustment={{ vertical: -2 }}
+      screenListeners={{
+        tabPress: () => Haptics.haptic.selection(),
+      }}
       labelStyle={{
         default: {
           fontSize: 10.5,

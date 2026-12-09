@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 import { Link, useRouter, type Href } from 'expo-router';
 import * as Haptics from '../utils/haptics';
+import { showUndoToast } from '../utils/toast';
 import { useFavorites } from '../context/FavoritesContext';
 import { usePlaylists } from '../context/PlaylistsContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
@@ -179,8 +180,18 @@ export default function HymnRowLink({
         <Link.MenuAction
           icon={saved ? 'bookmark.slash' : 'bookmark'}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            const wasSaved = saved;
             toggleFavorite(idStr);
+            if (wasSaved) {
+              showUndoToast(
+                t.removedFromFavorites,
+                t.undoAction,
+                () => toggleFavorite(idStr),
+                hymn.title,
+              );
+            } else {
+              Haptics.haptic.impact();
+            }
           }}
         >
           {saved ? t.contextRemoveFavorite : t.contextSaveFavorite}
@@ -224,8 +235,13 @@ export default function HymnRowLink({
             icon="minus.circle"
             destructive
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               removeHymnFromPlaylist(playlistIdToRemoveFrom, idStr);
+              showUndoToast(
+                t.removedFromPlaylist,
+                t.undoAction,
+                () => addHymnToPlaylist(playlistIdToRemoveFrom, idStr),
+                hymn.title,
+              );
             }}
           >
             {t.contextRemoveFromPlaylist}

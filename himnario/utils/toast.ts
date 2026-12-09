@@ -39,3 +39,29 @@ export function showErrorToast(message: string, description?: string) {
     // Ignore if Toaster is not mounted
   }
 }
+
+export function showUndoToast(
+  message: string,
+  undoLabel: string,
+  onUndo: () => void,
+  description?: string,
+) {
+  Haptics.haptic.impact();
+  try {
+    let toastId: string | number | undefined;
+    toastId = toast(message, {
+      description,
+      duration: 4200,
+      action: {
+        label: undoLabel,
+        onClick: () => {
+          Haptics.haptic.tap();
+          onUndo();
+          if (toastId !== undefined) toast.dismiss(toastId);
+        },
+      },
+    });
+  } catch {
+    // Ignore if Toaster is not mounted
+  }
+}
