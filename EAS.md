@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 9, 2026 — Clean Buttonless iOS `Link.Preview` Lyrics Card & Top Cloud Sync Header in Quick-Actions Popover (`2.1.0-sdk58-1` iOS OTA #17)
+
+- **Changes (`himnario/app/hymn/[id].tsx`):**
+  - **Uncluttered iOS Peek & Pop Preview (`useIsPreview()`):** Detected `<Link.Preview />` mode via Expo Router's `useIsPreview()` hook so long-pressing any hymn row renders a clean, editorial lyrics preview (compact centered `El Buen Pastor` emblem + hymn title/verses + soft `54pt` bottom fade scrim) with **zero** overlapping floating `AA TEXTO | CLARO` pill, `▶ Play` circle, `< prev / next >` arrows, or `✕`/`☁️` buttons — and without polluting `Recientes` while peeking.
+  - **Cloud Sync Header on Top of Quick-Actions Popover:** Moved the flush 1-tap Cloud sync row (`Isaac Duran / Sincronizar ↻` or Sign In) to the **top** of the top-right Liquid Glass popover above the `Guardar / 👍 / 👎` reactions row and the 4 clean single-word actions (`Listas`, `Proyector`, `Compartir`, `Comentarios`).
+- **TestFlight SDK 58 `2.1.0` iOS OTA #17 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a25d03-e90b-7633-a054-eeadcf2a8798` (`https://u.expo.dev/update/01a25d03-e90b-7633-a054-eeadcf2a8798`, group `5bf48fb7-9852-4ab6-8cb3-876d244cfc50`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings on `app/hymn/[id].tsx`), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,509` files), and Metro iOS bundle export (`2,666` modules, `138` assets).
+
 ## December 9, 2026 — Single-Slot Compact Liquid Glass Toast Capsules, Popup Restraint & Full `30:00` Sleep Timer Badge (`2.1.0-sdk58-1` iOS OTA #16)
 
 - **Changes (`himnario/components/ToastCapsule.tsx`, `himnario/utils/toast.ts`, `himnario/app/_layout.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/MusicPlayer.tsx`):**

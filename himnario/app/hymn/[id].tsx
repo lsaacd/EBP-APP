@@ -43,7 +43,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Stack, useIsFocused, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useIsPreview, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
@@ -134,6 +134,7 @@ export default function HymnDetail() {
   const router = useRouter();
   const navigation = useNavigation();
   const isFocused = useIsFocused();
+  const isPreview = useIsPreview();
   const { theme, isDarkMode, fontSizeMultiplier, lineHeightMultiplier, toggleTheme } = useTheme();
   const { favoriteIds, isFavorite, toggleFavorite } = useFavorites();
   const { addRecent } = useRecentHymns();
@@ -486,8 +487,8 @@ export default function HymnDetail() {
   );
 
   useEffect(() => {
-    if (hymn && isFocused) addRecent(String(hymn.id));
-  }, [hymn, addRecent, isFocused]);
+    if (hymn && isFocused && !isPreview) addRecent(String(hymn.id));
+  }, [hymn, addRecent, isFocused, isPreview]);
 
   const lyricFontSize = Math.round(22 * fontSizeMultiplier);
   const lyricLineHeight = Math.round(lyricFontSize * lineHeightMultiplier);
@@ -722,7 +723,77 @@ export default function HymnDetail() {
 
   const quickMenuContent = (
     <View style={styles.quickMenuInner}>
-      {/* 1. Primary Hymn Reactions First — Right under the thumb (Apple iOS 26 inline bar) */}
+      {/* 1. Quiet Flush Cloud Sync Header (1-tap sync at top, zero nested box clutter) */}
+      <Pressable
+        accessibilityRole="button"
+        disabled={isSyncing}
+        onPress={() => void handleCloudSyncPress()}
+        style={({ pressed }) => [
+          styles.cloudStatusRow,
+          pressed && { backgroundColor: menuPressedBg },
+        ]}
+      >
+        <View style={styles.quickActionIconSlot}>
+          {isSyncing ? (
+            <ActivityIndicator size="small" color={menuAccent} />
+          ) : (
+            <AppMenuIcon
+              ios={
+                !user
+                  ? 'icloud'
+                  : syncBlocked
+                    ? 'arrow.clockwise.icloud'
+                    : 'checkmark.icloud.fill'
+              }
+              android={
+                !user
+                  ? 'cloud-queue'
+                  : syncBlocked
+                    ? 'sync'
+                    : 'cloud-done'
+              }
+              size={20}
+              containerSize={22}
+              weight="medium"
+              color={!user ? menuAccent : syncBlocked ? menuAccent : '#34C759'}
+            />
+          )}
+        </View>
+        <View style={styles.cloudStatusCopy}>
+          <Text style={[styles.cloudStatusTitle, { color: theme.onSurface }]} numberOfLines={1}>
+            {user ? user.displayName || t.readerCloudAccountRow : t.authSignIn}
+          </Text>
+          <Text
+            style={[styles.cloudStatusSub, { color: theme.onSurfaceVariant }]}
+            numberOfLines={1}
+          >
+            {user ? syncStatusLabel : t.readerCloudSignInHint}
+          </Text>
+        </View>
+        {user ? (
+          <AppMenuIcon
+            ios="arrow.triangle.2.circlepath"
+            android="sync"
+            size={16}
+            containerSize={19}
+            weight="semibold"
+            color={theme.onSurfaceVariant}
+          />
+        ) : (
+          <AppMenuIcon
+            ios="chevron.right"
+            android="chevron-right"
+            size={14}
+            containerSize={16}
+            weight="semibold"
+            color={theme.onSurfaceVariant}
+          />
+        )}
+      </Pressable>
+
+      <View style={[styles.quickMenuDivider, { backgroundColor: menuDivider }]} />
+
+      {/* 2. Primary Hymn Reactions Bar (Apple iOS 26 inline bar) */}
       <View style={styles.quickReactRow}>
         <Pressable
           accessibilityRole="button"
@@ -828,7 +899,7 @@ export default function HymnDetail() {
 
       <View style={[styles.quickMenuDivider, { backgroundColor: menuDivider }]} />
 
-      {/* 2. Generous 1-Word Action List (iOS 26 .body 17pt typography + inset dividers) */}
+      {/* 3. Generous 1-Word Action List (iOS 26 .body 17pt typography + inset dividers) */}
       <View style={styles.quickActionList}>
         <Pressable
           accessibilityRole="button"
@@ -950,76 +1021,6 @@ export default function HymnDetail() {
           ) : null}
         </Pressable>
       </View>
-
-      <View style={[styles.quickMenuDivider, { backgroundColor: menuDivider }]} />
-
-      {/* 3. Quiet Flush Cloud Sync Footer (1-tap sync, zero nested box clutter) */}
-      <Pressable
-        accessibilityRole="button"
-        disabled={isSyncing}
-        onPress={() => void handleCloudSyncPress()}
-        style={({ pressed }) => [
-          styles.cloudStatusRow,
-          pressed && { backgroundColor: menuPressedBg },
-        ]}
-      >
-        <View style={styles.quickActionIconSlot}>
-          {isSyncing ? (
-            <ActivityIndicator size="small" color={menuAccent} />
-          ) : (
-            <AppMenuIcon
-              ios={
-                !user
-                  ? 'icloud'
-                  : syncBlocked
-                    ? 'arrow.clockwise.icloud'
-                    : 'checkmark.icloud.fill'
-              }
-              android={
-                !user
-                  ? 'cloud-queue'
-                  : syncBlocked
-                    ? 'sync'
-                    : 'cloud-done'
-              }
-              size={20}
-              containerSize={22}
-              weight="medium"
-              color={!user ? menuAccent : syncBlocked ? menuAccent : '#34C759'}
-            />
-          )}
-        </View>
-        <View style={styles.cloudStatusCopy}>
-          <Text style={[styles.cloudStatusTitle, { color: theme.onSurface }]} numberOfLines={1}>
-            {user ? user.displayName || t.readerCloudAccountRow : t.authSignIn}
-          </Text>
-          <Text
-            style={[styles.cloudStatusSub, { color: theme.onSurfaceVariant }]}
-            numberOfLines={1}
-          >
-            {user ? syncStatusLabel : t.readerCloudSignInHint}
-          </Text>
-        </View>
-        {user ? (
-          <AppMenuIcon
-            ios="arrow.triangle.2.circlepath"
-            android="sync"
-            size={16}
-            containerSize={19}
-            weight="semibold"
-            color={theme.onSurfaceVariant}
-          />
-        ) : (
-          <AppMenuIcon
-            ios="chevron.right"
-            android="chevron-right"
-            size={14}
-            containerSize={16}
-            weight="semibold"
-            color={theme.onSurfaceVariant}
-          />
-        )}
-      </Pressable>
     </View>
   );
 
@@ -1027,25 +1028,15 @@ export default function HymnDetail() {
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <Stack.Screen options={screenOptions} />
 
-      {/* ─── Simplified 3-Zone Header (`✕` Left | Mathematically Centered `Himnario EBP` | 1 Cloud/Menu Button Right) ── */}
-      <View
-        style={[
-          styles.headerContainer,
-          { backgroundColor: theme.background, paddingTop: insets.top },
-        ]}
-      >
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.headerSideBtn}
-            onPress={handleClose}
-            activeOpacity={0.65}
-            accessibilityRole="button"
-            accessibilityLabel={t.close}
-          >
-            <MaterialIcons name="close" size={24} color={theme.outline} />
-          </TouchableOpacity>
-
-          <View pointerEvents="none" style={styles.headerTitleCenterWrap}>
+      {/* ─── Header (clean centered emblem in Peek Preview; full 3-zone header in Reader) ── */}
+      {isPreview ? (
+        <View
+          style={[
+            styles.headerContainer,
+            { backgroundColor: theme.background, paddingTop: 14, paddingBottom: 4 },
+          ]}
+        >
+          <View style={styles.previewHeader}>
             <Image
               source={isDarkMode ? HEADER_LOGO_DARK : HEADER_LOGO_LIGHT}
               style={styles.headerLogo}
@@ -1054,54 +1045,85 @@ export default function HymnDetail() {
               accessibilityLabel="El Buen Pastor"
             />
           </View>
-
-          <TouchableOpacity
-            style={[
-              styles.headerSideBtn,
-              quickMenuOpen && {
-                backgroundColor: isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(110,22,25,0.09)',
-                borderRadius: 20,
-              },
-            ]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setQuickMenuOpen((prev) => !prev);
-            }}
-            activeOpacity={0.65}
-            accessibilityRole="button"
-            accessibilityLabel={t.readerQuickActionsButton}
-          >
-            <AppMenuIcon
-              ios={cloudActive ? 'cloud.fill' : 'cloud'}
-              android={cloudActive ? 'cloud' : 'cloud-queue'}
-              size={22}
-              containerSize={24}
-              color={TITLE_COLOR}
-            />
-            {Boolean(user) && !syncBlocked ? (
-              <View
-                style={[
-                  styles.cloudSyncedDot,
-                  {
-                    backgroundColor: '#34C759',
-                    borderColor: theme.background,
-                  },
-                ]}
-              />
-            ) : null}
-          </TouchableOpacity>
         </View>
-      </View>
+      ) : (
+        <View
+          style={[
+            styles.headerContainer,
+            { backgroundColor: theme.background, paddingTop: insets.top },
+          ]}
+        >
+          <View style={styles.header}>
+            <TouchableOpacity
+              style={styles.headerSideBtn}
+              onPress={handleClose}
+              activeOpacity={0.65}
+              accessibilityRole="button"
+              accessibilityLabel={t.close}
+            >
+              <MaterialIcons name="close" size={24} color={theme.outline} />
+            </TouchableOpacity>
+
+            <View pointerEvents="none" style={styles.headerTitleCenterWrap}>
+              <Image
+                source={isDarkMode ? HEADER_LOGO_DARK : HEADER_LOGO_LIGHT}
+                style={styles.headerLogo}
+                resizeMode="contain"
+                accessibilityRole="image"
+                accessibilityLabel="El Buen Pastor"
+              />
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.headerSideBtn,
+                quickMenuOpen && {
+                  backgroundColor: isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(110,22,25,0.09)',
+                  borderRadius: 20,
+                },
+              ]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setQuickMenuOpen((prev) => !prev);
+              }}
+              activeOpacity={0.65}
+              accessibilityRole="button"
+              accessibilityLabel={t.readerQuickActionsButton}
+            >
+              <AppMenuIcon
+                ios={cloudActive ? 'cloud.fill' : 'cloud'}
+                android={cloudActive ? 'cloud' : 'cloud-queue'}
+                size={22}
+                containerSize={24}
+                color={TITLE_COLOR}
+              />
+              {Boolean(user) && !syncBlocked ? (
+                <View
+                  style={[
+                    styles.cloudSyncedDot,
+                    {
+                      backgroundColor: '#34C759',
+                      borderColor: theme.background,
+                    },
+                  ]}
+                />
+              ) : null}
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* ── Status Bar Scrim ──────────────────────────────────── */}
-      <LinearGradient
-        colors={[
-          isDarkMode ? 'rgba(1,1,1,0.92)' : 'rgba(250,245,238,0.95)',
-          isDarkMode ? 'rgba(1,1,1,0.0)' : 'rgba(250,245,238,0.0)',
-        ]}
-        style={[styles.statusBarScrim, { height: insets.top + 14 }]}
-        pointerEvents="none"
-      />
+      {!isPreview ? (
+        <LinearGradient
+          colors={[
+            isDarkMode ? 'rgba(1,1,1,0.92)' : 'rgba(250,245,238,0.95)',
+            isDarkMode ? 'rgba(1,1,1,0.0)' : 'rgba(250,245,238,0.0)',
+          ]}
+          style={[styles.statusBarScrim, { height: insets.top + 14 }]}
+          pointerEvents="none"
+        />
+      ) : null}
 
       {/* ── 120fps 3-Layer Physical Paper-Curl Reader Canvas ──── */}
       <PageFlipTransition
@@ -1109,7 +1131,7 @@ export default function HymnDetail() {
         pageKey={String(id)}
         direction={flipDirection}
         onSwipeFlip={handleSwipeFlip}
-        gestureEnabled={!quickMenuOpen}
+        gestureEnabled={!quickMenuOpen && !isPreview}
         hasPrev={Boolean(prevHymn)}
         hasNext={Boolean(nextHymn)}
         isDarkMode={isDarkMode}
@@ -1318,8 +1340,17 @@ export default function HymnDetail() {
         </View>
       ) : null}
 
-      {/* ─── Bottom Reading Controls (`AA TEXTO | OSCURO` + `▶ Play`) ──── */}
-      {Platform.OS === 'android' ? (
+      {/* ─── Bottom Reading Controls (hidden in iOS Peek Preview for clean editorial lyrics) ──── */}
+      {isPreview ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[
+            isDarkMode ? 'rgba(1,1,1,0)' : 'rgba(252,249,242,0)',
+            isDarkMode ? 'rgba(1,1,1,0.92)' : 'rgba(252,249,242,0.94)',
+          ]}
+          style={[styles.bottomScrim, { height: 54 }]}
+        />
+      ) : Platform.OS === 'android' ? (
         <AndroidReaderControls
           onText={() => setTextSizeSheetVisible(true)}
           onTheme={toggleTheme}
@@ -1465,8 +1496,8 @@ export default function HymnDetail() {
         </>
       )}
 
-      {/* ── Prev / Next hymn navigation buttons (fast interruptible desktop-speed flipping) ── */}
-      {prevHymn ? (
+      {/* ── Prev / Next hymn navigation buttons (hidden in iOS Peek Preview) ── */}
+      {!isPreview && prevHymn ? (
         <TouchableOpacity
           style={[
             styles.hymnNavBtn,
@@ -1483,7 +1514,7 @@ export default function HymnDetail() {
           </Text>
         </TouchableOpacity>
       ) : null}
-      {nextHymn ? (
+      {!isPreview && nextHymn ? (
         <TouchableOpacity
           style={[
             styles.hymnNavBtn,
@@ -1614,6 +1645,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingBottom: 6,
   },
+  previewHeader: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 34,
+  },
   headerSideBtn: {
     width: 40,
     height: 40,
@@ -1682,7 +1718,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
     paddingHorizontal: 2,
-    paddingTop: 2,
+    paddingVertical: 1,
   },
   quickReactChip: {
     height: 44,
