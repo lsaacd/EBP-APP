@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 9, 2026 — Refined `TextSizeSheet` UI: Recessed `DialRuler` with Seamless Edge Fade, Centered Readout & Apple-Style Left-Right `BrightnessPillBar` (`2.1.0-sdk58-1` iOS OTA #9)
+
+- **Changes (`himnario/components/DialRuler.tsx`, `himnario/components/BrightnessPillBar.tsx`, `himnario/components/TextSizeSheet.tsx`):**
+  - **Recessed `DialRuler` & Seamless Edge Fade:** Seated `DialRuler` inside a continuous `44pt` pill capsule with a crisp center needle + `4pt` top pointer dot, and updated tick falloff so edge ticks dissolve smoothly to `0%` opacity with zero rectangular clipping over transparent Liquid Glass.
+  - **Apple-Style Left-Right `BrightnessPillBar`:** Replaced tick marks on the **Brillo** tab with a full-width `44pt` Control Center–style horizontal pill scroller supporting instant tap-anywhere + 120Hz left/right drag scrubbing, pill-capped luminous fill bar, auto-contrasting left/right sun icons, and `10%` / endpoint haptics.
+  - **Simplified Centered Readout Row:** Removed redundant tab title labels in `TextSizeSheet.tsx` in favor of a mathematically centered bold tabular pill (`22 px` editable, `1.40×`, `77%`) directly over the active dial/bar, with an unobtrusive right `Restablecer`/`Automático` pill when modified.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #9 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a25afd-ab5c-774c-b115-cc8d2c961b9c` (`https://u.expo.dev/update/01a25afd-ab5c-774c-b115-cc8d2c961b9c`, group `5af4b0e7-028a-45ff-a1f2-20616fe75aff`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `python scripts/audit-secrets.py` (`0` findings), and Metro iOS bundle export (`138` assets).
+
 ## December 9, 2026 — Tactile `DialRuler` Text Controls, Native `<Stack.Toolbar>` `formSheet` Headers, `MiniPlayer` Swipe Haptics & Pulse, and Global `Reduce Transparency` Safeguard (`2.1.0-sdk58-1` iOS OTA #8)
 
 - **Changes (`himnario/components/DialRuler.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/utils/useAccessibilityPrefs.ts`, `himnario/components/GlassSurface.tsx`, `himnario/components/MiniPlayer.tsx`, `himnario/app/_layout.tsx`, `himnario/app/about-sheet.tsx`, `himnario/app/feedback-sheet.tsx`, `himnario/components/AuthSheet.tsx`):**

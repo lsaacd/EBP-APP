@@ -1,5 +1,17 @@
 # App editing
 
+## December 9, 2026 — Refined `TextSizeSheet` UI: Recessed `DialRuler` with Seamless Edge Fade, Centered Readout & Apple-Style Left-Right `BrightnessPillBar` (`2.1.0-sdk58-1` iOS OTA #9)
+
+- **Changes (`himnario/components/DialRuler.tsx`, `himnario/components/BrightnessPillBar.tsx`, `himnario/components/TextSizeSheet.tsx`):**
+  - Seated `DialRuler` inside a soft recessed `44pt` continuous pill capsule with top pointer dot + center needle, and tuned tick opacity falloff (`0%` at edges) to eliminate rectangular clipping over transparent Liquid Glass.
+  - Built `BrightnessPillBar.tsx` — a full-width `44pt` Control Center–style horizontal left-to-right pill scroller (tap-anywhere + 120Hz pan, pill-capped fill, auto-contrasting left/right sun icons, `10%` & endpoint haptics) for the **Brillo** tab.
+  - Simplified `TextSizeSheet.tsx` with a mathematically centered bold tabular value pill (`22 px`, `1.40×`, `77%`) and unobtrusive right `Restablecer`/`Automático` pill when overridden.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #9 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25afd-ab5c-774c-b115-cc8d2c961b9c`** (`https://u.expo.dev/update/01a25afd-ab5c-774c-b115-cc8d2c961b9c`, group `5af4b0e7-028a-45ff-a1f2-20616fe75aff`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `python scripts/audit-secrets.py` (`0` findings), and Metro iOS bundle export (`138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — Tactile `DialRuler` Text Controls, Native `<Stack.Toolbar>` `formSheet` Headers, `MiniPlayer` Swipe Haptics/Pulse & Global `Reduce Transparency` Safeguard (`2.1.0-sdk58-1` iOS OTA #8)
 
 - **Changes (`himnario/components/DialRuler.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/utils/useAccessibilityPrefs.ts`, `himnario/components/GlassSurface.tsx`, `himnario/components/MiniPlayer.tsx`, `himnario/app/_layout.tsx`, `himnario/app/about-sheet.tsx`, `himnario/app/feedback-sheet.tsx`, `himnario/components/AuthSheet.tsx`):**

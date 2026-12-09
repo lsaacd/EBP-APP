@@ -2,10 +2,10 @@
  * TextSizeSheet — Compact iOS 26/27 Liquid Glass floating hover popover anchored
  * directly above the bottom reader bar / MiniPlayer.
  *
- * Combines a native iOS 26/27 SwiftUI segmented Liquid Glass switcher
- * (`Tamaño` | `Espacio` | `Brillo`) with a Deargrain-inspired tactile magnifying
- * `DialRuler` + precision step buttons, cutting popover height in half so ~80% of
- * the live hymn stays unobstructed while dialing.
+ * - Native iOS 26/27 SwiftUI segmented Liquid Glass switcher (`Tamaño` | `Espacio` | `Brillo`)
+ * - Centered tabular value readout directly above the control with unobtrusive right Reset/Auto
+ * - Deargrain-inspired tactile `DialRuler` inside a recessed capsule for `Tamaño` & `Espacio`
+ * - Apple Control Center-style left-to-right interactive `BrightnessPillBar` for `Brillo`
  */
 import SheetGrabber from './SheetGrabber';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -41,6 +41,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
 import { fonts } from '../theme/theme';
+import BrightnessPillBar from './BrightnessPillBar';
 import DialRuler from './DialRuler';
 import GlassSurface from './GlassSurface';
 import LiquidGlassSegmented, { type LiquidSegmentItem } from './LiquidGlassSegmented';
@@ -76,7 +77,7 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
   } = useTheme();
   const { t } = useLanguage();
   const { currentHymnId, showFullPlayer, miniPlayerHeight } = useNowPlaying();
-  const { reduceMotion, reduceTransparency } = useAccessibilityPrefs();
+  const { reduceMotion } = useAccessibilityPrefs();
   const insets = useSafeAreaInsets();
   const isIOS = Platform.OS === 'ios';
   const swiftUI = isIOS ? getExpoSwiftUI() : null;
@@ -253,17 +254,14 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
 
   const scheme = isDarkMode ? 'dark' : 'light';
   const accentColor = isDarkMode ? '#FDF9F2' : theme.primary;
-  const tickColor = isDarkMode ? 'rgba(255,255,255,0.88)' : 'rgba(28,24,22,0.78)';
-  const rulerFadeEdgeColor = !isIOS
-    ? theme.surfaceVariants.containerLow
-    : reduceTransparency
-      ? isDarkMode
-        ? '#1C1C1E'
-        : '#FFFFFF'
-      : undefined;
-  const chipBg = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(23,18,17,0.06)';
-  const chipActiveBg = isDarkMode ? '#FDF9F2' : theme.primary;
-  const chipActiveInk = isDarkMode ? '#141112' : '#FFFFFF';
+  const accentInk = isDarkMode ? '#141112' : '#FFFFFF';
+  const tickColor = isDarkMode ? 'rgba(255,255,255,0.90)' : 'rgba(28,24,22,0.82)';
+  const trackBg = isDarkMode ? 'rgba(255,255,255,0.09)' : 'rgba(28,24,22,0.06)';
+  const trackBorder = isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(28,24,22,0.09)';
+  const stepBtnBg = isDarkMode ? 'rgba(255,255,255,0.11)' : 'rgba(28,24,22,0.07)';
+  const chipBg = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(28,24,22,0.06)';
+  const chipActiveBg = accentColor;
+  const chipActiveInk = accentInk;
 
   const leadingPresets = [
     { label: t.leadingCompact, value: 1.0 },
@@ -332,66 +330,52 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
         <View style={styles.switcherWrap}>{renderModeSwitcher()}</View>
       </GestureDetector>
 
-      {/* Active Control Surface — Only ONE focused scroller visible at a time */}
+      {/* Active Control Surface — Centered readout directly over the active instrument */}
       {resolvedTab === 'size' ? (
         <View style={styles.panelBody}>
-          <View style={styles.headerRow}>
-            <Text style={[styles.title, { color: theme.onSurface }]} numberOfLines={1}>
-              {t.textSizeTitle}
-            </Text>
+          <View style={styles.readoutRow}>
+            <View style={styles.readoutSide} />
 
-            <View style={styles.headerActions}>
-              <View
-                style={[
-                  styles.pxInputWrap,
-                  {
-                    backgroundColor: theme.surfaceVariants.containerHighest,
-                    borderColor: theme.outlineVariant + '44',
-                  },
-                ]}
-              >
-                <TextInput
-                  value={inputText}
-                  onChangeText={setDraftPx}
-                  onFocus={() => setDraftPx(String(currentPx))}
-                  onBlur={handleInputCommit}
-                  onSubmitEditing={handleInputCommit}
-                  keyboardType="number-pad"
-                  returnKeyType="done"
-                  maxLength={2}
-                  selectTextOnFocus
-                  style={[styles.pxInput, { color: accentColor }]}
-                  accessibilityLabel={t.textSizeTitle}
-                />
-                <Text style={[styles.pxUnit, { color: theme.onSurfaceVariant }]}>px</Text>
-              </View>
+            <View
+              style={[
+                styles.centerInputPill,
+                {
+                  backgroundColor: trackBg,
+                  borderColor: trackBorder,
+                },
+              ]}
+            >
+              <TextInput
+                value={inputText}
+                onChangeText={setDraftPx}
+                onFocus={() => setDraftPx(String(currentPx))}
+                onBlur={handleInputCommit}
+                onSubmitEditing={handleInputCommit}
+                keyboardType="number-pad"
+                returnKeyType="done"
+                maxLength={2}
+                selectTextOnFocus
+                style={[styles.pxInput, { color: accentColor }]}
+                accessibilityLabel={t.textSizeTitle}
+              />
+              <Text style={[styles.pxUnit, { color: theme.onSurfaceVariant }]}>px</Text>
+            </View>
 
-              <TouchableOpacity
-                style={[
-                  styles.resetBtn,
-                  {
-                    backgroundColor: isDefaultSize
-                      ? theme.surfaceVariants.containerHighest
-                      : theme.primary + '16',
-                    opacity: isDefaultSize ? 0.45 : 1,
-                  },
-                ]}
-                disabled={isDefaultSize}
-                activeOpacity={0.7}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  applyPx(BASE_PX, false);
-                }}
-              >
-                <Text
-                  style={[
-                    styles.resetText,
-                    { color: isDefaultSize ? theme.onSurfaceVariant : accentColor },
-                  ]}
+            <View style={[styles.readoutSide, styles.readoutSideRight]}>
+              {!isDefaultSize ? (
+                <TouchableOpacity
+                  style={[styles.resetPill, { backgroundColor: chipBg }]}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    applyPx(BASE_PX, false);
+                  }}
                 >
-                  {t.textSizeReset}
-                </Text>
-              </TouchableOpacity>
+                  <Text style={[styles.resetText, { color: accentColor }]}>
+                    {t.textSizeReset}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </View>
 
@@ -400,7 +384,8 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               style={[
                 styles.stepBtn,
                 {
-                  backgroundColor: theme.surfaceVariants.containerHighest,
+                  backgroundColor: stepBtnBg,
+                  borderColor: trackBorder,
                   opacity: currentPx <= MIN_PX ? 0.35 : 1,
                 },
               ]}
@@ -413,7 +398,7 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               accessibilityRole="button"
               accessibilityLabel={t.textSizeDecrease}
             >
-              <MaterialIcons name="remove" size={20} color={accentColor} />
+              <MaterialIcons name="remove" size={19} color={accentColor} />
             </TouchableOpacity>
 
             <DialRuler
@@ -426,7 +411,8 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               onChange={handleSizeRulerChange}
               accentColor={accentColor}
               tickColor={tickColor}
-              fadeEdgeColor={rulerFadeEdgeColor}
+              trackBackgroundColor={trackBg}
+              trackBorderColor={trackBorder}
               accessibilityLabel={t.textSizeTitle}
               accessibilityValueText={`${currentPx} px`}
               reduceMotion={reduceMotion}
@@ -436,7 +422,8 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               style={[
                 styles.stepBtn,
                 {
-                  backgroundColor: theme.surfaceVariants.containerHighest,
+                  backgroundColor: stepBtnBg,
+                  borderColor: trackBorder,
                   opacity: currentPx >= MAX_PX ? 0.35 : 1,
                 },
               ]}
@@ -449,50 +436,36 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               accessibilityRole="button"
               accessibilityLabel={t.textSizeIncrease}
             >
-              <MaterialIcons name="add" size={20} color={accentColor} />
+              <MaterialIcons name="add" size={19} color={accentColor} />
             </TouchableOpacity>
           </View>
         </View>
       ) : resolvedTab === 'spacing' ? (
         <View style={styles.panelBody}>
-          <View style={styles.headerRow}>
-            <Text style={[styles.title, { color: theme.onSurface }]} numberOfLines={1}>
-              {t.lineSpacingTitle}
-            </Text>
+          <View style={styles.readoutRow}>
+            <View style={styles.readoutSide} />
 
-            <View style={styles.headerActions}>
-              <View style={[styles.valuePill, { backgroundColor: chipBg }]}>
-                <Text style={[styles.valuePillText, { color: accentColor }]}>
-                  {`${lineHeightMultiplier.toFixed(2)}×`}
-                </Text>
-              </View>
+            <View style={[styles.centerValuePill, { backgroundColor: trackBg, borderColor: trackBorder }]}>
+              <Text style={[styles.centerValueText, { color: accentColor }]}>
+                {`${lineHeightMultiplier.toFixed(2)}×`}
+              </Text>
+            </View>
 
-              <TouchableOpacity
-                style={[
-                  styles.resetBtn,
-                  {
-                    backgroundColor: isDefaultLeading
-                      ? theme.surfaceVariants.containerHighest
-                      : theme.primary + '16',
-                    opacity: isDefaultLeading ? 0.45 : 1,
-                  },
-                ]}
-                disabled={isDefaultLeading}
-                activeOpacity={0.7}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  applyLeading(DEFAULT_LINE_HEIGHT_MULTIPLIER, false);
-                }}
-              >
-                <Text
-                  style={[
-                    styles.resetText,
-                    { color: isDefaultLeading ? theme.onSurfaceVariant : accentColor },
-                  ]}
+            <View style={[styles.readoutSide, styles.readoutSideRight]}>
+              {!isDefaultLeading ? (
+                <TouchableOpacity
+                  style={[styles.resetPill, { backgroundColor: chipBg }]}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    applyLeading(DEFAULT_LINE_HEIGHT_MULTIPLIER, false);
+                  }}
                 >
-                  {t.textSizeReset}
-                </Text>
-              </TouchableOpacity>
+                  <Text style={[styles.resetText, { color: accentColor }]}>
+                    {t.textSizeReset}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </View>
 
@@ -501,7 +474,8 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               style={[
                 styles.stepBtn,
                 {
-                  backgroundColor: theme.surfaceVariants.containerHighest,
+                  backgroundColor: stepBtnBg,
+                  borderColor: trackBorder,
                   opacity: canDecreaseLeading ? 1 : 0.35,
                 },
               ]}
@@ -514,7 +488,7 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               accessibilityRole="button"
               accessibilityLabel={t.lineSpacingDecrease}
             >
-              <MaterialIcons name="remove" size={20} color={accentColor} />
+              <MaterialIcons name="remove" size={19} color={accentColor} />
             </TouchableOpacity>
 
             <DialRuler
@@ -527,7 +501,8 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               onChange={handleLeadingRulerChange}
               accentColor={accentColor}
               tickColor={tickColor}
-              fadeEdgeColor={rulerFadeEdgeColor}
+              trackBackgroundColor={trackBg}
+              trackBorderColor={trackBorder}
               accessibilityLabel={t.lineSpacingTitle}
               accessibilityValueText={`${lineHeightMultiplier.toFixed(2)}×`}
               reduceMotion={reduceMotion}
@@ -537,7 +512,8 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               style={[
                 styles.stepBtn,
                 {
-                  backgroundColor: theme.surfaceVariants.containerHighest,
+                  backgroundColor: stepBtnBg,
+                  borderColor: trackBorder,
                   opacity: canIncreaseLeading ? 1 : 0.35,
                 },
               ]}
@@ -550,11 +526,10 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               accessibilityRole="button"
               accessibilityLabel={t.lineSpacingIncrease}
             >
-              <MaterialIcons name="add" size={20} color={accentColor} />
+              <MaterialIcons name="add" size={19} color={accentColor} />
             </TouchableOpacity>
           </View>
 
-          {/* Quick tactile presets (plus full 0.85×–2.60× precision on the slider above) */}
           <View style={styles.presetsRow}>
             {leadingPresets.map((preset) => {
               const active = Math.abs(lineHeightMultiplier - preset.value) < 0.03;
@@ -590,18 +565,19 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
         </View>
       ) : (
         <View style={styles.panelBody}>
-          <View style={styles.headerRow}>
-            <Text style={[styles.title, { color: theme.onSurface }]} numberOfLines={1}>
-              {t.brightnessTitle}
-            </Text>
+          <View style={styles.readoutRow}>
+            <View style={styles.readoutSide} />
 
-            <View style={styles.headerActions}>
-              <Text style={[styles.sectionVal, { color: theme.onSurfaceVariant }]}>
+            <View style={[styles.centerValuePill, { backgroundColor: trackBg, borderColor: trackBorder }]}>
+              <Text style={[styles.centerValueText, { color: accentColor }]}>
                 {`${brightnessPct ?? 50}%`}
               </Text>
+            </View>
+
+            <View style={[styles.readoutSide, styles.readoutSideRight]}>
               {brightnessOverridden ? (
                 <TouchableOpacity
-                  style={[styles.resetBtn, { backgroundColor: theme.primary + '16' }]}
+                  style={[styles.resetPill, { backgroundColor: chipBg }]}
                   activeOpacity={0.7}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -621,25 +597,20 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
             </View>
           </View>
 
-          <View style={styles.controlsRow}>
-            <MaterialIcons name="brightness-low" size={20} color={theme.onSurfaceVariant} />
-            <DialRuler
-              key="brightness"
-              value={brightnessPct ?? 50}
-              min={8}
-              max={100}
-              step={1}
-              majorStep={10}
-              onChange={applyBrightness}
-              accentColor={accentColor}
-              tickColor={tickColor}
-              fadeEdgeColor={rulerFadeEdgeColor}
-              accessibilityLabel={t.brightnessTitle}
-              accessibilityValueText={`${brightnessPct ?? 50}%`}
-              reduceMotion={reduceMotion}
-            />
-            <MaterialIcons name="brightness-high" size={21} color={accentColor} />
-          </View>
+          {/* Apple Control Center / Apple Books horizontal left-to-right pill scroller */}
+          <BrightnessPillBar
+            value={brightnessPct ?? 50}
+            min={8}
+            max={100}
+            onChange={applyBrightness}
+            fillColor={accentColor}
+            fillIconColor={accentInk}
+            trackColor={trackBg}
+            trackBorderColor={trackBorder}
+            trackIconColor={theme.onSurfaceVariant}
+            accessibilityLabel={t.brightnessTitle}
+            reduceMotion={reduceMotion}
+          />
         </View>
       )}
     </View>
@@ -677,7 +648,6 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
                   { marginBottom: iosPopoverBottom },
                 ]}
               >
-                {/* Small grabber pill at the top matching v2.0.0 */}
                 <SheetGrabber />
                 <GlassSurface intensity={65} style={styles.iosPopover}>
                   {content}
@@ -713,7 +683,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   iosBackdropBg: {
-    backgroundColor: 'rgba(0,0,0,0.12)',
+    backgroundColor: 'rgba(0,0,0,0.10)',
   },
   androidBackdropBg: {
     backgroundColor: 'rgba(0,0,0,0.28)',
@@ -725,10 +695,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
   },
   iosPopover: {
-    borderRadius: 24,
+    borderRadius: 26,
     borderCurve: 'continuous',
     paddingHorizontal: 16,
-    paddingTop: 14,
+    paddingTop: 13,
     paddingBottom: 15,
     maxWidth: 540,
     width: '100%',
@@ -737,7 +707,7 @@ const styles = StyleSheet.create({
   androidSheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     paddingTop: 10,
     elevation: 16,
     maxWidth: 600,
@@ -745,7 +715,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   inner: {
-    gap: 12,
+    gap: 11,
   },
   switcherWrap: {
     width: '100%',
@@ -757,78 +727,77 @@ const styles = StyleSheet.create({
   panelBody: {
     gap: 10,
   },
-  headerRow: {
+  readoutRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    minHeight: 30,
   },
-  title: {
-    ...fonts.sansSemiBold,
-    fontSize: 15.5,
-    flexShrink: 1,
-  },
-  headerActions: {
+  readoutSide: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
   },
-  pxInputWrap: {
+  readoutSideRight: {
+    justifyContent: 'flex-end',
+  },
+  centerInputPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
     gap: 3,
   },
   pxInput: {
     ...fonts.sansBold,
-    fontSize: 14,
-    minWidth: 26,
-    textAlign: 'right',
+    fontSize: 15,
+    minWidth: 24,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
     padding: 0,
   },
   pxUnit: {
-    ...fonts.sansMedium,
-    fontSize: 12,
-    opacity: 0.7,
+    ...fonts.sansSemiBold,
+    fontSize: 12.5,
+    opacity: 0.72,
   },
-  valuePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
+  centerValuePill: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 4,
   },
-  valuePillText: {
+  centerValueText: {
     ...fonts.sansBold,
-    fontSize: 13.5,
+    fontSize: 15,
     fontVariant: ['tabular-nums'],
   },
-  resetBtn: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 10,
+  resetPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
   resetText: {
     ...fonts.sansSemiBold,
-    fontSize: 12.5,
+    fontSize: 12,
   },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   stepBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  sectionVal: {
-    ...fonts.sansSemiBold,
-    fontSize: 13.5,
-    fontVariant: ['tabular-nums'],
   },
   presetsRow: {
     flexDirection: 'row',

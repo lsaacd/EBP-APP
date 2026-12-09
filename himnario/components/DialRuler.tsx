@@ -1,9 +1,10 @@
 /**
  * DialRuler — Tactile magnifying tick-ruler control inspired by Apple Camera / Deargrain.
  *
- * - Horizontal snapping scroll strip centered under a fixed accent indicator needle.
+ * - Horizontal snapping scroll strip seated inside a soft recessed continuous capsule.
  * - Marks near the center needle smoothly magnify (Gaussian bell curve) and brighten
- *   on the 120Hz UI thread via Reanimated `useAnimatedScrollHandler`.
+ *   on the 120Hz UI thread, while edge marks dissolve cleanly to 0% opacity with zero
+ *   hard rectangular clipping on transparent Liquid Glass.
  * - Velocity-throttled haptics: crisp rigid impact on whole-stop marks, light selection
  *   tick on minor steps.
  * - Two-way synced: external button/preset/reset changes glide the ruler to match.
@@ -25,7 +26,6 @@ import Animated, {
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from '../utils/haptics';
 
 const TICK_SPACING = 11;
@@ -37,13 +37,15 @@ export interface DialRulerProps {
   min: number;
   max: number;
   step: number;
-  /** Interval for taller "whole stop" marks (e.g. every 4px, 0.20x, or 10%). */
+  /** Interval for taller "whole stop" marks (e.g. every 4px or 0.20x). */
   majorStep: number;
   onChange: (nextValue: number) => void;
   accentColor: string;
   tickColor: string;
-  /** Optional edge fade color matching the sheet/popover surface; omit on transparent glass. */
-  fadeEdgeColor?: string;
+  /** Soft recessed pill fill behind the dial track. */
+  trackBackgroundColor: string;
+  /** Subtle hairline outline around the recessed pill track. */
+  trackBorderColor: string;
   accessibilityLabel: string;
   accessibilityValueText: string;
   reduceMotion?: boolean;
@@ -65,22 +67,23 @@ const DialTick = memo(function DialTick({
   tickColor,
 }: DialTickProps) {
   const tickCenter = index * TICK_SPACING;
-  const baseHeight = isMajor ? 17 : 10;
+  const baseHeight = isMajor ? 16 : 9;
 
   const animStyle = useAnimatedStyle(() => {
-    const half = Math.max(halfWidth.value, 60);
+    const half = Math.max(halfWidth.value, 56);
     const dist = Math.min(Math.abs(tickCenter - scrollX.value) / half, 1);
-    const nearness = 1 - dist * dist * (3 - 2 * dist);
-    const focus = Math.exp(-Math.pow(dist / 0.24, 2));
-    const scaleY = 0.8 + 0.65 * focus;
-    const scaleX = 1 + 0.32 * focus;
-    const opacity = 0.22 + 0.78 * nearness;
+    // Smoothly dissolves to 0% before the capsule edges so ticks never hard-clip on glass.
+    const edgeFade = Math.max(0, 1 - Math.pow(dist / 0.94, 2.2));
+    const focus = Math.exp(-Math.pow(dist / 0.25, 2));
+    const scaleY = 0.85 + 0.55 * focus;
+    const scaleX = 1 + 0.28 * focus;
+    const opacity = edgeFade * ((isMajor ? 0.42 : 0.28) + 0.58 * focus);
 
     return {
       opacity,
       transform: [{ scaleX }, { scaleY }],
     };
-  }, [tickCenter]);
+  }, [isMajor, tickCenter]);
 
   return (
     <View style={styles.tickSlot}>
@@ -115,14 +118,15 @@ export default function DialRuler({
   onChange,
   accentColor,
   tickColor,
-  fadeEdgeColor,
+  trackBackgroundColor,
+  trackBorderColor,
   accessibilityLabel,
   accessibilityValueText,
   reduceMotion = false,
 }: DialRulerProps) {
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const [rulerWidth, setRulerWidth] = useState(0);
-  const halfWidth = useSharedValue(120);
+  const halfWidth = useSharedValue(110);
 
   const count = useMemo(() => {
     if (step <= 0 || max <= min) return 1;
@@ -248,7 +252,6 @@ export default function DialRuler({
     }
   }, [currentIndex, lastEmittedIndex, reduceMotion, rulerWidth, scrollRef, scrollX]);
 
-  // Reset positioning flag if range bounds change (e.g. switching tabs cleanly)
   useEffect(() => {
     hasPositionedRef.current = false;
   }, [min, max, step]);
@@ -265,7 +268,12 @@ export default function DialRuler({
 
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      const delta = event.nativeEvent.actionName === 'increment' ? 1 : event.nativeEvent.actionName === 'decrement' ? -1 : 0;
+      const delta =
+        event.nativeEvent.actionName === 'increment'
+          ? 1
+          : event.nativeEvent.actionName === 'decrement'
+            ? -1
+            : 0;
       if (!delta) return;
       const nextIdx = Math.min(count - 1, Math.max(0, currentIndex + delta));
       if (nextIdx === currentIndex) return;
@@ -278,7 +286,13 @@ export default function DialRuler({
 
   return (
     <View
-      style={styles.root}
+      style={[
+        styles.root,
+        {
+          backgroundColor: trackBackgroundColor,
+          borderColor: trackBorderColor,
+        },
+      ]}
       onLayout={handleLayout}
       accessible
       accessibilityRole="adjustable"
@@ -321,28 +335,9 @@ export default function DialRuler({
         </Animated.ScrollView>
       ) : null}
 
-      {/* Optional subtle edge vignette on opaque Android/reduced-transparency surfaces */}
-      {fadeEdgeColor ? (
-        <>
-          <LinearGradient
-            pointerEvents="none"
-            colors={[fadeEdgeColor, 'rgba(0,0,0,0)']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.leftFade}
-          />
-          <LinearGradient
-            pointerEvents="none"
-            colors={['rgba(0,0,0,0)', fadeEdgeColor]}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.rightFade}
-          />
-        </>
-      ) : null}
-
-      {/* Fixed center indicator needle (Deargrain style) */}
+      {/* Fixed center indicator needle + top dot pointer */}
       <View pointerEvents="none" style={styles.needleWrap}>
+        <View style={[styles.needleDot, { backgroundColor: accentColor }]} />
         <View style={[styles.needle, { backgroundColor: accentColor }]} />
       </View>
     </View>
@@ -353,6 +348,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     height: RULER_HEIGHT,
+    borderRadius: RULER_HEIGHT / 2,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     overflow: 'hidden',
   },
@@ -365,6 +363,7 @@ const styles = StyleSheet.create({
     height: RULER_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingTop: 5,
   },
   tickBar: {
     borderRadius: 999,
@@ -378,23 +377,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  needleDot: {
+    position: 'absolute',
+    top: 4,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+  },
   needle: {
+    marginTop: 5,
     width: 2.5,
-    height: 30,
+    height: 22,
     borderRadius: 999,
-  },
-  leftFade: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 24,
-  },
-  rightFade: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: 24,
   },
 });
