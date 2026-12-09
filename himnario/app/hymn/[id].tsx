@@ -690,7 +690,7 @@ export default function HymnDetail() {
     ? t.authSyncingStatus
     : syncBlocked
       ? t.readerSyncNowHint
-      : t.authSyncedStatus;
+      : t.readerSyncedShort;
 
   const menuAccent = isDarkMode ? '#FCF9F2' : theme.primary;
   const menuDivider = isDarkMode ? 'rgba(255,255,255,0.11)' : 'rgba(23,18,17,0.09)';
@@ -700,81 +700,7 @@ export default function HymnDetail() {
 
   const quickMenuContent = (
     <View style={styles.quickMenuInner}>
-      {/* 1. Direct One-Tap Cloud Sync Row (syncs immediately when signed in; no second Auth popup) */}
-      <Pressable
-        accessibilityRole="button"
-        disabled={isSyncing}
-        onPress={() => void handleCloudSyncPress()}
-        style={({ pressed }) => [
-          styles.cloudStatusCard,
-          { backgroundColor: pressed ? menuPressedBg : menuChipBg },
-        ]}
-      >
-        <View
-          style={[
-            styles.cloudIconCircle,
-            {
-              backgroundColor: isDarkMode ? 'rgba(252,249,242,0.12)' : 'rgba(110,22,25,0.10)',
-            },
-          ]}
-        >
-          {isSyncing ? (
-            <ActivityIndicator size="small" color={menuAccent} />
-          ) : (
-            <AppMenuIcon
-              ios={
-                !user
-                  ? 'icloud'
-                  : syncBlocked
-                    ? 'arrow.clockwise.icloud'
-                    : 'checkmark.icloud.fill'
-              }
-              android={
-                !user
-                  ? 'cloud-queue'
-                  : syncBlocked
-                    ? 'sync'
-                    : 'cloud-done'
-              }
-              size={18}
-              containerSize={20}
-              color={!user ? menuAccent : syncBlocked ? menuAccent : '#34C759'}
-            />
-          )}
-        </View>
-        <View style={styles.cloudStatusCopy}>
-          <Text style={[styles.cloudStatusTitle, { color: theme.onSurface }]} numberOfLines={1}>
-            {user ? user.displayName || t.readerCloudAccountRow : t.authSignIn}
-          </Text>
-          <Text
-            style={[styles.cloudStatusSub, { color: theme.onSurfaceVariant }]}
-            numberOfLines={1}
-          >
-            {user ? syncStatusLabel : t.readerCloudSignInHint}
-          </Text>
-        </View>
-        {user ? (
-          <AppMenuIcon
-            ios="arrow.triangle.2.circlepath"
-            android="sync"
-            size={15}
-            containerSize={18}
-            weight="semibold"
-            color={menuAccent}
-          />
-        ) : (
-          <AppMenuIcon
-            ios="chevron.right"
-            android="chevron-right"
-            size={13}
-            containerSize={15}
-            weight="semibold"
-            color={theme.onSurfaceVariant}
-          />
-        )}
-      </Pressable>
-
-      {/* 2. Compact Favorite & Reaction Chips */}
+      {/* 1. Primary Hymn Reactions First — Right under the thumb (Apple iOS 26 inline bar) */}
       <View style={styles.quickReactRow}>
         <Pressable
           accessibilityRole="button"
@@ -792,8 +718,9 @@ export default function HymnDetail() {
           <AppMenuIcon
             ios={hymnIsFav ? 'bookmark.fill' : 'bookmark'}
             android={hymnIsFav ? 'bookmark' : 'bookmark-border'}
-            size={15}
-            containerSize={17}
+            size={17}
+            containerSize={19}
+            weight="semibold"
             color={hymnIsFav ? menuAccent : theme.onSurface}
           />
           <Text
@@ -816,6 +743,7 @@ export default function HymnDetail() {
           }}
           style={({ pressed }) => [
             styles.quickReactChip,
+            styles.quickReactIconChip,
             {
               backgroundColor: hymnSummary.myReaction === 1 ? menuChipActiveBg : menuChipBg,
               opacity: pressed ? 0.72 : 1,
@@ -825,15 +753,16 @@ export default function HymnDetail() {
           <AppMenuIcon
             ios={hymnSummary.myReaction === 1 ? 'hand.thumbsup.fill' : 'hand.thumbsup'}
             android={hymnSummary.myReaction === 1 ? 'thumb-up' : 'thumb-up-off-alt'}
-            size={15}
-            containerSize={17}
+            size={17}
+            containerSize={19}
+            weight="semibold"
             color={hymnSummary.myReaction === 1 ? menuAccent : theme.onSurface}
           />
           {hymnSummary.likesCount > 0 ? (
             <Text
               style={[
                 styles.quickReactCount,
-                { color: hymnSummary.myReaction === 1 ? menuAccent : theme.onSurfaceVariant },
+                { color: hymnSummary.myReaction === 1 ? menuAccent : theme.onSurface },
               ]}
             >
               {String(hymnSummary.likesCount)}
@@ -850,6 +779,7 @@ export default function HymnDetail() {
           }}
           style={({ pressed }) => [
             styles.quickReactChip,
+            styles.quickReactIconChip,
             {
               backgroundColor: hymnSummary.myReaction === -1 ? menuChipActiveBg : menuChipBg,
               opacity: pressed ? 0.72 : 1,
@@ -859,8 +789,9 @@ export default function HymnDetail() {
           <AppMenuIcon
             ios={hymnSummary.myReaction === -1 ? 'hand.thumbsdown.fill' : 'hand.thumbsdown'}
             android={hymnSummary.myReaction === -1 ? 'thumb-down' : 'thumb-down-off-alt'}
-            size={15}
-            containerSize={17}
+            size={17}
+            containerSize={19}
+            weight="semibold"
             color={hymnSummary.myReaction === -1 ? menuAccent : theme.onSurface}
           />
           {isAdmin &&
@@ -875,7 +806,7 @@ export default function HymnDetail() {
 
       <View style={[styles.quickMenuDivider, { backgroundColor: menuDivider }]} />
 
-      {/* 3. Action List: Save to Playlist, Projector, Share / Print PDF, Comments */}
+      {/* 2. Generous 1-Word Action List (iOS 26 .body 17pt typography + inset dividers) */}
       <View style={styles.quickActionList}>
         <Pressable
           accessibilityRole="button"
@@ -889,17 +820,22 @@ export default function HymnDetail() {
             pressed && { backgroundColor: menuPressedBg },
           ]}
         >
-          <AppMenuIcon
-            ios="text.badge.plus"
-            android="playlist-add"
-            size={18}
-            containerSize={20}
-            color={menuAccent}
-          />
+          <View style={styles.quickActionIconSlot}>
+            <AppMenuIcon
+              ios="text.badge.plus"
+              android="playlist-add"
+              size={20}
+              containerSize={22}
+              weight="medium"
+              color={menuAccent}
+            />
+          </View>
           <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
             {t.readerAddToPlaylist}
           </Text>
         </Pressable>
+
+        <View style={[styles.quickActionInsetDivider, { backgroundColor: menuDivider }]} />
 
         <Pressable
           accessibilityRole="button"
@@ -913,17 +849,22 @@ export default function HymnDetail() {
             pressed && { backgroundColor: menuPressedBg },
           ]}
         >
-          <AppMenuIcon
-            ios="tv"
-            android="present-to-all"
-            size={17}
-            containerSize={20}
-            color={menuAccent}
-          />
+          <View style={styles.quickActionIconSlot}>
+            <AppMenuIcon
+              ios="tv"
+              android="present-to-all"
+              size={19}
+              containerSize={22}
+              weight="medium"
+              color={menuAccent}
+            />
+          </View>
           <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
             {t.readerProjectorAction}
           </Text>
         </Pressable>
+
+        <View style={[styles.quickActionInsetDivider, { backgroundColor: menuDivider }]} />
 
         <Pressable
           accessibilityRole="button"
@@ -936,17 +877,22 @@ export default function HymnDetail() {
             pressed && { backgroundColor: menuPressedBg },
           ]}
         >
-          <AppMenuIcon
-            ios="square.and.arrow.up"
-            android="share"
-            size={17}
-            containerSize={20}
-            color={menuAccent}
-          />
+          <View style={styles.quickActionIconSlot}>
+            <AppMenuIcon
+              ios="square.and.arrow.up"
+              android="share"
+              size={19}
+              containerSize={22}
+              weight="medium"
+              color={menuAccent}
+            />
+          </View>
           <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
             {t.readerShareAndPdfAction}
           </Text>
         </Pressable>
+
+        <View style={[styles.quickActionInsetDivider, { backgroundColor: menuDivider }]} />
 
         <Pressable
           accessibilityRole="button"
@@ -960,13 +906,16 @@ export default function HymnDetail() {
             pressed && { backgroundColor: menuPressedBg },
           ]}
         >
-          <AppMenuIcon
-            ios="bubble.left"
-            android="chat-bubble-outline"
-            size={17}
-            containerSize={20}
-            color={menuAccent}
-          />
+          <View style={styles.quickActionIconSlot}>
+            <AppMenuIcon
+              ios="bubble.left"
+              android="chat-bubble-outline"
+              size={19}
+              containerSize={22}
+              weight="medium"
+              color={menuAccent}
+            />
+          </View>
           <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
             {t.playerComments}
           </Text>
@@ -979,6 +928,76 @@ export default function HymnDetail() {
           ) : null}
         </Pressable>
       </View>
+
+      <View style={[styles.quickMenuDivider, { backgroundColor: menuDivider }]} />
+
+      {/* 3. Quiet Flush Cloud Sync Footer (1-tap sync, zero nested box clutter) */}
+      <Pressable
+        accessibilityRole="button"
+        disabled={isSyncing}
+        onPress={() => void handleCloudSyncPress()}
+        style={({ pressed }) => [
+          styles.cloudStatusRow,
+          pressed && { backgroundColor: menuPressedBg },
+        ]}
+      >
+        <View style={styles.quickActionIconSlot}>
+          {isSyncing ? (
+            <ActivityIndicator size="small" color={menuAccent} />
+          ) : (
+            <AppMenuIcon
+              ios={
+                !user
+                  ? 'icloud'
+                  : syncBlocked
+                    ? 'arrow.clockwise.icloud'
+                    : 'checkmark.icloud.fill'
+              }
+              android={
+                !user
+                  ? 'cloud-queue'
+                  : syncBlocked
+                    ? 'sync'
+                    : 'cloud-done'
+              }
+              size={20}
+              containerSize={22}
+              weight="medium"
+              color={!user ? menuAccent : syncBlocked ? menuAccent : '#34C759'}
+            />
+          )}
+        </View>
+        <View style={styles.cloudStatusCopy}>
+          <Text style={[styles.cloudStatusTitle, { color: theme.onSurface }]} numberOfLines={1}>
+            {user ? user.displayName || t.readerCloudAccountRow : t.authSignIn}
+          </Text>
+          <Text
+            style={[styles.cloudStatusSub, { color: theme.onSurfaceVariant }]}
+            numberOfLines={1}
+          >
+            {user ? syncStatusLabel : t.readerCloudSignInHint}
+          </Text>
+        </View>
+        {user ? (
+          <AppMenuIcon
+            ios="arrow.triangle.2.circlepath"
+            android="sync"
+            size={16}
+            containerSize={19}
+            weight="semibold"
+            color={theme.onSurfaceVariant}
+          />
+        ) : (
+          <AppMenuIcon
+            ios="chevron.right"
+            android="chevron-right"
+            size={14}
+            containerSize={16}
+            weight="semibold"
+            color={theme.onSurfaceVariant}
+          />
+        )}
+      </Pressable>
     </View>
   );
 
@@ -1603,40 +1622,112 @@ const styles = StyleSheet.create({
   quickMenuAnchor: {
     position: 'absolute',
     right: 14,
-    width: Math.min(268, windowWidth - 28),
+    width: Math.min(286, windowWidth - 28),
     zIndex: 90,
   },
   quickMenuGlass: {
-    borderRadius: 22,
+    borderRadius: 26,
     borderCurve: 'continuous',
-    padding: 10,
+    padding: 8,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 10 },
   },
   quickMenuAndroidCard: {
-    borderRadius: 20,
-    padding: 10,
+    borderRadius: 24,
+    padding: 8,
     borderWidth: StyleSheet.hairlineWidth,
     elevation: 14,
   },
   quickMenuInner: {
-    gap: 8,
+    gap: 6,
   },
-  cloudStatusCard: {
+  quickReactRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
+    gap: 7,
+    paddingHorizontal: 2,
+    paddingTop: 2,
+  },
+  quickReactChip: {
+    height: 44,
+    paddingHorizontal: 13,
     borderRadius: 15,
     borderCurve: 'continuous',
-  },
-  cloudIconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+  },
+  quickReactChipFlex: {
+    flex: 1,
+    minWidth: 0,
+  },
+  quickReactIconChip: {
+    minWidth: 48,
+  },
+  quickReactText: {
+    ...fonts.sansSemiBold,
+    fontSize: 15,
+    letterSpacing: -0.15,
+    flexShrink: 1,
+  },
+  quickReactCount: {
+    ...fonts.sansSemiBold,
+    fontSize: 14.5,
+    fontVariant: ['tabular-nums'],
+  },
+  quickMenuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 6,
+  },
+  quickActionList: {
+    gap: 0,
+  },
+  quickActionItem: {
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  quickActionIconSlot: {
+    width: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickActionInsetDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 48,
+    marginRight: 10,
+    opacity: 0.7,
+  },
+  quickActionLabel: {
+    ...fonts.sansMedium,
+    fontSize: 17,
+    letterSpacing: -0.2,
+    flex: 1,
+  },
+  commentsCountPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  commentsCountText: {
+    ...fonts.sansSemiBold,
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+  },
+  cloudStatusRow: {
+    minHeight: 50,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   cloudStatusCopy: {
     flex: 1,
@@ -1645,73 +1736,12 @@ const styles = StyleSheet.create({
   },
   cloudStatusTitle: {
     ...fonts.sansSemiBold,
-    fontSize: 13.5,
-    letterSpacing: -0.1,
+    fontSize: 15.5,
+    letterSpacing: -0.15,
   },
   cloudStatusSub: {
     ...fonts.sansRegular,
-    fontSize: 11.5,
-  },
-  quickReactRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  quickReactChip: {
-    height: 36,
-    paddingHorizontal: 11,
-    borderRadius: 12,
-    borderCurve: 'continuous',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-  },
-  quickReactChipFlex: {
-    flex: 1,
-    minWidth: 0,
-  },
-  quickReactText: {
-    ...fonts.sansSemiBold,
-    fontSize: 12.5,
-    flexShrink: 1,
-  },
-  quickReactCount: {
-    ...fonts.sansSemiBold,
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
-  },
-  quickMenuDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: 4,
-  },
-  quickActionList: {
-    gap: 2,
-  },
-  quickActionItem: {
-    minHeight: 40,
-    paddingHorizontal: 11,
-    borderRadius: 12,
-    borderCurve: 'continuous',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-  },
-  quickActionLabel: {
-    ...fonts.sansSemiBold,
-    fontSize: 14,
-    letterSpacing: -0.1,
-    flex: 1,
-  },
-  commentsCountPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 999,
-  },
-  commentsCountText: {
-    ...fonts.sansSemiBold,
-    fontSize: 11.5,
-    fontVariant: ['tabular-nums'],
+    fontSize: 13,
   },
 
   // Editorial Hymn Typography & Optical Centering (matches `docs/css/reading-player.css`)

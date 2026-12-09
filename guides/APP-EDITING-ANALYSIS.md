@@ -1,5 +1,16 @@
 # App editing
 
+## December 9, 2026 — Redesigned Cloud Quick-Actions Popover: Larger `17pt` Typography, 1-Word Labels & Flush Cloud Sync Footer (`2.1.0-sdk58-1` iOS OTA #12)
+
+- **Changes (`himnario/app/hymn/[id].tsx`, `himnario/context/LanguageContext.tsx`):**
+  - Reordered the top-right Liquid Glass quick-actions popover so immediate hymn reactions (**Guardar / 👍 / 👎**, `44pt` tall, `15pt` SemiBold) appear first at the top, followed by `17pt` Apple `.body`-sized menu rows (`48pt` tall, inset hairline dividers) and a flush bottom Cloud sync footer (removing the heavy nested dark card box).
+  - Simplified labels in both `es` and `en` to eliminate repetition (`Guardar en lista` → `Listas` / `Playlists`, `Compartir y PDF` → `Compartir` / `Share`, `Sincronizado en la nube` → `Sincronizado` / `Synced`).
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #12 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25b11-5ff3-7ecd-9b46-5a8d832fa237`** (`https://u.expo.dev/update/01a25b11-5ff3-7ecd-9b46-5a8d832fa237`, group `b45b0052-deb1-4566-9516-2ed111012063`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings), all 16 `scripts/test-*.cjs` suites (`PASS`), `python scripts/audit-secrets.py` (`0` findings), and Metro iOS bundle export (`138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — Unified Hybrid `TextSizeSheet`: Liquid Glass Size Slider + `DialRuler` Line Spacing + Left-Right `BrightnessPillBar` (`2.1.0-sdk58-1` iOS OTA #11)
 
 - **Changes (`himnario/components/TextSizeSheet.tsx`, `himnario/components/DialRuler.tsx`, `himnario/components/BrightnessPillBar.tsx`):**

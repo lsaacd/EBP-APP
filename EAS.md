@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 9, 2026 — Redesigned Cloud Quick-Actions Popover: Larger `17pt` iOS 26 Menu Typography, 1-Word Labels & Flush Cloud Sync Footer (`2.1.0-sdk58-1` iOS OTA #12)
+
+- **Changes (`himnario/app/hymn/[id].tsx`, `himnario/context/LanguageContext.tsx`):**
+  - **Better Reading Flow (Reactions First):** Placed the `44pt` **Guardar / 👍 / 👎** bar at the top of the popover right under the user's thumb (`15pt` SemiBold, `17–19pt` SF Symbols).
+  - **Larger iOS 26 Menu Typography & 1-Word Copy:** Enlarged menu rows to Apple `.body` sizing (`17pt` Medium, `48pt` row height, `20pt` aligned SF Symbols, inset hairline dividers, `286pt` popover width, `26pt` continuous squircle) and simplified labels to crisp single words (**Listas**, **Proyector**, **Compartir**, **Comentarios**, **Sincronizado** — eliminating the duplicate `Guardar` / `Guardar en lista` wording).
+  - **Clean Flush Cloud Sync Footer:** Moved the 1-tap Cloud sync row to the bottom directly on the Liquid Glass surface (zero nested dark box clutter) with `15.5pt` display name + `13pt` status + trailing sync trigger.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #12 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a25b11-5ff3-7ecd-9b46-5a8d832fa237` (`https://u.expo.dev/update/01a25b11-5ff3-7ecd-9b46-5a8d832fa237`, group `b45b0052-deb1-4566-9516-2ed111012063`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings on `app/hymn/[id].tsx` & `LanguageContext.tsx`), all 16 `scripts/test-*.cjs` suites (`PASS`), `python scripts/audit-secrets.py` (`0` findings), and Metro iOS bundle export (`138` assets).
+
 ## December 9, 2026 — Unified Hybrid `TextSizeSheet`: Liquid Glass Size Slider + `DialRuler` Line Spacing + Left-Right `BrightnessPillBar` with Single `Restablecer` (`2.1.0-sdk58-1` iOS OTA #11)
 
 - **Changes (`himnario/components/TextSizeSheet.tsx`, `himnario/components/DialRuler.tsx`, `himnario/components/BrightnessPillBar.tsx`):**
