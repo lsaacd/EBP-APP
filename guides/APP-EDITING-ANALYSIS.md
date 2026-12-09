@@ -1,5 +1,17 @@
 # App editing
 
+## December 9, 2026 — Single-Slot Compact Liquid Glass Toast Capsules, Popup Restraint & Full `30:00` Sleep Timer Badge (`2.1.0-sdk58-1` iOS OTA #16)
+
+- **Changes (`himnario/components/ToastCapsule.tsx`, `himnario/utils/toast.ts`, `himnario/app/_layout.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/MusicPlayer.tsx`):**
+  - Replaced full-width stacking `sonner-native` banners with a compact, auto-sized centered iOS 26/27 Liquid Glass capsule (`ToastCapsule.tsx`) modeled on FrameKit's `StatusToastView` & Deargrain's Dynamic Island HUD, reusing a single fixed toast ID (`ebp-status-capsule`) with `visibleToasts={1}` and `enableStacking={false}` so toasts never pile up over menus or album art.
+  - Removed redundant toasts from self-evident in-place toggles: **Guardar** inside the Hymn Reader Cloud popover (`app/hymn/[id].tsx`) and **Sleep Timer** inside `MusicPlayer.tsx` (matching `1x` Speed: crisp haptic + instant visual morph).
+  - Fixed the truncated `🌙 30...` Sleep Timer pill in `MusicPlayer.tsx` by switching the Sleep Timer wrapper from fixed `width: 52` to flexible `sleepActionWrap` (`minWidth: 52`) + `paddingHorizontal: 10` on `sleepBadgeActive`, so `🌙 30:00` displays cleanly in full.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #16 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25ce1-5fce-7aae-8c13-b5e7aacca612`** (`https://u.expo.dev/update/01a25ce1-5fce-7aae-8c13-b5e7aacca612`, group `4062d5fe-491a-4f15-949c-f3db848deda1`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,509` files), and Metro iOS bundle export (`2,666` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — Comprehensive `v2.1.0` Reader Fixes + IA/UI/UX/IxD Audit Polish (`2.1.0-sdk58-1` iOS OTA #15)
 
 - **Changes (19 files across `himnario/`):**

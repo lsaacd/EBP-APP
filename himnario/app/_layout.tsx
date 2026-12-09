@@ -656,11 +656,14 @@ function ThemedStack() {
       {/* ── Apple App Intents (Siri, Shortcuts, Spotlight) root dispatcher & catalog sync ── */}
       <AppIntentHandler />
 
-      {/* ── Global Native-feeling Pill Toast Host (`sonner-native`) ── */}
+      {/* ── Global Single-Slot Compact Liquid Glass Capsule Toast Host (`sonner-native`) ── */}
       <Toaster
         theme={isDarkMode ? 'dark' : 'light'}
         position="top-center"
-        offset={isPad ? Math.max(insets.top, 20) + 64 : insets.top + 8}
+        visibleToasts={1}
+        enableStacking={false}
+        duration={1800}
+        offset={isPad ? Math.max(insets.top, 20) + 56 : insets.top + 4}
         swipeToDismissDirection="up"
       />
       </View>

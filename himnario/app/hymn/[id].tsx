@@ -461,11 +461,8 @@ export default function HymnDetail() {
   };
 
   const handleBookmark = (h: any) => {
-    const idStr = String(h.id);
-    const wasFav = isFavorite(idStr);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    toggleFavorite(idStr);
-    showSuccessToast(wasFav ? t.toastFavoriteRemoved : t.toastFavoriteAdded);
+    toggleFavorite(String(h.id));
   };
 
   const numberLabel = useCallback(

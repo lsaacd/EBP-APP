@@ -71,7 +71,6 @@ import VerseDiscussionSheet from './VerseDiscussionSheet';
 import AppMenuIcon from './AppMenuIcon';
 import { useHymnCommunity } from '../utils/hymnCommunity';
 import { useNowPlaying } from '../context/NowPlayingContext';
-import { showInfoToast } from '../utils/toast';
 
 // ─────────────────────────────────────────────────────────────
 // Constants
@@ -641,18 +640,15 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
     Haptics.haptic.selection();
     if (actionId === 'off') {
       clearSleepTimer();
-      showInfoToast(t.sleepTimerCancelledToast);
       return;
     }
     if (actionId === 'end') {
       setSleepTimerEndOfHymn();
-      showInfoToast(t.sleepTimerEndToast);
       return;
     }
     const mins = Number(actionId);
     if (Number.isFinite(mins) && mins > 0) {
       setSleepTimerMinutes(mins);
-      showInfoToast(t.sleepTimerActiveToast.replace('{n}', String(mins)));
     }
   };
 
@@ -1365,7 +1361,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 }}
               >
                 <View
-                  style={styles.bottomAction}
+                  style={styles.sleepActionWrap}
                   accessibilityRole="button"
                   accessibilityLabel={t.sleepTimerTitle}
                 >
@@ -1736,6 +1732,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  sleepActionWrap: {
+    minWidth: 52,
+    height: 52,
+    borderRadius: 26,
+    paddingHorizontal: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   speedBadge: {
     minWidth: 40,
     height: 30,
@@ -1762,10 +1766,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    minWidth: 48,
+    flexShrink: 0,
+    gap: 5,
     height: 30,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     borderRadius: 15,
     backgroundColor: 'rgba(185, 28, 28, 0.88)',
     borderWidth: 1.5,
@@ -1774,7 +1778,7 @@ const styles = StyleSheet.create({
   sleepBadgeText: {
     fontFamily: SYSTEM_FONT,
     fontWeight: '700',
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#ffffff',
     letterSpacing: -0.2,
     fontVariant: ['tabular-nums'],

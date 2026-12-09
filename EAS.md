@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 9, 2026 — Single-Slot Compact Liquid Glass Toast Capsules, Popup Restraint & Full `30:00` Sleep Timer Badge (`2.1.0-sdk58-1` iOS OTA #16)
+
+- **Changes (`himnario/components/ToastCapsule.tsx`, `himnario/utils/toast.ts`, `himnario/app/_layout.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/MusicPlayer.tsx`):**
+  - **Compact Single-Slot Liquid Glass Capsule (`ToastCapsule.tsx`, `utils/toast.ts`, `app/_layout.tsx`):** Replaced full-width stacking `sonner-native` toast banners with an auto-sized centered iOS 26/27 Liquid Glass capsule (`GlassSurface` + native SF Symbols + optional inline pill `Deshacer` action), inspired by FrameKit's `StatusToastView` & Deargrain's Dynamic Island HUD. Fixed `id: 'ebp-status-capsule'` + `visibleToasts={1}` + `enableStacking={false}` guarantees rapid triggers update cleanly in place with zero vertical stacking.
+  - **Zero Redundant Popups on Self-Evident Toggles (`app/hymn/[id].tsx`, `components/MusicPlayer.tsx`):** Removed toast spam on the Cloud popover's **Guardar** toggle (button icon/label/tint already flips live under the user's thumb) and `MusicPlayer`'s **Sleep Timer** picker (matching `1x` Speed: crisp haptic + instant live countdown badge morph with zero popup over the album artwork).
+  - **Full `🌙 30:00` Sleep Timer Badge (`components/MusicPlayer.tsx`):** Replaced fixed `width: 52` on the Sleep Timer slot with a flexible `sleepActionWrap` (`minWidth: 52`) and generous `paddingHorizontal: 10` on `sleepBadgeActive` so `🌙 30:00` / `🌙 59:59` / `🌙 Fin` renders cleanly in full without truncating to `🌙 30...`.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #16 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a25ce1-5fce-7aae-8c13-b5e7aacca612` (`https://u.expo.dev/update/01a25ce1-5fce-7aae-8c13-b5e7aacca612`, group `4062d5fe-491a-4f15-949c-f3db848deda1`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors across all 5 touched files), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,509` files), and Metro iOS bundle export (`2,666` modules, `138` assets).
+
 ## December 9, 2026 — Comprehensive `v2.1.0` Reader Fixes + IA/UI/UX/IxD Audit Polish: Desktop-Style Curl Shadow, Zero Line-1 Clipping (`0.85×`) + Compact Rhythm, Tall Control Center `Brillo` Pillar + Live Preview, 120Hz Reanimated Scrolls, Recent Searches, Undo Toasts & Oyelo Sleep Timer (`2.1.0-sdk58-1` iOS OTA #15)
 
 - **Changes (`PageFlipTransition.tsx`, `app/hymn/[id].tsx`, `TextSizeSheet.tsx`, `BrightnessPillBar.tsx`, `app/_layout.tsx`, `app/+not-found.tsx`, `app/(tabs)/_layout.tsx`, `app/(tabs)/home.tsx`, `app/(tabs)/hymns.tsx`, `FavoritesScreen.tsx`, `PlaylistDetailScreen.tsx`, `HymnRowLink.tsx`, `TactilePressable.tsx`, `MusicPlayer.tsx`, `NowPlayingContext.tsx`, `utils/haptics.ts`, `utils/toast.ts`, `LanguageContext.tsx`, `app/churches.tsx`):**
