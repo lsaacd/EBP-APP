@@ -78,6 +78,7 @@ import {
 import { syncDailyVerseWidget } from '../utils/widgetSync';
 import * as Haptics from '../utils/haptics';
 import { getExpoSwiftUI, isIOSLiquidGlassAvailable } from '../utils/expoSwiftUI';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 
 // The background playback service is now registered in the root index.js
 
@@ -283,7 +284,8 @@ function ThemedStack() {
     pathname === '/auth-sheet' ||
     pathname === '/about-sheet' ||
     pathname === '/feedback-sheet';
-  const isIOSLiquidGlass = isIOSLiquidGlassAvailable();
+  const { reduceTransparency } = useAccessibilityPrefs();
+  const isIOSLiquidGlass = isIOSLiquidGlassAvailable() && !reduceTransparency;
   const hasSwiftUIAuthSheet = isIOS && Boolean(getExpoSwiftUI());
 
   // On pre-SwiftUI iOS fallback, present Auth/Account sheet via the /auth-sheet formSheet route.
@@ -461,6 +463,7 @@ function ThemedStack() {
           options={{
             presentation: 'formSheet',
             sheetGrabberVisible: true,
+            sheetCornerRadius: 28,
             sheetAllowedDetents: [0.56, 0.84],
             sheetLargestUndimmedDetentIndex: 0,
             sheetExpandsWhenScrolledToEdge: true,
@@ -479,6 +482,7 @@ function ThemedStack() {
           options={{
             presentation: 'formSheet',
             sheetGrabberVisible: true,
+            sheetCornerRadius: 28,
             sheetAllowedDetents: [0.78, 1.0],
             sheetExpandsWhenScrolledToEdge: true,
             headerShown: isIOS,
@@ -511,6 +515,7 @@ function ThemedStack() {
           options={{
             presentation: 'formSheet',
             sheetGrabberVisible: true,
+            sheetCornerRadius: 28,
             sheetAllowedDetents: [0.68, 1.0],
             sheetExpandsWhenScrolledToEdge: true,
             headerShown: isIOS,
@@ -541,6 +546,7 @@ function ThemedStack() {
           options={{
             presentation: 'formSheet',
             sheetGrabberVisible: true,
+            sheetCornerRadius: 28,
             sheetAllowedDetents: [0.68, 1.0],
             sheetExpandsWhenScrolledToEdge: true,
             headerShown: isIOS,

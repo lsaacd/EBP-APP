@@ -24,6 +24,7 @@ import {
 import { BlurView } from 'expo-blur';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { useTheme } from '../theme/ThemeContext';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 
 let cachedLiquidGlassAvailable: boolean | null = null;
 let CachedGlassView: React.ComponentType<any> | null = null;
@@ -110,9 +111,26 @@ export default function GlassSurface({
   refreshKey = 0,
 }: GlassSurfaceProps) {
   const { theme, isDarkMode } = useTheme();
+  const { reduceTransparency } = useAccessibilityPrefs();
   const dark = forceDark ?? isDarkMode;
 
   if (Platform.OS === 'ios') {
+    if (reduceTransparency) {
+      const solidBg = tonalColor ?? (dark ? '#1C1C1E' : '#FFFFFF');
+      const solidBorder = dark ? 'rgba(255,255,255,0.14)' : 'rgba(28,24,22,0.12)';
+      return (
+        <View
+          style={[
+            styles.iosContainer,
+            { backgroundColor: solidBg, borderColor: solidBorder },
+            style,
+          ]}
+        >
+          {children}
+        </View>
+      );
+    }
+
     const useLiquid = checkLiquidGlass();
     const borderColor = stableBackdrop
       ? dark

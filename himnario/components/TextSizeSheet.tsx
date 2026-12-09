@@ -2,10 +2,10 @@
  * TextSizeSheet — Compact iOS 26/27 Liquid Glass floating hover popover anchored
  * directly above the bottom reader bar / MiniPlayer.
  *
- * Replaces 3 vertically stacked sliders with a smart native iOS 26/27 SwiftUI
- * segmented Liquid Glass switcher (`Tamaño` | `Espacio` | `Brillo`) driving a single
- * active native iOS 26/27 Liquid Glass slider + precision step buttons, cutting the
- * popover height in half so ~80% of the live hymn remains unobstructed while adjusting.
+ * Combines a native iOS 26/27 SwiftUI segmented Liquid Glass switcher
+ * (`Tamaño` | `Espacio` | `Brillo`) with a Deargrain-inspired tactile magnifying
+ * `DialRuler` + precision step buttons, cutting popover height in half so ~80% of
+ * the live hymn stays unobstructed while dialing.
  */
 import SheetGrabber from './SheetGrabber';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -29,7 +29,6 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Slider from '@react-native-community/slider';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from '../utils/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,9 +41,11 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
 import { fonts } from '../theme/theme';
+import DialRuler from './DialRuler';
 import GlassSurface from './GlassSurface';
 import LiquidGlassSegmented, { type LiquidSegmentItem } from './LiquidGlassSegmented';
 import { getExpoSwiftUI } from '../utils/expoSwiftUI';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import { buildSheetPanGesture } from '../utils/useSheetBackdropGesture';
 import {
   hasSanctuaryBrightnessOverride,
@@ -58,66 +59,6 @@ const MIN_PX = 12;
 const MAX_PX = 64;
 
 type ControlTab = 'size' | 'spacing' | 'brightness';
-
-interface SmartSliderProps {
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  onChange: (val: number) => void;
-  scheme: 'light' | 'dark';
-  accentColor: string;
-  trackMaxTint: string;
-  isIOS: boolean;
-}
-
-function SmartSlider({
-  value,
-  min,
-  max,
-  step,
-  onChange,
-  scheme,
-  accentColor,
-  trackMaxTint,
-  isIOS,
-}: SmartSliderProps) {
-  const swiftUI = isIOS ? getExpoSwiftUI() : null;
-  if (swiftUI) {
-    const { Host, Slider: SwiftSlider } = swiftUI.ui;
-    const { tint } = swiftUI.modifiers;
-    return (
-      <Host
-        style={styles.nativeSliderHost}
-        colorScheme={scheme}
-        seedColor={accentColor}
-      >
-        <SwiftSlider
-          value={value}
-          min={min}
-          max={max}
-          step={step}
-          onValueChange={onChange}
-          modifiers={[tint(accentColor)]}
-        />
-      </Host>
-    );
-  }
-
-  return (
-    <Slider
-      style={styles.slider}
-      minimumValue={min}
-      maximumValue={max}
-      step={step}
-      value={value}
-      onValueChange={onChange}
-      minimumTrackTintColor={accentColor}
-      maximumTrackTintColor={trackMaxTint}
-      thumbTintColor={isIOS ? undefined : accentColor}
-    />
-  );
-}
 
 export interface TextSizeSheetProps {
   visible: boolean;
@@ -135,6 +76,7 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
   } = useTheme();
   const { t } = useLanguage();
   const { currentHymnId, showFullPlayer, miniPlayerHeight } = useNowPlaying();
+  const { reduceMotion, reduceTransparency } = useAccessibilityPrefs();
   const insets = useSafeAreaInsets();
   const isIOS = Platform.OS === 'ios';
   const swiftUI = isIOS ? getExpoSwiftUI() : null;
@@ -311,9 +253,14 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
 
   const scheme = isDarkMode ? 'dark' : 'light';
   const accentColor = isDarkMode ? '#FDF9F2' : theme.primary;
-  const trackMaxTint = isDarkMode
-    ? 'rgba(255,255,255,0.22)'
-    : theme.surfaceVariants.containerHighest;
+  const tickColor = isDarkMode ? 'rgba(255,255,255,0.88)' : 'rgba(28,24,22,0.78)';
+  const rulerFadeEdgeColor = !isIOS
+    ? theme.surfaceVariants.containerLow
+    : reduceTransparency
+      ? isDarkMode
+        ? '#1C1C1E'
+        : '#FFFFFF'
+      : undefined;
   const chipBg = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(23,18,17,0.06)';
   const chipActiveBg = isDarkMode ? '#FDF9F2' : theme.primary;
   const chipActiveInk = isDarkMode ? '#141112' : '#FFFFFF';
@@ -324,12 +271,13 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
     { label: t.leadingRelaxed, value: 1.85 },
   ];
 
-  const handleSizeSliderChange = useCallback(
-    (val: number) => applyPx(val, true),
+  // DialRuler handles its own velocity-throttled rigid/selection haptics
+  const handleSizeRulerChange = useCallback(
+    (val: number) => applyPx(val, false),
     [applyPx],
   );
-  const handleLeadingSliderChange = useCallback(
-    (val: number) => applyLeading(val, true),
+  const handleLeadingRulerChange = useCallback(
+    (val: number) => applyLeading(val, false),
     [applyLeading],
   );
 
@@ -468,16 +416,20 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               <MaterialIcons name="remove" size={20} color={accentColor} />
             </TouchableOpacity>
 
-            <SmartSlider
+            <DialRuler
+              key="size"
               value={currentPx}
               min={MIN_PX}
               max={MAX_PX}
               step={1}
-              onChange={handleSizeSliderChange}
-              scheme={scheme}
+              majorStep={4}
+              onChange={handleSizeRulerChange}
               accentColor={accentColor}
-              trackMaxTint={trackMaxTint}
-              isIOS={isIOS}
+              tickColor={tickColor}
+              fadeEdgeColor={rulerFadeEdgeColor}
+              accessibilityLabel={t.textSizeTitle}
+              accessibilityValueText={`${currentPx} px`}
+              reduceMotion={reduceMotion}
             />
 
             <TouchableOpacity
@@ -565,16 +517,20 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               <MaterialIcons name="remove" size={20} color={accentColor} />
             </TouchableOpacity>
 
-            <SmartSlider
+            <DialRuler
+              key="spacing"
               value={lineHeightMultiplier}
               min={MIN_LINE_HEIGHT_MULTIPLIER}
               max={MAX_LINE_HEIGHT_MULTIPLIER}
               step={0.05}
-              onChange={handleLeadingSliderChange}
-              scheme={scheme}
+              majorStep={0.2}
+              onChange={handleLeadingRulerChange}
               accentColor={accentColor}
-              trackMaxTint={trackMaxTint}
-              isIOS={isIOS}
+              tickColor={tickColor}
+              fadeEdgeColor={rulerFadeEdgeColor}
+              accessibilityLabel={t.lineSpacingTitle}
+              accessibilityValueText={`${lineHeightMultiplier.toFixed(2)}×`}
+              reduceMotion={reduceMotion}
             />
 
             <TouchableOpacity
@@ -667,16 +623,20 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
 
           <View style={styles.controlsRow}>
             <MaterialIcons name="brightness-low" size={20} color={theme.onSurfaceVariant} />
-            <SmartSlider
+            <DialRuler
+              key="brightness"
               value={brightnessPct ?? 50}
               min={8}
               max={100}
               step={1}
+              majorStep={10}
               onChange={applyBrightness}
-              scheme={scheme}
               accentColor={accentColor}
-              trackMaxTint={trackMaxTint}
-              isIOS={isIOS}
+              tickColor={tickColor}
+              fadeEdgeColor={rulerFadeEdgeColor}
+              accessibilityLabel={t.brightnessTitle}
+              accessibilityValueText={`${brightnessPct ?? 50}%`}
+              reduceMotion={reduceMotion}
             />
             <MaterialIcons name="brightness-high" size={21} color={accentColor} />
           </View>
@@ -794,10 +754,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 36,
   },
-  nativeSliderHost: {
-    flex: 1,
-    height: 36,
-  },
   panelBody: {
     gap: 10,
   },
@@ -868,10 +824,6 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  slider: {
-    flex: 1,
-    height: 36,
   },
   sectionVal: {
     ...fonts.sansSemiBold,

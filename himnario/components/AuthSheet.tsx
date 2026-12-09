@@ -2572,50 +2572,37 @@ export function AuthSheet({
         ]}
       >
         {useNativeRouteHeader ? (
-          <Stack.Screen
-            options={{
-              headerShown: true,
-              title: authHeaderTitle,
-              headerBackVisible: false,
-              headerLeft: !hideNativeBack
-                ? () => (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={t.homeMenuBack}
-                      onPress={handleBackOrClose}
-                      style={({ pressed }) => [
-                        styles.nativeRouteHeaderBtn,
-                        pressed && { opacity: 0.65 },
-                      ]}
-                    >
-                      <AppMenuIcon
-                        ios="chevron.left"
-                        android="arrow-back"
-                        color={headerAccentColor}
-                        size={18}
-                        containerSize={22}
-                        weight="semibold"
-                      />
-                    </Pressable>
-                  )
-                : undefined,
-              headerRight: () => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t.close}
-                  onPress={animateClose}
-                  style={({ pressed }) => [
-                    styles.nativeRouteCloseBtn,
-                    pressed && { opacity: 0.65 },
-                  ]}
+          <>
+            <Stack.Screen
+              options={{
+                headerShown: true,
+                title: authHeaderTitle,
+                headerBackVisible: false,
+              }}
+            />
+            {!hideNativeBack ? (
+              <Stack.Toolbar placement="left">
+                <Stack.Toolbar.Button
+                  icon="chevron.left"
+                  tintColor={headerAccentColor}
+                  accessibilityLabel={t.homeMenuBack}
+                  onPress={handleBackOrClose}
                 >
-                  <Text style={[styles.nativeRouteCloseText, { color: headerAccentColor }]}>
-                    {t.close}
-                  </Text>
-                </Pressable>
-              ),
-            }}
-          />
+                  {t.homeMenuBack}
+                </Stack.Toolbar.Button>
+              </Stack.Toolbar>
+            ) : null}
+            <Stack.Toolbar placement="right">
+              <Stack.Toolbar.Button
+                icon="xmark"
+                tintColor={headerAccentColor}
+                accessibilityLabel={t.close}
+                onPress={animateClose}
+              >
+                {t.close}
+              </Stack.Toolbar.Button>
+            </Stack.Toolbar>
+          </>
         ) : (
           <>
             {isIOS ? <Stack.Screen options={{ headerShown: false }} /> : null}

@@ -1,5 +1,18 @@
 # App editing
 
+## December 9, 2026 — Tactile `DialRuler` Text Controls, Native `<Stack.Toolbar>` `formSheet` Headers, `MiniPlayer` Swipe Haptics/Pulse & Global `Reduce Transparency` Safeguard (`2.1.0-sdk58-1` iOS OTA #8)
+
+- **Changes (`himnario/components/DialRuler.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/utils/useAccessibilityPrefs.ts`, `himnario/components/GlassSurface.tsx`, `himnario/components/MiniPlayer.tsx`, `himnario/app/_layout.tsx`, `himnario/app/about-sheet.tsx`, `himnario/app/feedback-sheet.tsx`, `himnario/components/AuthSheet.tsx`):**
+  - **Tactile Magnifying `DialRuler`:** Replaced sliders inside `TextSizeSheet` (`Tamaño` | `Espacio` | `Brillo`) with a 120Hz Reanimated `DialRuler` featuring Gaussian bell-curve magnifying ticks, center accent needle, velocity-throttled `Rigid` haptics on whole stops & `selection` on minor ticks, two-way button/preset sync, and full VoiceOver `adjustable` actions.
+  - **Native `<Stack.Toolbar>` on `formSheet` Modals:** Upgraded `/about-sheet`, `/feedback-sheet`, and native-sheet `/auth-sheet` headers to Expo Router SDK 58 `<Stack.Toolbar>` + `<Stack.Toolbar.Button>` Liquid Glass buttons, standardized `sheetCornerRadius: 28`, and added swipe-up translucent-to-solid detent transition on `/about-sheet`.
+  - **`MiniPlayer` Polish:** Added threshold-crossing swipe haptic (`ImpactFeedbackStyle.Light`), commit selection tick, neighbor slot opacity crossfade during horizontal track swipes, and an Oyelo-inspired subtle attention pulse on track start/change (skipped under `reduceMotion`).
+  - **Global `Reduce Transparency` & `Reduce Motion` Store:** Added `useAccessibilityPrefs.ts` (`useSyncExternalStore`) wired into `GlassSurface`, `TextSizeSheet`, `MiniPlayer`, `_layout.tsx`, `about-sheet.tsx`, and `feedback-sheet.tsx` so iOS *Reduce Transparency* cleanly swaps glass surfaces to solid opaque cards.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #8 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25abe-63e1-7dfc-958a-85ac3d62531b`** (`https://u.expo.dev/update/01a25abe-63e1-7dfc-958a-85ac3d62531b`, group `92901bf2-fbdd-424f-8e3a-f7fe46508b51`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,506` files), and Metro iOS bundle export (`2,663` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 8, 2026 — Reader & Settings Polish: One-Line Titles, Direct 1-Tap Cloud Sync, Fast Interruptible Arrows, Native iOS 26/27 Segmented `TextSizeSheet`, Settings `Interlineado` & Crisp `ShareSheet` PNG Icons (`2.1.0-sdk58-1` iOS OTA #7)
 
 - **Changes (`himnario/app/hymn/[id].tsx`, `himnario/components/PageFlipTransition.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/components/ShareSheet.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/components/screens/Settings.android.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/assets/images/share-icon-{pdf,lyrics,qr,link}.png`):**

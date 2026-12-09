@@ -23,7 +23,9 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withSequence,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
@@ -34,6 +36,7 @@ import { getLocalizedHymn } from '../data/alabanzasEnglish';
 import { hasHymnAudio } from '../data/audioRegistry';
 import { clampMiniPlayerDrag, miniPlayerSwipeDirection } from '../utils/gestureMotion';
 import * as Haptics from '../utils/haptics';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import WebIcon from './WebIcon';
 import GlassSurface from './GlassSurface';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -57,6 +60,7 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
   const [surfaceSize, setSurfaceSize] = useState({ width: 360, height: 72 });
   const [slotWidthState, setSlotWidthState] = useState(210);
   const { theme, isDarkMode } = useTheme();
+  const { reduceMotion } = useAccessibilityPrefs();
   const { t, language, hymnLanguage } = useLanguage();
   const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
   const {
@@ -71,16 +75,20 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
     openPlayer,
   } = useNowPlaying();
 
-  // Shared values for 120Hz UI-thread horizontal track carousel
+  // Shared values for 120Hz UI-thread horizontal track carousel + Oyelo-style attention pulse
   const translateX = useSharedValue(0);
   const slotWidth = useSharedValue(210);
   const hasPrevShared = useSharedValue(false);
   const hasNextShared = useSharedValue(false);
   const isCommitting = useSharedValue(false);
   const gestureMode = useSharedValue<0 | 1 | 2>(0); // 0 = undecided, 1 = horizontal track swipe, 2 = vertical expand
+  const crossedThreshold = useSharedValue(false);
+  const pulseScale = useSharedValue(1);
+  const pulseLift = useSharedValue(0);
   const touchX = useSharedValue(0);
   const touchY = useSharedValue(0);
   const touchInControls = useSharedValue(false);
+  const lastPulsedIdRef = useRef<string | null>(null);
 
   const suppressTapUntilRef = useRef(0);
   const commitFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -130,7 +138,27 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
     cancelAnimation(translateX);
     translateX.value = 0;
     isCommitting.value = false;
-  }, [currentHymnId, translateX, isCommitting]);
+    crossedThreshold.value = false;
+  }, [currentHymnId, translateX, isCommitting, crossedThreshold]);
+
+  // Subtle Oyelo-inspired attention pulse when a track mounts or changes (respects Reduce Motion)
+  useEffect(() => {
+    const idStr = currentHymnId ? String(currentHymnId) : null;
+    if (!idStr || transitionPreview || reduceMotion) {
+      lastPulsedIdRef.current = idStr;
+      return;
+    }
+    if (lastPulsedIdRef.current === idStr) return;
+    lastPulsedIdRef.current = idStr;
+    pulseScale.value = withSequence(
+      withTiming(1.018, { duration: 150 }),
+      withSpring(1, { damping: 20, stiffness: 280, mass: 0.8 }),
+    );
+    pulseLift.value = withSequence(
+      withTiming(-2.5, { duration: 150 }),
+      withSpring(0, { damping: 20, stiffness: 280, mass: 0.8 }),
+    );
+  }, [currentHymnId, pulseLift, pulseScale, reduceMotion, transitionPreview]);
 
   useEffect(() => {
     return () => {
@@ -142,6 +170,10 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
     suppressTapUntilRef.current = Date.now() + 350;
   }, []);
 
+  const triggerThresholdHaptic = useCallback(() => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  }, []);
+
   const handleSwipeOpen = useCallback(() => {
     if (transitionPreview || !currentHymnId) return;
     suppressTapUntilRef.current = Date.now() + 350;
@@ -150,6 +182,7 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
 
   const handleCommitTrackSwipe = useCallback((direction: 1 | -1) => {
     suppressTapUntilRef.current = Date.now() + 350;
+    void Haptics.selectionAsync().catch(() => {});
     if (direction === 1) {
       skipNext({ silent: true });
     } else {
@@ -212,12 +245,23 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
         })
         .onUpdate(event => {
           if (gestureMode.value !== 1 || isCommitting.value) return;
-          translateX.value = clampMiniPlayerDrag(
+          const clamped = clampMiniPlayerDrag(
             event.translationX,
             slotWidth.value,
             hasPrevShared.value,
             hasNextShared.value,
           );
+          translateX.value = clamped;
+          const canSwipeThisWay =
+            (clamped > 0 && hasPrevShared.value) ||
+            (clamped < 0 && hasNextShared.value);
+          const ratio = Math.abs(clamped) / Math.max(slotWidth.value, 1);
+          if (canSwipeThisWay && ratio >= 0.28 && !crossedThreshold.value) {
+            crossedThreshold.value = true;
+            runOnJS(triggerThresholdHaptic)();
+          } else if (ratio < 0.2 && crossedThreshold.value) {
+            crossedThreshold.value = false;
+          }
         })
         .onEnd(event => {
           if (gestureMode.value !== 1 || isCommitting.value) return;
@@ -248,12 +292,14 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
             translateX.value = withSpring(0, SWIPE_SPRING);
           }
           gestureMode.value = 0;
+          crossedThreshold.value = false;
           touchInControls.value = false;
         }),
     [
       transitionPreview,
       currentHymnId,
       gestureMode,
+      crossedThreshold,
       touchX,
       touchY,
       touchInControls,
@@ -264,6 +310,7 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
       hasNextShared,
       handleSwipeOpen,
       markHorizontalSwipe,
+      triggerThresholdHaptic,
       handleCommitTrackSwipe,
     ],
   );
@@ -271,6 +318,25 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
   const trackStripAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
   }));
+
+  const pulseAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: pulseLift.value }, { scale: pulseScale.value }],
+  }));
+
+  const centerSlotAnimStyle = useAnimatedStyle(() => {
+    const progress = Math.min(1, Math.abs(translateX.value) / Math.max(slotWidth.value, 1));
+    return { opacity: 1 - progress * 0.45 };
+  });
+
+  const prevSlotAnimStyle = useAnimatedStyle(() => {
+    const progress = Math.min(1, Math.max(0, translateX.value) / Math.max(slotWidth.value, 1));
+    return { opacity: 0.35 + progress * 0.65 };
+  });
+
+  const nextSlotAnimStyle = useAnimatedStyle(() => {
+    const progress = Math.min(1, Math.max(0, -translateX.value) / Math.max(slotWidth.value, 1));
+    return { opacity: 0.35 + progress * 0.65 };
+  });
 
   // Don't render if nothing is loaded or full player is open
   if (!currentHymnId || (showFullPlayer && !showWhileExpanded && !transitionPreview)) return null;
@@ -321,7 +387,7 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
 
   return (
     <GestureDetector gesture={panGesture}>
-      <View style={[styles.wrapper, ios && styles.iosShadow, android && { paddingHorizontal: 12 }, transitionPreview && { paddingHorizontal: 0 }]}>
+      <Animated.View style={[styles.wrapper, ios && styles.iosShadow, android && { paddingHorizontal: 12 }, transitionPreview && { paddingHorizontal: 0 }, pulseAnimatedStyle]}>
         <GlassSurface
           stableBackdrop={!ios || transitionPreview}
           style={[
@@ -364,21 +430,23 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
             >
               <Animated.View style={[styles.trackStrip, trackStripAnimatedStyle]}>
                 {prevHymn && !transitionPreview && (
-                  <View
+                  <Animated.View
                     pointerEvents="none"
-                    style={[styles.neighborSlot, { left: -slotWidthState, width: slotWidthState }]}
+                    style={[styles.neighborSlot, { left: -slotWidthState, width: slotWidthState }, prevSlotAnimStyle]}
                   >
                     {renderTrackSlot(prevHymn, false)}
-                  </View>
+                  </Animated.View>
                 )}
-                {renderTrackSlot(hymn, true)}
+                <Animated.View style={centerSlotAnimStyle}>
+                  {renderTrackSlot(hymn, true)}
+                </Animated.View>
                 {nextHymn && !transitionPreview && (
-                  <View
+                  <Animated.View
                     pointerEvents="none"
-                    style={[styles.neighborSlot, { left: slotWidthState, width: slotWidthState }]}
+                    style={[styles.neighborSlot, { left: slotWidthState, width: slotWidthState }, nextSlotAnimStyle]}
                   >
                     {renderTrackSlot(nextHymn, false)}
-                  </View>
+                  </Animated.View>
                 )}
               </Animated.View>
             </View>
@@ -417,7 +485,7 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
             </View>
           </Pressable>
         </GlassSurface>
-      </View>
+      </Animated.View>
     </GestureDetector>
   );
 }

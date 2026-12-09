@@ -33,6 +33,7 @@ import { useAuth } from '../context/AuthContext';
 import { fonts } from '../theme/theme';
 import AppMenuIcon from '../components/AppMenuIcon';
 import { isIOSLiquidGlassAvailable } from '../utils/expoSwiftUI';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import {
   FeedbackCategory,
   FeedbackFormType,
@@ -70,7 +71,8 @@ export default function FeedbackSheetScreen() {
   const isHymnContext = hymnNumber.length > 0 || hymnTitle.length > 0;
 
   const isIOS = Platform.OS === 'ios';
-  const hasGlass = isIOSLiquidGlassAvailable();
+  const { reduceTransparency } = useAccessibilityPrefs();
+  const hasGlass = isIOSLiquidGlassAvailable() && !reduceTransparency;
   const headerAccent = isDarkMode ? '#FFFFFF' : theme.primary;
   const openedAtRef = useRef<number>(0);
   useEffect(() => {
@@ -315,30 +317,20 @@ export default function FeedbackSheetScreen() {
             color: isDarkMode ? '#FFFFFF' : '#000000',
             fontWeight: '700',
           },
-          headerRight: isIOS
-            ? () => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t.close}
-                  onPress={handleClose}
-                  style={({ pressed }) => [
-                    styles.headerCloseBtn,
-                    pressed && { opacity: 0.65 },
-                  ]}
-                >
-                  <AppMenuIcon
-                    ios="xmark"
-                    android="close"
-                    color={headerAccent}
-                    size={17}
-                    containerSize={20}
-                    weight="semibold"
-                  />
-                </Pressable>
-              )
-            : undefined,
         }}
       />
+      {isIOS ? (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button
+            icon="xmark"
+            tintColor={headerAccent}
+            accessibilityLabel={t.close}
+            onPress={handleClose}
+          >
+            {t.close}
+          </Stack.Toolbar.Button>
+        </Stack.Toolbar>
+      ) : null}
 
       {!isIOS && (
         <View style={[styles.fallbackHeader, { paddingTop: insets.top + 12 }]}>
