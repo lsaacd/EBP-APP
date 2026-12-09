@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 9, 2026 — Unified Compact 3-Slider Liquid Glass `TextSizeSheet` with Single `Restablecer` Action (`2.1.0-sdk58-1` iOS OTA #10)
+
+- **Changes (`himnario/components/TextSizeSheet.tsx`, removed unused `DialRuler.tsx` & `BrightnessPillBar.tsx`):**
+  - **All Three Controls in One Compact Card:** Combined **Tamaño** (`12–64 px`), **Interlineado** (`0.85×–2.60×`), and **Brillo** (`8%–100%`) into one unified floating Liquid Glass popover (`~210pt` tall) with zero tab switching and hairline separators.
+  - **Native iOS 26/27 Liquid Glass Circle-Thumb Sliders:** Used continuous SwiftUI `<Slider>` (via `@expo/ui/swift-ui` without `step` jitter) for all three rows so Apple's native Liquid Glass magnifying circle thumb blooms smoothly on touch, flanked by tappable SF Symbol icons (`textformat.size.smaller`/`larger`, `minus`/`plus`, `sun.min`/`sun.max.fill`).
+  - **Single `Restablecer` Word & Zero Preset Clutter:** Removed the `Compacto` / `Normal` / `Amplio` pills and replaced per-section reset buttons with one single top-right `Restablecer` text action that resets font size, line spacing, and brightness together.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #10 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a25b06-a34b-7c99-b2f1-2d4c9f60223b` (`https://u.expo.dev/update/01a25b06-a34b-7c99-b2f1-2d4c9f60223b`, group `5930d8c8-a4cc-414c-8575-7c493c024623`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings on `TextSizeSheet.tsx`), all 16 `scripts/test-*.cjs` suites (`PASS`), `python scripts/audit-secrets.py` (`0` findings), and Metro iOS bundle export (`2,662` modules, `138` assets).
+
 ## December 9, 2026 — Refined `TextSizeSheet` UI: Recessed `DialRuler` with Seamless Edge Fade, Centered Readout & Apple-Style Left-Right `BrightnessPillBar` (`2.1.0-sdk58-1` iOS OTA #9)
 
 - **Changes (`himnario/components/DialRuler.tsx`, `himnario/components/BrightnessPillBar.tsx`, `himnario/components/TextSizeSheet.tsx`):**

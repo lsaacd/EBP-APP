@@ -1,5 +1,17 @@
 # App editing
 
+## December 9, 2026 — Unified Compact 3-Slider Liquid Glass `TextSizeSheet` with Single `Restablecer` Word (`2.1.0-sdk58-1` iOS OTA #10)
+
+- **Changes (`himnario/components/TextSizeSheet.tsx`, removed unused `DialRuler.tsx` & `BrightnessPillBar.tsx`):**
+  - Replaced tabbed switcher and preset pills (`Compacto`/`Normal`/`Amplio`) with one compact floating Liquid Glass card displaying **Tamaño**, **Interlineado**, and **Brillo** together over clean hairline dividers.
+  - Wired all three rows to continuous native iOS 26/27 SwiftUI `<Slider>` controls (`@expo/ui/swift-ui` without `step` jitter) so Apple's native Liquid Glass thumb circle blooms on touch, flanked by tappable SF Symbol step buttons (`textformat.size.smaller`/`larger`, `minus`/`plus`, `sun.min`/`sun.max.fill`).
+  - Added a single top-right `Restablecer` word that resets font size, line spacing, and brightness together, while keeping inline tappable `px` editing.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #10 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25b06-a34b-7c99-b2f1-2d4c9f60223b`** (`https://u.expo.dev/update/01a25b06-a34b-7c99-b2f1-2d4c9f60223b`, group `5930d8c8-a4cc-414c-8575-7c493c024623`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings), all 16 `scripts/test-*.cjs` suites (`PASS`), `python scripts/audit-secrets.py` (`0` findings), and Metro iOS bundle export (`2,662` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — Refined `TextSizeSheet` UI: Recessed `DialRuler` with Seamless Edge Fade, Centered Readout & Apple-Style Left-Right `BrightnessPillBar` (`2.1.0-sdk58-1` iOS OTA #9)
 
 - **Changes (`himnario/components/DialRuler.tsx`, `himnario/components/BrightnessPillBar.tsx`, `himnario/components/TextSizeSheet.tsx`):**
