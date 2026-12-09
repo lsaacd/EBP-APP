@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 9, 2026 — Apple Books Inverted Left-Spine Page Unfold (`2.1.0-sdk58-1` iOS OTA #18)
+
+- **Changes (`himnario/components/PageFlipTransition.tsx`, `himnario/app/hymn/[id].tsx`):**
+  - **True Left-Spine Physical Book Physics (`PageFlipTransition.tsx`):** Locked the fold solver to a persistent left spine (`isLeft = false`) so swiping left-to-right (or tapping `< prev`) performs Apple Books' authentic **inverted page unfold**: the current hymn stays stationary underneath while the previous hymn rolls back out of the left spine (`-W → W - 1`) on top of it, displaying the flat right-side-up previous page on the left, the curled reverse paper flap with faint mirrored bleed-through + 3D cylindrical specular highlight in the middle, and a soft cast shadow over the current page on the right. On Hymn #1 (`!hasPrev`), swiping left-to-right no longer peels an empty page.
+  - **Mirrored Previous-Page Back Preview (`app/hymn/[id].tsx`):** Added `prevBackPreview` (`transparentBg: true`) via `renderPrevBack` so the curled-back paper leaf shows subtle mirrored text of the incoming previous hymn.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #18 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a25d37-24b9-74fb-ab16-ef5eab3bc310` (`https://u.expo.dev/update/01a25d37-24b9-74fb-ab16-ef5eab3bc310`, group `d54bc31e-9f56-43cd-9837-a27f368acf53`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings on `PageFlipTransition.tsx` & `app/hymn/[id].tsx`), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,509` files), and Metro iOS bundle export (`2,666` modules, `138` assets).
+
 ## December 9, 2026 — Clean Buttonless iOS `Link.Preview` Lyrics Card & Top Cloud Sync Header in Quick-Actions Popover (`2.1.0-sdk58-1` iOS OTA #17)
 
 - **Changes (`himnario/app/hymn/[id].tsx`):**

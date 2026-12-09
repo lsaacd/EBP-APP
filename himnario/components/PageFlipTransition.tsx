@@ -51,12 +51,14 @@ export type PageFlipTransitionProps = {
   hasNext?: boolean;
   /** The current interactive page content */
   children: React.ReactNode;
-  /** Render function for the previous page preview (revealed underneath during left-to-right curl) */
+  /** Render function for the previous page preview (unfolds from the left spine during left-to-right curl, Apple Books style) */
   renderPrevPage?: () => React.ReactNode;
   /** Render function for the next page preview (revealed underneath during right-to-left curl) */
   renderNextPage?: () => React.ReactNode;
   /** Optional lightweight preview of the current page for subtle mirrored ink bleed-through on the curled back flap */
   renderCurrentBack?: () => React.ReactNode;
+  /** Optional lightweight preview of the previous page for subtle mirrored ink bleed-through during inverted left-to-right unfold */
+  renderPrevBack?: () => React.ReactNode;
   /** Theme mode — drives warm cream vs obsidian underside paper & shadow intensities */
   isDarkMode: boolean;
   /** Solid opaque paper color for Layer 1 underlays and Layer 2 foreground page (prevents text bleed-through) */
@@ -189,6 +191,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       renderPrevPage,
       renderNextPage,
       renderCurrentBack,
+      renderPrevBack,
       isDarkMode,
       pageBackgroundColor,
     },
@@ -316,11 +319,14 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
 
           const W = svW.value;
           const H = svH.value;
-          const startX = dirNum > 0 ? W - 28 : 28;
+          // Physical left-spine book:
+          // - Next (`dirNum > 0`): peel current page right -> left (`W - 28` -> `-W`).
+          // - Prev (`dirNum < 0`): Apple Books inverted unfold of previous page left -> right (`-W + 28` -> `W - 1`).
+          const startX = dirNum > 0 ? W - 28 : -W + 28;
           const startY = H - 22;
-          const targetX = dirNum > 0 ? -W : 2 * W;
+          const targetX = dirNum > 0 ? -W : W - 1;
           const targetY = H;
-          const arcLift = -Math.min(160, H * 0.2);
+          const arcLift = dirNum > 0 ? -Math.min(160, H * 0.2) : -Math.min(140, H * 0.17);
           const duration = opts?.duration ?? 250;
 
           svDir.set(dirNum);
@@ -391,6 +397,9 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
         const W = svW.value;
         const H = svH.value;
         const dirNum = e.translationX <= 0 ? 1 : -1;
+        // On Page 1 (no previous hymn), there is no prior page tucked behind the left spine to pull back
+        if (dirNum < 0 && svHasPrev.value === 0) return;
+
         const relY = Math.max(0, Math.min(H, e.y));
         const midSide = relY > H * 0.24 && relY < H * 0.74;
         const isTop = relY < (midSide ? H * 0.49 : H * 0.36);
@@ -400,8 +409,14 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
         svIsTop.value = isTop ? 1 : 0;
         svUseArc.value = 0;
 
-        const initPull = Math.min(28, Math.max(10, Math.abs(e.translationX)));
-        svPx.value = dirNum > 0 ? W - initPull : initPull;
+        if (dirNum > 0) {
+          const initPull = Math.min(28, Math.max(10, Math.abs(e.translationX)));
+          svPx.value = W - initPull;
+        } else {
+          // Apple Books inverted unfold: previous page emerges smoothly from the left spine (`-W -> W`)
+          const initPull = Math.min(48, Math.max(16, Math.abs(e.translationX) * 2.0));
+          svPx.value = -W + initPull;
+        }
         svPy.value = midSide ? (isTop ? 12 : H - 12) : Math.max(2, Math.min(H - 2, relY));
         svActive.value = 1;
       })
@@ -417,12 +432,18 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
         const rawMoved = dirNum > 0 ? -e.translationX : e.translationX;
         const clampedMoved = Math.max(0, rawMoved);
 
-        // Tactile bound-page resistance when at Hymn #1 or last hymn; natural 1:1.42 Apple Books pull otherwise
-        const pullPx = canTurn
-          ? Math.max(2, Math.min(W * 1.96, 12 + clampedMoved * 1.42))
-          : Math.max(2, Math.min(44, clampedMoved * 0.2));
-
-        const mappedX = dirNum > 0 ? W - pullPx : pullPx;
+        let mappedX: number;
+        if (dirNum > 0) {
+          // Tactile bound-page resistance on last hymn; natural 1:1.42 Apple Books pull otherwise
+          const pullPx = canTurn
+            ? Math.max(2, Math.min(W * 1.96, 12 + clampedMoved * 1.42))
+            : Math.max(2, Math.min(44, clampedMoved * 0.2));
+          mappedX = W - pullPx;
+        } else {
+          // Inverted Apple Books unfold: sweeps `-W -> W - 1` so prev page front + curled back roll rightward
+          const pullPx = Math.max(4, Math.min(W * 2 - 2, 16 + clampedMoved * 2.15));
+          mappedX = -W + pullPx;
+        }
 
         if (svMidSide.value === 1) {
           if (Math.abs(e.translationY) > 22) {
@@ -465,7 +486,8 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
         svFromY.value = svPy.value;
 
         if (commit) {
-          const targetX = dirNum > 0 ? -W : 2 * W;
+          // Physical left-spine book: Next peels off past `-W`; Prev unfolds flat to `W - 1`
+          const targetX = dirNum > 0 ? -W : W - 1;
           const targetY = isTop ? 0 : H;
           const speedBoost = Math.min(1, Math.max(0, speedToward / 2200));
           const remRatio = Math.min(1, Math.abs(targetX - svPx.value) / (2 * W));
@@ -490,8 +512,8 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
             },
           );
         } else {
-          // Smoothly lay the peeled paper corner back flat onto the page
-          const restX = dirNum > 0 ? W - 1 : 1;
+          // Cancel: Next lays current page flat (`W - 1`); Prev rolls previous page back into left spine (`-W + 1`)
+          const restX = dirNum > 0 ? W - 1 : -W + 1;
           const restY = isTop ? 0 : H;
           svToX.value = restX;
           svToY.value = restY;
@@ -533,7 +555,9 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       const H = svH.value;
       const X = svX.value;
       const dir = svDir.value;
-      const isLeft = dir < 0;
+      // Real physical book: the spine ALWAYS stays on the left edge (`x = 0`), even when
+      // unfolding the previous page back from left to right (Apple Books inverted page flip).
+      const isLeft = false;
       const isTop = svIsTop.value === 1;
 
       let pxIn = svPx.value;
@@ -706,13 +730,24 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       opacity: fold.value.active === 1 && fold.value.dir > 0 ? 1 : 0,
     }));
 
-    const prevUnderlayStyle = useAnimatedStyle(() => ({
-      opacity: fold.value.active === 1 && fold.value.dir < 0 ? 1 : 0,
-    }));
-
-    const castWrapStyle = useAnimatedStyle(() => {
+    const nextCastWrapStyle = useAnimatedStyle(() => {
       const f = fold.value;
-      if (f.active === 0) {
+      if (f.active === 0 || f.dir < 0) {
+        return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }] };
+      }
+      return {
+        opacity: 1,
+        transform: [
+          { translateX: f.clipTx },
+          { translateY: f.clipTy },
+          { rotate: `${f.clipDeg}deg` },
+        ],
+      };
+    });
+
+    const prevCastWrapStyle = useAnimatedStyle(() => {
+      const f = fold.value;
+      if (f.active === 0 || f.dir > 0) {
         return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }] };
       }
       return {
@@ -733,9 +768,11 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       opacity: fold.value.active === 1 && fold.value.isTop === 1 ? fold.value.liftOp : 0,
     }));
 
+    // Layer 2 (`children`): clips only during Forward turns (`dir > 0`).
+    // During Backward turns (`dir < 0`), stays stationary & unclipped underneath the unfolding prev page.
     const clipStyle = useAnimatedStyle(() => {
       const f = fold.value;
-      if (f.active === 0) {
+      if (f.active === 0 || f.dir < 0) {
         return {
           transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }],
         };
@@ -751,7 +788,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
 
     const frontStyle = useAnimatedStyle(() => {
       const f = fold.value;
-      if (f.active === 0) {
+      if (f.active === 0 || f.dir < 0) {
         return {
           transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }],
         };
@@ -764,6 +801,50 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
         ],
       };
     });
+
+    // Layer 2B (`prevPage`): Apple Books inverted unfold from the left spine ON TOP of stationary `children`.
+    const prevClipStyle = useAnimatedStyle(() => {
+      const f = fold.value;
+      if (f.active === 0 || f.dir > 0) {
+        return {
+          opacity: 0,
+          transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }],
+        };
+      }
+      return {
+        opacity: 1,
+        transform: [
+          { translateX: f.clipTx },
+          { translateY: f.clipTy },
+          { rotate: `${f.clipDeg}deg` },
+        ],
+      };
+    });
+
+    const prevFrontStyle = useAnimatedStyle(() => {
+      const f = fold.value;
+      if (f.active === 0 || f.dir > 0) {
+        return {
+          transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }],
+        };
+      }
+      return {
+        transform: [
+          { translateX: f.frontTx },
+          { translateY: f.frontTy },
+          { rotate: `${f.frontDeg}deg` },
+        ],
+      };
+    });
+
+    const backMirrorOpacity = isDarkMode ? 0.13 : 0.1;
+    const currentBackMirrorStyle = useAnimatedStyle(() => ({
+      opacity: fold.value.active === 1 && fold.value.dir > 0 ? backMirrorOpacity : 0,
+    }));
+
+    const prevBackMirrorStyle = useAnimatedStyle(() => ({
+      opacity: fold.value.active === 1 && fold.value.dir < 0 ? backMirrorOpacity : 0,
+    }));
 
     const fwrapStyle = useAnimatedStyle(() => {
       const f = fold.value;
@@ -797,7 +878,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       return {
         shadowOpacity: (isDarkMode ? 0.72 : 0.28) * f.liftOp,
         shadowOffset: {
-          width: f.dir > 0 ? -6 : 6,
+          width: -6,
           height: 5,
         },
       };
@@ -881,7 +962,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           style={[styles.container, { backgroundColor: resolvedPageBg }]}
           onLayout={handleLayout}
         >
-          {/* Layer 1A: Revealed Next Hymn Underlay (during right-to-left curl) */}
+          {/* Layer 1A: Revealed Next Hymn Underlay (stationary underneath during right-to-left curl) */}
           {hasNext && renderNextPage ? (
             <Animated.View
               pointerEvents="none"
@@ -896,28 +977,13 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
             </Animated.View>
           ) : null}
 
-          {/* Layer 1B: Revealed Previous Hymn Underlay (during left-to-right curl) */}
-          {hasPrev && renderPrevPage ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                styles.underlay,
-                { backgroundColor: resolvedPageBg },
-                prevUnderlayStyle,
-              ]}
-            >
-              {renderPrevPage()}
-            </Animated.View>
-          ) : null}
-
-          {/* Layer 1.5: Cast Shadow strictly on the revealed incoming page underneath the fold */}
+          {/* Layer 1.5A: Cast Shadow strictly on the revealed Next page underneath the fold */}
           <Animated.View
             pointerEvents="none"
             style={[
               styles.castWrap,
               { width: dims.x, height: dims.x },
-              castWrapStyle,
+              nextCastWrapStyle,
             ]}
           >
             <Animated.View
@@ -952,7 +1018,9 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
             </Animated.View>
           </Animated.View>
 
-          {/* Layer 2: Solid Opaque Active Foreground Hymn Page clipped cleanly along the diagonal fold crease */}
+          {/* Layer 2A: Solid Opaque Active Foreground Hymn Page
+              - Forward (`dir > 0`): peels right-to-left along the diagonal fold crease.
+              - Backward (`dir < 0`): stays 100% stationary underneath the unfolding previous page. */}
           <Animated.View
             collapsable={false}
             style={[
@@ -972,6 +1040,73 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
               {children}
             </Animated.View>
           </Animated.View>
+
+          {/* Layer 2.5B: Cast Shadow cast onto stationary Current page by the unfolding Previous page */}
+          {hasPrev && renderPrevPage ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.prevCastWrap,
+                { width: dims.x, height: dims.x },
+                prevCastWrapStyle,
+              ]}
+            >
+              <Animated.View
+                style={[
+                  styles.castBand,
+                  { top: dims.x },
+                  castBandBottomStyle,
+                ]}
+              >
+                <LinearGradient
+                  colors={castColors}
+                  locations={[0, 0.3, 0.66, 1]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              </Animated.View>
+              <Animated.View
+                style={[
+                  styles.castBand,
+                  { top: -68 },
+                  castBandTopStyle,
+                ]}
+              >
+                <LinearGradient
+                  colors={castColors}
+                  locations={[0, 0.3, 0.66, 1]}
+                  start={{ x: 0, y: 1 }}
+                  end={{ x: 0, y: 0 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              </Animated.View>
+            </Animated.View>
+          ) : null}
+
+          {/* Layer 2B: Apple Books Inverted Previous Page Unfold (rolls in left-to-right OVER current page) */}
+          {hasPrev && renderPrevPage ? (
+            <Animated.View
+              collapsable={false}
+              pointerEvents="none"
+              style={[
+                styles.prevClip,
+                { width: dims.x, height: dims.x },
+                prevClipStyle,
+              ]}
+            >
+              <Animated.View
+                collapsable={false}
+                style={[
+                  styles.front,
+                  { width: dims.w, height: dims.h, backgroundColor: resolvedPageBg },
+                  prevFrontStyle,
+                ]}
+              >
+                {renderPrevPage()}
+              </Animated.View>
+            </Animated.View>
+          ) : null}
 
           {/* Layer 3: Clipped Reverse-Paper Leaf wrapped in a transparent CALayer shadow host
               so iOS casts a continuous drop shadow around the exact folded polygon (matching Desktop) */}
@@ -1009,15 +1144,20 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
                 ]}
               >
                 {renderCurrentBack ? (
-                  <View
+                  <Animated.View
                     pointerEvents="none"
-                    style={[
-                      styles.fpageBackMirror,
-                      { opacity: isDarkMode ? 0.08 : 0.09 },
-                    ]}
+                    style={[styles.fpageBackMirror, currentBackMirrorStyle]}
                   >
                     {renderCurrentBack()}
-                  </View>
+                  </Animated.View>
+                ) : null}
+                {hasPrev && (renderPrevBack || renderPrevPage) ? (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[styles.fpageBackMirror, prevBackMirrorStyle]}
+                  >
+                    {renderPrevBack ? renderPrevBack() : renderPrevPage?.()}
+                  </Animated.View>
                 ) : null}
 
                 {/* Crease-locked 3D cylindrical curl shading clipped strictly inside the paper triangle */}
@@ -1100,6 +1240,20 @@ const styles = StyleSheet.create({
     zIndex: 3,
     overflow: 'hidden',
   },
+  prevCastWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    zIndex: 4,
+    overflow: 'visible',
+  },
+  prevClip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    zIndex: 5,
+    overflow: 'hidden',
+  },
   front: {
     position: 'absolute',
     top: 0,
@@ -1112,7 +1266,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    zIndex: 5,
+    zIndex: 6,
     overflow: 'visible',
   },
   fwrap: {
@@ -1162,6 +1316,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     width: 26,
-    zIndex: 6,
+    zIndex: 7,
   },
 });

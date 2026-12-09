@@ -1,5 +1,15 @@
 # App editing
 
+## December 9, 2026 — Apple Books Inverted Left-Spine Page Unfold (`2.1.0-sdk58-1` iOS OTA #18)
+
+- **Changes (`himnario/components/PageFlipTransition.tsx`, `himnario/app/hymn/[id].tsx`):**
+  - Re-architected backward page turns (`dir < 0`, swipe left-to-right & `< prev` button) in `PageFlipTransition.tsx` so the book spine remains anchored on the left edge (`isLeft = false`): the current hymn remains stationary underneath while the previous hymn unfolds rightward from `-W → W - 1` on top, casting a diagonal shadow onto the current page and showing the previous hymn's mirrored ink bleed-through (`prevBackPreview` via `renderPrevBack`) on the curled reverse paper flap.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #18 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25d37-24b9-74fb-ab16-ef5eab3bc310`** (`https://u.expo.dev/update/01a25d37-24b9-74fb-ab16-ef5eab3bc310`, group `d54bc31e-9f56-43cd-9837-a27f368acf53`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,509` files), and Metro iOS bundle export (`2,666` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — Clean Buttonless iOS `Link.Preview` Lyrics Card & Top Cloud Sync Header in Quick-Actions Popover (`2.1.0-sdk58-1` iOS OTA #17)
 
 - **Changes (`himnario/app/hymn/[id].tsx`):**

@@ -678,6 +678,10 @@ export default function HymnDetail() {
     () => renderStaticHymnPreview(prevHymn),
     [prevHymn, renderStaticHymnPreview],
   );
+  const prevBackPreview = useMemo(
+    () => renderStaticHymnPreview(prevHymn, { transparentBg: true }),
+    [prevHymn, renderStaticHymnPreview],
+  );
   const nextPagePreview = useMemo(
     () => renderStaticHymnPreview(nextHymn),
     [nextHymn, renderStaticHymnPreview],
@@ -1139,6 +1143,7 @@ export default function HymnDetail() {
         renderPrevPage={() => prevPagePreview}
         renderNextPage={() => nextPagePreview}
         renderCurrentBack={() => currentBackPreview}
+        renderPrevBack={() => prevBackPreview}
       >
         <SafeAreaView
           style={[styles.safe, { backgroundColor: theme.background }]}
