@@ -1,9 +1,9 @@
 /**
  * BrightnessPillBar — Apple Control Center–style vertical brightness pillar.
  *
- * - Continuous rounded pillar (`width: 50`, stretches vertically alongside Tamaño & Interlineado).
+ * - Substantial 60pt-wide continuous rounded pillar stretching cleanly beside Tamaño & Interlineado.
  * - Responds immediately on tap or vertical drag (drag up = brighter, drag down = dimmer).
- * - 120Hz Reanimated fill rising from the bottom with auto-contrasting sun icon & percentage.
+ * - 120Hz Reanimated fill rising from the bottom with auto-contrasting sun icon & bold tabular %.
  * - Fires subtle haptic ticks at every 10% mark and endpoints.
  * - Full VoiceOver adjustable action support (`increment` / `decrement` in 5% steps).
  */
@@ -27,8 +27,8 @@ import { fonts } from '../theme/theme';
 import * as Haptics from '../utils/haptics';
 import AppMenuIcon from './AppMenuIcon';
 
-const PILLAR_WIDTH = 50;
-const MIN_FILL_HEIGHT = 34;
+const PILLAR_WIDTH = 60;
+const MIN_FILL_HEIGHT = 40;
 
 export interface BrightnessPillBarProps {
   value: number;
@@ -113,31 +113,34 @@ export default function BrightnessPillBar({
         .minDistance(0)
         .maxPointers(1)
         .onBegin((event) => {
-          const h = trackHeight.value;
+          'worklet';
+          const h = trackHeight.get();
           if (h <= 0) return;
           runOnJS(setDraggingState)(true);
           const travel = Math.max(1, h - MIN_FILL_HEIGHT);
           const fromBottom = h - event.y;
           const nextRatio = Math.min(1, Math.max(0, (fromBottom - MIN_FILL_HEIGHT / 2) / travel));
-          ratio.value = nextRatio;
+          ratio.set(nextRatio);
           const nextPct = Math.round(min + nextRatio * (max - min));
-          lastEmittedPct.value = nextPct;
+          lastEmittedPct.set(nextPct);
           runOnJS(emitBrightness)(nextPct, true);
         })
         .onUpdate((event) => {
-          const h = trackHeight.value;
+          'worklet';
+          const h = trackHeight.get();
           if (h <= 0) return;
           const travel = Math.max(1, h - MIN_FILL_HEIGHT);
           const fromBottom = h - event.y;
           const nextRatio = Math.min(1, Math.max(0, (fromBottom - MIN_FILL_HEIGHT / 2) / travel));
-          ratio.value = nextRatio;
+          ratio.set(nextRatio);
           const nextPct = Math.round(min + nextRatio * (max - min));
-          if (nextPct !== lastEmittedPct.value) {
-            lastEmittedPct.value = nextPct;
+          if (nextPct !== lastEmittedPct.get()) {
+            lastEmittedPct.set(nextPct);
             runOnJS(emitBrightness)(nextPct, false);
           }
         })
         .onFinalize(() => {
+          'worklet';
           runOnJS(setDraggingState)(false);
         }),
     [emitBrightness, lastEmittedPct, max, min, ratio, setDraggingState, trackHeight],
@@ -168,9 +171,9 @@ export default function BrightnessPillBar({
   );
 
   const fillAnimStyle = useAnimatedStyle(() => {
-    const h = trackHeight.value;
+    const h = trackHeight.get();
     if (h <= 0) return { height: MIN_FILL_HEIGHT };
-    const fillH = MIN_FILL_HEIGHT + ratio.value * Math.max(0, h - MIN_FILL_HEIGHT);
+    const fillH = MIN_FILL_HEIGHT + ratio.get() * Math.max(0, h - MIN_FILL_HEIGHT);
     return { height: fillH };
   });
 
@@ -225,8 +228,8 @@ export default function BrightnessPillBar({
               ios="sun.max.fill"
               android="brightness-high"
               color={fillIconColor}
-              size={18}
-              containerSize={19}
+              size={22}
+              containerSize={23}
               weight="semibold"
             />
           </View>
@@ -240,8 +243,8 @@ const styles = StyleSheet.create({
   pillar: {
     width: PILLAR_WIDTH,
     flex: 1,
-    minHeight: 112,
-    borderRadius: 18,
+    minHeight: 118,
+    borderRadius: 20,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
@@ -256,12 +259,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 9,
-    paddingBottom: 9,
+    paddingTop: 10,
+    paddingBottom: 10,
   },
   pctLabel: {
     ...fonts.sansBold,
-    fontSize: 11,
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.2,
   },

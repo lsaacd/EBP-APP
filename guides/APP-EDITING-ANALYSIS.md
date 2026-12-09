@@ -1,5 +1,17 @@
 # App editing
 
+## December 9, 2026 — Minor UI Polish Sweep: Proportional Vertical `Brillo` Pillar, Cleaner `Inicio` Front Page, Unified SF Symbols & Smooth Settings Liquid Glass Sliders (`2.1.0-sdk58-1` iOS OTA #14)
+
+- **Changes (`himnario/components/BrightnessPillBar.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/(tabs)/home.tsx`, `himnario/components/HomeHeaderActions.tsx`, `himnario/app/(tabs)/hymns.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/app/churches.tsx`):**
+  - Enlarged the vertical Apple Control Center `Brillo` pillar (`60pt` wide, `118pt` min height, `22pt` sun icon, `12.5pt` bold tabular `%`) and separated it cleanly from **Tamaño** & **Interlineado** with a vertical hairline divider and aligned `Brillo` eyebrow.
+  - Decluttered `Inicio` (`home.tsx` & `HomeHeaderActions.tsx`): removed redundant Hero brand line, Motto bottom CTA, and verbose `Recientes` subtitle; upgraded cards to `borderRadius: 20, borderCurve: 'continuous'` + tactile spring press; swapped icons to native SF Symbols (`AppMenuIcon`) and wired *Reduce Transparency* fallback on top-right header circles.
+  - Unified remaining `MaterialIcons` across `Himnos` and `Favoritos` onto native SF Symbols (`AppMenuIcon`), added `borderCurve: 'continuous'` on grouped search cards/inputs, added `tabular-nums` on `Himnos` and `Iglesias` distance/summary readouts, and removed discrete `step` props on `Settings.ios.tsx` SwiftUI sliders so iOS 26/27 renders smooth Liquid Glass magnifying thumbs.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #14 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25ca4-9396-7312-8732-41b60eadd0e9`** (`https://u.expo.dev/update/01a25ca4-9396-7312-8732-41b60eadd0e9`, group `f9da6177-c8fb-44d3-b924-433c40119770`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,507` files), and Metro iOS bundle export (`2,664` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — Vertical Apple Control Center `Brillo` Pillar & Strictly Horizontal Zero-Wobble `DialRuler` (`2.1.0-sdk58-1` iOS OTA #13)
 
 - **Changes (`himnario/components/BrightnessPillBar.tsx`, `himnario/components/DialRuler.tsx`, `himnario/components/TextSizeSheet.tsx`):**

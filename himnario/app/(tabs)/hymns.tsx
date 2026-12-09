@@ -38,7 +38,6 @@ import { useLanguage, translateCategory, translateCategories } from '../../conte
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
 import { getLocalizedHymns } from '../../data/alabanzasEnglish';
 import { fonts } from '../../theme/theme';
-import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from '../../utils/haptics';
 import { useNowPlaying } from '../../context/NowPlayingContext';
@@ -46,6 +45,7 @@ import { useHymnFilter } from '../../context/HymnFilterContext';
 import { TOP_HYMNS_FILTER, rankByLikes, useTopHymns } from '../../utils/topHymns';
 import { hasHymnAudio } from '../../data/audioRegistry';
 import { offlineAudio } from '../../audio/offline-audio';
+import AppMenuIcon from '../../components/AppMenuIcon';
 import GlassSurface from '../../components/GlassSurface';
 import TabSwipeWrapper from '../../components/TabSwipeWrapper';
 import HymnRowLink from '../../components/HymnRowLink';
@@ -586,15 +586,22 @@ export default function HymnListScreen() {
               },
             ]}
           >
-            <MaterialIcons name="offline-pin" size={14} color={theme.primary} />
+            <AppMenuIcon
+              ios="arrow.down.circle.fill"
+              android="offline-pin"
+              size={14}
+              color={theme.primary}
+            />
           </View>
         ) : hasAudio ? (
-          <MaterialIcons
-            name="volume-up"
-            size={15}
-            color={theme.outlineVariant}
-            style={{ opacity: 0.75 }}
-          />
+          <View style={{ opacity: 0.75 }}>
+            <AppMenuIcon
+              ios="speaker.wave.2.fill"
+              android="volume-up"
+              size={14}
+              color={theme.outlineVariant}
+            />
+          </View>
         ) : null}
       </View>
     );
@@ -862,12 +869,14 @@ export default function HymnListScreen() {
           )}
           ListFooterComponent={
             <View style={styles.quoteBlock}>
-              <MaterialIcons
-                name="auto-awesome"
-                size={36}
-                color={theme.primary}
-                style={{ marginBottom: 16 }}
-              />
+              <View style={{ marginBottom: 16 }}>
+                <AppMenuIcon
+                  ios="sparkles"
+                  android="auto-awesome"
+                  size={30}
+                  color={theme.primary}
+                />
+              </View>
               <Text style={[styles.quoteText, { color: theme.onSurface }]}>
                 {t.footerQuoteText}
               </Text>
@@ -1172,12 +1181,14 @@ export default function HymnListScreen() {
                       {item.hymn.title}
                     </Text>
                     {isSaved && (
-                      <MaterialIcons
-                        name="offline-pin"
-                        size={14}
-                        color={theme.primary}
-                        style={{ marginLeft: 6 }}
-                      />
+                      <View style={{ marginLeft: 6 }}>
+                        <AppMenuIcon
+                          ios="arrow.down.circle.fill"
+                          android="offline-pin"
+                          size={14}
+                          color={theme.primary}
+                        />
+                      </View>
                     )}
                     <View
                       style={[
@@ -1197,12 +1208,14 @@ export default function HymnListScreen() {
               }}
               ListFooterComponent={
                 <View style={styles.quoteBlock}>
-                  <MaterialIcons
-                    name="auto-awesome"
-                    size={36}
-                    color={theme.primary}
-                    style={{ marginBottom: 16 }}
-                  />
+                  <View style={{ marginBottom: 16 }}>
+                    <AppMenuIcon
+                      ios="sparkles"
+                      android="auto-awesome"
+                      size={30}
+                      color={theme.primary}
+                    />
+                  </View>
                   <Text style={[styles.quoteText, { color: theme.onSurface }]}>
                     {t.footerQuoteText}
                   </Text>
@@ -1323,12 +1336,14 @@ export default function HymnListScreen() {
   const renderEstribillos = () => {
     return (
       <View style={styles.emptyContainer}>
-        <MaterialIcons
-          name="library-music"
-          size={64}
-          color={theme.primary + '80'}
-          style={{ marginBottom: 24 }}
-        />
+        <View style={{ marginBottom: 22 }}>
+          <AppMenuIcon
+            ios="music.note.list"
+            android="library-music"
+            size={56}
+            color={theme.primary + '80'}
+          />
+        </View>
         <Text style={[styles.emptyTitle, { color: theme.onSurface }]}>
           {t.estribillosComingSoon || 'Próximamente'}
         </Text>
@@ -1351,7 +1366,13 @@ export default function HymnListScreen() {
     return (
       <View style={{ marginBottom: 28 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12, gap: 8 }}>
-          <MaterialIcons name={iconName} size={18} color={theme.primary} />
+          <AppMenuIcon
+            ios={iconName === 'music-note' ? 'music.note' : 'text.quote'}
+            android={iconName}
+            size={16}
+            weight="semibold"
+            color={theme.primary}
+          />
           <Text
             style={{
               ...fonts.sansBold,
@@ -1392,10 +1413,11 @@ export default function HymnListScreen() {
                 backgroundColor: isDarkMode
                   ? theme.surfaceVariants.containerLow
                   : theme.surfaceVariants.containerLowest,
-                borderTopLeftRadius: index === 0 ? 14 : 0,
-                borderTopRightRadius: index === 0 ? 14 : 0,
-                borderBottomLeftRadius: index === items.length - 1 ? 14 : 0,
-                borderBottomRightRadius: index === items.length - 1 ? 14 : 0,
+                borderTopLeftRadius: index === 0 ? 16 : 0,
+                borderTopRightRadius: index === 0 ? 16 : 0,
+                borderBottomLeftRadius: index === items.length - 1 ? 16 : 0,
+                borderBottomRightRadius: index === items.length - 1 ? 16 : 0,
+                borderCurve: 'continuous',
                 borderBottomWidth:
                   index < items.length - 1 ? StyleSheet.hairlineWidth : 0,
                 borderBottomColor: theme.outlineVariant + '40',
@@ -1408,6 +1430,7 @@ export default function HymnListScreen() {
                   width: 48,
                   color: theme.primary,
                   textAlign: 'center',
+                  fontVariant: ['tabular-nums'],
                 }}
               >
                 {hymn.number}
@@ -1456,12 +1479,15 @@ export default function HymnListScreen() {
                 ) : null}
               </View>
               {renderHymnBadges(hymn.id)}
-              <MaterialIcons
-                name="chevron-right"
-                size={20}
-                color={theme.outlineVariant}
-                style={{ marginLeft: 6 }}
-              />
+              <View style={{ marginLeft: 8 }}>
+                <AppMenuIcon
+                  ios="chevron.right"
+                  android="chevron-right"
+                  size={14}
+                  weight="semibold"
+                  color={theme.outlineVariant}
+                />
+              </View>
             </HymnRowLink>
           );
         })}
@@ -1504,12 +1530,14 @@ export default function HymnListScreen() {
               onPress={() => searchRef.current?.focus()}
               activeOpacity={0.4}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              style={{ marginRight: 8 }}
             >
-              <MaterialIcons
-                name="search"
-                size={28}
+              <AppMenuIcon
+                ios="magnifyingglass"
+                android="search"
+                size={22}
+                weight="medium"
                 color={theme.outline}
-                style={{ marginRight: 8 }}
               />
             </TouchableOpacity>
             <TextInput
@@ -1538,7 +1566,12 @@ export default function HymnListScreen() {
                 }}
                 style={{ padding: 4 }}
               >
-                <MaterialIcons name="cancel" size={22} color={theme.outline} />
+                <AppMenuIcon
+                  ios="xmark.circle.fill"
+                  android="cancel"
+                  size={20}
+                  color={theme.outline}
+                />
               </TouchableOpacity>
             )}
           </View>
@@ -1796,9 +1829,10 @@ export default function HymnListScreen() {
                       {isTopFilter && topLoading ? (
                         <ActivityIndicator color={theme.primary} />
                       ) : (
-                        <MaterialIcons
-                          name={isTopFilter && !search.trim() ? 'favorite-border' : 'search-off'}
-                          size={40}
+                        <AppMenuIcon
+                          ios={isTopFilter && !search.trim() ? 'heart' : 'magnifyingglass'}
+                          android={isTopFilter && !search.trim() ? 'favorite-border' : 'search-off'}
+                          size={34}
                           color={theme.primary + '70'}
                         />
                       )}
@@ -1957,6 +1991,7 @@ const styles = StyleSheet.create({
     ...fonts.bold,
     fontSize: 24,
     width: 56,
+    fontVariant: ['tabular-nums'],
   },
   listTitle: {
     ...fonts.regularItalic,

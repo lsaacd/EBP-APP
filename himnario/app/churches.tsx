@@ -2801,6 +2801,7 @@ export default function ChurchesScreen() {
                             color: theme.primary,
                             ...fonts.sansSemiBold,
                             fontSize: 12.5,
+                            fontVariant: ["tabular-nums"],
                           }}
                         >
                           {selectedDrivingEstimate
@@ -3744,6 +3745,7 @@ export default function ChurchesScreen() {
                               color: theme.primary,
                               ...fonts.sansSemiBold,
                               fontSize: 12,
+                              fontVariant: ["tabular-nums"],
                             }}
                           >
                             {formatDistance(church.distanceMiles)}
@@ -5053,6 +5055,7 @@ const styles = StyleSheet.create({
     ...fonts.sansMedium,
     fontSize: 13,
     paddingHorizontal: 2,
+    fontVariant: ["tabular-nums"],
   },
   sheetListContent: {
     paddingHorizontal: 18,

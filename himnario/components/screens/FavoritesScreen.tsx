@@ -30,7 +30,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, useRouter, useNavigation } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MenuView } from '@react-native-menu/menu';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -877,7 +876,7 @@ export default function FavoritesScreen() {
       />
       {searchQuery.length > 0 && !IS_IOS ? (
         <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-          <MaterialIcons name="close" size={19} color={mutedSub} />
+          <AppMenuIcon ios="xmark" android="close" size={18} color={mutedSub} />
         </Pressable>
       ) : null}
     </View>
@@ -1017,7 +1016,13 @@ export default function FavoritesScreen() {
               }}
             >
               <Text style={[styles.primaryPillText, { color: playPillInk }]}>{t.exploreHymns}</Text>
-              <MaterialIcons name="arrow-forward" size={18} color={playPillInk} />
+              <AppMenuIcon
+                ios="arrow.right"
+                android="arrow-forward"
+                size={16}
+                weight="semibold"
+                color={playPillInk}
+              />
             </TouchableOpacity>
           </View>
         ) : (
@@ -1545,6 +1550,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 6,
+    borderCurve: 'continuous',
   },
   heroAudioPillText: {
     ...fonts.sansSemiBold,
@@ -1635,6 +1641,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 15,
     borderRadius: 4,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1847,6 +1854,7 @@ const styles = StyleSheet.create({
   nameInput: {
     height: 48,
     borderRadius: 14,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
     ...fonts.sansRegular,

@@ -485,7 +485,6 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
               value={currentPx}
               min={MIN_PX}
               max={MAX_PX}
-              step={1}
               onValueChange={applyFontPx}
               modifiers={[tint(accentTint)]}
             />
@@ -515,7 +514,6 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
               value={lineHeightMultiplier}
               min={MIN_LINE_HEIGHT_MULTIPLIER}
               max={MAX_LINE_HEIGHT_MULTIPLIER}
-              step={0.05}
               onValueChange={applyLineSpacing}
               modifiers={[tint(accentTint)]}
             />

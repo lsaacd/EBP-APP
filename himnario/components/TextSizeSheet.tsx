@@ -533,21 +533,27 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
 
         {/* 3. Reading Brightness (`Brillo`) — Apple Control Center vertical pillar */}
         {showBrightness ? (
-          <View style={styles.brightnessColumn}>
-            <BrightnessPillBar
-              value={brightnessPct ?? 50}
-              min={8}
-              max={100}
-              onChange={handleBrightnessBarChange}
-              fillColor={accentColor}
-              fillIconColor={accentInk}
-              trackColor={trackBg}
-              trackBorderColor={trackBorder}
-              trackIconColor={iconMuted}
-              accessibilityLabel={t.brightnessTitle}
-              reduceMotion={reduceMotion}
-            />
-          </View>
+          <>
+            <View style={[styles.verticalDivider, { backgroundColor: dividerColor }]} />
+            <View style={styles.brightnessColumn}>
+              <Text style={[styles.brightnessEyebrow, { color: labelMuted }]} numberOfLines={1}>
+                {t.textTabBrightness}
+              </Text>
+              <BrightnessPillBar
+                value={brightnessPct ?? 50}
+                min={8}
+                max={100}
+                onChange={handleBrightnessBarChange}
+                fillColor={accentColor}
+                fillIconColor={accentInk}
+                trackColor={trackBg}
+                trackBorderColor={trackBorder}
+                trackIconColor={iconMuted}
+                accessibilityLabel={t.brightnessTitle}
+                reduceMotion={reduceMotion}
+              />
+            </View>
+          </>
         ) : null}
       </View>
     </View>
@@ -677,17 +683,27 @@ const styles = StyleSheet.create({
   bodySplit: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: 12,
+    gap: 11,
   },
   leftColumn: {
     flex: 1,
     minWidth: 0,
-    gap: 9,
+    gap: 10,
     justifyContent: 'space-between',
+  },
+  verticalDivider: {
+    width: StyleSheet.hairlineWidth,
+    alignSelf: 'stretch',
+    marginVertical: 2,
   },
   brightnessColumn: {
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 5,
+  },
+  brightnessEyebrow: {
+    ...fonts.sansMedium,
+    fontSize: 12.5,
+    textAlign: 'center',
   },
   rowBlock: {
     gap: 4,

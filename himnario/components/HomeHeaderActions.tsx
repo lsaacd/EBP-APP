@@ -18,6 +18,7 @@ import GlassSurface from './GlassSurface';
 import AppMenuIcon from './AppMenuIcon';
 import UserAvatar from './UserAvatar';
 import * as Haptics from '../utils/haptics';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 
 export const APPLE_AVATAR_GRADIENT: [string, string] = ['#9EA9DC', '#7683BE'];
 
@@ -76,6 +77,7 @@ export default function HomeHeaderActions({
   const { user, openAuthSheet } = useAuth();
   const { badgeCount: friendsBadge, refreshIfStale: refreshFriendsIfStale } = useFriends();
   const { unreadCount: notificationsUnread, refreshIfStale: refreshNotificationsIfStale } = useNotifications();
+  const { reduceTransparency } = useAccessibilityPrefs();
   const isIOS = Platform.OS === 'ios';
 
   useEffect(() => {
@@ -252,6 +254,7 @@ export default function HomeHeaderActions({
   // Direct GlassView children inside GlassContainer morph and connect with a Liquid Glass metaball bridge!
   if (
     isIOS &&
+    !reduceTransparency &&
     checkLiquidGlassContainer() &&
     CachedGlassContainer &&
     CachedAnimatedGlassView

@@ -46,7 +46,6 @@ import { useRouter, useNavigation, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../theme/ThemeContext';
 import TactilePressable from '../../components/TactilePressable';
 import { fonts } from '../../theme/theme';
-import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from '../../utils/haptics';
 import { useRecentHymns } from '../../context/RecentHymnsContext';
 import { useLanguage, translateCategories } from '../../context/LanguageContext';
@@ -208,7 +207,6 @@ export default function HomeScreen() {
   const bandTopBorderColor = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
 
   const heroSubtitle = t.homeCompleteHymnAndChorusCollection;
-  const recentsSubtitle = t.homeHymnsYouHaveOpenedRecently;
   const mottoLabelFormatted = t.homeOurChurchMotto;
 
   // ── Shared scroll content ─────────────────────────────────────────────────
@@ -272,17 +270,14 @@ export default function HomeScreen() {
               >
                 {heroSubtitle}
               </Text>
-              <Text
-                style={[styles.heroMeta, { color: theme.primary }]}
-                numberOfLines={1}
-              >
-                {t.appName}
-              </Text>
             </View>
 
-            <MaterialIcons
-              name="chevron-right"
-              size={24}
+            <AppMenuIcon
+              ios="chevron.right"
+              android="chevron-right"
+              size={18}
+              containerSize={20}
+              weight="semibold"
               color={isDarkMode ? 'rgba(255,255,255,0.45)' : '#99999E'}
             />
           </TactilePressable>
@@ -299,8 +294,7 @@ export default function HomeScreen() {
         style={[styles.sectionBand, { borderTopColor: bandTopBorderColor }]}
       >
         <View style={IS_IPAD ? styles.tabletCenter : undefined}>
-          <TouchableOpacity
-            activeOpacity={0.82}
+          <TactilePressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               setShowDoctrine(true);
@@ -311,12 +305,16 @@ export default function HomeScreen() {
                 <Text style={[styles.sectionTitle, { color: sectionHeadingColor }]}>
                   {t.doctrineCardTitle}
                 </Text>
-                <MaterialIcons
-                  name="chevron-right"
-                  size={24}
-                  color={isDarkMode ? 'rgba(255,255,255,0.45)' : '#99999E'}
-                  style={styles.sectionChevron}
-                />
+                <View style={styles.sectionChevron}>
+                  <AppMenuIcon
+                    ios="chevron.right"
+                    android="chevron-right"
+                    size={16}
+                    containerSize={18}
+                    weight="semibold"
+                    color={isDarkMode ? 'rgba(255,255,255,0.45)' : '#99999E'}
+                  />
+                </View>
               </View>
               <Text style={[styles.sectionSub, { color: sectionSubColor }]}>
                 {t.doctrineCardSub}
@@ -336,16 +334,11 @@ export default function HomeScreen() {
               <Text style={[styles.mottoQuoteText, { color: theme.onSurface }]}>
                 {`“${t.churchMottoText}”`}
               </Text>
-              <View style={styles.mottoFooterRow}>
-                <Text style={[styles.mottoLabelText, { color: theme.primary }]}>
-                  — {mottoLabelFormatted}
-                </Text>
-                <Text style={[styles.doctrineSeeMore, { color: sectionSubColor }]}>
-                  {t.seeMore} →
-                </Text>
-              </View>
+              <Text style={[styles.mottoLabelText, { color: theme.primary }]}>
+                — {mottoLabelFormatted}
+              </Text>
             </View>
-          </TouchableOpacity>
+          </TactilePressable>
         </View>
       </LinearGradient>
 
@@ -360,16 +353,12 @@ export default function HomeScreen() {
       >
         <View style={IS_IPAD ? styles.tabletCenter : undefined}>
           <View style={styles.recentsHeader}>
-            <View style={styles.recentsHeaderTextWrap}>
-              <Text style={[styles.sectionTitle, { color: sectionHeadingColor }]}>
-                {t.recentHymns}
-              </Text>
-              <Text style={[styles.sectionSub, { color: sectionSubColor }]}>
-                {recentsSubtitle}
-              </Text>
-            </View>
+            <Text style={[styles.sectionTitle, { color: sectionHeadingColor }]}>
+              {t.recentHymns}
+            </Text>
             {recentHymns.length > 0 && (
               <TouchableOpacity
+                hitSlop={8}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   clearRecent();
@@ -413,28 +402,39 @@ export default function HomeScreen() {
                       {hymn.number}
                     </Text>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.recentTitle, { color: theme.onSurface }]}>
+                      <Text
+                        style={[styles.recentTitle, { color: theme.onSurface }]}
+                        numberOfLines={1}
+                      >
                         {hymn.title}
                       </Text>
                       {hymn.categories ? (
-                        <Text style={[styles.recentCat, { color: sectionSubColor }]}>
+                        <Text
+                          style={[styles.recentCat, { color: sectionSubColor }]}
+                          numberOfLines={1}
+                        >
                           {translateCategories(hymn.categories, language)}
                         </Text>
                       ) : null}
                     </View>
                     {isSaved && (
-                      <MaterialIcons
-                        name="offline-pin"
-                        size={16}
+                      <AppMenuIcon
+                        ios="arrow.down.circle.fill"
+                        android="offline-pin"
+                        size={15}
+                        containerSize={17}
                         color={theme.primary}
                         style={{ opacity: 0.85 }}
                       />
                     )}
-                    <MaterialIcons
-                      name="chevron-right"
-                      size={20}
+                    <AppMenuIcon
+                      ios="chevron.right"
+                      android="chevron-right"
+                      size={14}
+                      containerSize={16}
+                      weight="semibold"
                       color={theme.outline}
-                      style={{ opacity: 0.35 }}
+                      style={{ opacity: 0.4 }}
                     />
                   </HymnRowLink>
                 );
@@ -751,7 +751,8 @@ const styles = StyleSheet.create({
   heroSurface: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 16,
+    borderRadius: 20,
+    borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderWidth: StyleSheet.hairlineWidth,
@@ -790,14 +791,8 @@ const styles = StyleSheet.create({
   },
   heroSub: {
     ...(IS_IOS ? fonts.sansRegular : fonts.regular),
-    fontSize: 13.5,
-    lineHeight: 18,
-  },
-  heroMeta: {
-    ...(IS_IOS ? fonts.sansSemiBold : fonts.semiBold),
-    fontSize: 12.5,
-    lineHeight: 16,
-    marginTop: 3,
+    fontSize: 14,
+    lineHeight: 19,
   },
 
   // Full-Bleed Apple Books Section Bands
@@ -824,8 +819,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   sectionChevron: {
-    marginLeft: 2,
-    marginTop: 1,
+    marginLeft: 5,
+    marginTop: 2,
   },
   sectionSub: {
     ...(IS_IOS ? fonts.sansRegular : fonts.regular),
@@ -835,7 +830,8 @@ const styles = StyleSheet.create({
 
   // Doctrine & Church Motto inner quote block
   mottoCard: {
-    borderRadius: 16,
+    borderRadius: 20,
+    borderCurve: 'continuous',
     paddingVertical: 18,
     paddingHorizontal: 20,
     borderWidth: StyleSheet.hairlineWidth,
@@ -851,20 +847,9 @@ const styles = StyleSheet.create({
     ...fonts.regularItalic,
     fontSize: 18,
     lineHeight: 26,
-    marginBottom: 12,
-  },
-  mottoFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
+    marginBottom: 10,
   },
   mottoLabelText: {
-    ...(IS_IOS ? fonts.sansSemiBold : fonts.semiBold),
-    fontSize: 13.5,
-  },
-  doctrineSeeMore: {
     ...(IS_IOS ? fonts.sansSemiBold : fonts.semiBold),
     fontSize: 13.5,
   },
@@ -873,18 +858,13 @@ const styles = StyleSheet.create({
   recentsHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12,
+    alignItems: 'center',
+    marginBottom: 10,
     gap: 12,
-  },
-  recentsHeaderTextWrap: {
-    flex: 1,
-    gap: 2,
   },
   recentsLabel: {
     ...(IS_IOS ? fonts.sansSemiBold : fonts.semiBold),
     fontSize: 14,
-    paddingTop: 4,
   },
   recentListWrap: {
     marginTop: 2,
@@ -894,13 +874,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 13,
     paddingHorizontal: 4,
-    gap: 16,
+    gap: 14,
   },
   recentNum: {
     ...fonts.bold,
-    fontSize: 22,
-    width: 48,
+    fontSize: 21,
+    width: 46,
     textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
   recentTitle: {
     ...(IS_IOS ? fonts.sansSemiBold : fonts.semiBold),
