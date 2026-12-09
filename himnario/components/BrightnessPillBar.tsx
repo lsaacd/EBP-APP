@@ -1,8 +1,9 @@
 /**
- * BrightnessPillBar — Apple Control Center / Apple Books style horizontal pill scroller.
+ * BrightnessPillBar — Apple Control Center–style vertical brightness pillar.
  *
- * - Full-width 44pt continuous pill capsule that responds immediately on tap or left/right drag.
- * - 120Hz Reanimated fill bar with a pill-capped minimum width so even 8% stays crisp.
+ * - Continuous rounded pillar (`width: 50`, stretches vertically alongside Tamaño & Interlineado).
+ * - Responds immediately on tap or vertical drag (drag up = brighter, drag down = dimmer).
+ * - 120Hz Reanimated fill rising from the bottom with auto-contrasting sun icon & percentage.
  * - Fires subtle haptic ticks at every 10% mark and endpoints.
  * - Full VoiceOver adjustable action support (`increment` / `decrement` in 5% steps).
  */
@@ -12,6 +13,7 @@ import {
   type LayoutChangeEvent,
   Platform,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -21,11 +23,12 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { MaterialIcons } from '@expo/vector-icons';
+import { fonts } from '../theme/theme';
 import * as Haptics from '../utils/haptics';
+import AppMenuIcon from './AppMenuIcon';
 
-const BAR_HEIGHT = 38;
-const MIN_FILL_WIDTH = BAR_HEIGHT;
+const PILLAR_WIDTH = 50;
+const MIN_FILL_HEIGHT = 34;
 
 export interface BrightnessPillBarProps {
   value: number;
@@ -54,8 +57,8 @@ export default function BrightnessPillBar({
   accessibilityLabel,
   reduceMotion = false,
 }: BrightnessPillBarProps) {
-  const [barWidth, setBarWidth] = useState(0);
-  const trackWidth = useSharedValue(0);
+  const [pillarHeight, setPillarHeight] = useState(0);
+  const trackHeight = useSharedValue(0);
   const ratio = useSharedValue(
     Math.min(1, Math.max(0, (value - min) / Math.max(1, max - min))),
   );
@@ -72,7 +75,7 @@ export default function BrightnessPillBar({
     onChangeRef.current = onChange;
   }, [onChange]);
 
-  // Sync external updates (e.g. Auto reset) smoothly when not dragging
+  // Sync external updates (e.g. Restablecer) smoothly when not dragging
   useEffect(() => {
     if (isDraggingRef.current) return;
     const nextRatio = Math.min(1, Math.max(0, (value - min) / Math.max(1, max - min)));
@@ -103,27 +106,30 @@ export default function BrightnessPillBar({
     [max, min],
   );
 
+  // Vertical Control Center drag: top (y = 0) is 100%, bottom (y = h) is min (8%).
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
         .minDistance(0)
         .maxPointers(1)
         .onBegin((event) => {
-          const w = trackWidth.value;
-          if (w <= 0) return;
+          const h = trackHeight.value;
+          if (h <= 0) return;
           runOnJS(setDraggingState)(true);
-          const travel = Math.max(1, w - MIN_FILL_WIDTH);
-          const nextRatio = Math.min(1, Math.max(0, (event.x - MIN_FILL_WIDTH / 2) / travel));
+          const travel = Math.max(1, h - MIN_FILL_HEIGHT);
+          const fromBottom = h - event.y;
+          const nextRatio = Math.min(1, Math.max(0, (fromBottom - MIN_FILL_HEIGHT / 2) / travel));
           ratio.value = nextRatio;
           const nextPct = Math.round(min + nextRatio * (max - min));
           lastEmittedPct.value = nextPct;
           runOnJS(emitBrightness)(nextPct, true);
         })
         .onUpdate((event) => {
-          const w = trackWidth.value;
-          if (w <= 0) return;
-          const travel = Math.max(1, w - MIN_FILL_WIDTH);
-          const nextRatio = Math.min(1, Math.max(0, (event.x - MIN_FILL_WIDTH / 2) / travel));
+          const h = trackHeight.value;
+          if (h <= 0) return;
+          const travel = Math.max(1, h - MIN_FILL_HEIGHT);
+          const fromBottom = h - event.y;
+          const nextRatio = Math.min(1, Math.max(0, (fromBottom - MIN_FILL_HEIGHT / 2) / travel));
           ratio.value = nextRatio;
           const nextPct = Math.round(min + nextRatio * (max - min));
           if (nextPct !== lastEmittedPct.value) {
@@ -134,17 +140,17 @@ export default function BrightnessPillBar({
         .onFinalize(() => {
           runOnJS(setDraggingState)(false);
         }),
-    [emitBrightness, lastEmittedPct, max, min, ratio, setDraggingState, trackWidth],
+    [emitBrightness, lastEmittedPct, max, min, ratio, setDraggingState, trackHeight],
   );
 
   const handleLayout = useCallback(
     (e: LayoutChangeEvent) => {
-      const w = e.nativeEvent.layout.width;
-      if (w <= 0) return;
-      trackWidth.set(w);
-      setBarWidth((prev) => (Math.abs(prev - w) < 1 ? prev : w));
+      const h = e.nativeEvent.layout.height;
+      if (h <= 0) return;
+      trackHeight.set(h);
+      setPillarHeight((prev) => (Math.abs(prev - h) < 1 ? prev : h));
     },
-    [trackWidth],
+    [trackHeight],
   );
 
   const handleAccessibilityAction = useCallback(
@@ -162,20 +168,20 @@ export default function BrightnessPillBar({
   );
 
   const fillAnimStyle = useAnimatedStyle(() => {
-    const w = trackWidth.value;
-    if (w <= 0) return { width: MIN_FILL_WIDTH };
-    const fillW = MIN_FILL_WIDTH + ratio.value * Math.max(0, w - MIN_FILL_WIDTH);
-    return { width: fillW };
+    const h = trackHeight.value;
+    if (h <= 0) return { height: MIN_FILL_HEIGHT };
+    const fillH = MIN_FILL_HEIGHT + ratio.value * Math.max(0, h - MIN_FILL_HEIGHT);
+    return { height: fillH };
   });
 
-  // High icon sits on the right end: switches to fillIconColor once the fill covers it (>86%)
-  const highIconOnFill = value >= 86;
+  // Top percentage label switches to fillIconColor once the luminous fill rises over it (>76%)
+  const pctOnFill = value >= 76;
 
   return (
     <GestureDetector gesture={panGesture}>
       <View
         style={[
-          styles.track,
+          styles.pillar,
           {
             backgroundColor: trackColor,
             borderColor: trackBorderColor,
@@ -192,7 +198,7 @@ export default function BrightnessPillBar({
         ]}
         onAccessibilityAction={handleAccessibilityAction}
       >
-        {barWidth > 0 ? (
+        {pillarHeight > 0 ? (
           <Animated.View
             pointerEvents="none"
             style={[
@@ -203,16 +209,25 @@ export default function BrightnessPillBar({
           />
         ) : null}
 
-        {/* Left low-sun icon always sits inside the luminous fill cap */}
-        <View pointerEvents="none" style={styles.iconsOverlay}>
-          <View style={styles.iconCap}>
-            <MaterialIcons name="brightness-low" size={17} color={fillIconColor} />
-          </View>
-          <View style={styles.iconCap}>
-            <MaterialIcons
-              name="brightness-high"
+        <View pointerEvents="none" style={styles.overlay}>
+          <Text
+            style={[
+              styles.pctLabel,
+              { color: pctOnFill ? fillIconColor : trackIconColor },
+            ]}
+            numberOfLines={1}
+          >
+            {`${Math.round(value)}%`}
+          </Text>
+
+          <View style={styles.sunWrap}>
+            <AppMenuIcon
+              ios="sun.max.fill"
+              android="brightness-high"
+              color={fillIconColor}
               size={18}
-              color={highIconOnFill ? fillIconColor : trackIconColor}
+              containerSize={19}
+              weight="semibold"
             />
           </View>
         </View>
@@ -222,32 +237,35 @@ export default function BrightnessPillBar({
 }
 
 const styles = StyleSheet.create({
-  track: {
-    width: '100%',
-    height: BAR_HEIGHT,
-    borderRadius: BAR_HEIGHT / 2,
+  pillar: {
+    width: PILLAR_WIDTH,
+    flex: 1,
+    minHeight: 112,
+    borderRadius: 18,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    justifyContent: 'center',
   },
   fill: {
     position: 'absolute',
     left: 0,
-    top: 0,
+    right: 0,
     bottom: 0,
-    borderRadius: BAR_HEIGHT / 2,
-    borderCurve: 'continuous',
   },
-  iconsOverlay: {
-    flexDirection: 'row',
+  overlay: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: BAR_HEIGHT,
+    paddingTop: 9,
+    paddingBottom: 9,
   },
-  iconCap: {
-    width: BAR_HEIGHT,
-    height: BAR_HEIGHT,
+  pctLabel: {
+    ...fonts.sansBold,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.2,
+  },
+  sunWrap: {
     alignItems: 'center',
     justifyContent: 'center',
   },

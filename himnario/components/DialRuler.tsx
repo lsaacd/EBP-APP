@@ -308,15 +308,24 @@ export default function DialRuler({
         <Animated.ScrollView
           ref={scrollRef}
           horizontal
+          directionalLockEnabled
+          alwaysBounceHorizontal
+          alwaysBounceVertical={false}
+          bounces
+          bouncesZoom={false}
           nestedScrollEnabled
           showsHorizontalScrollIndicator={false}
-          bounces
+          showsVerticalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="never"
+          automaticallyAdjustContentInsets={false}
+          automaticallyAdjustsScrollIndicatorInsets={false}
           overScrollMode="never"
           decelerationRate="fast"
           snapToInterval={TICK_SPACING}
           snapToAlignment="start"
           scrollEventThrottle={16}
           onScroll={scrollHandler}
+          style={styles.scrollView}
           contentContainerStyle={[
             styles.scrollContent,
             { paddingHorizontal: sidePadding },
@@ -354,6 +363,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  scrollView: {
+    width: '100%',
+    height: RULER_HEIGHT,
+  },
   scrollContent: {
     alignItems: 'center',
     height: RULER_HEIGHT,
@@ -363,7 +376,6 @@ const styles = StyleSheet.create({
     height: RULER_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 5,
   },
   tickBar: {
     borderRadius: 999,
@@ -379,13 +391,12 @@ const styles = StyleSheet.create({
   },
   needleDot: {
     position: 'absolute',
-    top: 3,
+    top: 2.5,
     width: 3.5,
     height: 3.5,
     borderRadius: 2,
   },
   needle: {
-    marginTop: 4,
     width: 2.5,
     height: 19,
     borderRadius: 999,

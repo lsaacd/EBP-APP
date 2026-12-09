@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 9, 2026 — Vertical Apple Control Center `Brillo` Pillar & Strictly Horizontal Zero-Wobble `DialRuler` (`2.1.0-sdk58-1` iOS OTA #13)
+
+- **Changes (`himnario/components/BrightnessPillBar.tsx`, `himnario/components/DialRuler.tsx`, `himnario/components/TextSizeSheet.tsx`):**
+  - **Vertical Control Center `Brillo` Pillar:** Rebuilt `BrightnessPillBar` as an upright `50pt`-wide Apple Control Center vertical brightness pillar sitting cleanly on the right side of the card alongside **Tamaño** & **Interlineado** (cutting popover height by ~35%, rising smoothly from the bottom as you drag up/down or tap, with auto-contrasting `%` top readout, `sun.max.fill` bottom icon, and `10%` / endpoint haptics).
+  - **Zero-Wobble Horizontal `DialRuler`:** Locked `DialRuler`'s iOS `UIScrollView` strictly horizontal (`alwaysBounceVertical={false}`, `alwaysBounceHorizontal`, `directionalLockEnabled`, `contentInsetAdjustmentBehavior="never"`, `automaticallyAdjustContentInsets={false}`, exact `RULER_HEIGHT` scroll frame & tick slot with no extra top padding) so **Interlineado** cannot be dragged or wobbled up/down.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #13 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a25b18-fc8d-7824-9b35-57fd0e119825` (`https://u.expo.dev/update/01a25b18-fc8d-7824-9b35-57fd0e119825`, group `83fe8ad2-f3b4-4dc2-b106-015cbe184392`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `python scripts/audit-secrets.py` (`0` findings), and Metro iOS bundle export (`138` assets).
+
 ## December 9, 2026 — Redesigned Cloud Quick-Actions Popover: Larger `17pt` iOS 26 Menu Typography, 1-Word Labels & Flush Cloud Sync Footer (`2.1.0-sdk58-1` iOS OTA #12)
 
 - **Changes (`himnario/app/hymn/[id].tsx`, `himnario/context/LanguageContext.tsx`):**

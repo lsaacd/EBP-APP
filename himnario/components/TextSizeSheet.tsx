@@ -6,8 +6,8 @@
  * paired with its best-fit native/tactile interaction and a single `Restablecer` word:
  * - Tamaño (`12–64 px`): Continuous native iOS 26/27 SwiftUI Liquid Glass Slider
  *   (refractive glass circle thumb on touch) flanked by `textformat.size` icons
- * - Interlineado (`0.85×–2.60×`): Recessed Deargrain-style tactile magnifying `DialRuler`
- * - Brillo (`8%–100%`): Apple Control Center–style left-to-right `BrightnessPillBar`
+ * - Interlineado (`0.85×–2.60×`): Recessed Deargrain-style horizontal-locked `DialRuler`
+ * - Brillo (`8%–100%`): Apple Control Center–style vertical `BrightnessPillBar` on the right
  */
 import SheetGrabber from './SheetGrabber';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -368,180 +368,172 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
 
       <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
-      {/* 1. Font Size (`Tamaño`) */}
-      <View style={styles.rowBlock}>
-        <View style={styles.rowHeader}>
-          <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
-            {t.textTabSize}
-          </Text>
-          <View style={styles.pxInlineWrap}>
-            <TextInput
-              value={inputText}
-              onChangeText={setDraftPx}
-              onFocus={() => setDraftPx(String(currentPx))}
-              onBlur={handleInputCommit}
-              onSubmitEditing={handleInputCommit}
-              keyboardType="number-pad"
-              returnKeyType="done"
-              maxLength={2}
-              selectTextOnFocus
-              style={[styles.rowValueInput, { color: theme.onSurface }]}
-              accessibilityLabel={t.textSizeTitle}
-            />
-            <Text style={[styles.rowValueUnit, { color: labelMuted }]}>px</Text>
-          </View>
-        </View>
-
-        <View style={styles.sliderRow}>
-          <TouchableOpacity
-            style={[styles.flankBtn, { opacity: currentPx <= MIN_PX ? 0.3 : 1 }]}
-            disabled={currentPx <= MIN_PX}
-            activeOpacity={0.6}
-            hitSlop={8}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              applyPx(currentPx - 1, false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={t.textSizeDecrease}
-          >
-            <AppMenuIcon
-              ios="textformat.size.smaller"
-              android="remove"
-              color={iconMuted}
-              size={16}
-              containerSize={18}
-              weight="semibold"
-            />
-          </TouchableOpacity>
-
-          <LiquidGlassSlider
-            value={currentPx}
-            min={MIN_PX}
-            max={MAX_PX}
-            step={1}
-            onChange={handleSizeSliderChange}
-            scheme={scheme}
-            accentColor={accentColor}
-            trackMaxTint={trackMaxTint}
-            isIOS={isIOS}
-          />
-
-          <TouchableOpacity
-            style={[styles.flankBtn, { opacity: currentPx >= MAX_PX ? 0.3 : 1 }]}
-            disabled={currentPx >= MAX_PX}
-            activeOpacity={0.6}
-            hitSlop={8}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              applyPx(currentPx + 1, false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={t.textSizeIncrease}
-          >
-            <AppMenuIcon
-              ios="textformat.size.larger"
-              android="add"
-              color={accentColor}
-              size={18}
-              containerSize={20}
-              weight="semibold"
-            />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-
-      {/* 2. Line Spacing (`Interlineado`) — Tactile recessed magnifying DialRuler */}
-      <View style={styles.rowBlock}>
-        <View style={styles.rowHeader}>
-          <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
-            {t.lineSpacingTitle}
-          </Text>
-          <Text style={[styles.rowValue, { color: theme.onSurface }]}>
-            {`${lineHeightMultiplier.toFixed(2)}×`}
-          </Text>
-        </View>
-
-        <View style={styles.sliderRow}>
-          <TouchableOpacity
-            style={[styles.flankBtn, { opacity: canDecreaseLeading ? 1 : 0.3 }]}
-            disabled={!canDecreaseLeading}
-            activeOpacity={0.6}
-            hitSlop={8}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              applyLeading(lineHeightMultiplier - 0.05, false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={t.lineSpacingDecrease}
-          >
-            <AppMenuIcon
-              ios="minus"
-              android="remove"
-              color={iconMuted}
-              size={16}
-              containerSize={17}
-              weight="semibold"
-            />
-          </TouchableOpacity>
-
-          <DialRuler
-            value={lineHeightMultiplier}
-            min={MIN_LINE_HEIGHT_MULTIPLIER}
-            max={MAX_LINE_HEIGHT_MULTIPLIER}
-            step={0.05}
-            majorStep={0.2}
-            onChange={handleLeadingRulerChange}
-            accentColor={accentColor}
-            tickColor={tickColor}
-            trackBackgroundColor={trackBg}
-            trackBorderColor={trackBorder}
-            accessibilityLabel={t.lineSpacingTitle}
-            accessibilityValueText={`${lineHeightMultiplier.toFixed(2)}×`}
-            reduceMotion={reduceMotion}
-          />
-
-          <TouchableOpacity
-            style={[styles.flankBtn, { opacity: canIncreaseLeading ? 1 : 0.3 }]}
-            disabled={!canIncreaseLeading}
-            activeOpacity={0.6}
-            hitSlop={8}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              applyLeading(lineHeightMultiplier + 0.05, false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={t.lineSpacingIncrease}
-          >
-            <AppMenuIcon
-              ios="plus"
-              android="add"
-              color={accentColor}
-              size={16}
-              containerSize={17}
-              weight="semibold"
-            />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* 3. Reading Brightness (`Brillo`) — Apple Control Center left-to-right pill scroller */}
-      {showBrightness ? (
-        <>
-          <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-
+      {/* Main 2-column body: Left (Tamaño + Interlineado) | Right (Vertical Control Center Brillo pillar) */}
+      <View style={styles.bodySplit}>
+        <View style={styles.leftColumn}>
+          {/* 1. Font Size (`Tamaño`) */}
           <View style={styles.rowBlock}>
             <View style={styles.rowHeader}>
               <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
-                {t.textTabBrightness}
+                {t.textTabSize}
+              </Text>
+              <View style={styles.pxInlineWrap}>
+                <TextInput
+                  value={inputText}
+                  onChangeText={setDraftPx}
+                  onFocus={() => setDraftPx(String(currentPx))}
+                  onBlur={handleInputCommit}
+                  onSubmitEditing={handleInputCommit}
+                  keyboardType="number-pad"
+                  returnKeyType="done"
+                  maxLength={2}
+                  selectTextOnFocus
+                  style={[styles.rowValueInput, { color: theme.onSurface }]}
+                  accessibilityLabel={t.textSizeTitle}
+                />
+                <Text style={[styles.rowValueUnit, { color: labelMuted }]}>px</Text>
+              </View>
+            </View>
+
+            <View style={styles.sliderRow}>
+              <TouchableOpacity
+                style={[styles.flankBtn, { opacity: currentPx <= MIN_PX ? 0.3 : 1 }]}
+                disabled={currentPx <= MIN_PX}
+                activeOpacity={0.6}
+                hitSlop={8}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  applyPx(currentPx - 1, false);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t.textSizeDecrease}
+              >
+                <AppMenuIcon
+                  ios="textformat.size.smaller"
+                  android="remove"
+                  color={iconMuted}
+                  size={15}
+                  containerSize={17}
+                  weight="semibold"
+                />
+              </TouchableOpacity>
+
+              <LiquidGlassSlider
+                value={currentPx}
+                min={MIN_PX}
+                max={MAX_PX}
+                step={1}
+                onChange={handleSizeSliderChange}
+                scheme={scheme}
+                accentColor={accentColor}
+                trackMaxTint={trackMaxTint}
+                isIOS={isIOS}
+              />
+
+              <TouchableOpacity
+                style={[styles.flankBtn, { opacity: currentPx >= MAX_PX ? 0.3 : 1 }]}
+                disabled={currentPx >= MAX_PX}
+                activeOpacity={0.6}
+                hitSlop={8}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  applyPx(currentPx + 1, false);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t.textSizeIncrease}
+              >
+                <AppMenuIcon
+                  ios="textformat.size.larger"
+                  android="add"
+                  color={accentColor}
+                  size={17}
+                  containerSize={19}
+                  weight="semibold"
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={[styles.divider, { backgroundColor: dividerColor }]} />
+
+          {/* 2. Line Spacing (`Interlineado`) — Strictly horizontal tactile magnifying DialRuler */}
+          <View style={styles.rowBlock}>
+            <View style={styles.rowHeader}>
+              <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
+                {t.lineSpacingTitle}
               </Text>
               <Text style={[styles.rowValue, { color: theme.onSurface }]}>
-                {`${brightnessPct ?? 50}%`}
+                {`${lineHeightMultiplier.toFixed(2)}×`}
               </Text>
             </View>
 
+            <View style={styles.sliderRow}>
+              <TouchableOpacity
+                style={[styles.flankBtn, { opacity: canDecreaseLeading ? 1 : 0.3 }]}
+                disabled={!canDecreaseLeading}
+                activeOpacity={0.6}
+                hitSlop={8}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  applyLeading(lineHeightMultiplier - 0.05, false);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t.lineSpacingDecrease}
+              >
+                <AppMenuIcon
+                  ios="minus"
+                  android="remove"
+                  color={iconMuted}
+                  size={15}
+                  containerSize={16}
+                  weight="semibold"
+                />
+              </TouchableOpacity>
+
+              <DialRuler
+                value={lineHeightMultiplier}
+                min={MIN_LINE_HEIGHT_MULTIPLIER}
+                max={MAX_LINE_HEIGHT_MULTIPLIER}
+                step={0.05}
+                majorStep={0.2}
+                onChange={handleLeadingRulerChange}
+                accentColor={accentColor}
+                tickColor={tickColor}
+                trackBackgroundColor={trackBg}
+                trackBorderColor={trackBorder}
+                accessibilityLabel={t.lineSpacingTitle}
+                accessibilityValueText={`${lineHeightMultiplier.toFixed(2)}×`}
+                reduceMotion={reduceMotion}
+              />
+
+              <TouchableOpacity
+                style={[styles.flankBtn, { opacity: canIncreaseLeading ? 1 : 0.3 }]}
+                disabled={!canIncreaseLeading}
+                activeOpacity={0.6}
+                hitSlop={8}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  applyLeading(lineHeightMultiplier + 0.05, false);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t.lineSpacingIncrease}
+              >
+                <AppMenuIcon
+                  ios="plus"
+                  android="add"
+                  color={accentColor}
+                  size={15}
+                  containerSize={16}
+                  weight="semibold"
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
+        {/* 3. Reading Brightness (`Brillo`) — Apple Control Center vertical pillar */}
+        {showBrightness ? (
+          <View style={styles.brightnessColumn}>
             <BrightnessPillBar
               value={brightnessPct ?? 50}
               min={8}
@@ -556,8 +548,8 @@ export default function TextSizeSheet({ visible, onClose }: TextSizeSheetProps) 
               reduceMotion={reduceMotion}
             />
           </View>
-        </>
-      ) : null}
+        ) : null}
+      </View>
     </View>
   );
 
@@ -682,8 +674,23 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     width: '100%',
   },
+  bodySplit: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 12,
+  },
+  leftColumn: {
+    flex: 1,
+    minWidth: 0,
+    gap: 9,
+    justifyContent: 'space-between',
+  },
+  brightnessColumn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   rowBlock: {
-    gap: 5,
+    gap: 4,
   },
   rowHeader: {
     flexDirection: 'row',
