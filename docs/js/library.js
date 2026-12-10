@@ -324,7 +324,7 @@
    </div>
    <div class="mob-menu-list">
     ${showAudioRow?`<button type="button" class="mob-menu-item is-accent" data-mob="audio"><span class="mm-ico">${playSvg}</span><span class="mm-lbl">${audioLabel}</span></button>`:''}
-    <button type="button" class="mob-menu-item" data-mob="text"><span class="mm-ico" style="font-weight:700;font-size:14px">Tᴛ</span><span class="mm-lbl">Tamaño del texto</span><span class="mm-val">${size} px</span></button>
+    <button type="button" class="mob-menu-item" data-mob="text"><span class="mm-ico" style="font-weight:700;font-size:14px">Tᴛ</span><span class="mm-lbl">${document.documentElement.lang==='en'?'Appearance':'Apariencia'}</span><span class="mm-val">${size} px</span></button>
     <button type="button" class="mob-menu-item${favOn?' is-active':''}" data-mob="fav" aria-pressed="${favOn}"><span class="mm-ico">${bmSvg}</span><span class="mm-lbl">${favOn?'Guardado en favoritos':'Guardar en favoritos'}</span></button>
     <button type="button" class="mob-menu-item" data-mob="list"><span class="mm-ico">${listSvg}</span><span class="mm-lbl">Listas de reproducción</span></button>
     <button type="button" class="mob-menu-item" data-mob="proj"><span class="mm-ico">${projSvg}</span><span class="mm-lbl">Proyector</span></button>
@@ -412,10 +412,15 @@
    const lbl=btn.querySelector('.ts-tile-lbl');
    if(lbl&&cr)lbl.textContent=cr.getFontName(fId);
   });
+  const isEnUi=document.documentElement.lang==='en';
+  if($('ts-eyebrow'))$('ts-eyebrow').textContent=isEnUi?'READING':'LECTURA';
+  if($('ts-title'))$('ts-title').textContent=isEnUi?'Appearance':'Apariencia';
+  if($('rail-text-lbl'))$('rail-text-lbl').textContent=isEnUi?'Appearance':'Apariencia';
+  if($('reader-text'))$('reader-text').setAttribute('aria-label',isEnUi?'Appearance':'Apariencia');
+  if($('reader-text-settings'))$('reader-text-settings').setAttribute('aria-label',isEnUi?'Appearance':'Apariencia');
   const custLbl=$('reader-open-customize-lbl');
   if(custLbl){
-   const isEn=document.documentElement.lang==='en';
-   const base=isEn?'Customize':'Personalizar';
+   const base=isEnUi?'Customize':'Personalizar';
    const extraFont=!['serif','sans','rounded'].includes(fontStyle)&&cr?cr.getFontName(fontStyle):'';
    custLbl.textContent=extraFont?`${base} · ${extraFont}`:base;
   }
@@ -496,7 +501,7 @@
  $('reader-font-reset').onclick=()=>resetTypography();
  window.addEventListener('ebp:langchange',()=>syncTypographyControls());
  $('reader-text-close').onclick=()=>closeTextSettings(true);
- $('reader-text').onclick=()=>{if(!$('reader-text-settings').hidden){closeTextSettings();return;}setFocusMode(false);window.EBPHymnComments?.closeSheet?.();$('reader-text-settings').hidden=false;$('reader-text').setAttribute('aria-expanded','true');$('reader-text').classList.add('is-active');syncTypographyControls();$('reader-font-size').focus({preventScroll:true});};$('reader-font-size').oninput=e=>setFontSize(Number(e.target.value));
+ $('reader-text').onclick=(e)=>{if(!$('reader-text-settings').hidden){closeTextSettings();return;}setFocusMode(false);window.EBPHymnComments?.closeSheet?.();$('reader-text-settings').hidden=false;$('reader-text').setAttribute('aria-expanded','true');$('reader-text').classList.add('is-active');syncTypographyControls();if(e&&e.detail===0)$('reader-font-size').focus({preventScroll:true});};$('reader-font-size').oninput=e=>setFontSize(Number(e.target.value));
  const pixels=$('reader-font-pixels');pixels.oninput=()=>{const value=pixels.valueAsNumber;if(value>=minFontSize&&value<=maxFontSize)setFontSize(value);};const commitPixels=()=>setFontSize(pixels.value.trim()?pixels.valueAsNumber:size);pixels.onchange=commitPixels;pixels.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commitPixels();}};
  document.addEventListener('pointerdown',e=>{if(!$('reader-text-settings').hidden&&!$('reader-text-settings').contains(e.target)&&!$('reader-text').contains(e.target)&&!e.target.closest?.('[data-mob="text"]'))closeTextSettings();if(!$('advanced-filters').hidden&&!$('advanced-filters').contains(e.target)&&!$('filter-toggle').contains(e.target)){$('advanced-filters').hidden=true;$('filter-toggle').setAttribute('aria-expanded','false');}});
  $('reader-theme').onclick=()=>{$('theme').click();syncReaderThemeIcon();};

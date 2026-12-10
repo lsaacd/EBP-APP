@@ -52,12 +52,31 @@ test('background skip works after the UI unsubscribes, and reopening does not re
   assert.deepEqual(loads, ['1', '2']);
 });
 
-test('rapid skips serialize loading and skip recordings that are unavailable', async () => {
+test('rapid skips coalesce to the final target and skip recordings that are unavailable', async () => {
   const { player, loads } = fixture();
   await player.open('1');
   await Promise.all([player.next(), player.next()]);
-  assert.deepEqual(loads, ['1', '2', '4']);
+  assert.deepEqual(loads, ['1', '4']);
   assert.equal(player.getSnapshot().currentHymnId, '4');
+});
+
+test('deterministic shuffle deck aligns prefetch/upcoming with actual next and previous tracks', async () => {
+  const { player, driver } = fixture();
+  const upcomingLog = [];
+  const neighborBatches = [];
+  driver.syncUpcoming = id => { upcomingLog.push(id); };
+  driver.prefetchNeighbors = ids => { neighborBatches.push(ids); };
+
+  await player.open('1');
+  player.setShuffle(true);
+  const predictedNext = upcomingLog.at(-1);
+  assert.ok(predictedNext && predictedNext !== '1', 'shuffle should predict an upcoming track');
+  assert.equal(neighborBatches.at(-1)[0], predictedNext, 'prefetch +1 must match upcoming track');
+
+  await player.next();
+  assert.equal(player.getSnapshot().currentHymnId, predictedNext, 'next() must play the exact prefetched shuffle track');
+  await player.previous();
+  assert.equal(player.getSnapshot().currentHymnId, '1', 'previous() in shuffle must step back to the prior track');
 });
 
 test('playlists wrap and E-prefixed collections remain separate', async () => {
@@ -142,29 +161,82 @@ test('clear during loading runs last and leaves no active hymn', async () => {
   assert.equal(player.getSnapshot().isPlaying, false);
 });
 
-test('native adapter registers each notification handler once and retries a failed setup', async () => {
+test('native adapter registers each notification handler once, retries failed setup, and uses low-latency sliding queue', async () => {
   const events = new Map();
-  let attempts = 0, resets = 0, activeId = null, playing = false;
-  const constants = Object.fromEntries(['RemotePlay', 'RemotePause', 'RemoteStop', 'RemoteNext', 'RemotePrevious', 'RemoteSeek', 'RemoteDuck', 'PlaybackQueueEnded', 'PlaybackError', 'PlaybackState'].map(name => [name, name]));
+  let attempts = 0, resets = 0, skipsToNext = 0, skipsToPrev = 0, inPlaceLoads = 0, playing = false;
+  let setupOptions = null;
+  let queue = [];
+  let activeIndex = -1;
+  const seeks = [];
+  const constants = Object.fromEntries(['RemotePlay', 'RemotePause', 'RemoteStop', 'RemoteNext', 'RemotePrevious', 'RemoteSeek', 'RemoteDuck', 'PlaybackQueueEnded', 'PlaybackError', 'PlaybackState', 'PlaybackActiveTrackChanged'].map(name => [name, name]));
   const native = {
-    async setupPlayer() { if (++attempts === 1) throw { code: 'android_cannot_setup_player_in_background' }; },
+    async setupPlayer(opts) {
+      setupOptions = opts;
+      if (++attempts === 1) throw { code: 'android_cannot_setup_player_in_background' };
+    },
     updateOptions: async () => {},
-    async reset() { resets++; activeId = null; playing = false; },
-    async add(track) { activeId = track.id; },
+    async reset() { resets++; queue = []; activeIndex = -1; playing = false; },
+    async add(track) {
+      const list = Array.isArray(track) ? track : [track];
+      queue.push(...list);
+      if (activeIndex < 0 && queue.length) activeIndex = 0;
+    },
+    async load(track) {
+      inPlaceLoads++;
+      if (activeIndex >= 0 && activeIndex < queue.length) queue[activeIndex] = track;
+      else { queue = [track]; activeIndex = 0; }
+    },
+    async getQueue() { return [...queue]; },
+    async getActiveTrackIndex() { return activeIndex >= 0 ? activeIndex : undefined; },
+    async removeUpcomingTracks() {
+      if (activeIndex >= 0) queue = queue.slice(0, activeIndex + 1);
+    },
+    async remove(indexes) {
+      const set = new Set(Array.isArray(indexes) ? indexes : [indexes]);
+      let removedBefore = 0;
+      for (const idx of set) if (idx < activeIndex) removedBefore++;
+      queue = queue.filter((_, i) => !set.has(i));
+      activeIndex = queue.length ? Math.max(0, activeIndex - removedBefore) : -1;
+    },
+    async skipToNext(initPos) {
+      skipsToNext++;
+      if (activeIndex + 1 < queue.length) activeIndex += 1;
+      if (initPos >= 0) seeks.push(initPos);
+    },
+    async skipToPrevious(initPos) {
+      skipsToPrev++;
+      if (activeIndex > 0) activeIndex -= 1;
+      if (initPos >= 0) seeks.push(initPos);
+    },
+    async skip(index, initPos) {
+      activeIndex = index;
+      if (initPos >= 0) seeks.push(initPos);
+    },
     async play() { playing = true; }, async pause() { playing = false; },
-    seekTo: async () => {}, getPlayWhenReady: async () => playing, setRepeatMode: async () => {},
+    async seekTo(pos) { seeks.push(pos); },
+    async getProgress() { return { position: seeks.at(-1) ?? 0, duration: 120, buffered: 60 }; },
+    getPlayWhenReady: async () => playing, setRepeatMode: async () => {},
     addEventListener(event, handler) {
       assert.ok(!events.has(event), `Duplicate handler: ${event}`);
       events.set(event, handler);
     },
   };
+  const leadTrim = loadTS('data/audioLeadTrim.ts');
+  assert.ok(leadTrim.getHymnAudioLeadTrim('1') >= 1.5, 'Hymn 1 should have measured leading-silence trim');
+  assert.equal(leadTrim.getHymnAudioLeadTrim('999999'), 0);
+
   const adapter = loadTS('audio/native-player.ts', {
-    'react-native-track-player': { default: native, __esModule: true, Event: constants, Capability: {}, RepeatMode: {}, AppKilledPlaybackBehavior: {}, State: {} },
+    'react-native-track-player': { default: native, __esModule: true, Event: constants, Capability: {}, RepeatMode: {}, AppKilledPlaybackBehavior: {}, State: { Playing: 'playing', Loading: 'loading', Buffering: 'buffering', Ready: 'ready', Error: 'error' } },
     'expo-asset': { Asset: { fromModule: () => ({ localUri: 'file:///audio.m4a' }) } },
-    '../data/alabanzasPaginas': { hymnsData: [{ id: '1' }, { id: '2' }], estribillosData: [] },
+    '../data/alabanzasPaginas': { hymnsData: [{ id: '1' }, { id: '2' }, { id: '3' }], estribillosData: [] },
     '../data/audioRegistry': { getHymnAudio: () => 1, hasHymnAudio: () => true },
+    '../data/audioLeadTrim': leadTrim,
     './android-playback-controller': core,
-    './offline-audio': { resolvePlaybackUri: async id => `https://audio.example/hymn_${id}.m4a` },
+    './offline-audio': {
+      resolvePlaybackUri: async id => `https://audio.example/hymn_${id}.m4a`,
+      peekPlaybackUri: async id => ({ uri: `https://audio.example/hymn_${id}.m4a`, isLocal: false }),
+      cancelDeferredAudioSaves: () => {},
+    },
     '../assets/images/EBP_HYMN_COVER.png': 1,
   });
   adapter.registerPlaybackService(); adapter.registerAndroidPlaybackService();
@@ -172,12 +244,34 @@ test('native adapter registers each notification handler once and retries a fail
   assert.ok(adapter.nativePlayer.getSnapshot().error);
   await adapter.nativePlayer.open('1');
   assert.equal(attempts, 2);
+  assert.equal(setupOptions.waitForBuffer, false, 'iOS stall-wait must be disabled');
+  assert.equal(setupOptions.playBuffer, 0.5, 'Android playBuffer should be 0.5s');
+  // Wait a microtask tick for async syncUpcoming to append track '2'
+  await new Promise(r => setImmediate(r));
+  assert.equal(queue[activeIndex]?.id, '1');
+  assert.equal(queue[activeIndex + 1]?.id, '2', 'upcoming track 2 should be pre-queued natively');
+
   await events.get('RemotePause')(); assert.equal(playing, false);
   await events.get('RemotePlay')(); assert.equal(playing, true);
-  await events.get('RemoteNext')(); assert.equal(activeId, '2');
-  await events.get('RemotePrevious')(); assert.equal(activeId, '1');
-  await events.get('RemoteStop')(); assert.equal(activeId, null);
-  assert.ok(resets >= 4);
+  await events.get('RemoteNext')();
+  assert.equal(queue[activeIndex]?.id, '2');
+  assert.equal(skipsToNext, 1, 'Next should use zero-teardown TrackPlayer.skipToNext()');
+  assert.equal(resets, 0, 'Warm skip should never call TrackPlayer.reset()');
+
+  await events.get('RemotePrevious')();
+  assert.equal(queue[activeIndex]?.id, '1');
+  assert.equal(skipsToPrev, 1, 'Previous should use zero-teardown TrackPlayer.skipToPrevious()');
+  assert.equal(resets, 0, 'Warm previous should never call TrackPlayer.reset()');
+
+  // Jumping straight to non-adjacent track '3' uses in-place TrackPlayer.load() with zero reset()
+  await adapter.nativePlayer.select('3');
+  assert.equal(queue[activeIndex]?.id, '3');
+  assert.equal(inPlaceLoads, 1);
+  assert.equal(resets, 0);
+
+  await events.get('RemoteStop')();
+  assert.equal(activeIndex, -1);
+  assert.equal(resets, 1, 'Only explicit Stop/clear should reset and deactivate audio session');
 });
 
 function offlineFixture({ failIds = [], platformOS = 'android' } = {}) {

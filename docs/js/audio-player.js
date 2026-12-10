@@ -34,6 +34,73 @@ window.EBPAudio = {
     let dockDismissed = false;
     let playVersion = 0;
     let listsHost = null;
+    let pendingLeadTrim = 0;
+    let shuffleDeck = [];
+    let shuffleKey = '';
+    let prefetchTimer = null;
+    let prefetchedUrl = '';
+    const prefetchEl = typeof Audio !== 'undefined' ? new Audio() : null;
+    if (prefetchEl) prefetchEl.preload = 'auto';
+
+    function leadTrimFor(id) {
+      const map = window.EBP_AUDIO_LEAD_TRIM;
+      const v = map ? Number(map[String(id)]) : 0;
+      return Number.isFinite(v) && v > 0 ? v : 0;
+    }
+
+    function audioUrlFor(h) {
+      const rawBase = window.EBP_AUDIO_BASE_URL || '/audio/';
+      const base = new URL(rawBase.endsWith('/') ? rawBase : `${rawBase}/`, location.origin).href;
+      return new URL(encodeURIComponent(h.audioFile), base).href;
+    }
+
+    function resetShuffleDeck() {
+      shuffleDeck = [];
+      shuffleKey = '';
+    }
+
+    function resolveNextTrackId(tid, activeQueue, direction) {
+      if (!tid || !activeQueue.length) return null;
+      if (shuffle && activeQueue.length > 1) {
+        const key = activeQueue.join('\u0001');
+        if (shuffleKey !== key || shuffleDeck.length !== activeQueue.length || !shuffleDeck.includes(tid)) {
+          const rest = activeQueue.filter(x => x !== tid);
+          for (let i = rest.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [rest[i], rest[j]] = [rest[j], rest[i]];
+          }
+          shuffleDeck = activeQueue.includes(tid) ? [tid, ...rest] : rest;
+          shuffleKey = key;
+        }
+        const idx = shuffleDeck.indexOf(tid);
+        return idx >= 0 ? shuffleDeck[(idx + direction + shuffleDeck.length) % shuffleDeck.length] : null;
+      }
+      let pos = activeQueue.indexOf(tid) + direction;
+      if (pos < 0 || pos >= activeQueue.length) {
+        if (repeat !== 'all') return null;
+        pos = (pos + activeQueue.length) % activeQueue.length;
+      }
+      return activeQueue[pos] ?? null;
+    }
+
+    function scheduleWebPrefetch(fromId) {
+      if (prefetchTimer) { clearTimeout(prefetchTimer); prefetchTimer = null; }
+      if (!prefetchEl || !fromId) return;
+      const activeQueue = queue.length ? queue : readerSeq.filter(x => byId.get(x)?.hasAudio);
+      const nextId = resolveNextTrackId(fromId, activeQueue, 1);
+      const nextHymn = nextId && nextId !== fromId ? byId.get(nextId) : null;
+      if (!nextHymn?.hasAudio) return;
+      const nextUrl = audioUrlFor(nextHymn);
+      if (nextUrl === prefetchedUrl) return;
+      prefetchTimer = setTimeout(() => {
+        prefetchTimer = null;
+        try {
+          prefetchedUrl = nextUrl;
+          prefetchEl.src = nextUrl;
+          prefetchEl.load();
+        } catch {}
+      }, 900);
+    }
 
     let lists = [];
     try {
@@ -116,7 +183,9 @@ window.EBPAudio = {
     const transport = make('div', 'dock-transport');
     const dockRandom = button('Activar reproducción aleatoria', '', () => {
       shuffle = !shuffle;
+      resetShuffleDeck();
       sync();
+      if (current) scheduleWebPrefetch(current);
     });
     dockRandom.className = 'dock-mode-btn dock-shuffle';
     const prev = button('Audio anterior', '', () => skip(-1));
@@ -153,6 +222,7 @@ window.EBPAudio = {
     seek.setAttribute('aria-label', 'Posición del audio');
     seek.oninput = () => {
       if (Number.isFinite(audio.duration)) {
+        pendingLeadTrim = 0;
         audio.currentTime = Number(seek.value);
         syncTime();
       }
@@ -243,6 +313,7 @@ window.EBPAudio = {
     fullSeek.setAttribute('aria-label', 'Posición en el reproductor completo');
     fullSeek.oninput = () => {
       if (Number.isFinite(audio.duration)) {
+        pendingLeadTrim = 0;
         audio.currentTime = Number(fullSeek.value);
         syncTime();
       }
@@ -254,7 +325,9 @@ window.EBPAudio = {
     const fullTransport = make('div', 'full-transport');
     const fullRandom = button('Activar reproducción aleatoria', '', () => {
       shuffle = !shuffle;
+      resetShuffleDeck();
       sync();
+      if (current) scheduleWebPrefetch(current);
     });
     const fullPrev = button('Audio anterior', '', () => skip(-1));
     const fullToggle = button('Reproducir', '', () => toggleAudio());
@@ -694,9 +767,8 @@ window.EBPAudio = {
       if (current !== id) {
         audio.pause();
         current = id;
-        const rawBase = window.EBP_AUDIO_BASE_URL || '/audio/';
-        const base = new URL(rawBase.endsWith('/') ? rawBase : `${rawBase}/`, location.origin).href;
-        audio.src = new URL(encodeURIComponent(h.audioFile), base).href;
+        pendingLeadTrim = leadTrimFor(id);
+        audio.src = audioUrlFor(h);
         audio.playbackRate = playbackRate;
         audio.load();
         seek.value = '0';
@@ -723,6 +795,7 @@ window.EBPAudio = {
         if (version !== playVersion) return false;
         audio.playbackRate = playbackRate;
         sync();
+        scheduleWebPrefetch(id);
         return true;
       } catch (e) {
         if (version !== playVersion || e.name === 'AbortError') return false;
@@ -769,21 +842,15 @@ window.EBPAudio = {
       const tid = activeTrackId();
       const activeQueue = queue.length ? queue : readerSeq.filter(x => byId.get(x)?.hasAudio);
       if (!tid || !activeQueue.length) return;
-      if (direction < 0 && current && audio.currentTime > 3) {
-        audio.currentTime = 0;
+      const trim = leadTrimFor(tid);
+      if (direction < 0 && current && audio.currentTime > trim + 3) {
+        pendingLeadTrim = 0;
+        audio.currentTime = trim;
         return;
       }
-      if (shuffle && activeQueue.length > 1) {
-        const others = activeQueue.filter(id => id !== tid);
-        void play(others[Math.floor(Math.random() * others.length)], activeQueue);
-        return;
-      }
-      let pos = activeQueue.indexOf(tid) + direction;
-      if (pos < 0 || pos >= activeQueue.length) {
-        if (repeat !== 'all') return;
-        pos = (pos + activeQueue.length) % activeQueue.length;
-      }
-      void play(activeQueue[pos], activeQueue);
+      const nextId = resolveNextTrackId(tid, activeQueue, direction);
+      if (!nextId) return;
+      void play(nextId, activeQueue);
     }
 
     audio.addEventListener('play', sync);
@@ -818,7 +885,18 @@ window.EBPAudio = {
       timeReadout.textContent = hasDur ? `${curStr} / ${durStr}` : '0:00 / 0:00';
     }
 
-    audio.addEventListener('loadedmetadata', syncTime);
+    audio.addEventListener('loadedmetadata', () => {
+      if (pendingLeadTrim > 0 && Number.isFinite(audio.duration) && pendingLeadTrim < audio.duration - 1) {
+        const target = pendingLeadTrim;
+        pendingLeadTrim = 0;
+        if (audio.currentTime < target - 0.1) {
+          try { audio.currentTime = target; } catch {}
+        }
+      } else {
+        pendingLeadTrim = 0;
+      }
+      syncTime();
+    });
     audio.addEventListener('durationchange', syncTime);
     audio.addEventListener('timeupdate', syncTime);
     audio.addEventListener('emptied', syncTime);

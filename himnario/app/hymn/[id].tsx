@@ -1160,31 +1160,83 @@ export default function HymnDetail() {
               />
             </View>
 
-            <TouchableOpacity
-              style={[
-                styles.headerSideBtn,
-                quickMenuOpen && {
-                  backgroundColor: isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(110,22,25,0.09)',
-                  borderRadius: 20,
-                },
-              ]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setQuickMenuOpen((prev) => !prev);
-              }}
-              activeOpacity={0.65}
-              accessibilityRole="button"
-              accessibilityLabel={t.readerQuickActionsButton}
-            >
-              <AppMenuIcon
-                ios={cloudActive ? 'cloud.fill' : 'cloud'}
-                android={cloudActive ? 'cloud' : 'cloud-queue'}
-                size={22}
-                containerSize={24}
-                color={TITLE_COLOR}
-              />
+            <View style={styles.cloudGlassWrap}>
+              {Platform.OS === 'ios' ? (
+                <GlassSurface
+                  isInteractive
+                  glassEffectStyle="regular"
+                  intensity={65}
+                  tintColor={
+                    quickMenuOpen
+                      ? isDarkMode
+                        ? 'rgba(255,255,255,0.16)'
+                        : 'rgba(110,22,25,0.12)'
+                      : undefined
+                  }
+                  style={styles.cloudGlassCircle}
+                >
+                  <Pressable
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setQuickMenuOpen((prev) => !prev);
+                    }}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.readerQuickActionsButton}
+                    style={({ pressed }) => [
+                      styles.cloudGlassHit,
+                      { opacity: pressed ? 0.65 : 1 },
+                    ]}
+                  >
+                    <AppMenuIcon
+                      ios={cloudActive ? 'cloud.fill' : 'cloud'}
+                      android={cloudActive ? 'cloud' : 'cloud-queue'}
+                      size={18}
+                      containerSize={20}
+                      weight="medium"
+                      color={isDarkMode ? '#FFFFFF' : theme.primary}
+                    />
+                  </Pressable>
+                </GlassSurface>
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setQuickMenuOpen((prev) => !prev);
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.readerQuickActionsButton}
+                  style={({ pressed }) => [
+                    styles.cloudFallbackCircle,
+                    {
+                      backgroundColor: quickMenuOpen
+                        ? isDarkMode
+                          ? 'rgba(255,255,255,0.20)'
+                          : 'rgba(110,22,25,0.12)'
+                        : isDarkMode
+                          ? 'rgba(255,255,255,0.14)'
+                          : 'rgba(23,18,17,0.08)',
+                      borderColor: isDarkMode
+                        ? 'rgba(255,255,255,0.16)'
+                        : 'rgba(23,18,17,0.10)',
+                      opacity: pressed ? 0.68 : 1,
+                    },
+                  ]}
+                >
+                  <AppMenuIcon
+                    ios={cloudActive ? 'cloud.fill' : 'cloud'}
+                    android={cloudActive ? 'cloud' : 'cloud-queue'}
+                    size={18}
+                    containerSize={20}
+                    weight="medium"
+                    color={isDarkMode ? '#FFFFFF' : theme.primary}
+                  />
+                </Pressable>
+              )}
               {Boolean(user) && !syncBlocked ? (
                 <View
+                  pointerEvents="none"
                   style={[
                     styles.cloudSyncedDot,
                     {
@@ -1194,7 +1246,7 @@ export default function HymnDetail() {
                   ]}
                 />
               ) : null}
-            </TouchableOpacity>
+            </View>
           </View>
         </View>
       )}
@@ -1752,9 +1804,35 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 34,
   },
-  headerSideBtn: {
-    width: 40,
-    height: 40,
+  cloudGlassWrap: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cloudGlassCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  cloudGlassHit: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cloudFallbackCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1773,11 +1851,11 @@ const styles = StyleSheet.create({
   },
   cloudSyncedDot: {
     position: 'absolute',
-    top: 9,
-    right: 7,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    top: 0,
+    right: 0,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     borderWidth: 1.5,
   },
 

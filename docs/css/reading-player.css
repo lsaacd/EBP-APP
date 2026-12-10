@@ -985,6 +985,15 @@ body.dark #reader-text-settings {
   border: 0;
   background: transparent;
   cursor: pointer;
+  outline: none;
+}
+#reader-font-size:focus-visible::-webkit-slider-thumb,
+#reader-leading:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+body.dark #reader-font-size:focus-visible::-webkit-slider-thumb,
+body.dark #reader-leading:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px #161314, 0 0 0 4px #fcf9f2;
 }
 #reader-font-size::-webkit-slider-runnable-track {
   height: 5px;

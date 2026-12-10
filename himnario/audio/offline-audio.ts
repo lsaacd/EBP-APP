@@ -39,6 +39,7 @@ const fileFor = (id: string) => `${DIR}${fileBaseFor(id)}`;
 const STARTED_MARKER = `${DIR}.download-all-started`;
 
 const inFlight = new Map<string, Promise<boolean>>();
+const deferredSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
 const savedIdSet = new Set<string>();
 let state: DownloadAllState = {
@@ -121,11 +122,21 @@ export function saveHymnAudio(id: string): Promise<boolean> {
   return job;
 }
 
+/** Cancels any pending deferred self-cache timers (e.g. when skipping rapidly). */
+export function cancelDeferredAudioSaves(keepId?: string): void {
+  for (const [id, timer] of deferredSaveTimers.entries()) {
+    if (keepId !== undefined && id === keepId) continue;
+    clearTimeout(timer);
+    deferredSaveTimers.delete(id);
+  }
+}
+
 /**
- * URI for playback: the saved file when available, otherwise the stream URL
- * (and the recording is saved in the background for next time).
+ * Peeks the playback URI without starting a background download.
+ * Used when pre-queuing upcoming tracks so lookahead never steals startup
+ * bandwidth from the track currently buffering.
  */
-export async function resolvePlaybackUri(id: string): Promise<string> {
+export async function peekPlaybackUri(id: string): Promise<{ uri: string; isLocal: boolean }> {
   const remote = getHymnAudio(id);
   if (!remote) throw new Error(`No recording registered for ${id}`);
   try {
@@ -134,9 +145,8 @@ export async function resolvePlaybackUri(id: string): Promise<string> {
         savedIdSet.add(id);
         update({ savedIds: new Set(savedIdSet) });
       }
-      return fileFor(id);
+      return { uri: fileFor(id), isLocal: true };
     } else if (savedIdSet.has(id)) {
-      // OS may have evicted a cached file on iOS; update our set and fall back to remote stream.
       savedIdSet.delete(id);
       update({
         saved: Math.max(0, state.saved - 1),
@@ -147,8 +157,35 @@ export async function resolvePlaybackUri(id: string): Promise<string> {
   } catch (error) {
     console.warn('[OfflineAudio] Saved file check failed', id, error);
   }
-  void saveHymnAudio(id);
-  return remote;
+  return { uri: remote, isLocal: false };
+}
+
+/**
+ * URI for playback: the saved file when available, otherwise the stream URL
+ * (and the recording is saved in the background for next time).
+ * Pass `deferSaveMs` to delay the background download so it doesn't compete
+ * with initial playback buffering or waste bandwidth on rapidly skipped tracks.
+ */
+export async function resolvePlaybackUri(
+  id: string,
+  options?: { deferSaveMs?: number },
+): Promise<string> {
+  const { uri, isLocal } = await peekPlaybackUri(id);
+  if (isLocal) return uri;
+  const deferMs = options?.deferSaveMs ?? 0;
+  if (deferMs > 0) {
+    cancelDeferredAudioSaves(id);
+    if (!deferredSaveTimers.has(id)) {
+      const timer = setTimeout(() => {
+        deferredSaveTimers.delete(id);
+        void saveHymnAudio(id);
+      }, deferMs);
+      deferredSaveTimers.set(id, timer);
+    }
+  } else {
+    void saveHymnAudio(id);
+  }
+  return uri;
 }
 
 /** Recounts saved recordings and their size (used on launch and when Settings opens). */

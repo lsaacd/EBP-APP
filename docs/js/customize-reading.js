@@ -161,7 +161,7 @@
 
   const COPY = {
     es: {
-      title: 'Personalizar Texto',
+      title: 'Personalizar lectura',
       sectionTheme: 'Papel y ambiente',
       sectionText: 'Texto',
       fontRow: 'Fuente',
@@ -203,7 +203,7 @@
       ],
     },
     en: {
-      title: 'Customize Text',
+      title: 'Customize Reading',
       sectionTheme: 'Paper & Ambience',
       sectionText: 'Text',
       fontRow: 'Font',
@@ -357,7 +357,7 @@
           <div class="cr-header-left">
             <button type="button" class="cr-circle-btn cr-close-btn" id="cr-cancel">${CLOSE_SVG}</button>
             <div class="cr-header-copy">
-              <h2 class="cr-title" id="cr-title">Personalizar Texto</h2>
+              <h2 class="cr-title" id="cr-title">Personalizar lectura</h2>
               <p class="cr-subtitle" id="cr-subtitle"></p>
             </div>
           </div>

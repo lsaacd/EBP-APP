@@ -1,4 +1,4 @@
-/** UI-independent state and commands shared by Android screens and the headless service. */
+/** UI-independent state and commands shared by iOS/Android screens and the headless service. */
 export type PlaybackSnapshot = {
   currentHymnId: string | null;
   currentQueueIds: string[] | null;
@@ -10,10 +10,19 @@ export type PlaybackSnapshot = {
   error: string | null;
 };
 
+export type LoadOptions = {
+  direction?: 1 | -1;
+  nextId?: string | null;
+  prevId?: string | null;
+};
+
 export interface PlaybackDriver {
   prepare(): Promise<void>;
-  load(id: string): Promise<void>;
+  load(id: string, options?: LoadOptions): Promise<void>;
+  syncUpcoming?(nextId: string | null): Promise<void> | void;
   prefetch?(id: string): void;
+  prefetchNeighbors?(ids: string[]): void;
+  getLeadTrim?(id: string): number;
   play(): Promise<void>;
   pause(): Promise<void>;
   reset(): Promise<void>;
@@ -26,6 +35,17 @@ export interface PlaybackDriver {
   report(error: unknown): void;
 }
 
+function fisherYatesShuffle(items: string[]): string[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
 export function createAndroidPlaybackController(driver: PlaybackDriver) {
   let state: PlaybackSnapshot = {
     currentHymnId: null, currentQueueIds: null, isPlaying: false,
@@ -36,13 +56,16 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
   let resumeAfterInterruption = false;
   let activeLoads = 0;
   let reachedTrackEnd = false;
+  let loadGeneration = 0;
+  let shuffleOrder: string[] = [];
+  let shufflePoolKey = '';
 
   function update(patch: Partial<PlaybackSnapshot>) {
     state = { ...state, ...patch };
     listeners.forEach(listener => listener());
   }
 
-  // UI taps and notification actions must never interleave reset/add/play calls.
+  // UI taps and notification actions must never interleave load/skip/play calls.
   function command(action: () => Promise<void>): Promise<void> {
     const result = pending.then(action).catch(error => {
       driver.report(error);
@@ -52,15 +75,47 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
     return result;
   }
 
+  function getPlayableIds(fromId: string): string[] {
+    const custom = state.currentQueueIds;
+    return (custom?.length ? custom : driver.collection(fromId)).filter(driver.hasAudio);
+  }
+
+  function ensureShuffleOrder(anchorId: string, ids: string[]): string[] {
+    const key = ids.join('\u0001');
+    if (
+      shufflePoolKey !== key ||
+      shuffleOrder.length !== ids.length ||
+      !shuffleOrder.includes(anchorId)
+    ) {
+      const rest = ids.filter(candidate => candidate !== anchorId);
+      shuffleOrder = ids.includes(anchorId)
+        ? [anchorId, ...fisherYatesShuffle(rest)]
+        : fisherYatesShuffle(ids);
+      shufflePoolKey = key;
+    }
+    return shuffleOrder;
+  }
+
+  function resetShuffleDeck() {
+    shuffleOrder = [];
+    shufflePoolKey = '';
+  }
+
   function resolveNeighborId(fromId: string, direction: 1 | -1): string | null {
     const custom = state.currentQueueIds;
-    const ids = (custom?.length ? custom : driver.collection(fromId)).filter(driver.hasAudio);
-    const index = ids.indexOf(fromId);
-    if (!ids.length || index < 0) return null;
-    if (direction === 1 && state.isShuffled) {
-      const others = ids.filter(candidate => candidate !== fromId);
-      return others.length ? others[Math.floor(Math.random() * others.length)] : null;
+    const ids = getPlayableIds(fromId);
+    if (!ids.length || !ids.includes(fromId)) return null;
+
+    if (state.isShuffled) {
+      if (ids.length <= 1) return null;
+      const deck = ensureShuffleOrder(fromId, ids);
+      const deckIdx = deck.indexOf(fromId);
+      if (deckIdx < 0) return null;
+      const nextIdx = (deckIdx + direction + deck.length) % deck.length;
+      return deck[nextIdx] ?? null;
     }
+
+    const index = ids.indexOf(fromId);
     let next = index + direction;
     if (next < 0 || next >= ids.length) {
       if (!custom?.length && state.repeatMode !== 'all') return null;
@@ -69,34 +124,77 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
     return ids[next] ?? null;
   }
 
-  async function load(id: string) {
+  function startPositionFor(id: string | null): number {
+    if (!id || !driver.getLeadTrim) return 0;
+    const trim = driver.getLeadTrim(id);
+    return Number.isFinite(trim) && trim > 0 ? trim : 0;
+  }
+
+  function scheduleLookahead(id: string) {
+    const next1 = resolveNeighborId(id, 1);
+    const next2 = next1 && next1 !== id ? resolveNeighborId(next1, 1) : null;
+    const prev1 = resolveNeighborId(id, -1);
+
+    const upcoming = next1 && next1 !== id ? next1 : null;
+    if (driver.syncUpcoming) {
+      try {
+        void Promise.resolve(driver.syncUpcoming(upcoming)).catch(() => {});
+      } catch {}
+    }
+
+    const neighbors: string[] = [];
+    for (const candidate of [next1, next2, prev1]) {
+      if (candidate && candidate !== id && !neighbors.includes(candidate)) {
+        neighbors.push(candidate);
+      }
+    }
+    if (driver.prefetchNeighbors) {
+      try {
+        driver.prefetchNeighbors(neighbors);
+      } catch {}
+    } else if (upcoming && driver.prefetch) {
+      try {
+        driver.prefetch(upcoming);
+      } catch {}
+    }
+  }
+
+  async function load(id: string, direction?: 1 | -1, generation?: number) {
+    if (generation !== undefined && generation !== loadGeneration) return;
     if (!driver.hasAudio(id)) throw new Error(`No recording registered for ${id}`);
     activeLoads += 1;
     reachedTrackEnd = false;
     update({ currentHymnId: id, isLoading: true, isPlaying: false, error: null });
     try {
       await driver.prepare();
-      await driver.load(id);
+      if (generation !== undefined && generation !== loadGeneration) return;
+      const nextId = resolveNeighborId(id, 1);
+      const prevId = resolveNeighborId(id, -1);
+      await driver.load(id, {
+        direction,
+        nextId: nextId && nextId !== id ? nextId : null,
+        prevId: prevId && prevId !== id ? prevId : null,
+      });
+      if (generation !== undefined && generation !== loadGeneration) return;
       await driver.setRepeatOne(state.repeatMode === 'one');
       await driver.play();
       if (state.playbackRate !== 1 && driver.setRate) {
         await driver.setRate(state.playbackRate);
       }
+      if (generation !== undefined && generation !== loadGeneration) return;
       update({ currentHymnId: id, isPlaying: true, isLoading: false });
-      const upcomingId = resolveNeighborId(id, 1);
-      if (upcomingId && upcomingId !== id) {
-        try { driver.prefetch?.(upcomingId); } catch {}
-      }
+      scheduleLookahead(id);
     } finally {
       activeLoads = Math.max(0, activeLoads - 1);
     }
   }
 
-  function startTrackLoad(id: string) {
+  function startTrackLoad(id: string, direction?: 1 | -1) {
+    const gen = ++loadGeneration;
     reachedTrackEnd = false;
     // Optimistically update currentHymnId on tap so UI title/lyrics/mini-player snap immediately
     update({ currentHymnId: id, isLoading: true, error: null });
-    return command(() => load(id));
+    return command(() => load(id, direction, gen));
   }
 
   function advance(direction: 1 | -1) {
@@ -104,7 +202,7 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
     if (!id) return Promise.resolve();
     const targetId = resolveNeighborId(id, direction);
     if (!targetId) return Promise.resolve();
-    return startTrackLoad(targetId);
+    return startTrackLoad(targetId, direction);
   }
 
   return {
@@ -114,17 +212,30 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
       return () => { listeners.delete(listener); };
     },
     setQueue(ids: string[] | null) {
+      resetShuffleDeck();
       update({ currentQueueIds: ids ? ids.map(String) : null });
+      if (state.currentHymnId && !state.error) {
+        scheduleLookahead(state.currentHymnId);
+      }
     },
     open(id: string, ids?: string[] | null) {
-      if (ids !== undefined) update({ currentQueueIds: ids ? ids.map(String) : null });
+      if (ids !== undefined) {
+        resetShuffleDeck();
+        update({ currentQueueIds: ids ? ids.map(String) : null });
+      }
       if (state.currentHymnId !== id || state.error) {
         return startTrackLoad(id);
+      }
+      if (ids !== undefined && state.currentHymnId) {
+        scheduleLookahead(state.currentHymnId);
       }
       return Promise.resolve();
     },
     select(id: string, ids?: string[] | null) {
-      if (ids !== undefined) update({ currentQueueIds: ids ? ids.map(String) : null });
+      if (ids !== undefined) {
+        resetShuffleDeck();
+        update({ currentQueueIds: ids ? ids.map(String) : null });
+      }
       return startTrackLoad(id);
     },
     next: () => advance(1),
@@ -132,10 +243,11 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
     play: () => command(async () => {
       if (!state.currentHymnId) return;
       if (state.error) {
-        await load(state.currentHymnId);
+        const gen = ++loadGeneration;
+        await load(state.currentHymnId, undefined, gen);
       } else {
         if (reachedTrackEnd) {
-          await driver.seek(0);
+          await driver.seek(startPositionFor(state.currentHymnId));
           reachedTrackEnd = false;
         }
         await driver.play();
@@ -153,9 +265,13 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
     toggle: () => command(async () => {
       resumeAfterInterruption = false;
       if (!state.currentHymnId) return;
-      if (state.error) { await load(state.currentHymnId); return; }
+      if (state.error) {
+        const gen = ++loadGeneration;
+        await load(state.currentHymnId, undefined, gen);
+        return;
+      }
       if (reachedTrackEnd) {
-        await driver.seek(0);
+        await driver.seek(startPositionFor(state.currentHymnId));
         reachedTrackEnd = false;
         await driver.play();
         if (state.playbackRate !== 1 && driver.setRate) {
@@ -174,12 +290,16 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
       }
       update({ isPlaying: !playing });
     }),
-    clear: () => command(async () => {
-      resumeAfterInterruption = false;
-      reachedTrackEnd = false;
-      await driver.reset();
-      update({ currentHymnId: null, currentQueueIds: null, isPlaying: false, isLoading: false, error: null });
-    }),
+    clear: () => {
+      loadGeneration += 1;
+      resetShuffleDeck();
+      return command(async () => {
+        resumeAfterInterruption = false;
+        reachedTrackEnd = false;
+        await driver.reset();
+        update({ currentHymnId: null, currentQueueIds: null, isPlaying: false, isLoading: false, error: null });
+      });
+    },
     seek: (position: number) => command(async () => {
       if (Number.isFinite(position)) {
         reachedTrackEnd = false;
@@ -193,20 +313,38 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
         if (driver.setRate) await driver.setRate(clamped);
       });
     },
-    toggleShuffle() { update({ isShuffled: !state.isShuffled }); },
-    setShuffle(enabled: boolean) { update({ isShuffled: Boolean(enabled) }); },
+    toggleShuffle() {
+      const next = !state.isShuffled;
+      resetShuffleDeck();
+      update({ isShuffled: next });
+      if (state.currentHymnId && !state.error) {
+        scheduleLookahead(state.currentHymnId);
+      }
+    },
+    setShuffle(enabled: boolean) {
+      const next = Boolean(enabled);
+      if (next === state.isShuffled) return;
+      resetShuffleDeck();
+      update({ isShuffled: next });
+      if (state.currentHymnId && !state.error) {
+        scheduleLookahead(state.currentHymnId);
+      }
+    },
     cycleRepeat: () => command(async () => {
       const mode = state.repeatMode === 'off' ? 'all' : state.repeatMode === 'all' ? 'one' : 'off';
       const wantOne = mode === 'one';
       await driver.setRepeatOne(wantOne);
       update({ repeatMode: mode });
+      if (state.currentHymnId && !state.error) {
+        scheduleLookahead(state.currentHymnId);
+      }
     }),
     ended: () => command(async () => {
       update({ isPlaying: false });
       if (!state.currentHymnId) return;
       if (state.repeatMode === 'one') {
         reachedTrackEnd = false;
-        await driver.seek(0);
+        await driver.seek(startPositionFor(state.currentHymnId));
         await driver.play();
         if (state.playbackRate !== 1 && driver.setRate) {
           await driver.setRate(state.playbackRate);
@@ -216,12 +354,32 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
         const targetId = resolveNeighborId(state.currentHymnId, 1);
         if (targetId) {
           reachedTrackEnd = false;
-          await load(targetId);
+          const gen = ++loadGeneration;
+          await load(targetId, 1, gen);
         } else {
           reachedTrackEnd = true;
         }
       }
     }),
+    /** Called when the native sliding queue auto-advances gaplessly to the pre-queued track. */
+    nativeTrackChanged(id: string) {
+      if (activeLoads > 0 || !id || id === state.currentHymnId || !driver.hasAudio(id)) {
+        return Promise.resolve();
+      }
+      reachedTrackEnd = false;
+      update({ currentHymnId: id, isPlaying: true, isLoading: false, error: null });
+      return command(async () => {
+        if (state.currentHymnId !== id) return;
+        const leadTrim = startPositionFor(id);
+        if (leadTrim > 0) {
+          await driver.seek(leadTrim);
+        }
+        if (state.playbackRate !== 1 && driver.setRate) {
+          await driver.setRate(state.playbackRate);
+        }
+        scheduleLookahead(id);
+      });
+    },
     interrupt: (event: { paused: boolean; permanent: boolean }) => command(async () => {
       if (event.permanent) {
         resumeAfterInterruption = false;
