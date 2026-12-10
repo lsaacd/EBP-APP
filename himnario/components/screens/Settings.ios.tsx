@@ -10,7 +10,7 @@
  * - Offline audio status, confirmation download, and delete controls.
  * - Interactive classic iOS warm-gold 5-star rating card + feedback & about links.
  */
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, Linking, Platform, StyleSheet, Text as RNText, View } from 'react-native';
 import Constants from 'expo-constants';
 import * as StoreReview from 'expo-store-review';
@@ -25,12 +25,7 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import * as Haptics from '../../utils/haptics';
-import {
-  DEFAULT_LINE_HEIGHT_MULTIPLIER,
-  MAX_LINE_HEIGHT_MULTIPLIER,
-  MIN_LINE_HEIGHT_MULTIPLIER,
-  useTheme,
-} from '../../theme/ThemeContext';
+import { useTheme } from '../../theme/ThemeContext';
 import { useLanguage, type Language } from '../../context/LanguageContext';
 import { useAuth, computeUserInitials } from '../../context/AuthContext';
 import UserAvatar from '../UserAvatar';
@@ -46,6 +41,7 @@ import {
 import { getExpoSwiftUI, type ExpoSwiftUIBundle } from '../../utils/expoSwiftUI';
 import WhatsNewSheet from '../WhatsNewSheet';
 import AppUpdateSheet from '../AppUpdateSheet';
+import CustomizeReadingSheet from '../CustomizeReadingSheet';
 import {
   getAppUpdateSnapshot,
   subscribeAppUpdate,
@@ -80,9 +76,8 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
     isDarkMode,
     setAppearanceMode,
     fontSizeMultiplier,
-    setFontSizeMultiplier,
-    lineHeightMultiplier,
-    setLineHeightMultiplier,
+    readerFontStyle,
+    readerBoldText,
   } = useTheme();
   const { t, language, hymnLanguage, setLanguage, setHymnLanguage } = useLanguage();
   const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
@@ -93,13 +88,16 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
   const [selectedStars, setSelectedStars] = useState(0);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [showAppUpdate, setShowAppUpdate] = useState(false);
+  const [showCustomizeReading, setShowCustomizeReading] = useState(false);
 
   const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
-  const lastHapticPxRef = useRef(currentPx);
-  const lastHapticLeadingRef = useRef(Math.round(lineHeightMultiplier * 20));
-  const isDefaultTypography =
-    currentPx === BASE_PX &&
-    Math.abs(lineHeightMultiplier - DEFAULT_LINE_HEIGHT_MULTIPLIER) < 0.01;
+  const readerFontLabel =
+    readerFontStyle === 'sans'
+      ? t.readerFontModern
+      : readerFontStyle === 'rounded'
+        ? t.readerFontRounded
+        : t.readerFontClassic;
+  const readingSummary = `${readerFontLabel}${readerBoldText ? ' · B' : ''} · ${currentPx} px`;
   const firstEventTime = useSharedValue(0);
   const lastContainerW = useSharedValue(0);
   const restOffsetY = useSharedValue<number | null>(null);
@@ -140,7 +138,6 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
     Picker,
     RNHostView,
     Section,
-    Slider,
     Spacer,
     Text,
     Toggle,
@@ -154,11 +151,9 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
     buttonBorderShape,
     buttonStyle,
     contentTransition,
-    controlSize,
     font,
     foregroundStyle,
     frame,
-    lineSpacing,
     listRowBackground,
     listRowInsets,
     listSectionMargins,
@@ -187,7 +182,6 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
   }));
 
   const scheme = isDarkMode ? 'dark' : 'light';
-  const accentTint = isDarkMode ? '#fdf9f2' : theme.primary;
   const symbolTint = isDarkMode ? '#FFFFFF' : theme.primary;
   const starFilledColor = isDarkMode ? '#fdf9f2' : theme.primary;
   const starUnselectedColor = isDarkMode ? '#525252' : '#C99EA2';
@@ -211,29 +205,6 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
     : syncBlocked
       ? t.authSyncPausedStatus
       : t.authSyncedStatus;
-
-  const applyFontPx = (nextVal: number) => {
-    const clamped = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(nextVal)));
-    if (clamped !== lastHapticPxRef.current) {
-      lastHapticPxRef.current = clamped;
-      Haptics.selectionAsync().catch(() => {});
-    }
-    setFontSizeMultiplier(clamped / BASE_PX);
-  };
-
-  const applyLineSpacing = (nextVal: number) => {
-    const rounded = Math.round(nextVal * 20) / 20;
-    const clamped = Math.min(
-      MAX_LINE_HEIGHT_MULTIPLIER,
-      Math.max(MIN_LINE_HEIGHT_MULTIPLIER, rounded),
-    );
-    const tick = Math.round(clamped * 20);
-    if (tick !== lastHapticLeadingRef.current) {
-      lastHapticLeadingRef.current = tick;
-      Haptics.selectionAsync().catch(() => {});
-    }
-    setLineHeightMultiplier(clamped);
-  };
 
   const confirmDownload = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -460,116 +431,30 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
               />
             </Toggle>
 
-            <LabeledContent
-              label={
-                <Label
-                  title={t.fontSize}
-                  icon={renderTintedIcon('textformat.size')}
-                />
-              }
+            <Button
+              modifiers={[foregroundStyle(primaryStyle)]}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setShowCustomizeReading(true);
+              }}
             >
-              <Text
-                modifiers={[
-                  monospacedDigit(),
-                  contentTransition('numericText'),
-                  animation(Animation.default, currentPx),
-                  font({ textStyle: 'body', weight: 'semibold' }),
-                  foregroundStyle(secondaryStyle),
-                ]}
-              >
-                {`${currentPx} px`}
-              </Text>
-            </LabeledContent>
-
-            <Slider
-              value={currentPx}
-              min={MIN_PX}
-              max={MAX_PX}
-              onValueChange={applyFontPx}
-              modifiers={[tint(accentTint)]}
-            />
-
-            <LabeledContent
-              label={
+              <HStack alignment="center" spacing={8}>
                 <Label
-                  title={t.lineSpacingTitle}
-                  icon={renderTintedIcon('arrow.up.and.down.text.horizontal')}
+                  title={t.customizeReadingTitle}
+                  icon={renderTintedIcon('textformat')}
                 />
-              }
-            >
-              <Text
-                modifiers={[
-                  monospacedDigit(),
-                  contentTransition('numericText'),
-                  animation(Animation.default, Math.round(lineHeightMultiplier * 20)),
-                  font({ textStyle: 'body', weight: 'semibold' }),
-                  foregroundStyle(secondaryStyle),
-                ]}
-              >
-                {`${lineHeightMultiplier.toFixed(2)}×`}
-              </Text>
-            </LabeledContent>
-
-            <Slider
-              value={lineHeightMultiplier}
-              min={MIN_LINE_HEIGHT_MULTIPLIER}
-              max={MAX_LINE_HEIGHT_MULTIPLIER}
-              onValueChange={applyLineSpacing}
-              modifiers={[tint(accentTint)]}
-            />
-
-            <HStack alignment="center">
-              <Spacer />
-              <VStack
-                alignment="center"
-                spacing={10}
-                modifiers={[padding({ vertical: 10, horizontal: 6 })]}
-              >
+                <Spacer />
                 <Text
                   modifiers={[
-                    font({
-                      design: 'serif',
-                      weight: 'bold',
-                      size: Math.min(34, Math.max(24, Math.round(currentPx * 1.35))),
-                    }),
-                    foregroundStyle({ type: 'color', color: accentTint }),
-                    multilineTextAlignment('center'),
+                    font({ textStyle: 'body' }),
+                    foregroundStyle(secondaryStyle),
                   ]}
                 >
-                  {hymnLanguage === 'en' ? 'How Great Thou Art!' : '¡Cuán Grande es Él!'}
+                  {readingSummary}
                 </Text>
-                <Text
-                  modifiers={[
-                    font({
-                      design: 'serif',
-                      weight: 'regular',
-                      size: Math.min(38, currentPx),
-                    }),
-                    lineSpacing(
-                      Math.max(
-                        0,
-                        Math.round(Math.min(38, currentPx) * (lineHeightMultiplier - 1.0)),
-                      ),
-                    ),
-                    multilineTextAlignment('center'),
-                  ]}
-                >
-                  {t.textSizePreviewMultiline}
-                </Text>
-                {!isDefaultTypography && (
-                  <Button
-                    label={t.textSizeReset}
-                    onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      setFontSizeMultiplier(1.0);
-                      setLineHeightMultiplier(DEFAULT_LINE_HEIGHT_MULTIPLIER);
-                    }}
-                    modifiers={[buttonStyle('bordered'), controlSize('mini'), tint(accentTint)]}
-                  />
-                )}
-              </VStack>
-              <Spacer />
-            </HStack>
+                {chevron}
+              </HStack>
+            </Button>
           </Section>
 
           {/* ─── Languages ─── */}
@@ -960,6 +845,10 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
         visible={showAppUpdate}
         evaluation={appUpdate.evaluation}
         onDismiss={() => setShowAppUpdate(false)}
+      />
+      <CustomizeReadingSheet
+        visible={showCustomizeReading}
+        onClose={() => setShowCustomizeReading(false)}
       />
     </View>
   );

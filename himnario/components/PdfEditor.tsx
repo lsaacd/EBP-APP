@@ -33,6 +33,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { fonts } from '../theme/theme';
 import AppMenuIcon from './AppMenuIcon';
+import GlassCloseButton from './GlassCloseButton';
 import {
   generateNativePdf,
   getNativePdfPreviewView,
@@ -1174,22 +1175,11 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
           </Text>
         </View>
 
-        <Pressable
+        <GlassCloseButton
           onPress={onClose}
-          hitSlop={8}
-          accessibilityRole="button"
           accessibilityLabel={t.pdfClosePdfPreview}
-          style={({ pressed }) => [
-            styles.iconBtn,
-            {
-              backgroundColor: palette.cardBg,
-              borderColor: palette.border,
-              opacity: pressed ? 0.72 : 1,
-            },
-          ]}
-        >
-          <AppMenuIcon ios="xmark" android="close" size={15} color={palette.ink} />
-        </Pressable>
+          size={36}
+        />
       </View>
 
       {/* Responsive Split (iPad) or Live-Stage-Over-Controls Stack (iPhone) */}

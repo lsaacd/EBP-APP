@@ -43,6 +43,7 @@ import * as Haptics from '../utils/haptics';
 import { showSuccessToast } from '../utils/toast';
 import { MaterialIcons } from '@expo/vector-icons';
 import AppMenuIcon from './AppMenuIcon';
+import GlassCloseButton from './GlassCloseButton';
 import HymnQrPanel from './HymnQrPanel';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
@@ -303,39 +304,11 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
             {t.shareHymnTitle}
           </Text>
         </View>
-        {isIOS ? (
-          <GlassSurface
-            isInteractive
-            glassEffectStyle="regular"
-            intensity={58}
-            style={styles.closeGlassBtn}
-          >
-            <Pressable
-              onPress={animateClose}
-              hitSlop={8}
-              style={styles.closeBtnHit}
-              accessibilityRole="button"
-              accessibilityLabel={t.close}
-            >
-              <AppMenuIcon
-                ios="xmark"
-                android="close"
-                size={13}
-                weight="bold"
-                color={theme.onSurface}
-              />
-            </Pressable>
-          </GlassSurface>
-        ) : (
-          <TouchableOpacity
-            onPress={animateClose}
-            style={[styles.closeBtn, { backgroundColor: theme.surfaceVariants.containerHighest }]}
-            accessibilityRole="button"
-            accessibilityLabel={t.close}
-          >
-            <MaterialIcons name="close" size={18} color={theme.onSurfaceVariant} />
-          </TouchableOpacity>
-        )}
+        <GlassCloseButton
+          onPress={animateClose}
+          accessibilityLabel={t.close}
+          size={36}
+        />
       </View>
 
           {/* Hymn Preview Card */}

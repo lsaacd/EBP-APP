@@ -31,7 +31,6 @@ import {
   Row,
   SegmentedButton,
   SingleChoiceSegmentedButtonRow,
-  Slider,
   Spacer,
   Switch,
   Text,
@@ -46,12 +45,7 @@ import {
   Shapes,
 } from '@expo/ui/jetpack-compose/modifiers';
 import * as Haptics from '../../utils/haptics';
-import {
-  DEFAULT_LINE_HEIGHT_MULTIPLIER,
-  MAX_LINE_HEIGHT_MULTIPLIER,
-  MIN_LINE_HEIGHT_MULTIPLIER,
-  useTheme,
-} from '../../theme/ThemeContext';
+import { useTheme } from '../../theme/ThemeContext';
 import { useLanguage, type Language } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
@@ -67,6 +61,7 @@ import { ANDROID_BOTTOM_BAR_HEIGHT, androidBottomInset } from '../androidBottomL
 import AboutHymnalContent from '../AboutHymnalContent';
 import AppShareSheet from '../AppShareSheet';
 import WhatsNewSheet from '../WhatsNewSheet';
+import CustomizeReadingSheet from '../CustomizeReadingSheet';
 
 const BASE_PX = 22;
 const MIN_PX = 12;
@@ -152,9 +147,8 @@ export default function SettingsScreenAndroid() {
     isDarkMode,
     setAppearanceMode,
     fontSizeMultiplier,
-    setFontSizeMultiplier,
-    lineHeightMultiplier,
-    setLineHeightMultiplier,
+    readerFontStyle,
+    readerBoldText,
   } = useTheme();
   const { t, language, hymnLanguage, setLanguage, setHymnLanguage } = useLanguage();
   const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
@@ -164,6 +158,7 @@ export default function SettingsScreenAndroid() {
   const [showAbout, setShowAbout] = useState(false);
   const [showShareApp, setShowShareApp] = useState(false);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
+  const [showCustomizeReading, setShowCustomizeReading] = useState(false);
 
   const colorScheme = isDarkMode ? 'dark' : 'light';
   const materialColors = useMaterialColors({
@@ -176,9 +171,13 @@ export default function SettingsScreenAndroid() {
   }, []);
 
   const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
-  const isDefaultTypography =
-    currentPx === BASE_PX &&
-    Math.abs(lineHeightMultiplier - DEFAULT_LINE_HEIGHT_MULTIPLIER) < 0.01;
+  const readerFontLabel =
+    readerFontStyle === 'sans'
+      ? t.readerFontModern
+      : readerFontStyle === 'rounded'
+        ? t.readerFontRounded
+        : t.readerFontClassic;
+  const readingSummary = `${readerFontLabel}${readerBoldText ? ' · B' : ''} · ${currentPx} px`;
   const hasMiniPlayer = Boolean(currentHymnId) && !showFullPlayer;
   const bottomPad =
     ANDROID_BOTTOM_BAR_HEIGHT + androidBottomInset(insets.bottom) + (hasMiniPlayer ? 84 : 24);
@@ -297,84 +296,15 @@ export default function SettingsScreenAndroid() {
               </ListItem.TrailingContent>
             </ListItem>
 
-            <ListItem modifiers={[fillMaxWidth(), clip(ROW_SHAPE)]}>
-              <ListItem.HeadlineContent>
-                <Row verticalAlignment="center" horizontalArrangement={{ spacedBy: 8 }}>
-                  <Text style={{ typography: 'titleMedium' }}>{t.fontSize}</Text>
-                  <Text color={materialColors.primary} style={{ typography: 'labelLarge', fontWeight: '700' }}>
-                    {`${currentPx} px`}
-                  </Text>
-                </Row>
-              </ListItem.HeadlineContent>
-              <ListItem.SupportingContent>
-                <Column verticalArrangement={{ spacedBy: 8 }} modifiers={[fillMaxWidth()]}>
-                  <Slider
-                    value={currentPx}
-                    min={MIN_PX}
-                    max={MAX_PX}
-                    steps={MAX_PX - MIN_PX - 1}
-                    onValueChange={(nextVal) => {
-                      const snapped = Math.round(nextVal);
-                      if (snapped >= MIN_PX && snapped <= MAX_PX) {
-                        setFontSizeMultiplier(snapped / BASE_PX);
-                      }
-                    }}
-                    modifiers={[fillMaxWidth()]}
-                  />
-                  <Row
-                    horizontalArrangement="spaceBetween"
-                    verticalAlignment="center"
-                    modifiers={[fillMaxWidth()]}
-                  >
-                    <Text style={{ typography: 'titleMedium' }}>{t.lineSpacingTitle}</Text>
-                    <Text
-                      color={materialColors.primary}
-                      style={{ typography: 'labelLarge', fontWeight: '600' }}
-                    >
-                      {`${lineHeightMultiplier.toFixed(2)}×`}
-                    </Text>
-                  </Row>
-                  <Slider
-                    value={lineHeightMultiplier}
-                    min={MIN_LINE_HEIGHT_MULTIPLIER}
-                    max={MAX_LINE_HEIGHT_MULTIPLIER}
-                    steps={Math.round((MAX_LINE_HEIGHT_MULTIPLIER - MIN_LINE_HEIGHT_MULTIPLIER) * 20) - 1}
-                    onValueChange={(nextVal) => {
-                      const snapped = Math.round(nextVal * 20) / 20;
-                      if (
-                        snapped >= MIN_LINE_HEIGHT_MULTIPLIER &&
-                        snapped <= MAX_LINE_HEIGHT_MULTIPLIER
-                      ) {
-                        setLineHeightMultiplier(snapped);
-                      }
-                    }}
-                    modifiers={[fillMaxWidth()]}
-                  />
-                  <Text
-                    color={materialColors.onSurface}
-                    style={{
-                      fontFamily: 'serif',
-                      fontSize: Math.min(34, currentPx),
-                      lineHeight: Math.round(Math.min(34, currentPx) * lineHeightMultiplier),
-                      fontWeight: '500',
-                    }}
-                  >
-                    {t.textSizePreviewMultiline}
-                  </Text>
-                  {!isDefaultTypography ? (
-                    <OutlinedButton
-                      onClick={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                        setFontSizeMultiplier(1.0);
-                        setLineHeightMultiplier(DEFAULT_LINE_HEIGHT_MULTIPLIER);
-                      }}
-                    >
-                      <Text>{t.textSizeReset}</Text>
-                    </OutlinedButton>
-                  ) : null}
-                </Column>
-              </ListItem.SupportingContent>
-            </ListItem>
+            <ActionRow
+              label={t.customizeReadingTitle}
+              value={readingSummary}
+              materialColors={materialColors}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setShowCustomizeReading(true);
+              }}
+            />
           </SettingsSection>
 
           {/* ─── Languages ─── */}
@@ -541,6 +471,10 @@ export default function SettingsScreenAndroid() {
 
       <WhatsNewSheet visible={showWhatsNew} onClose={() => setShowWhatsNew(false)} />
       <AppShareSheet visible={showShareApp} onClose={() => setShowShareApp(false)} />
+      <CustomizeReadingSheet
+        visible={showCustomizeReading}
+        onClose={() => setShowCustomizeReading(false)}
+      />
 
       <Modal
         visible={showAbout}

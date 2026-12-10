@@ -69,6 +69,7 @@ import ProjectorModal, { type ProjectorStanza } from './ProjectorModal';
 import ShareSheet from './ShareSheet';
 import VerseDiscussionSheet from './VerseDiscussionSheet';
 import AppMenuIcon from './AppMenuIcon';
+import GlassCloseButton from './GlassCloseButton';
 import { useHymnCommunity } from '../utils/hymnCommunity';
 import { useNowPlaying } from '../context/NowPlayingContext';
 
@@ -883,17 +884,16 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
 
           {/* ─── Top Bar (X left · SF Pro header centered · chevron right) ── */}
           <View style={styles.topBar}>
-            <TouchableOpacity
+            <GlassCloseButton
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 clearNowPlaying();
                 onClose();
               }}
-              style={styles.iconHit}
-              id="music-player-stop"
-            >
-              <MaterialIcons name="close" size={26} color="rgba(255,255,255,0.68)" />
-            </TouchableOpacity>
+              accessibilityLabel={t.close}
+              size={36}
+              forceDark
+            />
             <View style={{ flex: 1, alignItems: 'center' }}>
               <Text style={styles.topLabel}>{t.nowPlaying}</Text>
               <Text style={styles.topSubLabel} numberOfLines={1}>

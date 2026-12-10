@@ -42,43 +42,71 @@ export const fonts = {
   sansRegularItalic: face('sans', '400', 'PublicSans_400Regular_Italic', true),
   sansMedium: face('sans', '500', 'PublicSans_500Medium'),
   sansSemiBold: face('sans', '600', 'PublicSans_600SemiBold'),
+  sansSemiBoldItalic: face('sans', '600', 'PublicSans_600SemiBold_Italic', true),
   sansBold: face('sans', '700', 'PublicSans_700Bold'),
   sansExtraBold: face('sans', '800', 'PublicSans_800ExtraBold'),
   // Rounded — Apple SF Rounded (`ui-rounded`) optional devotional reader style
   roundedRegular: face('rounded', '400', 'PublicSans_400Regular'),
   roundedRegularItalic: face('rounded', '400', 'PublicSans_400Regular_Italic', true),
   roundedMedium: face('rounded', '500', 'PublicSans_500Medium'),
+  roundedSemiBold: face('rounded', '600', 'PublicSans_600SemiBold'),
+  roundedSemiBoldItalic: face('rounded', '600', 'PublicSans_600SemiBold_Italic', true),
   roundedBold: face('rounded', '700', 'PublicSans_700Bold'),
+  roundedExtraBold: face('rounded', '800', 'PublicSans_800ExtraBold'),
 } as const;
 
 export type ReaderFontStyle = 'serif' | 'sans' | 'rounded';
 
-export function getReaderFonts(style: ReaderFontStyle): {
+export function getReaderFonts(
+  style: ReaderFontStyle,
+  bold = false,
+): {
   title: FontToken;
   lyric: FontToken;
   coro: FontToken;
   sample: FontToken;
 } {
   if (style === 'sans') {
-    return {
-      title: fonts.sansBold,
-      lyric: fonts.sansRegular,
-      coro: fonts.sansRegularItalic,
-      sample: fonts.sansMedium,
-    };
+    return bold
+      ? {
+          title: fonts.sansExtraBold,
+          lyric: fonts.sansSemiBold,
+          coro: fonts.sansSemiBoldItalic,
+          sample: fonts.sansBold,
+        }
+      : {
+          title: fonts.sansBold,
+          lyric: fonts.sansRegular,
+          coro: fonts.sansRegularItalic,
+          sample: fonts.sansMedium,
+        };
   }
   if (style === 'rounded') {
-    return {
-      title: fonts.roundedBold,
-      lyric: fonts.roundedRegular,
-      coro: fonts.roundedRegularItalic,
-      sample: fonts.roundedMedium,
-    };
+    return bold
+      ? {
+          title: fonts.roundedExtraBold,
+          lyric: fonts.roundedSemiBold,
+          coro: fonts.roundedSemiBoldItalic,
+          sample: fonts.roundedBold,
+        }
+      : {
+          title: fonts.roundedBold,
+          lyric: fonts.roundedRegular,
+          coro: fonts.roundedRegularItalic,
+          sample: fonts.roundedMedium,
+        };
   }
-  return {
-    title: fonts.bold,
-    lyric: fonts.regular,
-    coro: fonts.regularItalic,
-    sample: fonts.regular,
-  };
+  return bold
+    ? {
+        title: fonts.extraBold,
+        lyric: fonts.semiBold,
+        coro: fonts.semiBoldItalic,
+        sample: fonts.bold,
+      }
+    : {
+        title: fonts.bold,
+        lyric: fonts.regular,
+        coro: fonts.regularItalic,
+        sample: fonts.regular,
+      };
 }

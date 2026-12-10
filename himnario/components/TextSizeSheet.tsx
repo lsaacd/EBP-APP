@@ -37,6 +37,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   DEFAULT_LINE_HEIGHT_MULTIPLIER,
   DEFAULT_READER_FONT_STYLE,
+  DEFAULT_READER_LETTER_SPACING,
+  DEFAULT_READER_MARGIN_OFFSET,
+  DEFAULT_READER_TEXT_ALIGN,
   MAX_LINE_HEIGHT_MULTIPLIER,
   MIN_LINE_HEIGHT_MULTIPLIER,
   type ReaderFontStyle,
@@ -50,6 +53,7 @@ import AppMenuIcon from './AppMenuIcon';
 import BrightnessPillBar from './BrightnessPillBar';
 import DialRuler from './DialRuler';
 import GlassSurface from './GlassSurface';
+import GlassCloseButton from './GlassCloseButton';
 import { getExpoSwiftUI } from '../utils/expoSwiftUI';
 import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import { buildSheetPanGesture } from '../utils/useSheetBackdropGesture';
@@ -145,6 +149,12 @@ export default function TextSizeSheet({
     setLineHeightMultiplier,
     readerFontStyle,
     setReaderFontStyle,
+    readerBoldText,
+    readerCustomLayout,
+    readerLetterSpacing,
+    readerMarginOffset,
+    readerTextAlign,
+    resetReaderTypography,
   } = useTheme();
   const { t } = useLanguage();
   const { currentHymnId, showFullPlayer, miniPlayerHeight } = useNowPlaying();
@@ -323,16 +333,21 @@ export default function TextSizeSheet({
   const isDefaultLeading =
     Math.abs(lineHeightMultiplier - DEFAULT_LINE_HEIGHT_MULTIPLIER) < 0.01;
   const isDefaultFont = readerFontStyle === DEFAULT_READER_FONT_STYLE;
-  const hasAnyOverride = !isDefaultSize || !isDefaultLeading || !isDefaultFont || brightnessOverridden;
+  const hasCustomAccessibility =
+    readerBoldText ||
+    (readerCustomLayout &&
+      (readerLetterSpacing !== DEFAULT_READER_LETTER_SPACING ||
+        readerMarginOffset !== DEFAULT_READER_MARGIN_OFFSET ||
+        readerTextAlign !== DEFAULT_READER_TEXT_ALIGN));
+  const hasAnyOverride =
+    !isDefaultSize || !isDefaultLeading || !isDefaultFont || hasCustomAccessibility || brightnessOverridden;
   const canDecreaseLeading = lineHeightMultiplier > MIN_LINE_HEIGHT_MULTIPLIER + 0.005;
   const canIncreaseLeading = lineHeightMultiplier < MAX_LINE_HEIGHT_MULTIPLIER - 0.005;
 
   const handleResetAll = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setDraftPx(null);
-    applyPx(BASE_PX, false);
-    applyLeading(DEFAULT_LINE_HEIGHT_MULTIPLIER, false);
-    setReaderFontStyle(DEFAULT_READER_FONT_STYLE);
+    resetReaderTypography();
     if (brightnessOverridden) {
       setBrightnessOverridden(false);
       void restoreSanctuaryBrightness().then((restored) => {
@@ -343,7 +358,7 @@ export default function TextSizeSheet({
         }
       });
     }
-  }, [applyLeading, applyPx, brightnessOverridden, setReaderFontStyle]);
+  }, [brightnessOverridden, resetReaderTypography]);
 
   const fontOptions: { id: ReaderFontStyle; label: string }[] = [
     { id: 'serif', label: t.readerFontClassic },
@@ -378,38 +393,17 @@ export default function TextSizeSheet({
     [applyBrightness],
   );
 
-  const closeBtnBg = isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(28,24,22,0.08)';
-  const closeBtnBorder = isDarkMode ? 'rgba(255,255,255,0.16)' : 'rgba(28,24,22,0.10)';
-
   const content = (
     <View style={styles.inner}>
-      {/* Apple Books–style header row: circular `✕` left + `Configurar texto` + single `Restablecer` word */}
+      {/* Apple Books–style header row: native Liquid Glass circular `✕` left + `Configurar Texto` + `Restablecer` */}
       <GestureDetector gesture={headerPan}>
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>
-            <Pressable
+            <GlassCloseButton
               onPress={animateClose}
-              hitSlop={8}
-              accessibilityRole="button"
               accessibilityLabel={t.close}
-              style={({ pressed }) => [
-                styles.closeCircleBtn,
-                {
-                  backgroundColor: closeBtnBg,
-                  borderColor: closeBtnBorder,
-                  opacity: pressed ? 0.68 : 1,
-                },
-              ]}
-            >
-              <AppMenuIcon
-                ios="xmark"
-                android="close"
-                size={14}
-                containerSize={16}
-                weight="semibold"
-                color={theme.onSurface}
-              />
-            </Pressable>
+              size={36}
+            />
             <Text style={[styles.headerTitle, { color: theme.onSurface }]} numberOfLines={1}>
               {t.textConfigTitle}
             </Text>
@@ -440,7 +434,7 @@ export default function TextSizeSheet({
             <View style={styles.fontTilesRow}>
               {fontOptions.map((opt) => {
                 const active = readerFontStyle === opt.id;
-                const sampleFont = getReaderFonts(opt.id).sample;
+                const sampleFont = getReaderFonts(opt.id, readerBoldText).sample;
                 return (
                   <Pressable
                     key={opt.id}
@@ -804,23 +798,15 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  closeCircleBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   headerTitle: {
-    ...fonts.sansBold,
-    fontSize: 16,
-    letterSpacing: -0.25,
+    ...fonts.sansSemiBold,
+    fontSize: 17,
+    letterSpacing: -0.3,
     flexShrink: 1,
   },
   resetWord: {
-    ...fonts.sansSemiBold,
-    fontSize: 13.5,
+    ...fonts.sansMedium,
+    fontSize: 14.5,
   },
   divider: {
     height: StyleSheet.hairlineWidth,

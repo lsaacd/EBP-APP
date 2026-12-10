@@ -27,6 +27,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from '../utils/haptics';
+import GlassCloseButton from './GlassCloseButton';
 import { buildSheetPanGesture } from '../utils/useSheetBackdropGesture';
 
 interface AddToPlaylistModalProps {
@@ -159,9 +160,11 @@ export default function AddToPlaylistModal({ visible, onClose, hymnId }: AddToPl
                 <Text style={[styles.title, { color: theme.onSurface }]}>
                   {isCreating ? t.createPlaylist : t.addToPlaylist}
                 </Text>
-                <TouchableOpacity onPress={animateClose} style={styles.closeBtn}>
-                  <MaterialIcons name="close" size={24} color={theme.onSurfaceVariant} />
-                </TouchableOpacity>
+                <GlassCloseButton
+                  onPress={animateClose}
+                  accessibilityLabel={t.close}
+                  size={36}
+                />
               </View>
             </GestureDetector>
 

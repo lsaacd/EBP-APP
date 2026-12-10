@@ -21,6 +21,14 @@ export const DEFAULT_LINE_HEIGHT_MULTIPLIER = 1.65;
 export const MIN_LINE_HEIGHT_MULTIPLIER = 0.85;
 export const MAX_LINE_HEIGHT_MULTIPLIER = 2.60;
 export const DEFAULT_READER_FONT_STYLE: ReaderFontStyle = 'serif';
+export const DEFAULT_READER_LETTER_SPACING = 0; // percent (-4% to +12%)
+export const MIN_READER_LETTER_SPACING = -4;
+export const MAX_READER_LETTER_SPACING = 12;
+export const DEFAULT_READER_MARGIN_OFFSET = 0; // percent (-50% to +80% around 24pt base)
+export const MIN_READER_MARGIN_OFFSET = -50;
+export const MAX_READER_MARGIN_OFFSET = 80;
+export type ReaderTextAlign = 'center' | 'left';
+export const DEFAULT_READER_TEXT_ALIGN: ReaderTextAlign = 'center';
 
 interface ThemeContextType {
   theme: Theme;
@@ -35,6 +43,17 @@ interface ThemeContextType {
   setLineHeightMultiplier: (val: number) => void;
   readerFontStyle: ReaderFontStyle;
   setReaderFontStyle: (style: ReaderFontStyle) => void;
+  readerBoldText: boolean;
+  setReaderBoldText: (bold: boolean) => void;
+  readerCustomLayout: boolean;
+  setReaderCustomLayout: (enabled: boolean) => void;
+  readerLetterSpacing: number;
+  setReaderLetterSpacing: (pct: number) => void;
+  readerMarginOffset: number;
+  setReaderMarginOffset: (pct: number) => void;
+  readerTextAlign: ReaderTextAlign;
+  setReaderTextAlign: (align: ReaderTextAlign) => void;
+  resetReaderTypography: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
@@ -49,6 +68,11 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const [fontSizeMultiplier, setFontSizeMultiplierState] = useState(1.0);
   const [lineHeightMultiplier, setLineHeightMultiplierState] = useState(DEFAULT_LINE_HEIGHT_MULTIPLIER);
   const [readerFontStyle, setReaderFontStyleState] = useState<ReaderFontStyle>(DEFAULT_READER_FONT_STYLE);
+  const [readerBoldText, setReaderBoldTextState] = useState(false);
+  const [readerCustomLayout, setReaderCustomLayoutState] = useState(false);
+  const [readerLetterSpacing, setReaderLetterSpacingState] = useState(DEFAULT_READER_LETTER_SPACING);
+  const [readerMarginOffset, setReaderMarginOffsetState] = useState(DEFAULT_READER_MARGIN_OFFSET);
+  const [readerTextAlign, setReaderTextAlignState] = useState<ReaderTextAlign>(DEFAULT_READER_TEXT_ALIGN);
   const [isLoaded, setIsLoaded] = useState(false);
 
   const isDarkMode =
@@ -66,12 +90,22 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           'fontSizeMultiplier',
           'lineHeightMultiplier',
           'readerFontStyle',
+          'readerBoldText',
+          'readerCustomLayout',
+          'readerLetterSpacing',
+          'readerMarginOffset',
+          'readerTextAlign',
         ]);
         const storedMode = entries[0]?.[1];
         const storedTheme = entries[1]?.[1];
         const storedSize = entries[2]?.[1];
         const storedLeading = entries[3]?.[1];
         const storedFontStyle = entries[4]?.[1];
+        const storedBold = entries[5]?.[1];
+        const storedCustomLayout = entries[6]?.[1];
+        const storedLetterSpacing = entries[7]?.[1];
+        const storedMarginOffset = entries[8]?.[1];
+        const storedTextAlign = entries[9]?.[1];
 
         if (storedMode === 'system' || storedMode === 'light' || storedMode === 'dark') {
           setAppearanceModeState(storedMode);
@@ -82,6 +116,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           const parsed = parseFloat(storedSize);
           if (!isNaN(parsed)) setFontSizeMultiplierState(parsed);
         }
+        let loadedCustomLeading = false;
         if (storedLeading !== null && storedLeading !== undefined) {
           const parsedLead = parseFloat(storedLeading);
           if (Number.isFinite(parsedLead)) {
@@ -90,12 +125,42 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
               Math.max(MIN_LINE_HEIGHT_MULTIPLIER, Math.round(parsedLead * 20) / 20),
             );
             setLineHeightMultiplierState(clampedLead);
+            if (Math.abs(clampedLead - DEFAULT_LINE_HEIGHT_MULTIPLIER) >= 0.01) {
+              loadedCustomLeading = true;
+            }
           }
         }
         if (storedFontStyle === 'serif' || storedFontStyle === 'sans' || storedFontStyle === 'rounded') {
           setReaderFontStyleState(storedFontStyle);
         } else if (storedFontStyle === 'bold') {
           setReaderFontStyleState('rounded');
+        }
+        if (storedBold === 'true') {
+          setReaderBoldTextState(true);
+        }
+        if (storedCustomLayout === 'true' || storedCustomLayout === 'false') {
+          setReaderCustomLayoutState(storedCustomLayout === 'true');
+        } else if (loadedCustomLeading) {
+          setReaderCustomLayoutState(true);
+        }
+        if (storedLetterSpacing !== null && storedLetterSpacing !== undefined) {
+          const parsedLs = parseFloat(storedLetterSpacing);
+          if (Number.isFinite(parsedLs)) {
+            setReaderLetterSpacingState(
+              Math.min(MAX_READER_LETTER_SPACING, Math.max(MIN_READER_LETTER_SPACING, Math.round(parsedLs))),
+            );
+          }
+        }
+        if (storedMarginOffset !== null && storedMarginOffset !== undefined) {
+          const parsedMo = parseFloat(storedMarginOffset);
+          if (Number.isFinite(parsedMo)) {
+            setReaderMarginOffsetState(
+              Math.min(MAX_READER_MARGIN_OFFSET, Math.max(MIN_READER_MARGIN_OFFSET, Math.round(parsedMo))),
+            );
+          }
+        }
+        if (storedTextAlign === 'center' || storedTextAlign === 'left') {
+          setReaderTextAlignState(storedTextAlign);
         }
       } catch (e) {
         console.error('Failed to load settings', e);
@@ -149,6 +214,31 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     AsyncStorage.setItem('readerFontStyle', readerFontStyle).catch(console.error);
   }, [readerFontStyle, isLoaded]);
 
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerBoldText', readerBoldText ? 'true' : 'false').catch(console.error);
+  }, [readerBoldText, isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerCustomLayout', readerCustomLayout ? 'true' : 'false').catch(console.error);
+  }, [readerCustomLayout, isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerLetterSpacing', String(readerLetterSpacing)).catch(console.error);
+  }, [readerLetterSpacing, isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerMarginOffset', String(readerMarginOffset)).catch(console.error);
+  }, [readerMarginOffset, isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerTextAlign', readerTextAlign).catch(console.error);
+  }, [readerTextAlign, isLoaded]);
+
   const setAppearanceMode = useCallback((mode: AppearanceMode) => {
     setAppearanceModeState(mode);
   }, []);
@@ -179,12 +269,58 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       Math.max(MIN_LINE_HEIGHT_MULTIPLIER, rounded),
     );
     setLineHeightMultiplierState(clamped);
+    if (Math.abs(clamped - DEFAULT_LINE_HEIGHT_MULTIPLIER) >= 0.01) {
+      setReaderCustomLayoutState(true);
+    }
   }, []);
 
   const setReaderFontStyle = useCallback((style: ReaderFontStyle) => {
     if (style === 'serif' || style === 'sans' || style === 'rounded') {
       setReaderFontStyleState(style);
     }
+  }, []);
+
+  const setReaderBoldText = useCallback((bold: boolean) => {
+    setReaderBoldTextState(Boolean(bold));
+  }, []);
+
+  const setReaderCustomLayout = useCallback((enabled: boolean) => {
+    setReaderCustomLayoutState(Boolean(enabled));
+  }, []);
+
+  const setReaderLetterSpacing = useCallback((pct: number) => {
+    if (!Number.isFinite(pct)) return;
+    const clamped = Math.min(
+      MAX_READER_LETTER_SPACING,
+      Math.max(MIN_READER_LETTER_SPACING, Math.round(pct)),
+    );
+    setReaderLetterSpacingState(clamped);
+  }, []);
+
+  const setReaderMarginOffset = useCallback((pct: number) => {
+    if (!Number.isFinite(pct)) return;
+    const clamped = Math.min(
+      MAX_READER_MARGIN_OFFSET,
+      Math.max(MIN_READER_MARGIN_OFFSET, Math.round(pct)),
+    );
+    setReaderMarginOffsetState(clamped);
+  }, []);
+
+  const setReaderTextAlign = useCallback((align: ReaderTextAlign) => {
+    if (align === 'center' || align === 'left') {
+      setReaderTextAlignState(align);
+    }
+  }, []);
+
+  const resetReaderTypography = useCallback(() => {
+    setFontSizeMultiplierState(1.0);
+    setLineHeightMultiplierState(DEFAULT_LINE_HEIGHT_MULTIPLIER);
+    setReaderFontStyleState(DEFAULT_READER_FONT_STYLE);
+    setReaderBoldTextState(false);
+    setReaderCustomLayoutState(false);
+    setReaderLetterSpacingState(DEFAULT_READER_LETTER_SPACING);
+    setReaderMarginOffsetState(DEFAULT_READER_MARGIN_OFFSET);
+    setReaderTextAlignState(DEFAULT_READER_TEXT_ALIGN);
   }, []);
 
   // ── Memoize theme object so consumers don't re-render on unrelated changes ─
@@ -208,6 +344,17 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setLineHeightMultiplier,
       readerFontStyle,
       setReaderFontStyle,
+      readerBoldText,
+      setReaderBoldText,
+      readerCustomLayout,
+      setReaderCustomLayout,
+      readerLetterSpacing,
+      setReaderLetterSpacing,
+      readerMarginOffset,
+      setReaderMarginOffset,
+      readerTextAlign,
+      setReaderTextAlign,
+      resetReaderTypography,
     }),
     [
       theme,
@@ -222,6 +369,17 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setLineHeightMultiplier,
       readerFontStyle,
       setReaderFontStyle,
+      readerBoldText,
+      setReaderBoldText,
+      readerCustomLayout,
+      setReaderCustomLayout,
+      readerLetterSpacing,
+      setReaderLetterSpacing,
+      readerMarginOffset,
+      setReaderMarginOffset,
+      readerTextAlign,
+      setReaderTextAlign,
+      resetReaderTypography,
     ],
   );
 

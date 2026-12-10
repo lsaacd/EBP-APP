@@ -1,5 +1,17 @@
 # App editing
 
+## December 9, 2026 — Apple Books `Personalizar Texto` Studio in Settings, Cloud Popover 1-Tap Language Switch & Unified Native Liquid Glass `✕` Buttons (`2.1.0-sdk58-1` iOS OTA #21)
+
+- **Changes (14 files across `himnario/`):**
+  - Built `CustomizeReadingSheet.tsx` (Apple Books `Customize Theme` layout: pinned live hymn preview at top with circular `✕`/`✓`, grouped `Texto` + `Accesibilidad y diseño` cards with Font, independent Bold Text, Size, and collapsible `Customize` master toggle for Line Spacing, Character Spacing, Margins & Left-Align Lyrics) and replaced the tall inline Settings sliders on iOS & Android with one clean `Personalizar Texto ›` row.
+  - Added `Idioma` / `Language` 1-tap hymn language toggle (`Español` / `English` pill) in the Hymn Reader's top-right Cloud popover and refined `Configurar Texto` / `Configure Text` to `17pt` `SemiBold`.
+  - Created shared `GlassCloseButton.tsx` (native iOS 26/27 interactive Liquid Glass circular `✕` matching `Send Feedback`'s Sacred Ink `xmark`) and unified all 8 close buttons across `TextSizeSheet`, `CustomizeReadingSheet`, Hymn Reader, `AddToPlaylistModal`, `AppShareSheet`, `PdfEditor`, `ShareSheet`, and `MusicPlayer`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #21 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25d66-6fc6-7e39-a24b-f2171ec09401`** (`https://u.expo.dev/update/01a25d66-6fc6-7e39-a24b-f2171ec09401`, group `d6c48206-791c-443b-9d7c-5eca22f9023e`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,511` files), and Metro iOS bundle export (`2,668` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — `Configurar texto` Polish: Apple SF Rounded (`Suave`) 3rd Font Tile, Top-Left Circular `✕` Header & Taller Popover (`2.1.0-sdk58-1` iOS OTA #20)
 
 - **Changes (`himnario/theme/fonts.ts`, `himnario/theme/ThemeContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/TextSizeSheet.tsx`):**

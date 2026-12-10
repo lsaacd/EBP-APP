@@ -46,7 +46,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Stack, useIsFocused, useIsPreview, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useTheme } from '../../theme/ThemeContext';
+import { DEFAULT_LINE_HEIGHT_MULTIPLIER, useTheme } from '../../theme/ThemeContext';
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../../data/alabanzasEnglish';
 import { fonts } from '../../theme/theme';
@@ -66,6 +66,7 @@ import AppMenuIcon from '../../components/AppMenuIcon';
 import AndroidReaderControls from '../../components/AndroidReaderControls';
 import { ANDROID_BOTTOM_BAR_HEIGHT, androidBottomInset } from '../../components/androidBottomLayout';
 import GlassSurface, { GlassGroup } from '../../components/GlassSurface';
+import GlassCloseButton from '../../components/GlassCloseButton';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { hasHymnAudio } from '../../data/audioRegistry';
 import { offlineAudio } from '../../audio/offline-audio';
@@ -142,13 +143,21 @@ export default function HymnDetail() {
     fontSizeMultiplier,
     lineHeightMultiplier,
     readerFontStyle,
+    readerBoldText,
+    readerCustomLayout,
+    readerLetterSpacing,
+    readerMarginOffset,
+    readerTextAlign,
     toggleTheme,
   } = useTheme();
-  const readerFonts = useMemo(() => getReaderFonts(readerFontStyle), [readerFontStyle]);
+  const readerFonts = useMemo(
+    () => getReaderFonts(readerFontStyle, readerBoldText),
+    [readerBoldText, readerFontStyle],
+  );
   const { favoriteIds, isFavorite, toggleFavorite } = useFavorites();
   const { addRecent } = useRecentHymns();
   const { playlists } = usePlaylists();
-  const { t, language, hymnLanguage } = useLanguage();
+  const { t, language, hymnLanguage, setHymnLanguage } = useLanguage();
   const { user, isSyncing, syncBlocked, openAuthSheet, syncNow, resolveSyncConflict } = useAuth();
   const insets = useSafeAreaInsets();
   const { width: viewportWidth } = useWindowDimensions();
@@ -500,18 +509,29 @@ export default function HymnDetail() {
   }, [hymn, addRecent, isFocused, isPreview]);
 
   const lyricFontSize = Math.round(22 * fontSizeMultiplier);
-  const lyricLineHeight = Math.round(lyricFontSize * lineHeightMultiplier);
+  const effectiveLineHeightMultiplier = readerCustomLayout
+    ? lineHeightMultiplier
+    : DEFAULT_LINE_HEIGHT_MULTIPLIER;
+  const lyricLineHeight = Math.round(lyricFontSize * effectiveLineHeightMultiplier);
   // Keep CoreText line box >= 1.24× so Line 1 ascenders & Spanish diacritics (¡ÁÉÍÓÚ)
   // NEVER slice off at compact line-spacing (0.85×–1.20×); pull lines 2+ upward cleanly.
   const safeLyricLineHeight = Math.max(lyricLineHeight, Math.round(lyricFontSize * 1.24));
   const tightLineOffset = lyricLineHeight < safeLyricLineHeight ? lyricLineHeight - safeLyricLineHeight : 0;
   // Proportional editorial vertical rhythm scaling smoothly across 0.85× -> 1.65× -> 2.60×
-  const compactT = Math.max(0, Math.min(1, (lineHeightMultiplier - 0.85) / (1.65 - 0.85)));
-  const spaciousT = Math.max(0, (lineHeightMultiplier - 1.65) / (2.6 - 1.65));
+  const compactT = Math.max(0, Math.min(1, (effectiveLineHeightMultiplier - 0.85) / (1.65 - 0.85)));
+  const spaciousT = Math.max(0, (effectiveLineHeightMultiplier - 1.65) / (2.6 - 1.65));
   const numberMarginBottom = Math.round(2 + compactT * 4 + spaciousT * 4);
   const headerMarginBottom = Math.round(8 + compactT * 12 + spaciousT * 10);
   const stanzaLabelMarginBottom = Math.round(2 + compactT * 4 + spaciousT * 4);
   const stanzaMarginBottom = Math.round(8 + compactT * 14 + spaciousT * 16);
+  const effectiveLetterSpacing = readerCustomLayout
+    ? (lyricFontSize * readerLetterSpacing) / 100
+    : 0;
+  const effectivePaddingH = readerCustomLayout
+    ? Math.max(12, Math.min(48, Math.round(24 * (1 + readerMarginOffset / 100))))
+    : 24;
+  const effectiveTextAlign = readerCustomLayout ? readerTextAlign : 'center';
+  const effectiveAlignItems = effectiveTextAlign === 'left' ? ('flex-start' as const) : ('center' as const);
   // Theme-reactive coro label colour: Sacred Ink burgundy in light, warm cream-white in dark
   const CORO_COLOR = isDarkMode ? '#FCF9F2' : '#6e1619';
   const TITLE_COLOR = isDarkMode ? '#FCF9F2' : theme.primary;
@@ -596,13 +616,14 @@ export default function HymnDetail() {
                 key={idx}
                 style={[
                   styles.stanzaBlock,
+                  { alignItems: effectiveAlignItems },
                   idx < previewStanzas.length - 1 && { marginBottom: stanzaMarginBottom },
                 ]}
               >
                 <Text
                   style={[
                     styles.stanzaLabel,
-                    { marginBottom: stanzaLabelMarginBottom },
+                    { marginBottom: stanzaLabelMarginBottom, textAlign: effectiveTextAlign },
                     stanza.isCoro
                       ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
                       : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
@@ -612,7 +633,7 @@ export default function HymnDetail() {
                     ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
                     : String(stanza.verseNum)}
                 </Text>
-                <View style={styles.stanzaLinesWrap}>
+                <View style={[styles.stanzaLinesWrap, { alignItems: effectiveAlignItems }]}>
                   {stanza.text.split('\n').map((line, lineIdx) => (
                     <Text
                       key={lineIdx}
@@ -624,6 +645,8 @@ export default function HymnDetail() {
                           fontSize: lyricFontSize,
                           lineHeight: safeLyricLineHeight,
                           marginTop: lineIdx === 0 ? 0 : tightLineOffset,
+                          letterSpacing: effectiveLetterSpacing,
+                          textAlign: effectiveTextAlign,
                         },
                       ]}
                     >
@@ -651,12 +674,23 @@ export default function HymnDetail() {
             <View style={styles.previewClip}>
               {options?.syncScroll ? (
                 <Animated.View
-                  style={[styles.scroll, IS_IPAD && styles.tabletCenter, backScrollAnimatedStyle]}
+                  style={[
+                    styles.scroll,
+                    { paddingHorizontal: effectivePaddingH },
+                    IS_IPAD && styles.tabletCenter,
+                    backScrollAnimatedStyle,
+                  ]}
                 >
                   {innerContent}
                 </Animated.View>
               ) : (
-                <View style={[styles.scroll, IS_IPAD && styles.tabletCenter]}>
+                <View
+                  style={[
+                    styles.scroll,
+                    { paddingHorizontal: effectivePaddingH },
+                    IS_IPAD && styles.tabletCenter,
+                  ]}
+                >
                   {innerContent}
                 </View>
               )}
@@ -669,6 +703,10 @@ export default function HymnDetail() {
       CORO_COLOR,
       TITLE_COLOR,
       backScrollAnimatedStyle,
+      effectiveAlignItems,
+      effectiveLetterSpacing,
+      effectivePaddingH,
+      effectiveTextAlign,
       headerMarginBottom,
       hymnLanguage,
       lyricFontSize,
@@ -705,12 +743,9 @@ export default function HymnDetail() {
   if (!hymn) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <TouchableOpacity
-          onPress={handleClose}
-          style={[styles.headerSideBtn, { marginTop: insets.top, marginLeft: 10 }]}
-        >
-          <MaterialIcons name="close" size={26} color={theme.outline} />
-        </TouchableOpacity>
+        <View style={{ marginTop: insets.top + 4, marginLeft: 14 }}>
+          <GlassCloseButton onPress={handleClose} accessibilityLabel={t.close} />
+        </View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: theme.onSurface, ...fonts.regular, fontSize: 18 }}>
             {t.hymnNotFound}
@@ -1035,6 +1070,40 @@ export default function HymnDetail() {
             </View>
           ) : null}
         </Pressable>
+
+        <View style={[styles.quickActionInsetDivider, { backgroundColor: menuDivider }]} />
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.hymnLanguage}
+          onPress={() => {
+            Haptics.haptic.selection();
+            setHymnLanguage(hymnLanguage === 'es' ? 'en' : 'es');
+          }}
+          style={({ pressed }) => [
+            styles.quickActionItem,
+            pressed && { backgroundColor: menuPressedBg },
+          ]}
+        >
+          <View style={styles.quickActionIconSlot}>
+            <AppMenuIcon
+              ios="globe"
+              android="translate"
+              size={19}
+              containerSize={22}
+              weight="medium"
+              color={menuAccent}
+            />
+          </View>
+          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+            {t.readerLanguageAction}
+          </Text>
+          <View style={[styles.commentsCountPill, { backgroundColor: menuChipBg }]}>
+            <Text style={[styles.commentsCountText, { color: theme.onSurfaceVariant }]}>
+              {hymnLanguage === 'es' ? t.spanish : t.english}
+            </Text>
+          </View>
+        </Pressable>
       </View>
     </View>
   );
@@ -1069,15 +1138,11 @@ export default function HymnDetail() {
           ]}
         >
           <View style={styles.header}>
-            <TouchableOpacity
-              style={styles.headerSideBtn}
+            <GlassCloseButton
               onPress={handleClose}
-              activeOpacity={0.65}
-              accessibilityRole="button"
               accessibilityLabel={t.close}
-            >
-              <MaterialIcons name="close" size={24} color={theme.outline} />
-            </TouchableOpacity>
+              size={36}
+            />
 
             <View pointerEvents="none" style={styles.headerTitleCenterWrap}>
               <Image
@@ -1163,7 +1228,11 @@ export default function HymnDetail() {
           <ScrollView
             ref={scrollViewRef}
             style={[styles.scrollView, { backgroundColor: theme.background }]}
-            contentContainerStyle={[styles.scroll, IS_IPAD && styles.tabletCenter]}
+            contentContainerStyle={[
+              styles.scroll,
+              { paddingHorizontal: effectivePaddingH },
+              IS_IPAD && styles.tabletCenter,
+            ]}
             showsVerticalScrollIndicator={false}
             onScroll={handleScroll}
             scrollEventThrottle={32}
@@ -1219,20 +1288,21 @@ export default function HymnDetail() {
               ) : null}
             </View>
 
-            {/* ─── Optically Centered Stanzas ──────────────────────── */}
+            {/* ─── Optically Centered / Custom-Aligned Stanzas ──────────────────────── */}
             <View style={styles.lyricsArea}>
               {stanzas.map((stanza, idx) => (
                 <View
                   key={idx}
                   style={[
                     styles.stanzaBlock,
+                    { alignItems: effectiveAlignItems },
                     idx < stanzas.length - 1 && { marginBottom: stanzaMarginBottom },
                   ]}
                 >
                   <Text
                     style={[
                       styles.stanzaLabel,
-                      { marginBottom: stanzaLabelMarginBottom },
+                      { marginBottom: stanzaLabelMarginBottom, textAlign: effectiveTextAlign },
                       stanza.isCoro
                         ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
                         : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
@@ -1242,7 +1312,7 @@ export default function HymnDetail() {
                       ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
                       : String(stanza.verseNum)}
                   </Text>
-                  <View style={styles.stanzaLinesWrap}>
+                  <View style={[styles.stanzaLinesWrap, { alignItems: effectiveAlignItems }]}>
                     {stanza.text.split('\n').map((line, lineIdx) => (
                       <Text
                         key={lineIdx}
@@ -1254,6 +1324,8 @@ export default function HymnDetail() {
                             fontSize: lyricFontSize,
                             lineHeight: safeLyricLineHeight,
                             marginTop: lineIdx === 0 ? 0 : tightLineOffset,
+                            letterSpacing: effectiveLetterSpacing,
+                            textAlign: effectiveTextAlign,
                           },
                         ]}
                       >

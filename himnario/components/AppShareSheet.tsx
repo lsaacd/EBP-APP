@@ -50,6 +50,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { fonts } from '../theme/theme';
 import GlassSurface from './GlassSurface';
+import GlassCloseButton from './GlassCloseButton';
 import LiquidGlassSegmented from './LiquidGlassSegmented';
 
 const APP_SHARE_BANNER = require('../assets/images/app-share-banner.png');
@@ -545,16 +546,11 @@ export default function AppShareSheet({ visible, onClose }: AppShareSheetProps) 
         <Text style={[styles.headerTitle, { color: theme.onSurface }]}>
           {t.appShareShareApp}
         </Text>
-        <TouchableOpacity
+        <GlassCloseButton
           onPress={animateClose}
-          style={[
-            styles.closeBtn,
-            { backgroundColor: theme.surfaceVariants.containerHighest },
-          ]}
           accessibilityLabel={t.close}
-        >
-          <MaterialIcons name="close" size={18} color={theme.onSurfaceVariant} />
-        </TouchableOpacity>
+          size={36}
+        />
       </View>
 
       <AppShareContent onAfterWhatsApp={onClose} />
