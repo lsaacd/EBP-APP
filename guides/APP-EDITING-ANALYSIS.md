@@ -1,5 +1,17 @@
 # App editing
 
+## December 9, 2026 — `Personalizar Texto` Polish: 3×3 Squircle `Aa` Visual Font Grid, Zero-Wrap `Aa` Badge & Clean Settings Row (`2.1.0-sdk58-1` iOS OTA #23)
+
+- **Changes (`himnario/components/CustomizeReadingSheet.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/components/screens/Settings.android.tsx`):**
+  - Replaced the vertical font list inside `CustomizeReadingSheet` with a 3×3 visual squircle `Aa` grid (all 9 native iOS fonts visible at once with live Bold reflection when `Texto en negrita` is toggled).
+  - Widened `glyphBadge`/`glyphBadgeBold` to `30pt` with `numberOfLines={1}` + `adjustsFontSizeToFit` so `Aa` never wraps across two lines.
+  - Removed the `Clásica · 22 px` summary label from the `Personalizar Texto` row in both `Settings.ios.tsx` and `Settings.android.tsx`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #23 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25d93-fb1b-7044-aaea-e0ebfaa201fd`** (`https://u.expo.dev/update/01a25d93-fb1b-7044-aaea-e0ebfaa201fd`, group `5ef05cc7-641f-42ec-b5cb-29fc8132a6e6`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,512` files), and Metro iOS bundle export (`2,669` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — `Personalizar Texto` Studio v2: 9 Native iOS Fonts w/ Inline Preview Drawer, Word/Char Spacing, `DialRuler`, Sacred Ink Palette & `Configurar Texto` Deep-Link (`2.1.0-sdk58-1` iOS OTA #22)
 
 - **Changes (9 files across `himnario/`):**

@@ -46,7 +46,6 @@ import {
 } from '@expo/ui/jetpack-compose/modifiers';
 import * as Haptics from '../../utils/haptics';
 import { useTheme } from '../../theme/ThemeContext';
-import { getReaderFontDisplayName } from '../../theme/fonts';
 import { useLanguage, type Language } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
@@ -64,9 +63,6 @@ import AppShareSheet from '../AppShareSheet';
 import WhatsNewSheet from '../WhatsNewSheet';
 import CustomizeReadingSheet from '../CustomizeReadingSheet';
 
-const BASE_PX = 22;
-const MIN_PX = 12;
-const MAX_PX = 64;
 const ROW_SHAPE = Shapes.RoundedCorner(20);
 const SEED_COLOR = '#6E1619';
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.elbuenpastor.himnario';
@@ -147,9 +143,6 @@ export default function SettingsScreenAndroid() {
     theme,
     isDarkMode,
     setAppearanceMode,
-    fontSizeMultiplier,
-    readerFontStyle,
-    readerBoldText,
   } = useTheme();
   const { t, language, hymnLanguage, setLanguage, setHymnLanguage } = useLanguage();
   const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
@@ -171,9 +164,6 @@ export default function SettingsScreenAndroid() {
     void refreshOfflineAudio();
   }, []);
 
-  const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
-  const readerFontLabel = getReaderFontDisplayName(readerFontStyle, t);
-  const readingSummary = `${readerFontLabel}${readerBoldText ? ' · B' : ''} · ${currentPx} px`;
   const hasMiniPlayer = Boolean(currentHymnId) && !showFullPlayer;
   const bottomPad =
     ANDROID_BOTTOM_BAR_HEIGHT + androidBottomInset(insets.bottom) + (hasMiniPlayer ? 84 : 24);
@@ -294,7 +284,6 @@ export default function SettingsScreenAndroid() {
 
             <ActionRow
               label={t.customizeReadingTitle}
-              value={readingSummary}
               materialColors={materialColors}
               onPress={() => {
                 Haptics.selectionAsync().catch(() => {});

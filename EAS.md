@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 9, 2026 — `Personalizar Texto` Polish: 3×3 Squircle `Aa` Visual Font Grid w/ Live Bold Preview, Zero-Wrap `Aa` Badge & Clean `Personalizar Texto` Row in Settings (`2.1.0-sdk58-1` iOS OTA #23)
+
+- **Changes (`himnario/components/CustomizeReadingSheet.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/components/screens/Settings.android.tsx`):**
+  - **3×3 Visual Squircle `Aa` Font Grid (`CustomizeReadingSheet.tsx`):** Replaced the expanded vertical font list with a 3×3 grid of continuous-corner rounded-rectangle squircles (`borderRadius: 16, borderCurve: 'continuous'`, 3 equal rows × 3 equal tiles) so all 9 native iOS fonts are visible side by side below the pinned hymn preview with zero scrolling; each tile shows `Aa` in that real typeface + font name below, highlights the active font with a Sacred Ink border/tint, and reflects the **Texto en negrita (`B`)** toggle live on all 9 `Aa` tiles.
+  - **Zero-Wrap `Aa` Leading Badge (`CustomizeReadingSheet.tsx`):** Widened `glyphBadge` and `glyphBadgeBold` from `24pt` to `30pt` and added `numberOfLines={1}` + `adjustsFontSizeToFit` (`minimumFontScale={0.82}`) so `Aa` never line-breaks on wider typefaces.
+  - **Cleaner `Personalizar Texto` Settings Row (`Settings.ios.tsx`, `Settings.android.tsx`):** Removed the trailing `Clásica · 22 px` summary string from the `Personalizar Texto` row on both iOS and Android so the row displays only the icon, title, and disclosure chevron `›`.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #23 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a25d93-fb1b-7044-aaea-e0ebfaa201fd` (`https://u.expo.dev/update/01a25d93-fb1b-7044-aaea-e0ebfaa201fd`, group `5ef05cc7-641f-42ec-b5cb-29fc8132a6e6`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings across all 3 edited files), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,512` files), and Metro iOS bundle export (`2,669` modules, `138` assets).
+
 ## December 9, 2026 — `Personalizar Texto` Studio v2: 9 Native iOS Fonts w/ Inline Preview Drawer, Word Spacing (`-20%..+20%`), Character Spacing (`-10%..+20%`), `DialRuler` Line Spacing, Sacred Ink Toggles, Light/Dark Preview Chip, Tap-Value Reset, Centered Verse Numbers & `Personalizar` Button + Tight Grabber Hover in `Configurar Texto` (`2.1.0-sdk58-1` iOS OTA #22)
 
 - **Changes (`himnario/theme/fonts.ts`, `himnario/theme/ThemeContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/utils/wordSpacing.tsx`, `himnario/components/CustomizeReadingSheet.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/components/screens/Settings.android.tsx`):**

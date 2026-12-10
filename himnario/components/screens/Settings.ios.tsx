@@ -26,7 +26,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import * as Haptics from '../../utils/haptics';
 import { useTheme } from '../../theme/ThemeContext';
-import { getReaderFontDisplayName } from '../../theme/fonts';
 import { useLanguage, type Language } from '../../context/LanguageContext';
 import { useAuth, computeUserInitials } from '../../context/AuthContext';
 import UserAvatar from '../UserAvatar';
@@ -49,9 +48,6 @@ import {
 } from '../../utils/appVersionCheck';
 import SettingsLegacy from './Settings.legacy';
 
-const BASE_PX = 22;
-const MIN_PX = 12;
-const MAX_PX = 64;
 const STAR_INDICES = [1, 2, 3, 4, 5] as const;
 
 function formatSize(bytes: number) {
@@ -76,9 +72,6 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
     theme,
     isDarkMode,
     setAppearanceMode,
-    fontSizeMultiplier,
-    readerFontStyle,
-    readerBoldText,
   } = useTheme();
   const { t, language, hymnLanguage, setLanguage, setHymnLanguage } = useLanguage();
   const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
@@ -91,9 +84,6 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
   const [showAppUpdate, setShowAppUpdate] = useState(false);
   const [showCustomizeReading, setShowCustomizeReading] = useState(false);
 
-  const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
-  const readerFontLabel = getReaderFontDisplayName(readerFontStyle, t);
-  const readingSummary = `${readerFontLabel}${readerBoldText ? ' · B' : ''} · ${currentPx} px`;
   const firstEventTime = useSharedValue(0);
   const lastContainerW = useSharedValue(0);
   const restOffsetY = useSharedValue<number | null>(null);
@@ -440,14 +430,6 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
                   icon={renderTintedIcon('textformat')}
                 />
                 <Spacer />
-                <Text
-                  modifiers={[
-                    font({ textStyle: 'body' }),
-                    foregroundStyle(secondaryStyle),
-                  ]}
-                >
-                  {readingSummary}
-                </Text>
                 {chevron}
               </HStack>
             </Button>

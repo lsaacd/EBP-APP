@@ -551,7 +551,12 @@ export default function CustomizeReadingSheet({
               ]}
             >
               <View style={styles.rowLeft}>
-                <Text style={[styles.glyphBadge, readerFonts.sample, { color: sacredAccent }]}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
+                  style={[styles.glyphBadge, readerFonts.sample, { color: sacredAccent }]}
+                >
                   Aa
                 </Text>
                 <Text style={[styles.rowTitle, { color: theme.onSurface }]}>
@@ -571,54 +576,73 @@ export default function CustomizeReadingSheet({
               </View>
             </Pressable>
 
-            {/* Expanded 9-Font Native Preview List (each option rendered in its own real typeface) */}
+            {/* Expanded 3×3 Visual Squircle Font Grid (all 9 native iOS fonts visible at once) */}
             {fontListExpanded ? (
-              <View style={styles.fontDrawer}>
-                {READER_FONT_IDS.map((fontId) => {
-                  const selected = draft.fontStyle === fontId;
-                  const optionSampleFont = getReaderFonts(fontId, false).sample;
-                  const displayName = getReaderFontDisplayName(fontId, t, {
-                    showSanFranciscoNote: true,
-                  });
-                  return (
-                    <React.Fragment key={fontId}>
-                      <View style={[styles.insetDivider, { backgroundColor: dividerColor }]} />
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        onPress={() => {
-                          Haptics.haptic.selection();
-                          patchDraft({ fontStyle: fontId });
-                        }}
-                        style={({ pressed }) => [
-                          styles.fontOptionRow,
-                          pressed && { backgroundColor: pressedRowBg },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.fontOptionLabel,
-                            optionSampleFont,
-                            { color: selected ? sacredAccent : theme.onSurface },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {displayName}
-                        </Text>
-                        {selected ? (
-                          <AppMenuIcon
-                            ios="checkmark"
-                            android="check"
-                            size={15}
-                            containerSize={18}
-                            weight="bold"
-                            color={sacredAccent}
-                          />
-                        ) : null}
-                      </Pressable>
-                    </React.Fragment>
-                  );
-                })}
+              <View style={styles.fontGridDrawer}>
+                <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
+                <View style={styles.fontGridRows}>
+                  {[0, 3, 6].map((rowStart) => (
+                    <View key={rowStart} style={styles.fontGridRow}>
+                      {READER_FONT_IDS.slice(rowStart, rowStart + 3).map((fontId) => {
+                        const selected = draft.fontStyle === fontId;
+                        const optionSampleFont = getReaderFonts(fontId, draft.boldText).sample;
+                        const shortName = getReaderFontDisplayName(fontId, t);
+                        return (
+                          <Pressable
+                            key={fontId}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected }}
+                            accessibilityLabel={shortName}
+                            onPress={() => {
+                              Haptics.haptic.selection();
+                              patchDraft({ fontStyle: fontId });
+                            }}
+                            style={({ pressed }) => [
+                              styles.fontTile,
+                              {
+                                backgroundColor: selected
+                                  ? isDarkMode
+                                    ? 'rgba(158,47,52,0.22)'
+                                    : 'rgba(110,22,25,0.08)'
+                                  : trackBg,
+                                borderColor: selected ? sacredAccent : trackBorder,
+                                borderWidth: selected ? 2 : StyleSheet.hairlineWidth,
+                                opacity: pressed ? 0.78 : 1,
+                              },
+                            ]}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.85}
+                              style={[
+                                styles.fontTileSample,
+                                optionSampleFont,
+                                { color: selected ? sacredAccent : theme.onSurface },
+                              ]}
+                            >
+                              Aa
+                            </Text>
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.82}
+                              style={[
+                                styles.fontTileLabel,
+                                {
+                                  color: selected ? theme.onSurface : subtleInk,
+                                  fontWeight: selected ? '600' : '500',
+                                },
+                              ]}
+                            >
+                              {shortName}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ))}
+                </View>
               </View>
             ) : null}
 
@@ -1179,13 +1203,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   glyphBadge: {
-    width: 24,
+    width: 30,
     textAlign: 'center',
-    fontSize: 17,
+    fontSize: 16.5,
   },
   glyphBadgeBold: {
     ...fonts.sansBold,
-    width: 24,
+    width: 30,
     textAlign: 'center',
     fontSize: 18,
   },
@@ -1198,27 +1222,44 @@ const styles = StyleSheet.create({
     ...fonts.sansRegular,
     fontSize: 15.5,
   },
-  fontDrawer: {
-    paddingBottom: 4,
+  fontGridDrawer: {
+    paddingBottom: 14,
   },
-  fontOptionRow: {
-    minHeight: 48,
-    paddingLeft: 52,
-    paddingRight: 18,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  fontGridRows: {
+    paddingHorizontal: 14,
+    paddingTop: 12,
     gap: 10,
   },
-  fontOptionLabel: {
-    fontSize: 17,
-    letterSpacing: -0.15,
+  fontGridRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  fontTile: {
     flex: 1,
+    height: 82,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+    gap: 4,
+  },
+  fontTileSample: {
+    fontSize: 25,
+    lineHeight: 30,
+    letterSpacing: -0.3,
+    textAlign: 'center',
+  },
+  fontTileLabel: {
+    ...fonts.sansMedium,
+    fontSize: 12,
+    letterSpacing: -0.15,
+    textAlign: 'center',
   },
   insetDivider: {
     height: StyleSheet.hairlineWidth,
-    marginLeft: 52,
+    marginLeft: 58,
     marginRight: 16,
   },
   fullDivider: {
