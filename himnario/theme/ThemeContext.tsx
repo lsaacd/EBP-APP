@@ -10,7 +10,7 @@ import React, {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Appearance, Platform, useColorScheme } from 'react-native';
 import { lightTheme, darkTheme } from './theme';
-import type { ReaderFontStyle } from './fonts';
+import { isValidReaderFontStyle, type ReaderFontStyle } from './fonts';
 
 // Infer the theme type from lightTheme
 type Theme = typeof lightTheme;
@@ -21,9 +21,12 @@ export const DEFAULT_LINE_HEIGHT_MULTIPLIER = 1.65;
 export const MIN_LINE_HEIGHT_MULTIPLIER = 0.85;
 export const MAX_LINE_HEIGHT_MULTIPLIER = 2.60;
 export const DEFAULT_READER_FONT_STYLE: ReaderFontStyle = 'serif';
-export const DEFAULT_READER_LETTER_SPACING = 0; // percent (-4% to +12%)
-export const MIN_READER_LETTER_SPACING = -4;
-export const MAX_READER_LETTER_SPACING = 12;
+export const DEFAULT_READER_LETTER_SPACING = 0; // percent (-10% to +20%)
+export const MIN_READER_LETTER_SPACING = -10;
+export const MAX_READER_LETTER_SPACING = 20;
+export const DEFAULT_READER_WORD_SPACING = 0; // percent (-20% to +20%)
+export const MIN_READER_WORD_SPACING = -20;
+export const MAX_READER_WORD_SPACING = 20;
 export const DEFAULT_READER_MARGIN_OFFSET = 0; // percent (-50% to +80% around 24pt base)
 export const MIN_READER_MARGIN_OFFSET = -50;
 export const MAX_READER_MARGIN_OFFSET = 80;
@@ -49,6 +52,8 @@ interface ThemeContextType {
   setReaderCustomLayout: (enabled: boolean) => void;
   readerLetterSpacing: number;
   setReaderLetterSpacing: (pct: number) => void;
+  readerWordSpacing: number;
+  setReaderWordSpacing: (pct: number) => void;
   readerMarginOffset: number;
   setReaderMarginOffset: (pct: number) => void;
   readerTextAlign: ReaderTextAlign;
@@ -71,6 +76,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const [readerBoldText, setReaderBoldTextState] = useState(false);
   const [readerCustomLayout, setReaderCustomLayoutState] = useState(false);
   const [readerLetterSpacing, setReaderLetterSpacingState] = useState(DEFAULT_READER_LETTER_SPACING);
+  const [readerWordSpacing, setReaderWordSpacingState] = useState(DEFAULT_READER_WORD_SPACING);
   const [readerMarginOffset, setReaderMarginOffsetState] = useState(DEFAULT_READER_MARGIN_OFFSET);
   const [readerTextAlign, setReaderTextAlignState] = useState<ReaderTextAlign>(DEFAULT_READER_TEXT_ALIGN);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -95,6 +101,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           'readerLetterSpacing',
           'readerMarginOffset',
           'readerTextAlign',
+          'readerWordSpacing',
         ]);
         const storedMode = entries[0]?.[1];
         const storedTheme = entries[1]?.[1];
@@ -106,6 +113,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         const storedLetterSpacing = entries[7]?.[1];
         const storedMarginOffset = entries[8]?.[1];
         const storedTextAlign = entries[9]?.[1];
+        const storedWordSpacing = entries[10]?.[1];
 
         if (storedMode === 'system' || storedMode === 'light' || storedMode === 'dark') {
           setAppearanceModeState(storedMode);
@@ -130,7 +138,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
             }
           }
         }
-        if (storedFontStyle === 'serif' || storedFontStyle === 'sans' || storedFontStyle === 'rounded') {
+        if (isValidReaderFontStyle(storedFontStyle)) {
           setReaderFontStyleState(storedFontStyle);
         } else if (storedFontStyle === 'bold') {
           setReaderFontStyleState('rounded');
@@ -148,6 +156,14 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           if (Number.isFinite(parsedLs)) {
             setReaderLetterSpacingState(
               Math.min(MAX_READER_LETTER_SPACING, Math.max(MIN_READER_LETTER_SPACING, Math.round(parsedLs))),
+            );
+          }
+        }
+        if (storedWordSpacing !== null && storedWordSpacing !== undefined) {
+          const parsedWs = parseFloat(storedWordSpacing);
+          if (Number.isFinite(parsedWs)) {
+            setReaderWordSpacingState(
+              Math.min(MAX_READER_WORD_SPACING, Math.max(MIN_READER_WORD_SPACING, Math.round(parsedWs))),
             );
           }
         }
@@ -231,6 +247,11 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
   useEffect(() => {
     if (!isLoaded) return;
+    AsyncStorage.setItem('readerWordSpacing', String(readerWordSpacing)).catch(console.error);
+  }, [readerWordSpacing, isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
     AsyncStorage.setItem('readerMarginOffset', String(readerMarginOffset)).catch(console.error);
   }, [readerMarginOffset, isLoaded]);
 
@@ -275,7 +296,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   }, []);
 
   const setReaderFontStyle = useCallback((style: ReaderFontStyle) => {
-    if (style === 'serif' || style === 'sans' || style === 'rounded') {
+    if (isValidReaderFontStyle(style)) {
       setReaderFontStyleState(style);
     }
   }, []);
@@ -295,6 +316,15 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       Math.max(MIN_READER_LETTER_SPACING, Math.round(pct)),
     );
     setReaderLetterSpacingState(clamped);
+  }, []);
+
+  const setReaderWordSpacing = useCallback((pct: number) => {
+    if (!Number.isFinite(pct)) return;
+    const clamped = Math.min(
+      MAX_READER_WORD_SPACING,
+      Math.max(MIN_READER_WORD_SPACING, Math.round(pct)),
+    );
+    setReaderWordSpacingState(clamped);
   }, []);
 
   const setReaderMarginOffset = useCallback((pct: number) => {
@@ -319,6 +349,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     setReaderBoldTextState(false);
     setReaderCustomLayoutState(false);
     setReaderLetterSpacingState(DEFAULT_READER_LETTER_SPACING);
+    setReaderWordSpacingState(DEFAULT_READER_WORD_SPACING);
     setReaderMarginOffsetState(DEFAULT_READER_MARGIN_OFFSET);
     setReaderTextAlignState(DEFAULT_READER_TEXT_ALIGN);
   }, []);
@@ -350,6 +381,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setReaderCustomLayout,
       readerLetterSpacing,
       setReaderLetterSpacing,
+      readerWordSpacing,
+      setReaderWordSpacing,
       readerMarginOffset,
       setReaderMarginOffset,
       readerTextAlign,
@@ -375,6 +408,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setReaderCustomLayout,
       readerLetterSpacing,
       setReaderLetterSpacing,
+      readerWordSpacing,
+      setReaderWordSpacing,
       readerMarginOffset,
       setReaderMarginOffset,
       readerTextAlign,

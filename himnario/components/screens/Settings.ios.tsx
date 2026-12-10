@@ -26,6 +26,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import * as Haptics from '../../utils/haptics';
 import { useTheme } from '../../theme/ThemeContext';
+import { getReaderFontDisplayName } from '../../theme/fonts';
 import { useLanguage, type Language } from '../../context/LanguageContext';
 import { useAuth, computeUserInitials } from '../../context/AuthContext';
 import UserAvatar from '../UserAvatar';
@@ -91,12 +92,7 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
   const [showCustomizeReading, setShowCustomizeReading] = useState(false);
 
   const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
-  const readerFontLabel =
-    readerFontStyle === 'sans'
-      ? t.readerFontModern
-      : readerFontStyle === 'rounded'
-        ? t.readerFontRounded
-        : t.readerFontClassic;
+  const readerFontLabel = getReaderFontDisplayName(readerFontStyle, t);
   const readingSummary = `${readerFontLabel}${readerBoldText ? ' · B' : ''} · ${currentPx} px`;
   const firstEventTime = useSharedValue(0);
   const lastContainerW = useSharedValue(0);

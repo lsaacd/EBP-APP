@@ -40,6 +40,7 @@ import {
   DEFAULT_READER_LETTER_SPACING,
   DEFAULT_READER_MARGIN_OFFSET,
   DEFAULT_READER_TEXT_ALIGN,
+  DEFAULT_READER_WORD_SPACING,
   MAX_LINE_HEIGHT_MULTIPLIER,
   MIN_LINE_HEIGHT_MULTIPLIER,
   type ReaderFontStyle,
@@ -48,7 +49,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
 import { fonts } from '../theme/theme';
-import { getReaderFonts } from '../theme/fonts';
+import { getReaderFontDisplayName, getReaderFonts } from '../theme/fonts';
 import AppMenuIcon from './AppMenuIcon';
 import BrightnessPillBar from './BrightnessPillBar';
 import DialRuler from './DialRuler';
@@ -134,11 +135,14 @@ function LiquidGlassSlider({
 export interface TextSizeSheetProps {
   visible: boolean;
   onClose: () => void;
+  /** Optional handler opening the full CustomizeReadingSheet studio directly from the reader. */
+  onOpenCustomize?: () => void;
 }
 
 export default function TextSizeSheet({
   visible,
   onClose,
+  onOpenCustomize,
 }: TextSizeSheetProps) {
   const {
     theme,
@@ -152,6 +156,7 @@ export default function TextSizeSheet({
     readerBoldText,
     readerCustomLayout,
     readerLetterSpacing,
+    readerWordSpacing,
     readerMarginOffset,
     readerTextAlign,
     resetReaderTypography,
@@ -337,8 +342,12 @@ export default function TextSizeSheet({
     readerBoldText ||
     (readerCustomLayout &&
       (readerLetterSpacing !== DEFAULT_READER_LETTER_SPACING ||
+        readerWordSpacing !== DEFAULT_READER_WORD_SPACING ||
         readerMarginOffset !== DEFAULT_READER_MARGIN_OFFSET ||
         readerTextAlign !== DEFAULT_READER_TEXT_ALIGN));
+  const isExtraFontActive =
+    readerFontStyle !== 'serif' && readerFontStyle !== 'sans' && readerFontStyle !== 'rounded';
+  const activeFontName = getReaderFontDisplayName(readerFontStyle, t);
   const hasAnyOverride =
     !isDefaultSize || !isDefaultLeading || !isDefaultFont || hasCustomAccessibility || brightnessOverridden;
   const canDecreaseLeading = lineHeightMultiplier > MIN_LINE_HEIGHT_MULTIPLIER + 0.005;
@@ -667,6 +676,43 @@ export default function TextSizeSheet({
           </>
         ) : null}
       </View>
+
+      {/* 4. Bottom Customize More Pill (Apple Books–style link into full CustomizeReadingSheet) */}
+      {onOpenCustomize ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.customizeMoreButton}
+          onPress={() => {
+            Haptics.haptic.tap();
+            onClose();
+            setTimeout(() => {
+              onOpenCustomize();
+            }, 120);
+          }}
+          style={({ pressed }) => [
+            styles.customizeMoreBtn,
+            {
+              backgroundColor: trackBg,
+              borderColor: isExtraFontActive ? accentColor : trackBorder,
+              opacity: pressed ? 0.72 : 1,
+            },
+          ]}
+        >
+          <AppMenuIcon
+            ios="slider.horizontal.3"
+            android="tune"
+            size={15}
+            containerSize={18}
+            weight="semibold"
+            color={accentColor}
+          />
+          <Text style={[styles.customizeMoreText, { color: theme.onSurface }]} numberOfLines={1}>
+            {isExtraFontActive
+              ? `${t.customizeMoreButton} · ${activeFontName}`
+              : t.customizeMoreButton}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 
@@ -704,8 +750,8 @@ export default function TextSizeSheet({
                 ]}
               >
                 <GestureDetector gesture={grabberPan}>
-                  <View style={styles.grabberHit}>
-                    <SheetGrabber />
+                  <View style={styles.grabberFloatHit}>
+                    <SheetGrabber inline interactive />
                   </View>
                 </GestureDetector>
                 <GlassSurface intensity={65} style={styles.iosPopover}>
@@ -723,8 +769,8 @@ export default function TextSizeSheet({
                 ]}
               >
                 <GestureDetector gesture={grabberPan}>
-                  <View style={styles.grabberHit}>
-                    <SheetGrabber />
+                  <View style={styles.grabberFloatHit}>
+                    <SheetGrabber inline interactive />
                   </View>
                 </GestureDetector>
                 {content}
@@ -757,9 +803,15 @@ const styles = StyleSheet.create({
   iosPopoverWrap: {
     marginHorizontal: 16,
   },
-  grabberHit: {
-    paddingTop: 6,
-    paddingBottom: 2,
+  grabberFloatHit: {
+    position: 'absolute',
+    top: -24,
+    left: 0,
+    right: 0,
+    height: 24,
+    zIndex: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iosPopover: {
     borderRadius: 28,
@@ -831,6 +883,22 @@ const styles = StyleSheet.create({
   brightnessColumn: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  customizeMoreBtn: {
+    height: 40,
+    borderRadius: 20,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+  },
+  customizeMoreText: {
+    ...fonts.sansSemiBold,
+    fontSize: 14,
+    letterSpacing: -0.15,
   },
   fontTilesRow: {
     flexDirection: 'row',

@@ -59,6 +59,7 @@ import { strings, useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import AddToPlaylistModal from '../../components/AddToPlaylistModal';
 import TextSizeSheet from '../../components/TextSizeSheet';
+import CustomizeReadingSheet from '../../components/CustomizeReadingSheet';
 import ProjectorModal from '../../components/ProjectorModal';
 import ShareSheet from '../../components/ShareSheet';
 import VerseDiscussionSheet from '../../components/VerseDiscussionSheet';
@@ -73,6 +74,7 @@ import { offlineAudio } from '../../audio/offline-audio';
 import { openFeedbackSheet } from '../../utils/feedback';
 import { useHymnCommunity } from '../../utils/hymnCommunity';
 import { showSuccessToast } from '../../utils/toast';
+import { renderWordSpacedLine } from '../../utils/wordSpacing';
 import PageFlipTransition, {
   type FlipDirection,
   type PageFlipTransitionHandle,
@@ -146,6 +148,7 @@ export default function HymnDetail() {
     readerBoldText,
     readerCustomLayout,
     readerLetterSpacing,
+    readerWordSpacing,
     readerMarginOffset,
     readerTextAlign,
     toggleTheme,
@@ -242,6 +245,7 @@ export default function HymnDetail() {
   );
   const [playlistModalVisible, setPlaylistModalVisible] = useState(false);
   const [textSizeSheetVisible, setTextSizeSheetVisible] = useState(false);
+  const [customizeReadingVisible, setCustomizeReadingVisible] = useState(false);
   const [projectorVisible, setProjectorVisible] = useState(false);
   const [shareSheetVisible, setShareSheetVisible] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -527,6 +531,7 @@ export default function HymnDetail() {
   const effectiveLetterSpacing = readerCustomLayout
     ? (lyricFontSize * readerLetterSpacing) / 100
     : 0;
+  const effectiveWordSpacing = readerCustomLayout ? readerWordSpacing : 0;
   const effectivePaddingH = readerCustomLayout
     ? Math.max(12, Math.min(48, Math.round(24 * (1 + readerMarginOffset / 100))))
     : 24;
@@ -623,7 +628,7 @@ export default function HymnDetail() {
                 <Text
                   style={[
                     styles.stanzaLabel,
-                    { marginBottom: stanzaLabelMarginBottom, textAlign: effectiveTextAlign },
+                    { marginBottom: stanzaLabelMarginBottom, alignSelf: 'center', textAlign: 'center' },
                     stanza.isCoro
                       ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
                       : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
@@ -650,7 +655,7 @@ export default function HymnDetail() {
                         },
                       ]}
                     >
-                      {line}
+                      {renderWordSpacedLine(line, lyricFontSize, effectiveWordSpacing, effectiveLetterSpacing)}
                     </Text>
                   ))}
                 </View>
@@ -707,6 +712,7 @@ export default function HymnDetail() {
       effectiveLetterSpacing,
       effectivePaddingH,
       effectiveTextAlign,
+      effectiveWordSpacing,
       headerMarginBottom,
       hymnLanguage,
       lyricFontSize,
@@ -1302,7 +1308,7 @@ export default function HymnDetail() {
                   <Text
                     style={[
                       styles.stanzaLabel,
-                      { marginBottom: stanzaLabelMarginBottom, textAlign: effectiveTextAlign },
+                      { marginBottom: stanzaLabelMarginBottom, alignSelf: 'center', textAlign: 'center' },
                       stanza.isCoro
                         ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
                         : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
@@ -1329,7 +1335,7 @@ export default function HymnDetail() {
                           },
                         ]}
                       >
-                        {line}
+                        {renderWordSpacedLine(line, lyricFontSize, effectiveWordSpacing, effectiveLetterSpacing)}
                       </Text>
                     ))}
                   </View>
@@ -1628,10 +1634,19 @@ export default function HymnDetail() {
         hymnId={String(hymn.id)}
       />
 
-      {/* ─── Compact Floating AA TEXTO Liquid Glass Popover ── */}
+      {/* ─── Compact Floating Configurar Texto Liquid Glass Popover ── */}
       <TextSizeSheet
         visible={textSizeSheetVisible}
         onClose={() => setTextSizeSheetVisible(false)}
+        onOpenCustomize={() => setCustomizeReadingVisible(true)}
+      />
+
+      {/* ─── Full Customize Reading Studio (live-previewing this exact hymn) ── */}
+      <CustomizeReadingSheet
+        visible={customizeReadingVisible}
+        onClose={() => setCustomizeReadingVisible(false)}
+        previewTitle={hymn.title}
+        previewLines={stanzas[0]?.text?.split('\n').filter(Boolean).slice(0, 4)}
       />
 
       {/* ─── Projector / Presentation Mode ───────────────── */}

@@ -1,5 +1,17 @@
 # App editing
 
+## December 9, 2026 — `Personalizar Texto` Studio v2: 9 Native iOS Fonts w/ Inline Preview Drawer, Word/Char Spacing, `DialRuler`, Sacred Ink Palette & `Configurar Texto` Deep-Link (`2.1.0-sdk58-1` iOS OTA #22)
+
+- **Changes (9 files across `himnario/`):**
+  - Expanded `ReaderFontStyle` to 9 genuine built-in native iOS fonts (`Clásica`, `Moderna (San Francisco)`, `Suave`, `Avenir Next`, `Iowan`, `Seravek`, `Charter`, `Georgia`, `Palatino`) and replaced the `CustomizeReadingSheet` dropdown with an Apple Books–style inline expanding font preview drawer right below the pinned preview.
+  - Expanded Character Spacing to `-10%..+20%`, added persisted Word Spacing (`-20%..+20%`) via `himnario/utils/wordSpacing.tsx`, switched Line Spacing to our tactile horizontal-locked `DialRuler`, and replaced default green switches/accents with **Sacred Ink** (`#6E1619` / `#9E2F34`).
+  - Kept verse numbers (`1`, `2`, `3`) & `CORO` centered in Left-Align mode, added a bottom `Personalizar` / `Customize` pill in `TextSizeSheet` launching `CustomizeReadingSheet` with a live preview of the current hymn, fixed `TextSizeSheet`'s floating grabber pill hover gap, added a Light/Dark preview chip in the pinned preview stage, and made every individual numeric readout tappable to reset.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #22 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25d7f-c4bf-7b39-b4f7-8e9a52344f13`** (`https://u.expo.dev/update/01a25d7f-c4bf-7b39-b4f7-8e9a52344f13`, group `146fd1d4-f633-4a37-8569-daa678401162`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,512` files), and Metro iOS bundle export (`2,669` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — Apple Books `Personalizar Texto` Studio in Settings, Cloud Popover 1-Tap Language Switch & Unified Native Liquid Glass `✕` Buttons (`2.1.0-sdk58-1` iOS OTA #21)
 
 - **Changes (14 files across `himnario/`):**

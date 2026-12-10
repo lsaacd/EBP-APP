@@ -1,16 +1,20 @@
 /**
- * CustomizeReadingSheet — Apple Books–style "Customize Text" studio accessible
- * directly from the Settings screen.
+ * CustomizeReadingSheet — Bespoke Sacred Ink "Customize Text" studio accessible
+ * from both Settings and the Hymn Reader's `Configurar Texto` popover.
  *
- * Layout:
- * - Top Pinned Live Preview Stage (does not scroll away while dragging sliders):
- *   circular `✕` cancel left · `Personalizar Texto` center · circular `✓` save right,
- *   plus a live `Aa` + hymn stanza canvas with a soft bottom fade.
- * - Scrollable Grouped iOS 26 Cards Below:
- *   1. Text (`Aa` Font picker, `B` Bold Text toggle, Font Size Liquid Glass slider)
- *   2. Accessibility & Layout Options (`Customize` master toggle revealing Line Spacing,
- *      Character Spacing, Margins sliders, and Left-Align Lyrics toggle)
- *   3. Full-width `Reset Style` pill button
+ * Features:
+ * - Pinned top live hymn preview (actual hymn when opened from reader, fallback in Settings)
+ *   with circular Liquid Glass `✕` cancel, circular Sacred Ink `✓` confirm, a quick
+ *   Light/Dark preview toggle chip, centered verse numbers even in Left-Align mode,
+ *   and a soft bottom fade.
+ * - Inline expanding 9-font preview drawer (each font rendered in its own real native iOS
+ *   typeface: Clásica, Moderna/San Francisco, Suave, Avenir Next, Iowan, Seravek, Charter,
+ *   Georgia, Palatino).
+ * - Independent Bold Text toggle + continuous Liquid Glass Font Size slider.
+ * - Collapsible `Customize` Accessibility & Layout card using our tactile `DialRuler` for
+ *   Line Spacing (`0.85×–2.60×`), Character Spacing (`-10%..+20%`), Word Spacing (`-20%..+20%`),
+ *   Margins (`-50%..+80%`), and Left-Align Lyrics toggle — all styled in Sacred Ink palette
+ *   with tap-value-to-reset on every readout.
  */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
@@ -21,10 +25,10 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MenuView } from '@react-native-menu/menu';
 import Slider from '@react-native-community/slider';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from '../utils/haptics';
@@ -34,21 +38,32 @@ import {
   DEFAULT_READER_LETTER_SPACING,
   DEFAULT_READER_MARGIN_OFFSET,
   DEFAULT_READER_TEXT_ALIGN,
+  DEFAULT_READER_WORD_SPACING,
   MAX_LINE_HEIGHT_MULTIPLIER,
   MAX_READER_LETTER_SPACING,
   MAX_READER_MARGIN_OFFSET,
+  MAX_READER_WORD_SPACING,
   MIN_LINE_HEIGHT_MULTIPLIER,
   MIN_READER_LETTER_SPACING,
   MIN_READER_MARGIN_OFFSET,
+  MIN_READER_WORD_SPACING,
   type ReaderFontStyle,
   type ReaderTextAlign,
   useTheme,
 } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
-import { fonts } from '../theme/theme';
-import { getReaderFonts } from '../theme/fonts';
+import { fonts, lightTheme, darkTheme } from '../theme/theme';
+import {
+  READER_FONT_IDS,
+  getReaderFontDisplayName,
+  getReaderFonts,
+} from '../theme/fonts';
+import { renderWordSpacedLine } from '../utils/wordSpacing';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import AppMenuIcon from './AppMenuIcon';
+import DialRuler from './DialRuler';
 import GlassCloseButton from './GlassCloseButton';
+import GlassSurface from './GlassSurface';
 import { getExpoSwiftUI } from '../utils/expoSwiftUI';
 
 const BASE_PX = 22;
@@ -62,6 +77,7 @@ interface DraftTypography {
   boldText: boolean;
   customLayout: boolean;
   letterSpacing: number;
+  wordSpacing: number;
   marginOffset: number;
   textAlign: ReaderTextAlign;
 }
@@ -124,11 +140,17 @@ function SmoothSlider({
 export interface CustomizeReadingSheetProps {
   visible: boolean;
   onClose: () => void;
+  /** Optional current hymn title shown in the pinned live preview when opened from the reader. */
+  previewTitle?: string;
+  /** Optional lyric lines from the current hymn shown in the pinned live preview. */
+  previewLines?: string[];
 }
 
 export default function CustomizeReadingSheet({
   visible,
   onClose,
+  previewTitle,
+  previewLines,
 }: CustomizeReadingSheetProps) {
   const {
     theme,
@@ -145,12 +167,15 @@ export default function CustomizeReadingSheet({
     setReaderCustomLayout,
     readerLetterSpacing,
     setReaderLetterSpacing,
+    readerWordSpacing,
+    setReaderWordSpacing,
     readerMarginOffset,
     setReaderMarginOffset,
     readerTextAlign,
     setReaderTextAlign,
   } = useTheme();
   const { t, hymnLanguage } = useLanguage();
+  const { reduceMotion } = useAccessibilityPrefs();
   const insets = useSafeAreaInsets();
   const isIOS = Platform.OS === 'ios';
 
@@ -162,6 +187,7 @@ export default function CustomizeReadingSheet({
       boldText: readerBoldText,
       customLayout: readerCustomLayout,
       letterSpacing: readerLetterSpacing,
+      wordSpacing: readerWordSpacing,
       marginOffset: readerMarginOffset,
       textAlign: readerTextAlign,
     }),
@@ -174,10 +200,14 @@ export default function CustomizeReadingSheet({
       readerLetterSpacing,
       readerMarginOffset,
       readerTextAlign,
+      readerWordSpacing,
     ],
   );
 
   const [edits, setEdits] = useState<Partial<DraftTypography> | null>(null);
+  const [fontListExpanded, setFontListExpanded] = useState(false);
+  const [previewDarkOverride, setPreviewDarkOverride] = useState<boolean | null>(null);
+
   const draft: DraftTypography = useMemo(
     () => (edits ? { ...baseSnapshot, ...edits } : baseSnapshot),
     [baseSnapshot, edits],
@@ -187,8 +217,8 @@ export default function CustomizeReadingSheet({
   }, []);
 
   const lastHapticPx = useRef(baseSnapshot.fontPx);
-  const lastHapticLeading = useRef(Math.round(baseSnapshot.lineHeight * 20));
   const lastHapticLs = useRef(baseSnapshot.letterSpacing);
+  const lastHapticWs = useRef(baseSnapshot.wordSpacing);
   const lastHapticMargin = useRef(Math.round(baseSnapshot.marginOffset / 5));
 
   const handleSave = useCallback(() => {
@@ -198,11 +228,14 @@ export default function CustomizeReadingSheet({
     setReaderBoldText(draft.boldText);
     setLineHeightMultiplier(draft.lineHeight);
     setReaderLetterSpacing(draft.letterSpacing);
+    setReaderWordSpacing(draft.wordSpacing);
     setReaderMarginOffset(draft.marginOffset);
     setReaderTextAlign(draft.textAlign);
-    // Set master toggle last so setLineHeightMultiplier doesn't re-enable it if user turned it OFF
+    // Apply master toggle last so setLineHeightMultiplier cannot re-enable it if turned OFF
     setReaderCustomLayout(draft.customLayout);
     setEdits(null);
+    setFontListExpanded(false);
+    setPreviewDarkOverride(null);
     onClose();
   }, [
     draft,
@@ -215,11 +248,14 @@ export default function CustomizeReadingSheet({
     setReaderLetterSpacing,
     setReaderMarginOffset,
     setReaderTextAlign,
+    setReaderWordSpacing,
   ]);
 
   const handleCancel = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setEdits(null);
+    setFontListExpanded(false);
+    setPreviewDarkOverride(null);
     onClose();
   }, [onClose]);
 
@@ -232,6 +268,7 @@ export default function CustomizeReadingSheet({
       boldText: false,
       customLayout: false,
       letterSpacing: DEFAULT_READER_LETTER_SPACING,
+      wordSpacing: DEFAULT_READER_WORD_SPACING,
       marginOffset: DEFAULT_READER_MARGIN_OFFSET,
       textAlign: DEFAULT_READER_TEXT_ALIGN,
     });
@@ -244,20 +281,22 @@ export default function CustomizeReadingSheet({
     !draft.boldText &&
     !draft.customLayout &&
     draft.letterSpacing === DEFAULT_READER_LETTER_SPACING &&
+    draft.wordSpacing === DEFAULT_READER_WORD_SPACING &&
     draft.marginOffset === DEFAULT_READER_MARGIN_OFFSET &&
     draft.textAlign === DEFAULT_READER_TEXT_ALIGN;
 
-  const fontLabel =
-    draft.fontStyle === 'sans'
-      ? t.readerFontModern
-      : draft.fontStyle === 'rounded'
-        ? t.readerFontRounded
-        : t.readerFontClassic;
-
+  const fontLabel = getReaderFontDisplayName(draft.fontStyle, t);
   const readerFonts = getReaderFonts(draft.fontStyle, draft.boldText);
 
+  // Preview stage can independently toggle Light/Dark for instant visual comparison
+  const previewDark = previewDarkOverride ?? isDarkMode;
+  const previewPaperBg = previewDark ? darkTheme.background : lightTheme.background;
+  const previewInk = previewDark ? darkTheme.onSurface : lightTheme.onSurface;
+  const previewMuted = previewDark ? darkTheme.onSurfaceVariant : lightTheme.onSurfaceVariant;
+  const previewTitleColor = previewDark ? '#FDF9F2' : lightTheme.primary;
+
   // Live preview metrics (safe zero-clipping line height matching app/hymn/[id].tsx)
-  const previewFontSize = Math.min(30, Math.max(13, Math.round(draft.fontPx * 0.88)));
+  const previewFontSize = Math.min(28, Math.max(13, Math.round(draft.fontPx * 0.86)));
   const activeLeading = draft.customLayout ? draft.lineHeight : DEFAULT_LINE_HEIGHT_MULTIPLIER;
   const previewTargetLH = Math.round(previewFontSize * activeLeading);
   const previewSafeLH = Math.max(previewTargetLH, Math.round(previewFontSize * 1.24));
@@ -265,14 +304,16 @@ export default function CustomizeReadingSheet({
   const previewLetterSpacing = draft.customLayout
     ? (previewFontSize * draft.letterSpacing) / 100
     : 0;
+  const previewWordSpacing = draft.customLayout ? draft.wordSpacing : 0;
   const previewPaddingH = draft.customLayout
     ? Math.max(12, Math.min(48, Math.round(24 * (1 + draft.marginOffset / 100))))
     : 24;
   const previewAlign = draft.customLayout ? draft.textAlign : 'center';
 
   const sampleTitle =
-    hymnLanguage === 'en' ? 'How Great Thou Art!' : '¡Cuán Grande es Él!';
-  const sampleLines =
+    previewTitle?.trim() ||
+    (hymnLanguage === 'en' ? 'How Great Thou Art!' : '¡Cuán Grande es Él!');
+  const fallbackLines =
     hymnLanguage === 'en'
       ? [
           'O Lord my God, when I in awesome wonder',
@@ -286,20 +327,41 @@ export default function CustomizeReadingSheet({
           'Al oír tu voz en los potentes truenos',
           'Y ver brillar al sol en su cenit.',
         ];
+  const sampleLines =
+    previewLines && previewLines.length > 0 ? previewLines.slice(0, 4) : fallbackLines;
 
+  // Sacred Ink Palette (zero iOS default green)
   const scheme = isDarkMode ? 'dark' : 'light';
-  const paperBg = theme.background;
-  const panelBg = isDarkMode ? '#141416' : '#F3EFE9';
-  const cardBg = isDarkMode ? '#1F1F22' : '#FFFFFF';
+  const panelBg = isDarkMode ? '#141213' : '#F4EFE7';
+  const cardBg = isDarkMode ? '#1F1C1D' : '#FFFFFF';
   const dividerColor = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(23,18,17,0.08)';
-  const subtleInk = isDarkMode ? 'rgba(255,255,255,0.60)' : 'rgba(23,18,17,0.56)';
-  const accentColor = isDarkMode ? '#FDF9F2' : theme.primary;
-  const sliderTint = isDarkMode ? '#FFFFFF' : theme.primary;
+  const subtleInk = isDarkMode ? 'rgba(255,255,255,0.62)' : 'rgba(23,18,17,0.56)';
+  const sacredSwitchOn = isDarkMode ? '#9E2F34' : theme.primary;
+  const sacredAccent = isDarkMode ? '#FDF9F2' : theme.primary;
+  const trackBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(28,24,22,0.05)';
+  const trackBorder = isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(28,24,22,0.09)';
+  const tickColor = isDarkMode ? 'rgba(255,255,255,0.90)' : 'rgba(28,24,22,0.82)';
   const trackMaxTint = isDarkMode ? 'rgba(255,255,255,0.22)' : 'rgba(23,18,17,0.14)';
-  const confirmCircleBg = isDarkMode ? '#FFFFFF' : theme.primary;
-  const confirmCheckColor = isDarkMode ? '#141112' : '#FFFFFF';
+  const confirmCircleBg = previewDark ? '#FDF9F2' : lightTheme.primary;
+  const confirmCheckColor = previewDark ? '#141112' : '#FFFFFF';
+  const pressedRowBg = isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(110,22,25,0.05)';
+
+  const canDecreaseLeading = draft.lineHeight > MIN_LINE_HEIGHT_MULTIPLIER + 0.005;
+  const canIncreaseLeading = draft.lineHeight < MAX_LINE_HEIGHT_MULTIPLIER - 0.005;
 
   const formatSignedPct = (n: number) => (n > 0 ? `+${n}%` : `${n}%`);
+
+  const handleDialLeadingChange = useCallback(
+    (val: number) => {
+      const rounded = Math.round(val * 20) / 20;
+      const clamped = Math.min(
+        MAX_LINE_HEIGHT_MULTIPLIER,
+        Math.max(MIN_LINE_HEIGHT_MULTIPLIER, rounded),
+      );
+      patchDraft({ lineHeight: clamped });
+    },
+    [patchDraft],
+  );
 
   return (
     <Modal
@@ -317,56 +379,117 @@ export default function CustomizeReadingSheet({
           },
         ]}
       >
-        {/* ─── Top Pinned Live Preview Stage (Apple Books Customize Theme style) ─── */}
-        <View style={[styles.previewStage, { backgroundColor: paperBg }]}>
+        {/* ─── Top Pinned Live Preview Stage (never scrolls away while tweaking) ─── */}
+        <View style={[styles.previewStage, { backgroundColor: previewPaperBg }]}>
           <View style={styles.topHeaderRow}>
             <GlassCloseButton
               onPress={handleCancel}
               accessibilityLabel={t.cancel}
               size={38}
+              forceDark={previewDark}
             />
 
-            <Text style={[styles.headerTitle, { color: theme.onSurface }]} numberOfLines={1}>
+            <Text style={[styles.headerTitle, { color: previewInk }]} numberOfLines={1}>
               {t.customizeReadingTitle}
             </Text>
 
-            <Pressable
-              onPress={handleSave}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={t.done}
-              style={({ pressed }) => [
-                styles.circleBtn,
-                { backgroundColor: confirmCircleBg, opacity: pressed ? 0.78 : 1 },
-              ]}
-            >
-              <AppMenuIcon
-                ios="checkmark"
-                android="check"
-                size={16}
-                containerSize={18}
-                weight="bold"
-                color={confirmCheckColor}
-              />
-            </Pressable>
+            <View style={styles.topHeaderRightGroup}>
+              {/* Quick Light/Dark Preview Toggle Chip */}
+              {isIOS ? (
+                <GlassSurface
+                  isInteractive
+                  forceDark={previewDark}
+                  glassEffectStyle="regular"
+                  intensity={60}
+                  style={styles.previewModeChip}
+                >
+                  <Pressable
+                    onPress={() => {
+                      Haptics.haptic.selection();
+                      setPreviewDarkOverride(!previewDark);
+                    }}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={previewDark ? t.lightMode : t.darkMode}
+                    style={({ pressed }) => [
+                      styles.previewModeHit,
+                      { opacity: pressed ? 0.65 : 1 },
+                    ]}
+                  >
+                    <AppMenuIcon
+                      ios={previewDark ? 'sun.max.fill' : 'moon.fill'}
+                      android={previewDark ? 'light-mode' : 'dark-mode'}
+                      size={15}
+                      containerSize={17}
+                      weight="medium"
+                      color={previewTitleColor}
+                    />
+                  </Pressable>
+                </GlassSurface>
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    Haptics.haptic.selection();
+                    setPreviewDarkOverride(!previewDark);
+                  }}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={previewDark ? t.lightMode : t.darkMode}
+                  style={[
+                    styles.previewModeChip,
+                    { backgroundColor: previewDark ? 'rgba(255,255,255,0.12)' : 'rgba(23,18,17,0.08)' },
+                  ]}
+                >
+                  <AppMenuIcon
+                    ios={previewDark ? 'sun.max.fill' : 'moon.fill'}
+                    android={previewDark ? 'light-mode' : 'dark-mode'}
+                    size={15}
+                    containerSize={17}
+                    weight="medium"
+                    color={previewTitleColor}
+                  />
+                </Pressable>
+              )}
+
+              <Pressable
+                onPress={handleSave}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t.done}
+                style={({ pressed }) => [
+                  styles.circleBtn,
+                  { backgroundColor: confirmCircleBg, opacity: pressed ? 0.78 : 1 },
+                ]}
+              >
+                <AppMenuIcon
+                  ios="checkmark"
+                  android="check"
+                  size={16}
+                  containerSize={18}
+                  weight="bold"
+                  color={confirmCheckColor}
+                />
+              </Pressable>
+            </View>
           </View>
 
           <View style={[styles.previewCanvas, { paddingHorizontal: previewPaddingH }]}>
+            {/* Title & Verse Number ALWAYS stay centered even in Left-Align Lyrics mode */}
             <Text
               numberOfLines={1}
               style={[
                 styles.previewTitle,
                 readerFonts.title,
                 {
-                  color: accentColor,
-                  fontSize: Math.min(24, Math.max(17, Math.round(previewFontSize * 1.08))),
-                  textAlign: previewAlign,
+                  color: previewTitleColor,
+                  fontSize: Math.min(23, Math.max(16, Math.round(previewFontSize * 1.06))),
                   letterSpacing: previewLetterSpacing,
                 },
               ]}
             >
               {sampleTitle}
             </Text>
+            <Text style={[styles.previewVerseNum, { color: previewMuted }]}>1</Text>
             <View style={styles.previewLinesWrap}>
               {sampleLines.map((line, i) => (
                 <Text
@@ -374,7 +497,7 @@ export default function CustomizeReadingSheet({
                   style={[
                     readerFonts.lyric,
                     {
-                      color: theme.onSurface,
+                      color: previewInk,
                       fontSize: previewFontSize,
                       lineHeight: previewSafeLH,
                       marginTop: i === 0 ? 0 : previewOverlap,
@@ -384,15 +507,15 @@ export default function CustomizeReadingSheet({
                     },
                   ]}
                 >
-                  {line}
+                  {renderWordSpacedLine(line, previewFontSize, previewWordSpacing, previewLetterSpacing)}
                 </Text>
               ))}
             </View>
             <LinearGradient
               pointerEvents="none"
               colors={[
-                isDarkMode ? 'rgba(1,1,1,0)' : 'rgba(252,249,242,0)',
-                paperBg,
+                previewDark ? 'rgba(1,1,1,0)' : 'rgba(252,249,242,0)',
+                previewPaperBg,
               ]}
               style={styles.previewFadeBottom}
             />
@@ -405,7 +528,7 @@ export default function CustomizeReadingSheet({
           style={styles.scroll}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom, 24) + 20 },
+            { paddingBottom: Math.max(insets.bottom, 24) + 24 },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -414,65 +537,97 @@ export default function CustomizeReadingSheet({
             {t.customizeSectionText}
           </Text>
           <View style={[styles.groupCard, { backgroundColor: cardBg }]}>
-            {/* Font Picker Row */}
-            <MenuView
-              title={t.customizeFontRow}
-              themeVariant={scheme}
-              shouldOpenOnLongPress={false}
-              actions={[
-                {
-                  id: 'serif',
-                  title: t.readerFontClassic,
-                  state: draft.fontStyle === 'serif' ? 'on' : 'off',
-                },
-                {
-                  id: 'sans',
-                  title: t.readerFontModern,
-                  state: draft.fontStyle === 'sans' ? 'on' : 'off',
-                },
-                {
-                  id: 'rounded',
-                  title: t.readerFontRounded,
-                  state: draft.fontStyle === 'rounded' ? 'on' : 'off',
-                },
-              ]}
-              onPressAction={({ nativeEvent }) => {
-                const chosen = nativeEvent.event;
-                if (chosen === 'serif' || chosen === 'sans' || chosen === 'rounded') {
-                  Haptics.haptic.selection();
-                  patchDraft({ fontStyle: chosen });
-                }
+            {/* Inline Expanding Font Accordion (Apple Books Screenshot #4 style) */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: fontListExpanded }}
+              onPress={() => {
+                Haptics.haptic.selection();
+                setFontListExpanded((prev) => !prev);
               }}
+              style={({ pressed }) => [
+                styles.rowItem,
+                pressed && { backgroundColor: pressedRowBg },
+              ]}
             >
-              <View style={styles.rowItem}>
-                <View style={styles.rowLeft}>
-                  <Text style={[styles.glyphBadge, readerFonts.sample, { color: theme.onSurface }]}>
-                    Aa
-                  </Text>
-                  <Text style={[styles.rowTitle, { color: theme.onSurface }]}>
-                    {t.customizeFontRow}
-                  </Text>
-                </View>
-                <View style={styles.rowRight}>
-                  <Text style={[styles.rowDetail, { color: subtleInk }]}>{fontLabel}</Text>
-                  <AppMenuIcon
-                    ios="chevron.right"
-                    android="chevron-right"
-                    size={13}
-                    containerSize={15}
-                    weight="semibold"
-                    color={subtleInk}
-                  />
-                </View>
+              <View style={styles.rowLeft}>
+                <Text style={[styles.glyphBadge, readerFonts.sample, { color: sacredAccent }]}>
+                  Aa
+                </Text>
+                <Text style={[styles.rowTitle, { color: theme.onSurface }]}>
+                  {t.customizeFontRow}
+                </Text>
               </View>
-            </MenuView>
+              <View style={styles.rowRight}>
+                <Text style={[styles.rowDetail, { color: subtleInk }]}>{fontLabel}</Text>
+                <AppMenuIcon
+                  ios={fontListExpanded ? 'chevron.down' : 'chevron.right'}
+                  android={fontListExpanded ? 'expand-more' : 'chevron-right'}
+                  size={13}
+                  containerSize={15}
+                  weight="semibold"
+                  color={subtleInk}
+                />
+              </View>
+            </Pressable>
+
+            {/* Expanded 9-Font Native Preview List (each option rendered in its own real typeface) */}
+            {fontListExpanded ? (
+              <View style={styles.fontDrawer}>
+                {READER_FONT_IDS.map((fontId) => {
+                  const selected = draft.fontStyle === fontId;
+                  const optionSampleFont = getReaderFonts(fontId, false).sample;
+                  const displayName = getReaderFontDisplayName(fontId, t, {
+                    showSanFranciscoNote: true,
+                  });
+                  return (
+                    <React.Fragment key={fontId}>
+                      <View style={[styles.insetDivider, { backgroundColor: dividerColor }]} />
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => {
+                          Haptics.haptic.selection();
+                          patchDraft({ fontStyle: fontId });
+                        }}
+                        style={({ pressed }) => [
+                          styles.fontOptionRow,
+                          pressed && { backgroundColor: pressedRowBg },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.fontOptionLabel,
+                            optionSampleFont,
+                            { color: selected ? sacredAccent : theme.onSurface },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {displayName}
+                        </Text>
+                        {selected ? (
+                          <AppMenuIcon
+                            ios="checkmark"
+                            android="check"
+                            size={15}
+                            containerSize={18}
+                            weight="bold"
+                            color={sacredAccent}
+                          />
+                        ) : null}
+                      </Pressable>
+                    </React.Fragment>
+                  );
+                })}
+              </View>
+            ) : null}
 
             <View style={[styles.insetDivider, { backgroundColor: dividerColor }]} />
 
             {/* Bold Text Row */}
             <View style={styles.rowItem}>
               <View style={styles.rowLeft}>
-                <Text style={[styles.glyphBadgeBold, { color: theme.onSurface }]}>B</Text>
+                <Text style={[styles.glyphBadgeBold, { color: sacredAccent }]}>B</Text>
                 <Text style={[styles.rowTitle, { color: theme.onSurface }]}>
                   {t.customizeBoldTextRow}
                 </Text>
@@ -483,22 +638,38 @@ export default function CustomizeReadingSheet({
                   Haptics.haptic.selection();
                   patchDraft({ boldText: next });
                 }}
-                trackColor={{ false: trackMaxTint, true: '#34C759' }}
+                trackColor={{ false: trackMaxTint, true: sacredSwitchOn }}
                 thumbColor="#FFFFFF"
               />
             </View>
 
             <View style={[styles.insetDivider, { backgroundColor: dividerColor }]} />
 
-            {/* Font Size Slider Row */}
+            {/* Font Size Slider Row (tap value to reset to 22 px) */}
             <View style={styles.sliderBlock}>
               <View style={styles.sliderLabelRow}>
                 <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
                   {t.fontSize.toUpperCase()}
                 </Text>
-                <Text style={[styles.sliderValue, { color: subtleInk }]}>
-                  {`${draft.fontPx} px`}
-                </Text>
+                <Pressable
+                  onPress={() => {
+                    if (draft.fontPx === BASE_PX) return;
+                    Haptics.haptic.selection();
+                    patchDraft({ fontPx: BASE_PX });
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.textSizeReset}
+                >
+                  <Text
+                    style={[
+                      styles.sliderValue,
+                      { color: draft.fontPx === BASE_PX ? subtleInk : sacredAccent },
+                    ]}
+                  >
+                    {`${draft.fontPx} px`}
+                  </Text>
+                </Pressable>
               </View>
               <View style={styles.sliderControlRow}>
                 <AppMenuIcon
@@ -523,7 +694,7 @@ export default function CustomizeReadingSheet({
                     patchDraft({ fontPx: next });
                   }}
                   scheme={scheme}
-                  accentColor={sliderTint}
+                  accentColor={sacredAccent}
                   trackMaxTint={trackMaxTint}
                   isIOS={isIOS}
                 />
@@ -554,7 +725,7 @@ export default function CustomizeReadingSheet({
                   Haptics.haptic.selection();
                   patchDraft({ customLayout: next });
                 }}
-                trackColor={{ false: trackMaxTint, true: '#34C759' }}
+                trackColor={{ false: trackMaxTint, true: sacredSwitchOn }}
                 thumbColor="#FFFFFF"
               />
             </View>
@@ -563,52 +734,105 @@ export default function CustomizeReadingSheet({
               <>
                 <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
 
-                {/* LINE SPACING */}
+                {/* LINE SPACING — Tactile DialRuler (consistent with Configurar Texto!) */}
                 <View style={styles.sliderBlock}>
-                  <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
-                    {t.customizeLineSpacingLabel}
-                  </Text>
+                  <View style={styles.sliderLabelRow}>
+                    <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
+                      {t.customizeLineSpacingLabel}
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        if (Math.abs(draft.lineHeight - DEFAULT_LINE_HEIGHT_MULTIPLIER) < 0.01) {
+                          return;
+                        }
+                        Haptics.haptic.selection();
+                        patchDraft({ lineHeight: DEFAULT_LINE_HEIGHT_MULTIPLIER });
+                      }}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.textSizeReset}
+                    >
+                      <Text
+                        style={[
+                          styles.sliderValue,
+                          {
+                            color:
+                              Math.abs(draft.lineHeight - DEFAULT_LINE_HEIGHT_MULTIPLIER) < 0.01
+                                ? subtleInk
+                                : sacredAccent,
+                          },
+                        ]}
+                      >
+                        {`${draft.lineHeight.toFixed(2)}×`}
+                      </Text>
+                    </Pressable>
+                  </View>
                   <View style={styles.sliderControlRow}>
-                    <AppMenuIcon
-                      ios="arrow.up.and.down.text.horizontal"
-                      android="format-line-spacing"
-                      size={18}
-                      containerSize={24}
-                      weight="medium"
-                      color={theme.onSurface}
-                    />
-                    <SmoothSlider
+                    <TouchableOpacity
+                      style={[styles.flankBtn, { opacity: canDecreaseLeading ? 1 : 0.3 }]}
+                      disabled={!canDecreaseLeading}
+                      activeOpacity={0.6}
+                      hitSlop={8}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        handleDialLeadingChange(draft.lineHeight - 0.05);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.lineSpacingDecrease}
+                    >
+                      <AppMenuIcon
+                        ios="minus"
+                        android="remove"
+                        color={subtleInk}
+                        size={15}
+                        containerSize={16}
+                        weight="semibold"
+                      />
+                    </TouchableOpacity>
+
+                    <DialRuler
                       value={draft.lineHeight}
                       min={MIN_LINE_HEIGHT_MULTIPLIER}
                       max={MAX_LINE_HEIGHT_MULTIPLIER}
                       step={0.05}
-                      onChange={(val) => {
-                        const rounded = Math.round(val * 20) / 20;
-                        const next = Math.min(
-                          MAX_LINE_HEIGHT_MULTIPLIER,
-                          Math.max(MIN_LINE_HEIGHT_MULTIPLIER, rounded),
-                        );
-                        const tick = Math.round(next * 20);
-                        if (tick !== lastHapticLeading.current) {
-                          lastHapticLeading.current = tick;
-                          if (isIOS) Haptics.selectionAsync().catch(() => {});
-                        }
-                        patchDraft({ lineHeight: next });
-                      }}
-                      scheme={scheme}
-                      accentColor={sliderTint}
-                      trackMaxTint={trackMaxTint}
-                      isIOS={isIOS}
+                      majorStep={0.2}
+                      onChange={handleDialLeadingChange}
+                      accentColor={sacredAccent}
+                      tickColor={tickColor}
+                      trackBackgroundColor={trackBg}
+                      trackBorderColor={trackBorder}
+                      accessibilityLabel={t.lineSpacingTitle}
+                      accessibilityValueText={`${draft.lineHeight.toFixed(2)}×`}
+                      reduceMotion={reduceMotion}
                     />
-                    <Text style={[styles.sliderTrailingValue, { color: subtleInk }]}>
-                      {draft.lineHeight.toFixed(2)}
-                    </Text>
+
+                    <TouchableOpacity
+                      style={[styles.flankBtn, { opacity: canIncreaseLeading ? 1 : 0.3 }]}
+                      disabled={!canIncreaseLeading}
+                      activeOpacity={0.6}
+                      hitSlop={8}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        handleDialLeadingChange(draft.lineHeight + 0.05);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.lineSpacingIncrease}
+                    >
+                      <AppMenuIcon
+                        ios="plus"
+                        android="add"
+                        color={sacredAccent}
+                        size={15}
+                        containerSize={16}
+                        weight="semibold"
+                      />
+                    </TouchableOpacity>
                   </View>
                 </View>
 
                 <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
 
-                {/* CHARACTER SPACING */}
+                {/* CHARACTER SPACING (-10% to +20%, tap value to reset) */}
                 <View style={styles.sliderBlock}>
                   <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
                     {t.customizeCharSpacingLabel}
@@ -639,19 +863,94 @@ export default function CustomizeReadingSheet({
                         patchDraft({ letterSpacing: next });
                       }}
                       scheme={scheme}
-                      accentColor={sliderTint}
+                      accentColor={sacredAccent}
                       trackMaxTint={trackMaxTint}
                       isIOS={isIOS}
                     />
-                    <Text style={[styles.sliderTrailingValue, { color: subtleInk }]}>
-                      {formatSignedPct(draft.letterSpacing)}
-                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        if (draft.letterSpacing === 0) return;
+                        Haptics.haptic.selection();
+                        patchDraft({ letterSpacing: 0 });
+                      }}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.textSizeReset}
+                    >
+                      <Text
+                        style={[
+                          styles.sliderTrailingValue,
+                          { color: draft.letterSpacing === 0 ? subtleInk : sacredAccent },
+                        ]}
+                      >
+                        {formatSignedPct(draft.letterSpacing)}
+                      </Text>
+                    </Pressable>
                   </View>
                 </View>
 
                 <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
 
-                {/* MARGINS */}
+                {/* WORD SPACING (-20% to +20%, tap value to reset) */}
+                <View style={styles.sliderBlock}>
+                  <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
+                    {t.customizeWordSpacingLabel}
+                  </Text>
+                  <View style={styles.sliderControlRow}>
+                    <AppMenuIcon
+                      ios="text.justify.left"
+                      android="format-align-justify"
+                      size={18}
+                      containerSize={24}
+                      weight="medium"
+                      color={theme.onSurface}
+                    />
+                    <SmoothSlider
+                      value={draft.wordSpacing}
+                      min={MIN_READER_WORD_SPACING}
+                      max={MAX_READER_WORD_SPACING}
+                      step={2}
+                      onChange={(val) => {
+                        const next = Math.min(
+                          MAX_READER_WORD_SPACING,
+                          Math.max(MIN_READER_WORD_SPACING, Math.round(val)),
+                        );
+                        if (next !== lastHapticWs.current) {
+                          lastHapticWs.current = next;
+                          if (isIOS) Haptics.selectionAsync().catch(() => {});
+                        }
+                        patchDraft({ wordSpacing: next });
+                      }}
+                      scheme={scheme}
+                      accentColor={sacredAccent}
+                      trackMaxTint={trackMaxTint}
+                      isIOS={isIOS}
+                    />
+                    <Pressable
+                      onPress={() => {
+                        if (draft.wordSpacing === 0) return;
+                        Haptics.haptic.selection();
+                        patchDraft({ wordSpacing: 0 });
+                      }}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.textSizeReset}
+                    >
+                      <Text
+                        style={[
+                          styles.sliderTrailingValue,
+                          { color: draft.wordSpacing === 0 ? subtleInk : sacredAccent },
+                        ]}
+                      >
+                        {formatSignedPct(draft.wordSpacing)}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+
+                <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
+
+                {/* MARGINS (-50% to +80%, tap value to reset) */}
                 <View style={styles.sliderBlock}>
                   <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
                     {t.customizeMarginsLabel}
@@ -683,20 +982,36 @@ export default function CustomizeReadingSheet({
                         patchDraft({ marginOffset: next });
                       }}
                       scheme={scheme}
-                      accentColor={sliderTint}
+                      accentColor={sacredAccent}
                       trackMaxTint={trackMaxTint}
                       isIOS={isIOS}
                     />
-                    <Text style={[styles.sliderTrailingValue, { color: subtleInk }]}>
-                      {formatSignedPct(draft.marginOffset)}
-                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        if (draft.marginOffset === 0) return;
+                        Haptics.haptic.selection();
+                        patchDraft({ marginOffset: 0 });
+                      }}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.textSizeReset}
+                    >
+                      <Text
+                        style={[
+                          styles.sliderTrailingValue,
+                          { color: draft.marginOffset === 0 ? subtleInk : sacredAccent },
+                        ]}
+                      >
+                        {formatSignedPct(draft.marginOffset)}
+                      </Text>
+                    </Pressable>
                   </View>
                 </View>
               </>
             ) : null}
           </View>
 
-          {/* Secondary Alignment Card when Customize is ON (matches Apple Books bottom card) */}
+          {/* Left-Align Lyrics Toggle Card (keeps verse numbers & CORO centered) */}
           {draft.customLayout ? (
             <View style={[styles.groupCard, { backgroundColor: cardBg, marginTop: 14 }]}>
               <View style={styles.rowItem}>
@@ -709,7 +1024,7 @@ export default function CustomizeReadingSheet({
                     Haptics.haptic.selection();
                     patchDraft({ textAlign: next ? 'left' : 'center' });
                   }}
-                  trackColor={{ false: trackMaxTint, true: '#34C759' }}
+                  trackColor={{ false: trackMaxTint, true: sacredSwitchOn }}
                   thumbColor="#FFFFFF"
                 />
               </View>
@@ -730,7 +1045,7 @@ export default function CustomizeReadingSheet({
               },
             ]}
           >
-            <Text style={[styles.resetPillLabel, { color: theme.onSurface }]}>
+            <Text style={[styles.resetPillLabel, { color: sacredAccent }]}>
               {t.customizeResetStyle}
             </Text>
           </Pressable>
@@ -752,7 +1067,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingBottom: 10,
+  },
+  topHeaderRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  previewModeChip: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewModeHit: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   circleBtn: {
     width: 38,
@@ -765,16 +1099,29 @@ const styles = StyleSheet.create({
     ...fonts.sansSemiBold,
     fontSize: 17,
     letterSpacing: -0.3,
+    position: 'absolute',
+    left: 68,
+    right: 96,
+    textAlign: 'center',
   },
   previewCanvas: {
-    height: 174,
-    paddingTop: 8,
+    height: 184,
+    paddingTop: 6,
     overflow: 'hidden',
     position: 'relative',
   },
   previewTitle: {
-    marginBottom: 8,
+    textAlign: 'center',
+    marginBottom: 4,
     width: '100%',
+  },
+  previewVerseNum: {
+    ...fonts.sansBold,
+    fontSize: 11.5,
+    textAlign: 'center',
+    marginBottom: 5,
+    opacity: 0.78,
+    fontVariant: ['tabular-nums'],
   },
   previewLinesWrap: {
     width: '100%',
@@ -849,7 +1196,25 @@ const styles = StyleSheet.create({
   },
   rowDetail: {
     ...fonts.sansRegular,
-    fontSize: 16,
+    fontSize: 15.5,
+  },
+  fontDrawer: {
+    paddingBottom: 4,
+  },
+  fontOptionRow: {
+    minHeight: 48,
+    paddingLeft: 52,
+    paddingRight: 18,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  fontOptionLabel: {
+    fontSize: 17,
+    letterSpacing: -0.15,
+    flex: 1,
   },
   insetDivider: {
     height: StyleSheet.hairlineWidth,
@@ -876,7 +1241,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   sliderValue: {
-    ...fonts.sansMedium,
+    ...fonts.sansSemiBold,
     fontSize: 13.5,
     fontVariant: ['tabular-nums'],
   },
@@ -886,10 +1251,16 @@ const styles = StyleSheet.create({
     gap: 10,
     minHeight: 32,
   },
+  flankBtn: {
+    width: 26,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sliderTrailingValue: {
     ...fonts.sansMedium,
     fontSize: 15,
-    minWidth: 46,
+    minWidth: 48,
     textAlign: 'right',
     fontVariant: ['tabular-nums'],
   },
@@ -910,7 +1281,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   resetPillLabel: {
-    ...fonts.sansMedium,
+    ...fonts.sansSemiBold,
     fontSize: 16,
     letterSpacing: -0.2,
   },

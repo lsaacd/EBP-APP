@@ -55,7 +55,93 @@ export const fonts = {
   roundedExtraBold: face('rounded', '800', 'PublicSans_800ExtraBold'),
 } as const;
 
-export type ReaderFontStyle = 'serif' | 'sans' | 'rounded';
+export type ReaderFontStyle =
+  | 'serif'
+  | 'sans'
+  | 'rounded'
+  | 'avenir'
+  | 'iowan'
+  | 'seravek'
+  | 'charter'
+  | 'georgia'
+  | 'palatino';
+
+export const READER_FONT_IDS: readonly ReaderFontStyle[] = [
+  'serif',
+  'sans',
+  'rounded',
+  'avenir',
+  'iowan',
+  'seravek',
+  'charter',
+  'georgia',
+  'palatino',
+] as const;
+
+export function isValidReaderFontStyle(val: unknown): val is ReaderFontStyle {
+  return typeof val === 'string' && (READER_FONT_IDS as readonly string[]).includes(val);
+}
+
+const extraIosFaces: Record<
+  Exclude<ReaderFontStyle, 'serif' | 'sans' | 'rounded'>,
+  { ios: string; android: string; web: string }
+> = {
+  avenir: { ios: 'Avenir Next', android: 'sans-serif', web: 'PublicSans_400Regular' },
+  iowan: { ios: 'Iowan Old Style', android: 'serif', web: 'Newsreader_400Regular' },
+  seravek: { ios: 'Seravek', android: 'sans-serif', web: 'PublicSans_400Regular' },
+  charter: { ios: 'Charter', android: 'serif', web: 'Newsreader_400Regular' },
+  georgia: { ios: 'Georgia', android: 'serif', web: 'Newsreader_400Regular' },
+  palatino: { ios: 'Palatino', android: 'serif', web: 'Newsreader_400Regular' },
+};
+
+function extraFace(
+  id: Exclude<ReaderFontStyle, 'serif' | 'sans' | 'rounded'>,
+  weight: Weight,
+  italic = false,
+): FontToken {
+  const spec = extraIosFaces[id];
+  const family = Platform.select({
+    ios: spec.ios,
+    android: spec.android,
+    default: spec.web,
+  });
+  return italic
+    ? { fontFamily: family, fontWeight: weight, fontStyle: 'italic' }
+    : { fontFamily: family, fontWeight: weight };
+}
+
+export function getReaderFontDisplayName(
+  style: ReaderFontStyle,
+  labels: {
+    readerFontClassic: string;
+    readerFontModern: string;
+    readerFontRounded: string;
+  },
+  opts?: { showSanFranciscoNote?: boolean },
+): string {
+  switch (style) {
+    case 'serif':
+      return labels.readerFontClassic;
+    case 'sans':
+      return opts?.showSanFranciscoNote
+        ? `${labels.readerFontModern} (San Francisco)`
+        : labels.readerFontModern;
+    case 'rounded':
+      return labels.readerFontRounded;
+    case 'avenir':
+      return 'Avenir Next';
+    case 'iowan':
+      return 'Iowan';
+    case 'seravek':
+      return 'Seravek';
+    case 'charter':
+      return 'Charter';
+    case 'georgia':
+      return 'Georgia';
+    case 'palatino':
+      return 'Palatino';
+  }
+}
 
 export function getReaderFonts(
   style: ReaderFontStyle,
@@ -96,17 +182,32 @@ export function getReaderFonts(
           sample: fonts.roundedMedium,
         };
   }
+  if (style === 'serif') {
+    return bold
+      ? {
+          title: fonts.extraBold,
+          lyric: fonts.semiBold,
+          coro: fonts.semiBoldItalic,
+          sample: fonts.bold,
+        }
+      : {
+          title: fonts.bold,
+          lyric: fonts.regular,
+          coro: fonts.regularItalic,
+          sample: fonts.regular,
+        };
+  }
   return bold
     ? {
-        title: fonts.extraBold,
-        lyric: fonts.semiBold,
-        coro: fonts.semiBoldItalic,
-        sample: fonts.bold,
+        title: extraFace(style, '800'),
+        lyric: extraFace(style, '600'),
+        coro: extraFace(style, '600', true),
+        sample: extraFace(style, '700'),
       }
     : {
-        title: fonts.bold,
-        lyric: fonts.regular,
-        coro: fonts.regularItalic,
-        sample: fonts.regular,
+        title: extraFace(style, '700'),
+        lyric: extraFace(style, '400'),
+        coro: extraFace(style, '400', true),
+        sample: extraFace(style, '400'),
       };
 }

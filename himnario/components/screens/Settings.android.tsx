@@ -46,6 +46,7 @@ import {
 } from '@expo/ui/jetpack-compose/modifiers';
 import * as Haptics from '../../utils/haptics';
 import { useTheme } from '../../theme/ThemeContext';
+import { getReaderFontDisplayName } from '../../theme/fonts';
 import { useLanguage, type Language } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
@@ -171,12 +172,7 @@ export default function SettingsScreenAndroid() {
   }, []);
 
   const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
-  const readerFontLabel =
-    readerFontStyle === 'sans'
-      ? t.readerFontModern
-      : readerFontStyle === 'rounded'
-        ? t.readerFontRounded
-        : t.readerFontClassic;
+  const readerFontLabel = getReaderFontDisplayName(readerFontStyle, t);
   const readingSummary = `${readerFontLabel}${readerBoldText ? ' · B' : ''} · ${currentPx} px`;
   const hasMiniPlayer = Boolean(currentHymnId) && !showFullPlayer;
   const bottomPad =
