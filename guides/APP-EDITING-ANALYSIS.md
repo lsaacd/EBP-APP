@@ -1,5 +1,19 @@
 # App editing
 
+## December 10, 2026 — Phase 1 Web Admin Console Facilitation, Top Trusted-Device Banner & Reader Studio Outside-Click Auto-Save (`himnarioebp.com` Pages `v55`)
+
+- **Changes (`docs/js/customize-reading.js`, `docs/index.html`, `docs/account.html`, `docs/js/account.js`, `docs/login.html`, `docs/css/login.css`, `docs/js/login.js`):**
+  - **Reader Studio Auto-Save on Outside Click (`customize-reading.js`):** Clicking the dimmed backdrop outside `#customize-reading-dialog` now automatically saves `{ ...draft }` and closes, while the top-left `✕` button explicitly discards changes without saving.
+  - **Prominent Top Trusted-Device Banner (`login.html`, `login.css`, `login.js`):** Surfaces a 1-click **`Confiar (90 días)`** banner at the top of the Admin Console across all 8 tabs whenever the current admin browser is not yet trusted (editable device name pre-filled, dismissible for the session, auto-hides once trusted).
+  - **Full Desktop Church, Update & Choir Management (`login.js`, `login.css`):** Unlocked already-live Worker endpoints (`POST/PUT/DELETE /mod/churches`, `PUT /mod/choirs/:slug`, `DELETE /mod/choirs/:slug`, `PUT /mod/choirs/repertoire`) via a right-anchored slide-over editorial drawer (`#adm-drawer`) with **`+ Nueva iglesia`**, **Edit-and-Approve**, **Edit-and-Publish**, live Apple/Google/Street View links, photo deletion, a structured **Service Times Builder** matching `himnario/utils/churchSchedule.ts` (`serializeSchedule()`), searchable Approved Churches, and Choir Rename/Delete + Repertoire Editor with live `HYMNS_DB` hymn title chips.
+  - **High-Speed Triage, Bulk Bar, Optimistic Undo Toast, Keyboard Shortcuts & Smarter Tabs:** Added bottom-left optimistic action toast (`#adm-toast`) with 5-second **Undo** on reversible comment hide/restore, checkboxes + floating bottom bulk command bar (`#adm-bulk-bar`) for Feedback/Reports/Comments, `J`/`K`/`A`/`R`/`E`/`?`/`Esc` keyboard triage + `#adm-shortcuts-dialog` cheat sheet, Accounts **Card/Table view toggle** + 1-click **`Ver comentarios`** (`userId` filter chip) + **`Perfil ↗`**, Feedback category filters/search + **`Abrir Himno ↗`** + pre-filled bilingual `mailto:` reply templates, and Hymn Reactions sort pills (`Más «No me gusta»` default) with real hymn titles & fixed `/himnos/:id` links.
+  - **Unified Admin Entry (`account.html`, `account.js`):** Redirected legacy production `/account?admin=1` cleanly to `/login#admin` while preserving `#action=verify` / `#action=reset` and `?env=security` flows untouched.
+- **Published:**
+  - Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`, `v55`): **`49a5d929`** (`https://49a5d929.ebp-himnario.pages.dev`)
+- **Verification:** `node --check` on `customize-reading.js`, `account.js`, `login.js` (`0` errors), `node scripts/test-web-search.js` (`761/761`), all 16 `scripts/test-*.cjs` suites (`224/224 PASS`, including strict R2 avatar `referrerPolicy`, ID regex, open-redirect, and trusted-device Worker tests), and `python scripts/audit-secrets.py` (`0` findings across `1,918` files).
+
+---
+
 ## December 10, 2026 — Desktop Hymn Reader Editorial Upgrade: Fluid Wide Container & Smart Margins, 4 Apple Books Paper Themes, 12 Editorial Fonts & Zen Focus Mode (`himnarioebp.com` Pages `v54`)
 
 - **Changes (`docs/index.html`, `docs/js/customize-reading.js`, `docs/js/library.js`, `docs/css/reading-player.css`, `docs/css/unified.css`):**

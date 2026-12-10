@@ -9,6 +9,10 @@
   try {
     const initialSearch = new URLSearchParams(query);
     adminRequested = !hadFragment && initialSearch.get('admin') === '1';
+    if (adminRequested && !initialSearch.get('env')) {
+      window.location.replace('/login#admin');
+      return;
+    }
     window.history.replaceState(null, '', adminRequested ? `${window.location.pathname}?admin=1` : window.location.pathname);
     cleaned = true;
   } catch {

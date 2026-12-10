@@ -17,13 +17,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/unified.css?v=20261206-v44">
-    <link rel="stylesheet" href="/css/login.css?v=20261208-v47">
+    <link rel="stylesheet" href="/css/unified.css?v=20261210-v54">
+    <link rel="stylesheet" href="/css/login.css?v=20261210-v55">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js" async defer></script>
+    <script defer src="/data/hymns-data.js?v=20261204-v23"></script>
     <script defer src="/js/web-auth.js?v=20261208-v47"></script>
     <script defer src="/js/unified.js?v=20261205-v34"></script>
-    <script defer src="/js/login.js?v=20261208-v47"></script>
+    <script defer src="/js/login.js?v=20261210-v55"></script>
 </head>
 <body class="page-login">
     <div class="cwb-nav-shell">
@@ -421,8 +422,14 @@
                                     <span id="adm-last-updated" class="adm-updated-at"></span>
                                 </p>
                             </div>
-                            <button id="adm-refresh-all" type="button" class="ws-pill-btn" data-auth-i18n="admRefresh">Actualizar</button>
+                            <div class="adm-topbar-actions">
+                                <button id="adm-help-btn" type="button" class="adm-kbd-btn" aria-label="Atajos de teclado" title="Atajos de teclado · ?">?</button>
+                                <button id="adm-refresh-all" type="button" class="ws-pill-btn" data-auth-i18n="admRefresh">Actualizar</button>
+                            </div>
                         </div>
+
+                        <!-- Top Trusted-Device Banner (visible whenever Admin browser is not yet trusted) -->
+                        <section id="adm-trust-banner" class="adm-trust-banner" hidden aria-label="Dispositivo de confianza"></section>
 
                         <p id="adm-status" class="auth-alert" role="status" aria-live="polite" hidden></p>
 
@@ -447,7 +454,13 @@
                                     <button type="button" class="adm-seg-btn" data-usr-filter="pending_obispo" data-auth-i18n="usrFilterObispo">Obispos pendientes</button>
                                     <button type="button" class="adm-seg-btn" data-usr-filter="suspended" data-auth-i18n="usrFilterSuspended">Suspendidos</button>
                                 </div>
-                                <input id="adm-usr-search" type="search" class="adm-search" placeholder="Buscar por nombre, correo, iglesia, ministerio o coro…">
+                                <div class="adm-filter-right">
+                                    <input id="adm-usr-search" type="search" class="adm-search" placeholder="Buscar por nombre, correo, iglesia, ministerio o coro…">
+                                    <div class="adm-seg-group adm-view-toggle" role="group" aria-label="Vista">
+                                        <button type="button" class="adm-seg-btn is-active" data-usr-view="cards" data-auth-i18n="viewCards">Tarjetas</button>
+                                        <button type="button" class="adm-seg-btn" data-usr-view="table" data-auth-i18n="viewTable">Tabla</button>
+                                    </div>
+                                </div>
                             </div>
                             <div id="adm-list-accounts" class="adm-list"></div>
                         </div>
@@ -463,6 +476,10 @@
                                 <div class="adm-seg-group" role="group">
                                     <button type="button" class="adm-seg-btn is-active" data-ch-filter="pending" data-auth-i18n="chFilterPending">Pendientes</button>
                                     <button type="button" class="adm-seg-btn" data-ch-filter="approved" data-auth-i18n="chFilterApproved">Aprobadas</button>
+                                </div>
+                                <div class="adm-filter-right">
+                                    <input id="adm-ch-search" type="search" class="adm-search" placeholder="Buscar iglesia, ciudad, estado o encargado…">
+                                    <button id="adm-ch-new-btn" type="button" class="adm-btn-primary" data-auth-i18n="newChurchBtn">+ Nueva iglesia</button>
                                 </div>
                             </div>
                             <div id="adm-list-churches" class="adm-list"></div>
@@ -483,16 +500,35 @@
                                 </div>
                                 <input id="adm-cmt-search" type="search" class="adm-search" placeholder="Buscar comentario o miembro…">
                             </div>
+                            <div id="adm-cmt-user-chip" class="adm-active-filter-chip" hidden></div>
                             <div id="adm-list-comments" class="adm-list"></div>
                         </div>
 
                         <!-- 7. Web Feedback Inbox -->
                         <div id="adm-pane-feedback" class="adm-pane" role="tabpanel" hidden>
+                            <div class="adm-filter-bar">
+                                <div class="adm-seg-group" role="group">
+                                    <button type="button" class="adm-seg-btn is-active" data-fb-filter="all" data-auth-i18n="fbFilterAll">Todos</button>
+                                    <button type="button" class="adm-seg-btn" data-fb-filter="lyrics_error" data-auth-i18n="fbFilterLyrics">Letras</button>
+                                    <button type="button" class="adm-seg-btn" data-fb-filter="audio" data-auth-i18n="fbFilterAudio">Audio</button>
+                                    <button type="button" class="adm-seg-btn" data-fb-filter="suggestion" data-auth-i18n="fbFilterSug">Sugerencias</button>
+                                    <button type="button" class="adm-seg-btn" data-fb-filter="other" data-auth-i18n="fbFilterOther">Soporte / Otro</button>
+                                </div>
+                                <input id="adm-fb-search" type="search" class="adm-search" placeholder="Buscar mensaje, himno o correo…">
+                            </div>
                             <div id="adm-list-feedback" class="adm-list"></div>
                         </div>
 
                         <!-- 8. Hymn Reactions -->
                         <div id="adm-pane-reactions" class="adm-pane" role="tabpanel" hidden>
+                            <div class="adm-filter-bar">
+                                <div class="adm-seg-group" role="group">
+                                    <button type="button" class="adm-seg-btn is-active" data-react-sort="dislikes" data-auth-i18n="reactSortDislikes">Más «No me gusta»</button>
+                                    <button type="button" class="adm-seg-btn" data-react-sort="likes" data-auth-i18n="reactSortLikes">Más «Me gusta»</button>
+                                    <button type="button" class="adm-seg-btn" data-react-sort="recent" data-auth-i18n="reactSortRecent">Recientes</button>
+                                </div>
+                                <input id="adm-react-search" type="search" class="adm-search" placeholder="Buscar por número o título de himno…">
+                            </div>
                             <div id="adm-list-reactions" class="adm-list"></div>
                         </div>
                     </div>
@@ -500,6 +536,18 @@
             </div>
         </section>
     </main>
+
+    <!-- Floating Bulk Action Command Bar -->
+    <div id="adm-bulk-bar" class="adm-bulk-bar" hidden role="region" aria-label="Acciones en lote"></div>
+
+    <!-- Optimistic Action Toast (with optional Undo) -->
+    <div id="adm-toast" class="adm-toast" hidden role="status" aria-live="polite"></div>
+
+    <!-- Slide-Over Admin Editor Drawer (Churches, Edit-Before-Approve, Choir Rename & Repertoire) -->
+    <dialog id="adm-drawer" class="adm-drawer" aria-labelledby="adm-drawer-title"></dialog>
+
+    <!-- Admin Keyboard Shortcuts Cheat Sheet (?) -->
+    <dialog id="adm-shortcuts-dialog" class="adm-shortcuts-dialog" aria-labelledby="adm-shortcuts-title"></dialog>
 
     <footer class="v2-footer">
         <div class="v2-footer-left">

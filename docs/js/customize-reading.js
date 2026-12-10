@@ -177,7 +177,7 @@
       resetBtn: 'Restablecer estilo',
       resetShort: 'Restablecer',
       saveBtn: 'Guardar',
-      cancelAria: 'Cancelar',
+      cancelAria: 'Cancelar sin guardar',
       saveAria: 'Guardar estilo',
       previewModeAria: 'Alternar vista previa clara u oscura',
       previewLight: 'Claro',
@@ -219,7 +219,7 @@
       resetBtn: 'Reset Style',
       resetShort: 'Reset',
       saveBtn: 'Save',
-      cancelAria: 'Cancel',
+      cancelAria: 'Cancel without saving',
       saveAria: 'Save style',
       previewModeAria: 'Toggle light or dark preview',
       previewLight: 'Light',
@@ -565,9 +565,13 @@
       grid.appendChild(btn);
     });
 
-    // Backdrop click cancels
+    // Clicking outside the box (backdrop) auto-saves & closes; explicit ✕ discards changes
+    const saveAndClose = () => {
+      window.EBPApp?.setTypography?.({ ...draft });
+      closeDialog();
+    };
     d.addEventListener('click', (e) => {
-      if (e.target === d) closeDialog();
+      if (e.target === d) saveAndClose();
     });
     d.addEventListener('cancel', (e) => {
       e.preventDefault();
@@ -575,10 +579,7 @@
     });
 
     d.querySelector('#cr-cancel').addEventListener('click', () => closeDialog());
-    d.querySelector('#cr-save').addEventListener('click', () => {
-      window.EBPApp?.setTypography?.({ ...draft });
-      closeDialog();
-    });
+    d.querySelector('#cr-save').addEventListener('click', saveAndClose);
     d.querySelector('#cr-preview-mode').addEventListener('click', () => {
       const cur = getPaperTheme(draft.paperTheme);
       draft.paperTheme = cur.dark ? 'ivory' : 'obsidian';
@@ -792,7 +793,9 @@
     dialog.querySelector('#cr-reset').textContent = c.resetBtn;
     dialog.querySelector('#cr-reset-top').textContent = c.resetShort;
     dialog.querySelector('#cr-save-lbl').textContent = c.saveBtn;
-    dialog.querySelector('#cr-cancel').setAttribute('aria-label', c.cancelAria);
+    const cancelBtn = dialog.querySelector('#cr-cancel');
+    cancelBtn.setAttribute('aria-label', c.cancelAria);
+    cancelBtn.title = c.cancelAria;
     dialog.querySelector('#cr-save').setAttribute('aria-label', c.saveAria);
 
     const modeBtn = dialog.querySelector('#cr-preview-mode');

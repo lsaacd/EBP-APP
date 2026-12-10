@@ -319,6 +319,101 @@
       devTrustedToast: 'Dispositivo de confianza guardado por 90 días.',
       devRevokedToast: 'Dispositivo revocado y sesión cerrada.',
       devTypes: { desktop: 'PC', laptop: 'Laptop', phone: 'Teléfono', tablet: 'Tablet', other: 'Otro' },
+      // Phase 1 Admin Facilitation
+      trustBannerTitle: 'Mantén tu sesión de Admin activa en este navegador',
+      trustBannerSub: 'Sin guardar este dispositivo, tu sesión se cierra automáticamente al cerrar la pestaña.',
+      trustBannerBtn: 'Confiar (90 días)',
+      trustBannerDismiss: 'Ocultar por ahora',
+      viewCards: 'Tarjetas',
+      viewTable: 'Tabla',
+      colMember: 'Miembro',
+      colAuth: 'Acceso',
+      colStatus: 'Estado',
+      colMinistry: 'Ministerio / Iglesia',
+      colActions: 'Acciones',
+      actViewComments: 'Ver comentarios',
+      actViewProfile: 'Perfil ↗',
+      cmtFilteredBy: name => `Filtrando comentarios de: ${name}`,
+      chSearchPh: 'Buscar iglesia, ciudad, estado o encargado…',
+      newChurchBtn: '+ Nueva iglesia',
+      editBtn: 'Editar',
+      editAndApprove: 'Editar y aprobar',
+      editAndPublish: 'Editar y publicar',
+      viewOnMapShort: 'Ver en mapa ↗',
+      deleteChurchBtn: 'Eliminar iglesia',
+      confirmDeleteChurch: '¿Eliminar permanentemente esta iglesia y sus fotos del directorio?',
+      drawerCreateChurch: 'Nueva iglesia verificada',
+      drawerEditChurch: 'Editar iglesia',
+      drawerApproveChurch: 'Revisar y aprobar iglesia',
+      drawerApproveUpdate: 'Editar y publicar actualización',
+      drawerChurchSub: 'Los horarios se guardan automáticamente en el formato estándar de la app.',
+      drawerSaveChurch: 'Guardar cambios',
+      drawerCreateBtn: 'Crear y publicar',
+      drawerSaving: 'Guardando…',
+      drawerInvalidChurch: 'Completa nombre, dirección, ciudad, país y coordenadas válidas.',
+      lblContactInfo: 'Información de contacto (opcional)',
+      lblLat: 'Latitud',
+      lblLng: 'Longitud',
+      lblPhotosCurrent: 'Fotos actuales (toca × para quitar)',
+      schedTitle: 'Horarios de culto',
+      schedAddBtn: '+ Agregar horario',
+      schedNotePh: 'Nota (ej. Jóvenes)',
+      schedRawLabel: 'Texto de horario (avanzado)',
+      schedEmptyHint: 'Agrega uno o más horarios de culto (opcional).',
+      choirBuiltinTag: 'Oficial',
+      choirRenameBtn: 'Renombrar',
+      choirRepertoireBtn: 'Repertorio',
+      choirDeleteBtn: 'Eliminar',
+      confirmDeleteChoir: '¿Eliminar este coro y su repertorio? Los miembros con este coro quedarán sin coro asignado.',
+      drawerEditChoir: 'Renombrar coro',
+      drawerApproveChoir: 'Revisar y aprobar coro',
+      lblChoirEs: 'Nombre en español',
+      lblChoirEn: 'Nombre en inglés',
+      drawerRepTitle: 'Repertorio del coro',
+      lblRepTitle: 'Título del repertorio',
+      lblRepNotes: 'Notas o indicaciones (opcional)',
+      lblRepHymns: 'Himnos y estribillos (separados por coma o espacio)',
+      repHymnsHint: 'Ejemplo: 1, 24, 364, E12 (máximo 100 alabanzas)',
+      repInvalid: 'Escribe un título y al menos un número de himno válido (ej. 1, 364, E12).',
+      fbFilterAll: 'Todos',
+      fbFilterLyrics: 'Letras',
+      fbFilterAudio: 'Audio',
+      fbFilterSug: 'Sugerencias',
+      fbFilterOther: 'Soporte / Otro',
+      fbSearchPh: 'Buscar mensaje, himno o correo…',
+      openHymnRef: id => `Abrir ${id} ↗`,
+      reactSortDislikes: 'Más «No me gusta»',
+      reactSortLikes: 'Más «Me gusta»',
+      reactSortRecent: 'Recientes',
+      reactSearchPh: 'Buscar por número o título de himno…',
+      selectAllVisible: n => `Seleccionar los ${n} visibles`,
+      bulkSelected: n => `${n} seleccionado${n === 1 ? '' : 's'}`,
+      bulkHide: 'Ocultar',
+      bulkRestore: 'Restaurar',
+      bulkDismiss: 'Descartar',
+      bulkArchive: 'Archivar',
+      bulkClear: 'Deseleccionar',
+      bulkConfirmArchive: n => `¿Archivar y eliminar ${n} mensaje${n === 1 ? '' : 's'} del buzón?`,
+      bulkDone: n => `${n} elemento${n === 1 ? '' : 's'} actualizado${n === 1 ? '' : 's'}.`,
+      undoBtn: 'Deshacer',
+      undoneToast: 'Cambio deshecho.',
+      toastHiddenCmt: 'Comentario oculto.',
+      toastRestoredCmt: 'Comentario restaurado.',
+      toastDismissedRep: 'Reporte descartado.',
+      toastArchivedFb: 'Mensaje archivado.',
+      toastApproved: 'Aprobado y publicado.',
+      toastRejected: 'Rechazado correctamente.',
+      toastSaved: 'Cambios guardados.',
+      toastDeleted: 'Eliminado correctamente.',
+      kbdTitle: 'Atajos de teclado (Admin)',
+      kbdRows: [
+        [['J', 'K'], 'Moverse por los elementos de la cola'],
+        [['A'], 'Aprobar o restaurar el elemento enfocado'],
+        [['R'], 'Rechazar, ocultar o archivar el enfocado'],
+        [['E'], 'Abrir editor del elemento enfocado'],
+        [['?'], 'Mostrar u ocultar esta ayuda'],
+        [['Esc'], 'Limpiar selección o cerrar panel'],
+      ],
     },
     en: {
       pageTitle: 'Sign in — Himnario El Buen Pastor',
@@ -598,6 +693,101 @@
       devTrustedToast: 'Trusted device saved for 90 days.',
       devRevokedToast: 'Device revoked and signed out.',
       devTypes: { desktop: 'PC', laptop: 'Laptop', phone: 'Phone', tablet: 'Tablet', other: 'Other' },
+      // Phase 1 Admin Facilitation
+      trustBannerTitle: 'Keep your Admin session active in this browser',
+      trustBannerSub: 'Without trusting this device, your Admin login automatically clears when you close this tab.',
+      trustBannerBtn: 'Trust (90 days)',
+      trustBannerDismiss: 'Dismiss for now',
+      viewCards: 'Cards',
+      viewTable: 'Table',
+      colMember: 'Member',
+      colAuth: 'Sign-in',
+      colStatus: 'Status',
+      colMinistry: 'Ministry / Church',
+      colActions: 'Actions',
+      actViewComments: 'View comments',
+      actViewProfile: 'Profile ↗',
+      cmtFilteredBy: name => `Filtering comments by: ${name}`,
+      chSearchPh: 'Search church, city, state, or leader…',
+      newChurchBtn: '+ New church',
+      editBtn: 'Edit',
+      editAndApprove: 'Edit & approve',
+      editAndPublish: 'Edit & publish',
+      viewOnMapShort: 'View on map ↗',
+      deleteChurchBtn: 'Delete church',
+      confirmDeleteChurch: 'Permanently delete this church and its photos from the directory?',
+      drawerCreateChurch: 'New verified church',
+      drawerEditChurch: 'Edit church',
+      drawerApproveChurch: 'Review & approve church',
+      drawerApproveUpdate: 'Edit & publish update',
+      drawerChurchSub: 'Service times are serialized in the app’s standard format automatically.',
+      drawerSaveChurch: 'Save changes',
+      drawerCreateBtn: 'Create & publish',
+      drawerSaving: 'Saving…',
+      drawerInvalidChurch: 'Please fill in name, address, city, country, and valid coordinates.',
+      lblContactInfo: 'Contact info (optional)',
+      lblLat: 'Latitude',
+      lblLng: 'Longitude',
+      lblPhotosCurrent: 'Current photos (click × to remove)',
+      schedTitle: 'Service times',
+      schedAddBtn: '+ Add service time',
+      schedNotePh: 'Note (e.g. Youth)',
+      schedRawLabel: 'Schedule text (advanced)',
+      schedEmptyHint: 'Add one or more weekly service times (optional).',
+      choirBuiltinTag: 'Built-in',
+      choirRenameBtn: 'Rename',
+      choirRepertoireBtn: 'Repertoire',
+      choirDeleteBtn: 'Delete',
+      confirmDeleteChoir: 'Delete this choir and its repertoire? Members assigned to it will be cleared.',
+      drawerEditChoir: 'Rename choir',
+      drawerApproveChoir: 'Review & approve choir',
+      lblChoirEs: 'Spanish name',
+      lblChoirEn: 'English name',
+      drawerRepTitle: 'Choir repertoire',
+      lblRepTitle: 'Repertoire title',
+      lblRepNotes: 'Notes or instructions (optional)',
+      lblRepHymns: 'Hymns & choruses (comma or space separated)',
+      repHymnsHint: 'Example: 1, 24, 364, E12 (up to 100 hymns)',
+      repInvalid: 'Enter a title and at least one valid hymn ID (e.g. 1, 364, E12).',
+      fbFilterAll: 'All',
+      fbFilterLyrics: 'Lyrics',
+      fbFilterAudio: 'Audio',
+      fbFilterSug: 'Suggestions',
+      fbFilterOther: 'Support / Other',
+      fbSearchPh: 'Search message, hymn, or email…',
+      openHymnRef: id => `Open ${id} ↗`,
+      reactSortDislikes: 'Most dislikes',
+      reactSortLikes: 'Most likes',
+      reactSortRecent: 'Recent',
+      reactSearchPh: 'Search by hymn number or title…',
+      selectAllVisible: n => `Select all ${n} visible`,
+      bulkSelected: n => `${n} selected`,
+      bulkHide: 'Hide',
+      bulkRestore: 'Restore',
+      bulkDismiss: 'Dismiss',
+      bulkArchive: 'Archive',
+      bulkClear: 'Deselect',
+      bulkConfirmArchive: n => `Archive and delete ${n} inbox message${n === 1 ? '' : 's'}?`,
+      bulkDone: n => `Updated ${n} item${n === 1 ? '' : 's'}.`,
+      undoBtn: 'Undo',
+      undoneToast: 'Change undone.',
+      toastHiddenCmt: 'Comment hidden.',
+      toastRestoredCmt: 'Comment restored.',
+      toastDismissedRep: 'Report dismissed.',
+      toastArchivedFb: 'Message archived.',
+      toastApproved: 'Approved and published.',
+      toastRejected: 'Rejected successfully.',
+      toastSaved: 'Changes saved.',
+      toastDeleted: 'Deleted successfully.',
+      kbdTitle: 'Keyboard shortcuts (Admin)',
+      kbdRows: [
+        [['J', 'K'], 'Move focus down / up queue items'],
+        [['A'], 'Approve or restore focused item'],
+        [['R'], 'Reject, hide, or archive focused item'],
+        [['E'], 'Open editor for focused item'],
+        [['?'], 'Toggle this cheat sheet'],
+        [['Esc'], 'Clear selection or close drawer'],
+      ],
     },
   };
 
@@ -667,12 +857,129 @@
   let editingProfile = false;
   let usrFilter = 'recent';
   let usrQuery = '';
+  let usrView = 'cards';
   let chFilter = 'pending';
+  let chQuery = '';
   let cmtFilter = 'reports';
   let cmtQuery = '';
+  let cmtUserFilter = null;
+  let fbFilter = 'all';
+  let fbQuery = '';
+  let reactSort = 'dislikes';
+  let reactQuery = '';
+  let trustBannerDismissed = false;
+  let bulkScope = '';
+  const bulkSelection = new Set();
+  let kbFocusIndex = -1;
+  let toastTimer = 0;
   let memberLoadedOnce = false;
   let admLoadedOnce = false;
   let admLastUpdatedTs = 0;
+  let hymnLookupMap = null;
+
+  function getHymnMap() {
+    if (hymnLookupMap) return hymnLookupMap;
+    const list = window.HYMNS_DB?.hymns;
+    if (!Array.isArray(list) || !list.length) return null;
+    hymnLookupMap = new Map();
+    for (const h of list) {
+      if (!h || !h.id) continue;
+      hymnLookupMap.set(String(h.id).toUpperCase(), h);
+    }
+    return hymnLookupMap;
+  }
+
+  function lookupHymn(rawRef) {
+    if (!rawRef) return null;
+    let s = String(rawRef).trim();
+    if (!s) return null;
+    s = s.replace(/^(?:hymn|himno|estribillo|chorus)\s*[:#-]?\s*/i, '').replace(/^#/, '').trim();
+    const m = s.match(/^(E)?\s*(\d{1,4})(?:\s*[- ]?\s*([AB]))?\b/i);
+    if (!m) return null;
+    const id = `${m[1] ? 'E' : ''}${Number(m[2])}${m[3] ? ` ${m[3].toUpperCase()}` : ''}`;
+    const map = getHymnMap();
+    const h = map?.get(id.toUpperCase()) || null;
+    const isChorus = id.startsWith('E');
+    const numStr = isChorus ? id.slice(1) : id;
+    const prefix = getLang() === 'en' ? (isChorus ? 'Chorus' : 'Hymn') : (isChorus ? 'Estribillo' : 'Himno');
+    return {
+      id,
+      number: numStr,
+      isChorus,
+      title: h?.title || '',
+      shortTag: isChorus ? `E${numStr}` : `#${numStr}`,
+      label: h?.title ? `${prefix} ${numStr} · ${h.title}` : `${prefix} ${numStr}`,
+      url: `/himnos/${encodeURIComponent(id)}`,
+    };
+  }
+
+  // Exact JS parity with himnario/utils/churchSchedule.ts
+  const SCHED_DAYS_ES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const SCHED_DAY_MAP = {
+    domingo: 0, domingos: 0, sunday: 0, sundays: 0,
+    lunes: 1, monday: 1, mondays: 1,
+    martes: 2, tuesday: 2, tuesdays: 2,
+    miercoles: 3, wednesday: 3, wednesdays: 3,
+    jueves: 4, thursday: 4, thursdays: 4,
+    viernes: 5, friday: 5, fridays: 5,
+    sabado: 6, sabados: 6, saturday: 6, saturdays: 6,
+  };
+  const SCHED_TIME_RE = '(\\d{1,2})(?::(\\d{2}))?\\s*([AaPp])\\.?\\s*[Mm]\\.?';
+  const SCHED_SEG_RE = new RegExp(`^(\\S+)\\s+${SCHED_TIME_RE}(?:\\s*[–—-]\\s*${SCHED_TIME_RE})?\\s*(?:\\((.+)\\))?$`);
+
+  function schedToMin(h, m, p) {
+    return ((Number(h) % 12) + (String(p).toLowerCase() === 'p' ? 12 : 0)) * 60 + Number(m ?? '0');
+  }
+  function schedFormatClock(minutes) {
+    const total = ((Math.round(minutes) % 1440) + 1440) % 1440;
+    const h24 = Math.floor(total / 60);
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return `${h12}:${String(total % 60).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
+  }
+  function schedMinToInputVal(minutes) {
+    if (minutes === null || minutes === undefined || !Number.isFinite(minutes)) return '';
+    const total = ((Math.round(minutes) % 1440) + 1440) % 1440;
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  }
+  function schedInputValToMin(str) {
+    const m = String(str || '').match(/^(\d{2}):(\d{2})$/);
+    if (!m) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+  function parseScheduleEntries(text) {
+    if (!text || !String(text).trim()) return [];
+    const segs = String(text).split(/\s*[·•;\n|]\s*/).map(s => s.trim()).filter(Boolean);
+    if (!segs.length) return [];
+    const out = [];
+    for (const seg of segs) {
+      const m = SCHED_SEG_RE.exec(seg);
+      if (!m) return null;
+      const [, day, h1, m1, p1, h2, m2, p2, note] = m;
+      const folded = day.replace(/[:,]$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const dayIndex = SCHED_DAY_MAP[folded];
+      if (dayIndex === undefined) return null;
+      out.push({
+        dayIndex,
+        start: schedToMin(h1, m1, p1),
+        end: h2 && p2 ? schedToMin(h2, m2, p2) : null,
+        note: note ? note.trim() : '',
+      });
+    }
+    return out;
+  }
+  function serializeScheduleEntries(entries) {
+    return [...entries]
+      .filter(e => Number.isInteger(e.dayIndex) && Number.isFinite(e.start))
+      .sort((a, b) => ((a.dayIndex + 6) % 7) - ((b.dayIndex + 6) % 7) || a.start - b.start)
+      .map(e => {
+        const note = String(e.note || '').replace(/[()·•;|\n]/g, ' ').replace(/\s+/g, ' ').trim();
+        const range = e.end === null || !Number.isFinite(e.end)
+          ? schedFormatClock(e.start)
+          : `${schedFormatClock(e.start)}–${schedFormatClock(e.end)}`;
+        return `${SCHED_DAYS_ES[e.dayIndex]} ${range}${note ? ` (${note})` : ''}`;
+      })
+      .join(' · ');
+  }
 
   const VALID_USER_ID_RE = /^[a-z0-9-]{8,64}$/i;
 
@@ -1456,6 +1763,8 @@
   function setAdminSection(tabKey, pushHash = true) {
     if (!VALID_ADMIN_TABS.includes(tabKey)) tabKey = 'overview';
     admTab = tabKey;
+    kbFocusIndex = -1;
+    clearBulkSelection(false);
     if (pushHash) {
       const nextHash = tabKey === 'overview' ? '#admin' : `#admin/${tabKey}`;
       if (location.hash !== nextHash) history.replaceState(null, '', `/login${nextHash}`);
@@ -1463,6 +1772,804 @@
     renderAdminPanel();
     if (tabKey === 'accounts' && !admState.users.length) void loadAdminUsers();
     if (tabKey === 'comments' && cmtFilter !== 'reports' && !admState.comments.length) void loadAdminComments();
+  }
+
+  function showAdminToast(msg, opts = {}) {
+    const box = $('adm-toast');
+    if (!box) return;
+    clearTimeout(toastTimer);
+    if (!msg) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.innerHTML = '';
+    box.className = 'adm-toast' + (opts.kind === 'warn' ? ' is-warn' : '');
+    box.appendChild(el('span', '', msg));
+    if (opts.undoLabel && typeof opts.onUndo === 'function') {
+      const uBtn = el('button', 'adm-toast-undo', opts.undoLabel);
+      uBtn.type = 'button';
+      uBtn.addEventListener('click', async () => {
+        clearTimeout(toastTimer);
+        uBtn.disabled = true;
+        await opts.onUndo();
+      });
+      box.appendChild(uBtn);
+    }
+    box.hidden = false;
+    toastTimer = window.setTimeout(() => { box.hidden = true; }, opts.durationMs || 5200);
+  }
+
+  async function refreshOverviewQuietly() {
+    if (!window.EBPAuth?.isAdmin?.()) return;
+    try {
+      const ov = await window.EBPAuth.apiFetch('/mod/overview');
+      if (ov.ok && ov.data) {
+        admState.overview = ov.data;
+        admLastUpdatedTs = Date.now();
+        renderAdminPanel();
+      }
+    } catch {}
+  }
+
+  function clearBulkSelection(rerender = true) {
+    bulkSelection.clear();
+    bulkScope = '';
+    if (rerender) {
+      renderBulkBar();
+      if (admTab === 'comments') renderAdminComments();
+      else if (admTab === 'feedback') renderAdminPanel();
+    } else {
+      renderBulkBar();
+    }
+  }
+
+  function toggleBulkItem(scope, id, checked) {
+    if (bulkScope && bulkScope !== scope) bulkSelection.clear();
+    bulkScope = scope;
+    if (checked) bulkSelection.add(id);
+    else bulkSelection.delete(id);
+    if (!bulkSelection.size) bulkScope = '';
+    renderBulkBar();
+  }
+
+  function renderBulkBar() {
+    const bar = $('adm-bulk-bar');
+    if (!bar) return;
+    if (wsTab !== 'admin' || !bulkSelection.size || !bulkScope) {
+      bar.hidden = true;
+      bar.innerHTML = '';
+      return;
+    }
+    const d = t();
+    const ids = [...bulkSelection];
+    bar.innerHTML = '';
+    bar.appendChild(el('span', 'adm-bulk-count', d.bulkSelected(ids.length)));
+
+    const runBatch = async (label, fn, confirmMsg) => {
+      if (confirmMsg && !window.confirm(confirmMsg)) return;
+      const btns = [...bar.querySelectorAll('button')];
+      btns.forEach(b => { b.disabled = true; });
+      let okCount = 0;
+      for (const id of ids) {
+        try {
+          const ok = await fn(id);
+          if (ok) okCount++;
+        } catch {}
+      }
+      clearBulkSelection(false);
+      showAdminToast(okCount ? d.bulkDone(okCount) : d.admActionErr, { kind: okCount ? '' : 'warn' });
+      await loadAllAdminData();
+    };
+
+    if (bulkScope === 'feedback') {
+      const archBtn = el('button', 'adm-bulk-btn is-danger', d.bulkArchive);
+      archBtn.type = 'button';
+      archBtn.addEventListener('click', () => runBatch(
+        'archive',
+        async id => (await window.EBPAuth.apiFetch(`/mod/feedback/${encodeURIComponent(id)}`, { method: 'DELETE' })).ok,
+        d.bulkConfirmArchive(ids.length),
+      ));
+      bar.appendChild(archBtn);
+    } else if (bulkScope === 'reports') {
+      const hideBtn = el('button', 'adm-bulk-btn is-danger', d.bulkHide);
+      hideBtn.type = 'button';
+      hideBtn.addEventListener('click', () => runBatch(
+        'hide-rep',
+        async repId => {
+          const r = admState.reports.find(x => x.id === repId);
+          if (!r?.comment_id) return false;
+          return (await window.EBPAuth.apiFetch(`/mod/comments/${encodeURIComponent(r.comment_id)}/hide`, { method: 'POST', body: {} })).ok;
+        },
+      ));
+      const dismBtn = el('button', 'adm-bulk-btn', d.bulkDismiss);
+      dismBtn.type = 'button';
+      dismBtn.addEventListener('click', () => runBatch(
+        'dismiss-rep',
+        async repId => (await window.EBPAuth.apiFetch(`/mod/reports/${encodeURIComponent(repId)}/dismiss`, { method: 'POST', body: {} })).ok,
+      ));
+      bar.append(hideBtn, dismBtn);
+    } else if (bulkScope === 'comments-active') {
+      const hideBtn = el('button', 'adm-bulk-btn is-danger', d.bulkHide);
+      hideBtn.type = 'button';
+      hideBtn.addEventListener('click', () => runBatch(
+        'hide-cmt',
+        async id => (await window.EBPAuth.apiFetch(`/mod/comments/${encodeURIComponent(id)}/hide`, { method: 'POST', body: {} })).ok,
+      ));
+      bar.appendChild(hideBtn);
+    } else if (bulkScope === 'comments-hidden') {
+      const restBtn = el('button', 'adm-bulk-btn', d.bulkRestore);
+      restBtn.type = 'button';
+      restBtn.addEventListener('click', () => runBatch(
+        'restore-cmt',
+        async id => (await window.EBPAuth.apiFetch(`/mod/comments/${encodeURIComponent(id)}/restore`, { method: 'POST', body: {} })).ok,
+      ));
+      bar.appendChild(restBtn);
+    }
+
+    const clrBtn = el('button', 'adm-bulk-btn is-clear', d.bulkClear);
+    clrBtn.type = 'button';
+    clrBtn.addEventListener('click', () => clearBulkSelection(true));
+    bar.appendChild(clrBtn);
+    bar.hidden = false;
+  }
+
+  function renderAdminTrustBanner() {
+    const banner = $('adm-trust-banner');
+    if (!banner) return;
+    const isAdminUser = Boolean(window.EBPAuth?.isAdmin?.());
+    const devices = Array.isArray(admState.trustedDevices) ? admState.trustedDevices : [];
+    const maxDev = admState.maxTrustedDevices || 5;
+    const currentTrusted = Boolean(window.EBPAuth?.isTrustedAdminDevice?.() || devices.some(x => x.isCurrent));
+    if (!isAdminUser || currentTrusted || trustBannerDismissed || devices.length >= maxDev) {
+      banner.hidden = true;
+      banner.innerHTML = '';
+      return;
+    }
+    const d = t();
+    const defaults = window.EBPAuth.detectDeviceDefaults?.() || { label: 'Mi PC', deviceType: 'desktop' };
+    banner.innerHTML = '';
+
+    const left = el('div', 'adm-trust-banner-left');
+    const ico = el('div', 'adm-trust-banner-ico');
+    ico.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 5 3.5 8.5 7 9 3.5-.5 7-4 7-9V6l-7-3Z"/><path d="m9.5 12 1.8 1.8 3.6-3.8"/></svg>';
+    const copy = el('div', 'adm-trust-banner-copy');
+    copy.append(el('strong', '', d.trustBannerTitle), el('span', '', d.trustBannerSub));
+    left.append(ico, copy);
+
+    const form = el('div', 'adm-trust-banner-form');
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'adm-trust-banner-input';
+    inp.maxLength = 60;
+    inp.value = defaults.label || '';
+    inp.placeholder = d.devTrustPlaceholder;
+    inp.setAttribute('aria-label', d.devTrustPlaceholder);
+
+    const btn = el('button', 'adm-btn-primary', d.trustBannerBtn);
+    btn.type = 'button';
+    btn.addEventListener('click', async () => {
+      const cleanLbl = inp.value.trim();
+      if (cleanLbl.length < 2) { inp.focus(); return; }
+      btn.disabled = true;
+      btn.textContent = d.devTrusting;
+      const res = await window.EBPAuth.trustCurrentDevice({ label: cleanLbl, deviceType: defaults.deviceType || 'desktop' });
+      if (res?.ok) {
+        banner.hidden = true;
+        showAdminToast(d.devTrustedToast);
+        await loadAllAdminData();
+      } else {
+        showAdminToast(res?.error === 'max_trusted_devices' ? d.devMaxReached : d.admActionErr, { kind: 'warn' });
+        btn.disabled = false;
+        btn.textContent = d.trustBannerBtn;
+      }
+    });
+
+    const dismiss = el('button', 'adm-trust-banner-dismiss', '×');
+    dismiss.type = 'button';
+    dismiss.setAttribute('aria-label', d.trustBannerDismiss);
+    dismiss.title = d.trustBannerDismiss;
+    dismiss.addEventListener('click', () => {
+      trustBannerDismissed = true;
+      banner.hidden = true;
+    });
+
+    form.append(inp, btn, dismiss);
+    banner.append(left, form);
+    banner.hidden = false;
+  }
+
+  function openShortcutsDialog() {
+    const dlg = $('adm-shortcuts-dialog');
+    if (!dlg) return;
+    if (dlg.open) { dlg.close(); return; }
+    const d = t();
+    dlg.innerHTML = '';
+    const wrap = el('div', 'adm-shortcuts-wrap');
+    const head = el('div', 'adm-shortcuts-head');
+    const title = el('h3', '', d.kbdTitle);
+    title.id = 'adm-shortcuts-title';
+    const closeBtn = el('button', 'adm-drawer-close', '×');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', d.cancelBtn);
+    closeBtn.addEventListener('click', () => dlg.close());
+    head.append(title, closeBtn);
+
+    const list = el('div', 'adm-kbd-list');
+    (d.kbdRows || []).forEach(([keys, desc]) => {
+      const row = el('div', 'adm-kbd-row');
+      row.appendChild(el('span', '', desc));
+      const ks = el('span', 'adm-kbd-keys');
+      keys.forEach(k => ks.appendChild(el('kbd', 'adm-kbd-key', k)));
+      row.appendChild(ks);
+      list.appendChild(row);
+    });
+    wrap.append(head, list);
+    dlg.appendChild(wrap);
+    dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+    dlg.showModal();
+  }
+
+  function closeAdminDrawer() {
+    const dlg = $('adm-drawer');
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  function openChurchDrawer(mode, sourceItem = null) {
+    const dlg = $('adm-drawer');
+    if (!dlg) return;
+    const d = t();
+    const isUpdate = mode === 'approve_update';
+    const isCreate = mode === 'create';
+    const isApproveNew = mode === 'approve_church';
+    const cur = isUpdate ? (sourceItem?.current || {}) : (sourceItem || {});
+    const prop = isUpdate ? (sourceItem?.proposed || {}) : {};
+
+    const initialPhotos = (() => {
+      if (isUpdate) {
+        const curP = Array.isArray(cur.photos) ? cur.photos : [];
+        const propP = Array.isArray(sourceItem?.proposedPhotos) ? sourceItem.proposedPhotos : [];
+        if (sourceItem?.photosMode === 'replace' && propP.length) return [...new Set(propP)].slice(0, 10);
+        if (sourceItem?.photosMode === 'add' && propP.length) return [...new Set([...curP, ...propP])].slice(0, 10);
+        return [...curP];
+      }
+      return Array.isArray(cur.photos) ? [...cur.photos] : [];
+    })();
+
+    const init = {
+      name: (isUpdate && Object.hasOwn(prop, 'name') ? prop.name : cur.name) || '',
+      pastorName: (isUpdate && Object.hasOwn(prop, 'pastorName') ? prop.pastorName : cur.pastorName) || '',
+      address: (isUpdate && Object.hasOwn(prop, 'address') ? prop.address : cur.address) || '',
+      city: (isUpdate && Object.hasOwn(prop, 'city') ? prop.city : cur.city) || '',
+      state: (isUpdate && Object.hasOwn(prop, 'state') ? prop.state : cur.state) || '',
+      postalCode: (isUpdate && Object.hasOwn(prop, 'postalCode') ? prop.postalCode : cur.postalCode) || '',
+      country: (isUpdate && Object.hasOwn(prop, 'country') ? prop.country : cur.country) || 'USA',
+      lat: (isUpdate && Object.hasOwn(prop, 'lat') ? prop.lat : cur.lat) ?? '',
+      lng: (isUpdate && Object.hasOwn(prop, 'lng') ? prop.lng : cur.lng) ?? '',
+      serviceTimes: (isUpdate && Object.hasOwn(prop, 'serviceTimes') ? prop.serviceTimes : cur.serviceTimes) || '',
+      contactInfo: cur.contactInfo || '',
+    };
+
+    let activePhotos = [...initialPhotos];
+    const parsedSched = parseScheduleEntries(init.serviceTimes);
+    let useRawSched = parsedSched === null;
+    let schedEntries = parsedSched ? [...parsedSched] : [];
+
+    const titleText = isCreate ? d.drawerCreateChurch
+      : isApproveNew ? d.drawerApproveChurch
+      : isUpdate ? d.drawerApproveUpdate
+      : d.drawerEditChurch;
+
+    dlg.innerHTML = '';
+    const shell = el('form', 'adm-drawer-shell');
+    shell.noValidate = true;
+
+    const head = el('div', 'adm-drawer-head');
+    const headCopy = el('div');
+    const h2 = el('h2', '', titleText);
+    h2.id = 'adm-drawer-title';
+    headCopy.append(h2, el('p', '', d.drawerChurchSub));
+    const closeBtn = el('button', 'adm-drawer-close', '×');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', d.cancelBtn);
+    closeBtn.addEventListener('click', closeAdminDrawer);
+    head.append(headCopy, closeBtn);
+
+    const body = el('div', 'adm-drawer-body');
+    const errAlert = el('p', 'auth-alert is-warn');
+    errAlert.hidden = true;
+    body.appendChild(errAlert);
+
+    const grid = el('div', 'adm-field-grid');
+    const addField = (id, label, val, opts = {}) => {
+      const wrap = el('div', 'adm-field' + (opts.full ? ' is-full' : ''));
+      const lbl = el('label', '', label);
+      lbl.htmlFor = id;
+      const inp = document.createElement('input');
+      inp.id = id;
+      inp.type = opts.type || 'text';
+      if (opts.step) inp.step = opts.step;
+      if (opts.maxLength) inp.maxLength = opts.maxLength;
+      if (opts.required) inp.required = true;
+      inp.value = val !== null && val !== undefined ? String(val) : '';
+      wrap.append(lbl, inp);
+      grid.appendChild(wrap);
+      return inp;
+    };
+
+    const fName = addField('dr-ch-name', `${d.fields.name} *`, init.name, { full: true, maxLength: 100, required: true });
+    const fPastor = addField('dr-ch-pastor', d.fields.pastorName, init.pastorName, { full: true, maxLength: 80 });
+    const fAddr = addField('dr-ch-addr', `${d.fields.address} *`, init.address, { full: true, maxLength: 140, required: true });
+    const fCity = addField('dr-ch-city', `${d.fields.city} *`, init.city, { maxLength: 80, required: true });
+    const fState = addField('dr-ch-state', d.fields.state, init.state, { maxLength: 60 });
+    const fZip = addField('dr-ch-zip', d.fields.postalCode, init.postalCode, { maxLength: 24 });
+    const fCountry = addField('dr-ch-country', `${d.fields.country} *`, init.country, { maxLength: 60, required: true });
+    const fLat = addField('dr-ch-lat', `${d.lblLat} *`, init.lat, { type: 'number', step: 'any', required: true });
+    const fLng = addField('dr-ch-lng', `${d.lblLng} *`, init.lng, { type: 'number', step: 'any', required: true });
+    const fContact = addField('dr-ch-contact', d.lblContactInfo, init.contactInfo, { full: true, maxLength: 160 });
+    body.appendChild(grid);
+
+    const mapPreview = el('div', 'adm-map-links');
+    const syncMapLinks = () => {
+      mapPreview.innerHTML = '';
+      const la = Number(fLat.value), ln = Number(fLng.value);
+      if (!Number.isFinite(la) || !Number.isFinite(ln) || !fLat.value.trim() || !fLng.value.trim()) return;
+      const am = el('a', '', 'Apple Maps ↗'); am.href = `https://maps.apple.com/?ll=${la},${ln}&q=${encodeURIComponent(fName.value || 'Iglesia')}`; am.target = '_blank'; am.rel = 'noopener noreferrer';
+      const gm = el('a', '', 'Google Maps ↗'); gm.href = `https://www.google.com/maps/search/?api=1&query=${la},${ln}`; gm.target = '_blank'; gm.rel = 'noopener noreferrer';
+      const sv = el('a', '', 'Street View ↗'); sv.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la},${ln}`; sv.target = '_blank'; sv.rel = 'noopener noreferrer';
+      mapPreview.append(am, gm, sv);
+    };
+    fLat.addEventListener('input', syncMapLinks);
+    fLng.addEventListener('input', syncMapLinks);
+    syncMapLinks();
+    body.appendChild(mapPreview);
+
+    // Structured Service Times Builder (exact serializeSchedule parity)
+    const schedBox = el('div', 'adm-sched-box');
+    const schedHead = el('div', 'adm-sched-head');
+    schedHead.appendChild(el('strong', '', d.schedTitle));
+    const addSchedBtn = el('button', 'adm-tbl-btn', d.schedAddBtn);
+    addSchedBtn.type = 'button';
+    schedHead.appendChild(addSchedBtn);
+    const schedRowsWrap = el('div', 'adm-list');
+    const schedPreview = el('div', 'adm-sched-preview');
+    const rawSchedWrap = el('div', 'adm-field');
+    const rawSchedLbl = el('label', '', d.schedRawLabel);
+    const rawSchedInp = document.createElement('input');
+    rawSchedInp.type = 'text';
+    rawSchedInp.maxLength = 240;
+    rawSchedInp.value = init.serviceTimes;
+    rawSchedWrap.append(rawSchedLbl, rawSchedInp);
+    rawSchedWrap.hidden = !useRawSched;
+
+    const renderSchedBuilder = () => {
+      schedRowsWrap.innerHTML = '';
+      if (useRawSched) {
+        schedPreview.hidden = true;
+        addSchedBtn.hidden = true;
+        rawSchedWrap.hidden = false;
+        return;
+      }
+      rawSchedWrap.hidden = true;
+      addSchedBtn.hidden = false;
+      schedPreview.hidden = false;
+      if (!schedEntries.length) {
+        schedRowsWrap.appendChild(el('p', 'adm-field-hint', d.schedEmptyHint));
+        schedPreview.textContent = '—';
+        return;
+      }
+      schedEntries.forEach((entry, idx) => {
+        const r = el('div', 'adm-sched-row');
+        const sel = document.createElement('select');
+        SCHED_DAYS_ES.forEach((dn, di) => sel.add(new Option(dn, String(di), false, entry.dayIndex === di)));
+        sel.addEventListener('change', () => { entry.dayIndex = Number(sel.value); schedPreview.textContent = serializeScheduleEntries(schedEntries) || '—'; });
+
+        const st = document.createElement('input');
+        st.type = 'time';
+        st.value = schedMinToInputVal(entry.start);
+        st.addEventListener('change', () => {
+          const m = schedInputValToMin(st.value);
+          if (m !== null) entry.start = m;
+          schedPreview.textContent = serializeScheduleEntries(schedEntries) || '—';
+        });
+
+        const en = document.createElement('input');
+        en.type = 'time';
+        en.value = schedMinToInputVal(entry.end);
+        en.addEventListener('change', () => {
+          entry.end = en.value ? schedInputValToMin(en.value) : null;
+          schedPreview.textContent = serializeScheduleEntries(schedEntries) || '—';
+        });
+
+        const note = document.createElement('input');
+        note.type = 'text';
+        note.placeholder = d.schedNotePh;
+        note.maxLength = 60;
+        note.value = entry.note || '';
+        note.addEventListener('input', () => {
+          entry.note = note.value;
+          schedPreview.textContent = serializeScheduleEntries(schedEntries) || '—';
+        });
+
+        const rm = el('button', 'adm-sched-rm', '×');
+        rm.type = 'button';
+        rm.addEventListener('click', () => {
+          schedEntries.splice(idx, 1);
+          renderSchedBuilder();
+        });
+        r.append(sel, st, en, note, rm);
+        schedRowsWrap.appendChild(r);
+      });
+      schedPreview.textContent = serializeScheduleEntries(schedEntries) || '—';
+    };
+    addSchedBtn.addEventListener('click', () => {
+      schedEntries.push({ dayIndex: 0, start: 600, end: 720, note: '' });
+      renderSchedBuilder();
+    });
+    schedBox.append(schedHead, schedRowsWrap, schedPreview, rawSchedWrap);
+    renderSchedBuilder();
+    body.appendChild(schedBox);
+
+    // Editable photos list (remove unwanted photos before saving)
+    const photosBox = el('div');
+    const renderEditPhotos = () => {
+      photosBox.innerHTML = '';
+      if (!activePhotos.length) return;
+      photosBox.appendChild(el('p', 'adm-card-meta', d.lblPhotosCurrent));
+      const pGrid = el('div', 'adm-photo-edit-grid');
+      activePhotos.forEach((url, idx) => {
+        if (typeof url !== 'string' || !url.startsWith('https://')) return;
+        const item = el('div', 'adm-photo-edit-item');
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        img.loading = 'lazy';
+        const rm = el('button', 'adm-photo-edit-rm', '×');
+        rm.type = 'button';
+        rm.addEventListener('click', () => {
+          activePhotos.splice(idx, 1);
+          renderEditPhotos();
+        });
+        item.append(img, rm);
+        pGrid.appendChild(item);
+      });
+      photosBox.appendChild(pGrid);
+    };
+    renderEditPhotos();
+    body.appendChild(photosBox);
+
+    const foot = el('div', 'adm-drawer-foot');
+    if (mode === 'edit' && sourceItem?.id) {
+      const delBtn = el('button', 'adm-btn-reject', d.deleteChurchBtn);
+      delBtn.type = 'button';
+      delBtn.addEventListener('click', async () => {
+        if (!window.confirm(d.confirmDeleteChurch)) return;
+        delBtn.disabled = true;
+        const res = await window.EBPAuth.apiFetch(`/mod/churches/${encodeURIComponent(sourceItem.id)}`, { method: 'DELETE' });
+        if (res.ok) {
+          closeAdminDrawer();
+          admState.churches = admState.churches.filter(x => x.id !== sourceItem.id);
+          renderAdminPanel();
+          showAdminToast(d.toastDeleted);
+          void refreshOverviewQuietly();
+        } else {
+          errAlert.textContent = d.admActionErr;
+          errAlert.hidden = false;
+          delBtn.disabled = false;
+        }
+      });
+      foot.appendChild(delBtn);
+    }
+
+    const footRight = el('div', 'adm-drawer-foot-right');
+    const cancelBtn = el('button', 'adm-btn-neutral', d.cancelBtn);
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', closeAdminDrawer);
+    const saveLbl = isCreate ? d.drawerCreateBtn : isApproveNew ? d.approveChurch : isUpdate ? d.approveUpdate : d.drawerSaveChurch;
+    const saveBtn = el('button', 'adm-btn-primary', saveLbl);
+    saveBtn.type = 'submit';
+    footRight.append(cancelBtn, saveBtn);
+    foot.appendChild(footRight);
+
+    shell.append(head, body, foot);
+    shell.addEventListener('submit', async e => {
+      e.preventDefault();
+      errAlert.hidden = true;
+      const latNum = Number(fLat.value);
+      const lngNum = Number(fLng.value);
+      const cleanName = fName.value.trim();
+      const cleanAddr = fAddr.value.trim();
+      const cleanCity = fCity.value.trim();
+      const cleanCountry = fCountry.value.trim();
+      if (!cleanName || !cleanAddr || !cleanCity || !cleanCountry || !Number.isFinite(latNum) || !Number.isFinite(lngNum) || latNum < -90 || latNum > 90 || lngNum < -180 || lngNum > 180) {
+        errAlert.textContent = d.drawerInvalidChurch;
+        errAlert.hidden = false;
+        return;
+      }
+      const finalServiceTimes = useRawSched ? rawSchedInp.value.trim() : serializeScheduleEntries(schedEntries);
+      const payload = {
+        name: cleanName,
+        pastorName: fPastor.value.trim() || null,
+        address: cleanAddr,
+        city: cleanCity,
+        state: fState.value.trim() || null,
+        postalCode: fZip.value.trim() || null,
+        country: cleanCountry,
+        lat: latNum,
+        lng: lngNum,
+        serviceTimes: finalServiceTimes || null,
+        contactInfo: fContact.value.trim() || null,
+        photos: activePhotos,
+      };
+      saveBtn.disabled = true;
+      saveBtn.textContent = d.drawerSaving;
+      try {
+        let res;
+        if (isCreate) {
+          res = await window.EBPAuth.apiFetch('/mod/churches', { method: 'POST', body: payload });
+        } else if (isApproveNew) {
+          res = await window.EBPAuth.apiFetch(`/mod/churches/${encodeURIComponent(sourceItem.id)}`, { method: 'PUT', body: { ...payload, approve: true } });
+        } else if (isUpdate) {
+          const apRes = await window.EBPAuth.apiFetch(`/mod/church-updates/${encodeURIComponent(sourceItem.id)}/approve`, { method: 'POST', body: {} });
+          if (!apRes.ok) throw new Error('approve_err');
+          res = await window.EBPAuth.apiFetch(`/mod/churches/${encodeURIComponent(sourceItem.churchId)}`, { method: 'PUT', body: payload });
+        } else {
+          res = await window.EBPAuth.apiFetch(`/mod/churches/${encodeURIComponent(sourceItem.id)}`, { method: 'PUT', body: payload });
+        }
+        if (!res?.ok) throw new Error('save_err');
+        closeAdminDrawer();
+        showAdminToast(isCreate || isApproveNew || isUpdate ? d.toastApproved : d.toastSaved);
+        await loadAllAdminData();
+      } catch {
+        errAlert.textContent = d.admActionErr;
+        errAlert.hidden = false;
+        saveBtn.disabled = false;
+        saveBtn.textContent = saveLbl;
+      }
+    });
+
+    dlg.appendChild(shell);
+    dlg.onclick = e => { if (e.target === dlg) closeAdminDrawer(); };
+    dlg.showModal();
+  }
+
+  function openChoirEditDrawer(choir, mode = 'rename') {
+    const dlg = $('adm-drawer');
+    if (!dlg || !choir?.slug) return;
+    const d = t();
+    const isApprove = mode === 'approve';
+    dlg.innerHTML = '';
+    const shell = el('form', 'adm-drawer-shell');
+
+    const head = el('div', 'adm-drawer-head');
+    const headCopy = el('div');
+    const h2 = el('h2', '', isApprove ? d.drawerApproveChoir : d.drawerEditChoir);
+    h2.id = 'adm-drawer-title';
+    headCopy.append(h2, el('p', '', choir.slug));
+    const closeBtn = el('button', 'adm-drawer-close', '×');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', closeAdminDrawer);
+    head.append(headCopy, closeBtn);
+
+    const body = el('div', 'adm-drawer-body');
+    const errAlert = el('p', 'auth-alert is-warn'); errAlert.hidden = true;
+    body.appendChild(errAlert);
+
+    const fEsWrap = el('div', 'adm-field');
+    fEsWrap.appendChild(el('label', '', d.lblChoirEs));
+    const fEs = document.createElement('input');
+    fEs.type = 'text'; fEs.maxLength = 60; fEs.required = true; fEs.value = choir.nameEs || '';
+    fEsWrap.appendChild(fEs);
+
+    const fEnWrap = el('div', 'adm-field');
+    fEnWrap.appendChild(el('label', '', d.lblChoirEn));
+    const fEn = document.createElement('input');
+    fEn.type = 'text'; fEn.maxLength = 60; fEn.required = true; fEn.value = choir.nameEn || choir.nameEs || '';
+    fEnWrap.appendChild(fEn);
+    body.append(fEsWrap, fEnWrap);
+
+    const foot = el('div', 'adm-drawer-foot');
+    const footRight = el('div', 'adm-drawer-foot-right');
+    const cancelBtn = el('button', 'adm-btn-neutral', d.cancelBtn); cancelBtn.type = 'button'; cancelBtn.addEventListener('click', closeAdminDrawer);
+    const saveLbl = isApprove ? d.approveChoir : d.drawerSaveChurch;
+    const saveBtn = el('button', 'adm-btn-primary', saveLbl); saveBtn.type = 'submit';
+    footRight.append(cancelBtn, saveBtn);
+    foot.appendChild(footRight);
+
+    shell.append(head, body, foot);
+    shell.addEventListener('submit', async e => {
+      e.preventDefault();
+      const nameEs = fEs.value.trim(), nameEn = fEn.value.trim();
+      if (nameEs.length < 2 || nameEn.length < 2) {
+        errAlert.textContent = d.admActionErr; errAlert.hidden = false; return;
+      }
+      saveBtn.disabled = true; saveBtn.textContent = d.drawerSaving;
+      const endpoint = isApprove
+        ? `/mod/choirs/${encodeURIComponent(choir.slug)}/approve`
+        : `/mod/choirs/${encodeURIComponent(choir.slug)}`;
+      const res = await window.EBPAuth.apiFetch(endpoint, {
+        method: isApprove ? 'POST' : 'PUT',
+        body: { nameEs, nameEn },
+      });
+      if (res.ok) {
+        closeAdminDrawer();
+        showAdminToast(isApprove ? d.toastApproved : d.toastSaved);
+        await loadAllAdminData();
+      } else {
+        errAlert.textContent = d.admActionErr; errAlert.hidden = false;
+        saveBtn.disabled = false; saveBtn.textContent = saveLbl;
+      }
+    });
+
+    dlg.appendChild(shell);
+    dlg.onclick = e => { if (e.target === dlg) closeAdminDrawer(); };
+    dlg.showModal();
+  }
+
+  async function openRepertoireDrawer(choir) {
+    const dlg = $('adm-drawer');
+    if (!dlg || !choir?.slug) return;
+    const d = t();
+    dlg.innerHTML = '';
+    const shell = el('form', 'adm-drawer-shell');
+
+    const head = el('div', 'adm-drawer-head');
+    const headCopy = el('div');
+    const h2 = el('h2', '', `${d.drawerRepTitle} · ${choir.nameEs || choir.slug}`);
+    h2.id = 'adm-drawer-title';
+    headCopy.append(h2, el('p', '', choir.slug));
+    const closeBtn = el('button', 'adm-drawer-close', '×');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', closeAdminDrawer);
+    head.append(headCopy, closeBtn);
+
+    const body = el('div', 'adm-drawer-body');
+    const errAlert = el('p', 'auth-alert is-warn'); errAlert.hidden = true;
+    body.appendChild(errAlert);
+
+    const fTitleWrap = el('div', 'adm-field');
+    fTitleWrap.appendChild(el('label', '', d.lblRepTitle));
+    const fTitle = document.createElement('input');
+    fTitle.type = 'text'; fTitle.maxLength = 100; fTitle.required = true;
+    fTitleWrap.appendChild(fTitle);
+
+    const fNotesWrap = el('div', 'adm-field');
+    fNotesWrap.appendChild(el('label', '', d.lblRepNotes));
+    const fNotes = document.createElement('textarea');
+    fNotes.maxLength = 1000;
+    fNotesWrap.appendChild(fNotes);
+
+    const fHymnsWrap = el('div', 'adm-field');
+    fHymnsWrap.appendChild(el('label', '', d.lblRepHymns));
+    const fHymns = document.createElement('textarea');
+    fHymns.placeholder = '1, 24, 364, E12';
+    fHymnsWrap.append(fHymns, el('p', 'adm-field-hint', d.repHymnsHint));
+
+    const previewChips = el('div', 'adm-rep-hymns-preview');
+    const parseRepIds = raw => {
+      const tokens = String(raw || '').split(/[\n,;]+/).flatMap(part => {
+        const trimmed = part.trim();
+        if (!trimmed) return [];
+        if (/^(E)?\d{1,4}\s+[AB]$/i.test(trimmed)) return [trimmed.replace(/\s+/g, ' ').toUpperCase()];
+        return trimmed.split(/\s+/).filter(Boolean);
+      });
+      const out = [];
+      for (const tok of tokens) {
+        const clean = tok.replace(/^#/, '').trim().toUpperCase();
+        if (/^(E)?\d{1,4}( [AB])?$/.test(clean) && !out.includes(clean)) out.push(clean);
+      }
+      return out.slice(0, 100);
+    };
+    const renderPreview = () => {
+      previewChips.innerHTML = '';
+      parseRepIds(fHymns.value).forEach(id => {
+        const info = lookupHymn(id);
+        previewChips.appendChild(el('span', 'adm-chip', info?.title ? `${id} · ${info.title}` : id));
+      });
+    };
+    fHymns.addEventListener('input', renderPreview);
+    body.append(fTitleWrap, fNotesWrap, fHymnsWrap, previewChips);
+
+    const foot = el('div', 'adm-drawer-foot');
+    const footRight = el('div', 'adm-drawer-foot-right');
+    const cancelBtn = el('button', 'adm-btn-neutral', d.cancelBtn); cancelBtn.type = 'button'; cancelBtn.addEventListener('click', closeAdminDrawer);
+    const saveBtn = el('button', 'adm-btn-primary', d.drawerSaveChurch); saveBtn.type = 'submit';
+    footRight.append(cancelBtn, saveBtn);
+    foot.appendChild(footRight);
+
+    shell.append(head, body, foot);
+    shell.addEventListener('submit', async e => {
+      e.preventDefault();
+      errAlert.hidden = true;
+      const title = fTitle.value.trim();
+      const hymnIds = parseRepIds(fHymns.value);
+      if (!title || !hymnIds.length) {
+        errAlert.textContent = d.repInvalid; errAlert.hidden = false; return;
+      }
+      saveBtn.disabled = true; saveBtn.textContent = d.drawerSaving;
+      const res = await window.EBPAuth.apiFetch('/mod/choirs/repertoire', {
+        method: 'PUT',
+        body: { choir: choir.slug, title, notes: fNotes.value.trim(), hymnIds },
+      });
+      if (res.ok) {
+        closeAdminDrawer();
+        showAdminToast(d.toastSaved);
+      } else {
+        errAlert.textContent = d.admActionErr; errAlert.hidden = false;
+        saveBtn.disabled = false; saveBtn.textContent = d.drawerSaveChurch;
+      }
+    });
+
+    dlg.appendChild(shell);
+    dlg.onclick = e => { if (e.target === dlg) closeAdminDrawer(); };
+    dlg.showModal();
+
+    // Load current repertoire if any
+    try {
+      const res = await window.EBPAuth.apiFetch(`/choirs/repertoire?choir=${encodeURIComponent(choir.slug)}`);
+      const curRep = res.ok && Array.isArray(res.data?.repertoires) ? res.data.repertoires[0] : null;
+      if (curRep) {
+        fTitle.value = curRep.title || '';
+        fNotes.value = curRep.notes || '';
+        fHymns.value = Array.isArray(curRep.hymnIds) ? curRep.hymnIds.join(', ') : '';
+        renderPreview();
+      }
+    } catch {}
+  }
+
+  function getActiveKbItems() {
+    const pane = $(`adm-pane-${admTab}`);
+    if (!pane || pane.hidden) return [];
+    return [...pane.querySelectorAll('.adm-card, .adm-reaction-row')];
+  }
+
+  function applyKbFocus(idx) {
+    const items = getActiveKbItems();
+    items.forEach(elNode => elNode.classList.remove('is-kb-focus'));
+    if (!items.length || idx < 0) { kbFocusIndex = -1; return; }
+    kbFocusIndex = Math.max(0, Math.min(items.length - 1, idx));
+    const target = items[kbFocusIndex];
+    target.classList.add('is-kb-focus');
+    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function handleAdminKeydown(e) {
+    if (wsTab !== 'admin' || !window.EBPAuth?.isAdmin?.()) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.querySelector('dialog[open]')) return;
+    if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const key = e.key;
+    if (key === '?') {
+      e.preventDefault();
+      openShortcutsDialog();
+      return;
+    }
+    if (key === 'Escape') {
+      if (bulkSelection.size) { e.preventDefault(); clearBulkSelection(true); return; }
+      if (kbFocusIndex >= 0) { e.preventDefault(); applyKbFocus(-1); return; }
+      return;
+    }
+    const items = getActiveKbItems();
+    if (!items.length) return;
+    if (key === 'j' || key === 'J' || key === 'ArrowDown') {
+      e.preventDefault();
+      applyKbFocus(kbFocusIndex < 0 ? 0 : kbFocusIndex + 1);
+    } else if (key === 'k' || key === 'K' || key === 'ArrowUp') {
+      e.preventDefault();
+      applyKbFocus(kbFocusIndex <= 0 ? 0 : kbFocusIndex - 1);
+    } else if (kbFocusIndex >= 0 && items[kbFocusIndex]) {
+      const activeCard = items[kbFocusIndex];
+      if (key === 'a' || key === 'A') {
+        const b = activeCard.querySelector('[data-kb-approve]');
+        if (b && !b.disabled) { e.preventDefault(); b.click(); }
+      } else if (key === 'r' || key === 'R') {
+        const b = activeCard.querySelector('[data-kb-reject]');
+        if (b && !b.disabled) { e.preventDefault(); b.click(); }
+      } else if (key === 'e' || key === 'E') {
+        const b = activeCard.querySelector('[data-kb-edit]');
+        if (b && !b.disabled) { e.preventDefault(); b.click(); }
+      }
+    }
   }
 
   async function loadAllAdminData() {
@@ -1532,6 +2639,7 @@
     }
     const qs = new URLSearchParams({ filter: cmtFilter });
     if (cmtQuery.trim()) qs.set('q', cmtQuery.trim().slice(0, 100));
+    if (cmtUserFilter?.id) qs.set('userId', cmtUserFilter.id);
     const res = await window.EBPAuth.apiFetch(`/mod/comments?${qs.toString()}`);
     if (res.ok && Array.isArray(res.data?.comments)) {
       admState.comments = res.data.comments;
@@ -1539,7 +2647,7 @@
     renderAdminComments();
   }
 
-  async function runAdminMutation(path, method, buttons, afterFn, bodyOverride) {
+  async function runAdminMutation(path, method, buttons, afterFn, bodyOverride, toastOpts = null) {
     buttons.forEach(b => { b.disabled = true; });
     try {
       const res = await window.EBPAuth.apiFetch(path, {
@@ -1547,10 +2655,10 @@
         body: bodyOverride !== undefined ? bodyOverride : (method === 'POST' ? {} : undefined),
       });
       if (!res.ok) throw new Error('err');
-      showAlert($('adm-status'), t().admActionOk, 'success');
+      showAdminToast(toastOpts?.msg || t().admActionOk, toastOpts || {});
       await (afterFn ? afterFn() : loadAllAdminData());
     } catch {
-      showAlert($('adm-status'), t().admActionErr, 'warn');
+      showAdminToast(t().admActionErr, { kind: 'warn' });
       buttons.forEach(b => { b.disabled = false; });
     }
   }
@@ -1741,6 +2849,9 @@
     document.querySelectorAll('[data-usr-filter]').forEach(btn => {
       btn.classList.toggle('is-active', btn.dataset.usrFilter === usrFilter);
     });
+    document.querySelectorAll('[data-usr-view]').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.usrView === usrView);
+    });
     const searchEl = $('adm-usr-search');
     if (searchEl) searchEl.placeholder = d.usrSearchPh;
 
@@ -1750,6 +2861,107 @@
     }
 
     const meId = window.EBPAuth.getUser()?.id;
+    const openMemberComments = u => {
+      if (!u?.id) return;
+      cmtUserFilter = { id: u.id, name: u.name || u.email || 'Miembro' };
+      cmtFilter = 'active';
+      cmtQuery = '';
+      if ($('adm-cmt-search')) $('adm-cmt-search').value = '';
+      setAdminSection('comments');
+      void loadAdminComments();
+    };
+
+    if (usrView === 'table') {
+      const wrap = el('div', 'adm-table-wrap');
+      const tbl = el('table', 'adm-table');
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      [d.colMember, d.colAuth, d.colStatus, d.colMinistry, d.colActions].forEach(lbl => hr.appendChild(el('th', '', lbl)));
+      thead.appendChild(hr);
+      tbl.appendChild(thead);
+      const tbody = document.createElement('tbody');
+      admState.users.forEach(u => {
+        const tr = document.createElement('tr');
+        const tdUser = document.createElement('td');
+        const uCell = el('div', 'adm-tbl-user');
+        const av = el('div', 'adm-tbl-av');
+        if (typeof u.avatarUrl === 'string' && u.avatarUrl.startsWith(window.EBPAuth.AVATAR_CDN_PREFIX)) {
+          const img = document.createElement('img');
+          img.src = u.avatarUrl;
+          img.alt = '';
+          img.referrerPolicy = 'no-referrer';
+          av.appendChild(img);
+        } else {
+          av.textContent = (u.initials || 'U').slice(0, 2).toUpperCase();
+        }
+        const uInfo = el('div');
+        uInfo.append(el('span', 'adm-tbl-name', u.name || u.email), el('span', 'adm-tbl-sub', u.email || ''));
+        uCell.append(av, uInfo);
+        tdUser.appendChild(uCell);
+
+        const authParts = [];
+        if (Array.isArray(u.providers)) {
+          if (u.providers.includes('apple')) authParts.push('Apple');
+          if (u.providers.includes('google')) authParts.push('Google');
+        }
+        if (u.hasPassword || !authParts.length) authParts.push(d.provEmailChip);
+        const tdAuth = document.createElement('td');
+        tdAuth.append(el('span', 'adm-tbl-name', authParts.join(' · ')), el('span', 'adm-tbl-sub', fmtRelative(u.lastLoginAt)));
+
+        const tdStatus = document.createElement('td');
+        const sChips = el('div', 'adm-chips');
+        if (u.suspended_at) sChips.appendChild(el('span', 'adm-chip is-warn', d.usrFilterSuspended));
+        if (u.activeSessions > 0) {
+          const sc = el('span', 'adm-chip is-green');
+          sc.append(el('span', 'adm-live-dot'), document.createTextNode(String(u.activeSessions)));
+          sChips.appendChild(sc);
+        }
+        sChips.appendChild(el('span', 'adm-chip' + (u.emailVerified ? ' is-green' : ''), u.emailVerified ? '✓' : '—'));
+        tdStatus.appendChild(sChips);
+
+        const tdMin = document.createElement('td');
+        const minLine = [u.ministry ? ministryLabel(u.ministry) : null, u.choir ? choirLabel(u.choir) : null].filter(Boolean).join(' · ') || '—';
+        const chLine = u.churchName ? churchDisplayName(u.churchName) : (u.location || '—');
+        tdMin.append(el('span', 'adm-tbl-name', minLine), el('span', 'adm-tbl-sub', `${chLine} · ${u.commentsCount || 0} cmt`));
+
+        const tdActs = document.createElement('td');
+        const acts = el('div', 'adm-tbl-acts');
+        if (u.id) {
+          const cBtn = el('button', 'adm-tbl-btn', d.actViewComments); cBtn.type = 'button';
+          cBtn.addEventListener('click', () => openMemberComments(u));
+          acts.appendChild(cBtn);
+          if (VALID_USER_ID_RE.test(u.id)) {
+            const pLink = el('a', 'adm-tbl-btn', d.actViewProfile);
+            pLink.href = `/member/?id=${encodeURIComponent(u.id)}`;
+            pLink.target = '_blank'; pLink.rel = 'noopener noreferrer';
+            acts.appendChild(pLink);
+          }
+        }
+        if (u.id && u.id !== meId) {
+          if (u.ministry === 'obispo') {
+            const obBtn = el('button', 'adm-tbl-btn', u.badgeVerified ? d.actRevokeObispo : d.actVerifyObispo); obBtn.type = 'button';
+            obBtn.addEventListener('click', () => runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/verify-obispo`, 'POST', [obBtn], () => Promise.all([loadAdminUsers(), refreshOverviewQuietly()]), { verified: !u.badgeVerified }));
+            acts.appendChild(obBtn);
+          }
+          const suspBtn = el('button', 'adm-tbl-btn' + (u.suspended_at ? '' : ' is-danger'), u.suspended_at ? d.restoreUser : d.suspendUser);
+          suspBtn.type = 'button';
+          suspBtn.addEventListener('click', () => {
+            if (!u.suspended_at && !window.confirm(d.confirmSuspend)) return;
+            void runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/${u.suspended_at ? 'restore' : 'suspend'}`, 'POST', [suspBtn], () => Promise.all([loadAdminUsers(), refreshOverviewQuietly()]));
+          });
+          acts.appendChild(suspBtn);
+        }
+        tdActs.appendChild(acts);
+
+        tr.append(tdUser, tdAuth, tdStatus, tdMin, tdActs);
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      wrap.appendChild(tbl);
+      list.appendChild(wrap);
+      return;
+    }
+
     admState.users.forEach(u => {
       const card = el('article', 'adm-card');
       const head = el('div', 'adm-card-head');
@@ -1760,6 +2972,7 @@
         const img = document.createElement('img');
         img.src = u.avatarUrl;
         img.alt = '';
+        img.referrerPolicy = 'no-referrer';
         av.appendChild(img);
       } else {
         av.textContent = (u.initials || 'U').slice(0, 2).toUpperCase();
@@ -1814,24 +3027,36 @@
       });
       card.appendChild(facts);
 
+      const actions = el('div', 'adm-actions');
+      if (u.id) {
+        const viewCmtBtn = el('button', 'adm-btn-neutral', `${d.actViewComments}${u.commentsCount ? ` (${u.commentsCount})` : ''}`);
+        viewCmtBtn.type = 'button';
+        viewCmtBtn.addEventListener('click', () => openMemberComments(u));
+        actions.appendChild(viewCmtBtn);
+        if (VALID_USER_ID_RE.test(u.id)) {
+          const profLink = el('a', 'adm-btn-neutral', d.actViewProfile);
+          profLink.href = `/member/?id=${encodeURIComponent(u.id)}`;
+          profLink.target = '_blank'; profLink.rel = 'noopener noreferrer';
+          actions.appendChild(profLink);
+        }
+      }
       if (u.id && u.id !== meId) {
-        const actions = el('div', 'adm-actions');
         if (!u.emailVerified) {
           const vBtn = el('button', 'adm-btn-approve', d.actVerifyEmail); vBtn.type = 'button';
-          vBtn.addEventListener('click', () => runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/verify-email`, 'POST', [vBtn], () => Promise.all([loadAdminUsers(), loadAllAdminData()])));
+          vBtn.addEventListener('click', () => runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/verify-email`, 'POST', [vBtn], () => Promise.all([loadAdminUsers(), refreshOverviewQuietly()])));
           actions.appendChild(vBtn);
         }
         if (u.ministry === 'obispo') {
           const obBtn = el('button', u.badgeVerified ? 'adm-btn-neutral' : 'adm-btn-approve', u.badgeVerified ? d.actRevokeObispo : d.actVerifyObispo);
           obBtn.type = 'button';
-          obBtn.addEventListener('click', () => runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/verify-obispo`, 'POST', [obBtn], () => Promise.all([loadAdminUsers(), loadAllAdminData()]), { verified: !u.badgeVerified }));
+          obBtn.addEventListener('click', () => runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/verify-obispo`, 'POST', [obBtn], () => Promise.all([loadAdminUsers(), refreshOverviewQuietly()]), { verified: !u.badgeVerified }));
           actions.appendChild(obBtn);
         }
         if (u.activeSessions > 0) {
           const revBtn = el('button', 'adm-btn-neutral', d.actRevokeSessions); revBtn.type = 'button';
           revBtn.addEventListener('click', () => {
             if (!window.confirm(d.confirmRevokeSessions)) return;
-            void runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/revoke-sessions`, 'POST', [revBtn], () => Promise.all([loadAdminUsers(), loadAllAdminData()]));
+            void runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/revoke-sessions`, 'POST', [revBtn], () => Promise.all([loadAdminUsers(), refreshOverviewQuietly()]));
           });
           actions.appendChild(revBtn);
         }
@@ -1844,11 +3069,11 @@
         suspBtn.type = 'button';
         suspBtn.addEventListener('click', () => {
           if (!u.suspended_at && !window.confirm(d.confirmSuspend)) return;
-          void runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/${u.suspended_at ? 'restore' : 'suspend'}`, 'POST', [suspBtn], () => Promise.all([loadAdminUsers(), loadAllAdminData()]));
+          void runAdminMutation(`/mod/users/${encodeURIComponent(u.id)}/${u.suspended_at ? 'restore' : 'suspend'}`, 'POST', [suspBtn], () => Promise.all([loadAdminUsers(), refreshOverviewQuietly()]));
         });
         actions.appendChild(suspBtn);
-        card.appendChild(actions);
       }
+      if (actions.children.length) card.appendChild(actions);
 
       list.appendChild(card);
     });
@@ -2039,6 +3264,7 @@
       recCard.appendChild(miniList);
     }
 
+    renderAdminTrustBanner();
     renderAdminTrustedDevices();
 
     // 2. Accounts & Logins
@@ -2105,25 +3331,41 @@
           }
 
           const actions = el('div', 'adm-actions');
-          const okBtn = el('button', 'adm-btn-approve', d.approveUpdate); okBtn.type = 'button';
-          const noBtn = el('button', 'adm-btn-reject', d.rejectUpdate); noBtn.type = 'button';
-          okBtn.addEventListener('click', () => runAdminMutation(`/mod/church-updates/${encodeURIComponent(item.id)}/approve`, 'POST', [okBtn, noBtn]));
-          noBtn.addEventListener('click', () => runAdminMutation(`/mod/church-updates/${encodeURIComponent(item.id)}/reject`, 'POST', [okBtn, noBtn]));
-          actions.append(okBtn, noBtn);
+          const okBtn = el('button', 'adm-btn-approve', d.approveUpdate); okBtn.type = 'button'; okBtn.dataset.kbApprove = '1';
+          const editBtn = el('button', 'adm-btn-neutral', d.editAndPublish); editBtn.type = 'button'; editBtn.dataset.kbEdit = '1';
+          const noBtn = el('button', 'adm-btn-reject', d.rejectUpdate); noBtn.type = 'button'; noBtn.dataset.kbReject = '1';
+          okBtn.addEventListener('click', () => runAdminMutation(`/mod/church-updates/${encodeURIComponent(item.id)}/approve`, 'POST', [okBtn, editBtn, noBtn], async () => {
+            admState.updates = admState.updates.filter(x => x.id !== item.id);
+            renderAdminPanel();
+            void refreshOverviewQuietly();
+          }, {}, { msg: d.toastApproved }));
+          editBtn.addEventListener('click', () => openChurchDrawer('approve_update', item));
+          noBtn.addEventListener('click', () => runAdminMutation(`/mod/church-updates/${encodeURIComponent(item.id)}/reject`, 'POST', [okBtn, editBtn, noBtn], async () => {
+            admState.updates = admState.updates.filter(x => x.id !== item.id);
+            renderAdminPanel();
+            void refreshOverviewQuietly();
+          }, {}, { msg: d.toastRejected }));
+          actions.append(okBtn, editBtn, noBtn);
           card.appendChild(actions);
           upList.appendChild(card);
         });
       }
     }
 
-    // 4. Churches (Pending + Approved)
+    // 4. Churches (Pending + Approved Directory + Search + Inline Drawer)
     document.querySelectorAll('[data-ch-filter]').forEach(btn => {
       btn.classList.toggle('is-active', btn.dataset.chFilter === chFilter);
     });
+    const chSearchEl = $('adm-ch-search');
+    if (chSearchEl) chSearchEl.placeholder = d.chSearchPh;
     const chList = $('adm-list-churches');
     if (chList) {
       chList.innerHTML = '';
-      const listToShow = chFilter === 'approved' ? approvedChurchesList : pendingChurches;
+      const baseList = chFilter === 'approved' ? approvedChurchesList : pendingChurches;
+      const qNorm = chQuery.trim().toLowerCase();
+      const listToShow = qNorm
+        ? baseList.filter(c => [c.name, c.city, c.state, c.country, c.address, c.pastorName].filter(Boolean).join(' ').toLowerCase().includes(qNorm))
+        : baseList;
       if (!listToShow.length) {
         chList.appendChild(el('p', 'adm-empty', d.emptyChurches));
       } else {
@@ -2157,48 +3399,106 @@
           const strip = renderPhotoStrip(c.photos, d.propPhotos);
           if (strip) card.appendChild(strip);
 
+          const actions = el('div', 'adm-actions');
           if (c.status === 'pending') {
-            const actions = el('div', 'adm-actions');
-            const okBtn = el('button', 'adm-btn-approve', d.approveChurch); okBtn.type = 'button';
-            const noBtn = el('button', 'adm-btn-reject', d.rejectChurch); noBtn.type = 'button';
-            okBtn.addEventListener('click', () => runAdminMutation(`/mod/churches/${encodeURIComponent(c.id)}/approve`, 'POST', [okBtn, noBtn]));
-            noBtn.addEventListener('click', () => runAdminMutation(`/mod/churches/${encodeURIComponent(c.id)}/reject`, 'POST', [okBtn, noBtn]));
-            actions.append(okBtn, noBtn);
-            card.appendChild(actions);
+            const okBtn = el('button', 'adm-btn-approve', d.approveChurch); okBtn.type = 'button'; okBtn.dataset.kbApprove = '1';
+            const edBtn = el('button', 'adm-btn-neutral', d.editAndApprove); edBtn.type = 'button'; edBtn.dataset.kbEdit = '1';
+            const noBtn = el('button', 'adm-btn-reject', d.rejectChurch); noBtn.type = 'button'; noBtn.dataset.kbReject = '1';
+            okBtn.addEventListener('click', () => runAdminMutation(`/mod/churches/${encodeURIComponent(c.id)}/approve`, 'POST', [okBtn, edBtn, noBtn], async () => {
+              c.status = 'approved'; c.verified = true;
+              renderAdminPanel();
+              void refreshOverviewQuietly();
+            }, {}, { msg: d.toastApproved }));
+            edBtn.addEventListener('click', () => openChurchDrawer('approve_church', c));
+            noBtn.addEventListener('click', () => runAdminMutation(`/mod/churches/${encodeURIComponent(c.id)}/reject`, 'POST', [okBtn, edBtn, noBtn], async () => {
+              admState.churches = admState.churches.filter(x => x.id !== c.id);
+              renderAdminPanel();
+              void refreshOverviewQuietly();
+            }, {}, { msg: d.toastRejected }));
+            actions.append(okBtn, edBtn, noBtn);
+          } else {
+            const edBtn = el('button', 'adm-btn-neutral', d.editBtn); edBtn.type = 'button'; edBtn.dataset.kbEdit = '1';
+            edBtn.addEventListener('click', () => openChurchDrawer('edit', c));
+            const mapBtn = el('a', 'adm-btn-neutral', d.viewOnMapShort);
+            mapBtn.href = `/churches/?id=${encodeURIComponent(c.id)}`;
+            mapBtn.target = '_blank'; mapBtn.rel = 'noopener noreferrer';
+            actions.append(edBtn, mapBtn);
           }
+          card.appendChild(actions);
           chList.appendChild(card);
         });
       }
     }
 
-    // 5. Choirs
+    // 5. Choirs (Pending + Approved + Built-in Repertoire Management)
     const choList = $('adm-list-choirs');
     if (choList) {
       choList.innerHTML = '';
-      if (!admState.choirs.length) {
+      const builtinSlugs = new Set(['esmirna', 'maranatha', 'filadelfia']);
+      const builtinRows = [
+        { slug: 'esmirna', nameEs: 'Coro Esmirna', nameEn: 'Esmirna Choir', status: 'approved', builtin: true },
+        { slug: 'maranatha', nameEs: 'Coro Maranatha', nameEn: 'Maranatha Choir', status: 'approved', builtin: true },
+        { slug: 'filadelfia', nameEs: 'Coro Filadelfia', nameEn: 'Filadelfia Choir', status: 'approved', builtin: true },
+      ];
+      const existingSlugs = new Set(admState.choirs.map(c => c.slug));
+      const allChoirs = [
+        ...admState.choirs.filter(c => c.status === 'pending'),
+        ...builtinRows.filter(b => !existingSlugs.has(b.slug)),
+        ...admState.choirs.filter(c => c.status === 'approved').map(c => ({ ...c, builtin: builtinSlugs.has(c.slug) })),
+      ];
+      if (!allChoirs.length) {
         choList.appendChild(el('p', 'adm-empty', d.emptyChoirs));
       } else {
-        admState.choirs.forEach(c => {
+        allChoirs.forEach(c => {
           const card = el('article', 'adm-card');
           const head = el('div', 'adm-card-head');
           const left = el('div');
           left.appendChild(el('h3', 'adm-card-title', `${c.nameEs || c.slug}${c.nameEn && c.nameEn !== c.nameEs ? ` · ${c.nameEn}` : ''}`));
-          const meta = [c.slug, c.churchContext || null, c.submittedByName ? `${d.submittedBy}: ${c.submittedByName}` : null, fmtDate(c.createdAt)].filter(Boolean).join(' · ');
+          const meta = [c.slug, c.churchContext || null, c.submittedByName ? `${d.submittedBy}: ${c.submittedByName}` : null, c.createdAt ? fmtDate(c.createdAt) : null].filter(Boolean).join(' · ');
           left.appendChild(el('p', 'adm-card-meta', meta));
           const chips = el('div', 'adm-chips');
+          if (c.builtin) chips.appendChild(el('span', 'adm-chip', d.choirBuiltinTag));
           chips.appendChild(el('span', 'adm-chip' + (c.status === 'approved' ? ' is-green' : ' is-warn'), c.status === 'approved' ? d.choirApprovedTag : d.choirPendingTag));
           head.append(left, chips);
           card.appendChild(head);
 
+          const actions = el('div', 'adm-actions');
           if (c.status === 'pending') {
-            const actions = el('div', 'adm-actions');
-            const okBtn = el('button', 'adm-btn-approve', d.approveChoir); okBtn.type = 'button';
-            const noBtn = el('button', 'adm-btn-reject', d.rejectChoir); noBtn.type = 'button';
-            okBtn.addEventListener('click', () => runAdminMutation(`/mod/choirs/${encodeURIComponent(c.slug)}/approve`, 'POST', [okBtn, noBtn]));
-            noBtn.addEventListener('click', () => runAdminMutation(`/mod/choirs/${encodeURIComponent(c.slug)}/reject`, 'POST', [okBtn, noBtn]));
-            actions.append(okBtn, noBtn);
-            card.appendChild(actions);
+            const okBtn = el('button', 'adm-btn-approve', d.approveChoir); okBtn.type = 'button'; okBtn.dataset.kbApprove = '1';
+            const edBtn = el('button', 'adm-btn-neutral', d.editAndApprove); edBtn.type = 'button'; edBtn.dataset.kbEdit = '1';
+            const noBtn = el('button', 'adm-btn-reject', d.rejectChoir); noBtn.type = 'button'; noBtn.dataset.kbReject = '1';
+            okBtn.addEventListener('click', () => runAdminMutation(`/mod/choirs/${encodeURIComponent(c.slug)}/approve`, 'POST', [okBtn, edBtn, noBtn], async () => {
+              c.status = 'approved';
+              renderAdminPanel();
+              void refreshOverviewQuietly();
+            }, {}, { msg: d.toastApproved }));
+            edBtn.addEventListener('click', () => openChoirEditDrawer(c, 'approve'));
+            noBtn.addEventListener('click', () => runAdminMutation(`/mod/choirs/${encodeURIComponent(c.slug)}/reject`, 'POST', [okBtn, edBtn, noBtn], async () => {
+              admState.choirs = admState.choirs.filter(x => x.slug !== c.slug);
+              renderAdminPanel();
+              void refreshOverviewQuietly();
+            }, {}, { msg: d.toastRejected }));
+            actions.append(okBtn, edBtn, noBtn);
+          } else {
+            const repBtn = el('button', 'adm-btn-neutral', d.choirRepertoireBtn); repBtn.type = 'button'; repBtn.dataset.kbEdit = '1';
+            repBtn.addEventListener('click', () => void openRepertoireDrawer(c));
+            actions.appendChild(repBtn);
+            if (!c.builtin) {
+              const renBtn = el('button', 'adm-btn-neutral', d.choirRenameBtn); renBtn.type = 'button';
+              renBtn.addEventListener('click', () => openChoirEditDrawer(c, 'rename'));
+              const delBtn = el('button', 'adm-btn-reject', d.choirDeleteBtn); delBtn.type = 'button'; delBtn.dataset.kbReject = '1';
+              delBtn.addEventListener('click', () => {
+                if (!window.confirm(d.confirmDeleteChoir)) return;
+                void runAdminMutation(`/mod/choirs/${encodeURIComponent(c.slug)}`, 'DELETE', [repBtn, renBtn, delBtn], async () => {
+                  admState.choirs = admState.choirs.filter(x => x.slug !== c.slug);
+                  renderAdminPanel();
+                  void refreshOverviewQuietly();
+                }, undefined, { msg: d.toastDeleted });
+              });
+              actions.append(renBtn, delBtn);
+            }
           }
+          card.appendChild(actions);
           choList.appendChild(card);
         });
       }
@@ -2207,35 +3507,96 @@
     // 6. Comments & Reports
     renderAdminComments();
 
-    // 7. Web Feedback Inbox
+    // 7. Web Feedback Inbox (Category Filters + Search + Hymn Link + Pre-filled Reply + Bulk Select)
+    document.querySelectorAll('[data-fb-filter]').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.fbFilter === fbFilter);
+    });
+    const fbSearchEl = $('adm-fb-search');
+    if (fbSearchEl) fbSearchEl.placeholder = d.fbSearchPh;
     const fbList = $('adm-list-feedback');
     if (fbList) {
       fbList.innerHTML = '';
-      if (!feedbackItems.length) {
+      const fbQ = fbQuery.trim().toLowerCase();
+      const visibleFeedback = feedbackItems.filter(item => {
+        if (fbFilter === 'lyrics_error' && item.category !== 'lyrics_error') return false;
+        if (fbFilter === 'audio' && !['audio_error', 'missing_audio', 'submit_audio'].includes(item.category)) return false;
+        if (fbFilter === 'suggestion' && item.category !== 'suggestion') return false;
+        if (fbFilter === 'other' && ['lyrics_error', 'audio_error', 'missing_audio', 'submit_audio', 'suggestion'].includes(item.category)) return false;
+        if (fbQ) {
+          const hay = [item.hymnRef, item.message, item.contactEmail, item.category, d.fbCats[item.category]].filter(Boolean).join(' ').toLowerCase();
+          if (!hay.includes(fbQ)) return false;
+        }
+        return true;
+      });
+      if (!visibleFeedback.length) {
         fbList.appendChild(el('p', 'adm-empty', d.emptyFeedback));
       } else {
-        feedbackItems.forEach(item => {
-          const card = el('article', 'adm-card');
+        const selRow = el('div', 'adm-bulk-select-row');
+        const selAllLbl = document.createElement('label');
+        const selAllChk = document.createElement('input');
+        selAllChk.type = 'checkbox';
+        selAllChk.className = 'adm-sel-check';
+        selAllChk.checked = bulkScope === 'feedback' && visibleFeedback.every(x => bulkSelection.has(x.id));
+        selAllChk.addEventListener('change', () => {
+          visibleFeedback.forEach(x => toggleBulkItem('feedback', x.id, selAllChk.checked));
+          renderAdminPanel();
+        });
+        selAllLbl.append(selAllChk, document.createTextNode(d.selectAllVisible(visibleFeedback.length)));
+        selRow.appendChild(selAllLbl);
+        fbList.appendChild(selRow);
+
+        visibleFeedback.forEach(item => {
+          const selected = bulkScope === 'feedback' && bulkSelection.has(item.id);
+          const card = el('article', 'adm-card' + (selected ? ' is-selected' : ''));
           const head = el('div', 'adm-card-head');
+          const titleRow = el('div', 'adm-card-title-row');
+          const chk = document.createElement('input');
+          chk.type = 'checkbox'; chk.className = 'adm-sel-check'; chk.checked = selected;
+          chk.setAttribute('aria-label', item.hymnRef || item.category || 'Select');
+          chk.addEventListener('change', () => {
+            toggleBulkItem('feedback', item.id, chk.checked);
+            card.classList.toggle('is-selected', chk.checked);
+          });
           const left = el('div');
           const catLbl = d.fbCats[item.category] || item.category;
-          left.appendChild(el('h3', 'adm-card-title', item.hymnRef ? `${catLbl} · ${item.hymnRef}` : catLbl));
+          const hymnInfo = lookupHymn(item.hymnRef);
+          left.appendChild(el('h3', 'adm-card-title', hymnInfo ? `${catLbl} · ${hymnInfo.label}` : (item.hymnRef ? `${catLbl} · ${item.hymnRef}` : catLbl)));
           left.appendChild(el('p', 'adm-card-meta', [fmtDate(item.createdAt), item.platform ? item.platform.toUpperCase() : '', item.contactEmail || ''].filter(Boolean).join(' · ')));
+          titleRow.append(chk, left);
           const chips = el('div', 'adm-chips');
           chips.appendChild(el('span', 'adm-chip', item.emailSent ? d.emailDelivered : d.emailNotSent));
-          head.append(left, chips);
+          head.append(titleRow, chips);
           card.appendChild(head);
 
           card.appendChild(el('p', 'adm-body-text', item.message));
 
           const actions = el('div', 'adm-actions');
+          if (hymnInfo) {
+            const openH = el('a', 'adm-btn-neutral', d.openHymnRef(hymnInfo.shortTag));
+            openH.href = hymnInfo.url;
+            openH.target = '_blank'; openH.rel = 'noopener noreferrer';
+            actions.appendChild(openH);
+          }
           if (item.contactEmail) {
+            const isEn = getLang() === 'en';
+            const subj = hymnInfo
+              ? (isEn ? `Himnario El Buen Pastor — ${hymnInfo.label}` : `Himnario El Buen Pastor — ${hymnInfo.label}`)
+              : `Himnario El Buen Pastor — ${catLbl}`;
+            const bodyTpl = isEn
+              ? `Peace of the Lord,\n\nThank you for writing about ${hymnInfo ? hymnInfo.label : catLbl}. We have reviewed your message and updated it.\n\nGod bless you.`
+              : `Paz del Señor,\n\nMuchas gracias por avisarnos acerca de ${hymnInfo ? hymnInfo.label : catLbl}. Ya revisamos tu mensaje y lo atendimos.\n\nDios le bendiga.`;
             const reply = el('a', 'ws-pill-btn', d.replyEmail);
-            reply.href = `mailto:${encodeURIComponent(item.contactEmail)}?subject=${encodeURIComponent('Himnario El Buen Pastor')}`;
+            reply.href = `mailto:${encodeURIComponent(item.contactEmail)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(bodyTpl)}`;
             actions.appendChild(reply);
           }
-          const delBtn = el('button', 'adm-btn-reject', d.archiveFeedback); delBtn.type = 'button';
-          delBtn.addEventListener('click', () => runAdminMutation(`/mod/feedback/${encodeURIComponent(item.id)}`, 'DELETE', [delBtn]));
+          const delBtn = el('button', 'adm-btn-reject', d.archiveFeedback); delBtn.type = 'button'; delBtn.dataset.kbReject = '1';
+          delBtn.addEventListener('click', () => runAdminMutation(`/mod/feedback/${encodeURIComponent(item.id)}`, 'DELETE', [delBtn], async () => {
+            admState.feedback = admState.feedback.filter(x => x.id !== item.id);
+            bulkSelection.delete(item.id);
+            renderBulkBar();
+            renderAdminPanel();
+            void refreshOverviewQuietly();
+          }, undefined, { msg: d.toastArchivedFb }));
           actions.appendChild(delBtn);
           card.appendChild(actions);
           fbList.appendChild(card);
@@ -2243,20 +3604,46 @@
       }
     }
 
-    // 8. Hymn Reactions
+    // 8. Hymn Reactions (Sort Pills + Search + Real Hymn Titles & Fixed URLs)
+    document.querySelectorAll('[data-react-sort]').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.reactSort === reactSort);
+    });
+    const rSearchEl = $('adm-react-search');
+    if (rSearchEl) rSearchEl.placeholder = d.reactSearchPh;
     const rList = $('adm-list-reactions');
     if (rList) {
       rList.innerHTML = '';
-      if (!admState.reactions.length) {
+      const rQ = reactQuery.trim().toLowerCase();
+      const sorted = [...admState.reactions]
+        .map(h => ({ ...h, info: lookupHymn(h.hymnId) }))
+        .filter(h => {
+          if (!rQ) return true;
+          const hay = [h.hymnId, h.info?.id, h.info?.number, h.info?.title, h.info?.label].filter(Boolean).join(' ').toLowerCase();
+          return hay.includes(rQ);
+        })
+        .sort((a, b) => {
+          if (reactSort === 'dislikes') {
+            return (Number(b.dislikesCount || 0) - Number(a.dislikesCount || 0))
+              || (Number(b.likesCount || 0) - Number(a.likesCount || 0));
+          }
+          if (reactSort === 'likes') {
+            return (Number(b.likesCount || 0) - Number(a.likesCount || 0))
+              || (Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+          }
+          return Number(b.updatedAt || 0) - Number(a.updatedAt || 0);
+        });
+      if (!sorted.length) {
         rList.appendChild(el('p', 'adm-empty', d.emptyReactions));
       } else {
-        admState.reactions.forEach(h => {
+        sorted.forEach(h => {
           const row = el('div', 'adm-reaction-row');
           const left = el('div');
-          const rawSlug = String(h.hymnId || '');
-          const linkId = rawSlug.replace(/-/g, ' ').toUpperCase();
-          const a = el('a', 'adm-reaction-link', `${d.hymnLbl} ${linkId} ↗`);
-          a.href = `/himnos/${encodeURIComponent(linkId)}`;
+          const fallbackId = String(h.hymnId || '').replace(/^hymn[-:]/i, '').replace(/-/g, ' ').toUpperCase();
+          const label = h.info ? `${h.info.label} ↗` : `${d.hymnLbl} ${fallbackId} ↗`;
+          const href = h.info ? h.info.url : `/himnos/${encodeURIComponent(fallbackId)}`;
+          const a = el('a', 'adm-reaction-link', label);
+          a.href = href;
+          a.target = '_blank'; a.rel = 'noopener noreferrer';
           left.appendChild(a);
           if (h.updatedAt) left.appendChild(el('p', 'adm-card-meta', fmtRelative(h.updatedAt)));
 
@@ -2270,6 +3657,8 @@
         });
       }
     }
+
+    renderBulkBar();
   }
 
   function renderAdminComments() {
@@ -2287,85 +3676,213 @@
       searchEl.hidden = cmtFilter === 'reports';
     }
 
+    const chipBox = $('adm-cmt-user-chip');
+    if (chipBox) {
+      if (cmtUserFilter && cmtFilter !== 'reports') {
+        chipBox.innerHTML = '';
+        chipBox.appendChild(el('span', '', d.cmtFilteredBy(cmtUserFilter.name)));
+        const clr = el('button', '', '×');
+        clr.type = 'button';
+        clr.setAttribute('aria-label', d.bulkClear);
+        clr.addEventListener('click', () => {
+          cmtUserFilter = null;
+          void loadAdminComments();
+        });
+        chipBox.appendChild(clr);
+        chipBox.hidden = false;
+      } else {
+        chipBox.hidden = true;
+        chipBox.innerHTML = '';
+      }
+    }
+
+    const appendHymnMeta = (parent, verseId, tailParts = []) => {
+      const p = el('p', 'adm-card-meta');
+      const hInfo = lookupHymn(verseId);
+      if (hInfo) {
+        const a = el('a', 'adm-inline-hymn-link', `${hInfo.label} ↗`);
+        a.href = hInfo.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        p.appendChild(a);
+      } else {
+        p.appendChild(document.createTextNode(`${d.hymnLbl} ${verseId || '—'}`));
+      }
+      const tail = tailParts.filter(Boolean).join(' · ');
+      if (tail) p.appendChild(document.createTextNode(` · ${tail}`));
+      parent.appendChild(p);
+    };
+
     if (cmtFilter === 'reports') {
       if (!admState.reports.length) {
         list.appendChild(el('p', 'adm-empty', d.emptyReports));
+        renderBulkBar();
         return;
       }
+      const selRow = el('div', 'adm-bulk-select-row');
+      const selAllLbl = document.createElement('label');
+      const selAllChk = document.createElement('input');
+      selAllChk.type = 'checkbox'; selAllChk.className = 'adm-sel-check';
+      selAllChk.checked = bulkScope === 'reports' && admState.reports.every(x => bulkSelection.has(x.id));
+      selAllChk.addEventListener('change', () => {
+        admState.reports.forEach(x => toggleBulkItem('reports', x.id, selAllChk.checked));
+        renderAdminComments();
+      });
+      selAllLbl.append(selAllChk, document.createTextNode(d.selectAllVisible(admState.reports.length)));
+      selRow.appendChild(selAllLbl);
+      list.appendChild(selRow);
+
       admState.reports.forEach(r => {
-        const card = el('article', 'adm-card');
+        const selected = bulkScope === 'reports' && bulkSelection.has(r.id);
+        const card = el('article', 'adm-card' + (selected ? ' is-selected' : ''));
         const head = el('div', 'adm-card-head');
+        const titleRow = el('div', 'adm-card-title-row');
+        const chk = document.createElement('input');
+        chk.type = 'checkbox'; chk.className = 'adm-sel-check'; chk.checked = selected;
+        chk.addEventListener('change', () => {
+          toggleBulkItem('reports', r.id, chk.checked);
+          card.classList.toggle('is-selected', chk.checked);
+        });
         const left = el('div');
         left.appendChild(el('h3', 'adm-card-title', r.author_name || 'Miembro'));
-        left.appendChild(el('p', 'adm-card-meta', [`${d.hymnLbl} ${r.verse_id || '—'}`, fmtDate(r.created_at)].join(' · ')));
+        appendHymnMeta(left, r.verse_id, [fmtDate(r.created_at)]);
+        titleRow.append(chk, left);
         const chips = el('div', 'adm-chips');
         chips.appendChild(el('span', 'adm-chip is-warn', `${d.reasonLbl} ${r.reason || 'report'}`));
-        head.append(left, chips);
+        head.append(titleRow, chips);
         card.appendChild(head);
 
         card.appendChild(el('p', 'adm-body-text', r.body || ''));
         if (r.details) card.appendChild(el('p', 'adm-card-meta', `${d.noteLbl} ${r.details}`));
 
         const actions = el('div', 'adm-actions');
-        const hideBtn = el('button', 'adm-btn-reject', d.hideComment); hideBtn.type = 'button';
-        const dismBtn = el('button', 'adm-btn-neutral', d.dismissReport); dismBtn.type = 'button';
-        hideBtn.addEventListener('click', () => runAdminMutation(`/mod/comments/${encodeURIComponent(r.comment_id)}/hide`, 'POST', [hideBtn, dismBtn]));
-        dismBtn.addEventListener('click', () => runAdminMutation(`/mod/reports/${encodeURIComponent(r.id)}/dismiss`, 'POST', [hideBtn, dismBtn]));
+        const hideBtn = el('button', 'adm-btn-reject', d.hideComment); hideBtn.type = 'button'; hideBtn.dataset.kbReject = '1';
+        const dismBtn = el('button', 'adm-btn-neutral', d.dismissReport); dismBtn.type = 'button'; dismBtn.dataset.kbApprove = '1';
+        hideBtn.addEventListener('click', () => runAdminMutation(`/mod/comments/${encodeURIComponent(r.comment_id)}/hide`, 'POST', [hideBtn, dismBtn], async () => {
+          admState.reports = admState.reports.filter(x => x.id !== r.id && x.comment_id !== r.comment_id);
+          bulkSelection.delete(r.id);
+          renderAdminPanel();
+          void refreshOverviewQuietly();
+        }, {}, {
+          msg: d.toastHiddenCmt,
+          undoLabel: d.undoBtn,
+          onUndo: async () => {
+            await window.EBPAuth.apiFetch(`/mod/comments/${encodeURIComponent(r.comment_id)}/restore`, { method: 'POST', body: {} });
+            showAdminToast(d.undoneToast);
+            await loadAllAdminData();
+          },
+        }));
+        dismBtn.addEventListener('click', () => runAdminMutation(`/mod/reports/${encodeURIComponent(r.id)}/dismiss`, 'POST', [hideBtn, dismBtn], async () => {
+          admState.reports = admState.reports.filter(x => x.id !== r.id);
+          bulkSelection.delete(r.id);
+          renderAdminPanel();
+          void refreshOverviewQuietly();
+        }, {}, { msg: d.toastDismissedRep }));
         actions.append(hideBtn, dismBtn);
         if (r.user_id && r.user_id !== window.EBPAuth.getUser()?.id) {
           const suspBtn = el('button', 'adm-btn-neutral', d.suspendUser); suspBtn.type = 'button';
-          suspBtn.addEventListener('click', () => runAdminMutation(`/mod/users/${encodeURIComponent(r.user_id)}/suspend`, 'POST', [hideBtn, dismBtn, suspBtn]));
+          suspBtn.addEventListener('click', () => {
+            if (!window.confirm(d.confirmSuspend)) return;
+            void runAdminMutation(`/mod/users/${encodeURIComponent(r.user_id)}/suspend`, 'POST', [hideBtn, dismBtn, suspBtn]);
+          });
           actions.appendChild(suspBtn);
         }
         card.appendChild(actions);
         list.appendChild(card);
       });
+      renderBulkBar();
       return;
     }
 
     if (!admState.comments.length) {
       list.appendChild(el('p', 'adm-empty', d.emptyComments));
+      renderBulkBar();
       return;
     }
+
+    const cmtScope = cmtFilter === 'hidden' ? 'comments-hidden' : 'comments-active';
+    const selRow = el('div', 'adm-bulk-select-row');
+    const selAllLbl = document.createElement('label');
+    const selAllChk = document.createElement('input');
+    selAllChk.type = 'checkbox'; selAllChk.className = 'adm-sel-check';
+    selAllChk.checked = bulkScope === cmtScope && admState.comments.every(x => bulkSelection.has(x.id));
+    selAllChk.addEventListener('change', () => {
+      admState.comments.forEach(x => toggleBulkItem(cmtScope, x.id, selAllChk.checked));
+      renderAdminComments();
+    });
+    selAllLbl.append(selAllChk, document.createTextNode(d.selectAllVisible(admState.comments.length)));
+    selRow.appendChild(selAllLbl);
+    list.appendChild(selRow);
+
     admState.comments.forEach(c => {
-      const card = el('article', 'adm-card');
+      const selected = bulkScope === cmtScope && bulkSelection.has(c.id);
+      const card = el('article', 'adm-card' + (selected ? ' is-selected' : ''));
       const head = el('div', 'adm-card-head');
+      const titleRow = el('div', 'adm-card-title-row');
+      const chk = document.createElement('input');
+      chk.type = 'checkbox'; chk.className = 'adm-sel-check'; chk.checked = selected;
+      chk.addEventListener('change', () => {
+        toggleBulkItem(cmtScope, c.id, chk.checked);
+        card.classList.toggle('is-selected', chk.checked);
+      });
       const left = el('div');
       left.appendChild(el('h3', 'adm-card-title', c.authorName || 'Miembro'));
-      left.appendChild(el('p', 'adm-card-meta', [`${d.hymnLbl} ${c.verseId || '—'}`, fmtDate(c.createdAt), c.authorEmail || ''].filter(Boolean).join(' · ')));
+      appendHymnMeta(left, c.verseId, [fmtDate(c.createdAt), c.authorEmail || '']);
+      titleRow.append(chk, left);
       const chips = el('div', 'adm-chips');
       if (c.hiddenAt) chips.appendChild(el('span', 'adm-chip is-warn', d.cmtFilterHidden));
       if (c.openReportsCount > 0) chips.appendChild(el('span', 'adm-chip is-warn', `${c.openReportsCount} rep.`));
-      head.append(left, chips);
+      head.append(titleRow, chips);
       card.appendChild(head);
 
       card.appendChild(el('p', 'adm-body-text', c.body || ''));
 
       const actions = el('div', 'adm-actions');
-      const modBtn = el('button', c.hiddenAt ? 'adm-btn-approve' : 'adm-btn-reject', c.hiddenAt ? d.restoreComment : d.hideComment);
+      const willRestore = Boolean(c.hiddenAt);
+      const modBtn = el('button', willRestore ? 'adm-btn-approve' : 'adm-btn-reject', willRestore ? d.restoreComment : d.hideComment);
       modBtn.type = 'button';
+      if (willRestore) modBtn.dataset.kbApprove = '1';
+      else modBtn.dataset.kbReject = '1';
       modBtn.addEventListener('click', () => runAdminMutation(
-        `/mod/comments/${encodeURIComponent(c.id)}/${c.hiddenAt ? 'restore' : 'hide'}`,
+        `/mod/comments/${encodeURIComponent(c.id)}/${willRestore ? 'restore' : 'hide'}`,
         'POST',
         [modBtn],
-        () => loadAdminComments(),
+        async () => {
+          admState.comments = admState.comments.filter(x => x.id !== c.id);
+          bulkSelection.delete(c.id);
+          renderAdminComments();
+          void refreshOverviewQuietly();
+        },
+        {},
+        {
+          msg: willRestore ? d.toastRestoredCmt : d.toastHiddenCmt,
+          undoLabel: d.undoBtn,
+          onUndo: async () => {
+            await window.EBPAuth.apiFetch(`/mod/comments/${encodeURIComponent(c.id)}/${willRestore ? 'hide' : 'restore'}`, { method: 'POST', body: {} });
+            showAdminToast(d.undoneToast);
+            await loadAdminComments();
+            void refreshOverviewQuietly();
+          },
+        },
       ));
       actions.appendChild(modBtn);
 
       if (c.userId && c.userId !== window.EBPAuth.getUser()?.id) {
         const suspBtn = el('button', 'adm-btn-neutral', c.authorSuspended ? d.restoreUser : d.suspendUser);
         suspBtn.type = 'button';
-        suspBtn.addEventListener('click', () => runAdminMutation(
-          `/mod/users/${encodeURIComponent(c.userId)}/${c.authorSuspended ? 'restore' : 'suspend'}`,
-          'POST',
-          [suspBtn],
-          () => loadAdminComments(),
-        ));
+        suspBtn.addEventListener('click', () => {
+          if (!c.authorSuspended && !window.confirm(d.confirmSuspend)) return;
+          void runAdminMutation(
+            `/mod/users/${encodeURIComponent(c.userId)}/${c.authorSuspended ? 'restore' : 'suspend'}`,
+            'POST',
+            [suspBtn],
+            () => loadAdminComments(),
+          );
+        });
         actions.appendChild(suspBtn);
       }
       card.appendChild(actions);
       list.appendChild(card);
     });
+    renderBulkBar();
   }
 
   // ── Localization + Top-Level Render ─────────────────────────────────────
@@ -2392,6 +3909,13 @@
       admLoadedOnce = false;
       memberLoadedOnce = false;
       editingProfile = false;
+      trustBannerDismissed = false;
+      cmtUserFilter = null;
+      kbFocusIndex = -1;
+      clearBulkSelection(false);
+      closeAdminDrawer();
+      showAdminToast('');
+      if ($('adm-trust-banner')) $('adm-trust-banner').hidden = true;
     }
     applyCopy();
   }
@@ -2605,6 +4129,7 @@
     // Workspace tabs (Member | Admin)
     $('ws-tab-member')?.addEventListener('click', () => {
       wsTab = 'member';
+      clearBulkSelection(false);
       if (location.hash.startsWith('#admin')) history.replaceState(null, '', '/login');
       renderMemberWorkspace();
     });
@@ -2616,7 +4141,8 @@
       renderMemberWorkspace();
     });
 
-    // Admin sidebar & filters
+    // Admin sidebar, shortcuts, drawers & filters
+    $('adm-help-btn')?.addEventListener('click', openShortcutsDialog);
     $('adm-refresh-all')?.addEventListener('click', () => void loadAllAdminData());
     document.querySelectorAll('[data-adm-tab]').forEach(btn => {
       btn.addEventListener('click', () => setAdminSection(btn.dataset.admTab));
@@ -2626,6 +4152,12 @@
       btn.addEventListener('click', () => {
         usrFilter = btn.dataset.usrFilter || 'recent';
         void loadAdminUsers();
+      });
+    });
+    document.querySelectorAll('[data-usr-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        usrView = btn.dataset.usrView === 'table' ? 'table' : 'cards';
+        renderAdminAccounts();
       });
     });
     let usrDebounce = 0;
@@ -2638,13 +4170,22 @@
     document.querySelectorAll('[data-ch-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
         chFilter = btn.dataset.chFilter === 'approved' ? 'approved' : 'pending';
+        kbFocusIndex = -1;
         renderAdminPanel();
       });
     });
+    $('adm-ch-search')?.addEventListener('input', e => {
+      chQuery = e.target.value || '';
+      kbFocusIndex = -1;
+      renderAdminPanel();
+    });
+    $('adm-ch-new-btn')?.addEventListener('click', () => openChurchDrawer('create'));
 
     document.querySelectorAll('[data-cmt-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
         cmtFilter = btn.dataset.cmtFilter;
+        clearBulkSelection(false);
+        kbFocusIndex = -1;
         void loadAdminComments();
       });
     });
@@ -2654,6 +4195,35 @@
       clearTimeout(cmtDebounce);
       cmtDebounce = window.setTimeout(() => void loadAdminComments(), 260);
     });
+
+    document.querySelectorAll('[data-fb-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        fbFilter = btn.dataset.fbFilter || 'all';
+        clearBulkSelection(false);
+        kbFocusIndex = -1;
+        renderAdminPanel();
+      });
+    });
+    $('adm-fb-search')?.addEventListener('input', e => {
+      fbQuery = e.target.value || '';
+      kbFocusIndex = -1;
+      renderAdminPanel();
+    });
+
+    document.querySelectorAll('[data-react-sort]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        reactSort = btn.dataset.reactSort || 'dislikes';
+        kbFocusIndex = -1;
+        renderAdminPanel();
+      });
+    });
+    $('adm-react-search')?.addEventListener('input', e => {
+      reactQuery = e.target.value || '';
+      kbFocusIndex = -1;
+      renderAdminPanel();
+    });
+
+    document.addEventListener('keydown', handleAdminKeydown);
 
     // Sync listeners
     window.addEventListener('ebp:authchange', () => renderAll());
