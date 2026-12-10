@@ -1,5 +1,16 @@
 # App editing
 
+## December 9, 2026 — `Configurar texto` Polish: Apple SF Rounded (`Suave`) 3rd Font Tile, Top-Left Circular `✕` Header & Taller Popover (`2.1.0-sdk58-1` iOS OTA #20)
+
+- **Changes (`himnario/theme/fonts.ts`, `himnario/theme/ThemeContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/TextSizeSheet.tsx`):**
+  - Replaced the 3rd font preset with Apple's native **`ui-rounded`** (SF Rounded — **`Suave` / `Rounded`**) so the three tiles offer three unmistakably distinct native designs (**Clásica** · **Moderna** · **Suave**), migrating any saved `'bold'` preference automatically.
+  - Added an Apple Books–style circular `✕` dismiss button on the top-left next to **`Configurar texto` / `Configure text`** and gave the floating glass card taller, airier vertical spacing (`80pt` `Aa` tiles, `36pt` header row, `12–13pt` vertical rhythm).
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #20 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25d50-8ff7-701a-8315-8031048bb18f`** (`https://u.expo.dev/update/01a25d50-8ff7-701a-8315-8031048bb18f`, group `06b61831-b9a4-485c-a897-670b6c3181d1`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,509` files), and Metro iOS bundle export (`2,666` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — `AA Texto` Polish: 3 Apple Books `Aa` Font Tiles, Swipe-Down from Middle, Bottom-Bar Tap Dismiss & `22 px` Spacing (`2.1.0-sdk58-1` iOS OTA #19)
 
 - **Changes (`himnario/theme/fonts.ts`, `himnario/theme/ThemeContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/hymn/[id].tsx`):**

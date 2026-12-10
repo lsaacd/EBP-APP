@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 9, 2026 — `Configurar texto` Polish: Apple SF Rounded (`Suave`) 3rd Font Tile, Top-Left Circular `✕` Header & Taller Popover (`2.1.0-sdk58-1` iOS OTA #20)
+
+- **Changes (`himnario/theme/fonts.ts`, `himnario/theme/ThemeContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/TextSizeSheet.tsx`):**
+  - **Apple SF Rounded (`Suave` / `Rounded`) 3rd Font Tile:** Replaced `Negrita` with native iOS **`ui-rounded`** (Apple SF Rounded) so all three `Aa` tiles showcase Apple's three genuinely distinct native system typeface designs side by side (**Clásica** `ui-serif` · **Moderna** `System` · **Suave** `ui-rounded`), with automatic migration of any previously saved `'bold'` preference to `'rounded'`.
+  - **Apple Books–Style Circular `✕` Close Button & `Configurar texto` Header:** Added a `34pt` circular translucent `✕` dismiss button at the top-left right beside the renamed **`Configurar texto` / `Configure text`** header (`16pt` bold), keeping the single **`Restablecer` / `Reset`** word on the right.
+  - **Taller, Airier Popover Proportions:** Increased popover vertical padding, header height, `Aa` tile height (`80pt`), and row gaps so the entire card and the right-side Control Center `Brillo` pillar feel balanced and uncrowded.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #20 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a25d50-8ff7-701a-8315-8031048bb18f` (`https://u.expo.dev/update/01a25d50-8ff7-701a-8315-8031048bb18f`, group `06b61831-b9a4-485c-a897-670b6c3181d1`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings across all 4 files), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,509` files), and Metro iOS bundle export (`2,666` modules, `138` assets).
+
 ## December 9, 2026 — `AA Texto` Polish: 3 Apple Books `Aa` Font Tiles, Swipe-Down from Middle, Bottom-Bar Tap Dismiss & `22 px` Spacing (`2.1.0-sdk58-1` iOS OTA #19)
 
 - **Changes (`himnario/theme/fonts.ts`, `himnario/theme/ThemeContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/hymn/[id].tsx`):**

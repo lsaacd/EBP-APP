@@ -14,13 +14,13 @@ import { Platform, type TextStyle } from 'react-native';
 type Weight = NonNullable<TextStyle['fontWeight']>;
 export type FontToken = Pick<TextStyle, 'fontFamily' | 'fontWeight' | 'fontStyle'>;
 
-const system = Platform.select<{ serif: string; sans: string } | null>({
-  ios: { serif: 'ui-serif', sans: 'System' },
-  android: { serif: 'serif', sans: 'sans-serif' },
+const system = Platform.select<{ serif: string; sans: string; rounded: string } | null>({
+  ios: { serif: 'ui-serif', sans: 'System', rounded: 'ui-rounded' },
+  android: { serif: 'serif', sans: 'sans-serif', rounded: 'sans-serif-medium' },
   default: null,
 });
 
-function face(kind: 'serif' | 'sans', weight: Weight, webFamily: string, italic = false): FontToken {
+function face(kind: 'serif' | 'sans' | 'rounded', weight: Weight, webFamily: string, italic = false): FontToken {
   if (!system) return { fontFamily: webFamily };
   return italic
     ? { fontFamily: system[kind], fontWeight: weight, fontStyle: 'italic' }
@@ -44,9 +44,14 @@ export const fonts = {
   sansSemiBold: face('sans', '600', 'PublicSans_600SemiBold'),
   sansBold: face('sans', '700', 'PublicSans_700Bold'),
   sansExtraBold: face('sans', '800', 'PublicSans_800ExtraBold'),
+  // Rounded — Apple SF Rounded (`ui-rounded`) optional devotional reader style
+  roundedRegular: face('rounded', '400', 'PublicSans_400Regular'),
+  roundedRegularItalic: face('rounded', '400', 'PublicSans_400Regular_Italic', true),
+  roundedMedium: face('rounded', '500', 'PublicSans_500Medium'),
+  roundedBold: face('rounded', '700', 'PublicSans_700Bold'),
 } as const;
 
-export type ReaderFontStyle = 'serif' | 'sans' | 'bold';
+export type ReaderFontStyle = 'serif' | 'sans' | 'rounded';
 
 export function getReaderFonts(style: ReaderFontStyle): {
   title: FontToken;
@@ -62,12 +67,12 @@ export function getReaderFonts(style: ReaderFontStyle): {
       sample: fonts.sansMedium,
     };
   }
-  if (style === 'bold') {
+  if (style === 'rounded') {
     return {
-      title: fonts.extraBold,
-      lyric: fonts.semiBold,
-      coro: fonts.semiBoldItalic,
-      sample: fonts.bold,
+      title: fonts.roundedBold,
+      lyric: fonts.roundedRegular,
+      coro: fonts.roundedRegularItalic,
+      sample: fonts.roundedMedium,
     };
   }
   return {

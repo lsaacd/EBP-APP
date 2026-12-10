@@ -348,7 +348,7 @@ export default function TextSizeSheet({
   const fontOptions: { id: ReaderFontStyle; label: string }[] = [
     { id: 'serif', label: t.readerFontClassic },
     { id: 'sans', label: t.readerFontModern },
-    { id: 'bold', label: t.readerFontBold },
+    { id: 'rounded', label: t.readerFontRounded },
   ];
 
   const scheme = isDarkMode ? 'dark' : 'light';
@@ -378,14 +378,42 @@ export default function TextSizeSheet({
     [applyBrightness],
   );
 
+  const closeBtnBg = isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(28,24,22,0.08)';
+  const closeBtnBorder = isDarkMode ? 'rgba(255,255,255,0.16)' : 'rgba(28,24,22,0.10)';
+
   const content = (
     <View style={styles.inner}>
-      {/* Single clean header row with ONE `Restablecer` word */}
+      {/* Apple Books–style header row: circular `✕` left + `Configurar texto` + single `Restablecer` word */}
       <GestureDetector gesture={headerPan}>
         <View style={styles.headerRow}>
-          <Text style={[styles.headerTitle, { color: theme.onSurface }]} numberOfLines={1}>
-            {t.textSizeTitle}
-          </Text>
+          <View style={styles.headerLeft}>
+            <Pressable
+              onPress={animateClose}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t.close}
+              style={({ pressed }) => [
+                styles.closeCircleBtn,
+                {
+                  backgroundColor: closeBtnBg,
+                  borderColor: closeBtnBorder,
+                  opacity: pressed ? 0.68 : 1,
+                },
+              ]}
+            >
+              <AppMenuIcon
+                ios="xmark"
+                android="close"
+                size={14}
+                containerSize={16}
+                weight="semibold"
+                color={theme.onSurface}
+              />
+            </Pressable>
+            <Text style={[styles.headerTitle, { color: theme.onSurface }]} numberOfLines={1}>
+              {t.textConfigTitle}
+            </Text>
+          </View>
           <TouchableOpacity
             disabled={!hasAnyOverride}
             activeOpacity={0.6}
@@ -408,7 +436,7 @@ export default function TextSizeSheet({
       <View style={styles.bodySplit}>
         <GestureDetector gesture={bodyPan}>
           <View style={styles.leftColumn}>
-            {/* 0. Apple Books–style 3 Font Preset Tiles (`Clásica`, `Moderna`, `Negrita`) */}
+            {/* 0. Apple Books–style 3 Font Preset Tiles (`Clásica`, `Moderna`, `Suave`) */}
             <View style={styles.fontTilesRow}>
               {fontOptions.map((opt) => {
                 const active = readerFontStyle === opt.id;
@@ -740,11 +768,11 @@ const styles = StyleSheet.create({
     paddingBottom: 2,
   },
   iosPopover: {
-    borderRadius: 26,
+    borderRadius: 28,
     borderCurve: 'continuous',
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 13,
+    paddingTop: 14,
+    paddingBottom: 16,
     maxWidth: 540,
     width: '100%',
     alignSelf: 'center',
@@ -753,26 +781,42 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 12,
     elevation: 16,
     maxWidth: 600,
     width: '100%',
     alignSelf: 'center',
   },
   inner: {
-    gap: 8,
+    gap: 12,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
-    minHeight: 24,
+    gap: 10,
+    minHeight: 36,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  closeCircleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
     ...fonts.sansBold,
-    fontSize: 15,
-    letterSpacing: -0.2,
+    fontSize: 16,
+    letterSpacing: -0.25,
+    flexShrink: 1,
   },
   resetWord: {
     ...fonts.sansSemiBold,
@@ -785,12 +829,12 @@ const styles = StyleSheet.create({
   bodySplit: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: 11,
+    gap: 12,
   },
   leftColumn: {
     flex: 1,
     minWidth: 0,
-    gap: 10,
+    gap: 13,
     justifyContent: 'space-between',
   },
   verticalDivider: {
@@ -809,14 +853,14 @@ const styles = StyleSheet.create({
   },
   fontTile: {
     flex: 1,
-    height: 74,
+    height: 80,
     borderRadius: 16,
     borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,
-    paddingVertical: 8,
-    gap: 4,
+    paddingVertical: 10,
+    gap: 5,
   },
   fontTileSample: {
     fontSize: 25,

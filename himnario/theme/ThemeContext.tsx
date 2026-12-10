@@ -92,8 +92,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
             setLineHeightMultiplierState(clampedLead);
           }
         }
-        if (storedFontStyle === 'serif' || storedFontStyle === 'sans' || storedFontStyle === 'bold') {
+        if (storedFontStyle === 'serif' || storedFontStyle === 'sans' || storedFontStyle === 'rounded') {
           setReaderFontStyleState(storedFontStyle);
+        } else if (storedFontStyle === 'bold') {
+          setReaderFontStyleState('rounded');
         }
       } catch (e) {
         console.error('Failed to load settings', e);
@@ -180,7 +182,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   }, []);
 
   const setReaderFontStyle = useCallback((style: ReaderFontStyle) => {
-    if (style === 'serif' || style === 'sans' || style === 'bold') {
+    if (style === 'serif' || style === 'sans' || style === 'rounded') {
       setReaderFontStyleState(style);
     }
   }, []);
