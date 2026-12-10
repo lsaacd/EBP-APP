@@ -622,7 +622,7 @@ window.EBPPageFlip = (() => {
 
     function startDrag(e, forcedSide = null) {
       if (isBlocked() || e.isPrimary === false || e.button !== 0) return;
-      if (e.target.closest('button, a, input, textarea, select, [contenteditable], .reader-header, .reader-smart-rail, .mob-menu-fab, .mob-tools-menu, .mob-menu-backdrop, .reader-end-nav, .reader-footer, .audio-dock, #reader-text-settings, .hc-sheet')) return;
+      if (e.target.closest('button, a, input, textarea, select, [contenteditable], .reader-header, .reader-smart-rail, .mob-menu-fab, .mob-tools-menu, .mob-menu-backdrop, .reader-end-nav, .reader-footer, .audio-dock, #reader-text-settings, #customize-reading-dialog, .hc-sheet')) return;
       // On desktop center-canvas mouse drag (outside edge zones), preserve native text selection over lyrics/headings
       if (!forcedSide && e.pointerType === 'mouse' && e.target.closest('.stanza-lines, .stanza-label, #title, #meta, .end-verse')) return;
 

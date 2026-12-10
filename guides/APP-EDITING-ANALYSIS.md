@@ -1,5 +1,16 @@
 # App editing
 
+## December 9, 2026 — Desktop Web Parity: `Personalizar Texto` Studio Modal, 3×3 Squircle `Aa` Font Grid & Quick `Aa` Reader Tiles (`himnarioebp.com` Pages `v48`)
+
+- **Changes (`docs/js/customize-reading.js`, `docs/index.html`, `docs/js/library.js`, `docs/js/page-flip.js`, `docs/css/reading-player.css`):**
+  - Ported the full Apple Books–style **`Personalizar Texto` / `Customize Text`** studio modal (`#customize-reading-dialog`) to the desktop companion website (`himnarioebp.com`): pinned live current-hymn preview at top with circular `✕`/`✓` + independent Light/Dark preview toggle chip, 3×3 visual squircle `Aa` font grid with all 9 fonts (native Apple fonts first + non-blocking Google Webfont fallbacks for Windows/Chrome) reflecting **Texto en negrita** live, single-line `Aa` badge, Sacred Ink burgundy toggles, interactive horizontal tick ruler for Line Spacing (`0.85×–2.80×`), Character Spacing (`-10%..+20%`), Word Spacing (`-20%..+20%`), Margins (`-50%..+80%`), Left-Align Lyrics with centered hymn title & verse numbers (`1`, `2`, `3`, `CORO`), click-value-pill reset, and bilingual `ebp:langchange` sync.
+  - Upgraded the compact reader `#reader-text-settings` popover with 3 quick `Aa` squircle tiles (`Clásica`, `Moderna`, `Suave`) + bottom **`Personalizar`** deep-link pill, persisted all 9 typography fields in `localStorage`, and cascaded CSS variables automatically into 3D page-turn previews.
+- **Published:**
+  - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`):** **`5a98a01f`** (`https://5a98a01f.ebp-himnario.pages.dev`, `v48`)
+- **Verification:** `node --check` on `customize-reading.js`, `library.js`, `page-flip.js` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,513` files). Live Chrome visual verification skipped because Chrome remote debugging prompt timed out; verified deploy live via Wrangler Pages.
+
+---
+
 ## December 9, 2026 — `Personalizar Texto` Polish: 3×3 Squircle `Aa` Visual Font Grid, Zero-Wrap `Aa` Badge & Clean Settings Row (`2.1.0-sdk58-1` iOS OTA #23)
 
 - **Changes (`himnario/components/CustomizeReadingSheet.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/components/screens/Settings.android.tsx`):**
