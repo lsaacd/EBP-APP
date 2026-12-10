@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 10, 2026 — Live `v2.0.0` Fix: Blank `/feedback-sheet` Report/Contact Sheet & Clean Feedback Links (`2.0.0-sdk58-1` iOS OTA #11 + Android OTA #7) + Desktop Zero-Flash Route Guard (Pages `v53`)
+
+- **Source (`2.0.0-sdk58-1`):** Isolated detached worktree from `aa2ce66` (`version: "2.0.0"`, `runtimeVersion: "2.0.0-sdk58-1"`) with Hymn #364 fix (`alabanzasPaginas.js`), verified working `feedback-sheet.tsx` (Reanimated root `interpolateColor` opaque swipe-up, `<ScrollView>` as direct first child of root with `automaticallyAdjustKeyboardInsets`, `<Stack.Toolbar>` native Liquid Glass `✕`, bold SF Pro font — fixing the blank sheet regression introduced in OTA #10 `01a25785`), `useAccessibilityPrefs.ts`, clean `_layout.tsx` `feedback-sheet` `formSheet` config, clean `https://himnarioebp.com/feedback` URLs (eliminating `.html` `308` redirects across `utils/feedback.ts`, `AuthSheet.tsx`, `VerseCard.tsx`, and `LanguageContext.tsx`), and `Linking.openURL` fallback inside `AuthSheet.openExternalLink`.
+- **Live SDK 58 `2.0.0` iOS OTA #11 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.0.0-sdk58-1"` — App Store Build #49; `2.1.0-sdk58-1` untouched):**
+  - **Update ID:** `01a261e4-4e8b-7105-84d4-d3a81294f904` (`https://u.expo.dev/update/01a261e4-4e8b-7105-84d4-d3a81294f904`, group `289acc5a-59e9-4235-b320-a6fd45fc1831`)
+- **Live SDK 58 `2.0.0` Android OTA #7 (`--branch production --environment production --platform android`, `runtimeVersion: "2.0.0-sdk58-1"` — `versionCode 5`):**
+  - **Update ID:** `01a261e5-aeb4-7cd7-92fc-750c38d06428` (`https://u.expo.dev/update/01a261e5-aeb4-7cd7-92fc-750c38d06428`, group `24937aca-96f1-4f19-94f0-ab333061e1c7`)
+- **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`, `v53`):** **`e83140e3`** (`https://e83140e3.ebp-himnario.pages.dev`) — adds synchronous `<head>` boot route guard (`ebp-boot-subroute` / `ebp-boot-reader` / `ebp-boot-dark`) in `docs/index.html` + cleanup in `docs/js/library.js` so navigating to `/himnos`, `/favoritos`, `/indice`, or `/himnos/:id` never flashes `#home-view` (**Inicio**) before first paint.
+- **Verification:** `tsc --noEmit` (`0` errors on both `2.0.0` worktree and `main`), `eslint` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `python scripts/audit-secrets.py` (`0` findings across `3,514` files), `node --check docs/js/library.js`, and Metro iOS (`2,656` modules) + Android (`2,725` modules) bundle exports.
+
 ## December 9, 2026 — `Personalizar Texto` Polish: 3×3 Squircle `Aa` Visual Font Grid w/ Live Bold Preview, Zero-Wrap `Aa` Badge & Clean `Personalizar Texto` Row in Settings (`2.1.0-sdk58-1` iOS OTA #23)
 
 - **Changes (`himnario/components/CustomizeReadingSheet.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/components/screens/Settings.android.tsx`):**

@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { AUTH_SYNC_API_URL } from '../context/AuthContext';
 
-const FEEDBACK_BASE_URL = 'https://himnarioebp.com/feedback.html';
+const FEEDBACK_BASE_URL = 'https://himnarioebp.com/feedback';
 
 export type FeedbackFormType = 'audio' | 'site';
 export type FeedbackCategory =

@@ -77,7 +77,7 @@ const APP_SHARE_BANNER = require('../assets/images/app-share-banner.png');
 const APP_SMART_QR = require('../assets/images/ebp-smart-app-qr.png');
 const IMESSAGE_ICON = require('../assets/images/imessage-brand.png');
 const WHATSAPP_ICON = require('../assets/images/whatsapp-brand.png');
-const FEEDBACK_URL = 'https://himnarioebp.com/feedback.html?form=audio';
+const FEEDBACK_URL = 'https://himnarioebp.com/feedback?form=audio';
 
 type AuthMode = 'login' | 'register' | 'recovery';
 type SheetPage = 'account' | 'profile-details' | 'ministry' | 'choir' | 'church-location' | 'blocks' | 'friends' | 'notifications' | 'moderation' | 'share-app' | 'help';
@@ -782,7 +782,11 @@ export function AuthSheet({
         controlsColor: theme.primary,
       });
     } catch {
-      setLinkError(true);
+      try {
+        await Linking.openURL(url);
+      } catch {
+        setLinkError(true);
+      }
     }
   };
 

@@ -1,5 +1,18 @@
 # App editing
 
+## December 10, 2026 — Live `v2.0.0` Blank Report/Contact Sheet Fix (`2.0.0-sdk58-1` iOS OTA #11 + Android OTA #7) & Desktop Zero-Flash Route Guard (Pages `v53`)
+
+- **Changes:**
+  - **Live `v2.0.0` (`2.0.0-sdk58-1`) Report/Contact Fix:** Backported the verified working `feedback-sheet.tsx` (fixing the blank iOS 26/27 `formSheet` regression from OTA #10 `01a25785` via Reanimated root `interpolateColor`, direct `<ScrollView>` child, `<Stack.Toolbar>` Liquid Glass `✕`, and clean `_layout.tsx` `formSheet` options) + `useAccessibilityPrefs.ts` + Hymn #364 fix, and updated all web fallback/contact URLs on both `2.0.0` and `main` (`utils/feedback.ts`, `AuthSheet.tsx`, `VerseCard.tsx`, `LanguageContext.tsx`) from `/feedback.html` (`308`) to `https://himnarioebp.com/feedback` with a `Linking.openURL` fallback inside `AuthSheet.openExternalLink`.
+  - **Desktop Zero-Flash Route Guard (`docs/index.html`, `docs/js/library.js`):** Added a synchronous `<head>` boot script + style hiding `#home-view` before first paint on `/himnos`, `/indice`, `/favoritos`, and `/himnos/:id` (plus instant `#0b0a0a` dark-mode boot paint), cleared automatically in `library.js` once `resolveRoute()` mounts.
+- **Published:**
+  - `2.0.0-sdk58-1` iOS OTA #11 (App Store Build #49, branch `production`, platform `ios`; `2.1.0-sdk58-1` untouched): **`01a261e4-4e8b-7105-84d4-d3a81294f904`** (group `289acc5a-59e9-4235-b320-a6fd45fc1831`)
+  - `2.0.0-sdk58-1` Android OTA #7 (`versionCode 5`, branch `production`, platform `android`): **`01a261e5-aeb4-7cd7-92fc-750c38d06428`** (group `24937aca-96f1-4f19-94f0-ab333061e1c7`)
+  - Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`, `v53`): **`e83140e3`** (`https://e83140e3.ebp-himnario.pages.dev`)
+- **Verification:** `tsc --noEmit` (`0` errors on both `2.0.0` worktree and `main`), `eslint` (`0` errors), all 16 `scripts/test-*.cjs` suites (`PASS`), `python scripts/audit-secrets.py` (`0` findings across `3,514` files), `node --check docs/js/library.js`, and Metro iOS (`2,656` modules) + Android (`2,725` modules) bundle exports. On-device App Store `v2.0.0` relaunch verification pending owner test.
+
+---
+
 ## December 9, 2026 — Desktop Web Parity: `Personalizar Texto` Studio Modal, 3×3 Squircle `Aa` Font Grid & Quick `Aa` Reader Tiles (`himnarioebp.com` Pages `v48`)
 
 - **Changes (`docs/js/customize-reading.js`, `docs/index.html`, `docs/js/library.js`, `docs/js/page-flip.js`, `docs/css/reading-player.css`):**

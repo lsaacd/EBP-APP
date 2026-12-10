@@ -32,7 +32,7 @@ export const strings = {
     homeMenuFeedbackSub: "¿Viste un error o quieres colaborar con una grabación? Cuéntanos en el formulario de nuestra web.",
     homeMenuOpenFeedback: "Abrir formulario",
     homeMenuOpenWebsite: "Visitar himnarioebp.com",
-    homeMenuLinkError: "No se pudo abrir el enlace. Intenta de nuevo o visita himnarioebp.com/feedback.html.",
+    homeMenuLinkError: "No se pudo abrir el enlace. Intenta de nuevo o visita himnarioebp.com/feedback.",
     homeMenuPrivacyHint: "Tus favoritos y listas se guardan en este dispositivo.",
     homeMenuTips: [
       {
@@ -1255,7 +1255,7 @@ export const strings = {
     homeMenuFeedbackSub: "Spotted an error or want to contribute a recording? Let us know through the form on our website.",
     homeMenuOpenFeedback: "Open feedback form",
     homeMenuOpenWebsite: "Visit himnarioebp.com",
-    homeMenuLinkError: "Could not open the link. Try again or visit himnarioebp.com/feedback.html.",
+    homeMenuLinkError: "Could not open the link. Try again or visit himnarioebp.com/feedback.",
     homeMenuPrivacyHint: "Your favorites and playlists are saved on this device.",
     homeMenuTips: [
       {

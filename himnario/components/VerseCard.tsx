@@ -953,7 +953,7 @@ export default function VerseCard() {
         () => {},
       );
     if (id === "report")
-      void Linking.openURL("https://himnarioebp.com/feedback.html").catch(
+      void Linking.openURL("https://himnarioebp.com/feedback").catch(
         () => {},
       );
     if (id === "text:auto") updateTextColorMode("auto");
