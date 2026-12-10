@@ -1395,6 +1395,8 @@ body.dark .list-viewport .fav[aria-pressed="true"] { color: #fcf9f2; opacity: 1;
   font-size: clamp(30px, 3.8vw, 48px);
   line-height: 1.1;
   letter-spacing: calc(-.02em + var(--reader-letter-spacing, 0px));
+  max-width: min(1260px, 100%);
+  text-wrap: balance;
   text-align: center;
   color: var(--ebp-burgundy);
 }
@@ -1407,7 +1409,8 @@ body.dark #reader :is(#title, .flip-title) { color: #fcf9f2; }
   line-height: var(--leading, 1.40);
   letter-spacing: var(--reader-letter-spacing, 0px);
   word-spacing: var(--reader-word-spacing, normal);
-  max-width: var(--reader-max-w, 760px);
+  width: 100%;
+  max-width: var(--reader-max-w, min(1180px, 100%));
   color: var(--ink);
 }
 #reader .stanza { margin: 0 0 var(--stanza-gap, 22px); }

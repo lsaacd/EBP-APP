@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
     <meta charset="utf-8">
-    <script>(function(){var m=(location.pathname||'').match(/^\/(member|churches)\/([^\/]+)\/?$/i);if(m){try{location.replace('/'+m[1].toLowerCase()+'/?id='+encodeURIComponent(decodeURIComponent(m[2])));}catch(_){location.replace('/'+m[1].toLowerCase()+'/?id='+encodeURIComponent(m[2]));}}var r=document.documentElement,p=(location.pathname||'/').replace(/\/+$/,'')||'/',h=location.hash||'';if(/^\/(himnos|indice|favoritos)(\/|$)/i.test(p)||/^#(himnos|indice|favoritos|library|himno=)/i.test(h)){r.classList.add('ebp-boot-subroute');}if(/^\/himnos\/[^/]+$/i.test(p)||/^#himno=/i.test(h)){r.classList.add('ebp-boot-reader');}try{if(JSON.parse(localStorage.getItem('ebp-dark')||'false')===true||JSON.parse(localStorage.getItem('ebp-theme')||'null')==='dark'){r.classList.add('ebp-boot-dark');}}catch(_){}})();</script>
-    <style>.ebp-boot-subroute #home-view,.ebp-boot-reader #home-view,.ebp-boot-reader .cwb-nav-shell,.ebp-boot-reader .qr-float-card,.ebp-boot-reader footer{display:none!important}.ebp-boot-dark,.ebp-boot-dark body{background:#0b0a0a!important;color:#fcf9f2!important}</style>
+    <script>(function(){var m=(location.pathname||'').match(/^\/(member|churches)\/([^\/]+)\/?$/i);if(m){try{location.replace('/'+m[1].toLowerCase()+'/?id='+encodeURIComponent(decodeURIComponent(m[2])));}catch(_){location.replace('/'+m[1].toLowerCase()+'/?id='+encodeURIComponent(m[2]));}}var r=document.documentElement,p=(location.pathname||'/').replace(/\/+$/,'')||'/',h=location.hash||'';if(/^\/(himnos|indice|favoritos)(\/|$)/i.test(p)||/^#(himnos|indice|favoritos|library|himno=)/i.test(h)){r.classList.add('ebp-boot-subroute');}var isR=/^\/himnos\/[^/]+$/i.test(p)||/^#himno=/i.test(h);if(isR){r.classList.add('ebp-boot-reader');}try{var dk=JSON.parse(localStorage.getItem('ebp-dark')||'false')===true||JSON.parse(localStorage.getItem('ebp-theme')||'null')==='dark';if(dk){r.classList.add('ebp-boot-dark');}if(isR){var pt=JSON.parse(localStorage.getItem('ebp-paper-theme')||'null');if(pt==='sepia'&&!dk)r.classList.add('ebp-boot-sepia');else if(pt==='slate'&&dk)r.classList.add('ebp-boot-slate');}}catch(_){}})();</script>
+    <style>.ebp-boot-subroute #home-view,.ebp-boot-reader #home-view,.ebp-boot-reader .cwb-nav-shell,.ebp-boot-reader .qr-float-card,.ebp-boot-reader footer{display:none!important}.ebp-boot-dark,.ebp-boot-dark body{background:#0b0a0a!important;color:#fcf9f2!important}.ebp-boot-sepia,.ebp-boot-sepia body{background:#f4ead5!important;color:#2b2016!important}.ebp-boot-slate,.ebp-boot-slate body{background:#1b1d21!important;color:#f4f1ea!important}</style>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#6e1619">
     <meta name="description" content="Himnario oficial de la Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor»: 637 himnos y 124 estribillos con audio, versículo diario e iglesias.">
@@ -33,23 +33,23 @@
     <link rel="ard" href="/.well-known/ard.json">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Literata:ital,wght@0,400;0,600;0,700;1,400&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&family=Nunito:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Host+Grotesk:ital,wght@0,400..800;1,700..800&family=Literata:ital,wght@0,400;0,600;0,700;1,400&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&family=Nunito:wght@400;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://himnarioebp.com/#organization","name":"Iglesia del Dios Vivo, Columna y Apoyo de la Verdad El Buen Pastor","legalName":"Iglesia del Dios Vivo, Columna y Apoyo de la Verdad El Buen Pastor","alternateName":["Himnario El Buen Pastor","IDDV El Buen Pastor","Iglesia del Dios Vivo El Buen Pastor","El Buen Pastor"],"url":"https://himnarioebp.com/","logo":{"@type":"ImageObject","url":"https://himnarioebp.com/images/branding/app-share-og.png","width":1200,"height":630},"sameAs":["https://apps.apple.com/app/id6794435414","https://play.google.com/apps/testing/com.elbuenpastor.himnario"]},{"@type":"WebSite","@id":"https://himnarioebp.com/#website","name":"Himnario El Buen Pastor","alternateName":["Himnario IDDV El Buen Pastor","Himnario Iglesia del Dios Vivo Columna y Apoyo de la Verdad El Buen Pastor"],"url":"https://himnarioebp.com/","inLanguage":["es","en"],"publisher":{"@id":"https://himnarioebp.com/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://himnarioebp.com/himnos?q={search_term_string}"},"query-input":"required name=search_term_string"}},{"@type":"MobileApplication","@id":"https://himnarioebp.com/#app","name":"Himnario El Buen Pastor","alternateName":"Himnario IDDV El Buen Pastor","operatingSystem":"iOS, iPadOS, Android","applicationCategory":"MusicApplication","inLanguage":["es","en"],"url":"https://himnarioebp.com/app/","downloadUrl":"https://apps.apple.com/app/id6794435414","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@id":"https://himnarioebp.com/#organization"}}]}</script>
     <link rel="preload" as="image" href="/mockups/v2/home-480w.webp" imagesrcset="/mockups/v2/home-480w.webp 480w, /mockups/v2/home.webp 1206w" imagesizes="(max-width: 640px) 222px, 260px" fetchpriority="high">
     <link rel="stylesheet" href="/css/library.css?v=20261204-v23" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/website.css?v=20261204-v23" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/refinements.css?v=20261204-v23" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/css/reading-player.css?v=20261209-v52" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="/css/reading-player.css?v=20261210-v54" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/catalog.css?v=20261206-v40" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/projection.css?v=20261206-v40" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/sharing.css?v=20261206-v46" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/hymn-comments.css?v=20261205-v33" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/css/unified.css?v=20261209-v49">
+    <link rel="stylesheet" href="/css/unified.css?v=20261210-v54">
     <noscript>
         <link rel="stylesheet" href="/css/library.css?v=20261204-v23">
         <link rel="stylesheet" href="/css/website.css?v=20261204-v23">
         <link rel="stylesheet" href="/css/refinements.css?v=20261204-v23">
-        <link rel="stylesheet" href="/css/reading-player.css?v=20261209-v52">
+        <link rel="stylesheet" href="/css/reading-player.css?v=20261210-v54">
         <link rel="stylesheet" href="/css/catalog.css?v=20261206-v40">
         <link rel="stylesheet" href="/css/projection.css?v=20261206-v40">
         <link rel="stylesheet" href="/css/sharing.css?v=20261206-v46">
@@ -58,8 +58,8 @@
     <script defer src="/data/hymns-data.js?v=20261204-v23"></script>
     <script defer src="/js/search-engine.js?v=20261204-v23"></script>
     <script defer src="/js/page-flip.js?v=20261209-v48"></script>
-    <script defer src="/js/customize-reading.js?v=20261209-v52"></script>
-    <script defer src="/js/library.js?v=20261210-v53"></script>
+    <script defer src="/js/customize-reading.js?v=20261210-v54"></script>
+    <script defer src="/js/library.js?v=20261210-v54"></script>
     <script defer src="/js/projection.js?v=20261206-v40"></script>
     <script defer src="/js/pdf-export.js?v=20261206-v46"></script>
     <script defer src="/js/sharing.js?v=20261206-v46"></script>
@@ -714,6 +714,11 @@
     </main>
 
     <section id="reader" hidden role="main" aria-labelledby="title">
+        <div id="reader-progress" class="reader-progress" aria-hidden="true"><span id="reader-progress-fill" class="reader-progress-fill"></span></div>
+        <button id="reader-focus-exit" class="reader-focus-exit" type="button" hidden aria-label="Salir de modo enfoque">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+            <span id="reader-focus-exit-lbl">Salir de enfoque · F</span>
+        </button>
         <header class="reader-header">
             <div class="reader-top-left">
                 <button id="close" class="reader-back-btn" type="button" aria-label="Salir de la letra y volver al catálogo">
@@ -736,6 +741,9 @@
                 </button>
             </nav>
             <div class="reader-top-right">
+                <button id="reader-focus" class="reader-icon-btn reader-focus-btn" type="button" aria-pressed="false" aria-label="Modo enfoque" title="Modo enfoque · F">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                </button>
                 <button id="reader-theme" class="reader-icon-btn" type="button" aria-label="Cambiar tema"></button>
                 <div id="reader-auth-slot" class="reader-auth-slot"></div>
             </div>
@@ -798,6 +806,12 @@
                 <button type="button" class="ts-font-tile" data-quick-font="serif" role="radio" aria-checked="true"><span class="ts-tile-aa">Aa</span><span class="ts-tile-lbl">Clásica</span></button>
                 <button type="button" class="ts-font-tile" data-quick-font="sans" role="radio" aria-checked="false"><span class="ts-tile-aa">Aa</span><span class="ts-tile-lbl">Moderna</span></button>
                 <button type="button" class="ts-font-tile" data-quick-font="rounded" role="radio" aria-checked="false"><span class="ts-tile-aa">Aa</span><span class="ts-tile-lbl">Suave</span></button>
+            </div>
+            <div class="ts-theme-swatches" id="reader-quick-themes" role="radiogroup" aria-label="Tema de papel">
+                <button type="button" class="ts-theme-chip" data-quick-theme="ivory" role="radio" aria-checked="true"><span class="ts-swatch-dot is-ivory"></span><span class="ts-theme-lbl">Marfil</span></button>
+                <button type="button" class="ts-theme-chip" data-quick-theme="sepia" role="radio" aria-checked="false"><span class="ts-swatch-dot is-sepia"></span><span class="ts-theme-lbl">Sepia</span></button>
+                <button type="button" class="ts-theme-chip" data-quick-theme="slate" role="radio" aria-checked="false"><span class="ts-swatch-dot is-slate"></span><span class="ts-theme-lbl">Pizarra</span></button>
+                <button type="button" class="ts-theme-chip" data-quick-theme="obsidian" role="radio" aria-checked="false"><span class="ts-swatch-dot is-obsidian"></span><span class="ts-theme-lbl">Obsidiana</span></button>
             </div>
             <div class="ts-group">
                 <div class="ts-group-head">

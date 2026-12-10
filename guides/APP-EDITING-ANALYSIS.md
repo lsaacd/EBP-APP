@@ -1,5 +1,18 @@
 # App editing
 
+## December 10, 2026 — Desktop Hymn Reader Editorial Upgrade: Fluid Wide Container & Smart Margins, 4 Apple Books Paper Themes, 12 Editorial Fonts & Zen Focus Mode (`himnarioebp.com` Pages `v54`)
+
+- **Changes (`docs/index.html`, `docs/js/customize-reading.js`, `docs/js/library.js`, `docs/css/reading-player.css`, `docs/css/unified.css`):**
+  - **Fluid Wide Desktop Reading Container & Zero-Cutoff Margins:** Raised desktop `#reader .reading` canvas from `840px` → `min(1480px, 100%)` with symmetric `92px` left/right rail clearance, widened `#title` from `780px` → `min(1260px, 100%)` with `text-wrap: balance`, raised default `#lyrics` `--reader-max-w` from `760px` → `min(1180px, 100%)` across both `reading-player.css` and `unified.css`, recalibrated custom Margins (`-50%..+150%`) cleanly from `1560px` full-bleed down to a `320px` safe floor (eliminating cramped centered wrap cutoffs), widened preview stanzas inside `#customize-reading-dialog`, and tightened desktop `.ebp-curl-edge` from `clamp(96px, 24vw, 340px)` → `clamp(56px, 8.5vw, 128px)` so wide lyrics stay 100% text-selectable.
+  - **4 Apple Books–Style Paper Themes (`ivory`, `sepia`, `slate`, `obsidian`):** Added persisted paper palettes (`ebp-paper-theme`, remembering preferred light & dark paper on `#theme`/`#reader-theme` toggles), instant zero-flash `<head>` boot paint for Sepia/Slate reloads, live 4-swatch strips in both `#reader-text-settings` (`#reader-quick-themes`) and `#customize-reading-dialog` (`#cr-theme-grid`), and full paper cascade into `.reader-header`, `#reader-text-settings`, `.audio-dock`, and 3D `.ebp-curl-*` layers.
+  - **12 Curated Editorial Fonts (3×4 Grid):** Expanded `FONTS` from 9 → 12 by adding **Cormorant Garamond**, **Playfair Display**, and **Atkinson Hyperlegible** (`Accesible` / `Legible`) in `docs/index.html` and `docs/js/customize-reading.js`.
+  - **Zen / Focus Reading Mode & `2px` Progress Hairline:** Added `#reader-focus` button + `F` hotkey + `Escape` exit + mouse-edge peek (`body.reader-focus-peek`) + subtle floating `#reader-focus-exit` pill (`Salir de enfoque · F`), paired with a delicate `2px` top `#reader-progress` scroll progress hairline (hidden on short 1-screen hymns and in print/projection).
+- **Published:**
+  - Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`, `v54`): **`915249e7`** (`https://915249e7.ebp-himnario.pages.dev`)
+- **Verification:** `node --check docs/js/customize-reading.js` & `docs/js/library.js` (`0` errors), `node scripts/test-web-search.js` (`761/761`), all 16 `scripts/test-*.cjs` suites (`224/224 PASS`), `python scripts/audit-secrets.py` (`0` findings across `3,514` files). Live Chrome visual verification skipped (Chrome remote debugging prompt not used).
+
+---
+
 ## December 10, 2026 — Live `v2.0.0` Blank Report/Contact Sheet Fix (`2.0.0-sdk58-1` iOS OTA #11 + Android OTA #7) & Desktop Zero-Flash Route Guard (Pages `v53`)
 
 - **Changes:**

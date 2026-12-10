@@ -20,6 +20,24 @@
       stack: "ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif",
     },
     {
+      id: 'cormorant',
+      es: 'Cormorant',
+      en: 'Cormorant',
+      stack: "'Cormorant Garamond', Georgia, serif",
+    },
+    {
+      id: 'playfair',
+      es: 'Playfair',
+      en: 'Playfair',
+      stack: "'Playfair Display', Georgia, serif",
+    },
+    {
+      id: 'atkinson',
+      es: 'Accesible',
+      en: 'Legible',
+      stack: "'Atkinson Hyperlegible', -apple-system, 'Segoe UI', sans-serif",
+    },
+    {
       id: 'avenir',
       es: 'Avenir Next',
       en: 'Avenir Next',
@@ -57,7 +75,63 @@
     },
   ];
 
+  const PAPER_THEMES = [
+    {
+      id: 'ivory',
+      dark: false,
+      es: 'Marfil',
+      en: 'Ivory',
+      bg: '#fcf9f2',
+      ink: '#171211',
+      title: '#6e1619',
+      muted: 'rgba(23, 18, 17, 0.54)',
+      chorus: '#6e1619',
+      swatch: '#fcf9f2',
+      swatchBorder: 'rgba(23, 18, 17, 0.16)',
+    },
+    {
+      id: 'sepia',
+      dark: false,
+      es: 'Sepia',
+      en: 'Sepia',
+      bg: '#f4ead5',
+      ink: '#2b2016',
+      title: '#6e1619',
+      muted: 'rgba(43, 32, 22, 0.58)',
+      chorus: '#6e1619',
+      swatch: '#efe0c1',
+      swatchBorder: 'rgba(92, 65, 36, 0.25)',
+    },
+    {
+      id: 'slate',
+      dark: true,
+      es: 'Pizarra',
+      en: 'Slate',
+      bg: '#1b1d21',
+      ink: '#f4f1ea',
+      title: '#fcf9f2',
+      muted: 'rgba(244, 241, 234, 0.58)',
+      chorus: '#fcf9f2',
+      swatch: '#262a31',
+      swatchBorder: 'rgba(255, 255, 255, 0.2)',
+    },
+    {
+      id: 'obsidian',
+      dark: true,
+      es: 'Obsidiana',
+      en: 'Obsidian',
+      bg: '#0b0a0a',
+      ink: '#fcf9f2',
+      title: '#fcf9f2',
+      muted: 'rgba(252, 249, 242, 0.54)',
+      chorus: '#fcf9f2',
+      swatch: '#0b0a0a',
+      swatchBorder: 'rgba(255, 255, 255, 0.22)',
+    },
+  ];
+
   const FONT_BY_ID = new Map(FONTS.map((f) => [f.id, f]));
+  const THEME_BY_ID = new Map(PAPER_THEMES.map((th) => [th.id, th]));
 
   const DEFAULTS = Object.freeze({
     size: 26,
@@ -69,6 +143,7 @@
     wordSpacing: 0,
     marginOffset: 0,
     textAlign: 'center',
+    paperTheme: 'ivory',
   });
 
   const LIMITS = Object.freeze({
@@ -81,12 +156,13 @@
     minWordSpacing: -20,
     maxWordSpacing: 20,
     minMarginOffset: -50,
-    maxMarginOffset: 250,
+    maxMarginOffset: 150,
   });
 
   const COPY = {
     es: {
       title: 'Personalizar Texto',
+      sectionTheme: 'Papel y ambiente',
       sectionText: 'Texto',
       fontRow: 'Fuente',
       boldRow: 'Texto en negrita',
@@ -108,7 +184,6 @@
       previewDark: 'Oscuro',
       boldShort: 'Negrita',
       alignLeftShort: 'Izquierda',
-      alignCenterShort: 'Centrado',
       marginsShort: 'Márgenes',
       resetHint: 'Clic para restablecer',
       customizeBtn: 'Personalizar',
@@ -129,6 +204,7 @@
     },
     en: {
       title: 'Customize Text',
+      sectionTheme: 'Paper & Ambience',
       sectionText: 'Text',
       fontRow: 'Font',
       boldRow: 'Bold Text',
@@ -150,7 +226,6 @@
       previewDark: 'Dark',
       boldShort: 'Bold',
       alignLeftShort: 'Left',
-      alignCenterShort: 'Centered',
       marginsShort: 'Margins',
       resetHint: 'Click to reset',
       customizeBtn: 'Customize',
@@ -186,6 +261,19 @@
 
   function isValidFont(id) {
     return FONT_BY_ID.has(id);
+  }
+
+  function getPaperTheme(id) {
+    return THEME_BY_ID.get(id) || PAPER_THEMES[0];
+  }
+
+  function getPaperThemeName(id, lang) {
+    const th = getPaperTheme(id);
+    return (lang || getLang()) === 'en' ? th.en : th.es;
+  }
+
+  function isValidPaperTheme(id) {
+    return THEME_BY_ID.has(id);
   }
 
   function clamp(val, min, max) {
@@ -232,7 +320,6 @@
   let dialog = null;
   let draft = { ...DEFAULTS };
   let fontGridOpen = false;
-  let previewDarkOverride = null;
   let rulerDrag = null;
   let lastSampleKey = '';
 
@@ -289,7 +376,12 @@
 
         <div class="cr-workspace">
           <aside class="cr-body">
-            <p class="cr-section-hdr" id="cr-sec-text">Texto</p>
+            <p class="cr-section-hdr" id="cr-sec-theme">Papel y ambiente</p>
+            <div class="cr-card cr-theme-card">
+              <div class="cr-theme-grid" id="cr-theme-grid" role="radiogroup" aria-label="Tema de papel"></div>
+            </div>
+
+            <p class="cr-section-hdr cr-section-sp" id="cr-sec-text">Texto</p>
             <div class="cr-card">
               <button type="button" class="cr-row cr-row-btn" id="cr-font-toggle" aria-expanded="false">
                 <span class="cr-row-left">
@@ -439,7 +531,24 @@
       </div>
     `;
 
-    // Build 3×3 squircle Aa font tiles
+    // Build 4 Apple Books–style Paper Theme Swatches
+    const themeGrid = d.querySelector('#cr-theme-grid');
+    PAPER_THEMES.forEach((th) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cr-theme-swatch';
+      btn.dataset.paperTheme = th.id;
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', 'false');
+      btn.innerHTML = `<span class="cr-swatch-dot" style="background:${th.swatch};border-color:${th.swatchBorder};color:${th.ink}">Aa</span><span class="cr-swatch-name">${th.es}</span>`;
+      btn.addEventListener('click', () => {
+        draft.paperTheme = th.id;
+        renderDialog();
+      });
+      themeGrid.appendChild(btn);
+    });
+
+    // Build 3×4 (12-font) squircle Aa visual grid
     const grid = d.querySelector('#cr-font-grid');
     FONTS.forEach((f) => {
       const btn = document.createElement('button');
@@ -471,8 +580,8 @@
       closeDialog();
     });
     d.querySelector('#cr-preview-mode').addEventListener('click', () => {
-      const effectiveDark = previewDarkOverride ?? document.body.classList.contains('dark');
-      previewDarkOverride = !effectiveDark;
+      const cur = getPaperTheme(draft.paperTheme);
+      draft.paperTheme = cur.dark ? 'ivory' : 'obsidian';
       renderDialog();
     });
 
@@ -620,9 +729,10 @@
       renderDialog();
     });
 
-    // Reset draft (both desktop header button and mobile footer pill)
+    // Reset draft (preserve current light/dark side as ivory/obsidian default)
     const doReset = () => {
-      draft = { ...DEFAULTS };
+      const keepDark = document.body.classList.contains('dark');
+      draft = { ...DEFAULTS, paperTheme: keepDark ? 'obsidian' : 'ivory' };
       renderDialog();
     };
     d.querySelector('#cr-reset').addEventListener('click', doReset);
@@ -634,6 +744,7 @@
   }
 
   function isDefaultDraft() {
+    const defaultPaper = document.body.classList.contains('dark') ? 'obsidian' : 'ivory';
     return (
       draft.size === DEFAULTS.size &&
       Math.abs(draft.leading - DEFAULTS.leading) < 0.01 &&
@@ -643,7 +754,8 @@
       draft.letterSpacing === DEFAULTS.letterSpacing &&
       draft.wordSpacing === DEFAULTS.wordSpacing &&
       draft.marginOffset === DEFAULTS.marginOffset &&
-      draft.textAlign === DEFAULTS.textAlign
+      draft.textAlign === DEFAULTS.textAlign &&
+      draft.paperTheme === defaultPaper
     );
   }
 
@@ -659,11 +771,13 @@
     const c = COPY[lang];
     const fontObj = getFont(draft.fontStyle);
     const fontDisplayName = getFontName(draft.fontStyle, lang);
-    const previewDark = previewDarkOverride ?? document.body.classList.contains('dark');
+    const paper = getPaperTheme(draft.paperTheme);
+    const paperName = getPaperThemeName(draft.paperTheme, lang);
     const isDesktop = window.innerWidth >= 860;
 
     // Localized copy
     dialog.querySelector('#cr-title').textContent = c.title;
+    dialog.querySelector('#cr-sec-theme').textContent = c.sectionTheme;
     dialog.querySelector('#cr-sec-text').textContent = c.sectionText;
     dialog.querySelector('#cr-lbl-font').textContent = c.fontRow;
     dialog.querySelector('#cr-lbl-bold').textContent = c.boldRow;
@@ -683,17 +797,36 @@
 
     const modeBtn = dialog.querySelector('#cr-preview-mode');
     modeBtn.setAttribute('aria-label', c.previewModeAria);
-    dialog.querySelector('#cr-mode-ico').innerHTML = previewDark ? SUN_SVG : MOON_SVG;
-    dialog.querySelector('#cr-mode-lbl').textContent = previewDark ? c.previewLight : c.previewDark;
+    dialog.querySelector('#cr-mode-ico').innerHTML = paper.dark ? SUN_SVG : MOON_SVG;
+    dialog.querySelector('#cr-mode-lbl').textContent = paper.dark ? c.previewLight : c.previewDark;
 
-    // Preview stage theme
+    // Paper theme swatches
+    dialog.querySelectorAll('.cr-theme-swatch').forEach((btn) => {
+      const id = btn.dataset.paperTheme;
+      const selected = id === draft.paperTheme;
+      btn.classList.toggle('is-selected', selected);
+      btn.setAttribute('aria-checked', String(selected));
+      const nm = btn.querySelector('.cr-swatch-name');
+      if (nm) nm.textContent = getPaperThemeName(id, lang);
+      const dot = btn.querySelector('.cr-swatch-dot');
+      if (dot) dot.style.fontFamily = fontObj.stack;
+    });
+
+    // Preview stage exact paper palette
     const stage = dialog.querySelector('#cr-preview-stage');
-    stage.classList.toggle('is-preview-dark', previewDark);
-    stage.classList.toggle('is-preview-light', !previewDark);
+    stage.dataset.paperTheme = paper.id;
+    stage.classList.toggle('is-preview-dark', paper.dark);
+    stage.classList.toggle('is-preview-light', !paper.dark);
+    stage.style.backgroundColor = paper.bg;
+    stage.style.color = paper.ink;
+    stage.style.setProperty('--cr-stage-bg', paper.bg);
+    stage.style.setProperty('--cr-stage-title', paper.title);
+    stage.style.setProperty('--cr-stage-muted', paper.muted);
+    stage.style.setProperty('--cr-stage-chorus', paper.chorus);
 
     // Live hymn sample & subtitle
     const sample = extractPreviewSample();
-    dialog.querySelector('#cr-subtitle').textContent = `${sample.title} · ${fontDisplayName}`;
+    dialog.querySelector('#cr-subtitle').textContent = `${sample.title} · ${paperName} · ${fontDisplayName}`;
     dialog.querySelector('#cr-preview-eyebrow').textContent = sample.eyebrow;
 
     const previewTitleEl = dialog.querySelector('#cr-preview-title');
@@ -717,34 +850,31 @@
       });
     }
 
-    // Live typography metrics (realistic desktop page proportions vs compact mobile preview)
+    // Live typography metrics (wide fluid proportions — zero awkward cutoffs!)
     const previewPx = isDesktop
-      ? clamp(Math.round(draft.size * 0.82), 12, 42)
-      : clamp(Math.round(draft.size * 0.72), 13, 30);
+      ? clamp(Math.round(draft.size * 0.76), 12, 42)
+      : clamp(Math.round(draft.size * 0.7), 13, 28);
     const activeLeading = draft.customLayout ? draft.leading : DEFAULTS.leading;
     const activeLetterEm = draft.customLayout ? draft.letterSpacing / 100 : 0;
     const activeWordEm = draft.customLayout ? (draft.wordSpacing / 100) * 0.42 : 0;
     const activeAlign = draft.customLayout ? draft.textAlign : 'center';
 
-    // Margin scales ONLY the lyrics block width cleanly (so hymn title never truncates!)
     const ratioLeading = (activeLeading - LIMITS.minLeading) / (LIMITS.maxLeading - LIMITS.minLeading);
     const stanzaGapPx = Math.round((8 + ratioLeading * 34) * Math.max(0.55, Math.min(1.25, previewPx / 21)));
     const stanzasMaxW = draft.customLayout
       ? isDesktop
         ? draft.marginOffset <= 0
-          ? Math.round(480 - draft.marginOffset * 2.2)
-          : Math.round(Math.max(150, 480 - draft.marginOffset * 1.32))
+          ? '100%'
+          : `${Math.round(Math.max(210, 560 - draft.marginOffset * 2.33))}px`
         : draft.marginOffset <= 0
-          ? Math.round(370 - draft.marginOffset * 1.2)
-          : Math.round(Math.max(145, 370 - draft.marginOffset * 0.9))
-      : isDesktop
-        ? 480
-        : 370;
+          ? '100%'
+          : `${Math.round(Math.max(165, 380 - draft.marginOffset * 1.43))}px`
+      : '100%';
 
     previewTitleEl.textContent = sample.title;
     previewTitleEl.style.fontFamily = fontObj.stack;
     previewTitleEl.style.fontSize = isDesktop
-      ? `${clamp(Math.round(previewPx * 1.26), 21, 34)}px`
+      ? `${clamp(Math.round(previewPx * 1.24), 21, 34)}px`
       : `${clamp(Math.round(previewPx * 1.12), 17, 25)}px`;
     previewTitleEl.style.fontWeight = draft.boldText ? '800' : '700';
     previewTitleEl.style.letterSpacing = `${activeLetterEm}em`;
@@ -755,12 +885,12 @@
     stanzasWrap.style.lineHeight = activeLeading.toFixed(2);
     stanzasWrap.style.letterSpacing = activeLetterEm === 0 ? '0px' : `${activeLetterEm.toFixed(4)}em`;
     stanzasWrap.style.wordSpacing = activeWordEm === 0 ? 'normal' : `${activeWordEm.toFixed(4)}em`;
-    stanzasWrap.style.maxWidth = `${stanzasMaxW}px`;
+    stanzasWrap.style.maxWidth = stanzasMaxW;
     stanzasWrap.style.setProperty('--cr-pv-align', activeAlign);
     stanzasWrap.style.setProperty('--cr-pv-gap', `${stanzaGapPx}px`);
 
     // Subtle live specs strip underneath desktop preview sheet
-    const metaParts = [fontDisplayName];
+    const metaParts = [paperName, fontDisplayName];
     if (draft.boldText) metaParts.push(c.boldShort);
     metaParts.push(`${draft.size} px`);
     metaParts.push(`${activeLeading.toFixed(2)}×`);
@@ -772,7 +902,7 @@
     }
     dialog.querySelector('#cr-preview-meta').textContent = metaParts.join(' · ');
 
-    // Font row & 3×3 squircle grid
+    // Font row & 12-font squircle grid
     const aaBadge = dialog.querySelector('#cr-aa-badge');
     aaBadge.style.fontFamily = fontObj.stack;
     aaBadge.style.fontWeight = draft.boldText ? '700' : '500';
@@ -876,6 +1006,7 @@
   function openDialog() {
     const d = ensureDialog();
     const current = window.EBPApp?.getTypography?.() || DEFAULTS;
+    const fallbackPaper = document.body.classList.contains('dark') ? 'obsidian' : 'ivory';
     draft = {
       size: clamp(Number(current.size ?? DEFAULTS.size), LIMITS.minSize, LIMITS.maxSize),
       leading: clamp(Number(current.leading ?? DEFAULTS.leading), LIMITS.minLeading, LIMITS.maxLeading),
@@ -886,9 +1017,8 @@
       wordSpacing: clamp(Number(current.wordSpacing ?? 0), LIMITS.minWordSpacing, LIMITS.maxWordSpacing),
       marginOffset: clamp(Number(current.marginOffset ?? 0), LIMITS.minMarginOffset, LIMITS.maxMarginOffset),
       textAlign: current.textAlign === 'left' ? 'left' : 'center',
+      paperTheme: isValidPaperTheme(current.paperTheme) ? current.paperTheme : fallbackPaper,
     };
-    previewDarkOverride = null;
-    // On wide desktop split-pane, open the 3×3 font grid by default for instant 1-click font browsing
     fontGridOpen = window.innerWidth >= 860;
     lastSampleKey = '';
     renderDialog();
@@ -897,7 +1027,6 @@
 
   function closeDialog() {
     if (dialog && dialog.open) dialog.close();
-    previewDarkOverride = null;
     fontGridOpen = false;
   }
 
@@ -910,11 +1039,15 @@
 
   window.EBPCustomizeReading = {
     FONTS,
+    PAPER_THEMES,
     DEFAULTS,
     LIMITS,
     getFont,
     getFontName,
     isValidFont,
+    getPaperTheme,
+    getPaperThemeName,
+    isValidPaperTheme,
     open: openDialog,
     close: closeDialog,
   };
