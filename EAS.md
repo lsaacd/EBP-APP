@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 9, 2026 — `AA Texto` Polish: 3 Apple Books `Aa` Font Tiles, Swipe-Down from Middle, Bottom-Bar Tap Dismiss & `22 px` Spacing (`2.1.0-sdk58-1` iOS OTA #19)
+
+- **Changes (`himnario/theme/fonts.ts`, `himnario/theme/ThemeContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/hymn/[id].tsx`):**
+  - **3 Apple Books–Style `Aa` Font Preset Tiles (`TextSizeSheet.tsx`, `fonts.ts`, `ThemeContext.tsx`, `app/hymn/[id].tsx`):** Replaced the text preview card with 3 rounded squircle font tiles (**Clásica / Classic** serif, **Moderna / Modern** sans, **Negrita / Bold** bold serif), persisted via `AsyncStorage` (`readerFontStyle`), reset on `Restablecer`, and applied live across both hymn titles and lyrics (including page-curl previews and mirrored bleed-through) using 100% native system font tokens.
+  - **Swipe Down from Middle & Grabber (`TextSizeSheet.tsx`):** Added vertical-only `grabberPan` and `bodyPan` (`failOffsetX([-14, 14])`) across the grabber and entire left/middle body while keeping `BrightnessPillBar` untouched on the right so dragging brightness never dismisses the sheet and horizontal drags stay silky.
+  - **Bottom-Bar Tap-to-Dismiss & `22 px` Spacing (`TextSizeSheet.tsx`):** Added `pointerEvents="box-none"` on `sheetHost` and `iosPopoverWrap` so tapping the bottom `AA TEXTO | CLARO` / Play bar passes through to dismiss immediately, and increased `rowBlock` vertical gap so `22 px` never collides with the larger `A` icon underneath.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #19 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a25d42-f269-7474-b16b-58db22c8e6c0` (`https://u.expo.dev/update/01a25d42-f269-7474-b16b-58db22c8e6c0`, group `b8e8afce-8793-4d27-bd3f-b977e96f6b38`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings across all 5 files), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,509` files), and Metro iOS bundle export (`2,666` modules, `138` assets).
+
 ## December 9, 2026 — Apple Books Inverted Left-Spine Page Unfold (`2.1.0-sdk58-1` iOS OTA #18)
 
 - **Changes (`himnario/components/PageFlipTransition.tsx`, `himnario/app/hymn/[id].tsx`):**

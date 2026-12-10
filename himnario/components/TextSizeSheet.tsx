@@ -36,13 +36,16 @@ import * as Haptics from '../utils/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   DEFAULT_LINE_HEIGHT_MULTIPLIER,
+  DEFAULT_READER_FONT_STYLE,
   MAX_LINE_HEIGHT_MULTIPLIER,
   MIN_LINE_HEIGHT_MULTIPLIER,
+  type ReaderFontStyle,
   useTheme,
 } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
 import { fonts } from '../theme/theme';
+import { getReaderFonts } from '../theme/fonts';
 import AppMenuIcon from './AppMenuIcon';
 import BrightnessPillBar from './BrightnessPillBar';
 import DialRuler from './DialRuler';
@@ -127,17 +130,11 @@ function LiquidGlassSlider({
 export interface TextSizeSheetProps {
   visible: boolean;
   onClose: () => void;
-  /** Optional current hymn title shown in the live preview card. */
-  previewTitle?: string;
-  /** Optional first two lyric lines of the current hymn shown in the live preview card. */
-  previewLines?: string[];
 }
 
 export default function TextSizeSheet({
   visible,
   onClose,
-  previewTitle,
-  previewLines,
 }: TextSizeSheetProps) {
   const {
     theme,
@@ -146,8 +143,10 @@ export default function TextSizeSheet({
     setFontSizeMultiplier,
     lineHeightMultiplier,
     setLineHeightMultiplier,
+    readerFontStyle,
+    setReaderFontStyle,
   } = useTheme();
-  const { t, hymnLanguage } = useLanguage();
+  const { t } = useLanguage();
   const { currentHymnId, showFullPlayer, miniPlayerHeight } = useNowPlaying();
   const { reduceMotion } = useAccessibilityPrefs();
   const insets = useSafeAreaInsets();
@@ -291,6 +290,26 @@ export default function TextSizeSheet({
     collapseRatio: 0.42,
   });
 
+  const grabberPan = buildSheetPanGesture({
+    progress,
+    dragOrigin,
+    travel,
+    onFinishDismiss: finishClose,
+    collapseRatio: 0.42,
+  });
+
+  // Swipe down anywhere in the middle/left body (font tiles, Tamaño, Interlineado)
+  // while immediately yielding horizontal drags to the slider & DialRuler.
+  const bodyPan = buildSheetPanGesture({
+    progress,
+    dragOrigin,
+    travel,
+    onFinishDismiss: finishClose,
+    collapseRatio: 0.42,
+  })
+    .activeOffsetY([-10, 10])
+    .failOffsetX([-14, 14]);
+
   const backdropAnimStyle = useAnimatedStyle(() => ({
     opacity: Math.max(0, Math.min(1, 1 - progress.value)),
   }));
@@ -303,7 +322,8 @@ export default function TextSizeSheet({
   const isDefaultSize = currentPx === BASE_PX;
   const isDefaultLeading =
     Math.abs(lineHeightMultiplier - DEFAULT_LINE_HEIGHT_MULTIPLIER) < 0.01;
-  const hasAnyOverride = !isDefaultSize || !isDefaultLeading || brightnessOverridden;
+  const isDefaultFont = readerFontStyle === DEFAULT_READER_FONT_STYLE;
+  const hasAnyOverride = !isDefaultSize || !isDefaultLeading || !isDefaultFont || brightnessOverridden;
   const canDecreaseLeading = lineHeightMultiplier > MIN_LINE_HEIGHT_MULTIPLIER + 0.005;
   const canIncreaseLeading = lineHeightMultiplier < MAX_LINE_HEIGHT_MULTIPLIER - 0.005;
 
@@ -312,6 +332,7 @@ export default function TextSizeSheet({
     setDraftPx(null);
     applyPx(BASE_PX, false);
     applyLeading(DEFAULT_LINE_HEIGHT_MULTIPLIER, false);
+    setReaderFontStyle(DEFAULT_READER_FONT_STYLE);
     if (brightnessOverridden) {
       setBrightnessOverridden(false);
       void restoreSanctuaryBrightness().then((restored) => {
@@ -322,7 +343,13 @@ export default function TextSizeSheet({
         }
       });
     }
-  }, [applyLeading, applyPx, brightnessOverridden]);
+  }, [applyLeading, applyPx, brightnessOverridden, setReaderFontStyle]);
+
+  const fontOptions: { id: ReaderFontStyle; label: string }[] = [
+    { id: 'serif', label: t.readerFontClassic },
+    { id: 'sans', label: t.readerFontModern },
+    { id: 'bold', label: t.readerFontBold },
+  ];
 
   const scheme = isDarkMode ? 'dark' : 'light';
   const accentColor = isDarkMode ? '#FDF9F2' : theme.primary;
@@ -377,76 +404,63 @@ export default function TextSizeSheet({
 
       <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
-      {/* Main 2-column body: Left (Live Preview + Tamaño + Interlineado) | Right (Tall Control Center Brillo pillar) */}
+      {/* Main 2-column body: Left (3 Apple Books Aa font tiles + Tamaño + Interlineado) | Right (Tall Control Center Brillo pillar) */}
       <View style={styles.bodySplit}>
-        <View style={styles.leftColumn}>
-          {/* 0. Compact Live Hymn Preview Card (updates size & zero-clipping line spacing live) */}
-          {(() => {
-            const titleText =
-              previewTitle?.trim() ||
-              (hymnLanguage === 'en' ? 'How Great Thou Art!' : '¡Cuán Grande es Él!');
-            const fallbackLines =
-              hymnLanguage === 'en'
-                ? ['O Lord my God, when I in awesome wonder', 'Consider all the worlds Thy hands have made']
-                : ['Señor, mi Dios, al contemplar los cielos', 'El firmamento y las estrellas mil'];
-            const lines =
-              previewLines && previewLines.length > 0
-                ? previewLines.slice(0, 2)
-                : fallbackLines;
-            // Scale smoothly inside the compact preview box while clearly reflecting 12–64 px changes
-            const previewFontSize = Math.min(26, Math.max(11, Math.round(currentPx * 0.72)));
-            const previewTargetLH = Math.round(previewFontSize * lineHeightMultiplier);
-            const previewSafeLH = Math.max(previewTargetLH, Math.round(previewFontSize * 1.24));
-            const previewOverlap = previewTargetLH < previewSafeLH ? previewTargetLH - previewSafeLH : 0;
-            const previewTitleSize = Math.min(18, Math.max(13, Math.round(previewFontSize * 1.05)));
-            const previewGap = Math.round(
-              2 + Math.max(0, Math.min(1, (lineHeightMultiplier - 0.85) / 0.8)) * 4,
-            );
-            return (
-              <View
-                style={[
-                  styles.previewCard,
-                  {
-                    backgroundColor: trackBg,
-                    borderColor: trackBorder,
-                  },
-                ]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.previewTitle,
-                    {
-                      color: accentColor,
-                      fontSize: previewTitleSize,
-                      marginBottom: previewGap,
-                    },
-                  ]}
-                >
-                  {titleText}
-                </Text>
-                <View style={styles.previewLinesWrap}>
-                  {lines.map((line, i) => (
+        <GestureDetector gesture={bodyPan}>
+          <View style={styles.leftColumn}>
+            {/* 0. Apple Books–style 3 Font Preset Tiles (`Clásica`, `Moderna`, `Negrita`) */}
+            <View style={styles.fontTilesRow}>
+              {fontOptions.map((opt) => {
+                const active = readerFontStyle === opt.id;
+                const sampleFont = getReaderFonts(opt.id).sample;
+                return (
+                  <Pressable
+                    key={opt.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={opt.label}
+                    onPress={() => {
+                      if (readerFontStyle === opt.id) return;
+                      Haptics.haptic.selection();
+                      setReaderFontStyle(opt.id);
+                    }}
+                    style={({ pressed }) => [
+                      styles.fontTile,
+                      {
+                        backgroundColor: active
+                          ? isDarkMode
+                            ? 'rgba(255,255,255,0.13)'
+                            : 'rgba(110,22,25,0.08)'
+                          : trackBg,
+                        borderColor: active ? accentColor : trackBorder,
+                        borderWidth: active ? 2 : StyleSheet.hairlineWidth,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
                     <Text
-                      key={i}
-                      numberOfLines={1}
                       style={[
-                        styles.previewLine,
-                        {
-                          color: theme.onSurface,
-                          fontSize: previewFontSize,
-                          lineHeight: previewSafeLH,
-                          marginTop: i === 0 ? 0 : previewOverlap,
-                        },
+                        styles.fontTileSample,
+                        sampleFont,
+                        { color: active ? accentColor : theme.onSurface },
                       ]}
+                      numberOfLines={1}
                     >
-                      {line}
+                      Aa
                     </Text>
-                  ))}
-                </View>
-              </View>
-            );
-          })()}
+                    <Text
+                      style={[
+                        styles.fontTileLabel,
+                        { color: active ? theme.onSurface : labelMuted },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
           {/* 1. Font Size (`Tamaño`) */}
           <View style={styles.rowBlock}>
@@ -606,7 +620,8 @@ export default function TextSizeSheet({
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+          </View>
+        </GestureDetector>
 
         {/* 3. Reading Brightness (`Brillo`) — Sleek, full-height Apple Control Center vertical pillar */}
         {showBrightness ? (
@@ -657,15 +672,20 @@ export default function TextSizeSheet({
             <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
           </GestureDetector>
 
-          <Animated.View style={[styles.sheetHost, sheetAnimStyle]}>
+          <Animated.View pointerEvents="box-none" style={[styles.sheetHost, sheetAnimStyle]}>
             {isIOS ? (
               <View
+                pointerEvents="box-none"
                 style={[
                   styles.iosPopoverWrap,
                   { marginBottom: iosPopoverBottom },
                 ]}
               >
-                <SheetGrabber />
+                <GestureDetector gesture={grabberPan}>
+                  <View style={styles.grabberHit}>
+                    <SheetGrabber />
+                  </View>
+                </GestureDetector>
                 <GlassSurface intensity={65} style={styles.iosPopover}>
                   {content}
                 </GlassSurface>
@@ -680,7 +700,11 @@ export default function TextSizeSheet({
                   },
                 ]}
               >
-                <SheetGrabber />
+                <GestureDetector gesture={grabberPan}>
+                  <View style={styles.grabberHit}>
+                    <SheetGrabber />
+                  </View>
+                </GestureDetector>
                 {content}
               </View>
             )}
@@ -710,6 +734,10 @@ const styles = StyleSheet.create({
   },
   iosPopoverWrap: {
     marginHorizontal: 16,
+  },
+  grabberHit: {
+    paddingTop: 6,
+    paddingBottom: 2,
   },
   iosPopover: {
     borderRadius: 26,
@@ -774,40 +802,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  previewCard: {
-    height: 86,
+  fontTilesRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 8,
+  },
+  fontTile: {
+    flex: 1,
+    height: 74,
     borderRadius: 16,
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+    gap: 4,
   },
-  previewTitle: {
-    ...fonts.bold,
-    textAlign: 'center',
-    letterSpacing: -0.2,
+  fontTileSample: {
+    fontSize: 25,
+    lineHeight: 28,
+    letterSpacing: -0.3,
   },
-  previewLinesWrap: {
-    alignItems: 'center',
-    width: '100%',
-    overflow: 'visible',
-  },
-  previewLine: {
-    ...fonts.regular,
-    textAlign: 'center',
-    width: '100%',
+  fontTileLabel: {
+    ...fonts.sansMedium,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: -0.1,
   },
   rowBlock: {
-    gap: 4,
+    gap: 7,
   },
   rowHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 2,
+    minHeight: 20,
   },
   rowLabel: {
     ...fonts.sansMedium,
@@ -815,13 +845,16 @@ const styles = StyleSheet.create({
   },
   pxInlineWrap: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: 2,
+    height: 20,
   },
   rowValueInput: {
     ...fonts.sansSemiBold,
     fontSize: 13,
+    lineHeight: 17,
     minWidth: 22,
+    height: 20,
     textAlign: 'right',
     fontVariant: ['tabular-nums'],
     padding: 0,

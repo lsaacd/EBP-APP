@@ -33,12 +33,47 @@ export const fonts = {
   regularItalic: face('serif', '400', 'Newsreader_400Regular_Italic', true),
   medium: face('serif', '500', 'Newsreader_500Medium'),
   semiBold: face('serif', '600', 'Newsreader_600SemiBold'),
+  semiBoldItalic: face('serif', '600', 'Newsreader_600SemiBold_Italic', true),
   bold: face('serif', '700', 'Newsreader_700Bold'),
   boldItalic: face('serif', '700', 'Newsreader_700Bold_Italic', true),
+  extraBold: face('serif', '800', 'Newsreader_800ExtraBold'),
   // Sans-serif — body text and UI
   sansRegular: face('sans', '400', 'PublicSans_400Regular'),
+  sansRegularItalic: face('sans', '400', 'PublicSans_400Regular_Italic', true),
   sansMedium: face('sans', '500', 'PublicSans_500Medium'),
   sansSemiBold: face('sans', '600', 'PublicSans_600SemiBold'),
   sansBold: face('sans', '700', 'PublicSans_700Bold'),
   sansExtraBold: face('sans', '800', 'PublicSans_800ExtraBold'),
 } as const;
+
+export type ReaderFontStyle = 'serif' | 'sans' | 'bold';
+
+export function getReaderFonts(style: ReaderFontStyle): {
+  title: FontToken;
+  lyric: FontToken;
+  coro: FontToken;
+  sample: FontToken;
+} {
+  if (style === 'sans') {
+    return {
+      title: fonts.sansBold,
+      lyric: fonts.sansRegular,
+      coro: fonts.sansRegularItalic,
+      sample: fonts.sansMedium,
+    };
+  }
+  if (style === 'bold') {
+    return {
+      title: fonts.extraBold,
+      lyric: fonts.semiBold,
+      coro: fonts.semiBoldItalic,
+      sample: fonts.bold,
+    };
+  }
+  return {
+    title: fonts.bold,
+    lyric: fonts.regular,
+    coro: fonts.regularItalic,
+    sample: fonts.regular,
+  };
+}

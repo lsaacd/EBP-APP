@@ -50,6 +50,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../../data/alabanzasEnglish';
 import { fonts } from '../../theme/theme';
+import { getReaderFonts } from '../../theme/fonts';
 import * as Haptics from '../../utils/haptics';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useRecentHymns } from '../../context/RecentHymnsContext';
@@ -135,7 +136,15 @@ export default function HymnDetail() {
   const navigation = useNavigation();
   const isFocused = useIsFocused();
   const isPreview = useIsPreview();
-  const { theme, isDarkMode, fontSizeMultiplier, lineHeightMultiplier, toggleTheme } = useTheme();
+  const {
+    theme,
+    isDarkMode,
+    fontSizeMultiplier,
+    lineHeightMultiplier,
+    readerFontStyle,
+    toggleTheme,
+  } = useTheme();
+  const readerFonts = useMemo(() => getReaderFonts(readerFontStyle), [readerFontStyle]);
   const { favoriteIds, isFavorite, toggleFavorite } = useFavorites();
   const { addRecent } = useRecentHymns();
   const { playlists } = usePlaylists();
@@ -546,6 +555,7 @@ export default function HymnDetail() {
               minimumFontScale={0.58}
               style={[
                 styles.hymnTitle,
+                readerFonts.title,
                 {
                   color: TITLE_COLOR,
                   fontSize: previewTitleSize,
@@ -608,7 +618,7 @@ export default function HymnDetail() {
                       key={lineIdx}
                       style={[
                         styles.stanzaText,
-                        stanza.isCoro && styles.stanzaTextCoro,
+                        stanza.isCoro ? [styles.stanzaTextCoro, readerFonts.coro] : readerFonts.lyric,
                         {
                           color: theme.onSurface,
                           fontSize: lyricFontSize,
@@ -664,6 +674,7 @@ export default function HymnDetail() {
       lyricFontSize,
       numberLabel,
       numberMarginBottom,
+      readerFonts,
       safeLyricLineHeight,
       stanzaLabelMarginBottom,
       stanzaMarginBottom,
@@ -1173,6 +1184,7 @@ export default function HymnDetail() {
                 minimumFontScale={0.58}
                 style={[
                   styles.hymnTitle,
+                  readerFonts.title,
                   {
                     color: TITLE_COLOR,
                     fontSize: activeTitleSize,
@@ -1236,7 +1248,7 @@ export default function HymnDetail() {
                         key={lineIdx}
                         style={[
                           styles.stanzaText,
-                          stanza.isCoro && styles.stanzaTextCoro,
+                          stanza.isCoro ? [styles.stanzaTextCoro, readerFonts.coro] : readerFonts.lyric,
                           {
                             color: theme.onSurface,
                             fontSize: lyricFontSize,
@@ -1548,8 +1560,6 @@ export default function HymnDetail() {
       <TextSizeSheet
         visible={textSizeSheetVisible}
         onClose={() => setTextSizeSheetVisible(false)}
-        previewTitle={hymn.title}
-        previewLines={stanzas[0]?.text?.split('\n').filter(Boolean).slice(0, 2)}
       />
 
       {/* ─── Projector / Presentation Mode ───────────────── */}

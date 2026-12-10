@@ -10,14 +10,17 @@ import React, {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Appearance, Platform, useColorScheme } from 'react-native';
 import { lightTheme, darkTheme } from './theme';
+import type { ReaderFontStyle } from './fonts';
 
 // Infer the theme type from lightTheme
 type Theme = typeof lightTheme;
 export type AppearanceMode = 'system' | 'light' | 'dark';
+export type { ReaderFontStyle };
 
 export const DEFAULT_LINE_HEIGHT_MULTIPLIER = 1.65;
 export const MIN_LINE_HEIGHT_MULTIPLIER = 0.85;
 export const MAX_LINE_HEIGHT_MULTIPLIER = 2.60;
+export const DEFAULT_READER_FONT_STYLE: ReaderFontStyle = 'serif';
 
 interface ThemeContextType {
   theme: Theme;
@@ -30,6 +33,8 @@ interface ThemeContextType {
   setFontSizeMultiplier: (val: number) => void;
   lineHeightMultiplier: number;
   setLineHeightMultiplier: (val: number) => void;
+  readerFontStyle: ReaderFontStyle;
+  setReaderFontStyle: (style: ReaderFontStyle) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
@@ -43,6 +48,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const [appearanceMode, setAppearanceModeState] = useState<AppearanceMode>('light');
   const [fontSizeMultiplier, setFontSizeMultiplierState] = useState(1.0);
   const [lineHeightMultiplier, setLineHeightMultiplierState] = useState(DEFAULT_LINE_HEIGHT_MULTIPLIER);
+  const [readerFontStyle, setReaderFontStyleState] = useState<ReaderFontStyle>(DEFAULT_READER_FONT_STYLE);
   const [isLoaded, setIsLoaded] = useState(false);
 
   const isDarkMode =
@@ -59,11 +65,13 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           'isDarkMode',
           'fontSizeMultiplier',
           'lineHeightMultiplier',
+          'readerFontStyle',
         ]);
         const storedMode = entries[0]?.[1];
         const storedTheme = entries[1]?.[1];
         const storedSize = entries[2]?.[1];
         const storedLeading = entries[3]?.[1];
+        const storedFontStyle = entries[4]?.[1];
 
         if (storedMode === 'system' || storedMode === 'light' || storedMode === 'dark') {
           setAppearanceModeState(storedMode);
@@ -83,6 +91,9 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
             );
             setLineHeightMultiplierState(clampedLead);
           }
+        }
+        if (storedFontStyle === 'serif' || storedFontStyle === 'sans' || storedFontStyle === 'bold') {
+          setReaderFontStyleState(storedFontStyle);
         }
       } catch (e) {
         console.error('Failed to load settings', e);
@@ -131,6 +142,11 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     );
   }, [lineHeightMultiplier, isLoaded]);
 
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerFontStyle', readerFontStyle).catch(console.error);
+  }, [readerFontStyle, isLoaded]);
+
   const setAppearanceMode = useCallback((mode: AppearanceMode) => {
     setAppearanceModeState(mode);
   }, []);
@@ -163,6 +179,12 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     setLineHeightMultiplierState(clamped);
   }, []);
 
+  const setReaderFontStyle = useCallback((style: ReaderFontStyle) => {
+    if (style === 'serif' || style === 'sans' || style === 'bold') {
+      setReaderFontStyleState(style);
+    }
+  }, []);
+
   // ── Memoize theme object so consumers don't re-render on unrelated changes ─
   const theme = useMemo(
     () => (isDarkMode ? (darkTheme as unknown as Theme) : lightTheme),
@@ -182,6 +204,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setFontSizeMultiplier,
       lineHeightMultiplier,
       setLineHeightMultiplier,
+      readerFontStyle,
+      setReaderFontStyle,
     }),
     [
       theme,
@@ -194,6 +218,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setFontSizeMultiplier,
       lineHeightMultiplier,
       setLineHeightMultiplier,
+      readerFontStyle,
+      setReaderFontStyle,
     ],
   );
 

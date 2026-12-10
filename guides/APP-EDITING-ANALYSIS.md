@@ -1,5 +1,16 @@
 # App editing
 
+## December 9, 2026 — `AA Texto` Polish: 3 Apple Books `Aa` Font Tiles, Swipe-Down from Middle, Bottom-Bar Tap Dismiss & `22 px` Spacing (`2.1.0-sdk58-1` iOS OTA #19)
+
+- **Changes (`himnario/theme/fonts.ts`, `himnario/theme/ThemeContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/hymn/[id].tsx`):**
+  - Replaced the preview box in `TextSizeSheet` with 3 Apple Books–style `Aa` font tiles (**Clásica** / **Moderna** / **Negrita**) persisted in `ThemeContext` + `AsyncStorage` and applied live to hymn titles, lyrics, and page-curl previews.
+  - Added downward swipe-to-dismiss across the grabber and entire left/middle body (`bodyPan` with horizontal fail offset so sliders and `BrightnessPillBar` remain uninterrupted), fixed bottom-bar tap-to-dismiss via `pointerEvents="box-none"` on `sheetHost`/`iosPopoverWrap`, and increased `rowBlock` vertical gap so `22 px` never overlaps the larger `A` icon.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #19 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a25d42-f269-7474-b16b-58db22c8e6c0`** (`https://u.expo.dev/update/01a25d42-f269-7474-b16b-58db22c8e6c0`, group `b8e8afce-8793-4d27-bd3f-b977e96f6b38`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings), all 16 `scripts/test-*.cjs` suites (`PASS`), `scripts/test-web-search.js` (`761/761`), `python scripts/audit-secrets.py` (`0` findings across `3,509` files), and Metro iOS bundle export (`2,666` modules, `138` assets). On-device TestFlight verification pending owner relaunch.
+
+---
+
 ## December 9, 2026 — Apple Books Inverted Left-Spine Page Unfold (`2.1.0-sdk58-1` iOS OTA #18)
 
 - **Changes (`himnario/components/PageFlipTransition.tsx`, `himnario/app/hymn/[id].tsx`):**
