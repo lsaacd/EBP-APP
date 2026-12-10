@@ -1024,7 +1024,7 @@ body.dark .ts-customize-btn:hover {
 }
 
 /* ── 4B. APPLE BOOKS–STYLE PERSONALIZAR TEXTO STUDIO MODAL (#customize-reading-dialog) ── */
-.cr-dialog {
+dialog.cr-dialog {
   padding: 0;
   border: 0;
   background: transparent;
