@@ -99,17 +99,32 @@
       marginsLabel: 'MÁRGENES',
       leftAlignRow: 'Alinear letra a la izquierda',
       resetBtn: 'Restablecer estilo',
+      resetShort: 'Restablecer',
+      saveBtn: 'Guardar',
       cancelAria: 'Cancelar',
       saveAria: 'Guardar estilo',
       previewModeAria: 'Alternar vista previa clara u oscura',
+      previewLight: 'Claro',
+      previewDark: 'Oscuro',
+      boldShort: 'Negrita',
+      alignLeftShort: 'Izquierda',
+      alignCenterShort: 'Centrado',
+      marginsShort: 'Márgenes',
       resetHint: 'Clic para restablecer',
       customizeBtn: 'Personalizar',
+      fallbackEyebrow: 'HIMNO DE MUESTRA',
       fallbackTitle: '¡Cuán Grande es Él!',
-      fallbackLines: [
-        'Señor, mi Dios, al contemplar los cielos,',
-        'El firmamento y las estrellas mil;',
-        'Al oír tu voz en los potentes truenos',
-        'Y ver brillar al sol en su cenit.',
+      fallbackStanzas: [
+        {
+          label: '1',
+          chorus: false,
+          text: 'Señor, mi Dios, al contemplar los cielos,\nEl firmamento y las estrellas mil;\nAl oír tu voz en los potentes truenos\nY ver brillar al sol en su cenit.',
+        },
+        {
+          label: 'CORO',
+          chorus: true,
+          text: 'Mi corazón entona la canción,\n¡Cuán grande es Él! ¡Cuán grande es Él!\nMi corazón entona la canción,\n¡Cuán grande es Él! ¡Cuán grande es Él!',
+        },
       ],
     },
     en: {
@@ -126,27 +141,38 @@
       marginsLabel: 'MARGINS',
       leftAlignRow: 'Left-Align Lyrics',
       resetBtn: 'Reset Style',
+      resetShort: 'Reset',
+      saveBtn: 'Save',
       cancelAria: 'Cancel',
       saveAria: 'Save style',
       previewModeAria: 'Toggle light or dark preview',
+      previewLight: 'Light',
+      previewDark: 'Dark',
+      boldShort: 'Bold',
+      alignLeftShort: 'Left',
+      alignCenterShort: 'Centered',
+      marginsShort: 'Margins',
       resetHint: 'Click to reset',
       customizeBtn: 'Customize',
+      fallbackEyebrow: 'SAMPLE HYMN',
       fallbackTitle: 'How Great Thou Art!',
-      fallbackLines: [
-        'O Lord my God, when I in awesome wonder',
-        'Consider all the worlds Thy hands have made,',
-        'I see the stars, I hear the rolling thunder,',
-        'Thy power throughout the universe displayed.',
+      fallbackStanzas: [
+        {
+          label: '1',
+          chorus: false,
+          text: 'O Lord my God, when I in awesome wonder\nConsider all the worlds Thy hands have made,\nI see the stars, I hear the rolling thunder,\nThy power throughout the universe displayed.',
+        },
+        {
+          label: 'CHORUS',
+          chorus: true,
+          text: 'Then sings my soul, my Savior God, to Thee,\nHow great Thou art! How great Thou art!\nThen sings my soul, my Savior God, to Thee,\nHow great Thou art! How great Thou art!',
+        },
       ],
     },
   };
 
   function getLang() {
     return document.documentElement.lang === 'en' ? 'en' : 'es';
-  }
-
-  function getCopy() {
-    return COPY[getLang()];
   }
 
   function getFont(id) {
@@ -171,22 +197,35 @@
   }
 
   function extractPreviewSample() {
-    const c = getCopy();
+    const c = COPY[getLang()];
     const hymn = window.EBPApp?.getCurrentHymn?.();
     if (!hymn || !hymn.lyrics) {
-      return { title: c.fallbackTitle, lines: c.fallbackLines };
+      return {
+        eyebrow: c.fallbackEyebrow,
+        title: c.fallbackTitle,
+        stanzas: c.fallbackStanzas,
+      };
     }
     const coro = /^((?:\d+\s*(?:er|do|ro|to|ndo|er\.|do\.|ro\.|to\.)?\s*)?coro)[:\s]*/i;
-    const blocks = String(hymn.lyrics).split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
-    const firstStanza = (blocks[0] || '').replace(coro, '').trim();
-    const lines = firstStanza
-      .split(/\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .slice(0, 4);
+    const rawBlocks = String(hymn.lyrics)
+      .split(/\n\s*\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    let verse = 0;
+    const stanzas = rawBlocks.slice(0, 3).map((block) => {
+      const m = block.match(coro);
+      return {
+        label: m ? m[1].toUpperCase() : String(++verse),
+        chorus: Boolean(m),
+        text: m ? block.replace(coro, '').trim() : block,
+      };
+    });
+    const isChorus = String(hymn.id || '').startsWith('E');
+    const eyebrow = `${isChorus ? 'ESTRIBILLO' : 'HIMNO'} ${hymn.number ?? ''}`.trim();
     return {
+      eyebrow,
       title: hymn.title || c.fallbackTitle,
-      lines: lines.length ? lines : c.fallbackLines,
+      stanzas: stanzas.length ? stanzas : c.fallbackStanzas,
     };
   }
 
@@ -195,15 +234,16 @@
   let fontGridOpen = false;
   let previewDarkOverride = null;
   let rulerDrag = null;
+  let lastSampleKey = '';
 
   const SUN_SVG =
-    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
   const MOON_SVG =
-    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
   const CLOSE_SVG =
-    '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
   const CHECK_SVG =
-    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   const CHEV_SVG =
     '<svg class="cr-chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
 
@@ -226,157 +266,175 @@
     d.setAttribute('aria-labelledby', 'cr-title');
     d.innerHTML = `
       <div class="cr-shell">
-        <div class="cr-preview-stage" id="cr-preview-stage">
-          <div class="cr-topbar">
+        <header class="cr-header">
+          <div class="cr-header-left">
             <button type="button" class="cr-circle-btn cr-close-btn" id="cr-cancel">${CLOSE_SVG}</button>
-            <h2 class="cr-title" id="cr-title">Personalizar Texto</h2>
-            <div class="cr-topbar-right">
-              <button type="button" class="cr-circle-btn cr-mode-btn" id="cr-preview-mode">${MOON_SVG}</button>
-              <button type="button" class="cr-circle-btn cr-save-btn" id="cr-save">${CHECK_SVG}</button>
+            <div class="cr-header-copy">
+              <h2 class="cr-title" id="cr-title">Personalizar Texto</h2>
+              <p class="cr-subtitle" id="cr-subtitle"></p>
             </div>
           </div>
-          <div class="cr-preview-canvas" id="cr-preview-canvas">
-            <h3 class="cr-preview-hymn-title" id="cr-preview-title"></h3>
-            <p class="cr-preview-verse-num">1</p>
-            <div class="cr-preview-lines" id="cr-preview-lines"></div>
-            <div class="cr-preview-fade" aria-hidden="true"></div>
-          </div>
-        </div>
-
-        <div class="cr-body">
-          <p class="cr-section-hdr" id="cr-sec-text">Texto</p>
-          <div class="cr-card">
-            <button type="button" class="cr-row cr-row-btn" id="cr-font-toggle" aria-expanded="false">
-              <span class="cr-row-left">
-                <span class="cr-glyph-badge" id="cr-aa-badge">Aa</span>
-                <span class="cr-row-label" id="cr-lbl-font">Fuente</span>
-              </span>
-              <span class="cr-row-right">
-                <span class="cr-row-detail" id="cr-font-detail">Clásica</span>
-                ${CHEV_SVG}
-              </span>
+          <div class="cr-header-right">
+            <button type="button" class="cr-ghost-btn" id="cr-reset-top">Restablecer</button>
+            <button type="button" class="cr-mode-pill" id="cr-preview-mode">
+              <span class="cr-mode-ico" id="cr-mode-ico">${MOON_SVG}</span>
+              <span class="cr-mode-lbl" id="cr-mode-lbl">Oscuro</span>
             </button>
-
-            <div class="cr-font-grid-wrap" id="cr-font-grid-wrap" hidden>
-              <div class="cr-full-div"></div>
-              <div class="cr-font-grid" id="cr-font-grid" role="radiogroup" aria-label="Fuente"></div>
-            </div>
-
-            <div class="cr-inset-div"></div>
-
-            <div class="cr-row">
-              <span class="cr-row-left">
-                <span class="cr-glyph-badge cr-glyph-bold">B</span>
-                <label class="cr-row-label" for="cr-bold-switch" id="cr-lbl-bold">Texto en negrita</label>
-              </span>
-              <label class="cr-switch">
-                <input type="checkbox" id="cr-bold-switch">
-                <span class="cr-switch-track"></span>
-              </label>
-            </div>
-
-            <div class="cr-inset-div"></div>
-
-            <div class="cr-slider-block">
-              <div class="cr-slider-head">
-                <span class="cr-eyebrow" id="cr-lbl-size">TAMAÑO DE TEXTO</span>
-                <button type="button" class="cr-val-pill" id="cr-val-size">26 px</button>
-              </div>
-              <div class="cr-slider-row">
-                <button type="button" class="cr-step-btn" id="cr-size-dec" aria-label="Reducir tamaño">A</button>
-                <input type="range" class="cr-range" id="cr-range-size" min="${LIMITS.minSize}" max="${LIMITS.maxSize}" step="1">
-                <button type="button" class="cr-step-btn is-lg" id="cr-size-inc" aria-label="Aumentar tamaño">A</button>
-              </div>
-            </div>
+            <button type="button" class="cr-save-pill" id="cr-save">
+              ${CHECK_SVG}
+              <span class="cr-save-lbl" id="cr-save-lbl">Guardar</span>
+            </button>
           </div>
+        </header>
 
-          <p class="cr-section-hdr cr-section-sp" id="cr-sec-layout">Accesibilidad y diseño</p>
-          <div class="cr-card">
-            <div class="cr-row">
-              <span class="cr-row-left">
-                <label class="cr-row-label" for="cr-custom-switch" id="cr-lbl-customize">Personalizar</label>
-              </span>
-              <label class="cr-switch">
-                <input type="checkbox" id="cr-custom-switch">
-                <span class="cr-switch-track"></span>
-              </label>
-            </div>
+        <div class="cr-workspace">
+          <aside class="cr-body">
+            <p class="cr-section-hdr" id="cr-sec-text">Texto</p>
+            <div class="cr-card">
+              <button type="button" class="cr-row cr-row-btn" id="cr-font-toggle" aria-expanded="false">
+                <span class="cr-row-left">
+                  <span class="cr-glyph-badge" id="cr-aa-badge">Aa</span>
+                  <span class="cr-row-label" id="cr-lbl-font">Fuente</span>
+                </span>
+                <span class="cr-row-right">
+                  <span class="cr-row-detail" id="cr-font-detail">Clásica</span>
+                  ${CHEV_SVG}
+                </span>
+              </button>
 
-            <div class="cr-custom-panel" id="cr-custom-panel" hidden>
-              <div class="cr-full-div"></div>
-
-              <div class="cr-slider-block">
-                <div class="cr-slider-head">
-                  <span class="cr-eyebrow" id="cr-lbl-leading">INTERLINEADO</span>
-                  <button type="button" class="cr-val-pill" id="cr-val-leading">1.40×</button>
-                </div>
-                <div class="cr-ruler-row">
-                  <button type="button" class="cr-step-btn" id="cr-leading-dec" aria-label="Reducir interlineado">−</button>
-                  <div class="cr-ruler" id="cr-ruler" role="slider" tabindex="0" aria-valuemin="${LIMITS.minLeading}" aria-valuemax="${LIMITS.maxLeading}" aria-valuenow="1.40" aria-label="Interlineado">
-                    <div class="cr-ruler-track" id="cr-ruler-track">${buildRulerTicksHtml()}</div>
-                    <span class="cr-ruler-needle" aria-hidden="true"></span>
-                  </div>
-                  <button type="button" class="cr-step-btn" id="cr-leading-inc" aria-label="Aumentar interlineado">+</button>
-                </div>
+              <div class="cr-font-grid-wrap" id="cr-font-grid-wrap" hidden>
+                <div class="cr-full-div"></div>
+                <div class="cr-font-grid" id="cr-font-grid" role="radiogroup" aria-label="Fuente"></div>
               </div>
 
-              <div class="cr-full-div"></div>
-
-              <div class="cr-slider-block">
-                <div class="cr-slider-head">
-                  <span class="cr-eyebrow" id="cr-lbl-char">ESPACIADO ENTRE CARACTERES</span>
-                  <button type="button" class="cr-val-pill" id="cr-val-char">0%</button>
-                </div>
-                <div class="cr-slider-row">
-                  <button type="button" class="cr-step-btn" id="cr-char-dec" aria-label="Reducir espaciado entre caracteres">−</button>
-                  <input type="range" class="cr-range" id="cr-range-char" min="${LIMITS.minLetterSpacing}" max="${LIMITS.maxLetterSpacing}" step="1">
-                  <button type="button" class="cr-step-btn" id="cr-char-inc" aria-label="Aumentar espaciado entre caracteres">+</button>
-                </div>
-              </div>
-
-              <div class="cr-full-div"></div>
-
-              <div class="cr-slider-block">
-                <div class="cr-slider-head">
-                  <span class="cr-eyebrow" id="cr-lbl-word">ESPACIADO ENTRE PALABRAS</span>
-                  <button type="button" class="cr-val-pill" id="cr-val-word">0%</button>
-                </div>
-                <div class="cr-slider-row">
-                  <button type="button" class="cr-step-btn" id="cr-word-dec" aria-label="Reducir espaciado entre palabras">−</button>
-                  <input type="range" class="cr-range" id="cr-range-word" min="${LIMITS.minWordSpacing}" max="${LIMITS.maxWordSpacing}" step="1">
-                  <button type="button" class="cr-step-btn" id="cr-word-inc" aria-label="Aumentar espaciado entre palabras">+</button>
-                </div>
-              </div>
-
-              <div class="cr-full-div"></div>
-
-              <div class="cr-slider-block">
-                <div class="cr-slider-head">
-                  <span class="cr-eyebrow" id="cr-lbl-margins">MÁRGENES</span>
-                  <button type="button" class="cr-val-pill" id="cr-val-margins">0%</button>
-                </div>
-                <div class="cr-slider-row">
-                  <button type="button" class="cr-step-btn" id="cr-margin-dec" aria-label="Reducir márgenes">−</button>
-                  <input type="range" class="cr-range" id="cr-range-margins" min="${LIMITS.minMarginOffset}" max="${LIMITS.maxMarginOffset}" step="5">
-                  <button type="button" class="cr-step-btn" id="cr-margin-inc" aria-label="Aumentar márgenes">+</button>
-                </div>
-              </div>
-
-              <div class="cr-full-div"></div>
+              <div class="cr-inset-div"></div>
 
               <div class="cr-row">
                 <span class="cr-row-left">
-                  <label class="cr-row-label" for="cr-align-switch" id="cr-lbl-align">Alinear letra a la izquierda</label>
+                  <span class="cr-glyph-badge cr-glyph-bold">B</span>
+                  <label class="cr-row-label" for="cr-bold-switch" id="cr-lbl-bold">Texto en negrita</label>
                 </span>
                 <label class="cr-switch">
-                  <input type="checkbox" id="cr-align-switch">
+                  <input type="checkbox" id="cr-bold-switch">
                   <span class="cr-switch-track"></span>
                 </label>
               </div>
-            </div>
-          </div>
 
-          <button type="button" class="cr-reset-pill" id="cr-reset">Restablecer estilo</button>
+              <div class="cr-inset-div"></div>
+
+              <div class="cr-slider-block">
+                <div class="cr-slider-head">
+                  <span class="cr-eyebrow" id="cr-lbl-size">TAMAÑO DE TEXTO</span>
+                  <button type="button" class="cr-val-pill" id="cr-val-size">26 px</button>
+                </div>
+                <div class="cr-slider-row">
+                  <button type="button" class="cr-step-btn" id="cr-size-dec" aria-label="Reducir tamaño">A</button>
+                  <input type="range" class="cr-range" id="cr-range-size" min="${LIMITS.minSize}" max="${LIMITS.maxSize}" step="1">
+                  <button type="button" class="cr-step-btn is-lg" id="cr-size-inc" aria-label="Aumentar tamaño">A</button>
+                </div>
+              </div>
+            </div>
+
+            <p class="cr-section-hdr cr-section-sp" id="cr-sec-layout">Accesibilidad y diseño</p>
+            <div class="cr-card">
+              <div class="cr-row">
+                <span class="cr-row-left">
+                  <label class="cr-row-label" for="cr-custom-switch" id="cr-lbl-customize">Personalizar</label>
+                </span>
+                <label class="cr-switch">
+                  <input type="checkbox" id="cr-custom-switch">
+                  <span class="cr-switch-track"></span>
+                </label>
+              </div>
+
+              <div class="cr-custom-panel" id="cr-custom-panel" hidden>
+                <div class="cr-full-div"></div>
+
+                <div class="cr-slider-block">
+                  <div class="cr-slider-head">
+                    <span class="cr-eyebrow" id="cr-lbl-leading">INTERLINEADO</span>
+                    <button type="button" class="cr-val-pill" id="cr-val-leading">1.40×</button>
+                  </div>
+                  <div class="cr-ruler-row">
+                    <button type="button" class="cr-step-btn" id="cr-leading-dec" aria-label="Reducir interlineado">−</button>
+                    <div class="cr-ruler" id="cr-ruler" role="slider" tabindex="0" aria-valuemin="${LIMITS.minLeading}" aria-valuemax="${LIMITS.maxLeading}" aria-valuenow="1.40" aria-label="Interlineado">
+                      <div class="cr-ruler-track" id="cr-ruler-track">${buildRulerTicksHtml()}</div>
+                      <span class="cr-ruler-needle" aria-hidden="true"></span>
+                    </div>
+                    <button type="button" class="cr-step-btn" id="cr-leading-inc" aria-label="Aumentar interlineado">+</button>
+                  </div>
+                </div>
+
+                <div class="cr-full-div"></div>
+
+                <div class="cr-slider-block">
+                  <div class="cr-slider-head">
+                    <span class="cr-eyebrow" id="cr-lbl-char">ESPACIADO ENTRE CARACTERES</span>
+                    <button type="button" class="cr-val-pill" id="cr-val-char">0%</button>
+                  </div>
+                  <div class="cr-slider-row">
+                    <button type="button" class="cr-step-btn" id="cr-char-dec" aria-label="Reducir espaciado entre caracteres">−</button>
+                    <input type="range" class="cr-range" id="cr-range-char" min="${LIMITS.minLetterSpacing}" max="${LIMITS.maxLetterSpacing}" step="1">
+                    <button type="button" class="cr-step-btn" id="cr-char-inc" aria-label="Aumentar espaciado entre caracteres">+</button>
+                  </div>
+                </div>
+
+                <div class="cr-full-div"></div>
+
+                <div class="cr-slider-block">
+                  <div class="cr-slider-head">
+                    <span class="cr-eyebrow" id="cr-lbl-word">ESPACIADO ENTRE PALABRAS</span>
+                    <button type="button" class="cr-val-pill" id="cr-val-word">0%</button>
+                  </div>
+                  <div class="cr-slider-row">
+                    <button type="button" class="cr-step-btn" id="cr-word-dec" aria-label="Reducir espaciado entre palabras">−</button>
+                    <input type="range" class="cr-range" id="cr-range-word" min="${LIMITS.minWordSpacing}" max="${LIMITS.maxWordSpacing}" step="1">
+                    <button type="button" class="cr-step-btn" id="cr-word-inc" aria-label="Aumentar espaciado entre palabras">+</button>
+                  </div>
+                </div>
+
+                <div class="cr-full-div"></div>
+
+                <div class="cr-slider-block">
+                  <div class="cr-slider-head">
+                    <span class="cr-eyebrow" id="cr-lbl-margins">MÁRGENES</span>
+                    <button type="button" class="cr-val-pill" id="cr-val-margins">0%</button>
+                  </div>
+                  <div class="cr-slider-row">
+                    <button type="button" class="cr-step-btn" id="cr-margin-dec" aria-label="Reducir márgenes">−</button>
+                    <input type="range" class="cr-range" id="cr-range-margins" min="${LIMITS.minMarginOffset}" max="${LIMITS.maxMarginOffset}" step="5">
+                    <button type="button" class="cr-step-btn" id="cr-margin-inc" aria-label="Aumentar márgenes">+</button>
+                  </div>
+                </div>
+
+                <div class="cr-full-div"></div>
+
+                <div class="cr-row">
+                  <span class="cr-row-left">
+                    <label class="cr-row-label" for="cr-align-switch" id="cr-lbl-align">Alinear letra a la izquierda</label>
+                  </span>
+                  <label class="cr-switch">
+                    <input type="checkbox" id="cr-align-switch">
+                    <span class="cr-switch-track"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="cr-reset-pill" id="cr-reset">Restablecer estilo</button>
+          </aside>
+
+          <section class="cr-preview-desk" id="cr-preview-desk" aria-label="Vista previa en vivo">
+            <div class="cr-preview-stage" id="cr-preview-stage">
+              <div class="cr-preview-canvas" id="cr-preview-canvas">
+                <p class="cr-preview-eyebrow" id="cr-preview-eyebrow"></p>
+                <h3 class="cr-preview-hymn-title" id="cr-preview-title"></h3>
+                <div class="cr-preview-stanzas" id="cr-preview-stanzas"></div>
+              </div>
+              <div class="cr-preview-fade" aria-hidden="true"></div>
+            </div>
+            <div class="cr-preview-meta" id="cr-preview-meta"></div>
+          </section>
         </div>
       </div>
     `;
@@ -400,17 +458,17 @@
 
     // Backdrop click cancels
     d.addEventListener('click', (e) => {
-      if (e.target === d) closeDialog(false);
+      if (e.target === d) closeDialog();
     });
     d.addEventListener('cancel', (e) => {
       e.preventDefault();
-      closeDialog(false);
+      closeDialog();
     });
 
-    d.querySelector('#cr-cancel').addEventListener('click', () => closeDialog(false));
+    d.querySelector('#cr-cancel').addEventListener('click', () => closeDialog());
     d.querySelector('#cr-save').addEventListener('click', () => {
       window.EBPApp?.setTypography?.({ ...draft });
-      closeDialog(true);
+      closeDialog();
     });
     d.querySelector('#cr-preview-mode').addEventListener('click', () => {
       const effectiveDark = previewDarkOverride ?? document.body.classList.contains('dark');
@@ -562,11 +620,13 @@
       renderDialog();
     });
 
-    // Reset draft
-    d.querySelector('#cr-reset').addEventListener('click', () => {
+    // Reset draft (both desktop header button and mobile footer pill)
+    const doReset = () => {
       draft = { ...DEFAULTS };
       renderDialog();
-    });
+    };
+    d.querySelector('#cr-reset').addEventListener('click', doReset);
+    d.querySelector('#cr-reset-top').addEventListener('click', doReset);
 
     document.body.appendChild(d);
     dialog = d;
@@ -598,7 +658,9 @@
     const lang = getLang();
     const c = COPY[lang];
     const fontObj = getFont(draft.fontStyle);
+    const fontDisplayName = getFontName(draft.fontStyle, lang);
     const previewDark = previewDarkOverride ?? document.body.classList.contains('dark');
+    const isDesktop = window.innerWidth >= 860;
 
     // Localized copy
     dialog.querySelector('#cr-title').textContent = c.title;
@@ -614,57 +676,107 @@
     dialog.querySelector('#cr-lbl-margins').textContent = c.marginsLabel;
     dialog.querySelector('#cr-lbl-align').textContent = c.leftAlignRow;
     dialog.querySelector('#cr-reset').textContent = c.resetBtn;
+    dialog.querySelector('#cr-reset-top').textContent = c.resetShort;
+    dialog.querySelector('#cr-save-lbl').textContent = c.saveBtn;
     dialog.querySelector('#cr-cancel').setAttribute('aria-label', c.cancelAria);
     dialog.querySelector('#cr-save').setAttribute('aria-label', c.saveAria);
+
     const modeBtn = dialog.querySelector('#cr-preview-mode');
     modeBtn.setAttribute('aria-label', c.previewModeAria);
-    modeBtn.innerHTML = previewDark ? SUN_SVG : MOON_SVG;
+    dialog.querySelector('#cr-mode-ico').innerHTML = previewDark ? SUN_SVG : MOON_SVG;
+    dialog.querySelector('#cr-mode-lbl').textContent = previewDark ? c.previewLight : c.previewDark;
 
     // Preview stage theme
     const stage = dialog.querySelector('#cr-preview-stage');
     stage.classList.toggle('is-preview-dark', previewDark);
     stage.classList.toggle('is-preview-light', !previewDark);
 
-    // Live hymn preview metrics
+    // Live hymn sample & subtitle
     const sample = extractPreviewSample();
-    const previewTitleEl = dialog.querySelector('#cr-preview-title');
-    const previewLinesEl = dialog.querySelector('#cr-preview-lines');
-    const previewCanvas = dialog.querySelector('#cr-preview-canvas');
+    dialog.querySelector('#cr-subtitle').textContent = `${sample.title} · ${fontDisplayName}`;
+    dialog.querySelector('#cr-preview-eyebrow').textContent = sample.eyebrow;
 
-    const previewPx = clamp(Math.round(draft.size * 0.72), 13, 34);
+    const previewTitleEl = dialog.querySelector('#cr-preview-title');
+    const stanzasWrap = dialog.querySelector('#cr-preview-stanzas');
+
+    const sampleKey = `${lang}|${sample.eyebrow}|${sample.title}|${sample.stanzas.length}`;
+    if (lastSampleKey !== sampleKey) {
+      lastSampleKey = sampleKey;
+      stanzasWrap.replaceChildren();
+      sample.stanzas.forEach((st) => {
+        const sec = document.createElement('section');
+        sec.className = st.chorus ? 'cr-pv-stanza is-chorus' : 'cr-pv-stanza';
+        const lbl = document.createElement('h4');
+        lbl.className = 'cr-pv-label';
+        lbl.textContent = st.label;
+        const p = document.createElement('p');
+        p.className = 'cr-pv-lines';
+        p.textContent = st.text;
+        sec.append(lbl, p);
+        stanzasWrap.appendChild(sec);
+      });
+    }
+
+    // Live typography metrics (realistic desktop page proportions vs compact mobile preview)
+    const previewPx = isDesktop
+      ? clamp(Math.round(draft.size * 0.82), 12, 42)
+      : clamp(Math.round(draft.size * 0.72), 13, 30);
     const activeLeading = draft.customLayout ? draft.leading : DEFAULTS.leading;
-    const activeLetterEm = draft.customLayout ? (draft.letterSpacing / 100) : 0;
-    const activeWordEm = draft.customLayout ? ((draft.wordSpacing / 100) * 0.42) : 0;
-    const activePadH = draft.customLayout
-      ? draft.marginOffset <= 0
-        ? clamp(Math.round(28 + draft.marginOffset * 0.36), 10, 28)
-        : clamp(Math.round(28 + draft.marginOffset * 0.52), 28, 158)
-      : 28;
+    const activeLetterEm = draft.customLayout ? draft.letterSpacing / 100 : 0;
+    const activeWordEm = draft.customLayout ? (draft.wordSpacing / 100) * 0.42 : 0;
     const activeAlign = draft.customLayout ? draft.textAlign : 'center';
 
-    previewCanvas.style.paddingLeft = `${activePadH}px`;
-    previewCanvas.style.paddingRight = `${activePadH}px`;
+    // Margin scales ONLY the lyrics block width cleanly (so hymn title never truncates!)
+    const ratioLeading = (activeLeading - LIMITS.minLeading) / (LIMITS.maxLeading - LIMITS.minLeading);
+    const stanzaGapPx = Math.round((8 + ratioLeading * 34) * Math.max(0.55, Math.min(1.25, previewPx / 21)));
+    const stanzasMaxW = draft.customLayout
+      ? isDesktop
+        ? draft.marginOffset <= 0
+          ? Math.round(480 - draft.marginOffset * 2.2)
+          : Math.round(Math.max(150, 480 - draft.marginOffset * 1.32))
+        : draft.marginOffset <= 0
+          ? Math.round(370 - draft.marginOffset * 1.2)
+          : Math.round(Math.max(145, 370 - draft.marginOffset * 0.9))
+      : isDesktop
+        ? 480
+        : 370;
 
     previewTitleEl.textContent = sample.title;
     previewTitleEl.style.fontFamily = fontObj.stack;
-    previewTitleEl.style.fontSize = `${clamp(Math.round(previewPx * 1.12), 17, 26)}px`;
+    previewTitleEl.style.fontSize = isDesktop
+      ? `${clamp(Math.round(previewPx * 1.26), 21, 34)}px`
+      : `${clamp(Math.round(previewPx * 1.12), 17, 25)}px`;
     previewTitleEl.style.fontWeight = draft.boldText ? '800' : '700';
     previewTitleEl.style.letterSpacing = `${activeLetterEm}em`;
 
-    previewLinesEl.style.fontFamily = fontObj.stack;
-    previewLinesEl.style.fontSize = `${previewPx}px`;
-    previewLinesEl.style.fontWeight = draft.boldText ? '600' : '400';
-    previewLinesEl.style.lineHeight = activeLeading.toFixed(2);
-    previewLinesEl.style.letterSpacing = `${activeLetterEm}em`;
-    previewLinesEl.style.wordSpacing = activeWordEm === 0 ? 'normal' : `${activeWordEm.toFixed(3)}em`;
-    previewLinesEl.style.textAlign = activeAlign;
-    previewLinesEl.textContent = sample.lines.join('\n');
+    stanzasWrap.style.fontFamily = fontObj.stack;
+    stanzasWrap.style.fontSize = `${previewPx}px`;
+    stanzasWrap.style.fontWeight = draft.boldText ? '600' : '400';
+    stanzasWrap.style.lineHeight = activeLeading.toFixed(2);
+    stanzasWrap.style.letterSpacing = activeLetterEm === 0 ? '0px' : `${activeLetterEm.toFixed(4)}em`;
+    stanzasWrap.style.wordSpacing = activeWordEm === 0 ? 'normal' : `${activeWordEm.toFixed(4)}em`;
+    stanzasWrap.style.maxWidth = `${stanzasMaxW}px`;
+    stanzasWrap.style.setProperty('--cr-pv-align', activeAlign);
+    stanzasWrap.style.setProperty('--cr-pv-gap', `${stanzaGapPx}px`);
+
+    // Subtle live specs strip underneath desktop preview sheet
+    const metaParts = [fontDisplayName];
+    if (draft.boldText) metaParts.push(c.boldShort);
+    metaParts.push(`${draft.size} px`);
+    metaParts.push(`${activeLeading.toFixed(2)}×`);
+    if (draft.customLayout && draft.marginOffset !== 0) {
+      metaParts.push(`${c.marginsShort} ${formatSignedPct(draft.marginOffset)}`);
+    }
+    if (draft.customLayout && draft.textAlign === 'left') {
+      metaParts.push(c.alignLeftShort);
+    }
+    dialog.querySelector('#cr-preview-meta').textContent = metaParts.join(' · ');
 
     // Font row & 3×3 squircle grid
     const aaBadge = dialog.querySelector('#cr-aa-badge');
     aaBadge.style.fontFamily = fontObj.stack;
     aaBadge.style.fontWeight = draft.boldText ? '700' : '500';
-    dialog.querySelector('#cr-font-detail').textContent = getFontName(draft.fontStyle, lang);
+    dialog.querySelector('#cr-font-detail').textContent = fontDisplayName;
 
     const fontToggle = dialog.querySelector('#cr-font-toggle');
     fontToggle.setAttribute('aria-expanded', String(fontGridOpen));
@@ -755,9 +867,10 @@
     dialog.querySelector('#cr-margin-dec').disabled = draft.marginOffset <= LIMITS.minMarginOffset;
     dialog.querySelector('#cr-margin-inc').disabled = draft.marginOffset >= LIMITS.maxMarginOffset;
 
-    // Reset pill
-    const resetBtn = dialog.querySelector('#cr-reset');
-    resetBtn.disabled = isDefaultDraft();
+    // Reset buttons
+    const atDefault = isDefaultDraft();
+    dialog.querySelector('#cr-reset').disabled = atDefault;
+    dialog.querySelector('#cr-reset-top').disabled = atDefault;
   }
 
   function openDialog() {
@@ -775,7 +888,9 @@
       textAlign: current.textAlign === 'left' ? 'left' : 'center',
     };
     previewDarkOverride = null;
-    fontGridOpen = false;
+    // On wide desktop split-pane, open the 3×3 font grid by default for instant 1-click font browsing
+    fontGridOpen = window.innerWidth >= 860;
+    lastSampleKey = '';
     renderDialog();
     if (!d.open) d.showModal();
   }
@@ -787,6 +902,9 @@
   }
 
   window.addEventListener('ebp:langchange', () => {
+    if (dialog && dialog.open) renderDialog();
+  });
+  window.addEventListener('resize', () => {
     if (dialog && dialog.open) renderDialog();
   });
 
