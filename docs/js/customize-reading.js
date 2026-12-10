@@ -81,7 +81,7 @@
     minWordSpacing: -20,
     maxWordSpacing: 20,
     minMarginOffset: -50,
-    maxMarginOffset: 80,
+    maxMarginOffset: 150,
   });
 
   const COPY = {
@@ -636,7 +636,9 @@
     const activeLetterEm = draft.customLayout ? (draft.letterSpacing / 100) : 0;
     const activeWordEm = draft.customLayout ? ((draft.wordSpacing / 100) * 0.42) : 0;
     const activePadH = draft.customLayout
-      ? clamp(Math.round(28 * (1 + draft.marginOffset / 100)), 12, 72)
+      ? draft.marginOffset <= 0
+        ? clamp(Math.round(28 + draft.marginOffset * 0.36), 10, 28)
+        : clamp(Math.round(28 + draft.marginOffset * 0.64), 28, 124)
       : 28;
     const activeAlign = draft.customLayout ? draft.textAlign : 'center';
 

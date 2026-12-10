@@ -506,7 +506,7 @@ body.projecting .ebp-curl-edge {
 
 /* ── 3. SERENE FULL-BLEED HYMN READING CANVAS (ZERO WHITE BOX ON CORO) ── */
 #reader .reading {
-  max-width: 840px;
+  max-width: var(--reader-canvas-w, 840px);
   margin: 0 auto;
   padding: clamp(14px, 2vw, 22px) 28px 18px;
   overflow: visible;
