@@ -78,7 +78,7 @@
  const rawWs=Number(read('ebp-word-spacing',0));
  let wordSpacing=Number.isFinite(rawWs)?Math.max(-20,Math.min(20,Math.round(rawWs))):0;
  const rawMargin=Number(read('ebp-margin-offset',0));
- let marginOffset=Number.isFinite(rawMargin)?Math.max(-50,Math.min(150,Math.round(rawMargin))):0;
+ let marginOffset=Number.isFinite(rawMargin)?Math.max(-50,Math.min(250,Math.round(rawMargin))):0;
  let textAlign=read('ebp-text-align','center')==='left'?'left':'center';
  function getTypographyState(){return{size,leading,fontStyle,boldText,customLayout,letterSpacing,wordSpacing,marginOffset,textAlign};}
  function applyTheme(dark){document.body.classList.toggle('dark',dark);document.querySelectorAll('.church-logo').forEach(img=>{img.src=dark?'/images/branding/dark_theme_webpage_ebp.svg':'/images/branding/og_ebp.svg';});const bookImg=document.querySelector('.book-cover img');if(bookImg)bookImg.src=dark?'/images/branding/hymnal-leather-cover-dark.jpg':'/images/branding/hymnal-leather-cover.jpg';$('theme').setAttribute('aria-pressed',String(dark));$('theme').setAttribute('aria-label',dark?'Activar modo claro':'Activar modo oscuro');$('theme').textContent='◐';if(dark){const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg');icon.setAttribute('viewBox','0 0 48 48');icon.setAttribute('aria-hidden','true');icon.setAttribute('fill','currentColor');for(const d of ['M14,24A10,10,0,0,0,24,34V14A10,10,0,0,0,14,24Z','M24,2A22,22,0,1,0,46,24,21.9,21.9,0,0,0,24,2ZM6,24A18.1,18.1,0,0,1,24,6v8a10,10,0,0,1,0,20v8A18.1,18.1,0,0,1,6,24Z']){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);icon.append(path);}$('theme').replaceChildren(icon);}document.documentElement.style.colorScheme=dark?'dark':'light';}
@@ -186,7 +186,7 @@
   const activeWordEm=customLayout?((wordSpacing/100)*0.42):0;
   const activeAlign=customLayout?textAlign:'center';
   const activeMaxW=customLayout
-   ?(marginOffset<=0?Math.round(Math.min(1060,720-(marginOffset*6.8))):Math.round(Math.max(240,720-(marginOffset*3.4))))
+   ?(marginOffset<=0?Math.round(Math.min(1140,720-(marginOffset*8.4))):Math.round(Math.max(140,720-(marginOffset*2.32))))
    :760;
   const activeCanvasW=customLayout?Math.max(840,activeMaxW+80):840;
   if(readerEl){
@@ -363,7 +363,7 @@
   if(patch.boldText!=null)boldText=Boolean(patch.boldText);
   if(patch.letterSpacing!=null&&Number.isFinite(Number(patch.letterSpacing)))letterSpacing=Math.max(-10,Math.min(20,Math.round(Number(patch.letterSpacing))));
   if(patch.wordSpacing!=null&&Number.isFinite(Number(patch.wordSpacing)))wordSpacing=Math.max(-20,Math.min(20,Math.round(Number(patch.wordSpacing))));
-  if(patch.marginOffset!=null&&Number.isFinite(Number(patch.marginOffset)))marginOffset=Math.max(-50,Math.min(150,Math.round(Number(patch.marginOffset))));
+  if(patch.marginOffset!=null&&Number.isFinite(Number(patch.marginOffset)))marginOffset=Math.max(-50,Math.min(250,Math.round(Number(patch.marginOffset))));
   if(patch.textAlign!=null)textAlign=patch.textAlign==='left'?'left':'center';
   if(patch.customLayout!=null)customLayout=Boolean(patch.customLayout);
   syncTypographyControls();persistAllTypography();emitTypography();

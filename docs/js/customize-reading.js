@@ -81,7 +81,7 @@
     minWordSpacing: -20,
     maxWordSpacing: 20,
     minMarginOffset: -50,
-    maxMarginOffset: 150,
+    maxMarginOffset: 250,
   });
 
   const COPY = {
@@ -638,7 +638,7 @@
     const activePadH = draft.customLayout
       ? draft.marginOffset <= 0
         ? clamp(Math.round(28 + draft.marginOffset * 0.36), 10, 28)
-        : clamp(Math.round(28 + draft.marginOffset * 0.64), 28, 124)
+        : clamp(Math.round(28 + draft.marginOffset * 0.52), 28, 158)
       : 28;
     const activeAlign = draft.customLayout ? draft.textAlign : 'center';
 
