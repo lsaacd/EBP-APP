@@ -295,8 +295,9 @@ export default function CustomizeReadingSheet({
   const previewMuted = previewDark ? darkTheme.onSurfaceVariant : lightTheme.onSurfaceVariant;
   const previewTitleColor = previewDark ? '#FDF9F2' : lightTheme.primary;
 
-  // Live preview metrics (safe zero-clipping line height matching app/hymn/[id].tsx)
-  const previewFontSize = Math.min(28, Math.max(13, Math.round(draft.fontPx * 0.86)));
+  // Live preview metrics (safe zero-clipping line height matching app/hymn/[id].tsx;
+  // scales smoothly all the way across 12–64 px without freezing above 33 px)
+  const previewFontSize = Math.min(44, Math.max(12, Math.round(draft.fontPx * 0.78)));
   const activeLeading = draft.customLayout ? draft.lineHeight : DEFAULT_LINE_HEIGHT_MULTIPLIER;
   const previewTargetLH = Math.round(previewFontSize * activeLeading);
   const previewSafeLH = Math.max(previewTargetLH, Math.round(previewFontSize * 1.24));
@@ -346,8 +347,69 @@ export default function CustomizeReadingSheet({
   const confirmCheckColor = previewDark ? '#141112' : '#FFFFFF';
   const pressedRowBg = isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(110,22,25,0.05)';
 
+  const canDecreaseFont = draft.fontPx > MIN_PX;
+  const canIncreaseFont = draft.fontPx < MAX_PX;
   const canDecreaseLeading = draft.lineHeight > MIN_LINE_HEIGHT_MULTIPLIER + 0.005;
   const canIncreaseLeading = draft.lineHeight < MAX_LINE_HEIGHT_MULTIPLIER - 0.005;
+  const canDecreaseChar = draft.letterSpacing > MIN_READER_LETTER_SPACING;
+  const canIncreaseChar = draft.letterSpacing < MAX_READER_LETTER_SPACING;
+  const canDecreaseWord = draft.wordSpacing > MIN_READER_WORD_SPACING;
+  const canIncreaseWord = draft.wordSpacing < MAX_READER_WORD_SPACING;
+  const canDecreaseMargin = draft.marginOffset > MIN_READER_MARGIN_OFFSET;
+  const canIncreaseMargin = draft.marginOffset < MAX_READER_MARGIN_OFFSET;
+
+  const nudgeFontPx = useCallback(
+    (delta: number) => {
+      const next = Math.min(MAX_PX, Math.max(MIN_PX, draft.fontPx + delta));
+      if (next === draft.fontPx) return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      lastHapticPx.current = next;
+      patchDraft({ fontPx: next });
+    },
+    [draft.fontPx, patchDraft],
+  );
+
+  const nudgeCharSpacing = useCallback(
+    (delta: number) => {
+      const next = Math.min(
+        MAX_READER_LETTER_SPACING,
+        Math.max(MIN_READER_LETTER_SPACING, draft.letterSpacing + delta),
+      );
+      if (next === draft.letterSpacing) return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      lastHapticLs.current = next;
+      patchDraft({ letterSpacing: next });
+    },
+    [draft.letterSpacing, patchDraft],
+  );
+
+  const nudgeWordSpacing = useCallback(
+    (delta: number) => {
+      const next = Math.min(
+        MAX_READER_WORD_SPACING,
+        Math.max(MIN_READER_WORD_SPACING, draft.wordSpacing + delta),
+      );
+      if (next === draft.wordSpacing) return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      lastHapticWs.current = next;
+      patchDraft({ wordSpacing: next });
+    },
+    [draft.wordSpacing, patchDraft],
+  );
+
+  const nudgeMarginOffset = useCallback(
+    (delta: number) => {
+      const next = Math.min(
+        MAX_READER_MARGIN_OFFSET,
+        Math.max(MIN_READER_MARGIN_OFFSET, draft.marginOffset + delta),
+      );
+      if (next === draft.marginOffset) return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      lastHapticMargin.current = Math.round(next / 5);
+      patchDraft({ marginOffset: next });
+    },
+    [draft.marginOffset, patchDraft],
+  );
 
   const formatSignedPct = (n: number) => (n > 0 ? `+${n}%` : `${n}%`);
 
@@ -482,7 +544,7 @@ export default function CustomizeReadingSheet({
                 readerFonts.title,
                 {
                   color: previewTitleColor,
-                  fontSize: Math.min(23, Math.max(16, Math.round(previewFontSize * 1.06))),
+                  fontSize: Math.min(30, Math.max(16, Math.round(previewFontSize * 1.06))),
                   letterSpacing: previewLetterSpacing,
                 },
               ]}
@@ -648,8 +710,19 @@ export default function CustomizeReadingSheet({
 
             <View style={[styles.insetDivider, { backgroundColor: dividerColor }]} />
 
-            {/* Bold Text Row */}
-            <View style={styles.rowItem}>
+            {/* Bold Text Row (tap anywhere on row or switch) */}
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: draft.boldText }}
+              onPress={() => {
+                Haptics.haptic.selection();
+                patchDraft({ boldText: !draft.boldText });
+              }}
+              style={({ pressed }) => [
+                styles.rowItem,
+                pressed && { backgroundColor: pressedRowBg },
+              ]}
+            >
               <View style={styles.rowLeft}>
                 <Text style={[styles.glyphBadgeBold, { color: sacredAccent }]}>B</Text>
                 <Text style={[styles.rowTitle, { color: theme.onSurface }]}>
@@ -665,11 +738,11 @@ export default function CustomizeReadingSheet({
                 trackColor={{ false: trackMaxTint, true: sacredSwitchOn }}
                 thumbColor="#FFFFFF"
               />
-            </View>
+            </Pressable>
 
             <View style={[styles.insetDivider, { backgroundColor: dividerColor }]} />
 
-            {/* Font Size Slider Row (tap value to reset to 22 px) */}
+            {/* Font Size Slider Row (tap small/big A to nudge ±1 px; tap value to reset to 22 px) */}
             <View style={styles.sliderBlock}>
               <View style={styles.sliderLabelRow}>
                 <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
@@ -679,6 +752,7 @@ export default function CustomizeReadingSheet({
                   onPress={() => {
                     if (draft.fontPx === BASE_PX) return;
                     Haptics.haptic.selection();
+                    lastHapticPx.current = BASE_PX;
                     patchDraft({ fontPx: BASE_PX });
                   }}
                   hitSlop={8}
@@ -696,14 +770,24 @@ export default function CustomizeReadingSheet({
                 </Pressable>
               </View>
               <View style={styles.sliderControlRow}>
-                <AppMenuIcon
-                  ios="textformat.size.smaller"
-                  android="text-fields"
-                  size={15}
-                  containerSize={20}
-                  weight="semibold"
-                  color={subtleInk}
-                />
+                <TouchableOpacity
+                  style={[styles.flankBtn, { opacity: canDecreaseFont ? 1 : 0.3 }]}
+                  disabled={!canDecreaseFont}
+                  activeOpacity={0.6}
+                  hitSlop={10}
+                  onPress={() => nudgeFontPx(-1)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.textSizeDecrease}
+                >
+                  <AppMenuIcon
+                    ios="textformat.size.smaller"
+                    android="text-fields"
+                    size={15}
+                    containerSize={20}
+                    weight="semibold"
+                    color={subtleInk}
+                  />
+                </TouchableOpacity>
                 <SmoothSlider
                   value={draft.fontPx}
                   min={MIN_PX}
@@ -722,14 +806,24 @@ export default function CustomizeReadingSheet({
                   trackMaxTint={trackMaxTint}
                   isIOS={isIOS}
                 />
-                <AppMenuIcon
-                  ios="textformat.size.larger"
-                  android="text-fields"
-                  size={19}
-                  containerSize={22}
-                  weight="semibold"
-                  color={theme.onSurface}
-                />
+                <TouchableOpacity
+                  style={[styles.flankBtn, { opacity: canIncreaseFont ? 1 : 0.3 }]}
+                  disabled={!canIncreaseFont}
+                  activeOpacity={0.6}
+                  hitSlop={10}
+                  onPress={() => nudgeFontPx(1)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.textSizeIncrease}
+                >
+                  <AppMenuIcon
+                    ios="textformat.size.larger"
+                    android="text-fields"
+                    size={19}
+                    containerSize={22}
+                    weight="semibold"
+                    color={sacredAccent}
+                  />
+                </TouchableOpacity>
               </View>
             </View>
           </View>
@@ -739,7 +833,18 @@ export default function CustomizeReadingSheet({
             {t.customizeSectionAccessibility}
           </Text>
           <View style={[styles.groupCard, { backgroundColor: cardBg }]}>
-            <View style={styles.rowItem}>
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: draft.customLayout }}
+              onPress={() => {
+                Haptics.haptic.selection();
+                patchDraft({ customLayout: !draft.customLayout });
+              }}
+              style={({ pressed }) => [
+                styles.rowItem,
+                pressed && { backgroundColor: pressedRowBg },
+              ]}
+            >
               <Text style={[styles.rowTitle, { color: theme.onSurface }]}>
                 {t.customizeToggleRow}
               </Text>
@@ -752,7 +857,7 @@ export default function CustomizeReadingSheet({
                 trackColor={{ false: trackMaxTint, true: sacredSwitchOn }}
                 thumbColor="#FFFFFF"
               />
-            </View>
+            </Pressable>
 
             {draft.customLayout ? (
               <>
@@ -856,20 +961,52 @@ export default function CustomizeReadingSheet({
 
                 <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
 
-                {/* CHARACTER SPACING (-10% to +20%, tap value to reset) */}
+                {/* CHARACTER SPACING (-10% to +20%, ±1% nudges & tap value to reset) */}
                 <View style={styles.sliderBlock}>
-                  <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
-                    {t.customizeCharSpacingLabel}
-                  </Text>
+                  <View style={styles.sliderLabelRow}>
+                    <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
+                      {t.customizeCharSpacingLabel}
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        if (draft.letterSpacing === 0) return;
+                        Haptics.haptic.selection();
+                        lastHapticLs.current = 0;
+                        patchDraft({ letterSpacing: 0 });
+                      }}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.textSizeReset}
+                    >
+                      <Text
+                        style={[
+                          styles.sliderValue,
+                          { color: draft.letterSpacing === 0 ? subtleInk : sacredAccent },
+                        ]}
+                      >
+                        {formatSignedPct(draft.letterSpacing)}
+                      </Text>
+                    </Pressable>
+                  </View>
                   <View style={styles.sliderControlRow}>
-                    <AppMenuIcon
-                      ios="textformat.abc"
-                      android="space-bar"
-                      size={18}
-                      containerSize={24}
-                      weight="medium"
-                      color={theme.onSurface}
-                    />
+                    <TouchableOpacity
+                      style={[styles.flankBtn, { opacity: canDecreaseChar ? 1 : 0.3 }]}
+                      disabled={!canDecreaseChar}
+                      activeOpacity={0.6}
+                      hitSlop={10}
+                      onPress={() => nudgeCharSpacing(-1)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t.customizeCharSpacingLabel} -`}
+                    >
+                      <AppMenuIcon
+                        ios="minus"
+                        android="remove"
+                        color={subtleInk}
+                        size={15}
+                        containerSize={16}
+                        weight="semibold"
+                      />
+                    </TouchableOpacity>
                     <SmoothSlider
                       value={draft.letterSpacing}
                       min={MIN_READER_LETTER_SPACING}
@@ -891,11 +1028,41 @@ export default function CustomizeReadingSheet({
                       trackMaxTint={trackMaxTint}
                       isIOS={isIOS}
                     />
+                    <TouchableOpacity
+                      style={[styles.flankBtn, { opacity: canIncreaseChar ? 1 : 0.3 }]}
+                      disabled={!canIncreaseChar}
+                      activeOpacity={0.6}
+                      hitSlop={10}
+                      onPress={() => nudgeCharSpacing(1)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t.customizeCharSpacingLabel} +`}
+                    >
+                      <AppMenuIcon
+                        ios="plus"
+                        android="add"
+                        color={sacredAccent}
+                        size={15}
+                        containerSize={16}
+                        weight="semibold"
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
+
+                {/* WORD SPACING (-20% to +20%, ±2% nudges & tap value to reset) */}
+                <View style={styles.sliderBlock}>
+                  <View style={styles.sliderLabelRow}>
+                    <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
+                      {t.customizeWordSpacingLabel}
+                    </Text>
                     <Pressable
                       onPress={() => {
-                        if (draft.letterSpacing === 0) return;
+                        if (draft.wordSpacing === 0) return;
                         Haptics.haptic.selection();
-                        patchDraft({ letterSpacing: 0 });
+                        lastHapticWs.current = 0;
+                        patchDraft({ wordSpacing: 0 });
                       }}
                       hitSlop={8}
                       accessibilityRole="button"
@@ -903,32 +1070,33 @@ export default function CustomizeReadingSheet({
                     >
                       <Text
                         style={[
-                          styles.sliderTrailingValue,
-                          { color: draft.letterSpacing === 0 ? subtleInk : sacredAccent },
+                          styles.sliderValue,
+                          { color: draft.wordSpacing === 0 ? subtleInk : sacredAccent },
                         ]}
                       >
-                        {formatSignedPct(draft.letterSpacing)}
+                        {formatSignedPct(draft.wordSpacing)}
                       </Text>
                     </Pressable>
                   </View>
-                </View>
-
-                <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
-
-                {/* WORD SPACING (-20% to +20%, tap value to reset) */}
-                <View style={styles.sliderBlock}>
-                  <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
-                    {t.customizeWordSpacingLabel}
-                  </Text>
                   <View style={styles.sliderControlRow}>
-                    <AppMenuIcon
-                      ios="text.justify.left"
-                      android="format-align-justify"
-                      size={18}
-                      containerSize={24}
-                      weight="medium"
-                      color={theme.onSurface}
-                    />
+                    <TouchableOpacity
+                      style={[styles.flankBtn, { opacity: canDecreaseWord ? 1 : 0.3 }]}
+                      disabled={!canDecreaseWord}
+                      activeOpacity={0.6}
+                      hitSlop={10}
+                      onPress={() => nudgeWordSpacing(-2)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t.customizeWordSpacingLabel} -`}
+                    >
+                      <AppMenuIcon
+                        ios="minus"
+                        android="remove"
+                        color={subtleInk}
+                        size={15}
+                        containerSize={16}
+                        weight="semibold"
+                      />
+                    </TouchableOpacity>
                     <SmoothSlider
                       value={draft.wordSpacing}
                       min={MIN_READER_WORD_SPACING}
@@ -950,11 +1118,41 @@ export default function CustomizeReadingSheet({
                       trackMaxTint={trackMaxTint}
                       isIOS={isIOS}
                     />
+                    <TouchableOpacity
+                      style={[styles.flankBtn, { opacity: canIncreaseWord ? 1 : 0.3 }]}
+                      disabled={!canIncreaseWord}
+                      activeOpacity={0.6}
+                      hitSlop={10}
+                      onPress={() => nudgeWordSpacing(2)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t.customizeWordSpacingLabel} +`}
+                    >
+                      <AppMenuIcon
+                        ios="plus"
+                        android="add"
+                        color={sacredAccent}
+                        size={15}
+                        containerSize={16}
+                        weight="semibold"
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
+
+                {/* MARGINS (-50% to +80%, ±5% nudges & tap value to reset) */}
+                <View style={styles.sliderBlock}>
+                  <View style={styles.sliderLabelRow}>
+                    <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
+                      {t.customizeMarginsLabel}
+                    </Text>
                     <Pressable
                       onPress={() => {
-                        if (draft.wordSpacing === 0) return;
+                        if (draft.marginOffset === 0) return;
                         Haptics.haptic.selection();
-                        patchDraft({ wordSpacing: 0 });
+                        lastHapticMargin.current = 0;
+                        patchDraft({ marginOffset: 0 });
                       }}
                       hitSlop={8}
                       accessibilityRole="button"
@@ -962,32 +1160,33 @@ export default function CustomizeReadingSheet({
                     >
                       <Text
                         style={[
-                          styles.sliderTrailingValue,
-                          { color: draft.wordSpacing === 0 ? subtleInk : sacredAccent },
+                          styles.sliderValue,
+                          { color: draft.marginOffset === 0 ? subtleInk : sacredAccent },
                         ]}
                       >
-                        {formatSignedPct(draft.wordSpacing)}
+                        {formatSignedPct(draft.marginOffset)}
                       </Text>
                     </Pressable>
                   </View>
-                </View>
-
-                <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
-
-                {/* MARGINS (-50% to +80%, tap value to reset) */}
-                <View style={styles.sliderBlock}>
-                  <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
-                    {t.customizeMarginsLabel}
-                  </Text>
                   <View style={styles.sliderControlRow}>
-                    <AppMenuIcon
-                      ios="rectangle.portrait"
-                      android="crop-portrait"
-                      size={18}
-                      containerSize={24}
-                      weight="medium"
-                      color={theme.onSurface}
-                    />
+                    <TouchableOpacity
+                      style={[styles.flankBtn, { opacity: canDecreaseMargin ? 1 : 0.3 }]}
+                      disabled={!canDecreaseMargin}
+                      activeOpacity={0.6}
+                      hitSlop={10}
+                      onPress={() => nudgeMarginOffset(-5)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t.customizeMarginsLabel} -`}
+                    >
+                      <AppMenuIcon
+                        ios="minus"
+                        android="remove"
+                        color={subtleInk}
+                        size={15}
+                        containerSize={16}
+                        weight="semibold"
+                      />
+                    </TouchableOpacity>
                     <SmoothSlider
                       value={draft.marginOffset}
                       min={MIN_READER_MARGIN_OFFSET}
@@ -1010,35 +1209,45 @@ export default function CustomizeReadingSheet({
                       trackMaxTint={trackMaxTint}
                       isIOS={isIOS}
                     />
-                    <Pressable
-                      onPress={() => {
-                        if (draft.marginOffset === 0) return;
-                        Haptics.haptic.selection();
-                        patchDraft({ marginOffset: 0 });
-                      }}
-                      hitSlop={8}
+                    <TouchableOpacity
+                      style={[styles.flankBtn, { opacity: canIncreaseMargin ? 1 : 0.3 }]}
+                      disabled={!canIncreaseMargin}
+                      activeOpacity={0.6}
+                      hitSlop={10}
+                      onPress={() => nudgeMarginOffset(5)}
                       accessibilityRole="button"
-                      accessibilityLabel={t.textSizeReset}
+                      accessibilityLabel={`${t.customizeMarginsLabel} +`}
                     >
-                      <Text
-                        style={[
-                          styles.sliderTrailingValue,
-                          { color: draft.marginOffset === 0 ? subtleInk : sacredAccent },
-                        ]}
-                      >
-                        {formatSignedPct(draft.marginOffset)}
-                      </Text>
-                    </Pressable>
+                      <AppMenuIcon
+                        ios="plus"
+                        android="add"
+                        color={sacredAccent}
+                        size={15}
+                        containerSize={16}
+                        weight="semibold"
+                      />
+                    </TouchableOpacity>
                   </View>
                 </View>
               </>
             ) : null}
           </View>
 
-          {/* Left-Align Lyrics Toggle Card (keeps verse numbers & CORO centered) */}
+          {/* Left-Align Lyrics Toggle Card (keeps verse numbers & CORO centered; full row tappable) */}
           {draft.customLayout ? (
             <View style={[styles.groupCard, { backgroundColor: cardBg, marginTop: 14 }]}>
-              <View style={styles.rowItem}>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityState={{ checked: draft.textAlign === 'left' }}
+                onPress={() => {
+                  Haptics.haptic.selection();
+                  patchDraft({ textAlign: draft.textAlign === 'left' ? 'center' : 'left' });
+                }}
+                style={({ pressed }) => [
+                  styles.rowItem,
+                  pressed && { backgroundColor: pressedRowBg },
+                ]}
+              >
                 <Text style={[styles.rowTitle, { color: theme.onSurface }]}>
                   {t.customizeLeftAlignRow}
                 </Text>
@@ -1051,7 +1260,7 @@ export default function CustomizeReadingSheet({
                   trackColor={{ false: trackMaxTint, true: sacredSwitchOn }}
                   thumbColor="#FFFFFF"
                 />
-              </View>
+              </Pressable>
             </View>
           ) : null}
 
@@ -1297,13 +1506,6 @@ const styles = StyleSheet.create({
     height: 30,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  sliderTrailingValue: {
-    ...fonts.sansMedium,
-    fontSize: 15,
-    minWidth: 48,
-    textAlign: 'right',
-    fontVariant: ['tabular-nums'],
   },
   nativeSliderHost: {
     flex: 1,

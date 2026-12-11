@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   cancelAnimation,
   runOnJS,
   useAnimatedStyle,
@@ -283,14 +284,26 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
           if (dir !== 0) {
             isCommitting.value = true;
             const targetX = -dir * slotWidth.value;
-            translateX.value = withSpring(targetX, SWIPE_SPRING, finished => {
-              if (finished) {
-                runOnJS(handleCommitTrackSwipe)(dir);
-              } else {
-                isCommitting.value = false;
-                translateX.value = withSpring(0, SWIPE_SPRING);
-              }
-            });
+            const remainingPx = Math.abs(targetX - translateX.value);
+            if (remainingPx <= slotWidth.value * 0.1) {
+              translateX.value = targetX;
+              runOnJS(handleCommitTrackSwipe)(dir);
+              return;
+            }
+            const speed = Math.max(1450, Math.abs(event.velocityX));
+            const duration = Math.max(70, Math.min(145, Math.round((remainingPx / speed) * 1000)));
+            translateX.value = withTiming(
+              targetX,
+              { duration, easing: Easing.out(Easing.cubic) },
+              finished => {
+                if (finished) {
+                  runOnJS(handleCommitTrackSwipe)(dir);
+                } else {
+                  isCommitting.value = false;
+                  translateX.value = withSpring(0, SWIPE_SPRING);
+                }
+              },
+            );
           } else {
             translateX.value = withSpring(0, SWIPE_SPRING);
           }

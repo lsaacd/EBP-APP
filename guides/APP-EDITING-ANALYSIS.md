@@ -1,5 +1,17 @@
 # App editing
 
+## December 10, 2026 — `v2.1.0` UI/UX Micro-Interaction & Zero-Lag Sheet Polish (`2.1.0-sdk58-1` iOS OTA #27)
+
+- **Changes (`himnario/utils/gestureMotion.ts`, `himnario/utils/useSheetBackdropGesture.ts`, `himnario/components/CustomizeReadingSheet.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/components/AddToPlaylistModal.tsx`, `himnario/components/ShareSheet.tsx`, `himnario/components/AppShareSheet.tsx`, `himnario/components/AuthSheet.tsx`, `himnario/components/MiniPlayer.tsx`, `himnario/components/MusicPlayer.tsx`, `himnario/components/ProjectorModal.tsx`, `himnario/app/hymn/[id].tsx`, `scripts/test-gesture-motion.cjs`):**
+  - **`CustomizeReadingSheet.tsx` Micro-UX Fixes:** Made small `A` / big `A` interactive (`±1 px`, haptics, endpoint dimming), lifted the live preview ceiling from `28 pt` → `44 pt` (and title to `30 pt`) so font scaling stays live across `12–64 px`, added `−`/`+` nudges + top-right tap-to-reset values to Character Spacing (`±1%`), Word Spacing (`±2%`), and Margins (`±5%`), and made full switch rows tappable.
+  - **Zero-Lag Swipe-Down Sheet Engine (`gestureMotion.ts`, `useSheetBackdropGesture.ts`, `TextSizeSheet.tsx` + shared modals):** Added worklet `sheetDismissDurationMs()` + `dismissSheetFromJS()` (`0 ms` immediate close at `progress >= 0.92`, velocity-matched `85–185 ms` cubic-out `withTiming` otherwise) eliminating overdamped `withSpring` bottom-settling lag across `TextSizeSheet`, `AddToPlaylistModal`, `ShareSheet`, `AppShareSheet`, and `AuthSheet`; added `onLayout` exact `travel`, immediate `pointerEvents="none"` pass-through, memoized gestures (downward-only `bodyPan`), pending `draftPx` commit + `Keyboard.dismiss()` on close, tappable `1.65×` Interlineado reset, and reliable `onDismiss` modal handoff into `CustomizeReadingSheet`.
+  - **Player, Projector & Fullscreen Polish:** Switched `MiniPlayer` swipe commit to velocity-matched `70–145 ms` cubic-out (instant at `>= 90%`), memoized `MusicPlayer` gestures, converted `ProjectorModal`'s top bar, Keynote dock, and watermark to smooth `210 ms` fading absolute overlays (zero vertical lyrics jump), and faded `< prev`/`next >` arrows + top scrim cleanly with `flexGrow: 1` canvas tap in Fullscreen Focus mode.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #27 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a26365-c8a2-70a8-b899-57d95750f1ba`** (group `4c3662d3-1e9c-4625-b534-6bacc69e5fc8`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors across all 12 edited mobile files), all 18 `scripts/test-*.cjs` suites (`PASS`, including new `sheetDismissDurationMs` tests in `test-gesture-motion.cjs`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,514` files), and Metro iOS export (`2,669` modules, `138` assets). On-device TestFlight `2.1.0` test of small/big `A`, zero-lag `Configurar Texto` swipe-down, and `ProjectorModal` fade pending owner confirmation.
+
+---
+
 ## December 10, 2026 — Flicker-Free Player Swipes/Expand, Fullscreen Focus Reader & Liquid Glass 4-Theme `ProjectorModal` (`2.1.0-sdk58-1` iOS OTA #26 + Web `v58`–`v59`)
 
 - **Changes (`himnario/audio/android-playback-controller.ts`, `himnario/audio/native-player.ts`, `himnario/components/MiniPlayer.tsx`, `himnario/components/MusicPlayer.tsx`, `himnario/context/NowPlayingContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/app/_layout.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/ProjectorModal.tsx`, `scripts/test-android-playback.cjs`):**

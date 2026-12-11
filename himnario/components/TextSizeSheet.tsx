@@ -10,8 +10,9 @@
  * - Brillo (`8%–100%`): Apple Control Center–style vertical `BrightnessPillBar` on the right
  */
 import SheetGrabber from './SheetGrabber';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -25,7 +26,6 @@ import {
 } from 'react-native';
 import Animated, {
   cancelAnimation,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -57,7 +57,11 @@ import GlassSurface from './GlassSurface';
 import GlassCloseButton from './GlassCloseButton';
 import { getExpoSwiftUI } from '../utils/expoSwiftUI';
 import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
-import { buildSheetPanGesture } from '../utils/useSheetBackdropGesture';
+import {
+  SHEET_OPEN_SPRING,
+  buildSheetPanGesture,
+  dismissSheetFromJS,
+} from '../utils/useSheetBackdropGesture';
 import {
   hasSanctuaryBrightnessOverride,
   readCurrentBrightness,
@@ -250,6 +254,19 @@ export default function TextSizeSheet({
     [isIOS],
   );
 
+  const draftPxRef = useRef<string | null>(null);
+  draftPxRef.current = draftPx;
+
+  const commitDraftPx = useCallback(() => {
+    const raw = draftPxRef.current;
+    if (raw === null) return;
+    setDraftPx(null);
+    const parsed = parseInt(raw, 10);
+    if (Number.isFinite(parsed)) {
+      applyPx(parsed, false);
+    }
+  }, [applyPx]);
+
   const handleInputCommit = () => {
     const parsed = parseInt(inputText, 10);
     setDraftPx(null);
@@ -259,71 +276,144 @@ export default function TextSizeSheet({
   };
 
   const { height: windowHeight } = useWindowDimensions();
-  const travel = Math.max(320, windowHeight * 0.48);
+  const [popoverHeight, setPopoverHeight] = useState(0);
+  const [isClosing, setIsClosing] = useState(false);
+  const closingRef = useRef(false);
+  const pendingCustomizeRef = useRef(false);
+  const customizeFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const travel = popoverHeight > 0
+    ? Math.max(260, Math.round(popoverHeight + (isIOS ? iosPopoverBottom + 16 : 24)))
+    : Math.max(320, Math.round(windowHeight * 0.44));
   const progress = useSharedValue(1);
   const dragOrigin = useSharedValue(0);
-  const spring = { damping: 28, stiffness: 260, mass: 0.92, overshootClamping: true };
+
+  const triggerPendingCustomize = useCallback(() => {
+    if (!pendingCustomizeRef.current) return;
+    pendingCustomizeRef.current = false;
+    if (customizeFallbackTimerRef.current) {
+      clearTimeout(customizeFallbackTimerRef.current);
+      customizeFallbackTimerRef.current = null;
+    }
+    onOpenCustomize?.();
+  }, [onOpenCustomize]);
+
+  const markClosing = useCallback(() => {
+    commitDraftPx();
+    Keyboard.dismiss();
+    closingRef.current = true;
+    setIsClosing(true);
+  }, [commitDraftPx]);
 
   const finishClose = useCallback(() => {
+    closingRef.current = false;
+    setIsClosing(false);
     onClose();
-  }, [onClose]);
+    if (pendingCustomizeRef.current && !isIOS) {
+      if (customizeFallbackTimerRef.current) clearTimeout(customizeFallbackTimerRef.current);
+      customizeFallbackTimerRef.current = setTimeout(() => {
+        triggerPendingCustomize();
+      }, 160);
+    }
+  }, [isIOS, onClose, triggerPendingCustomize]);
 
   const animateClose = useCallback(() => {
+    if (closingRef.current) return;
+    markClosing();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    progress.set(
-      withSpring(1, spring, (finished) => {
-        if (finished) runOnJS(finishClose)();
-      }),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishClose, progress]);
+    dismissSheetFromJS(progress, finishClose, { travel, reduceMotion });
+  }, [finishClose, markClosing, progress, reduceMotion, travel]);
 
   useEffect(() => {
     if (visible) {
+      closingRef.current = false;
+      setIsClosing(false);
+      pendingCustomizeRef.current = false;
+      if (customizeFallbackTimerRef.current) {
+        clearTimeout(customizeFallbackTimerRef.current);
+        customizeFallbackTimerRef.current = null;
+      }
       progress.set(1);
-      progress.set(withSpring(0, spring));
+      progress.set(reduceMotion ? 0 : withSpring(0, SHEET_OPEN_SPRING));
     } else {
+      closingRef.current = false;
+      setIsClosing(false);
       progress.set(1);
     }
     return () => cancelAnimation(progress);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }, [progress, reduceMotion, visible]);
 
-  const backdropPan = buildSheetPanGesture({
-    progress,
-    dragOrigin,
-    travel,
-    onFinishDismiss: finishClose,
-    collapseRatio: 0.42,
-  });
+  useEffect(() => {
+    return () => {
+      if (customizeFallbackTimerRef.current) {
+        clearTimeout(customizeFallbackTimerRef.current);
+      }
+    };
+  }, []);
 
-  const headerPan = buildSheetPanGesture({
-    progress,
-    dragOrigin,
-    travel,
-    onFinishDismiss: finishClose,
-    collapseRatio: 0.42,
-  });
+  const backdropPan = useMemo(
+    () =>
+      buildSheetPanGesture({
+        progress,
+        dragOrigin,
+        travel,
+        onCommitDismiss: markClosing,
+        onFinishDismiss: finishClose,
+        collapseRatio: 0.42,
+        enabled: !isClosing,
+        reduceMotion,
+      }),
+    [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, travel],
+  );
 
-  const grabberPan = buildSheetPanGesture({
-    progress,
-    dragOrigin,
-    travel,
-    onFinishDismiss: finishClose,
-    collapseRatio: 0.42,
-  });
+  const headerPan = useMemo(
+    () =>
+      buildSheetPanGesture({
+        progress,
+        dragOrigin,
+        travel,
+        onCommitDismiss: markClosing,
+        onFinishDismiss: finishClose,
+        collapseRatio: 0.42,
+        enabled: !isClosing,
+        reduceMotion,
+      }),
+    [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, travel],
+  );
 
-  // Swipe down anywhere in the middle/left body (font tiles, Tamaño, Interlineado)
+  const grabberPan = useMemo(
+    () =>
+      buildSheetPanGesture({
+        progress,
+        dragOrigin,
+        travel,
+        onCommitDismiss: markClosing,
+        onFinishDismiss: finishClose,
+        collapseRatio: 0.42,
+        enabled: !isClosing,
+        reduceMotion,
+      }),
+    [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, travel],
+  );
+
+  // Downward-only swipe anywhere in the middle/left body (font tiles, Tamaño, Interlineado)
   // while immediately yielding horizontal drags to the slider & DialRuler.
-  const bodyPan = buildSheetPanGesture({
-    progress,
-    dragOrigin,
-    travel,
-    onFinishDismiss: finishClose,
-    collapseRatio: 0.42,
-  })
-    .activeOffsetY([-10, 10])
-    .failOffsetX([-14, 14]);
+  const bodyPan = useMemo(
+    () =>
+      buildSheetPanGesture({
+        progress,
+        dragOrigin,
+        travel,
+        onCommitDismiss: markClosing,
+        onFinishDismiss: finishClose,
+        collapseRatio: 0.42,
+        enabled: !isClosing,
+        reduceMotion,
+      })
+        .activeOffsetY(10)
+        .failOffsetX([-14, 14]),
+    [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, travel],
+  );
 
   const backdropAnimStyle = useAnimatedStyle(() => ({
     opacity: Math.max(0, Math.min(1, 1 - progress.value)),
@@ -584,9 +674,25 @@ export default function TextSizeSheet({
               <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
                 {t.lineSpacingTitle}
               </Text>
-              <Text style={[styles.rowValue, { color: theme.onSurface }]}>
-                {`${lineHeightMultiplier.toFixed(2)}×`}
-              </Text>
+              <Pressable
+                onPress={() => {
+                  if (isDefaultLeading) return;
+                  Haptics.haptic.selection();
+                  applyLeading(DEFAULT_LINE_HEIGHT_MULTIPLIER, false);
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t.textSizeReset}
+              >
+                <Text
+                  style={[
+                    styles.rowValue,
+                    { color: isDefaultLeading ? theme.onSurface : accentColor },
+                  ]}
+                >
+                  {`${lineHeightMultiplier.toFixed(2)}×`}
+                </Text>
+              </Pressable>
             </View>
 
             <View style={styles.sliderRow}>
@@ -683,11 +789,19 @@ export default function TextSizeSheet({
           accessibilityRole="button"
           accessibilityLabel={t.customizeMoreButton}
           onPress={() => {
+            if (closingRef.current) return;
             Haptics.haptic.tap();
+            commitDraftPx();
+            Keyboard.dismiss();
+            pendingCustomizeRef.current = true;
+            closingRef.current = true;
+            setIsClosing(true);
+            // Safety fallback in case iOS/Android doesn't deliver onDismiss
+            if (customizeFallbackTimerRef.current) clearTimeout(customizeFallbackTimerRef.current);
+            customizeFallbackTimerRef.current = setTimeout(() => {
+              triggerPendingCustomize();
+            }, isIOS ? 260 : 140);
             onClose();
-            setTimeout(() => {
-              onOpenCustomize();
-            }, 120);
           }}
           style={({ pressed }) => [
             styles.customizeMoreBtn,
@@ -724,9 +838,13 @@ export default function TextSizeSheet({
       presentationStyle="overFullScreen"
       statusBarTranslucent
       navigationBarTranslucent
+      onDismiss={triggerPendingCustomize}
       onRequestClose={animateClose}
     >
-      <GestureHandlerRootView style={styles.gestureRoot}>
+      <GestureHandlerRootView
+        pointerEvents={isClosing ? 'none' : 'auto'}
+        style={styles.gestureRoot}
+      >
         <KeyboardAvoidingView behavior={isIOS ? 'padding' : undefined} style={styles.overlay}>
           <Animated.View
             pointerEvents="none"
@@ -744,6 +862,10 @@ export default function TextSizeSheet({
             {isIOS ? (
               <View
                 pointerEvents="box-none"
+                onLayout={(e) => {
+                  const h = Math.round(e.nativeEvent.layout.height);
+                  if (h > 0 && Math.abs(h - popoverHeight) > 2) setPopoverHeight(h);
+                }}
                 style={[
                   styles.iosPopoverWrap,
                   { marginBottom: iosPopoverBottom },
@@ -760,6 +882,10 @@ export default function TextSizeSheet({
               </View>
             ) : (
               <View
+                onLayout={(e) => {
+                  const h = Math.round(e.nativeEvent.layout.height);
+                  if (h > 0 && Math.abs(h - popoverHeight) > 2) setPopoverHeight(h);
+                }}
                 style={[
                   styles.androidSheet,
                   {

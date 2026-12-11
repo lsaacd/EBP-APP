@@ -38,7 +38,6 @@ import Animated, {
   withSpring,
   withTiming,
   withSequence,
-  runOnJS,
   cancelAnimation,
   FadeInRight,
   FadeInLeft,
@@ -62,7 +61,11 @@ import { MINISTRIES, choirDisplayName } from '../data/communityRules';
 import { useApprovedChoirs } from '../utils/choirsStore';
 import { useFriends } from '../utils/friendsStore';
 import { useNotifications } from '../utils/notificationsStore';
-import { buildSheetPanGesture } from '../utils/useSheetBackdropGesture';
+import {
+  SHEET_OPEN_SPRING,
+  buildSheetPanGesture,
+  dismissSheetFromJS,
+} from '../utils/useSheetBackdropGesture';
 import { getPasswordStrength } from '../utils/passwordStrength';
 import { AnimatedField } from './AnimatedField';
 import LiquidGlassSegmented from './LiquidGlassSegmented';
@@ -288,12 +291,6 @@ export function AuthSheet({
   const travel = Math.max(windowHeight, 560);
   const progress = useSharedValue(1);
   const dragOrigin = useSharedValue(0);
-  const spring = {
-    damping: 28,
-    stiffness: 240,
-    mass: 1,
-    overshootClamping: true,
-  };
 
   const currentPathname = usePathname();
   const onChurchesScreen = (originPathname ?? currentPathname) === '/churches';
@@ -448,10 +445,8 @@ export function AuthSheet({
       }
       return;
     }
-    progress.value = withSpring(1, spring, (finished) => {
-      if (finished) runOnJS(finishClose)();
-    });
-  }, [finishClose, isNativeSheet, isSwiftUISheet, progress, router, runPendingPostClose, visible]);
+    dismissSheetFromJS(progress, finishClose, { travel });
+  }, [finishClose, isNativeSheet, isSwiftUISheet, progress, router, runPendingPostClose, travel, visible]);
 
   const handleSwiftUIDismiss = useCallback(() => {
     onCloseRef.current();
@@ -489,13 +484,12 @@ export function AuthSheet({
   useEffect(() => {
     if (visible) {
       progress.value = 1;
-      progress.value = withSpring(0, spring);
+      progress.value = withSpring(0, SHEET_OPEN_SPRING);
     } else {
       progress.value = 1;
     }
     return () => cancelAnimation(progress);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }, [progress, visible]);
 
   const pan = buildSheetPanGesture({
     progress,

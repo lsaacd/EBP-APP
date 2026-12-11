@@ -1404,16 +1404,21 @@ export default function HymnDetail() {
         </Animated.View>
       ) : null}
 
-      {/* ── Status Bar Scrim ──────────────────────────────────── */}
+      {/* ── Status Bar Scrim (fades smoothly with Fullscreen Focus) ─── */}
       {!isPreview ? (
-        <LinearGradient
-          colors={[
-            isDarkMode ? 'rgba(1,1,1,0.92)' : 'rgba(250,245,238,0.95)',
-            isDarkMode ? 'rgba(1,1,1,0.0)' : 'rgba(250,245,238,0.0)',
-          ]}
-          style={[styles.statusBarScrim, { height: insets.top + 14 }]}
+        <Animated.View
           pointerEvents="none"
-        />
+          style={[styles.statusBarScrim, { height: insets.top + 14 }, fsHeaderAnimStyle]}
+        >
+          <LinearGradient
+            colors={[
+              isDarkMode ? 'rgba(1,1,1,0.92)' : 'rgba(250,245,238,0.95)',
+              isDarkMode ? 'rgba(1,1,1,0.0)' : 'rgba(250,245,238,0.0)',
+            ]}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+        </Animated.View>
       ) : null}
 
       {/* ── 120fps 3-Layer Physical Paper-Curl Reader Canvas ──── */}
@@ -1441,14 +1446,14 @@ export default function HymnDetail() {
             style={[styles.scrollView, { backgroundColor: theme.background }]}
             contentContainerStyle={[
               styles.scroll,
-              { paddingHorizontal: effectivePaddingH },
+              { paddingHorizontal: effectivePaddingH, flexGrow: 1 },
               IS_IPAD && styles.tabletCenter,
             ]}
             showsVerticalScrollIndicator={false}
             onScroll={handleScroll}
             scrollEventThrottle={32}
           >
-          <Pressable onPress={toggleFullscreen} accessible={false}>
+          <Pressable onPress={toggleFullscreen} accessible={false} style={{ flexGrow: 1 }}>
             {/* ─── Optically Centered One-Line Editorial Hymn Title ─── */}
             <View style={[styles.hymnHeader, { marginBottom: headerMarginBottom }]}>
               <Text
@@ -1803,40 +1808,47 @@ export default function HymnDetail() {
         </Animated.View>
       )}
 
-      {/* ── Prev / Next hymn navigation buttons (hidden in iOS Peek Preview & Fullscreen Focus) ── */}
-      {!isPreview && !isFullscreen && prevHymn ? (
-        <TouchableOpacity
-          style={[
-            styles.hymnNavBtn,
-            styles.hymnNavBtnLeft,
-            { bottom: navBtnBottom },
-          ]}
-          onPress={goToPrev}
-          activeOpacity={0.6}
-          hitSlop={{ top: 10, bottom: 6, left: 8, right: 8 }}
+      {/* ── Prev / Next hymn navigation buttons (smoothly fade with Fullscreen Focus) ── */}
+      {!isPreview && (prevHymn || nextHymn) ? (
+        <Animated.View
+          pointerEvents={isFullscreen ? 'none' : 'box-none'}
+          style={[StyleSheet.absoluteFill, fsBottomAnimStyle]}
         >
-          <MaterialIcons name="chevron-left" size={20} color={theme.onSurfaceVariant} />
-          <Text style={[styles.hymnNavBtnText, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
-            {prevHymn.number}
-          </Text>
-        </TouchableOpacity>
-      ) : null}
-      {!isPreview && !isFullscreen && nextHymn ? (
-        <TouchableOpacity
-          style={[
-            styles.hymnNavBtn,
-            styles.hymnNavBtnRight,
-            { bottom: navBtnBottom },
-          ]}
-          onPress={goToNext}
-          activeOpacity={0.6}
-          hitSlop={{ top: 10, bottom: 6, left: 8, right: 8 }}
-        >
-          <Text style={[styles.hymnNavBtnText, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
-            {nextHymn.number}
-          </Text>
-          <MaterialIcons name="chevron-right" size={20} color={theme.onSurfaceVariant} />
-        </TouchableOpacity>
+          {prevHymn ? (
+            <TouchableOpacity
+              style={[
+                styles.hymnNavBtn,
+                styles.hymnNavBtnLeft,
+                { bottom: navBtnBottom },
+              ]}
+              onPress={goToPrev}
+              activeOpacity={0.6}
+              hitSlop={{ top: 10, bottom: 6, left: 8, right: 8 }}
+            >
+              <MaterialIcons name="chevron-left" size={20} color={theme.onSurfaceVariant} />
+              <Text style={[styles.hymnNavBtnText, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
+                {prevHymn.number}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          {nextHymn ? (
+            <TouchableOpacity
+              style={[
+                styles.hymnNavBtn,
+                styles.hymnNavBtnRight,
+                { bottom: navBtnBottom },
+              ]}
+              onPress={goToNext}
+              activeOpacity={0.6}
+              hitSlop={{ top: 10, bottom: 6, left: 8, right: 8 }}
+            >
+              <Text style={[styles.hymnNavBtnText, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
+                {nextHymn.number}
+              </Text>
+              <MaterialIcons name="chevron-right" size={20} color={theme.onSurfaceVariant} />
+            </TouchableOpacity>
+          ) : null}
+        </Animated.View>
       ) : null}
 
       {/* ─── Add to Playlist Modal ───────────────────────── */}

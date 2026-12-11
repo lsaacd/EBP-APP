@@ -33,12 +33,15 @@ import {
 } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import { buildSheetPanGesture } from '../utils/useSheetBackdropGesture';
+import {
+  SHEET_OPEN_SPRING,
+  buildSheetPanGesture,
+  dismissSheetFromJS,
+} from '../utils/useSheetBackdropGesture';
 import { Asset } from 'expo-asset';
 import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
@@ -481,34 +484,24 @@ export default function AppShareSheet({ visible, onClose }: AppShareSheetProps) 
 
   const progress = useSharedValue(1);
   const dragOrigin = useSharedValue(0);
-  const spring = {
-    damping: 28,
-    stiffness: 240,
-    mass: 1,
-    overshootClamping: true,
-  };
-
   const finishClose = useCallback(() => {
     onClose();
   }, [onClose]);
 
   const animateClose = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    progress.value = withSpring(1, spring, (finished) => {
-      if (finished) runOnJS(finishClose)();
-    });
-  }, [finishClose, progress]);
+    dismissSheetFromJS(progress, finishClose, { travel });
+  }, [finishClose, progress, travel]);
 
   useEffect(() => {
     if (visible) {
       progress.value = 1;
-      progress.value = withSpring(0, spring);
+      progress.value = withSpring(0, SHEET_OPEN_SPRING);
     } else {
       progress.value = 1;
     }
     return () => cancelAnimation(progress);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }, [progress, visible]);
 
   const pan = buildSheetPanGesture({
     progress,

@@ -13,6 +13,7 @@ new Function('module', 'exports', compiled)(loaded, loaded.exports);
 const {
   tabReleaseTarget,
   shouldCollapsePlayer,
+  sheetDismissDurationMs,
   miniPlayerFrame,
   clampMiniPlayerDrag,
   miniPlayerSwipeDirection,
@@ -106,4 +107,17 @@ test('expanded player artwork swipe commits past 25% distance or fast flick and 
   assert.equal(clampArtworkDrag(-100, 300, true, false), -22);
   assert.equal(clampArtworkDrag(-400, 300, true, true), -300);
   assert.equal(clampArtworkDrag(400, 300, true, true), 300);
+});
+test('sheet dismiss duration is instant at bottom, fast on flicks, and capped for tap-outside', () => {
+  // Dragged to or near bottom edge -> 0 ms instant unmount (no settling hang)
+  assert.equal(sheetDismissDurationMs(0.92, 360, 0), 0);
+  assert.equal(sheetDismissDurationMs(1, 360, 2400), 0);
+  // Fast flick from mid-drag finishes quickly (clamped >= 85 ms)
+  const fastFlick = sheetDismissDurationMs(0.5, 360, 2400);
+  assert.ok(fastFlick >= 85 && fastFlick <= 110, `expected 85..110ms, got ${fastFlick}`);
+  // Gentle drop from 30% down finishes smoothly without lingering
+  const gentleDrop = sheetDismissDurationMs(0.3, 360, 300);
+  assert.ok(gentleDrop >= 120 && gentleDrop <= 185, `expected 120..185ms, got ${gentleDrop}`);
+  // Tap-outside on a tall sheet stays capped at 185 ms
+  assert.equal(sheetDismissDurationMs(0, 760, 0), 185);
 });

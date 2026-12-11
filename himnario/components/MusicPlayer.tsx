@@ -731,33 +731,42 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
     [skipNext, skipPrev, artDragX],
   );
 
-  const artworkPan = Gesture.Pan()
-    .enabled(visible && !showShareModal && !playlistModalVisible && !commentsOpen && !projectorVisible)
-    .activeOffsetX([-12, 12])
-    .failOffsetY([-16, 16])
-    .maxPointers(1)
-    .onStart(() => {
-      cancelAnimation(artDragX);
-    })
-    .onUpdate((event) => {
-      artDragX.value = clampArtworkDrag(event.translationX, artStride, Boolean(prevHymn), Boolean(nextHymn));
-    })
-    .onEnd((event, success) => {
-      const dir = success
-        ? artworkSwipeDirection(artDragX.value, event.velocityX, artStride, Boolean(prevHymn), Boolean(nextHymn))
-        : 0;
-      if (dir !== 0) {
-        artDragX.value = withTiming(
-          -dir * artStride,
-          { duration: 190, easing: Easing.out(Easing.cubic) },
-          (finished) => {
-            if (finished) runOnJS(commitArtworkSwipe)(dir);
-          },
-        );
-      } else {
-        artDragX.value = withSpring(0, { damping: 24, stiffness: 260, mass: 0.85 });
-      }
-    });
+  const hasPrevTrack = Boolean(prevHymn);
+  const hasNextTrack = Boolean(nextHymn);
+  const playerGesturesEnabled =
+    visible && !showShareModal && !playlistModalVisible && !commentsOpen && !projectorVisible;
+
+  const artworkPan = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(playerGesturesEnabled)
+        .activeOffsetX([-12, 12])
+        .failOffsetY([-16, 16])
+        .maxPointers(1)
+        .onStart(() => {
+          cancelAnimation(artDragX);
+        })
+        .onUpdate((event) => {
+          artDragX.value = clampArtworkDrag(event.translationX, artStride, hasPrevTrack, hasNextTrack);
+        })
+        .onEnd((event, success) => {
+          const dir = success
+            ? artworkSwipeDirection(artDragX.value, event.velocityX, artStride, hasPrevTrack, hasNextTrack)
+            : 0;
+          if (dir !== 0) {
+            artDragX.value = withTiming(
+              -dir * artStride,
+              { duration: 175, easing: Easing.out(Easing.cubic) },
+              (finished) => {
+                if (finished) runOnJS(commitArtworkSwipe)(dir);
+              },
+            );
+          } else {
+            artDragX.value = withSpring(0, { damping: 24, stiffness: 260, mass: 0.85 });
+          }
+        }),
+    [artDragX, artStride, commitArtworkSwipe, hasNextTrack, hasPrevTrack, playerGesturesEnabled],
+  );
 
   // One animation owns the sheet, artwork and mini-player endpoint on the UI thread.
   // The persistent overlay avoids native modal teardown during collapse/expand.
@@ -765,7 +774,6 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
   const dragOrigin = useSharedValue(0);
   const frame = miniPlayerFrame(width, height, miniPlayerBottom, android, miniPlayerHeight);
   const travel = Math.max(1, frame.y);
-  const spring = { damping: 28, stiffness: 215, mass: 0.92, overshootClamping: true };
   // Visibility changes immediately so the mini-player can reverse an in-flight collapse.
   const handleClose = finishMinimize;
   useEffect(() => {
@@ -777,23 +785,33 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
     return () => subscription.remove();
   }, [visible, finishMinimize]);
 
-  const pan = Gesture.Pan()
-    .enabled(visible && !showShareModal && !playlistModalVisible && !commentsOpen && !projectorVisible)
-    .activeOffsetY(12)
-    .failOffsetX([-18, 18])
-    .maxPointers(1)
-    .onStart(() => {
-      cancelAnimation(progress);
-      dragOrigin.value = progress.value;
-    })
-    .onUpdate(event => {
-      progress.value = Math.max(0, Math.min(1, dragOrigin.value + event.translationY / travel));
-    })
-    .onEnd((event, success) => {
-      const collapse = success && shouldCollapsePlayer(progress.value * travel, event.velocityY, travel);
-      progress.value = withSpring(collapse ? 1 : 0, { ...spring, velocity: event.velocityY / travel });
-      if (collapse) runOnJS(finishMinimize)();
-    });
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(playerGesturesEnabled)
+        .activeOffsetY(12)
+        .failOffsetX([-18, 18])
+        .maxPointers(1)
+        .onStart(() => {
+          cancelAnimation(progress);
+          dragOrigin.value = progress.value;
+        })
+        .onUpdate((event) => {
+          progress.value = Math.max(0, Math.min(1, dragOrigin.value + event.translationY / travel));
+        })
+        .onEnd((event, success) => {
+          const collapse = success && shouldCollapsePlayer(progress.value * travel, event.velocityY, travel);
+          progress.value = withSpring(collapse ? 1 : 0, {
+            damping: 28,
+            stiffness: 215,
+            mass: 0.92,
+            overshootClamping: true,
+            velocity: event.velocityY / travel,
+          });
+          if (collapse) runOnJS(finishMinimize)();
+        }),
+    [dragOrigin, finishMinimize, playerGesturesEnabled, progress, travel],
+  );
 
   const sheetStyle = useAnimatedStyle(() => ({
     top: progress.value * frame.y,

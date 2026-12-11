@@ -258,6 +258,7 @@ export default function ProjectorModal({
 
   const slideAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(1)).current;
+  const controlsAnim = useRef(new Animated.Value(1)).current;
 
   const palette = useMemo(
     () => PROJECTOR_THEMES.find((p) => p.key === themeKey) ?? PROJECTOR_THEMES[0],
@@ -335,6 +336,7 @@ export default function ProjectorModal({
       setIndex(0);
       setBlank(false);
       setControlsVisible(true);
+      controlsAnim.setValue(1);
       setManualFont(null);
       setManualLandscape(false);
       setJumpOpen(false);
@@ -356,6 +358,18 @@ export default function ProjectorModal({
       clearAutoHide();
     };
   }, [visible, hymn.id, clearAutoHide]);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      controlsAnim.setValue(controlsVisible ? 1 : 0);
+      return;
+    }
+    Animated.timing(controlsAnim, {
+      toValue: controlsVisible ? 1 : 0,
+      duration: 210,
+      useNativeDriver: true,
+    }).start();
+  }, [controlsAnim, controlsVisible, reduceMotion]);
 
   useEffect(() => {
     if (visible && controlsVisible && !jumpOpen) {
@@ -492,7 +506,8 @@ export default function ProjectorModal({
     const lines = currentStanza.text.split('\n').filter(Boolean);
     const lineCount = Math.max(lines.length, 3);
     const maxLineLen = Math.max(...lines.map((l) => l.length), 16);
-    const usableH = Math.max(180, stageLayout.height - (isLandscape ? 112 : 148));
+    // Stage fills the entire viewport so lyrics never shift when floating controls fade out
+    const usableH = Math.max(180, stageLayout.height - (isLandscape ? 196 : 264));
     const usableW = Math.max(220, stageLayout.width - 48);
     const byHeight = Math.floor(usableH / (lineCount * 1.56));
     const byWidth = Math.floor(usableW / (maxLineLen * 0.56));
@@ -666,36 +681,53 @@ export default function ProjectorModal({
             </View>
           ) : null}
 
-          {/* Floating Top Bar: Unified GlassCloseButton + Counter & AirPlay pill */}
-          {controlsVisible ? (
-            <View style={[styles.topBar, { paddingTop: topPad }]}>
-              <GlassCloseButton
-                onPress={handleClose}
-                accessibilityLabel={t.projectorExit}
-                size={36}
-                forceDark={palette.dark}
-              />
+          {/* Floating Top Bar: Unified GlassCloseButton + Counter & AirPlay pill (smoothly fades without shifting lyrics) */}
+          <Animated.View
+            pointerEvents={controlsVisible ? 'auto' : 'none'}
+            style={[
+              styles.topBar,
+              {
+                paddingTop: topPad,
+                left: horizontalPad,
+                right: horizontalPad,
+                opacity: controlsAnim,
+                transform: [
+                  {
+                    translateY: controlsAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [-14, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <GlassCloseButton
+              onPress={handleClose}
+              accessibilityLabel={t.projectorExit}
+              size={36}
+              forceDark={palette.dark}
+            />
 
-              <View style={styles.topRightPills}>
-                {externalConnected ? (
-                  <View style={styles.externalPill}>
-                    <View style={styles.externalDot} />
-                    <Text style={styles.externalLabel}>{t.projectorExternalConnected}</Text>
-                  </View>
-                ) : null}
-                <View style={[styles.counterPill, { backgroundColor: palette.chipBg, borderColor: palette.border }]}>
-                  <Text style={[styles.counterText, { color: palette.muted }]}>
-                    {index + 1} / {activeStanzas.length}
-                  </Text>
+            <View style={styles.topRightPills}>
+              {externalConnected ? (
+                <View style={styles.externalPill}>
+                  <View style={styles.externalDot} />
+                  <Text style={styles.externalLabel}>{t.projectorExternalConnected}</Text>
                 </View>
+              ) : null}
+              <View style={[styles.counterPill, { backgroundColor: palette.chipBg, borderColor: palette.border }]}>
+                <Text style={[styles.counterText, { color: palette.muted }]}>
+                  {index + 1} / {activeStanzas.length}
+                </Text>
               </View>
             </View>
-          ) : null}
+          </Animated.View>
 
-          {/* Main Sanctuary Stage (Tap Zones + Swipe Left/Right) */}
+          {/* Main Sanctuary Stage (Tap Zones + Swipe Left/Right; always vertically centered with zero jump) */}
           <View style={{ flex: 1 }} {...panResponder.panHandlers}>
             <Pressable
-              style={[styles.stage, !controlsVisible && { paddingTop: topPad }]}
+              style={[styles.stage, { paddingTop: topPad + 28, paddingBottom: bottomPad + 28 }]}
               onLayout={(e) => {
                 const { width, height } = e.nativeEvent.layout;
                 if (width > 0 && height > 0) setStageLayout({ width, height });
@@ -766,17 +798,26 @@ export default function ProjectorModal({
             </Pressable>
           </View>
 
-          {/* Subtle Sanctuary Watermark (visible only when controls are hidden) */}
-          {!controlsVisible ? (
-            <View
-              style={[styles.brandingRow, { paddingBottom: bottomPad + 4 }]}
-              pointerEvents="none"
-            >
-              <Text style={[styles.brandingText, { color: palette.muted }]}>
-                El Buen Pastor · himnarioebp.com
-              </Text>
-            </View>
-          ) : null}
+          {/* Subtle Sanctuary Watermark (smoothly revealed as controls fade away) */}
+          <Animated.View
+            style={[
+              styles.brandingRow,
+              {
+                paddingBottom: bottomPad + 4,
+                left: horizontalPad,
+                right: horizontalPad,
+                opacity: controlsAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [1, 0],
+                }),
+              },
+            ]}
+            pointerEvents="none"
+          >
+            <Text style={[styles.brandingText, { color: palette.muted }]}>
+              El Buen Pastor · himnarioebp.com
+            </Text>
+          </Animated.View>
 
           {/* Tap Hint Toast when entering pure lyrics mode */}
           {showTapHint ? (
@@ -787,9 +828,27 @@ export default function ProjectorModal({
             </View>
           ) : null}
 
-          {/* Floating Apple Keynote Liquid Glass Control Dock */}
-          {controlsVisible ? (
-            <View style={[styles.toolbarWrap, { paddingBottom: bottomPad }]}>
+          {/* Floating Apple Keynote Liquid Glass Control Dock (smooth fade & slide) */}
+          <Animated.View
+            pointerEvents={controlsVisible ? 'auto' : 'none'}
+            style={[
+              styles.toolbarWrap,
+              {
+                paddingBottom: bottomPad,
+                left: horizontalPad,
+                right: horizontalPad,
+                opacity: controlsAnim,
+                transform: [
+                  {
+                    translateY: controlsAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [22, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
               <GlassSurface
                 forceDark={palette.dark}
                 intensity={65}
@@ -1064,8 +1123,7 @@ export default function ProjectorModal({
                   </View>
                 </View>
               </GlassSurface>
-            </View>
-          ) : null}
+            </Animated.View>
 
           {/* Quick Hymn Jump Overlay (switches projected hymn with zero AirPlay/HDMI drop) */}
           {jumpOpen ? (
@@ -1178,6 +1236,10 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1263,9 +1325,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   brandingRow: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: 4,
+    zIndex: 6,
   },
   brandingText: {
     ...fonts.sansMedium,
@@ -1291,6 +1358,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   toolbarWrap: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     paddingHorizontal: 14,
     paddingTop: 6,
     zIndex: 12,

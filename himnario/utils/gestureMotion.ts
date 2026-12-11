@@ -13,6 +13,27 @@ export function shouldCollapsePlayer(distance: number, velocity: number, travel:
   return distance > travel * 0.27 || (distance > 24 && velocity > 850);
 }
 
+/**
+ * Computes a deterministic, zero-tail closing duration (ms) for swipe-down or
+ * tap-outside sheet dismissals so `<Modal>` unmounts the exact millisecond the
+ * sheet clears the bottom edge (eliminating overdamped `withSpring` settling lag).
+ */
+export function sheetDismissDurationMs(
+  progress: number,
+  travel: number,
+  velocityY = 0,
+): number {
+  'worklet';
+  const clamped = Math.max(0, Math.min(1, progress));
+  // Already dragged to or near the bottom edge — close immediately on finger lift.
+  if (clamped >= 0.92) return 0;
+  const safeTravel = Math.max(120, travel);
+  const remainingPx = (1 - clamped) * safeTravel;
+  const speedPxPerSec = Math.max(1750, velocityY);
+  const rawMs = Math.round((remainingPx / speedPxPerSec) * 1000);
+  return Math.max(85, Math.min(185, rawMs));
+}
+
 export function miniPlayerFrame(width: number, height: number, bottom: number, android: boolean, measuredHeight?: number) {
   'worklet';
   const inset = android ? 12 : 20;

@@ -15,7 +15,6 @@ import {
 } from 'react-native';
 import Animated, {
   cancelAnimation,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -28,7 +27,11 @@ import { fonts } from '../theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from '../utils/haptics';
 import GlassCloseButton from './GlassCloseButton';
-import { buildSheetPanGesture } from '../utils/useSheetBackdropGesture';
+import {
+  SHEET_OPEN_SPRING,
+  buildSheetPanGesture,
+  dismissSheetFromJS,
+} from '../utils/useSheetBackdropGesture';
 
 interface AddToPlaylistModalProps {
   visible: boolean;
@@ -47,32 +50,26 @@ export default function AddToPlaylistModal({ visible, onClose, hymnId }: AddToPl
   const travel = Math.max(460, windowHeight * 0.7);
   const progress = useSharedValue(1);
   const dragOrigin = useSharedValue(0);
-  const spring = { damping: 28, stiffness: 240, mass: 1, overshootClamping: true };
-
   const finishClose = useCallback(() => {
     onClose();
   }, [onClose]);
 
   const animateClose = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    progress.value = withSpring(1, spring, (finished) => {
-      if (finished) runOnJS(finishClose)();
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishClose, progress]);
+    dismissSheetFromJS(progress, finishClose, { travel });
+  }, [finishClose, progress, travel]);
 
   useEffect(() => {
     if (visible) {
       progress.value = 1;
-      progress.value = withSpring(0, spring);
+      progress.value = withSpring(0, SHEET_OPEN_SPRING);
     } else {
       setIsCreating(false);
       setNewPlaylistName('');
       progress.value = 1;
     }
     return () => cancelAnimation(progress);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }, [progress, visible]);
 
   const backdropPan = buildSheetPanGesture({
     progress,
