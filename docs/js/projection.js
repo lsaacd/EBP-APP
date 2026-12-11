@@ -1,65 +1,704 @@
-/* Congregation display: one stanza at a time, controlled by buttons or keys. */
-document.addEventListener('DOMContentLoaded',()=>{
- const launch=document.createElement('button');launch.type='button';launch.id='reader-project';launch.setAttribute('aria-label','Proyectar alabanza');launch.title='Proyectar: mostrar las estrofas para la congregación';
- const projSvg='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18M4 3v13h16V3M12 16v5m-4 0 4-3 4 3"/><path d="m10 7 5 3-5 3Z"/></svg>';
- const railTools=document.getElementById('reader-rail-tools');
- if(railTools){launch.className='sr-btn';launch.innerHTML=`<span class="sr-ico">${projSvg}</span><span class="sr-lbl">Proyector</span>`;const listenBtn=document.getElementById('reader-listen');if(listenBtn&&listenBtn.parentNode===railTools)listenBtn.after(launch);else railTools.prepend(launch);}
- else{launch.innerHTML=projSvg;document.querySelector('.reader-header-actions')?.prepend(launch);}
- const screen=document.createElement('div');screen.className='projection-screen';document.body.append(screen);const view=document.createElement('section');view.hidden=true;view.setAttribute('role','dialog');view.setAttribute('aria-modal','true');view.className='projection';view.setAttribute('aria-label','Proyección de alabanzas');
- const heading=document.createElement('p'),text=document.createElement('div'),controls=document.createElement('div'),tabs=document.createElement('div'),help=document.createElement('p');
- heading.className='projection-title';const numberLabel=document.createElement('span'),titleLabel=document.createElement('span'),metaLabel=document.createElement('div');numberLabel.className='projection-title-number';titleLabel.className='projection-title-main';metaLabel.className='projection-slide-label';heading.append(numberLabel,titleLabel);text.className='projection-lyrics';text.setAttribute('aria-live','polite');const lyricsLines=document.createElement('div');lyricsLines.className='projection-lyrics-lines';text.append(lyricsLines);controls.className='projection-controls';tabs.className='projection-tabs';
- help.className='projection-shortcuts';help.setAttribute('aria-label','Atajos de teclado');
- const shortcutItems=[['1–9','Elegir estrofa'],['C','Mostrar coro'],['← / →','Cambiar estrofa'],['+ / −','Tamaño de letra'],['P','Pantalla completa'],['M','Cambiar tema'],['H','Mostrar u ocultar controles'],['O','Mostrar u ocultar letra'],['Esc','Salir']];
- shortcutItems.forEach(([key,label])=>{const item=document.createElement('span');item.className='projection-shortcut';const kbd=document.createElement('kbd');kbd.textContent=key;const description=document.createElement('span');description.textContent=label;item.append(kbd,description);help.append(item);});
- const make=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b;};
- const controlIcons={fullscreen:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',controls:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>'};
- function controlLabel(button,label,kind){button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+controlIcons[kind]+'</svg>';const caption=document.createElement('span');caption.textContent=label;caption.className='sr-only';button.setAttribute('aria-label',label);button.title=label;button.dataset.autoHint='';button.append(caption);}
-
- let slides=[],index=0,blank=false,light=false;const blankButton=make('Ocultar letra',()=>{cancelTurn();blank=!blank;render();}),lightButton=make('Modo claro',()=>{light=!light;view.classList.toggle('projection-light',light);lightButton.setAttribute('aria-pressed',String(light));syncThemeButton();}),hideControls=make('Ocultar controles',()=>setControls(false)),revealControls=make('Mostrar controles · H',()=>setControls(true));revealControls.className='projection-reveal';revealControls.hidden=true;controls.id='projection-controls';revealControls.setAttribute('aria-controls',controls.id);hideControls.setAttribute('aria-controls',controls.id);lightButton.setAttribute('aria-pressed','false');function setControls(visible){if(visible)view.classList.remove('projection-immersive');controls.hidden=!visible;revealControls.hidden=visible;view.classList.toggle('controls-hidden',!visible);revealControls.setAttribute('aria-expanded',String(visible));hideControls.setAttribute('aria-expanded',String(visible));if(!visible)text.focus({preventScroll:true});else hideControls.focus({preventScroll:true});if(manualFont===null&&!view.hidden)render();}
- const stage=document.createElement('div');stage.className='projection-stage';stage.append(heading,metaLabel,text);view.addEventListener('click',e=>{if(!view.classList.contains('projection-immersive')||e.target.closest('button,a,input,select,textarea'))return;const x=e.clientX/window.innerWidth;if(x<0.3)show(index-1);else if(x>0.7)show(index+1);else setImmersive(false);});const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');let activeCurl=null;
- function cancelTurn(){activeCurl?.cancel?.();activeCurl=null;}
- function cloneStageAtRect(){
-  const r=stage.getBoundingClientRect();
-  const vr=view.getBoundingClientRect();
-  const copy=stage.cloneNode(true);
-  copy.querySelector('[aria-live]')?.removeAttribute('aria-live');
-  Object.assign(copy.style,{position:'absolute',left:`${Math.round(r.left-vr.left)}px`,top:`${Math.round(r.top-vr.top)}px`,width:`${Math.round(r.width)}px`,height:`${Math.round(r.height)}px`,margin:'0'});
-  return copy;
- }
- function show(i){
-  const next=Math.max(0,Math.min(slides.length-1,i)),direction=next>=index?1:-1,animate=!view.hidden&&!blank&&next!==index&&!reducedMotion.matches&&typeof window.EBPPageFlip?.animatePageTurn==='function';
-  cancelTurn();
-  const frontNode=animate?cloneStageAtRect():null;
-  index=next;blank=false;render();
-  if(frontNode){
-   const underNode=cloneStageAtRect();
-   const bottomOffset=(!controls.hidden&&!view.classList.contains('controls-hidden'))?Math.round(controls.getBoundingClientRect().height):0;
-   activeCurl=window.EBPPageFlip.animatePageTurn({
-    host:view,
-    frontNode,
-    underNode,
-    direction,
-    topOffset:0,
-    bottomOffset,
-    isDark:!light,
-    durationMs:500,
-    onComplete:()=>{activeCurl=null;},
-   });
+/* =========================================================================
+   EBP Web Proyector — Editorial Sanctuary Display (Apple Keynote / Liquid Glass)
+   - Floating glass dock with 3.5s mouse-stillness auto-hide
+   - 4 synced paper themes: Obsidiana, Pizarra, Sepia, Marfil
+   - Fullscreen on BOTH F and P + Esc exit + G Quick Hymn Jump + ? Shortcuts
+   - Operator-only Next-Stanza whisper + 3D EBPPageFlip stanza curl
+   ========================================================================= */
+document.addEventListener('DOMContentLoaded', () => {
+  const launch = document.createElement('button');
+  launch.type = 'button';
+  launch.id = 'reader-project';
+  launch.setAttribute('aria-label', 'Proyectar alabanza');
+  launch.title = 'Proyectar: mostrar las estrofas para la congregación';
+  const projSvg = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18M4 3v13h16V3M12 16v5m-4 0 4-3 4 3"/><path d="m10 7 5 3-5 3Z"/></svg>';
+  const railTools = document.getElementById('reader-rail-tools');
+  if (railTools) {
+    launch.className = 'sr-btn';
+    launch.innerHTML = `<span class="sr-ico">${projSvg}</span><span class="sr-lbl">Proyector</span>`;
+    const listenBtn = document.getElementById('reader-listen');
+    if (listenBtn && listenBtn.parentNode === railTools) listenBtn.after(launch);
+    else railTools.prepend(launch);
+  } else {
+    launch.innerHTML = projSvg;
+    document.querySelector('.reader-header-actions')?.prepend(launch);
   }
- }
- let manualFont=null;
- const fontTools=document.createElement('div');fontTools.className='projection-font-tools';fontTools.setAttribute('role','group');fontTools.setAttribute('aria-label','Tamaño de la letra');
- const fontLabel=document.createElement('label');fontLabel.textContent='Letra';const fontInput=document.createElement('input');fontInput.id='projection-font-size';fontInput.type='number';fontInput.min='12';fontInput.step='1';fontInput.inputMode='numeric';fontInput.setAttribute('aria-label','Tamaño de letra en píxeles, sin límite máximo');fontLabel.htmlFor=fontInput.id;
- const themeIcon=document.createElement('span');themeIcon.className='projection-theme-icon';themeIcon.setAttribute('aria-hidden','true');const themeLabel=document.createElement('span');themeLabel.className='projection-theme-label';
- function syncThemeButton(){lightButton.className='projection-theme';themeIcon.textContent='◐';themeLabel.textContent=light?'Modo claro':'Modo oscuro';themeLabel.className='sr-only';lightButton.replaceChildren(themeIcon,themeLabel);lightButton.setAttribute('aria-label',light?'Activar modo oscuro':'Activar modo claro');lightButton.title=(light?'Cambiar a modo oscuro':'Cambiar a modo claro')+' · M';lightButton.setAttribute('aria-keyshortcuts','M');lightButton.dataset.autoHint='';}function setFont(value){if(!Number.isFinite(value)||value<12)return;cancelTurn();manualFont=Math.round(value);render();}
- const decreaseFont=make('−',()=>setFont(Math.max(12,parseFloat(getComputedStyle(text).fontSize)-4))),increaseFont=make('+',()=>setFont(parseFloat(getComputedStyle(text).fontSize)+4)),autoFont=make('Auto',()=>{manualFont=null;cancelTurn();render();});decreaseFont.setAttribute('aria-label','Reducir letra');increaseFont.setAttribute('aria-label','Aumentar letra');autoFont.title='Ajustar automáticamente la letra';fontInput.onchange=()=>{setFont(Number(fontInput.value));render();};
- const sizeField=document.createElement('div');sizeField.className='projection-size-field';const unit=document.createElement('span');unit.textContent='px';unit.setAttribute('aria-hidden','true');sizeField.append(fontInput,unit);fontTools.append(fontLabel,decreaseFont,sizeField,increaseFont,autoFont);decreaseFont.title='Reducir letra · − / _';increaseFont.title='Aumentar letra · = / +';decreaseFont.setAttribute('aria-keyshortcuts','- _');increaseFont.setAttribute('aria-keyshortcuts','= +');
- function fitHeading(){if(view.hidden||blank)return;const baseSize=parseFloat(titleLabel.style.fontSize)||40;titleLabel.style.fontSize=`${baseSize}px`;while((heading.scrollWidth>heading.clientWidth||titleLabel.scrollWidth>titleLabel.clientWidth)&&parseFloat(titleLabel.style.fontSize)>18)titleLabel.style.fontSize=`${parseFloat(titleLabel.style.fontSize)-1}px`;}
- function render(){blankButton.setAttribute('aria-pressed',String(blank));controlLabel(blankButton,blank?'Mostrar letra':'Ocultar letra','eye');blankButton.title=(blank?'Mostrar letra':'Ocultar letra')+' · O';blankButton.setAttribute('aria-keyshortcuts','O');const isChorus=Boolean(slides[index]?.chorus);lyricsLines.textContent=blank?'':slides[index]?.text||'';text.classList.toggle('is-chorus',isChorus);metaLabel.classList.toggle('is-chorus',isChorus);heading.hidden=blank;metaLabel.hidden=blank;numberLabel.textContent=document.querySelector('#number').textContent;titleLabel.textContent=document.querySelector('#title').textContent;metaLabel.textContent=isChorus?'CORO':'Estrofa '+slides[index]?.label;[...tabs.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));const lines=(slides[index]?.text||'').split('\n').length;text.style.fontSize=manualFont===null?`clamp(20px, ${Math.min(5,58/Math.max(lines,4))}vh, 72px)`:`${manualFont}px`;if(manualFont===null&&!view.hidden&&!blank){let size=parseFloat(getComputedStyle(text).fontSize)||48,guard=0;titleLabel.style.fontSize=`${size*.92}px`;while(view.scrollHeight>view.clientHeight+1&&size>16&&guard++<40){size-=2;text.style.fontSize=`${size}px`;titleLabel.style.fontSize=`${size*.92}px`;}}const lyricFontSize=parseFloat(getComputedStyle(text).fontSize)||48;titleLabel.style.fontSize=`${lyricFontSize*.92}px`;if(!view.hidden)fitHeading();fontInput.value=String(manualFont??Math.round(lyricFontSize));autoFont.setAttribute('aria-pressed',String(manualFont===null));decreaseFont.disabled=manualFont!==null&&manualFont<=12;}
- const usePageFullscreen=()=>window.matchMedia('(pointer: coarse)').matches||!document.fullscreenEnabled||typeof screen.requestFullscreen!=='function';const shortcutNodes=[...help.childNodes];let helpTimer=0;function showHelpMessage(message){clearTimeout(helpTimer);help.textContent=message;helpTimer=setTimeout(()=>help.replaceChildren(...shortcutNodes),6000);}const tapHint=document.createElement('p');tapHint.className='projection-tap-hint';tapHint.setAttribute('aria-hidden','true');tapHint.textContent='Toca los lados para cambiar de estrofa · el centro para ver los controles';let tapHintTimer=0;function setImmersive(on){if(on){setControls(false);view.classList.add('projection-immersive');tapHint.classList.add('visible');clearTimeout(tapHintTimer);tapHintTimer=setTimeout(()=>tapHint.classList.remove('visible'),2500);}else{tapHint.classList.remove('visible');setControls(true);}}async function fullscreen(){if(usePageFullscreen()){setImmersive(!view.classList.contains('projection-immersive'));return;}try{if(document.fullscreenElement===screen)await document.exitFullscreen();else await screen.requestFullscreen();text.focus({preventScroll:true});}catch{showHelpMessage('El navegador no permitió pantalla completa. Puedes seguir proyectando en esta ventana.');}}const fullscreenButton=make('Pantalla completa',fullscreen);controlLabel(fullscreenButton,'Pantalla completa','fullscreen');fullscreenButton.title='Pantalla completa · P';fullscreenButton.setAttribute('aria-keyshortcuts','P');controlLabel(hideControls,'Controles','controls');hideControls.setAttribute('aria-label','Ocultar controles');hideControls.title='Ocultar controles · H';document.addEventListener('fullscreenchange',()=>{const expanded=document.fullscreenElement===screen;controlLabel(fullscreenButton,expanded?'Reducir pantalla':'Pantalla completa','fullscreen');fullscreenButton.setAttribute('aria-label',expanded?'Salir de pantalla completa':'Entrar en pantalla completa');fullscreenButton.setAttribute('aria-pressed',String(expanded));fullscreenButton.title=(expanded?'Salir de pantalla completa':'Pantalla completa')+' · P';});text.tabIndex=-1;
- const closeControls=make('×',()=>setControls(false));closeControls.className='projection-controls-close';closeControls.setAttribute('aria-label','Ocultar controles');closeControls.title='Ocultar controles · H';const toolbarTop=document.createElement('div');toolbarTop.className='projection-toolbar-top';toolbarTop.append(tabs,fontTools);const actions=document.createElement('div');actions.className='projection-toolbar-actions';actions.append(fullscreenButton,blankButton,lightButton,hideControls);const exitButton=make('← Salir',closeProjection);exitButton.className='projection-exit';exitButton.setAttribute('aria-label','Salir de la presentación');exitButton.title='Salir de la presentación · Esc';const reportLink=document.createElement('a');reportLink.className='projection-report';reportLink.href='https://docs.google.com/forms/d/e/1FAIpQLSer2vbP4s5ajecjodSOpitPWR_w58MtiOOv3e8pbvYPG95AoQ/viewform';reportLink.target='_blank';reportLink.rel='noopener noreferrer';reportLink.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V3m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0"/></svg><span class="sr-only">Reportar un error</span>';reportLink.title='Reportar un error · Google Forms';reportLink.setAttribute('aria-label','Reportar un error en Google Forms (abre otra pestaña)');actions.append(reportLink);toolbarTop.append(actions);controls.append(closeControls,toolbarTop,help);const branding=document.createElement('p');branding.className='projection-branding';const brandName=document.createElement('span'),brandDomain=document.createElement('span');brandName.textContent='Himnario El Buen Pastor';brandDomain.className='projection-branding-domain';brandDomain.textContent='himnarioebp.com/';branding.append(brandName,brandDomain);view.append(exitButton,stage,branding,controls,revealControls,tapHint);screen.append(view);new ResizeObserver(()=>{const h=controls.getBoundingClientRect().height+'px';if(view.style.getPropertyValue('--projection-toolbar-height')===h)return;view.style.setProperty('--projection-toolbar-height',h);if(manualFont===null&&!view.hidden)render();}).observe(controls);
- launch.onclick=()=>{light=!document.body.classList.contains('dark');view.classList.toggle('projection-light',light);lightButton.setAttribute('aria-pressed',String(light));syncThemeButton();slides=[...document.querySelectorAll('#lyrics .stanza')].map(s=>({label:s.querySelector('h3').textContent.trim(),chorus:s.classList.contains('chorus'),text:s.querySelector('p').textContent}));if(!slides.length)return;tabs.replaceChildren();slides.forEach((s,i)=>{const label=s.chorus?'C':s.label;const b=make(label,()=>show(i));b.title=s.chorus?'Mostrar coro':'Mostrar estrofa '+s.label;tabs.append(b);});show(0);setControls(true);view.hidden=false;document.body.classList.add('projecting');document.querySelector('#reader').inert=true;render();text.focus({preventScroll:true});if(!usePageFullscreen())fullscreen();};
- async function closeProjection(){cancelTurn();view.classList.remove('projection-immersive');tapHint.classList.remove('visible');view.hidden=true;document.body.classList.remove('projecting');document.querySelector('#reader').inert=false;if(document.fullscreenElement===screen){try{await document.exitFullscreen();}catch{screen.classList.remove('is-fullscreen');}}launch.focus();}
- window.addEventListener('resize',()=>{cancelTurn();if(manualFont===null&&!view.hidden)render();else fitHeading();});reducedMotion.addEventListener('change',cancelTurn);
- document.addEventListener('keydown',e=>{if(view.hidden||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target.closest('input,textarea,select')&&e.key!=='Escape')return;const key=e.key.toLowerCase();if(['=','+','-','_'].includes(key)){e.preventDefault();e.stopImmediatePropagation();const current=parseFloat(getComputedStyle(text).fontSize);setFont(key==='='||key==='+'?current+4:Math.max(12,current-4));return;}if(key==='escape'){e.preventDefault();e.stopImmediatePropagation();closeProjection();return;}if(['arrowright','arrowleft',' ','c','p','m','h','o',...'123456789'].includes(key)){e.preventDefault();e.stopImmediatePropagation();if(key==='h')setControls(controls.hidden);else if(key==='o')blankButton.click();else if(key==='p')fullscreen();else if(key==='m')lightButton.click();else if(key==='arrowright'||key===' ')show(index+1);else if(key==='arrowleft')show(index-1);else{const i=slides.findIndex(s=>key==='c'?s.chorus:s.label.toLowerCase()===key);if(i>=0)show(i);}}},true);
+
+  const THEMES = ['obsidiana', 'pizarra', 'sepia', 'marfil'];
+  const THEME_LABELS = { obsidiana: 'Obsidiana', pizarra: 'Pizarra', sepia: 'Sepia', marfil: 'Marfil' };
+  const PAPER_MAP = { obsidian: 'obsidiana', slate: 'pizarra', sepia: 'sepia', ivory: 'marfil' };
+  const DARK_THEMES = new Set(['obsidiana', 'pizarra']);
+
+  const ICONS = {
+    close: '<path d="M18 6 6 18M6 6l12 12"/>',
+    prev: '<path d="m15 18-6-6 6-6"/>',
+    next: '<path d="m9 18 6-6-6-6"/>',
+    expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    compress: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+    eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6 0 10 7 10 7a21.8 21.8 0 0 1-2.16 3.19M1 1l22 22"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4"/><path d="M12 17.5h.01"/>',
+    hide: '<path d="m6 9 6 6 6-6"/>',
+  };
+  const svg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+
+  // Build root container
+  const screen = document.createElement('div');
+  screen.className = 'projection-screen';
+  document.body.append(screen);
+
+  const view = document.createElement('section');
+  view.hidden = true;
+  view.className = 'projection';
+  view.setAttribute('role', 'dialog');
+  view.setAttribute('aria-modal', 'true');
+  view.setAttribute('aria-label', 'Proyección de alabanzas');
+
+  // Top progress hairline
+  const progressBar = document.createElement('div');
+  progressBar.className = 'proj-progress';
+  progressBar.setAttribute('aria-hidden', 'true');
+  const progressFill = document.createElement('span');
+  progressFill.className = 'proj-progress-fill';
+  progressBar.append(progressFill);
+
+  // Top-left Exit pill
+  const exitBtn = document.createElement('button');
+  exitBtn.type = 'button';
+  exitBtn.className = 'proj-exit';
+  exitBtn.innerHTML = `${svg('close')}<span>Salir</span><kbd>Esc</kbd>`;
+  exitBtn.setAttribute('aria-label', 'Salir de la presentación');
+  exitBtn.title = 'Salir · Esc';
+  exitBtn.onclick = () => closeProjection();
+
+  // Stage
+  const stage = document.createElement('div');
+  stage.className = 'projection-stage';
+  const heading = document.createElement('p');
+  heading.className = 'projection-title';
+  const numberLabel = document.createElement('span');
+  numberLabel.className = 'projection-title-number';
+  const titleLabel = document.createElement('span');
+  titleLabel.className = 'projection-title-main';
+  heading.append(numberLabel, titleLabel);
+
+  const metaLabel = document.createElement('div');
+  metaLabel.className = 'projection-slide-label';
+
+  const text = document.createElement('div');
+  text.className = 'projection-lyrics';
+  text.setAttribute('aria-live', 'polite');
+  text.tabIndex = -1;
+  const lyricsLines = document.createElement('div');
+  lyricsLines.className = 'projection-lyrics-lines';
+  text.append(lyricsLines);
+  stage.append(heading, metaLabel, text);
+
+  // Subtle Sanctuary Watermark
+  const branding = document.createElement('p');
+  branding.className = 'projection-branding';
+  branding.innerHTML = '<span>El Buen Pastor</span><span class="projection-branding-domain">· himnarioebp.com</span>';
+
+  // Floating Toast
+  const toast = document.createElement('div');
+  toast.className = 'proj-toast';
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+
+  // Floating Dock + Shortcuts Popover
+  const dockWrap = document.createElement('div');
+  dockWrap.className = 'proj-dock-wrap';
+
+  const shortcutsPop = document.createElement('div');
+  shortcutsPop.className = 'proj-shortcuts-pop';
+  shortcutsPop.hidden = true;
+  shortcutsPop.setAttribute('aria-label', 'Atajos de teclado');
+  [
+    ['← / → / Espacio', 'Cambiar estrofa'],
+    ['1–9 / C', 'Estrofa o Coro'],
+    ['+ / −', 'Tamaño de letra'],
+    ['F / P', 'Pantalla completa'],
+    ['G', 'Cambiar himno'],
+    ['M', 'Cambiar tema'],
+    ['O', 'Ocultar letra'],
+    ['H', 'Ocultar barra'],
+    ['Esc', 'Salir'],
+  ].forEach(([k, lbl]) => {
+    const item = document.createElement('span');
+    item.className = 'proj-shortcut';
+    item.innerHTML = `<kbd>${k}</kbd><span>${lbl}</span>`;
+    shortcutsPop.append(item);
+  });
+
+  const dock = document.createElement('div');
+  dock.className = 'proj-dock';
+  dock.id = 'projection-controls';
+
+  const nextWhisper = document.createElement('div');
+  nextWhisper.className = 'proj-next-whisper';
+
+  const dockRow = document.createElement('div');
+  dockRow.className = 'proj-dock-row';
+
+  const makeBtn = (html, label, title, onClick, extraCls = '') => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `proj-btn ${extraCls}`.trim();
+    b.innerHTML = html;
+    b.setAttribute('aria-label', label);
+    b.title = title || label;
+    b.onclick = onClick;
+    return b;
+  };
+  const sep = () => { const s = document.createElement('span'); s.className = 'proj-sep'; s.setAttribute('aria-hidden', 'true'); return s; };
+
+  // Nav + Tabs
+  const navGroup = document.createElement('div');
+  navGroup.className = 'proj-group';
+  const prevBtn = makeBtn(svg('prev'), 'Estrofa anterior', 'Anterior · ←', () => showSlide(index - 1));
+  const tabs = document.createElement('div');
+  tabs.className = 'proj-tabs';
+  const nextBtn = makeBtn(svg('next'), 'Estrofa siguiente', 'Siguiente · → / Espacio', () => showSlide(index + 1));
+  navGroup.append(prevBtn, tabs, nextBtn);
+
+  // Typography Pill
+  const fontPill = document.createElement('div');
+  fontPill.className = 'proj-font-pill';
+  fontPill.setAttribute('role', 'group');
+  fontPill.setAttribute('aria-label', 'Tamaño de letra');
+  const decFontBtn = makeBtn('A−', 'Reducir letra', 'Reducir letra · −', () => setFont(Math.max(16, currentFontPx() - 4)));
+  const fontInput = document.createElement('input');
+  fontInput.type = 'number';
+  fontInput.min = '16';
+  fontInput.step = '1';
+  fontInput.inputMode = 'numeric';
+  fontInput.className = 'proj-size-input';
+  fontInput.setAttribute('aria-label', 'Tamaño de letra en píxeles');
+  fontInput.onchange = () => setFont(Number(fontInput.value));
+  const incFontBtn = makeBtn('A+', 'Aumentar letra', 'Aumentar letra · +', () => setFont(currentFontPx() + 4));
+  const autoFontBtn = makeBtn('Auto', 'Ajustar automáticamente', 'Tamaño automático', () => { manualFont = null; cancelTurn(); render(); });
+  fontPill.append(decFontBtn, fontInput, incFontBtn, autoFontBtn);
+
+  // 4 Theme Swatches
+  const themeDots = document.createElement('div');
+  themeDots.className = 'proj-theme-dots';
+  themeDots.setAttribute('role', 'group');
+  themeDots.setAttribute('aria-label', 'Tema de proyección');
+  const swatchBtns = {};
+  THEMES.forEach((key) => {
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'proj-swatch';
+    sw.dataset.theme = key;
+    sw.setAttribute('aria-label', `Tema ${THEME_LABELS[key]}`);
+    sw.title = `${THEME_LABELS[key]} · M`;
+    sw.onclick = () => applyTheme(key, true);
+    swatchBtns[key] = sw;
+    themeDots.append(sw);
+  });
+
+  // Action Buttons
+  const actionsGroup = document.createElement('div');
+  actionsGroup.className = 'proj-group';
+  const jumpBtn = makeBtn(svg('search'), 'Cambiar himno', 'Cambiar himno · G', () => openJump());
+  const blankBtn = makeBtn(svg('eye'), 'Ocultar letra', 'Ocultar letra · O', () => { cancelTurn(); blank = !blank; render(); });
+  const fsBtn = makeBtn(svg('expand'), 'Pantalla completa', 'Pantalla completa · F / P', () => toggleFullscreen());
+  const helpBtn = makeBtn(svg('help'), 'Atajos de teclado', 'Atajos · ?', () => {
+    const nextOpen = shortcutsPop.hidden;
+    shortcutsPop.hidden = !nextOpen;
+    helpBtn.setAttribute('aria-pressed', String(nextOpen));
+    pokeIdle();
+  });
+  const hideBtn = makeBtn(svg('hide'), 'Ocultar barra', 'Ocultar barra · H', () => setControls(false));
+  actionsGroup.append(jumpBtn, blankBtn, fsBtn, helpBtn, hideBtn);
+
+  dockRow.append(navGroup, sep(), fontPill, sep(), themeDots, sep(), actionsGroup);
+  dock.append(nextWhisper, dockRow);
+  dockWrap.append(shortcutsPop, dock);
+
+  // Reveal pill (when manually hidden via H)
+  const revealBtn = document.createElement('button');
+  revealBtn.type = 'button';
+  revealBtn.className = 'proj-reveal';
+  revealBtn.textContent = 'Mostrar barra · H';
+  revealBtn.hidden = true;
+  revealBtn.onclick = () => setControls(true);
+
+  // Quick Hymn Jump Modal (G)
+  const jumpBackdrop = document.createElement('div');
+  jumpBackdrop.className = 'proj-jump-backdrop';
+  jumpBackdrop.hidden = true;
+  const jumpCard = document.createElement('div');
+  jumpCard.className = 'proj-jump-card';
+  const jumpHead = document.createElement('div');
+  jumpHead.className = 'proj-jump-head';
+  const jumpIcon = document.createElement('span');
+  jumpIcon.innerHTML = svg('search');
+  jumpIcon.style.opacity = '0.6';
+  const jumpInput = document.createElement('input');
+  jumpInput.type = 'search';
+  jumpInput.className = 'proj-jump-input';
+  jumpInput.placeholder = 'Saltar a himno (ej. 186, E12 o título)…';
+  jumpInput.setAttribute('aria-label', 'Buscar himno para proyectar');
+  const jumpClose = makeBtn(svg('close'), 'Cerrar buscador', 'Cerrar · Esc', () => closeJump());
+  jumpHead.append(jumpIcon, jumpInput, jumpClose);
+  const jumpList = document.createElement('div');
+  jumpList.className = 'proj-jump-list';
+  jumpCard.append(jumpHead, jumpList);
+  jumpBackdrop.append(jumpCard);
+  jumpBackdrop.addEventListener('pointerdown', (e) => {
+    if (e.target === jumpBackdrop) closeJump();
+  });
+
+  view.append(progressBar, exitBtn, stage, branding, dockWrap, revealBtn, toast, jumpBackdrop);
+  screen.append(view);
+
+  // State
+  let slides = [];
+  let index = 0;
+  let blank = false;
+  let projTheme = 'obsidiana';
+  let manualFont = null;
+  let idleTimer = 0;
+  let toastTimer = 0;
+  let activeCurl = null;
+  let jumpMatches = [];
+  let jumpSel = 0;
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const usePageFullscreen = () =>
+    window.matchMedia('(pointer: coarse)').matches ||
+    !document.fullscreenEnabled ||
+    typeof screen.requestFullscreen !== 'function';
+
+  function showToast(msg) {
+    clearTimeout(toastTimer);
+    toast.textContent = msg;
+    toast.classList.add('is-visible');
+    toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2600);
+  }
+
+  function applyTheme(nextTheme, persist = false) {
+    projTheme = THEMES.includes(nextTheme) ? nextTheme : 'obsidiana';
+    view.dataset.projTheme = projTheme;
+    const isLight = !DARK_THEMES.has(projTheme);
+    view.classList.toggle('projection-light', isLight);
+    THEMES.forEach((k) => swatchBtns[k].setAttribute('aria-pressed', String(k === projTheme)));
+    if (persist) {
+      try { localStorage.setItem('ebp-proj-theme', projTheme); } catch {}
+    }
+  }
+
+  function syncReaderFont() {
+    const readerEl = document.getElementById('reader');
+    const cs = readerEl ? getComputedStyle(readerEl) : null;
+    const bodyFont = cs?.getPropertyValue('--reader-font-body')?.trim();
+    const titleFont = cs?.getPropertyValue('--reader-font-title')?.trim();
+    if (bodyFont) view.style.setProperty('--proj-font-body', bodyFont);
+    if (titleFont) view.style.setProperty('--proj-font-title', titleFont);
+  }
+
+  function cancelTurn() {
+    activeCurl?.cancel?.();
+    activeCurl = null;
+  }
+
+  function currentFontPx() {
+    return parseFloat(getComputedStyle(text).fontSize) || 48;
+  }
+
+  function setFont(value) {
+    if (!Number.isFinite(value) || value < 16) return;
+    cancelTurn();
+    manualFont = Math.round(value);
+    render();
+  }
+
+  function pokeIdle() {
+    clearTimeout(idleTimer);
+    view.classList.remove('is-idle');
+    if (view.hidden || !jumpBackdrop.hidden || !shortcutsPop.hidden) return;
+    idleTimer = setTimeout(() => {
+      if (
+        view.hidden ||
+        !jumpBackdrop.hidden ||
+        !shortcutsPop.hidden ||
+        dockWrap.matches(':hover') ||
+        exitBtn.matches(':hover') ||
+        document.activeElement === fontInput
+      ) {
+        return;
+      }
+      view.classList.add('is-idle');
+    }, 3500);
+  }
+
+  view.addEventListener('pointermove', () => pokeIdle(), { passive: true });
+  dockWrap.addEventListener('pointerleave', () => pokeIdle(), { passive: true });
+  exitBtn.addEventListener('pointerleave', () => pokeIdle(), { passive: true });
+
+  view.addEventListener('click', (e) => {
+    if (
+      view.hidden ||
+      !jumpBackdrop.hidden ||
+      e.target.closest('button,a,input,select,textarea,.proj-dock-wrap,.proj-exit,.proj-reveal')
+    ) {
+      return;
+    }
+    if (!shortcutsPop.hidden) {
+      shortcutsPop.hidden = true;
+      helpBtn.setAttribute('aria-pressed', 'false');
+      return;
+    }
+    if (view.classList.contains('controls-hidden') || view.classList.contains('is-idle')) {
+      const x = e.clientX / window.innerWidth;
+      if (x < 0.28) showSlide(index - 1);
+      else if (x > 0.72) showSlide(index + 1);
+      else {
+        if (view.classList.contains('controls-hidden')) setControls(true);
+        else pokeIdle();
+      }
+    }
+  });
+
+  function setControls(visible) {
+    view.classList.toggle('controls-hidden', !visible);
+    revealBtn.hidden = visible;
+    if (!visible) {
+      shortcutsPop.hidden = true;
+      helpBtn.setAttribute('aria-pressed', 'false');
+      text.focus({ preventScroll: true });
+    } else {
+      pokeIdle();
+    }
+  }
+
+  function cloneStageAtRect() {
+    const r = stage.getBoundingClientRect();
+    const vr = view.getBoundingClientRect();
+    const copy = stage.cloneNode(true);
+    copy.querySelector('[aria-live]')?.removeAttribute('aria-live');
+    Object.assign(copy.style, {
+      position: 'absolute',
+      left: `${Math.round(r.left - vr.left)}px`,
+      top: `${Math.round(r.top - vr.top)}px`,
+      width: `${Math.round(r.width)}px`,
+      height: `${Math.round(r.height)}px`,
+      margin: '0',
+    });
+    return copy;
+  }
+
+  function showSlide(i) {
+    if (!slides.length) return;
+    const next = Math.max(0, Math.min(slides.length - 1, i));
+    const direction = next >= index ? 1 : -1;
+    const animate =
+      !view.hidden &&
+      !blank &&
+      next !== index &&
+      !reducedMotion.matches &&
+      typeof window.EBPPageFlip?.animatePageTurn === 'function';
+    cancelTurn();
+    const frontNode = animate ? cloneStageAtRect() : null;
+    index = next;
+    blank = false;
+    render();
+    if (frontNode) {
+      const underNode = cloneStageAtRect();
+      activeCurl = window.EBPPageFlip.animatePageTurn({
+        host: view,
+        frontNode,
+        underNode,
+        direction,
+        topOffset: 0,
+        bottomOffset: 0,
+        isDark: DARK_THEMES.has(projTheme),
+        durationMs: 460,
+        onComplete: () => { activeCurl = null; },
+      });
+      const ov = view.querySelector('.ebp-curl-overlay.ebp-curl-proj');
+      if (ov) ov.classList.add(`is-${projTheme}`);
+    }
+  }
+
+  function fitStage() {
+    if (view.hidden || blank) return;
+    const lines = (slides[index]?.text || '').split('\n').length;
+    if (manualFont !== null) {
+      text.style.fontSize = `${manualFont}px`;
+      fontInput.value = String(manualFont);
+      return;
+    }
+    const maxStageH = view.clientHeight - 175;
+    let sz = Math.min(68, Math.max(24, Math.round((window.innerHeight * 0.52) / Math.max(lines, 3.8))));
+    text.style.fontSize = `${sz}px`;
+    let guard = 0;
+    while (stage.scrollHeight > maxStageH && sz > 18 && guard++ < 36) {
+      sz -= 2;
+      text.style.fontSize = `${sz}px`;
+    }
+    fontInput.value = String(Math.round(currentFontPx()));
+  }
+
+  function render() {
+    view.classList.toggle('is-blank', blank);
+    blankBtn.innerHTML = svg(blank ? 'eyeOff' : 'eye');
+    blankBtn.setAttribute('aria-pressed', String(blank));
+    blankBtn.setAttribute('aria-label', blank ? 'Mostrar letra' : 'Ocultar letra');
+    blankBtn.title = `${blank ? 'Mostrar letra' : 'Ocultar letra'} · O`;
+
+    const cur = slides[index];
+    const isChorus = Boolean(cur?.chorus);
+    lyricsLines.textContent = cur?.text || '';
+    text.classList.toggle('is-chorus', isChorus);
+    metaLabel.classList.toggle('is-chorus', isChorus);
+    metaLabel.textContent = isChorus ? 'CORO' : `ESTROFA ${cur?.label || index + 1}`;
+
+    numberLabel.textContent = document.querySelector('#number')?.textContent || '';
+    titleLabel.textContent = document.querySelector('#title')?.textContent || '';
+
+    [...tabs.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+    prevBtn.disabled = index <= 0;
+    nextBtn.disabled = index >= slides.length - 1;
+
+    const ratio = slides.length ? (index + 1) / slides.length : 0;
+    progressFill.style.transform = `scaleX(${ratio.toFixed(4)})`;
+
+    const nextSlide = slides[index + 1];
+    if (nextSlide) {
+      const firstLine = (nextSlide.text || '').split('\n')[0].trim();
+      const tag = nextSlide.chorus ? 'Coro' : `Estrofa ${nextSlide.label}`;
+      nextWhisper.innerHTML = `<strong>Siguiente</strong><span>${tag} — ${firstLine.replace(/[<>&]/g, '')}</span>`;
+      nextWhisper.hidden = false;
+    } else {
+      nextWhisper.innerHTML = '<strong>Fin</strong><span>Última estrofa de esta alabanza</span>';
+      nextWhisper.hidden = slides.length <= 1;
+    }
+
+    autoFontBtn.setAttribute('aria-pressed', String(manualFont === null));
+    decFontBtn.disabled = manualFont !== null && manualFont <= 16;
+    fitStage();
+  }
+
+  function loadSlidesFromReader() {
+    slides = [...document.querySelectorAll('#lyrics .stanza')].map((s) => ({
+      label: s.querySelector('h3')?.textContent?.trim() || '',
+      chorus: s.classList.contains('chorus'),
+      text: s.querySelector('p')?.textContent || '',
+    }));
+    if (!slides.length) return false;
+    tabs.replaceChildren();
+    slides.forEach((s, i) => {
+      const lbl = s.chorus ? 'C' : s.label;
+      const b = makeBtn(
+        lbl,
+        s.chorus ? 'Mostrar coro' : `Mostrar estrofa ${s.label}`,
+        s.chorus ? 'Coro · C' : `Estrofa ${s.label}`,
+        () => showSlide(i),
+        s.chorus ? 'is-chorus' : '',
+      );
+      tabs.append(b);
+    });
+    return true;
+  }
+
+  async function toggleFullscreen() {
+    if (usePageFullscreen()) {
+      setControls(view.classList.contains('controls-hidden'));
+      return;
+    }
+    try {
+      if (document.fullscreenElement === screen) await document.exitFullscreen();
+      else await screen.requestFullscreen();
+      text.focus({ preventScroll: true });
+    } catch {
+      showToast('El navegador no permitió pantalla completa. Puedes seguir proyectando aquí.');
+    }
+  }
+
+  document.addEventListener('fullscreenchange', () => {
+    const expanded = document.fullscreenElement === screen;
+    fsBtn.innerHTML = svg(expanded ? 'compress' : 'expand');
+    fsBtn.setAttribute('aria-pressed', String(expanded));
+    fsBtn.setAttribute('aria-label', expanded ? 'Salir de pantalla completa' : 'Pantalla completa');
+    fsBtn.title = `${expanded ? 'Salir de pantalla completa' : 'Pantalla completa'} · F / P`;
+  });
+
+  // Quick Hymn Jump (G)
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  function renderJumpResults() {
+    const db = window.HYMNS_DB?.hymns || [];
+    const q = norm(jumpInput.value.trim());
+    if (!q) {
+      jumpMatches = db.slice(0, 12);
+    } else {
+      const exactNum = db.filter((h) => norm(h.id) === q || String(h.number) === q);
+      const prefixNum = db.filter((h) => !exactNum.includes(h) && (norm(h.id).startsWith(q) || String(h.number).startsWith(q)));
+      const titleHit = db.filter((h) => !exactNum.includes(h) && !prefixNum.includes(h) && norm(h.title).includes(q));
+      jumpMatches = [...exactNum, ...prefixNum, ...titleHit].slice(0, 14);
+    }
+    jumpSel = Math.min(jumpSel, Math.max(0, jumpMatches.length - 1));
+    jumpList.replaceChildren();
+    if (!jumpMatches.length) {
+      const empty = document.createElement('div');
+      empty.className = 'proj-jump-empty';
+      empty.textContent = 'Sin coincidencias. Prueba con otro número o título.';
+      jumpList.append(empty);
+      return;
+    }
+    jumpMatches.forEach((h, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `proj-jump-item${i === jumpSel ? ' is-selected' : ''}`;
+      const num = document.createElement('span');
+      num.className = 'proj-jump-num';
+      num.textContent = String(h.id).startsWith('E') ? `E${h.number}` : `#${h.number}`;
+      const tit = document.createElement('span');
+      tit.className = 'proj-jump-title';
+      tit.textContent = h.title;
+      btn.append(num, tit);
+      btn.onclick = () => selectJumpHymn(h.id);
+      jumpList.append(btn);
+    });
+  }
+
+  function openJump() {
+    shortcutsPop.hidden = true;
+    helpBtn.setAttribute('aria-pressed', 'false');
+    jumpBackdrop.hidden = false;
+    view.classList.remove('is-idle');
+    clearTimeout(idleTimer);
+    jumpInput.value = '';
+    jumpSel = 0;
+    renderJumpResults();
+    setTimeout(() => jumpInput.focus({ preventScroll: true }), 10);
+  }
+
+  function closeJump() {
+    jumpBackdrop.hidden = true;
+    text.focus({ preventScroll: true });
+    pokeIdle();
+  }
+
+  function selectJumpHymn(id) {
+    closeJump();
+    if (typeof window.EBPApp?.openHymn === 'function') {
+      window.EBPApp.openHymn(String(id));
+    }
+    // Reader DOM updates synchronously inside openHymn()
+    if (loadSlidesFromReader()) {
+      index = 0;
+      blank = false;
+      manualFont = null;
+      render();
+      showToast(`${document.querySelector('#number')?.textContent || ''} · ${document.querySelector('#title')?.textContent || ''}`);
+    }
+  }
+
+  jumpInput.addEventListener('input', () => { jumpSel = 0; renderJumpResults(); });
+  jumpInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeJump(); return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); jumpSel = Math.min(jumpMatches.length - 1, jumpSel + 1); renderJumpResults(); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); jumpSel = Math.max(0, jumpSel - 1); renderJumpResults(); return; }
+    if (e.key === 'Enter' && jumpMatches[jumpSel]) { e.preventDefault(); selectJumpHymn(jumpMatches[jumpSel].id); }
+  });
+
+  // Launch & Close
+  launch.onclick = () => {
+    window.EBPApp?.setFocusMode?.(false);
+    const saved = (() => { try { return localStorage.getItem('ebp-proj-theme'); } catch { return null; } })();
+    const readerPaper = PAPER_MAP[document.body.dataset.paperTheme] || (document.body.classList.contains('dark') ? 'obsidiana' : 'marfil');
+    applyTheme(saved && THEMES.includes(saved) ? saved : readerPaper, false);
+    syncReaderFont();
+    if (!loadSlidesFromReader()) return;
+    index = 0;
+    blank = false;
+    manualFont = null;
+    shortcutsPop.hidden = true;
+    helpBtn.setAttribute('aria-pressed', 'false');
+    jumpBackdrop.hidden = true;
+    setControls(true);
+    view.hidden = false;
+    document.body.classList.add('projecting');
+    const readerEl = document.querySelector('#reader');
+    if (readerEl) readerEl.inert = true;
+    render();
+    text.focus({ preventScroll: true });
+    pokeIdle();
+    if (!usePageFullscreen()) void toggleFullscreen();
+  };
+
+  async function closeProjection() {
+    cancelTurn();
+    clearTimeout(idleTimer);
+    jumpBackdrop.hidden = true;
+    shortcutsPop.hidden = true;
+    helpBtn.setAttribute('aria-pressed', 'false');
+    view.classList.remove('is-idle', 'controls-hidden', 'is-blank');
+    view.hidden = true;
+    document.body.classList.remove('projecting');
+    const readerEl = document.querySelector('#reader');
+    if (readerEl) readerEl.inert = false;
+    if (document.fullscreenElement === screen) {
+      try { await document.exitFullscreen(); } catch {}
+    }
+    launch.focus();
+  }
+
+  window.addEventListener('resize', () => {
+    cancelTurn();
+    if (!view.hidden) render();
+  });
+  reducedMotion.addEventListener('change', cancelTurn);
+
+  document.addEventListener('keydown', (e) => {
+    if (view.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!jumpBackdrop.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeJump(); }
+      return;
+    }
+    if (e.target.closest('input,textarea,select') && e.key !== 'Escape') return;
+    const key = e.key.toLowerCase();
+    if (key === 'escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!shortcutsPop.hidden) {
+        shortcutsPop.hidden = true;
+        helpBtn.setAttribute('aria-pressed', 'false');
+      } else {
+        closeProjection();
+      }
+      return;
+    }
+    if (['=', '+', '-', '_'].includes(key)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setFont(key === '=' || key === '+' ? currentFontPx() + 4 : Math.max(16, currentFontPx() - 4));
+      return;
+    }
+    if (key === '?') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      helpBtn.click();
+      return;
+    }
+    if (['arrowright', 'arrowleft', ' ', 'c', 'f', 'p', 'g', 'm', 'h', 'o', ...'123456789'].includes(key)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (key === 'h') setControls(view.classList.contains('controls-hidden'));
+      else if (key === 'o') blankBtn.click();
+      else if (key === 'f' || key === 'p') toggleFullscreen();
+      else if (key === 'g') openJump();
+      else if (key === 'm') applyTheme(THEMES[(THEMES.indexOf(projTheme) + 1) % THEMES.length], true);
+      else if (key === 'arrowright' || key === ' ') showSlide(index + 1);
+      else if (key === 'arrowleft') showSlide(index - 1);
+      else {
+        const i = slides.findIndex((s) => (key === 'c' ? s.chorus : s.label.toLowerCase() === key));
+        if (i >= 0) showSlide(i);
+      }
+    }
+  }, true);
 });
