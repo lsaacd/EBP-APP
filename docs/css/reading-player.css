@@ -467,6 +467,19 @@ body.dark #reader .reader-smart-rail:hover,
 body.dark #reader .reader-smart-rail:focus-within {
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.68);
 }
+/* While Apariencia (#reader-text-settings) is open at left:88px, keep the left rail
+   cleanly collapsed to its 60px icon pill so expanded labels never peek underneath. */
+body.reader-appearance-open #reader .reader-smart-rail,
+body.reader-appearance-open #reader .reader-smart-rail:hover,
+body.reader-appearance-open #reader .reader-smart-rail:focus-within {
+  width: 60px;
+  box-shadow: 0 14px 36px rgba(23, 18, 17, 0.08);
+}
+body.dark.reader-appearance-open #reader .reader-smart-rail,
+body.dark.reader-appearance-open #reader .reader-smart-rail:hover,
+body.dark.reader-appearance-open #reader .reader-smart-rail:focus-within {
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+}
 
 #reader .reader-rail-group {
   display: flex;
@@ -582,6 +595,10 @@ body.dark #reader .reader-smart-rail .sr-btn.is-audio-accent:hover {
 .reader-smart-rail:focus-within .sr-lbl {
   opacity: 1;
 }
+body.reader-appearance-open .reader-smart-rail:hover .sr-lbl,
+body.reader-appearance-open .reader-smart-rail:focus-within .sr-lbl {
+  opacity: 0;
+}
 .reader-smart-rail .sr-cnt {
   font: 700 11px/1 var(--font-sans);
   padding: 2px 7px;
@@ -594,6 +611,10 @@ body.dark #reader .reader-smart-rail .sr-btn.is-audio-accent:hover {
 .reader-smart-rail:hover .sr-cnt,
 .reader-smart-rail:focus-within .sr-cnt {
   opacity: 1;
+}
+body.reader-appearance-open .reader-smart-rail:hover .sr-cnt,
+body.reader-appearance-open .reader-smart-rail:focus-within .sr-cnt {
+  opacity: 0;
 }
 .reader-smart-rail .sr-cnt.is-admin {
   background: rgba(180, 83, 9, 0.16);
@@ -633,6 +654,10 @@ body.dark .reader-smart-rail .sr-btn.is-active .sr-badge-dot {
 .reader-smart-rail:hover .sr-badge-dot,
 .reader-smart-rail:focus-within .sr-badge-dot {
   opacity: 0;
+}
+body.reader-appearance-open .reader-smart-rail:hover .sr-badge-dot,
+body.reader-appearance-open .reader-smart-rail:focus-within .sr-badge-dot {
+  opacity: 1;
 }
 .reader-smart-rail .sr-sep {
   height: 1px;
