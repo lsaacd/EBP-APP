@@ -1,5 +1,16 @@
 # App editing
 
+## December 10, 2026 — Calmer Sheet Swipe-Down Glide & Zero-Lag Bottom Hymn Arrows (`2.1.0-sdk58-1` iOS OTA #29)
+
+- **Changes (`himnario/utils/gestureMotion.ts`, `himnario/app/hymn/[id].tsx`, `himnario/components/PageFlipTransition.tsx`, `scripts/test-gesture-motion.cjs`):**
+  - Tuned `sheetDismissDurationMs` one notch calmer (`150–255 ms`, speed floor `1250 px/s`, `velocityY * 0.85`, instant `0 ms` at `>= 94%`) for smoother swipe-down glide on `Configurar Texto` and shared sheets without bringing back spring-tail lag.
+  - Replaced `router.replace('/hymn/...')` with synchronous in-place `activeId` updates + debounced `router.setParams({ id })` (`150 ms`), dropped the wasted `flipDirection` pre-curl re-render, tightened arrow curls to `155 ms` `Easing.out(Easing.quad)` (`W - 44` / `-W + 52`), switched lookups to O(1) `ALL_HYMNS_BY_ID`, capped non-scrolled curl previews at `5` stanzas, and upgraded `< prev` / `next >` arrows to `<Pressable>` with `14 pt` hitSlop.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #29 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a263b4-89ef-7011-a17d-fdcacf9b36d2`** (group `0ad1b91d-a872-4694-8442-876806a457cf`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 18 `scripts/test-*.cjs` suites (`PASS`), `audit-secrets.py` (`0` findings across `3,514` files), and Metro iOS export (`138` assets).
+
+---
+
 ## December 10, 2026 — Floating Transparent Hymn Header, Full-Bleed Edge-to-Edge Canvas & Clear Fullscreen Exit (`2.1.0-sdk58-1` iOS OTA #28)
 
 - **Changes (`himnario/app/hymn/[id].tsx`):**

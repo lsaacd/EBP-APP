@@ -127,6 +127,11 @@ function parseHymnStanzas(lyrics: string, hymnLanguage: 'es' | 'en'): Stanza[] {
   });
 }
 
+const ALL_COMBINED_HYMNS = [...hymnsData, ...estribillosData];
+const ALL_HYMNS_BY_ID = new Map<string, any>(
+  ALL_COMBINED_HYMNS.map((item) => [String(item.id), item]),
+);
+
 const QUICK_MENU_SPRING = {
   damping: 26,
   stiffness: 360,
@@ -134,7 +139,27 @@ const QUICK_MENU_SPRING = {
 };
 
 export default function HymnDetail() {
-  const { id, playlistId, source, sort } = useLocalSearchParams();
+  const { id: routeIdParam, playlistId, source, sort } = useLocalSearchParams();
+  const routeId = String(Array.isArray(routeIdParam) ? routeIdParam[0] : (routeIdParam ?? ''));
+  const [activeId, setActiveId] = useState(routeId);
+  const lastSyncedParamRef = useRef(routeId);
+  const paramSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sync external route pushes/links (e.g. MusicPlayer "Ver letra") while ignoring our own debounced setParams
+  useEffect(() => {
+    if (routeId && routeId !== lastSyncedParamRef.current) {
+      lastSyncedParamRef.current = routeId;
+      setActiveId(routeId);
+    }
+  }, [routeId]);
+
+  useEffect(() => {
+    return () => {
+      if (paramSyncTimerRef.current) clearTimeout(paramSyncTimerRef.current);
+    };
+  }, []);
+
+  const id = activeId || routeId;
   const isFromFavorites = String(source ?? '') === 'favorites';
   const favSortParam = String(sort ?? 'recent');
   const router = useRouter();
@@ -179,16 +204,12 @@ export default function HymnDetail() {
 
   const hymnList = useMemo(() => {
     if (activePlaylist) {
-      const combined = [...hymnsData, ...estribillosData];
       return activePlaylist.hymnIds
-        .map((hId: string) => combined.find((h) => String(h.id) === String(hId)))
+        .map((hId: string) => ALL_HYMNS_BY_ID.get(String(hId)))
         .filter(Boolean);
     }
     if (isFromFavorites && favoriteIds.length > 0) {
-      const combined = [...hymnsData, ...estribillosData];
-      const byId = new Map<string, any>();
-      for (const h of combined) byId.set(String(h.id), h);
-      const list = favoriteIds.map((fId) => byId.get(String(fId))).filter(Boolean);
+      const list = favoriteIds.map((fId) => ALL_HYMNS_BY_ID.get(String(fId))).filter(Boolean);
       const displayLang = language === 'en' ? 'en' : hymnLanguage;
       if (favSortParam === 'recent') {
         list.reverse();
@@ -231,7 +252,6 @@ export default function HymnDetail() {
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollOffsetY = useSharedValue(0);
   const inFlightNavRef = useRef<{ index: number; hymn: any; dir: FlipDirection } | null>(null);
-  const [flipDirection, setFlipDirection] = useState<FlipDirection>('right');
   const [quickMenuHymnId, setQuickMenuHymnId] = useState<string | null>(null);
   const currentIdKey = String(id);
   const quickMenuOpen = quickMenuHymnId === currentIdKey;
@@ -312,26 +332,25 @@ export default function HymnDetail() {
     refresh: refreshHymnCommunity,
   } = useHymnCommunity(String(id));
 
+  // Instant in-place hymn swap (avoids native UIViewController teardown/remount from router.replace)
+  // with debounced URL param sync so rapid taps stay 0-lag and external links stay consistent.
   const commitNavigateToHymn = useCallback(
-    (targetHymn: any, dir: FlipDirection) => {
+    (targetHymn: any, _dir?: FlipDirection) => {
       if (!targetHymn) return;
-      setFlipDirection(dir);
-      if (playlistId) {
-        router.replace({ pathname: '/hymn/[id]', params: { id: targetHymn.id, playlistId } });
-      } else if (isFromFavorites) {
-        router.replace({
-          pathname: '/hymn/[id]',
-          params: { id: targetHymn.id, source: 'favorites', sort: favSortParam },
-        });
-      } else {
-        router.replace(`/hymn/${targetHymn.id}`);
-      }
+      const nextId = String(targetHymn.id);
+      setActiveId(nextId);
+      if (paramSyncTimerRef.current) clearTimeout(paramSyncTimerRef.current);
+      paramSyncTimerRef.current = setTimeout(() => {
+        paramSyncTimerRef.current = null;
+        lastSyncedParamRef.current = nextId;
+        router.setParams({ id: nextId });
+      }, 150);
     },
-    [favSortParam, isFromFavorites, playlistId, router],
+    [router],
   );
 
-  // Fast interruptible desktop-style arrow flipping: single tap plays a snappy 250ms paper curl;
-  // rapid consecutive taps immediately cancel & step forward/backward with zero dropped taps!
+  // Fast interruptible desktop-style arrow flipping: single tap plays a snappy 155ms zero-tail curl;
+  // rapid consecutive taps immediately cancel & step in-place with zero native screen remount lag!
   const triggerArrowFlip = useCallback(
     (dir: FlipDirection) => {
       const delta = dir === 'right' ? 1 : -1;
@@ -359,9 +378,8 @@ export default function HymnDetail() {
       if (!targetHymn) return;
 
       inFlightNavRef.current = { index: targetIndex, hymn: targetHymn, dir };
-      setFlipDirection(dir);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      const startedCurl = pageFlipRef.current?.turn(dir, { duration: 250 }) ?? false;
+      const startedCurl = pageFlipRef.current?.turn(dir, { duration: 155 }) ?? false;
       if (!startedCurl) {
         commitNavigateToHymn(targetHymn, dir);
       }
@@ -583,7 +601,7 @@ export default function HymnDetail() {
     setShareSheetVisible(true);
   };
 
-  const rawHymn = allHymns.find((h) => h.id === id || h.id === String(id));
+  const rawHymn = ALL_HYMNS_BY_ID.get(String(id));
   const hymn = useMemo(
     () => (rawHymn ? getLocalizedHymn(rawHymn, hymnLanguage) : undefined),
     [rawHymn, hymnLanguage],
@@ -645,7 +663,12 @@ export default function HymnDetail() {
     (hymnData: any, options?: { transparentBg?: boolean; syncScroll?: boolean }) => {
       if (!hymnData) return null;
       const localizedPreview = getLocalizedHymn(hymnData, hymnLanguage);
-      const previewStanzas = parseHymnStanzas(localizedPreview.lyrics, hymnLanguage);
+      const parsedPreviewStanzas = parseHymnStanzas(localizedPreview.lyrics, hymnLanguage);
+      // Non-scrolled underlays always start at y = 0; capping at 5 stanzas overflows any phone/iPad
+      // viewport while cutting synchronous preview layout cost in half during fast page turns.
+      const previewStanzas = options?.syncScroll
+        ? parsedPreviewStanzas
+        : parsedPreviewStanzas.slice(0, 5);
       const previewTitleSize = computeSingleLineTitleSize(localizedPreview.title, viewportWidth);
       const bgStyle = options?.transparentBg
         ? styles.previewTransparent
@@ -1263,7 +1286,6 @@ export default function HymnDetail() {
       <PageFlipTransition
         ref={pageFlipRef}
         pageKey={String(id)}
-        direction={flipDirection}
         onSwipeFlip={handleSwipeFlip}
         gestureEnabled={!quickMenuOpen && !isPreview}
         hasPrev={Boolean(prevHymn)}
@@ -1849,38 +1871,40 @@ export default function HymnDetail() {
           style={[StyleSheet.absoluteFill, fsBottomAnimStyle]}
         >
           {prevHymn ? (
-            <TouchableOpacity
-              style={[
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.projectorPrev}
+              style={({ pressed }) => [
                 styles.hymnNavBtn,
                 styles.hymnNavBtnLeft,
-                { bottom: navBtnBottom },
+                { bottom: navBtnBottom, opacity: pressed ? 0.35 : 0.55 },
               ]}
               onPress={goToPrev}
-              activeOpacity={0.6}
-              hitSlop={{ top: 10, bottom: 6, left: 8, right: 8 }}
+              hitSlop={{ top: 14, bottom: 12, left: 14, right: 14 }}
             >
               <MaterialIcons name="chevron-left" size={20} color={theme.onSurfaceVariant} />
               <Text style={[styles.hymnNavBtnText, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
                 {prevHymn.number}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           ) : null}
           {nextHymn ? (
-            <TouchableOpacity
-              style={[
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.projectorNext}
+              style={({ pressed }) => [
                 styles.hymnNavBtn,
                 styles.hymnNavBtnRight,
-                { bottom: navBtnBottom },
+                { bottom: navBtnBottom, opacity: pressed ? 0.35 : 0.55 },
               ]}
               onPress={goToNext}
-              activeOpacity={0.6}
-              hitSlop={{ top: 10, bottom: 6, left: 8, right: 8 }}
+              hitSlop={{ top: 14, bottom: 12, left: 14, right: 14 }}
             >
               <Text style={[styles.hymnNavBtnText, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
                 {nextHymn.number}
               </Text>
               <MaterialIcons name="chevron-right" size={20} color={theme.onSurfaceVariant} />
-            </TouchableOpacity>
+            </Pressable>
           ) : null}
         </Animated.View>
       ) : null}
@@ -1915,7 +1939,12 @@ export default function HymnDetail() {
         stanzas={stanzas}
         initialDarkMode={isDarkMode}
         onSelectHymn={(nextId) => {
-          router.replace(`/hymn/${nextId}` as any);
+          const target = ALL_HYMNS_BY_ID.get(String(nextId));
+          if (target) {
+            commitNavigateToHymn(target);
+          } else {
+            router.replace(`/hymn/${nextId}` as any);
+          }
         }}
       />
 

@@ -39,8 +39,8 @@ export interface PageFlipTransitionHandle {
 export type PageFlipTransitionProps = {
   /** Unique key for the current page — resets curl cleanly when the hymn route commits */
   pageKey: string;
-  /** Direction of the last transition */
-  direction: FlipDirection;
+  /** Direction of the last transition (optional; curl direction is driven directly by gesture/turn) */
+  direction?: FlipDirection;
   /** Called when a swipe or programmatic turn finishes curling across the page */
   onSwipeFlip?: (direction: FlipDirection) => void;
   /** Whether swipe gestures are enabled */
@@ -320,14 +320,14 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           const W = svW.value;
           const H = svH.value;
           // Physical left-spine book:
-          // - Next (`dirNum > 0`): peel current page right -> left (`W - 28` -> `-W`).
-          // - Prev (`dirNum < 0`): Apple Books inverted unfold of previous page left -> right (`-W + 28` -> `W - 1`).
-          const startX = dirNum > 0 ? W - 28 : -W + 28;
+          // - Next (`dirNum > 0`): peel current page right -> left (`W - 44` -> `-W`).
+          // - Prev (`dirNum < 0`): Apple Books inverted unfold of previous page left -> right (`-W + 52` -> `W - 1`).
+          const startX = dirNum > 0 ? W - 44 : -W + 52;
           const startY = H - 22;
           const targetX = dirNum > 0 ? -W : W - 1;
           const targetY = H;
-          const arcLift = dirNum > 0 ? -Math.min(160, H * 0.2) : -Math.min(140, H * 0.17);
-          const duration = opts?.duration ?? 250;
+          const arcLift = dirNum > 0 ? -Math.min(140, H * 0.18) : -Math.min(120, H * 0.15);
+          const duration = opts?.duration ?? 155;
 
           svDir.set(dirNum);
           svIsTop.set(0);
@@ -347,7 +347,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           svAnimT.set(
             withTiming(
               1,
-              { duration, easing: Easing.out(Easing.cubic) },
+              { duration, easing: Easing.out(Easing.quad) },
               (finished) => {
                 if (finished) {
                   runOnJS(notifyFlipComplete)(dir, myToken);

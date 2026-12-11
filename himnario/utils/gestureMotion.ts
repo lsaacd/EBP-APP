@@ -25,13 +25,13 @@ export function sheetDismissDurationMs(
 ): number {
   'worklet';
   const clamped = Math.max(0, Math.min(1, progress));
-  // Already dragged to or near the bottom edge — close immediately on finger lift.
-  if (clamped >= 0.92) return 0;
+  // Already dragged to or past the bottom edge — close immediately on finger lift.
+  if (clamped >= 0.94) return 0;
   const safeTravel = Math.max(120, travel);
   const remainingPx = (1 - clamped) * safeTravel;
-  const speedPxPerSec = Math.max(1750, velocityY);
+  const speedPxPerSec = Math.max(1250, velocityY * 0.85);
   const rawMs = Math.round((remainingPx / speedPxPerSec) * 1000);
-  return Math.max(85, Math.min(185, rawMs));
+  return Math.max(150, Math.min(255, rawMs));
 }
 
 export function miniPlayerFrame(width: number, height: number, bottom: number, android: boolean, measuredHeight?: number) {
