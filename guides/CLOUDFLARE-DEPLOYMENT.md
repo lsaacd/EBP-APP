@@ -1,6 +1,6 @@
 # Website deployment
 
-Cloudflare Pages project: `ebp-himnario`. R2 bucket: `ebp-himnario-audio`.
+Cloudflare Pages project: `ebp-himnario` (latest deploy `29eb6266`, `v60`; legacy GitHub Pages disabled). R2 bucket: `ebp-himnario-audio`.
 Website: `https://himnarioebp.com/`; audio base used by the native app: `https://audio.himnarioebp.com/`.
 
 ## Publish
@@ -16,7 +16,7 @@ This is a publishing command. Use it for an authorized release, not as a local c
 The script regenerates share pages and the Apple association file, stages `docs/` without the large audio directory, injects the audio base into staged `js/storage-config.js`, and deploys Pages to branch `main`. Keep credentials out of source.
 The script uses the active Wrangler OAuth session or an already configured process token. It does not read the stale `.env.cloudflare` file.
 
-Omit `-SkipAudioUpload` only when intentionally uploading the local `docs/audio/*.m4a` recordings to R2. Routine HTML/CSS/JS changes do not need another audio upload.
+> **CRITICAL R2 AUDIO RULE:** Always pass `-SkipAudioUpload` for website deploys! On December 10, 2026, `612/655` live recordings in `ebp-himnario-audio` were losslessly trimmed for leading/trailing silence (`-52 dB`, `80 ms` start / `600 ms` tail cushions) and all `655` live files have `-movflags +faststart` (`AUDIO_REVISIONS` bumped to `v2`). The raw untouched originals remain in `docs/audio/` in git — omitting `-SkipAudioUpload` would overwrite the trimmed `+faststart` production audio in R2! When uploading a single new/replaced track to R2, always prep it with `-movflags +faststart` (and trimmed ends) and upload just that object via `wrangler r2 object put`.
 
 ## Authentication
 
@@ -57,19 +57,20 @@ Staging: `.cloudflare-pages-stage/`; Wrangler cache: `.wrangler-cache/`. These a
 ## Auth & Cloud Sync Worker + D1 Database (`workers/ebp-auth-sync/`)
 
 Version `2.0.0` of the mobile app includes an optional Account & Cloud Sync backend running on **Cloudflare Workers** + **Cloudflare D1 (SQLite)**:
-- **Worker Name**: `ebp-himnario-sync`
+- **Worker Name**: `ebp-himnario-sync` (latest live version: `3d9619da`)
 - **Production URL**: `https://ebp-himnario-sync.himnario.workers.dev`
 - **D1 Database Name**: `ebp-himnario-db`
 - **D1 Database ID**: `ed683396-bfd7-43ff-b69e-f82cf4621c55`
 - **Source Files**:
-  - `workers/ebp-auth-sync/index.js` — Main router, CORS, auth/sync handlers.
+  - `workers/ebp-auth-sync/index.js` — Main router, CORS, auth/sync handlers, and `admin_trusted_devices` web-session bind/rename/revoke.
   - `workers/ebp-auth-sync/security.js` — Streamed JSON body parser, D1 rate limits, PBKDF2/SHA-256 helpers.
   - `workers/ebp-auth-sync/email-auth.js` — Email verification & password recovery (`env.EMAIL`).
   - `workers/ebp-auth-sync/oauth.js` — Sign in with Apple & Google OAuth + R2 avatar import.
-  - `workers/ebp-auth-sync/community.js` — Churches, friends, comments, hymn reactions, choirs, push notifications, and `/mod/churches` + `/mod/church-updates` admin moderation with R2 cleanup.
+  - `workers/ebp-auth-sync/app-version.js` — Server-driven update prompts (`GET /app/version`).
+  - `workers/ebp-auth-sync/community.js` — Churches, friends, comments, hymn reactions, choirs, push notifications, and `/mod/churches` + `/mod/church-updates` + `/mod/feedback` admin moderation with R2 cleanup.
   - `workers/ebp-auth-sync/mapkit.js` — Zero-D1 Web Crypto ES256 `GET /mapkit/token` (origin-locked; `MAPKIT_TEAM_ID`, `MAPKIT_KEY_ID`, encrypted secret `MAPKIT_PRIVATE_KEY`).
   - `workers/ebp-auth-sync/web-forms.js` — Cloudflare Turnstile Managed (`TURNSTILE_SITE_KEY` + encrypted secret `TURNSTILE_SECRET`) `GET /turnstile/config`, `POST /feedback` (`web_feedback`), multipart photo `POST /churches/public-submit`, and `POST /churches/:id/public-update-request` (`church_update_requests`).
-  - `workers/ebp-auth-sync/migrations/` — Remote D1 SQL migrations (`0001`–`0022`, applied via `wrangler d1 execute --remote --file`).
+  - `workers/ebp-auth-sync/migrations/` — Remote D1 SQL migrations (`0001`–`0023` applied via `wrangler d1 execute --remote --file`; next planned: `0024_church_public_contact.sql`).
   - `workers/ebp-auth-sync/wrangler.jsonc` — Worker, D1 (`env.DB`), R2 (`env.MEDIA_BUCKET`), Email (`env.EMAIL`), MapKit, and Turnstile vars.
 
 ### Security & Anti-Bot Architecture (`index.js` & `schema.sql`)

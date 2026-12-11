@@ -28,7 +28,8 @@ Shared notes for every coding agent on this project: **Codex, Antigravity and Cl
 
 | Task | Where to read | Notes |
 | --- | --- | --- |
-| **Google Play `v2.0.0` release** | [EAS.md](EAS.md) | Android `versionCode 5` AAB (`4953ac9c`, `2.0.0-sdk58-1`) is built and finished. Upload to Play Console and add Firebase FCM v1 credentials if Android lock-screen pushes are enabled. |
+| **Churches solid-on-expand sheets, public contact & mobile "Sugerir actualización"** | [guides/CHURCHES-SHEET-CONTACT-PLAN.md](guides/CHURCHES-SHEET-CONTACT-PLAN.md) | Plan ready & awaiting owner approval. Covers opaque-on-expand `DetentSheet` + Church Form, D1 `0024_church_public_contact.sql` (phone/WhatsApp/email/website), mobile `POST /churches/:id/update-request` parity, and Churches UX upgrades. |
+| **Google Play `v2.0.0` release** | [EAS.md](EAS.md) | Android `versionCode 5` AAB (`4953ac9c`, `2.0.0-sdk58-1`, OTA #7 `01a261e5`) is built and finished. Upload to Play Console and add Firebase FCM v1 credentials if Android lock-screen pushes are enabled. |
 | **Android update prompt activation (post-Play launch)** | `workers/ebp-auth-sync/app-version.js`, `himnario/utils/appVersionCheck.ts` | Server-driven iOS update prompt is LIVE across `1.0.0`, `1.1.0`, `2.0.0-release-5`, and `2.0.0-sdk58-1`. Once Android `versionCode 5` is live on Google Play, flip `android.mode` in `app-version.js` and enable Android in `appVersionCheck.ts` if desired. |
 | **Cloud sync for verse backgrounds & covers (optional)** | `himnario/components/VerseCard.tsx`, `himnario/data/hymnCovers.ts`, `himnario/context/AuthContext.tsx` | Background/cover selections and favorites currently live in local `AsyncStorage` only (not in Cloudflare `user_data.preferences_json`). |
 | **Friends ("Amistades")** | [guides/FRIENDS-PLAN.md](guides/FRIENDS-PLAN.md) | Requests, profiles, favourites, church suggestions, and friend counts are live on iOS `v2.0.0`. Shared-playlist UX still needs owner confirmation. |
@@ -48,5 +49,6 @@ Shared notes for every coding agent on this project: **Codex, Antigravity and Cl
 - **Architecture and file map:** [ARCHITECTURE.md](ARCHITECTURE.md)
 - **Builds, runtimes and OTA record:** [EAS.md](EAS.md)
 - **Current editing handoff:** [guides/APP-EDITING-ANALYSIS.md](guides/APP-EDITING-ANALYSIS.md)
+- **Pending Churches plan:** [guides/CHURCHES-SHEET-CONTACT-PLAN.md](guides/CHURCHES-SHEET-CONTACT-PLAN.md)
 - **Older editing history:** [guides/APP-EDITING-HISTORY.md](guides/APP-EDITING-HISTORY.md)
 - **Cloudflare deployment:** [guides/CLOUDFLARE-DEPLOYMENT.md](guides/CLOUDFLARE-DEPLOYMENT.md)

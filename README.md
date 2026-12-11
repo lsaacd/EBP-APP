@@ -1,6 +1,24 @@
 # Himnario El Buen Pastor
 
-## December 4, 2026 — Current Production State (`v2.0.0`, `runtimeVersion: "2.0.0-sdk58-1"`, iOS Build #49 + Website v2 & Apple Maps Live)
+## December 10, 2026 — Current Production & TestFlight State (`v2.1.0` TestFlight Build #51 OTA #30 + App Store `v2.0.0` + Website `v60`)
+
+`main`, `app-web-parity`, and `sdk-58` are unified on **Expo SDK 58 / React Native 0.88.1 / Xcode 27 `v2.1.0` (`runtimeVersion: "2.1.0-sdk58-1"`)**, while `v2.0.0` (`2.0.0-sdk58-1`) remains **LIVE on the Apple App Store** (legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`):
+
+- **TestFlight `v2.1.0` — iOS Build #51 + OTA #30 (Active Source Tree):** Build [`e91c493f`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/e91c493f) (`v2.1.0`, `2.1.0-sdk58-1`, auto-submit `e3b4f3c7`), running **iOS OTA #30 (`01a263ef-1375-706e-9fd8-6d84678a00a9`, group `7b20a095`)**:
+  - **Zero-Lag 120 Hz Search (`HymnSearchOverlay.tsx`, `search-engine.ts`):** Isolated local `HymnSearchBar`, virtualized `<FlashList>` search results with 1-tap audio Play, lazy lyric snippets (`En la letra`), Discovery empty state, upgraded `text.magnifyingglass` No Results with Filter Rescue & *"¿Quisiste decir…?"*, separate `×` clear vs `Cancelar`, and `Return`-key exact-number jump.
+  - **Progressive Sanctuary Projector & Fullscreen Focus Reader (`ProjectorModal.tsx`, `app/hymn/[id].tsx`):** Slide 1 opening header collapsing to a quiet one-liner on Slide 2+, borderless flanking-hairline stanza cue, balanced 2-row Keynote dock, inline `Aa` `Configurar Texto` popover, 4 synced paper themes (`Obsidiana/Pizarra/Sepia/Marfil`), Quick Hymn Jump, AirPlay/HDMI `ExternalProjector`, floating transparent reader header, and Apple Books Fullscreen Focus mode.
+  - **Instant Audio & Fluid Gestures (`native-player.ts`, `MiniPlayer.tsx`, `MusicPlayer.tsx`, `gestureMotion.ts`):** Lossless R2 silence trim (`612/655` tracks `v2` + `100%` `+faststart`), zero-teardown sliding `TrackPlayer` queue, flicker-free intent-driven `desiredPlaying` swipes/expand, zero-lag in-place `< prev`/`next >` hymn arrows, calmer `150–255 ms` swipe-down sheet glides, `CustomizeReadingSheet` (`3×3` `Aa` font grid, 9 iOS fonts, Word/Char spacing, `DialRuler`), unified `GlassCloseButton`, `NativePdfKit`, Oyelo Sleep Timer, and `LikeSparkBurst` Cloud popover animations.
+- **Live App Store `v2.0.0` — iOS Build #49:** [`953d1c0e`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/953d1c0e-d391-45e3-a2a1-76dac2499eca) (`2.0.0-sdk58-1`, auto-submit `4c4e7cb7`, satisfies `ITMS-90725`), running **iOS OTA #11 (`01a261e4`)**.
+- **Android `versionCode 5` — Built & Ready for Google Play:** [`4953ac9c`](https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/4953ac9c-a90c-402f-82b6-5db879d305c1) (AAB, `2.0.0-sdk58-1`, paired with **Android OTA #7 `01a261e5`**).
+- **Cloudflare Backend & Website (`https://himnarioebp.com/`):**
+  - **Worker (`ebp-himnario-sync`):** Version **`3d9619da`** (`https://ebp-himnario-sync.himnario.workers.dev`) · **D1 (`ebp-himnario-db`):** Migrations `0001`–`0023` (`0023_admin_trusted_devices.sql`).
+  - **R2 (`ebp-himnario-audio` → `audio.himnarioebp.com`):** `612/655` losslessly silence-trimmed `v2` tracks + `100%` `+faststart` (**always deploy Pages with `-SkipAudioUpload`**).
+  - **Pages (`ebp-himnario` → `https://himnarioebp.com/`):** Deploy **`29eb6266`** (**`v60`**; legacy GitHub Pages disabled) with Website v2 clean URLs, Apple Maps `/churches/`, Desktop PDF Studio, `Personalizar Texto`, `F` fullscreen Zen Focus, and `v60` progressive Sanctuary Proyector (`Slide 1/2+`, borderless stanza cue, single-row Keynote dock, inline `Aa` `Configurar Texto`).
+- **Agent handoff (Claude, Codex, Antigravity):** `git pull --ff-only` first, then read [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md), [EAS.md](EAS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [guides/APP-EDITING-ANALYSIS.md](guides/APP-EDITING-ANALYSIS.md), and pending [guides/CHURCHES-SHEET-CONTACT-PLAN.md](guides/CHURCHES-SHEET-CONTACT-PLAN.md).
+
+---
+
+## December 4, 2026 — Historical `v2.0.0` Launch State (`runtimeVersion: "2.0.0-sdk58-1"`, iOS Build #49 + Website v2)
 
 `v2.0.0` (Expo SDK 58 / React Native 0.88.1 / Xcode 27) is **LIVE on the Apple App Store** and `himnarioebp.com` is live on **Website v2** (legacy SDK 54 `2.0.0-release-5` preserved at git tag `v2.0.0-sdk54-legacy`):
 
