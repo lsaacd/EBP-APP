@@ -616,6 +616,13 @@ export default function HymnDetail() {
   const effectivePaddingH = readerCustomLayout
     ? Math.max(12, Math.min(48, Math.round(24 * (1 + readerMarginOffset / 100))))
     : 24;
+  // Floating transparent header means the scroll & page-curl canvas fills the full screen
+  // edge-to-edge (zero opaque top bar blocking lyrics in Normal or Fullscreen Focus mode).
+  const readerTopPad = isPreview
+    ? 0
+    : isFullscreen
+      ? Math.max(insets.top, 18) + 8
+      : insets.top + 52;
   const effectiveTextAlign = readerCustomLayout ? readerTextAlign : 'center';
   const effectiveAlignItems = effectiveTextAlign === 'left' ? ('flex-start' as const) : ('center' as const);
   // Theme-reactive coro label colour: Sacred Ink burgundy in light, warm cream-white in dark
@@ -762,7 +769,7 @@ export default function HymnDetail() {
                 <Animated.View
                   style={[
                     styles.scroll,
-                    { paddingHorizontal: effectivePaddingH },
+                    { paddingHorizontal: effectivePaddingH, paddingTop: readerTopPad },
                     IS_IPAD && styles.tabletCenter,
                     backScrollAnimatedStyle,
                   ]}
@@ -773,7 +780,7 @@ export default function HymnDetail() {
                 <View
                   style={[
                     styles.scroll,
-                    { paddingHorizontal: effectivePaddingH },
+                    { paddingHorizontal: effectivePaddingH, paddingTop: readerTopPad },
                     IS_IPAD && styles.tabletCenter,
                   ]}
                 >
@@ -800,6 +807,7 @@ export default function HymnDetail() {
       numberLabel,
       numberMarginBottom,
       readerFonts,
+      readerTopPad,
       safeLyricLineHeight,
       stanzaLabelMarginBottom,
       stanzaMarginBottom,
@@ -1231,11 +1239,11 @@ export default function HymnDetail() {
         <StatusBar hidden={isFullscreen} animated />
       ) : null}
 
-      {/* ─── Header (clean centered emblem in Peek Preview; full 3-zone header in Reader) ── */}
+      {/* ─── Compact Centered Emblem Header for iOS Peek Preview Only ── */}
       {isPreview ? (
         <View
           style={[
-            styles.headerContainer,
+            styles.previewHeaderContainer,
             { backgroundColor: theme.background, paddingTop: 14, paddingBottom: 4 },
           ]}
         >
@@ -1249,179 +1257,9 @@ export default function HymnDetail() {
             />
           </View>
         </View>
-      ) : (
-        <Animated.View
-          pointerEvents={isFullscreen ? 'none' : 'auto'}
-          style={[
-            styles.headerContainer,
-            { backgroundColor: theme.background, paddingTop: insets.top },
-            fsHeaderAnimStyle,
-          ]}
-        >
-          <View style={styles.header}>
-            <GlassCloseButton
-              onPress={handleClose}
-              accessibilityLabel={t.close}
-              size={36}
-            />
-
-            <View pointerEvents="none" style={styles.headerTitleCenterWrap}>
-              <Image
-                source={isDarkMode ? HEADER_LOGO_DARK : HEADER_LOGO_LIGHT}
-                style={styles.headerLogo}
-                resizeMode="contain"
-                accessibilityRole="image"
-                accessibilityLabel="El Buen Pastor"
-              />
-            </View>
-
-            <View style={styles.cloudGlassWrap}>
-              {Platform.OS === 'ios' ? (
-                <GlassSurface
-                  isInteractive
-                  glassEffectStyle="regular"
-                  intensity={65}
-                  tintColor={
-                    quickMenuOpen
-                      ? isDarkMode
-                        ? 'rgba(255,255,255,0.16)'
-                        : 'rgba(110,22,25,0.12)'
-                      : undefined
-                  }
-                  style={styles.cloudGlassCircle}
-                >
-                  <Pressable
-                    onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      setQuickMenuOpen((prev) => !prev);
-                    }}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel={t.readerQuickActionsButton}
-                    style={({ pressed }) => [
-                      styles.cloudGlassHit,
-                      { opacity: pressed ? 0.65 : 1 },
-                    ]}
-                  >
-                    <AppMenuIcon
-                      ios={cloudActive ? 'cloud.fill' : 'cloud'}
-                      android={cloudActive ? 'cloud' : 'cloud-queue'}
-                      size={18}
-                      containerSize={20}
-                      weight="medium"
-                      color={isDarkMode ? '#FFFFFF' : theme.primary}
-                    />
-                  </Pressable>
-                </GlassSurface>
-              ) : (
-                <Pressable
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setQuickMenuOpen((prev) => !prev);
-                  }}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.readerQuickActionsButton}
-                  style={({ pressed }) => [
-                    styles.cloudFallbackCircle,
-                    {
-                      backgroundColor: quickMenuOpen
-                        ? isDarkMode
-                          ? 'rgba(255,255,255,0.20)'
-                          : 'rgba(110,22,25,0.12)'
-                        : isDarkMode
-                          ? 'rgba(255,255,255,0.14)'
-                          : 'rgba(23,18,17,0.08)',
-                      borderColor: isDarkMode
-                        ? 'rgba(255,255,255,0.16)'
-                        : 'rgba(23,18,17,0.10)',
-                      opacity: pressed ? 0.68 : 1,
-                    },
-                  ]}
-                >
-                  <AppMenuIcon
-                    ios={cloudActive ? 'cloud.fill' : 'cloud'}
-                    android={cloudActive ? 'cloud' : 'cloud-queue'}
-                    size={18}
-                    containerSize={20}
-                    weight="medium"
-                    color={isDarkMode ? '#FFFFFF' : theme.primary}
-                  />
-                </Pressable>
-              )}
-              {Boolean(user) && !syncBlocked ? (
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.cloudSyncedDot,
-                    {
-                      backgroundColor: '#34C759',
-                      borderColor: theme.background,
-                    },
-                  ]}
-                />
-              ) : null}
-            </View>
-          </View>
-        </Animated.View>
-      )}
-
-      {/* ── Subtle Floating Exit Circle while in Fullscreen Focus Mode ── */}
-      {!isPreview && isFullscreen ? (
-        <Animated.View
-          style={[
-            styles.fullscreenExitWrap,
-            { top: Math.max(insets.top, 16) + 6 },
-            fsExitPillAnimStyle,
-          ]}
-        >
-          <GlassSurface
-            isInteractive
-            glassEffectStyle="regular"
-            intensity={60}
-            style={styles.cloudGlassCircle}
-          >
-            <Pressable
-              onPress={() => {
-                Haptics.haptic.selection();
-                setFullscreenMode(false);
-              }}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={t.readerExitFullscreen}
-              style={({ pressed }) => [styles.cloudGlassHit, { opacity: pressed ? 0.6 : 1 }]}
-            >
-              <AppMenuIcon
-                ios="arrow.down.right.and.arrow.up.left"
-                android="fullscreen-exit"
-                size={16}
-                containerSize={18}
-                weight="medium"
-                color={isDarkMode ? '#FFFFFF' : theme.primary}
-              />
-            </Pressable>
-          </GlassSurface>
-        </Animated.View>
       ) : null}
 
-      {/* ── Status Bar Scrim (fades smoothly with Fullscreen Focus) ─── */}
-      {!isPreview ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.statusBarScrim, { height: insets.top + 14 }, fsHeaderAnimStyle]}
-        >
-          <LinearGradient
-            colors={[
-              isDarkMode ? 'rgba(1,1,1,0.92)' : 'rgba(250,245,238,0.95)',
-              isDarkMode ? 'rgba(1,1,1,0.0)' : 'rgba(250,245,238,0.0)',
-            ]}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
-        </Animated.View>
-      ) : null}
-
-      {/* ── 120fps 3-Layer Physical Paper-Curl Reader Canvas ──── */}
+      {/* ── 120fps 3-Layer Physical Paper-Curl Reader Canvas (full edge-to-edge height) ── */}
       <PageFlipTransition
         ref={pageFlipRef}
         pageKey={String(id)}
@@ -1446,7 +1284,7 @@ export default function HymnDetail() {
             style={[styles.scrollView, { backgroundColor: theme.background }]}
             contentContainerStyle={[
               styles.scroll,
-              { paddingHorizontal: effectivePaddingH, flexGrow: 1 },
+              { paddingHorizontal: effectivePaddingH, paddingTop: readerTopPad, flexGrow: 1 },
               IS_IPAD && styles.tabletCenter,
             ]}
             showsVerticalScrollIndicator={false}
@@ -1592,6 +1430,202 @@ export default function HymnDetail() {
           </ScrollView>
         </SafeAreaView>
       </PageFlipTransition>
+
+      {/* ─── Floating Transparent 3-Zone Reader Header (zero opaque bar; lyrics pass visibly underneath) ── */}
+      {!isPreview ? (
+        <Animated.View
+          pointerEvents={isFullscreen ? 'none' : 'box-none'}
+          style={[
+            styles.headerContainer,
+            { paddingTop: insets.top },
+            fsHeaderAnimStyle,
+          ]}
+        >
+          {/* Soft see-through feather gradient behind floating header (fades to 0% in Fullscreen Focus) */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={[
+              isDarkMode ? 'rgba(1,1,1,0.74)' : 'rgba(252,249,242,0.74)',
+              isDarkMode ? 'rgba(1,1,1,0.34)' : 'rgba(252,249,242,0.34)',
+              isDarkMode ? 'rgba(1,1,1,0.0)' : 'rgba(252,249,242,0.0)',
+            ]}
+            locations={[0, 0.62, 1]}
+            style={[styles.headerFeatherScrim, { height: insets.top + 60 }]}
+          />
+          <View pointerEvents="box-none" style={styles.header}>
+            <GlassCloseButton
+              onPress={handleClose}
+              accessibilityLabel={t.close}
+              size={36}
+            />
+
+            <View pointerEvents="none" style={styles.headerTitleCenterWrap}>
+              <Image
+                source={isDarkMode ? HEADER_LOGO_DARK : HEADER_LOGO_LIGHT}
+                style={styles.headerLogo}
+                resizeMode="contain"
+                accessibilityRole="image"
+                accessibilityLabel="El Buen Pastor"
+              />
+            </View>
+
+            <View style={styles.cloudGlassWrap}>
+              {Platform.OS === 'ios' ? (
+                <GlassSurface
+                  isInteractive
+                  glassEffectStyle="regular"
+                  intensity={65}
+                  tintColor={
+                    quickMenuOpen
+                      ? isDarkMode
+                        ? 'rgba(255,255,255,0.16)'
+                        : 'rgba(110,22,25,0.12)'
+                      : undefined
+                  }
+                  style={styles.cloudGlassCircle}
+                >
+                  <Pressable
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setQuickMenuOpen((prev) => !prev);
+                    }}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.readerQuickActionsButton}
+                    style={({ pressed }) => [
+                      styles.cloudGlassHit,
+                      { opacity: pressed ? 0.65 : 1 },
+                    ]}
+                  >
+                    <AppMenuIcon
+                      ios={cloudActive ? 'cloud.fill' : 'cloud'}
+                      android={cloudActive ? 'cloud' : 'cloud-queue'}
+                      size={18}
+                      containerSize={20}
+                      weight="medium"
+                      color={isDarkMode ? '#FFFFFF' : theme.primary}
+                    />
+                  </Pressable>
+                </GlassSurface>
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setQuickMenuOpen((prev) => !prev);
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.readerQuickActionsButton}
+                  style={({ pressed }) => [
+                    styles.cloudFallbackCircle,
+                    {
+                      backgroundColor: quickMenuOpen
+                        ? isDarkMode
+                          ? 'rgba(255,255,255,0.20)'
+                          : 'rgba(110,22,25,0.12)'
+                        : isDarkMode
+                          ? 'rgba(255,255,255,0.14)'
+                          : 'rgba(23,18,17,0.08)',
+                      borderColor: isDarkMode
+                        ? 'rgba(255,255,255,0.16)'
+                        : 'rgba(23,18,17,0.10)',
+                      opacity: pressed ? 0.68 : 1,
+                    },
+                  ]}
+                >
+                  <AppMenuIcon
+                    ios={cloudActive ? 'cloud.fill' : 'cloud'}
+                    android={cloudActive ? 'cloud' : 'cloud-queue'}
+                    size={18}
+                    containerSize={20}
+                    weight="medium"
+                    color={isDarkMode ? '#FFFFFF' : theme.primary}
+                  />
+                </Pressable>
+              )}
+              {Boolean(user) && !syncBlocked ? (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.cloudSyncedDot,
+                    {
+                      backgroundColor: '#34C759',
+                      borderColor: theme.background,
+                    },
+                  ]}
+                />
+              ) : null}
+            </View>
+          </View>
+        </Animated.View>
+      ) : null}
+
+      {/* ── Subtle Clear Liquid Glass Exit Circle while in Fullscreen Focus Mode ── */}
+      {!isPreview && isFullscreen ? (
+        <Animated.View
+          style={[
+            styles.fullscreenExitWrap,
+            { top: Math.max(insets.top, 16) + 4 },
+            fsExitPillAnimStyle,
+          ]}
+        >
+          {Platform.OS === 'ios' ? (
+            <GlassSurface
+              isInteractive
+              glassEffectStyle="clear"
+              intensity={42}
+              style={styles.cloudGlassCircle}
+            >
+              <Pressable
+                onPress={() => {
+                  Haptics.haptic.selection();
+                  setFullscreenMode(false);
+                }}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={t.readerExitFullscreen}
+                style={({ pressed }) => [styles.cloudGlassHit, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <AppMenuIcon
+                  ios="arrow.down.right.and.arrow.up.left"
+                  android="fullscreen-exit"
+                  size={16}
+                  containerSize={18}
+                  weight="medium"
+                  color={isDarkMode ? '#FFFFFF' : theme.primary}
+                />
+              </Pressable>
+            </GlassSurface>
+          ) : (
+            <Pressable
+              onPress={() => {
+                Haptics.haptic.selection();
+                setFullscreenMode(false);
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={t.readerExitFullscreen}
+              style={({ pressed }) => [
+                styles.cloudFallbackCircle,
+                {
+                  backgroundColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)',
+                  borderColor: isDarkMode ? 'rgba(255,255,255,0.16)' : 'rgba(23,18,17,0.10)',
+                  opacity: pressed ? 0.6 : 1,
+                },
+              ]}
+            >
+              <AppMenuIcon
+                ios="arrow.down.right.and.arrow.up.left"
+                android="fullscreen-exit"
+                size={16}
+                containerSize={18}
+                weight="medium"
+                color={isDarkMode ? '#FFFFFF' : theme.primary}
+              />
+            </Pressable>
+          )}
+        </Animated.View>
+      ) : null}
 
       {/* ─── Floating Top-Right Liquid Glass Quick-Actions Popover ─────── */}
       {quickMenuOpen ? (
@@ -1952,19 +1986,24 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
     fontVariant: ['tabular-nums'],
   },
-  statusBarScrim: {
+  // Floating Transparent 3-Zone Header (overlaid over full-bleed lyrics canvas)
+  previewHeaderContainer: {
+    left: 0,
+    right: 0,
+    zIndex: 30,
+  },
+  headerContainer: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 20,
+    zIndex: 30,
   },
-
-  // Simplified 3-Zone Header with mathematically dead-center title
-  headerContainer: {
+  headerFeatherScrim: {
+    position: 'absolute',
+    top: 0,
     left: 0,
     right: 0,
-    zIndex: 30,
   },
   header: {
     flexDirection: 'row',

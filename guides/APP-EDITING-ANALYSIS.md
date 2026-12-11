@@ -1,5 +1,17 @@
 # App editing
 
+## December 10, 2026 — Floating Transparent Hymn Header, Full-Bleed Edge-to-Edge Canvas & Clear Fullscreen Exit (`2.1.0-sdk58-1` iOS OTA #28)
+
+- **Changes (`himnario/app/hymn/[id].tsx`):**
+  - Replaced the solid flex-flow top header (`backgroundColor: theme.background`) with a floating transparent overlay (`position: 'absolute', top: 0, pointerEvents="box-none"`) and a soft see-through feather gradient (`0.74 → 0.34 → 0`) that fades completely to `0%` in Fullscreen Focus mode.
+  - Extended `<PageFlipTransition>` and `<ScrollView>` edge-to-edge from `y = 0` with synced `readerTopPad` (`insets.top + 52` normal, `Math.max(insets.top, 18) + 8` fullscreen, shared with page-curl previews) so lyrics pass visibly behind the header and fill the full screen in Fullscreen Focus mode with zero opaque white/cream box.
+  - Switched the Fullscreen Focus exit circle to `glassEffectStyle="clear"` (`intensity={42}`) on iOS and a translucent circle on Android.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #28 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a26392-2428-7315-87d8-09e316fbd2ca`** (group `605a491a-c96a-40a1-b570-704ff16c875d`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 18 `scripts/test-*.cjs` suites (`PASS`), `audit-secrets.py` (`0` findings across `3,514` files), and Metro iOS export (`138` assets).
+
+---
+
 ## December 10, 2026 — `v2.1.0` UI/UX Micro-Interaction & Zero-Lag Sheet Polish (`2.1.0-sdk58-1` iOS OTA #27)
 
 - **Changes (`himnario/utils/gestureMotion.ts`, `himnario/utils/useSheetBackdropGesture.ts`, `himnario/components/CustomizeReadingSheet.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/components/AddToPlaylistModal.tsx`, `himnario/components/ShareSheet.tsx`, `himnario/components/AppShareSheet.tsx`, `himnario/components/AuthSheet.tsx`, `himnario/components/MiniPlayer.tsx`, `himnario/components/MusicPlayer.tsx`, `himnario/components/ProjectorModal.tsx`, `himnario/app/hymn/[id].tsx`, `scripts/test-gesture-motion.cjs`):**
