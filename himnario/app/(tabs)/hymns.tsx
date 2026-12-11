@@ -11,15 +11,21 @@
  *
  * @returns {React.JSX.Element} The rendered Hymn List screen.
  */
-import React, { useState, useMemo, useRef, useCallback, useEffect, useSyncExternalStore } from 'react';
+import React, {
+  startTransition,
+  useState,
+  useMemo,
+  useRef,
+  useCallback,
+  useEffect,
+  useSyncExternalStore,
+} from 'react';
 import {
   View,
   FlatList,
   useWindowDimensions,
   Text,
   StyleSheet,
-  TextInput,
-  ActivityIndicator,
   TouchableOpacity,
   ScrollView,
   Platform,
@@ -36,7 +42,6 @@ import Reanimated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { BlurView } from 'expo-blur';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -56,12 +61,16 @@ import AppMenuIcon from '../../components/AppMenuIcon';
 import GlassSurface from '../../components/GlassSurface';
 import TabSwipeWrapper from '../../components/TabSwipeWrapper';
 import HymnRowLink from '../../components/HymnRowLink';
+import HymnSearchOverlay, {
+  HymnSearchBar,
+  type HymnSearchBarHandle,
+} from '../../components/HymnSearchOverlay';
 import ListSortMenu, { type ListSortOption } from '../../components/ListSortMenu';
 import { ANDROID_BOTTOM_BAR_HEIGHT } from '../../components/androidBottomLayout';
 import {
   create as createSearchEngine,
+  findDidYouMean,
   normalize as normalizeSearch,
-  segmentTextByRanges,
   type SearchableHymn,
   type SearchResult,
 } from '../../utils/search-engine';
@@ -90,41 +99,6 @@ function mergeBilingualHits<T extends SearchableHymn>(
     }
   }
   return merged;
-}
-
-function HighlightedText({
-  text,
-  query,
-  style,
-  highlightColor,
-  numberOfLines,
-}: {
-  text: string;
-  query: string;
-  style: any;
-  highlightColor: string;
-  numberOfLines?: number;
-}) {
-  const segments = useMemo(() => segmentTextByRanges(text, query), [text, query]);
-  return (
-    <Text style={style} numberOfLines={numberOfLines}>
-      {segments.map((seg, idx) =>
-        seg.highlight ? (
-          <Text
-            key={idx}
-            style={{
-              backgroundColor: highlightColor,
-              ...fonts.boldItalic,
-            }}
-          >
-            {seg.text}
-          </Text>
-        ) : (
-          <Text key={idx}>{seg.text}</Text>
-        )
-      )}
-    </Text>
-  );
 }
 
 export default function HymnListScreen() {
@@ -163,8 +137,9 @@ export default function HymnListScreen() {
   );
   const insets = useSafeAreaInsets();
   const ipadTopOffset = Platform.OS === 'ios' && Boolean((Platform as any).isPad) ? 50 : 0;
-  const { search, setSearch, searchFilter, setSearchFilter, activeSubTab, setActiveSubTab } =
+  const { searchFilter, setSearchFilter, activeSubTab, setActiveSubTab } =
     useHymnFilter();
+  const [search, setSearch] = useState('');
   const offline = useSyncExternalStore(offlineAudio.subscribe, offlineAudio.getSnapshot);
 
   const params = useLocalSearchParams<{ tab?: string; t?: string; focusSearch?: string }>();
@@ -188,12 +163,11 @@ export default function HymnListScreen() {
 
   const flatListRef = useRef<any>(null);
   const indiceListRef = useRef<any>(null);
-  const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const searchBarRef = useRef<HymnSearchBarHandle>(null);
   const chipsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const overlayChipsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const sliderTrackRef = useRef<React.ComponentRef<typeof View>>(null);
   const sidebarTrackRef = useRef<React.ComponentRef<typeof View>>(null);
-  const { currentHymnId, miniPlayerHeight, showFullPlayer } = useNowPlaying();
+  const { currentHymnId, miniPlayerHeight, showFullPlayer, openPlayer } = useNowPlaying();
   const [isFocused, setIsFocused] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const blurAnim = useSharedValue(0);
@@ -205,6 +179,7 @@ export default function HymnListScreen() {
     isFocused ||
     search.length > 0 ||
     (searchFilter !== 'Todos' && searchFilter !== 'All');
+  const [overlayMounted, setOverlayMounted] = useState(isSearchActive);
 
   useEffect(() => {
     void AsyncStorage.getItem('@ebp_recent_searches')
@@ -228,6 +203,14 @@ export default function HymnListScreen() {
     });
   }, []);
 
+  const removeRecentSearch = useCallback((termToRemove: string) => {
+    setRecentSearches((prev) => {
+      const next = prev.filter((item) => item !== termToRemove);
+      void AsyncStorage.setItem('@ebp_recent_searches', JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
   const clearRecentSearches = useCallback(() => {
     Haptics.haptic.selection();
     setRecentSearches([]);
@@ -243,14 +226,24 @@ export default function HymnListScreen() {
   useEffect(() => {
     if (params?.focusSearch === '1') {
       const timer = setTimeout(() => {
-        searchRef.current?.focus();
+        searchBarRef.current?.focus();
       }, 120);
       return () => clearTimeout(timer);
     }
   }, [params?.focusSearch, params?.t]);
 
   useEffect(() => {
-    blurAnim.value = withTiming(isSearchActive ? 1 : 0, { duration: 220 });
+    blurAnim.set(
+      withTiming(
+        isSearchActive ? 1 : 0,
+        { duration: isSearchActive ? 200 : 180 },
+        (finished) => {
+          if (finished && !isSearchActive) {
+            runOnJS(setOverlayMounted)(false);
+          }
+        },
+      ),
+    );
   }, [blurAnim, isSearchActive]);
 
   const contentHeight = useRef(0);
@@ -370,26 +363,112 @@ export default function HymnListScreen() {
     setTimeout(measureSliderTrack, 100);
   }, [measureSliderTrack]);
 
-  const handleFilterChange = (f: string) => {
-    const isAll = f === 'Todos' || f === 'All';
-    const activeIsAll = searchFilter === 'Todos' || searchFilter === 'All';
-    const active = f === searchFilter || (isAll && activeIsAll);
-    const defaultAll = t.filterAll;
-    setSearchFilter(active && !isAll ? defaultAll : f);
-    chipsScrollRef.current?.scrollTo({ x: 0, animated: true });
-    overlayChipsScrollRef.current?.scrollTo({ x: 0, animated: true });
-  };
+  const handleFilterChange = useCallback(
+    (f: string) => {
+      const isAll = f === 'Todos' || f === 'All';
+      const activeIsAll = searchFilter === 'Todos' || searchFilter === 'All';
+      const active = f === searchFilter || (isAll && activeIsAll);
+      const defaultAll = t.filterAll;
+      const nextFilter = active && !isAll ? defaultAll : f;
+      if (nextFilter !== 'Todos' && nextFilter !== 'All') {
+        setOverlayMounted(true);
+      }
+      startTransition(() => {
+        setSearchFilter(nextFilter);
+      });
+      chipsScrollRef.current?.scrollTo({ x: 0, animated: true });
+    },
+    [searchFilter, setSearchFilter, t.filterAll],
+  );
 
-  const handleSearchChange = (text: string) => {
-    setSearch(text);
-  };
+  const handleSearchFocusChange = useCallback((focused: boolean) => {
+    if (focused) setOverlayMounted(true);
+    setIsFocused(focused);
+  }, []);
+
+  const handleCommitQuery = useCallback((text: string) => {
+    if (text.length > 0) setOverlayMounted(true);
+    startTransition(() => {
+      setSearch(text);
+    });
+  }, []);
+
+  const handleCancelSearch = useCallback(() => {
+    Keyboard.dismiss();
+    searchBarRef.current?.setDraft('', true);
+    searchBarRef.current?.blur();
+    setIsFocused(false);
+    startTransition(() => {
+      setSearch('');
+      setSearchFilter(t.filterAll);
+    });
+  }, [setSearchFilter, t.filterAll]);
+
+  const handleClearQueryOnly = useCallback(() => {
+    searchBarRef.current?.setDraft('', true);
+    searchBarRef.current?.focus();
+  }, []);
+
+  const handleSelectRecent = useCallback((term: string) => {
+    setOverlayMounted(true);
+    searchBarRef.current?.setDraft(term, true);
+  }, []);
+
+  const handleResetFilter = useCallback(() => {
+    startTransition(() => {
+      setSearchFilter(t.filterAll);
+    });
+  }, [setSearchFilter, t.filterAll]);
+
+  const handleSubmitQuery = useCallback(
+    (rawQuery: string) => {
+      const clean = rawQuery.trim();
+      if (!clean) return;
+      recordRecentSearch(clean);
+      if (/^\d{1,3}$/.test(clean)) {
+        const exact = localizedHymnsData.find((h: any) => String(h.number) === clean);
+        if (exact) {
+          Haptics.haptic.tap();
+          Keyboard.dismiss();
+          searchBarRef.current?.blur();
+          router.push(`/hymn/${exact.id}` as any);
+          return;
+        }
+      }
+      Keyboard.dismiss();
+    },
+    [localizedHymnsData, recordRecentSearch, router],
+  );
+
+  const handleSelectSearchHymn = useCallback(
+    (hymn: any) => {
+      if (search.trim()) recordRecentSearch(search);
+      Haptics.haptic.tap();
+      Keyboard.dismiss();
+      searchBarRef.current?.blur();
+      router.push(`/hymn/${hymn.id}` as any);
+    },
+    [recordRecentSearch, router, search],
+  );
+
+  const handlePlaySearchHymn = useCallback(
+    (hymn: any) => {
+      if (search.trim()) recordRecentSearch(search);
+      Keyboard.dismiss();
+      openPlayer(String(hymn.id));
+    },
+    [openPlayer, recordRecentSearch, search],
+  );
 
   const globalSearchResults = useMemo(() => {
     const isAll = searchFilter === 'Todos' || searchFilter === 'All';
-    if (!search.trim() && isAll) {
+    const rawQuery = search.trim();
+    if (!rawQuery && isAll) {
       return {
         himnos: [] as SearchResult<any>[],
         estribillos: [] as SearchResult<any>[],
+        unfilteredTotalCount: 0,
+        didYouMean: [] as any[],
       };
     }
 
@@ -403,14 +482,13 @@ export default function HymnListScreen() {
             .map((tag: string) => tag.trim())
             .some(
               (cat: string) =>
-                cat === searchFilter || translateCategory(cat, language) === searchFilter
+                cat === searchFilter || translateCategory(cat, language) === searchFilter,
             );
         if (!hasCat) return false;
       }
       return true;
     };
 
-    const rawQuery = search.trim();
     const primaryHimnosEngine =
       hymnLanguage === 'en' ? himnosSearchEngineEn : himnosSearchEngineEs;
     const secondaryHimnosEngine =
@@ -420,19 +498,28 @@ export default function HymnListScreen() {
     const secondaryEstribillosEngine =
       hymnLanguage === 'en' ? estribillosSearchEngineEs : estribillosSearchEngineEn;
 
+    // Lazy snippets (`includeSnippets: false`) + skip secondary-language scan on 1-char typing
+    // keeps search execution under ~2 ms even on single letters.
+    const searchOpts = { field: 'all' as const, includeSnippets: false };
+    const runBilingual = rawQuery.length >= 2;
+
     const himnosHits = rawQuery
-      ? mergeBilingualHits(
-          primaryHimnosEngine(rawQuery, { field: 'all' }),
-          secondaryHimnosEngine(rawQuery, { field: 'all' }),
-          localizedHymnsById,
-        )
+      ? runBilingual
+        ? mergeBilingualHits(
+            primaryHimnosEngine(rawQuery, searchOpts),
+            secondaryHimnosEngine(rawQuery, searchOpts),
+            localizedHymnsById,
+          )
+        : primaryHimnosEngine(rawQuery, searchOpts)
       : localizedHymnsData.map((h) => ({ hymn: h, score: 0, kind: '', snippet: '' }));
     const estribillosHits = rawQuery
-      ? mergeBilingualHits(
-          primaryEstribillosEngine(rawQuery, { field: 'all' }),
-          secondaryEstribillosEngine(rawQuery, { field: 'all' }),
-          localizedEstribillosById,
-        )
+      ? runBilingual
+        ? mergeBilingualHits(
+            primaryEstribillosEngine(rawQuery, searchOpts),
+            secondaryEstribillosEngine(rawQuery, searchOpts),
+            localizedEstribillosById,
+          )
+        : primaryEstribillosEngine(rawQuery, searchOpts)
       : localizedEstribillosData.map((h) => ({ hymn: h, score: 0, kind: '', snippet: '' }));
 
     if (isTopFilter) {
@@ -442,12 +529,43 @@ export default function HymnListScreen() {
           ...item,
           snippet: t.hymnsMostLikedCount.replace('{n}', String(item.likes)),
         }));
-      return { himnos: withCount(himnosHits), estribillos: withCount(estribillosHits) };
+      const topHimnos = withCount(himnosHits);
+      const topEstribillos = withCount(estribillosHits);
+      const unfilteredTotalCount =
+        topHimnos.length === 0 && topEstribillos.length === 0
+          ? himnosHits.length + estribillosHits.length
+          : 0;
+      const didYouMean =
+        topHimnos.length === 0 &&
+        topEstribillos.length === 0 &&
+        unfilteredTotalCount === 0 &&
+        rawQuery.length >= 3
+          ? findDidYouMean([...localizedHymnsData, ...localizedEstribillosData], rawQuery, 3)
+          : [];
+      return {
+        himnos: topHimnos,
+        estribillos: topEstribillos,
+        unfilteredTotalCount,
+        didYouMean,
+      };
     }
 
+    const filteredHimnos = himnosHits.filter((r) => matchesFilters(r.hymn));
+    const filteredEstribillos = estribillosHits.filter((r) => matchesFilters(r.hymn));
+    const hasNoFilteredHits =
+      filteredHimnos.length === 0 && filteredEstribillos.length === 0;
+    const unfilteredTotalCount =
+      hasNoFilteredHits && !isAll ? himnosHits.length + estribillosHits.length : 0;
+    const didYouMean =
+      hasNoFilteredHits && unfilteredTotalCount === 0 && rawQuery.length >= 3
+        ? findDidYouMean([...localizedHymnsData, ...localizedEstribillosData], rawQuery, 3)
+        : [];
+
     return {
-      himnos: himnosHits.filter((r) => matchesFilters(r.hymn)),
-      estribillos: estribillosHits.filter((r) => matchesFilters(r.hymn)),
+      himnos: filteredHimnos,
+      estribillos: filteredEstribillos,
+      unfilteredTotalCount,
+      didYouMean,
     };
   }, [
     t,
@@ -1389,148 +1507,6 @@ export default function HymnListScreen() {
     );
   };
 
-  const renderSearchResultSection = (
-    items: SearchResult<any>[],
-    title: string,
-    iconName: 'music-note' | 'queue-music',
-    keyPrefix: string
-  ) => {
-    if (items.length === 0) return null;
-    const highlightBg = isDarkMode ? 'rgba(255, 214, 102, 0.25)' : 'rgba(110, 22, 25, 0.14)';
-
-    return (
-      <View style={{ marginBottom: 28 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12, gap: 8 }}>
-          <AppMenuIcon
-            ios={iconName === 'music-note' ? 'music.note' : 'text.quote'}
-            android={iconName}
-            size={16}
-            weight="semibold"
-            color={theme.primary}
-          />
-          <Text
-            style={{
-              ...fonts.sansBold,
-              fontSize: 13,
-              letterSpacing: 1.2,
-              textTransform: 'uppercase',
-              color: theme.primary,
-            }}
-          >
-            {title}
-          </Text>
-          <View
-            style={{
-              flex: 1,
-              height: StyleSheet.hairlineWidth,
-              backgroundColor: theme.primary + '30',
-              marginLeft: 8,
-            }}
-          />
-        </View>
-        {items.map((result, index) => {
-          const { hymn, snippet } = result;
-          return (
-            <HymnRowLink
-              key={`${keyPrefix}-${hymn.id}`}
-              hymn={hymn}
-              href={`/hymn/${hymn.id}`}
-              activeOpacity={0.6}
-              onNavigate={() => {
-                if (search.trim()) recordRecentSearch(search);
-                Keyboard.dismiss();
-                searchRef.current?.blur();
-              }}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 14,
-                paddingHorizontal: 14,
-                backgroundColor: isDarkMode
-                  ? theme.surfaceVariants.containerLow
-                  : theme.surfaceVariants.containerLowest,
-                borderTopLeftRadius: index === 0 ? 16 : 0,
-                borderTopRightRadius: index === 0 ? 16 : 0,
-                borderBottomLeftRadius: index === items.length - 1 ? 16 : 0,
-                borderBottomRightRadius: index === items.length - 1 ? 16 : 0,
-                borderCurve: 'continuous',
-                borderBottomWidth:
-                  index < items.length - 1 ? StyleSheet.hairlineWidth : 0,
-                borderBottomColor: theme.outlineVariant + '40',
-              }}
-            >
-              <Text
-                style={{
-                  ...fonts.bold,
-                  fontSize: 20,
-                  width: 48,
-                  color: theme.primary,
-                  textAlign: 'center',
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                {hymn.number}
-              </Text>
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <HighlightedText
-                  text={hymn.title}
-                  query={search}
-                  highlightColor={highlightBg}
-                  numberOfLines={1}
-                  style={{
-                    ...fonts.regularItalic,
-                    fontSize: 17,
-                    color: theme.onSurface,
-                    lineHeight: 22,
-                  }}
-                />
-                {snippet ? (
-                  <HighlightedText
-                    text={snippet}
-                    query={search}
-                    highlightColor={highlightBg}
-                    numberOfLines={2}
-                    style={{
-                      ...fonts.sansRegular,
-                      fontSize: 12,
-                      color: theme.onSurfaceVariant,
-                      lineHeight: 17,
-                      marginTop: 3,
-                    }}
-                  />
-                ) : hymn.categories ? (
-                  <Text
-                    style={{
-                      ...fonts.sansRegular,
-                      fontSize: 11,
-                      color: theme.onSurfaceVariant + 'AA',
-                      letterSpacing: 0.8,
-                      textTransform: 'uppercase',
-                      marginTop: 2,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {translateCategories(hymn.categories, language)}
-                  </Text>
-                ) : null}
-              </View>
-              {renderHymnBadges(hymn.id)}
-              <View style={{ marginLeft: 8 }}>
-                <AppMenuIcon
-                  ios="chevron.right"
-                  android="chevron-right"
-                  size={14}
-                  weight="semibold"
-                  color={theme.outlineVariant}
-                />
-              </View>
-            </HymnRowLink>
-          );
-        })}
-      </View>
-    );
-  };
-
   return (
     <TabSwipeWrapper
       currentTab="hymns"
@@ -1547,512 +1523,64 @@ export default function HymnListScreen() {
       />
 
       <SafeAreaView style={styles.safe} edges={['left', 'right']}>
-        {/* Unified Top Search Bar */}
+        {/* Decoupled 120 Hz Top Search Bar */}
         <View
           style={{
             paddingTop: insets.top + ipadTopOffset,
             zIndex: 10,
             paddingHorizontal: 16,
-            paddingBottom: 4,
+            paddingBottom: 6,
           }}
         >
-          <View
-            style={[
-              styles.searchRow,
-              { backgroundColor: theme.surfaceVariants.containerLow, marginBottom: 0 },
-            ]}
-          >
-            <TouchableOpacity
-              onPress={() => searchRef.current?.focus()}
-              activeOpacity={0.4}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={{ marginRight: 8 }}
-            >
-              <AppMenuIcon
-                ios="magnifyingglass"
-                android="search"
-                size={22}
-                weight="medium"
-                color={theme.outline}
-              />
-            </TouchableOpacity>
-            <TextInput
-              ref={searchRef}
-              placeholder={t.searchPlaceholder}
-              placeholderTextColor={theme.outlineVariant + 'AA'}
-              style={[styles.searchInput, { color: theme.onSurface }]}
-              value={search}
-              onChangeText={handleSearchChange}
-              onFocus={() => setIsFocused(true)}
-              onBlur={() => setIsFocused(false)}
-              onSubmitEditing={() => {
-                if (search.trim()) recordRecentSearch(search);
-              }}
-              returnKeyType="search"
-              autoCorrect={true}
-              spellCheck={true}
-              keyboardAppearance={isDarkMode ? 'dark' : 'light'}
-              enablesReturnKeyAutomatically={true}
-            />
-            {isSearchActive && (
-              <TouchableOpacity
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  handleSearchChange('');
-                  const defaultAll = t.filterAll;
-                  setSearchFilter(defaultAll);
-                  searchRef.current?.blur();
-                }}
-                style={{ padding: 4 }}
-              >
-                <AppMenuIcon
-                  ios="xmark.circle.fill"
-                  android="cancel"
-                  size={20}
-                  color={theme.outline}
-                />
-              </TouchableOpacity>
-            )}
-          </View>
+          <HymnSearchBar
+            ref={searchBarRef}
+            isSearchActive={isSearchActive}
+            placeholder={t.searchPlaceholder}
+            cancelLabel={t.cancel}
+            clearLabel={t.searchClearText}
+            onFocusChange={handleSearchFocusChange}
+            onCommitQuery={handleCommitQuery}
+            onSubmitQuery={handleSubmitQuery}
+            onCancelSearch={handleCancelSearch}
+          />
         </View>
 
-        {/* Blur Overlay & Search Results */}
-        <Reanimated.View
-          style={[
-            StyleSheet.absoluteFill,
-            { zIndex: 5, top: insets.top + ipadTopOffset + 60 },
-            blurOverlayAnimStyle,
-          ]}
-          pointerEvents={isSearchActive ? 'auto' : 'none'}
-        >
-          <View style={{ flex: 1 }}>
-            <Pressable
-              style={[
-                StyleSheet.absoluteFill,
-                {
-                  backgroundColor:
-                    Platform.OS === 'android'
-                      ? isDarkMode
-                        ? 'rgba(1,1,1,0.97)'
-                        : 'rgba(252,249,242,0.97)'
-                      : isDarkMode
-                        ? 'rgba(1,1,1,0.72)'
-                        : 'rgba(252,249,242,0.78)',
-                },
-              ]}
-              onPress={() => {
-                Keyboard.dismiss();
-                handleSearchChange('');
-                const defaultAll = t.filterAll;
-                setSearchFilter(defaultAll);
-                searchRef.current?.blur();
-              }}
-            >
-              <BlurView
-                intensity={Platform.OS === 'ios' ? 55 : 100}
-                tint={isDarkMode ? 'dark' : 'light'}
-                style={StyleSheet.absoluteFill}
-              />
-            </Pressable>
-
-            <View style={{ flex: 1, zIndex: 10 }}>
-              {/* Category Chips only inside Search View */}
-              <View style={{ paddingTop: 10, paddingBottom: 8 }}>
-                <ScrollView
-                  ref={overlayChipsScrollRef}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={[styles.chips, { paddingHorizontal: 16 }]}
-                  keyboardShouldPersistTaps="handled"
-                >
-                  {currentFilters.map((f) => {
-                    const isAll = f === 'Todos' || f === 'All';
-                    const activeIsAll = searchFilter === 'Todos' || searchFilter === 'All';
-                    const active = f === searchFilter || (isAll && activeIsAll);
-                    const displayLabel = isAll
-                    ? t.filterAll
-                    : f === TOP_HYMNS_FILTER
-                      ? t.hymnsMostLiked
-                      : translateCategory(f, language);
-                    return (
-                      <Pressable
-                        key={`overlay-chip-${f}`}
-                        onPress={() => handleFilterChange(f)}
-                        style={({ pressed }) => [
-                          styles.amazonChipWrap,
-                          pressed && { opacity: 0.78, transform: [{ scale: 0.97 }] },
-                        ]}
-                      >
-                        {active ? (
-                          <View
-                            style={[
-                              styles.chip,
-                              styles.chipActiveSolid,
-                              {
-                                backgroundColor: theme.primary,
-                                borderColor: theme.primary,
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.chipText,
-                                { color: theme.onPrimary },
-                              ]}
-                            >
-                              {displayLabel}
-                            </Text>
-                          </View>
-                        ) : Platform.OS === 'ios' ? (
-                          <GlassSurface
-                            isInteractive
-                            glassEffectStyle="regular"
-                            intensity={56}
-                            tonalColor={
-                              isDarkMode
-                                ? 'rgba(255,255,255,0.09)'
-                                : theme.surfaceVariants.containerHigh
-                            }
-                            style={[
-                              styles.chip,
-                              styles.chipIosGlass,
-                              {
-                                borderColor: isAll
-                                  ? theme.primary + '55'
-                                  : isDarkMode
-                                    ? 'rgba(255,255,255,0.16)'
-                                    : theme.outlineVariant + '44',
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.chipText,
-                                { color: theme.onSurface },
-                              ]}
-                            >
-                              {displayLabel}
-                            </Text>
-                          </GlassSurface>
-                        ) : (
-                          <View
-                            style={[
-                              styles.chip,
-                              styles.chipAndroidNative,
-                              {
-                                backgroundColor: theme.surfaceVariants.containerHighest,
-                                borderColor: isAll
-                                  ? theme.primary + '55'
-                                  : theme.outlineVariant + '38',
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.chipText,
-                                { color: theme.onSurface },
-                              ]}
-                            >
-                              {displayLabel}
-                            </Text>
-                          </View>
-                        )}
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-
-              {/* Results List */}
-              {(globalSearchResults.himnos.length > 0 ||
-                globalSearchResults.estribillos.length > 0) && (
-                <ScrollView
-                  style={{ flex: 1 }}
-                  contentContainerStyle={{
-                    paddingHorizontal: 16,
-                    paddingTop: 8,
-                    paddingBottom: 350,
-                  }}
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                >
-                  {/* Instant Direct Number-Jump Card when typing an exact hymn number */}
-                  {(() => {
-                    const numTrim = search.trim();
-                    if (!/^\d{1,3}$/.test(numTrim)) return null;
-                    const exactMatch = globalSearchResults.himnos.find(
-                      (r) => String(r.hymn.number) === numTrim,
-                    );
-                    if (!exactMatch) return null;
-                    const jumpHymn = exactMatch.hymn;
-                    return (
-                      <Pressable
-                        onPress={() => {
-                          recordRecentSearch(numTrim);
-                          Haptics.haptic.tap();
-                          Keyboard.dismiss();
-                          searchRef.current?.blur();
-                          router.push(`/hymn/${jumpHymn.id}` as any);
-                        }}
-                        style={({ pressed }) => [
-                          {
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            paddingHorizontal: 16,
-                            paddingVertical: 13,
-                            borderRadius: 16,
-                            borderCurve: 'continuous',
-                            marginBottom: 18,
-                            backgroundColor: theme.primary,
-                            opacity: pressed ? 0.86 : 1,
-                          },
-                        ]}
-                      >
-                        <View style={{ flex: 1, marginRight: 10 }}>
-                          <Text
-                            style={{
-                              ...fonts.sansBold,
-                              fontSize: 12,
-                              letterSpacing: 0.4,
-                              color: theme.onPrimary,
-                              opacity: 0.85,
-                              fontVariant: ['tabular-nums'],
-                            }}
-                          >
-                            {t.openHymnNumber.replace('{n}', String(jumpHymn.number))}
-                          </Text>
-                          <Text
-                            numberOfLines={1}
-                            style={{
-                              ...fonts.bold,
-                              fontSize: 17,
-                              color: theme.onPrimary,
-                              marginTop: 2,
-                            }}
-                          >
-                            {jumpHymn.title}
-                          </Text>
-                        </View>
-                        <AppMenuIcon
-                          ios="arrow.right.circle.fill"
-                          android="arrow-circle-right"
-                          size={22}
-                          color={theme.onPrimary}
-                        />
-                      </Pressable>
-                    );
-                  })()}
-
-                  {/* Results count pill */}
-                  <View style={{ alignItems: 'center', marginBottom: 16 }}>
-                    <View
-                      style={{
-                        backgroundColor: isDarkMode
-                          ? 'rgba(255,255,255,0.08)'
-                          : 'rgba(110,22,25,0.08)',
-                        paddingHorizontal: 14,
-                        paddingVertical: 5,
-                        borderRadius: 20,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          ...fonts.sansMedium,
-                          fontSize: 12,
-                          letterSpacing: 0.5,
-                          color: theme.primary,
-                        }}
-                      >
-                        {globalSearchResults.himnos.length +
-                          globalSearchResults.estribillos.length}{' '}
-                        {language === 'es'
-                          ? globalSearchResults.himnos.length +
-                              globalSearchResults.estribillos.length !==
-                            1
-                            ? t.searchResultsCount_other || 'resultados'
-                            : t.searchResultsCount_one || 'resultado'
-                          : globalSearchResults.himnos.length +
-                              globalSearchResults.estribillos.length !==
-                            1
-                          ? t.searchResultsCount_other || 'results'
-                          : t.searchResultsCount_one || 'result'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {activeSubTab === 'estribillos' ? (
-                    <>
-                      {renderSearchResultSection(
-                        globalSearchResults.estribillos,
-                        t.sectionEstribillos || 'Estribillos',
-                        'queue-music',
-                        'estribillo'
-                      )}
-                      {renderSearchResultSection(
-                        globalSearchResults.himnos,
-                        t.sectionHimnos || 'Himnos',
-                        'music-note',
-                        'himno'
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      {renderSearchResultSection(
-                        globalSearchResults.himnos,
-                        t.sectionHimnos || 'Himnos',
-                        'music-note',
-                        'himno'
-                      )}
-                      {renderSearchResultSection(
-                        globalSearchResults.estribillos,
-                        t.sectionEstribillos || 'Estribillos',
-                        'queue-music',
-                        'estribillo'
-                      )}
-                    </>
-                  )}
-                </ScrollView>
-              )}
-
-              {globalSearchResults.himnos.length === 0 &&
-                globalSearchResults.estribillos.length === 0 && (
-                  <View
-                    style={{ flex: 1, alignItems: 'center', paddingTop: recentSearches.length > 0 && !search.trim() ? 24 : 80, zIndex: 10 }}
-                    pointerEvents={recentSearches.length > 0 && !search.trim() ? 'box-none' : 'none'}
-                  >
-                    {!search.trim() && !isTopFilter && recentSearches.length > 0 ? (
-                      <View style={{ width: '100%', paddingHorizontal: 18, marginBottom: 28 }}>
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            marginBottom: 10,
-                          }}
-                        >
-                          <Text
-                            style={{
-                              ...fonts.sansSemiBold,
-                              fontSize: 12.5,
-                              letterSpacing: 0.4,
-                              textTransform: 'uppercase',
-                              color: theme.onSurfaceVariant,
-                            }}
-                          >
-                            {t.recentSearches}
-                          </Text>
-                          <Pressable onPress={clearRecentSearches} hitSlop={8}>
-                            <Text
-                              style={{
-                                ...fonts.sansSemiBold,
-                                fontSize: 13,
-                                color: theme.primary,
-                              }}
-                            >
-                              {t.clearRecentSearches}
-                            </Text>
-                          </Pressable>
-                        </View>
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                          {recentSearches.map((term) => (
-                            <Pressable
-                              key={term}
-                              onPress={() => {
-                                Haptics.haptic.selection();
-                                handleSearchChange(term);
-                              }}
-                              style={({ pressed }) => ({
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 6,
-                                paddingHorizontal: 13,
-                                paddingVertical: 8,
-                                borderRadius: 999,
-                                backgroundColor: isDarkMode
-                                  ? 'rgba(255,255,255,0.09)'
-                                  : 'rgba(110,22,25,0.08)',
-                                opacity: pressed ? 0.72 : 1,
-                              })}
-                            >
-                              <AppMenuIcon
-                                ios="clock.arrow.circlepath"
-                                android="history"
-                                size={13}
-                                color={theme.primary}
-                              />
-                              <Text
-                                style={{
-                                  ...fonts.sansMedium,
-                                  fontSize: 13.5,
-                                  color: theme.onSurface,
-                                }}
-                              >
-                                {term}
-                              </Text>
-                            </Pressable>
-                          ))}
-                        </View>
-                      </View>
-                    ) : null}
-                    <View
-                      style={{
-                        width: 80,
-                        height: 80,
-                        borderRadius: 40,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: isDarkMode
-                          ? 'rgba(255,255,255,0.06)'
-                          : 'rgba(110,22,25,0.06)',
-                        marginBottom: 20,
-                      }}
-                    >
-                      {isTopFilter && topLoading ? (
-                        <ActivityIndicator color={theme.primary} />
-                      ) : (
-                        <AppMenuIcon
-                          ios={isTopFilter && !search.trim() ? 'heart' : 'magnifyingglass'}
-                          android={isTopFilter && !search.trim() ? 'favorite-border' : 'search-off'}
-                          size={34}
-                          color={theme.primary + '70'}
-                        />
-                      )}
-                    </View>
-                    <Text
-                      style={{
-                        color: theme.onSurface,
-                        fontSize: 17,
-                        ...fonts.sansSemiBold,
-                        marginBottom: 6,
-                      }}
-                    >
-                      {isTopFilter && !search.trim() ? t.hymnsMostLikedEmpty : t.hymnsNoResultsFound}
-                    </Text>
-                    <Text
-                      style={{
-                        color: theme.onSurfaceVariant + '99',
-                        fontSize: 14,
-                        ...fonts.sansRegular,
-                        textAlign: 'center',
-                        paddingHorizontal: 40,
-                      }}
-                    >
-                      {isTopFilter && !search.trim()
-                        ? t.hymnsMostLikedEmptySub
-                        : language === 'es'
-                        ? search
-                          ? `No se encontraron himnos ni estribillos para "${search}"`
-                          : 'Escribe un número, título o frase de la letra'
-                        : search
-                        ? `No hymns or choruses found for "${search}"`
-                        : 'Type a hymn number, title, or lyric phrase'}
-                    </Text>
-                  </View>
-                )}
-            </View>
-          </View>
-        </Reanimated.View>
+        {/* Virtualized Search Overlay (mounted only while active or fading out) */}
+        {isSearchActive || overlayMounted ? (
+          <Reanimated.View
+            style={[
+              StyleSheet.absoluteFill,
+              { zIndex: 5, top: insets.top + ipadTopOffset + 56 },
+              blurOverlayAnimStyle,
+            ]}
+            pointerEvents={isSearchActive ? 'auto' : 'none'}
+          >
+            <HymnSearchOverlay
+              query={search}
+              searchFilter={searchFilter}
+              isTopFilter={isTopFilter}
+              topLoading={topLoading}
+              currentFilters={currentFilters}
+              himnosHits={globalSearchResults.himnos}
+              estribillosHits={globalSearchResults.estribillos}
+              unfilteredTotalCount={globalSearchResults.unfilteredTotalCount}
+              didYouMeanHymns={globalSearchResults.didYouMean}
+              activeSubTab={activeSubTab}
+              recentSearches={recentSearches}
+              savedIds={offline.savedIds}
+              bottomClearance={hymnsScrollerBottom}
+              onSelectFilter={handleFilterChange}
+              onSelectHymn={handleSelectSearchHymn}
+              onPlayHymn={handlePlaySearchHymn}
+              onSelectRecent={handleSelectRecent}
+              onRemoveRecent={removeRecentSearch}
+              onClearRecent={clearRecentSearches}
+              onClearQuery={handleClearQueryOnly}
+              onResetFilter={handleResetFilter}
+              onDismissOverlay={handleCancelSearch}
+            />
+          </Reanimated.View>
+        ) : null}
 
         {/* Tabs */}
         <View style={{ zIndex: 1 }}>{renderSubTabs()}</View>

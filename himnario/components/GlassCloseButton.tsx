@@ -9,6 +9,7 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
+import { lightTheme } from '../theme/theme';
 import AppMenuIcon from './AppMenuIcon';
 import GlassSurface from './GlassSurface';
 
@@ -17,7 +18,7 @@ export interface GlassCloseButtonProps {
   accessibilityLabel: string;
   /** Circle diameter in pt (default 36, matching iOS 26 sheet/toolbar close circles). */
   size?: number;
-  /** Force dark glass appearance (e.g. inside the always-dark MusicPlayer). */
+  /** Override light/dark glass appearance (`true` = dark, `false` = light, `undefined` = follow theme). */
   forceDark?: boolean;
   style?: StyleProp<ViewStyle>;
 }
@@ -26,14 +27,14 @@ export default function GlassCloseButton({
   onPress,
   accessibilityLabel,
   size = 36,
-  forceDark = false,
+  forceDark,
   style,
 }: GlassCloseButtonProps) {
-  const { theme, isDarkMode } = useTheme();
-  const dark = forceDark || isDarkMode;
+  const { isDarkMode } = useTheme();
+  const dark = forceDark ?? isDarkMode;
   const radius = size / 2;
   const iconSize = Math.round(size * 0.42);
-  const iconColor = dark ? '#FFFFFF' : theme.primary;
+  const iconColor = dark ? '#FFFFFF' : lightTheme.primary;
   const fallbackBg = dark ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)';
   const fallbackBorder = dark ? 'rgba(255,255,255,0.16)' : 'rgba(23,18,17,0.10)';
 
@@ -43,7 +44,7 @@ export default function GlassCloseButton({
     return (
       <GlassSurface
         isInteractive
-        forceDark={forceDark ? true : undefined}
+        forceDark={forceDark}
         glassEffectStyle="regular"
         intensity={65}
         style={[styles.glassCircle, circleDims, style]}

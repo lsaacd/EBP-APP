@@ -1,5 +1,18 @@
 # App editing
 
+## December 10, 2026 — Zero-Lag 120 Hz Virtualized Search, Progressive Sanctuary Projector (`Mobile` + `Web v60`) & Cloud Pop-up Polish (`2.1.0-sdk58-1` iOS OTA #30 + Pages `v60`)
+
+- **Changes (`himnario/utils/search-engine.ts`, `himnario/components/HymnSearchOverlay.tsx`, `himnario/app/(tabs)/hymns.tsx`, `himnario/components/ProjectorModal.tsx`, `himnario/components/GlassCloseButton.tsx`, `himnario/components/LikeSparkBurst.tsx`, `himnario/components/MusicPlayer.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/context/LanguageContext.tsx`, `docs/js/projection.js`, `docs/css/projection.css`, `docs/index.html`, `scripts/test-android-playback.cjs`):**
+  - **Zero-Lag 120 Hz Search:** Decoupled `<TextInput>` into local-state `HymnSearchBar` (no root `HymnFilterContext` or `HymnListScreen` keystroke re-renders), moved results into a single virtualized `<FlashList>` (`HymnSearchOverlay.tsx`) with lightweight `React.memo` rows, 1-tap Play, and lazy on-demand `extractLyricSnippet()` (`includeSnippets: false`), optimized `search-engine.ts` (pre-joined combined string, ASCII `normalize()` fast-path, zero-alloc `Uint8Array` `near()`, `findDidYouMean()`), fixed the pre-typing *"Sin resultados"* bug with a clean Discovery sheet (removable Recent Searches + Quick Themes), upgraded No Results with concentric `text.magnifyingglass` emblem + Filter Rescue + *"¿Quisiste decir…?"*, and split `×` clear (keeps keyboard open) from `Cancelar` + `Return` exact-number jump.
+  - **Progressive Sanctuary Projector (`Mobile` + `Web v60`):** Slide 1 renders the full opening header (`HIMNO N` + display title + hairline rule) and Slides 2+ collapse into a one-line running header (`HIMNO N · Title`); replaced pill badges around `ESTROFA N` / `CORO` with borderless tracked uppercase typography and flanking hairlines; rebuilt mobile `ProjectorModal` dock into 2 full-width rows + inline **`Aa` `Configurar Texto`** popover + fixed `GlassCloseButton` `forceDark={false}` light contrast; added single-row Keynote dock, top-right slide counter, inline **`Aa` `Configurar Texto`** (`T`), radial stage glow, and edge-to-edge overflow lock on desktop web `v60`.
+  - **Cloud Quick-Actions Reorder & Animations:** Grouped actions into `Listas → Compartir → Comentarios` | `Proyector → Pantalla completa → Idioma` and added shared `LikeSparkBurst` + `MusicPlayer`-matched micro-animations for `Guardar`, `👍 Like`, and `👎 Dislike`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #30 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a263ef-1375-706e-9fd8-6d84678a00a9`** (group `7b20a095-25c9-4765-af3a-208c3827cf5a`)
+  - Cloudflare Pages `v60` (`ebp-himnario` → `https://himnarioebp.com/`, `-SkipAudioUpload`): **`29eb6266`** (`https://29eb6266.ebp-himnario.pages.dev`)
+- **Verification:** `node --check docs/js/projection.js`, `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 18 `scripts/test-*.cjs` suites (`PASS`, including new lazy-snippet benchmark & `findDidYouMean` checks), `audit-secrets.py` (`0` findings across `3,516` files), desktop browser QA verified on both **Obsidiana** & **Marfil**, and Metro iOS export (`2,671` modules, `138` assets). On-device TestFlight `2.1.0` feel check of zero-lag search & progressive Projector pending owner confirmation.
+
+---
+
 ## December 10, 2026 — Calmer Sheet Swipe-Down Glide & Zero-Lag Bottom Hymn Arrows (`2.1.0-sdk58-1` iOS OTA #29)
 
 - **Changes (`himnario/utils/gestureMotion.ts`, `himnario/app/hymn/[id].tsx`, `himnario/components/PageFlipTransition.tsx`, `scripts/test-gesture-motion.cjs`):**

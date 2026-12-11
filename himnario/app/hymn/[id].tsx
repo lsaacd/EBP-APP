@@ -38,8 +38,11 @@ import {
   View,
 } from 'react-native';
 import Animated, {
+  Easing,
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -69,6 +72,7 @@ import AndroidReaderControls from '../../components/AndroidReaderControls';
 import { ANDROID_BOTTOM_BAR_HEIGHT, androidBottomInset } from '../../components/androidBottomLayout';
 import GlassSurface, { GlassGroup } from '../../components/GlassSurface';
 import GlassCloseButton from '../../components/GlassCloseButton';
+import LikeSparkBurst from '../../components/LikeSparkBurst';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { useAccessibilityPrefs } from '../../utils/useAccessibilityPrefs';
 import { hasHymnAudio } from '../../data/audioRegistry';
@@ -582,9 +586,143 @@ export default function HymnDetail() {
     }
   };
 
+  // MusicPlayer-matched micro-animations for Guardar, Like (w/ crimson spark burst) & Dislike
+  const favScale = useSharedValue(1);
+  const favTranslateY = useSharedValue(0);
+  const likeScale = useSharedValue(1);
+  const likeRotate = useSharedValue(0);
+  const likeTranslateY = useSharedValue(0);
+  const likeBurst = useSharedValue(0);
+  const dislikeScale = useSharedValue(1);
+  const dislikeRotate = useSharedValue(0);
+
+  const favAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: favTranslateY.value }, { scale: favScale.value }],
+  }));
+  const likeAnimStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: likeTranslateY.value },
+      { rotate: `${likeRotate.value}deg` },
+      { scale: likeScale.value },
+    ],
+  }));
+  const dislikeAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${dislikeRotate.value}deg` }, { scale: dislikeScale.value }],
+  }));
+
   const handleBookmark = (h: any) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const willBeFav = !isFavorite(String(h.id));
+    Haptics.impactAsync(
+      willBeFav ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light,
+    );
+    if (!reduceMotion) {
+      cancelAnimation(favScale);
+      cancelAnimation(favTranslateY);
+      if (willBeFav) {
+        favScale.set(
+          withSequence(
+            withTiming(0.82, { duration: 60, easing: Easing.out(Easing.quad) }),
+            withTiming(1.18, { duration: 120, easing: Easing.out(Easing.cubic) }),
+            withTiming(1, { duration: 120, easing: Easing.inOut(Easing.quad) }),
+          ),
+        );
+        favTranslateY.set(
+          withSequence(
+            withTiming(1.5, { duration: 60 }),
+            withTiming(-2.5, { duration: 120, easing: Easing.out(Easing.cubic) }),
+            withTiming(0, { duration: 120, easing: Easing.inOut(Easing.quad) }),
+          ),
+        );
+      } else {
+        favTranslateY.set(0);
+        favScale.set(
+          withSequence(
+            withTiming(0.88, { duration: 65, easing: Easing.out(Easing.quad) }),
+            withTiming(1, { duration: 115, easing: Easing.out(Easing.cubic) }),
+          ),
+        );
+      }
+    }
     toggleFavorite(String(h.id));
+  };
+
+  const handleLikeTap = () => {
+    const willLike = hymnSummary.myReaction !== 1;
+    Haptics.impactAsync(
+      willLike ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light,
+    );
+    if (!reduceMotion) {
+      cancelAnimation(likeScale);
+      cancelAnimation(likeRotate);
+      cancelAnimation(likeTranslateY);
+      if (willLike) {
+        likeScale.set(
+          withSequence(
+            withTiming(0.84, { duration: 60, easing: Easing.out(Easing.quad) }),
+            withTiming(1.22, { duration: 130, easing: Easing.out(Easing.cubic) }),
+            withTiming(1, { duration: 130, easing: Easing.inOut(Easing.quad) }),
+          ),
+        );
+        likeRotate.set(
+          withSequence(
+            withTiming(-16, { duration: 60, easing: Easing.out(Easing.quad) }),
+            withTiming(8, { duration: 130, easing: Easing.out(Easing.cubic) }),
+            withTiming(0, { duration: 130, easing: Easing.inOut(Easing.quad) }),
+          ),
+        );
+        likeTranslateY.set(
+          withSequence(
+            withTiming(1, { duration: 60 }),
+            withTiming(-2.5, { duration: 130, easing: Easing.out(Easing.cubic) }),
+            withTiming(0, { duration: 130, easing: Easing.inOut(Easing.quad) }),
+          ),
+        );
+        cancelAnimation(likeBurst);
+        likeBurst.set(
+          withSequence(
+            withTiming(0, { duration: 0 }),
+            withTiming(1, { duration: 400, easing: Easing.out(Easing.cubic) }),
+          ),
+        );
+      } else {
+        likeRotate.set(0);
+        likeTranslateY.set(0);
+        likeScale.set(
+          withSequence(
+            withTiming(0.88, { duration: 65, easing: Easing.out(Easing.quad) }),
+            withTiming(1, { duration: 120, easing: Easing.out(Easing.cubic) }),
+          ),
+        );
+      }
+    }
+    reactToHymn(1);
+  };
+
+  const handleDislikeTap = () => {
+    const willDislike = hymnSummary.myReaction !== -1;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (!reduceMotion) {
+      cancelAnimation(dislikeScale);
+      cancelAnimation(dislikeRotate);
+      dislikeScale.set(
+        withSequence(
+          withTiming(0.84, { duration: 65, easing: Easing.out(Easing.quad) }),
+          withTiming(1.08, { duration: 100, easing: Easing.out(Easing.cubic) }),
+          withTiming(1, { duration: 110, easing: Easing.inOut(Easing.quad) }),
+        ),
+      );
+      if (willDislike) {
+        dislikeRotate.set(
+          withSequence(
+            withTiming(12, { duration: 75, easing: Easing.out(Easing.quad) }),
+            withTiming(0, { duration: 140, easing: Easing.out(Easing.cubic) }),
+          ),
+        );
+      } else {
+        dislikeRotate.set(0);
+      }
+    }
+    reactToHymn(-1);
   };
 
   const numberLabel = useCallback(
@@ -961,7 +1099,7 @@ export default function HymnDetail() {
 
       <View style={[styles.quickMenuDivider, { backgroundColor: menuDivider }]} />
 
-      {/* 2. Primary Hymn Reactions Bar (Apple iOS 26 inline bar) */}
+      {/* 2. Primary Hymn Reactions Bar (Apple iOS 26 inline bar + MusicPlayer micro-animations) */}
       <View style={styles.quickReactRow}>
         <Pressable
           accessibilityRole="button"
@@ -976,14 +1114,16 @@ export default function HymnDetail() {
             },
           ]}
         >
-          <AppMenuIcon
-            ios={hymnIsFav ? 'bookmark.fill' : 'bookmark'}
-            android={hymnIsFav ? 'bookmark' : 'bookmark-border'}
-            size={17}
-            containerSize={19}
-            weight="semibold"
-            color={hymnIsFav ? menuAccent : theme.onSurface}
-          />
+          <Animated.View style={favAnimStyle}>
+            <AppMenuIcon
+              ios={hymnIsFav ? 'bookmark.fill' : 'bookmark'}
+              android={hymnIsFav ? 'bookmark' : 'bookmark-border'}
+              size={17}
+              containerSize={19}
+              weight="semibold"
+              color={hymnIsFav ? menuAccent : theme.onSurface}
+            />
+          </Animated.View>
           <Text
             style={[
               styles.quickReactText,
@@ -998,10 +1138,7 @@ export default function HymnDetail() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t.playerLike}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            reactToHymn(1);
-          }}
+          onPress={handleLikeTap}
           style={({ pressed }) => [
             styles.quickReactChip,
             styles.quickReactIconChip,
@@ -1011,14 +1148,19 @@ export default function HymnDetail() {
             },
           ]}
         >
-          <AppMenuIcon
-            ios={hymnSummary.myReaction === 1 ? 'hand.thumbsup.fill' : 'hand.thumbsup'}
-            android={hymnSummary.myReaction === 1 ? 'thumb-up' : 'thumb-up-off-alt'}
-            size={17}
-            containerSize={19}
-            weight="semibold"
-            color={hymnSummary.myReaction === 1 ? menuAccent : theme.onSurface}
-          />
+          <View style={styles.quickLikeAnchor}>
+            <LikeSparkBurst progress={likeBurst} compact />
+            <Animated.View style={likeAnimStyle}>
+              <AppMenuIcon
+                ios={hymnSummary.myReaction === 1 ? 'hand.thumbsup.fill' : 'hand.thumbsup'}
+                android={hymnSummary.myReaction === 1 ? 'thumb-up' : 'thumb-up-off-alt'}
+                size={17}
+                containerSize={19}
+                weight="semibold"
+                color={hymnSummary.myReaction === 1 ? menuAccent : theme.onSurface}
+              />
+            </Animated.View>
+          </View>
           {hymnSummary.likesCount > 0 ? (
             <Text
               style={[
@@ -1034,10 +1176,7 @@ export default function HymnDetail() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t.playerDislike}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            reactToHymn(-1);
-          }}
+          onPress={handleDislikeTap}
           style={({ pressed }) => [
             styles.quickReactChip,
             styles.quickReactIconChip,
@@ -1047,14 +1186,16 @@ export default function HymnDetail() {
             },
           ]}
         >
-          <AppMenuIcon
-            ios={hymnSummary.myReaction === -1 ? 'hand.thumbsdown.fill' : 'hand.thumbsdown'}
-            android={hymnSummary.myReaction === -1 ? 'thumb-down' : 'thumb-down-off-alt'}
-            size={17}
-            containerSize={19}
-            weight="semibold"
-            color={hymnSummary.myReaction === -1 ? menuAccent : theme.onSurface}
-          />
+          <Animated.View style={dislikeAnimStyle}>
+            <AppMenuIcon
+              ios={hymnSummary.myReaction === -1 ? 'hand.thumbsdown.fill' : 'hand.thumbsdown'}
+              android={hymnSummary.myReaction === -1 ? 'thumb-down' : 'thumb-down-off-alt'}
+              size={17}
+              containerSize={19}
+              weight="semibold"
+              color={hymnSummary.myReaction === -1 ? menuAccent : theme.onSurface}
+            />
+          </Animated.View>
           {isAdmin &&
           typeof hymnSummary.dislikesCount === 'number' &&
           hymnSummary.dislikesCount > 0 ? (
@@ -1067,8 +1208,9 @@ export default function HymnDetail() {
 
       <View style={[styles.quickMenuDivider, { backgroundColor: menuDivider }]} />
 
-      {/* 3. Generous 1-Word Action List (iOS 26 .body 17pt typography + inset dividers) */}
+      {/* 3. Reordered 2-Group Action List (Group 1: Listas · Compartir · Comentarios | Group 2: Proyector · Pantalla completa · Idioma) */}
       <View style={styles.quickActionList}>
+        {/* Group 1 — Organize, Share & Community */}
         <Pressable
           accessibilityRole="button"
           onPress={() => {
@@ -1093,35 +1235,6 @@ export default function HymnDetail() {
           </View>
           <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
             {t.readerAddToPlaylist}
-          </Text>
-        </Pressable>
-
-        <View style={[styles.quickActionInsetDivider, { backgroundColor: menuDivider }]} />
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setQuickMenuOpen(false);
-            setProjectorVisible(true);
-          }}
-          style={({ pressed }) => [
-            styles.quickActionItem,
-            pressed && { backgroundColor: menuPressedBg },
-          ]}
-        >
-          <View style={styles.quickActionIconSlot}>
-            <AppMenuIcon
-              ios="tv"
-              android="present-to-all"
-              size={19}
-              containerSize={22}
-              weight="medium"
-              color={menuAccent}
-            />
-          </View>
-          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
-            {t.readerProjectorAction}
           </Text>
         </Pressable>
 
@@ -1187,6 +1300,37 @@ export default function HymnDetail() {
               </Text>
             </View>
           ) : null}
+        </Pressable>
+
+        {/* Subtle iOS 26 UIMenu group separator */}
+        <View style={[styles.quickMenuGroupBreak, { backgroundColor: menuDivider }]} />
+
+        {/* Group 2 — View & Reading Mode */}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setQuickMenuOpen(false);
+            setProjectorVisible(true);
+          }}
+          style={({ pressed }) => [
+            styles.quickActionItem,
+            pressed && { backgroundColor: menuPressedBg },
+          ]}
+        >
+          <View style={styles.quickActionIconSlot}>
+            <AppMenuIcon
+              ios="tv"
+              android="present-to-all"
+              size={19}
+              containerSize={22}
+              weight="medium"
+              color={menuAccent}
+            />
+          </View>
+          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+            {t.readerProjectorAction}
+          </Text>
         </Pressable>
 
         <View style={[styles.quickActionInsetDivider, { backgroundColor: menuDivider }]} />
@@ -2147,6 +2291,8 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingHorizontal: 2,
     paddingVertical: 1,
+    overflow: 'visible',
+    zIndex: 2,
   },
   quickReactChip: {
     height: 44,
@@ -2157,6 +2303,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    overflow: 'visible',
   },
   quickReactChipFlex: {
     flex: 1,
@@ -2164,6 +2311,11 @@ const styles = StyleSheet.create({
   },
   quickReactIconChip: {
     minWidth: 48,
+  },
+  quickLikeAnchor: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'visible',
   },
   quickReactText: {
     ...fonts.sansSemiBold,
@@ -2179,6 +2331,13 @@ const styles = StyleSheet.create({
   quickMenuDivider: {
     height: StyleSheet.hairlineWidth,
     marginHorizontal: 6,
+  },
+  quickMenuGroupBreak: {
+    height: 5,
+    borderRadius: 3,
+    marginHorizontal: 6,
+    marginVertical: 4,
+    opacity: 0.45,
   },
   quickActionList: {
     gap: 0,

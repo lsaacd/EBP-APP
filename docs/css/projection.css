@@ -7,7 +7,8 @@
    - Real-time 3D physical page-curl overlay (EBPPageFlip) across all 4 themes
    ========================================================================= */
 
-body.projecting { overflow: hidden; }
+html:has(body.projecting),
+body.projecting { overflow: hidden; scrollbar-gutter: auto; }
 
 .projection-screen:has(.projection:not([hidden])) {
   position: fixed;
@@ -42,17 +43,19 @@ body.projecting { overflow: hidden; }
   --proj-font-body: var(--reader-font-body, 'Newsreader', Georgia, serif);
   --proj-font-title: var(--reader-font-title, 'Newsreader', Georgia, serif);
   --proj-font-ui: 'Public Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --proj-leading: 1.34;
 
   position: fixed;
   inset: 0;
   width: 100vw;
   height: 100dvh;
   margin: 0;
-  padding: clamp(56px, 7vh, 88px) clamp(28px, 6vw, 96px) clamp(112px, 14vh, 148px);
+  padding: clamp(48px, 6.5vh, 76px) clamp(28px, 6vw, 96px) clamp(96px, 12.5vh, 134px);
   border: 0;
   box-sizing: border-box;
   overflow: hidden;
-  background: var(--proj-bg);
+  background-color: var(--proj-bg);
+  background-image: radial-gradient(ellipse 74% 64% at 50% 47%, rgba(252, 249, 242, 0.032), transparent 72%);
   color: var(--proj-ink);
   color-scheme: dark;
   display: flex;
@@ -116,6 +119,10 @@ body.projecting { overflow: hidden; }
   --proj-surface-hover: rgba(30, 25, 23, 0.11);
   --proj-shadow: 0 20px 56px rgba(23, 18, 17, 0.12), 0 2px 8px rgba(23, 18, 17, 0.05);
   color-scheme: light;
+}
+
+.projection.projection-light {
+  background-image: radial-gradient(ellipse 76% 68% at 50% 45%, rgba(255, 255, 255, 0.36), transparent 72%);
 }
 
 .projection.is-idle { cursor: none; }
@@ -188,6 +195,36 @@ body.projecting { overflow: hidden; }
   transform: none;
 }
 
+/* ── Floating Top-Right Slide Counter Pill (mirrors top-left Exit) ── */
+.proj-counter {
+  position: fixed;
+  top: 20px;
+  right: 22px;
+  z-index: 12;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--proj-border);
+  background: var(--proj-glass);
+  backdrop-filter: blur(24px) saturate(1.25);
+  -webkit-backdrop-filter: blur(24px) saturate(1.25);
+  color: var(--proj-muted);
+  font: 600 12.5px/1 var(--proj-font-ui);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  box-shadow: var(--proj-shadow);
+  transition: opacity 260ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.projection.is-idle .proj-counter,
+.projection.controls-hidden .proj-counter,
+.projection.is-blank .proj-counter {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
 /* ── Editorial Sanctuary Stage ── */
 .projection-stage {
   width: min(92vw, 1460px);
@@ -206,49 +243,112 @@ body.projecting { overflow: hidden; }
   pointer-events: none;
 }
 
+/* Slide 1: Dignified Opening Header */
 .projection-title {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
   width: min(92vw, 1340px);
-  margin: 0 0 clamp(14px, 2.6vh, 30px);
+  margin: 0 0 clamp(10px, 1.6vh, 18px);
   text-align: center;
 }
 .projection-title-number {
-  font: 700 clamp(11px, 1.05vw, 14px)/1 var(--proj-font-ui);
-  letter-spacing: 0.22em;
+  font: 700 clamp(11px, 0.95vw, 13px)/1 var(--proj-font-ui);
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--proj-muted);
+}
+.projection-title-sep {
+  display: none;
 }
 .projection-title-main {
   max-width: 100%;
   font-family: var(--proj-font-title);
   font-weight: 700;
-  font-size: clamp(26px, 3.4vw, 54px);
+  font-size: clamp(26px, 3.1vw, 48px);
   line-height: 1.08;
   color: var(--proj-title);
   text-wrap: balance;
 }
+.projection-title-rule {
+  display: block;
+  width: clamp(30px, 3vw, 44px);
+  height: 1px;
+  background: var(--proj-border);
+  margin: 0 0 clamp(12px, 2vh, 22px);
+}
+.projection-stage.is-chorus-slide .projection-title-rule {
+  background: var(--proj-accent-border);
+}
 
+/* Slides 2+: Quiet Single-Line Running Header (frees vertical breathing room) */
+.projection-stage.is-continuation .projection-title {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  width: auto;
+  max-width: min(82vw, 940px);
+  margin: 0 0 clamp(10px, 1.7vh, 18px);
+  opacity: 0.68;
+}
+.projection-stage.is-continuation .projection-title-number {
+  font-size: clamp(10.5px, 0.85vw, 12px);
+  letter-spacing: 0.2em;
+  flex-shrink: 0;
+}
+.projection-stage.is-continuation .projection-title-sep {
+  display: inline;
+  color: var(--proj-muted);
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+.projection-stage.is-continuation .projection-title-main {
+  font-size: clamp(13px, 1.15vw, 16px);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--proj-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+}
+.projection-stage.is-continuation .projection-title-rule {
+  display: none;
+}
+
+/* Borderless Editorial Stanza Cue (no pill container) */
 .projection-slide-label {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin: 0 0 clamp(18px, 3vh, 34px);
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: var(--proj-surface);
-  border: 1px solid var(--proj-border);
+  gap: clamp(10px, 1.2vw, 16px);
+  margin: 0 0 clamp(18px, 3.2vh, 38px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--proj-muted);
-  font: 700 clamp(10.5px, 0.9vw, 12.5px)/1 var(--proj-font-ui);
-  letter-spacing: 0.18em;
+  font: 700 clamp(10.5px, 0.85vw, 12px)/1 var(--proj-font-ui);
+  letter-spacing: 0.26em;
   text-transform: uppercase;
 }
+.projection-slide-label::before,
+.projection-slide-label::after {
+  content: '';
+  display: block;
+  width: clamp(20px, 2.2vw, 32px);
+  height: 1px;
+  background: currentColor;
+  opacity: 0.28;
+}
 .projection-slide-label.is-chorus {
-  background: var(--proj-accent-bg);
-  border-color: var(--proj-accent-border);
   color: var(--proj-accent);
+}
+.projection-slide-label.is-chorus::before,
+.projection-slide-label.is-chorus::after {
+  opacity: 0.52;
 }
 
 .projection-lyrics {
@@ -257,11 +357,14 @@ body.projecting { overflow: hidden; }
   white-space: pre-line;
   text-align: center;
   font-family: var(--proj-font-body);
-  line-height: 1.34;
+  line-height: var(--proj-leading, 1.34);
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
 .projection-lyrics:focus { outline: none; }
+.projection.is-bold .projection-lyrics-lines {
+  font-weight: 700;
+}
 .projection-lyrics.is-chorus .projection-lyrics-lines {
   font-style: italic;
 }
@@ -298,11 +401,12 @@ body.projecting { overflow: hidden; }
 /* ── Floating Apple Keynote Glass Control Dock ── */
 .proj-dock-wrap {
   position: fixed;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: 18px;
-  transform: translateX(-50%);
+  margin: 0 auto;
   z-index: 12;
-  width: fit-content;
+  width: max-content;
   max-width: calc(100vw - 24px);
   display: flex;
   flex-direction: column;
@@ -314,7 +418,7 @@ body.projecting { overflow: hidden; }
 .projection.controls-hidden .proj-dock-wrap {
   opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, 14px);
+  transform: translateY(14px);
 }
 
 .proj-dock {
@@ -398,7 +502,8 @@ body.projecting { overflow: hidden; }
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
 }
-.proj-btn:hover:not(:disabled) { background: var(--proj-surface-hover); }
+.proj-btn:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--proj-surface-hover); }
+.proj-btn[aria-pressed="true"]:hover:not(:disabled) { filter: brightness(1.08); }
 .proj-btn:active:not(:disabled) { transform: scale(0.95); }
 .proj-btn:disabled { opacity: 0.32; cursor: default; }
 .proj-btn:focus-visible { outline: 2px solid var(--proj-accent); outline-offset: 2px; }
@@ -425,24 +530,158 @@ body.projecting { overflow: hidden; }
   background: var(--proj-accent-bg);
 }
 
-/* Font Size Pill inside Dock */
+/* Sleek Aa Configurar Texto button in Dock */
+.proj-aa-btn {
+  padding: 0 11px;
+  gap: 6px;
+  background: var(--proj-surface);
+  border-color: var(--proj-border);
+}
+.proj-aa-glyph {
+  font-family: var(--proj-font-title);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.proj-aa-px {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.68;
+  font-variant-numeric: tabular-nums;
+}
+.proj-aa-btn[aria-pressed="true"] .proj-aa-px { opacity: 0.85; }
+
+/* ── Inline Floating Configurar Texto Popover (mirrors mobile ProjectorModal) ── */
+.proj-text-pop {
+  width: min(392px, calc(100vw - 24px));
+  background: var(--proj-glass-strong);
+  backdrop-filter: blur(28px) saturate(1.25);
+  -webkit-backdrop-filter: blur(28px) saturate(1.25);
+  border: 1px solid var(--proj-border);
+  border-radius: 22px;
+  padding: 13px 14px 14px;
+  box-shadow: var(--proj-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  font-family: var(--proj-font-ui);
+}
+.proj-text-pop[hidden] { display: none; }
+.proj-text-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.proj-text-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--proj-ink);
+}
+.proj-text-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.proj-bold-btn {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 9px;
+  background: var(--proj-surface);
+  font-size: 13px;
+}
+.proj-pop-close {
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--proj-surface);
+}
+.proj-pop-close svg { width: 13px; height: 13px; }
+.proj-font-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.proj-font-tile {
+  appearance: none;
+  border: 1px solid var(--proj-border);
+  background: var(--proj-surface);
+  border-radius: 14px;
+  padding: 10px 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  color: var(--proj-ink);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+.proj-font-tile:hover { background: var(--proj-surface-hover); }
+.proj-font-tile:active { transform: scale(0.97); }
+.proj-font-tile[aria-pressed="true"] {
+  background: var(--proj-accent-bg);
+  border-color: var(--proj-accent);
+}
+.proj-font-aa {
+  font-size: 21px;
+  line-height: 1.1;
+  font-weight: 600;
+  color: var(--proj-ink);
+}
+.proj-font-tile[aria-pressed="true"] .proj-font-aa {
+  color: var(--proj-accent);
+}
+.proj-font-lbl {
+  font: 600 11px/1.15 var(--proj-font-ui);
+  color: var(--proj-muted);
+}
+.proj-font-tile[aria-pressed="true"] .proj-font-lbl {
+  color: var(--proj-ink);
+}
+.proj-metrics-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.proj-metrics-row .proj-font-pill {
+  flex: 1.35;
+  justify-content: space-between;
+}
+.proj-metrics-row .proj-leading-pill {
+  flex: 1;
+}
+.proj-leading-val {
+  min-width: 48px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--proj-ink);
+}
+.proj-leading-val.is-modified {
+  color: var(--proj-accent);
+}
+
+/* Font Size & Leading Pills inside Configurar Texto */
 .proj-font-pill {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 2px;
+  padding: 3px;
   border-radius: 13px;
   background: var(--proj-surface);
   border: 1px solid var(--proj-border);
 }
 .proj-font-pill .proj-btn {
   height: 30px;
-  min-width: 30px;
+  min-width: 28px;
   border-radius: 9px;
   padding: 0 7px;
 }
 .proj-size-input {
-  width: 44px;
+  width: 40px;
   height: 30px;
   border: 0;
   background: transparent;
@@ -694,10 +933,12 @@ body.projecting { overflow: hidden; }
 .ebp-curl-proj .ebp-curl-fpage-back { opacity: 0.14; }
 
 @media (max-width: 760px) {
-  .projection { padding: 56px 20px 128px; }
+  .projection { padding: 54px 20px 124px; }
   .proj-exit { top: 12px; left: 12px; height: 36px; padding: 0 12px; font-size: 12px; }
   .proj-exit kbd { display: none; }
+  .proj-counter { top: 12px; right: 12px; height: 36px; padding: 0 12px; font-size: 12px; }
   .proj-dock { padding: 8px 10px; border-radius: 20px; }
   .proj-sep { display: none; }
+  .proj-metrics-row { flex-wrap: wrap; }
   .proj-shortcuts-pop { grid-template-columns: repeat(2, minmax(120px, auto)); gap: 6px 12px; }
 }

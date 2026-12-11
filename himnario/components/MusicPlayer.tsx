@@ -33,7 +33,6 @@ import Animated, {
   interpolate,
   interpolateColor,
   runOnJS,
-  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
@@ -66,6 +65,7 @@ import { offlineAudio } from '../audio/offline-audio';
 import { nativePlayer } from '../audio/native-player';
 import AddToPlaylistModal from './AddToPlaylistModal';
 import ProjectorModal, { type ProjectorStanza } from './ProjectorModal';
+import LikeSparkBurst from './LikeSparkBurst';
 import ShareSheet from './ShareSheet';
 import VerseDiscussionSheet from './VerseDiscussionSheet';
 import AppMenuIcon from './AppMenuIcon';
@@ -169,92 +169,6 @@ function ProjectorIcon({
   );
 }
 
-const LIKE_SPARKS = [
-  { angle: -90, ray: true, color: '#e11d48' },
-  { angle: -45, ray: false, color: '#fb7185' },
-  { angle: 0, ray: true, color: '#dc2626' },
-  { angle: 45, ray: false, color: '#fda4af' },
-  { angle: 90, ray: true, color: '#e11d48' },
-  { angle: 135, ray: false, color: '#fb7185' },
-  { angle: 180, ray: true, color: '#dc2626' },
-  { angle: 225, ray: false, color: '#fda4af' },
-] as const;
-
-function LikeSparkItem({
-  progress,
-  angle,
-  ray,
-  color,
-}: {
-  progress: SharedValue<number>;
-  angle: number;
-  ray: boolean;
-  color: string;
-}) {
-  const rad = (angle * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  const startR = ray ? 13 : 11;
-  const endR = ray ? 27 : 24;
-
-  const animStyle = useAnimatedStyle(() => {
-    const p = progress.value;
-    const dist = interpolate(p, [0, 1], [startR, endR], Extrapolation.CLAMP);
-    const opacity = interpolate(p, [0, 0.12, 0.65, 1], [0, 1, 0.9, 0], Extrapolation.CLAMP);
-    const scale = interpolate(p, [0, 0.25, 1], [0.5, 1.05, 0.35], Extrapolation.CLAMP);
-    return {
-      opacity,
-      transform: [
-        { translateX: cos * dist },
-        { translateY: sin * dist },
-        { rotate: `${angle + 90}deg` },
-        { scale },
-      ],
-    };
-  });
-
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        {
-          position: 'absolute',
-          width: ray ? 2.6 : 4,
-          height: ray ? 7.5 : 4,
-          borderRadius: 2,
-          backgroundColor: color,
-        },
-        animStyle,
-      ]}
-    />
-  );
-}
-
-/** YouTube-style 8-spark Sacred Ink crimson radial burst behind the Like thumb. */
-function LikeSparkBurst({ progress }: { progress: SharedValue<number> }) {
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        width: 68,
-        height: 68,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {LIKE_SPARKS.map((s) => (
-        <LikeSparkItem
-          key={s.angle}
-          progress={progress}
-          angle={s.angle}
-          ray={s.ray}
-          color={s.color}
-        />
-      ))}
-    </View>
-  );
-}
 const CORO_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
 
 function formatChorusLabel(rawLabel: string | undefined, hymnLanguage: 'es' | 'en'): string {

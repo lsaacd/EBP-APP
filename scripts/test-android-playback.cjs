@@ -419,6 +419,23 @@ test('smart search engine matches numbers, accents, typos, lyric snippets, and h
     { text: ' Que Tú Eres Hermoso', highlight: false },
   ]);
   assert(search('10').findIndex(r => r.hymn.id === '10') < search('10').findIndex(r => r.hymn.id === '100'));
+
+  // Lazy-snippet fast path (`includeSnippets: false`) + on-demand `extractLyricSnippet` + `findDidYouMean`
+  const t0 = performance.now();
+  const fastHits = search('a', { field: 'all', includeSnippets: false });
+  const elapsedMs = performance.now() - t0;
+  assert(fastHits.length > 100, 'single-letter query should return hits quickly');
+  assert(fastHits.every(r => r.snippet === ''), 'includeSnippets:false must defer snippet extraction');
+  assert(elapsedMs < 80, `lazy-snippet single-letter search should stay fast (got ${elapsedMs.toFixed(1)}ms)`);
+
+  const lyricFastHits = search(line, { field: 'lyrics', includeSnippets: false });
+  const firstLyricHit = lyricFastHits.find(r => r.hymn.id === '1');
+  assert(firstLyricHit && firstLyricHit.matchedInLyrics === true && firstLyricHit.snippet === '');
+  const lazySnippet = engine.extractLyricSnippet(firstLyricHit.hymn.lyrics, line);
+  assert(lazySnippet.toLowerCase().includes('redentor'));
+
+  const suggestions = engine.findDidYouMean(data, 'aleluyaa', 3);
+  assert(suggestions.length > 0, 'findDidYouMean should return relaxed typo suggestions');
 });
 
 test('audioRegistry.native.ts and audioRegistry.android.ts never import ./audioRegistry (prevents Metro circular self-import crash on iOS/Android)', () => {

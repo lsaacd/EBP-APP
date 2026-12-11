@@ -28,6 +28,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const THEME_LABELS = { obsidiana: 'Obsidiana', pizarra: 'Pizarra', sepia: 'Sepia', marfil: 'Marfil' };
   const PAPER_MAP = { obsidian: 'obsidiana', slate: 'pizarra', sepia: 'sepia', ivory: 'marfil' };
   const DARK_THEMES = new Set(['obsidiana', 'pizarra']);
+  const DEFAULT_LEADING = 1.34;
+  const FONT_TILES = [
+    { id: 'serif', label: 'Clásica', fallbackStack: "'Newsreader', 'New York', ui-serif, Georgia, serif" },
+    { id: 'sans', label: 'Moderna', fallbackStack: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Host Grotesk', 'Segoe UI', sans-serif" },
+    { id: 'rounded', label: 'Suave', fallbackStack: "ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif" },
+  ];
 
   const ICONS = {
     close: '<path d="M18 6 6 18M6 6l12 12"/>',
@@ -72,6 +78,11 @@ document.addEventListener('DOMContentLoaded', () => {
   exitBtn.title = 'Salir · Esc';
   exitBtn.onclick = () => closeProjection();
 
+  // Top-right Slide Counter pill (balances Exit pill & auto-hides on idle)
+  const counterPill = document.createElement('div');
+  counterPill.className = 'proj-counter';
+  counterPill.setAttribute('aria-hidden', 'true');
+
   // Stage
   const stage = document.createElement('div');
   stage.className = 'projection-stage';
@@ -79,9 +90,17 @@ document.addEventListener('DOMContentLoaded', () => {
   heading.className = 'projection-title';
   const numberLabel = document.createElement('span');
   numberLabel.className = 'projection-title-number';
+  const titleSep = document.createElement('span');
+  titleSep.className = 'projection-title-sep';
+  titleSep.setAttribute('aria-hidden', 'true');
+  titleSep.textContent = '·';
   const titleLabel = document.createElement('span');
   titleLabel.className = 'projection-title-main';
-  heading.append(numberLabel, titleLabel);
+  heading.append(numberLabel, titleSep, titleLabel);
+
+  const titleRule = document.createElement('span');
+  titleRule.className = 'projection-title-rule';
+  titleRule.setAttribute('aria-hidden', 'true');
 
   const metaLabel = document.createElement('div');
   metaLabel.className = 'projection-slide-label';
@@ -93,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const lyricsLines = document.createElement('div');
   lyricsLines.className = 'projection-lyrics-lines';
   text.append(lyricsLines);
-  stage.append(heading, metaLabel, text);
+  stage.append(heading, titleRule, metaLabel, text);
 
   // Subtle Sanctuary Watermark
   const branding = document.createElement('p');
@@ -106,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
   toast.setAttribute('role', 'status');
   toast.setAttribute('aria-live', 'polite');
 
-  // Floating Dock + Shortcuts Popover
+  // Floating Dock + Popovers
   const dockWrap = document.createElement('div');
   dockWrap.className = 'proj-dock-wrap';
 
@@ -117,29 +136,19 @@ document.addEventListener('DOMContentLoaded', () => {
   [
     ['← / → / Espacio', 'Cambiar estrofa'],
     ['1–9 / C', 'Estrofa o Coro'],
+    ['T', 'Configurar texto'],
     ['+ / −', 'Tamaño de letra'],
     ['F / P', 'Pantalla completa'],
     ['G', 'Cambiar himno'],
     ['M', 'Cambiar tema'],
     ['O', 'Ocultar letra'],
     ['H', 'Ocultar barra'],
-    ['Esc', 'Salir'],
   ].forEach(([k, lbl]) => {
     const item = document.createElement('span');
     item.className = 'proj-shortcut';
     item.innerHTML = `<kbd>${k}</kbd><span>${lbl}</span>`;
     shortcutsPop.append(item);
   });
-
-  const dock = document.createElement('div');
-  dock.className = 'proj-dock';
-  dock.id = 'projection-controls';
-
-  const nextWhisper = document.createElement('div');
-  nextWhisper.className = 'proj-next-whisper';
-
-  const dockRow = document.createElement('div');
-  dockRow.className = 'proj-dock-row';
 
   const makeBtn = (html, label, title, onClick, extraCls = '') => {
     const b = document.createElement('button');
@@ -153,16 +162,44 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const sep = () => { const s = document.createElement('span'); s.className = 'proj-sep'; s.setAttribute('aria-hidden', 'true'); return s; };
 
-  // Nav + Tabs
-  const navGroup = document.createElement('div');
-  navGroup.className = 'proj-group';
-  const prevBtn = makeBtn(svg('prev'), 'Estrofa anterior', 'Anterior · ←', () => showSlide(index - 1));
-  const tabs = document.createElement('div');
-  tabs.className = 'proj-tabs';
-  const nextBtn = makeBtn(svg('next'), 'Estrofa siguiente', 'Siguiente · → / Espacio', () => showSlide(index + 1));
-  navGroup.append(prevBtn, tabs, nextBtn);
+  // Inline Floating Configurar Texto Popover (mirrors mobile ProjectorModal)
+  const textPop = document.createElement('div');
+  textPop.className = 'proj-text-pop';
+  textPop.hidden = true;
+  textPop.setAttribute('role', 'dialog');
+  textPop.setAttribute('aria-label', 'Configurar Texto');
 
-  // Typography Pill
+  const textPopHead = document.createElement('div');
+  textPopHead.className = 'proj-text-head';
+  const textPopTitle = document.createElement('span');
+  textPopTitle.className = 'proj-text-title';
+  textPopTitle.textContent = 'Configurar Texto';
+  const textPopHeadRight = document.createElement('div');
+  textPopHeadRight.className = 'proj-text-head-right';
+  const boldToggleBtn = makeBtn('<strong>B</strong>', 'Texto en negrita', 'Negrita', () => toggleProjBold(), 'proj-bold-btn');
+  const textPopClose = makeBtn(svg('close'), 'Cerrar configuración de texto', 'Cerrar · Esc', () => setTextPopOpen(false), 'proj-pop-close');
+  textPopHeadRight.append(boldToggleBtn, textPopClose);
+  textPopHead.append(textPopTitle, textPopHeadRight);
+
+  const fontTilesRow = document.createElement('div');
+  fontTilesRow.className = 'proj-font-tiles';
+  const fontTileBtns = {};
+  FONT_TILES.forEach((opt) => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'proj-font-tile';
+    tile.dataset.font = opt.id;
+    const stack = window.EBPCustomizeReading?.getFont?.(opt.id)?.stack || opt.fallbackStack;
+    tile.innerHTML = `<span class="proj-font-aa" style="font-family:${stack.replace(/"/g, '&quot;')}">Aa</span><span class="proj-font-lbl">${opt.label}</span>`;
+    tile.onclick = () => applyProjFont(opt.id);
+    fontTileBtns[opt.id] = tile;
+    fontTilesRow.append(tile);
+  });
+
+  const metricsRow = document.createElement('div');
+  metricsRow.className = 'proj-metrics-row';
+
+  // Size Pill inside Configurar Texto
   const fontPill = document.createElement('div');
   fontPill.className = 'proj-font-pill';
   fontPill.setAttribute('role', 'group');
@@ -179,6 +216,44 @@ document.addEventListener('DOMContentLoaded', () => {
   const incFontBtn = makeBtn('A+', 'Aumentar letra', 'Aumentar letra · +', () => setFont(currentFontPx() + 4));
   const autoFontBtn = makeBtn('Auto', 'Ajustar automáticamente', 'Tamaño automático', () => { manualFont = null; cancelTurn(); render(); });
   fontPill.append(decFontBtn, fontInput, incFontBtn, autoFontBtn);
+
+  // Line Spacing Pill inside Configurar Texto
+  const leadingPill = document.createElement('div');
+  leadingPill.className = 'proj-font-pill proj-leading-pill';
+  leadingPill.setAttribute('role', 'group');
+  leadingPill.setAttribute('aria-label', 'Interlineado');
+  const decLeadingBtn = makeBtn('−', 'Reducir interlineado', 'Reducir interlineado', () => setProjLeading(projLeading - 0.08));
+  const leadingValBtn = makeBtn('1.34×', 'Restablecer interlineado', 'Clic para restablecer', () => setProjLeading(DEFAULT_LEADING), 'proj-leading-val');
+  const incLeadingBtn = makeBtn('+', 'Aumentar interlineado', 'Aumentar interlineado', () => setProjLeading(projLeading + 0.08));
+  leadingPill.append(decLeadingBtn, leadingValBtn, incLeadingBtn);
+
+  metricsRow.append(fontPill, leadingPill);
+  textPop.append(textPopHead, fontTilesRow, metricsRow);
+
+  const dock = document.createElement('div');
+  dock.className = 'proj-dock';
+  dock.id = 'projection-controls';
+
+  const nextWhisper = document.createElement('div');
+  nextWhisper.className = 'proj-next-whisper';
+
+  const dockRow = document.createElement('div');
+  dockRow.className = 'proj-dock-row';
+
+  // Nav + Tabs
+  const navGroup = document.createElement('div');
+  navGroup.className = 'proj-group';
+  const prevBtn = makeBtn(svg('prev'), 'Estrofa anterior', 'Anterior · ←', () => showSlide(index - 1));
+  const tabs = document.createElement('div');
+  tabs.className = 'proj-tabs';
+  const nextBtn = makeBtn(svg('next'), 'Estrofa siguiente', 'Siguiente · → / Espacio', () => showSlide(index + 1));
+  navGroup.append(prevBtn, tabs, nextBtn);
+
+  // Sleek Aa Configurar Texto button in Dock
+  const textCfgBtn = makeBtn('<span class="proj-aa-glyph">Aa</span><span class="proj-aa-px">48</span>', 'Configurar texto', 'Configurar texto · T', () => {
+    setTextPopOpen(textPop.hidden);
+  }, 'proj-aa-btn');
+  const textCfgPx = textCfgBtn.querySelector('.proj-aa-px');
 
   // 4 Theme Swatches
   const themeDots = document.createElement('div');
@@ -206,6 +281,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const fsBtn = makeBtn(svg('expand'), 'Pantalla completa', 'Pantalla completa · F / P', () => toggleFullscreen());
   const helpBtn = makeBtn(svg('help'), 'Atajos de teclado', 'Atajos · ?', () => {
     const nextOpen = shortcutsPop.hidden;
+    if (nextOpen) setTextPopOpen(false);
     shortcutsPop.hidden = !nextOpen;
     helpBtn.setAttribute('aria-pressed', String(nextOpen));
     pokeIdle();
@@ -213,9 +289,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const hideBtn = makeBtn(svg('hide'), 'Ocultar barra', 'Ocultar barra · H', () => setControls(false));
   actionsGroup.append(jumpBtn, blankBtn, fsBtn, helpBtn, hideBtn);
 
-  dockRow.append(navGroup, sep(), fontPill, sep(), themeDots, sep(), actionsGroup);
+  dockRow.append(navGroup, sep(), textCfgBtn, sep(), themeDots, sep(), actionsGroup);
   dock.append(nextWhisper, dockRow);
-  dockWrap.append(shortcutsPop, dock);
+  dockWrap.append(textPop, shortcutsPop, dock);
 
   // Reveal pill (when manually hidden via H)
   const revealBtn = document.createElement('button');
@@ -251,7 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.target === jumpBackdrop) closeJump();
   });
 
-  view.append(progressBar, exitBtn, stage, branding, dockWrap, revealBtn, toast, jumpBackdrop);
+  view.append(progressBar, exitBtn, counterPill, stage, branding, dockWrap, revealBtn, toast, jumpBackdrop);
   screen.append(view);
 
   // State
@@ -259,6 +335,15 @@ document.addEventListener('DOMContentLoaded', () => {
   let index = 0;
   let blank = false;
   let projTheme = 'obsidiana';
+  let projLeading = (() => {
+    try {
+      const saved = parseFloat(localStorage.getItem('ebp-proj-leading') || '');
+      if (Number.isFinite(saved) && saved >= 1.12 && saved <= 1.84) return saved;
+    } catch {}
+    return DEFAULT_LEADING;
+  })();
+  let projFontId = 'serif';
+  let projBold = false;
   let manualFont = null;
   let idleTimer = 0;
   let toastTimer = 0;
@@ -279,6 +364,16 @@ document.addEventListener('DOMContentLoaded', () => {
     toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2600);
   }
 
+  function setTextPopOpen(open) {
+    if (open) {
+      shortcutsPop.hidden = true;
+      helpBtn.setAttribute('aria-pressed', 'false');
+    }
+    textPop.hidden = !open;
+    textCfgBtn.setAttribute('aria-pressed', String(open));
+    pokeIdle();
+  }
+
   function applyTheme(nextTheme, persist = false) {
     projTheme = THEMES.includes(nextTheme) ? nextTheme : 'obsidiana';
     view.dataset.projTheme = projTheme;
@@ -290,13 +385,62 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function syncTextControlsUI() {
+    FONT_TILES.forEach((opt) => {
+      fontTileBtns[opt.id]?.setAttribute('aria-pressed', String(projFontId === opt.id));
+    });
+    boldToggleBtn.setAttribute('aria-pressed', String(projBold));
+    view.classList.toggle('is-bold', projBold);
+    view.style.setProperty('--proj-leading', projLeading.toFixed(2));
+    leadingValBtn.textContent = `${projLeading.toFixed(2)}×`;
+    leadingValBtn.classList.toggle('is-modified', Math.abs(projLeading - DEFAULT_LEADING) >= 0.01);
+  }
+
+  function applyProjFont(id) {
+    projFontId = id;
+    const stack =
+      window.EBPCustomizeReading?.getFont?.(id)?.stack ||
+      FONT_TILES.find((f) => f.id === id)?.fallbackStack;
+    if (stack) {
+      view.style.setProperty('--proj-font-body', stack);
+      view.style.setProperty('--proj-font-title', stack);
+    }
+    window.EBPApp?.setTypography?.({ fontStyle: id });
+    syncTextControlsUI();
+    fitStage();
+  }
+
+  function toggleProjBold() {
+    projBold = !projBold;
+    window.EBPApp?.setTypography?.({ boldText: projBold });
+    syncTextControlsUI();
+    fitStage();
+  }
+
+  function setProjLeading(next) {
+    const clamped = Math.max(1.12, Math.min(1.84, Math.round(next * 100) / 100));
+    projLeading = clamped;
+    try { localStorage.setItem('ebp-proj-leading', clamped.toFixed(2)); } catch {}
+    syncTextControlsUI();
+    fitStage();
+  }
+
   function syncReaderFont() {
+    const typo = window.EBPApp?.getTypography?.();
+    if (typo) {
+      if (typo.fontStyle) projFontId = typo.fontStyle;
+      projBold = Boolean(typo.boldText);
+    }
+    const resolvedStack =
+      window.EBPCustomizeReading?.getFont?.(projFontId)?.stack ||
+      FONT_TILES.find((f) => f.id === projFontId)?.fallbackStack;
     const readerEl = document.getElementById('reader');
     const cs = readerEl ? getComputedStyle(readerEl) : null;
-    const bodyFont = cs?.getPropertyValue('--reader-font-body')?.trim();
-    const titleFont = cs?.getPropertyValue('--reader-font-title')?.trim();
+    const bodyFont = resolvedStack || cs?.getPropertyValue('--reader-font-body')?.trim();
+    const titleFont = resolvedStack || cs?.getPropertyValue('--reader-font-title')?.trim();
     if (bodyFont) view.style.setProperty('--proj-font-body', bodyFont);
     if (titleFont) view.style.setProperty('--proj-font-title', titleFont);
+    syncTextControlsUI();
   }
 
   function cancelTurn() {
@@ -318,12 +462,13 @@ document.addEventListener('DOMContentLoaded', () => {
   function pokeIdle() {
     clearTimeout(idleTimer);
     view.classList.remove('is-idle');
-    if (view.hidden || !jumpBackdrop.hidden || !shortcutsPop.hidden) return;
+    if (view.hidden || !jumpBackdrop.hidden || !shortcutsPop.hidden || !textPop.hidden) return;
     idleTimer = setTimeout(() => {
       if (
         view.hidden ||
         !jumpBackdrop.hidden ||
         !shortcutsPop.hidden ||
+        !textPop.hidden ||
         dockWrap.matches(':hover') ||
         exitBtn.matches(':hover') ||
         document.activeElement === fontInput
@@ -346,6 +491,10 @@ document.addEventListener('DOMContentLoaded', () => {
     ) {
       return;
     }
+    if (!textPop.hidden) {
+      setTextPopOpen(false);
+      return;
+    }
     if (!shortcutsPop.hidden) {
       shortcutsPop.hidden = true;
       helpBtn.setAttribute('aria-pressed', 'false');
@@ -366,6 +515,8 @@ document.addEventListener('DOMContentLoaded', () => {
     view.classList.toggle('controls-hidden', !visible);
     revealBtn.hidden = visible;
     if (!visible) {
+      textPop.hidden = true;
+      textCfgBtn.setAttribute('aria-pressed', 'false');
       shortcutsPop.hidden = true;
       helpBtn.setAttribute('aria-pressed', 'false');
       text.focus({ preventScroll: true });
@@ -429,9 +580,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (manualFont !== null) {
       text.style.fontSize = `${manualFont}px`;
       fontInput.value = String(manualFont);
+      if (textCfgPx) textCfgPx.textContent = String(manualFont);
       return;
     }
-    const maxStageH = view.clientHeight - 175;
+    const maxStageH = view.clientHeight - 165;
     let sz = Math.min(68, Math.max(24, Math.round((window.innerHeight * 0.52) / Math.max(lines, 3.8))));
     text.style.fontSize = `${sz}px`;
     let guard = 0;
@@ -439,7 +591,9 @@ document.addEventListener('DOMContentLoaded', () => {
       sz -= 2;
       text.style.fontSize = `${sz}px`;
     }
-    fontInput.value = String(Math.round(currentFontPx()));
+    const rounded = String(Math.round(currentFontPx()));
+    fontInput.value = rounded;
+    if (textCfgPx) textCfgPx.textContent = rounded;
   }
 
   function render() {
@@ -451,6 +605,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const cur = slides[index];
     const isChorus = Boolean(cur?.chorus);
+    const isContinuation = index > 0;
+    stage.classList.toggle('is-continuation', isContinuation);
+    stage.classList.toggle('is-chorus-slide', isChorus);
     lyricsLines.textContent = cur?.text || '';
     text.classList.toggle('is-chorus', isChorus);
     metaLabel.classList.toggle('is-chorus', isChorus);
@@ -458,6 +615,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     numberLabel.textContent = document.querySelector('#number')?.textContent || '';
     titleLabel.textContent = document.querySelector('#title')?.textContent || '';
+    counterPill.textContent = slides.length ? `${index + 1} / ${slides.length}` : '';
 
     [...tabs.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
     prevBtn.disabled = index <= 0;
@@ -566,6 +724,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function openJump() {
+    textPop.hidden = true;
+    textCfgBtn.setAttribute('aria-pressed', 'false');
     shortcutsPop.hidden = true;
     helpBtn.setAttribute('aria-pressed', 'false');
     jumpBackdrop.hidden = false;
@@ -617,6 +777,8 @@ document.addEventListener('DOMContentLoaded', () => {
     index = 0;
     blank = false;
     manualFont = null;
+    textPop.hidden = true;
+    textCfgBtn.setAttribute('aria-pressed', 'false');
     shortcutsPop.hidden = true;
     helpBtn.setAttribute('aria-pressed', 'false');
     jumpBackdrop.hidden = true;
@@ -635,6 +797,8 @@ document.addEventListener('DOMContentLoaded', () => {
     cancelTurn();
     clearTimeout(idleTimer);
     jumpBackdrop.hidden = true;
+    textPop.hidden = true;
+    textCfgBtn.setAttribute('aria-pressed', 'false');
     shortcutsPop.hidden = true;
     helpBtn.setAttribute('aria-pressed', 'false');
     view.classList.remove('is-idle', 'controls-hidden', 'is-blank');
@@ -665,7 +829,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (key === 'escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (!shortcutsPop.hidden) {
+      if (!textPop.hidden) {
+        setTextPopOpen(false);
+      } else if (!shortcutsPop.hidden) {
         shortcutsPop.hidden = true;
         helpBtn.setAttribute('aria-pressed', 'false');
       } else {
@@ -685,10 +851,11 @@ document.addEventListener('DOMContentLoaded', () => {
       helpBtn.click();
       return;
     }
-    if (['arrowright', 'arrowleft', ' ', 'c', 'f', 'p', 'g', 'm', 'h', 'o', ...'123456789'].includes(key)) {
+    if (['arrowright', 'arrowleft', ' ', 'c', 'f', 'p', 'g', 'm', 'h', 'o', 't', ...'123456789'].includes(key)) {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (key === 'h') setControls(view.classList.contains('controls-hidden'));
+      else if (key === 't') setTextPopOpen(textPop.hidden);
       else if (key === 'o') blankBtn.click();
       else if (key === 'f' || key === 'p') toggleFullscreen();
       else if (key === 'g') openJump();
