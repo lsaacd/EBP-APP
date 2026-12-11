@@ -3,6 +3,15 @@
  * one is saved on the device the first time it plays so it works offline
  * afterwards. "Download all" saves every recording for full offline use.
  *
+ * AGENT NOTE — December 10, 2026 Lossless R2 Silence-Trim (v2) & Throttled Refresh:
+ * • 612 recordings were losslessly trimmed (leading + trailing silence) and
+ *   remuxed with +faststart on Cloudflare R2, bumping AUDIO_REVISIONS to 2 in
+ *   data/audioRegistry.native.ts.
+ * • When refreshOfflineAudio() finds superseded v1 files on a device, it deletes
+ *   the old local files and queues their v2 replacements through a throttled
+ *   2-worker background refresher (STALE_REFRESH_CONCURRENCY = 2) instead of
+ *   firing hundreds of simultaneous downloads at launch.
+ *
  * iOS storage rule: Apple's iOS Data Storage Guidelines require re-downloadable
  * content to be excluded from iCloud backup. On iOS we store recordings in
  * `FileSystem.cacheDirectory` (Library/Caches/hymn-audio/), which iOS excludes
@@ -30,6 +39,7 @@ const BASE_DIR =
     : (FileSystem.documentDirectory || FileSystem.cacheDirectory || '');
 const DIR = `${BASE_DIR}hymn-audio/`;
 const CONCURRENCY = 3;
+const STALE_REFRESH_CONCURRENCY = 2;
 const fileBaseFor = (id: string) => {
   const rev = getHymnAudioRevision(id);
   const revSuffix = rev > 1 ? `_v${rev}` : '';
@@ -54,6 +64,41 @@ let state: DownloadAllState = {
 };
 let cancelRequested = false;
 let dirReady: Promise<void> | null = null;
+const staleRefreshQueue: string[] = [];
+const staleRefreshQueuedSet = new Set<string>();
+let staleRefreshRunning = false;
+let staleRefreshToken = 0;
+
+function enqueueStaleRevisionRefresh(ids: string[]) {
+  if (!ids.length || state.status === 'downloading') return;
+  for (const id of ids) {
+    if (!staleRefreshQueuedSet.has(id) && !savedIdSet.has(id)) {
+      staleRefreshQueuedSet.add(id);
+      staleRefreshQueue.push(id);
+    }
+  }
+  if (staleRefreshRunning || !staleRefreshQueue.length) return;
+  staleRefreshRunning = true;
+  const token = staleRefreshToken;
+  const worker = async () => {
+    while (token === staleRefreshToken && state.status !== 'downloading') {
+      const id = staleRefreshQueue.shift();
+      if (id === undefined) return;
+      staleRefreshQueuedSet.delete(id);
+      await saveHymnAudio(id);
+    }
+  };
+  void Promise.all(
+    Array.from({ length: Math.min(STALE_REFRESH_CONCURRENCY, staleRefreshQueue.length) }, worker),
+  ).finally(() => {
+    if (token === staleRefreshToken) {
+      staleRefreshRunning = false;
+      if (staleRefreshQueue.length && state.status !== 'downloading') {
+        enqueueStaleRevisionRefresh([]);
+      }
+    }
+  });
+}
 
 function update(patch: Partial<DownloadAllState>) {
   state = { ...state, ...patch };
@@ -246,10 +291,9 @@ export async function refreshOfflineAudio(): Promise<void> {
       savedIds: new Set(savedIdSet),
     });
 
-    // Automatically re-download any recordings that had a previous revision saved on this device
-    for (const id of staleIdsToRedownload) {
-      void saveHymnAudio(id);
-    }
+    // Automatically re-download superseded revisions through a bounded 2-worker queue
+    // so users who already saved hundreds of hymns refresh smoothly without flooding bandwidth.
+    enqueueStaleRevisionRefresh(staleIdsToRedownload);
   } catch (error) {
     console.warn('[OfflineAudio] Refresh failed', error);
   }
@@ -295,6 +339,11 @@ export function cancelDownloadAll() {
 /** Removes every saved recording (they will stream again when played). */
 export async function deleteSavedHymnAudio(): Promise<void> {
   cancelRequested = true;
+  staleRefreshToken += 1;
+  staleRefreshQueue.length = 0;
+  staleRefreshQueuedSet.clear();
+  staleRefreshRunning = false;
+  cancelDeferredAudioSaves();
   await Promise.allSettled([...inFlight.values()]);
   await FileSystem.deleteAsync(DIR, { idempotent: true });
   dirReady = null;

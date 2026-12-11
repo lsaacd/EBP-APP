@@ -1,5 +1,19 @@
 # App editing
 
+## December 10, 2026 — Option B Lossless R2 Silence-Trim (`612/655` `v2` Tracks), Throttled 2-Worker Offline Refresh & Zero-Seek Playback (`2.1.0-sdk58-1` iOS OTA #25 + Pages `v57`)
+
+- **Changes (`himnario/data/audioRegistry.native.ts`, `himnario/audio/offline-audio.ts`, `himnario/audio/native-player.ts`, `himnario/audio/android-playback-controller.ts`, `scripts/test-android-playback.cjs`, `docs/index.html`, `docs/js/audio-player.js`, `AGENTS.md`, `CLAUDE.md`, `EAS.md`; deleted `himnario/data/audioLeadTrim.ts` & `docs/js/audio-lead-trim.js`):**
+  - **Lossless R2 Silence Trim (`ebp-himnario-audio`):** Scanned all `655` registered `.m4a` masters at `-52 dB` (`80 ms` leading attack cushion, `600 ms` trailing reverb decay cushion; middle pauses untouched), losslessly trimmed all `612` affected tracks (`325` start + `581` end, removing `2,092 s` / `34.9 min` of dead air total, `0` anomalies) via `ffmpeg -c copy -avoid_negative_ts make_zero -movflags +faststart`, verified `612/612` via `ffprobe` + full-file zero-error AAC decode + `+faststart` box verification, and uploaded `612/612` to R2 (`0` failures). Untouched original masters remain safely in `docs/audio/` in git (never bulk-reupload `docs/audio/` to R2).
+  - **Automatic Throttled v2 Refresh (`audioRegistry.native.ts`, `offline-audio.ts`):** Bumped those `612` IDs to revision `2` (`?v=2`) in `AUDIO_REVISIONS` and replaced the unbounded `staleIdsToRedownload` loop in `refreshOfflineAudio()` with a bounded 2-worker background queue (`STALE_REFRESH_CONCURRENCY = 2`, cancelled cleanly on `deleteSavedHymnAudio()` and skipped while `downloadAllHymnAudio()` runs).
+  - **Zero-Seek Native & Web Playback + Agent Handoff Notes:** Retired temporary OTA #24 JS seek-offset maps (`audioLeadTrim.ts` / `audio-lead-trim.js`), wired `?v=2` cache-busting on web R2 URLs in `docs/js/audio-player.js`, and added explicit agent notes in `audioRegistry.native.ts`, `native-player.ts`, `offline-audio.ts`, `audio-player.js`, `AGENTS.md`, and `CLAUDE.md`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #25 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a2626e-9eb3-7748-9bea-8fac6c5fcbea`** (group `b03cd256-2c38-4ad9-be59-9445f8d278bd`)
+  - Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`, `v57`): **`aaebbad3`** (`https://aaebbad3.ebp-himnario.pages.dev`)
+  - Cloudflare R2 (`ebp-himnario-audio`): `612/612` losslessly trimmed `+faststart` `.m4a` tracks uploaded (`0` failures; live `hymn_1.m4a?v=2` verified at `176.41 s`, `hymn_384.m4a?v=2` at `175.75 s`, both `start_time=0.000000`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings), `node --check docs/js/audio-player.js`, all 16 `scripts/test-*.cjs` suites (`PASS`, including 20/20 in `test-android-playback.cjs`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,515` files), and Metro iOS export (`2,669` modules, `138` assets).
+
+---
+
 ## December 10, 2026 — `v2.1.0` Liquid Glass Cloud Button & Instant-Skip Audio Engine (`2.1.0-sdk58-1` iOS OTA #24), 89 Lossless `+faststart` R2 Uploads & Web `v56` (`Apariencia` / `Personalizar lectura` + Silence Trim & Prefetch)
 
 - **Changes (`himnario/app/hymn/[id].tsx`, `himnario/audio/native-player.ts`, `himnario/audio/android-playback-controller.ts`, `himnario/audio/offline-audio.ts`, `himnario/data/audioLeadTrim.ts`, `scripts/test-android-playback.cjs`, `docs/index.html`, `docs/css/reading-player.css`, `docs/js/library.js`, `docs/js/customize-reading.js`, `docs/js/audio-lead-trim.js`, `docs/js/audio-player.js`):**

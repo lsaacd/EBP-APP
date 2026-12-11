@@ -34,7 +34,10 @@ window.EBPAudio = {
     let dockDismissed = false;
     let playVersion = 0;
     let listsHost = null;
-    let pendingLeadTrim = 0;
+    // AGENT NOTE (Dec 10, 2026): 612/655 recordings on Cloudflare R2 were losslessly
+    // trimmed (leading + trailing silence) and remuxed with +faststart (v2), so ?v=2
+    // busts browser/CDN caches cleanly and tracks start directly on byte 0 (no JS seek).
+    const AUDIO_ASSET_REV = 2;
     let shuffleDeck = [];
     let shuffleKey = '';
     let prefetchTimer = null;
@@ -42,16 +45,14 @@ window.EBPAudio = {
     const prefetchEl = typeof Audio !== 'undefined' ? new Audio() : null;
     if (prefetchEl) prefetchEl.preload = 'auto';
 
-    function leadTrimFor(id) {
-      const map = window.EBP_AUDIO_LEAD_TRIM;
-      const v = map ? Number(map[String(id)]) : 0;
-      return Number.isFinite(v) && v > 0 ? v : 0;
-    }
-
     function audioUrlFor(h) {
       const rawBase = window.EBP_AUDIO_BASE_URL || '/audio/';
       const base = new URL(rawBase.endsWith('/') ? rawBase : `${rawBase}/`, location.origin).href;
-      return new URL(encodeURIComponent(h.audioFile), base).href;
+      const url = new URL(encodeURIComponent(h.audioFile), base);
+      if (AUDIO_ASSET_REV > 1 && /^https?:/i.test(rawBase)) {
+        url.searchParams.set('v', String(AUDIO_ASSET_REV));
+      }
+      return url.href;
     }
 
     function resetShuffleDeck() {
@@ -222,7 +223,6 @@ window.EBPAudio = {
     seek.setAttribute('aria-label', 'Posición del audio');
     seek.oninput = () => {
       if (Number.isFinite(audio.duration)) {
-        pendingLeadTrim = 0;
         audio.currentTime = Number(seek.value);
         syncTime();
       }
@@ -313,7 +313,6 @@ window.EBPAudio = {
     fullSeek.setAttribute('aria-label', 'Posición en el reproductor completo');
     fullSeek.oninput = () => {
       if (Number.isFinite(audio.duration)) {
-        pendingLeadTrim = 0;
         audio.currentTime = Number(fullSeek.value);
         syncTime();
       }
@@ -767,7 +766,6 @@ window.EBPAudio = {
       if (current !== id) {
         audio.pause();
         current = id;
-        pendingLeadTrim = leadTrimFor(id);
         audio.src = audioUrlFor(h);
         audio.playbackRate = playbackRate;
         audio.load();
@@ -842,10 +840,8 @@ window.EBPAudio = {
       const tid = activeTrackId();
       const activeQueue = queue.length ? queue : readerSeq.filter(x => byId.get(x)?.hasAudio);
       if (!tid || !activeQueue.length) return;
-      const trim = leadTrimFor(tid);
-      if (direction < 0 && current && audio.currentTime > trim + 3) {
-        pendingLeadTrim = 0;
-        audio.currentTime = trim;
+      if (direction < 0 && current && audio.currentTime > 3) {
+        audio.currentTime = 0;
         return;
       }
       const nextId = resolveNextTrackId(tid, activeQueue, direction);
@@ -885,18 +881,7 @@ window.EBPAudio = {
       timeReadout.textContent = hasDur ? `${curStr} / ${durStr}` : '0:00 / 0:00';
     }
 
-    audio.addEventListener('loadedmetadata', () => {
-      if (pendingLeadTrim > 0 && Number.isFinite(audio.duration) && pendingLeadTrim < audio.duration - 1) {
-        const target = pendingLeadTrim;
-        pendingLeadTrim = 0;
-        if (audio.currentTime < target - 0.1) {
-          try { audio.currentTime = target; } catch {}
-        }
-      } else {
-        pendingLeadTrim = 0;
-      }
-      syncTime();
-    });
+    audio.addEventListener('loadedmetadata', syncTime);
     audio.addEventListener('durationchange', syncTime);
     audio.addEventListener('timeupdate', syncTime);
     audio.addEventListener('emptied', syncTime);

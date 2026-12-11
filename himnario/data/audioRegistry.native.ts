@@ -6,6 +6,27 @@
 // bundling ~1.3 GB of audio in the app binary, and cache each
 // recording on first play (or via "Download all") in
 // audio/offline-audio.ts.
+//
+// AGENT NOTE — December 10, 2026 Lossless R2 Silence-Trim & +faststart (v2):
+// • 612 of 655 recordings on Cloudflare R2 (listed in TRIMMED_AUDIO_V2_IDS below)
+//   were losslessly trimmed at both start and end using FFmpeg stream copy
+//   (-ss <start> -i in.m4a -t <dur> -c copy -avoid_negative_ts make_zero
+//   -movflags +faststart) at -52 dB with an 80 ms leading attack cushion and
+//   600 ms trailing reverb fade cushion (removing 34.9 minutes of dead air total;
+//   middle musical pauses were NOT touched; zero AAC re-encoding).
+// • All 655 live R2 files now have +faststart (moov atom at byte 0).
+// • Because the R2 .m4a files themselves start on the first note and end cleanly,
+//   the temporary JS seek-offset workaround (audioLeadTrim.ts / audio-lead-trim.js)
+//   was retired. Do NOT add JS silence-seek offsets back.
+// • IMPORTANT: The untouched original master .m4a files remain in docs/audio/
+//   (not overwritten in git to avoid ~600+ duplicate binary blobs in history) so
+//   any single track can always be re-cut from its original master if needed.
+// • Bumping those 612 IDs to revision 2 in AUDIO_REVISIONS appends ?v=2 to R2 URLs
+//   (busting Cloudflare & browser caches) and causes offline-audio.ts's throttled
+//   2-worker refreshOfflineAudio() queue to silently upgrade already-downloaded
+//   offline copies on existing devices without requiring user action.
+// • When adding any NEW hymn recording in the future, always prepare it with
+//   -movflags +faststart (and trim leading/trailing dead air) before R2 upload.
 // ============================================================
 
 export const AUDIO_BASE_URL = 'https://audio.himnarioebp.com/';
@@ -70,12 +91,62 @@ const FILE_NAME_EXCEPTIONS: Record<string, string> = {
 };
 
 /**
- * Optional per-hymn cache-busting revision numbers (e.g. { '198': 2 }).
- * When a recording on Cloudflare R2 is replaced/fixed, bump its revision here
- * and push an OTA update: devices that already downloaded the old recording
- * will automatically replace the local file with the new version.
+ * 612 recordings upgraded on December 10, 2026 on Cloudflare R2 with lossless
+ * leading + trailing silence trim (-52 dB, 80 ms start / 600 ms tail cushion)
+ * and +faststart. Untouched recordings stay on revision 1 so devices never
+ * re-download unchanged files.
  */
-export const AUDIO_REVISIONS: Record<string, number> = {};
+const TRIMMED_AUDIO_V2_IDS: readonly string[] = [
+  '1', '2', '3', '4', '5', '6', '8', '9', '12', '13', '15', '19', '20', '21', '22', '23',
+  '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '35', '36', '37', '38', '40', '41',
+  '43', '44', '46', '47', '48', '49', '50', '51', '52', '53', '55', '56', '57', '58', '59', '60',
+  '61', '62', '63', '64', '65', '66', '68', '69', '70', '71', '72', '73', '74', '75', '76', '77',
+  '78', '79', '80', '81', '82', '83', '84', '85', '86', '87', '88', '89', '90', '91', '92', '93',
+  '94', '95', '96', '97', '98', '100', '103', '104', '105', '106', '107', '109', '110', '111', '112', '113',
+  '114', '116', '117', '118', '120', '121', '122', '123', '125', '126', '128', '129', '130', '132', '133', '134',
+  '135', '136', '137', '138', '139', '140', '141', '142', '143', '144', '145', '146', '147', '148', '149', '150',
+  '151', '152', '154', '156', '157', '158', '159', '160', '161', '162', '163', '164', '165', '166', '167', '169',
+  '170', '171', '172', '173', '175', '176', '177', '178', '179', '180', '181', '182', '183', '184', '185', '186',
+  '187', '188', '189', '190', '191', '192', '193', '194', '195', '197', '198', '199', '200', '201', '202', '203',
+  '205', '206', '207', '208', '209', '210', '211', '212', '213', '215', '216', '217', '218', '219', '220', '221',
+  '222', '223', '224', '225', '226', '227', '228', '229', '230', '231', '232', '233', '234', '236', '237', '238',
+  '239', '240', '242', '243', '244', '245', '246', '247', '248', '249', '250', '251', '253', '254', '255', '256',
+  '257', '258', '259', '260', '261', '262', '263', '264', '265', '266', '267', '268', '269', '270', '271', '272',
+  '273', '274', '276', '277', '278', '279', '280', '281', '283', '284', '285', '286', '287', '288', '289', '290',
+  '291', '292', '294', '297', '298', '299', '301', '303', '304', '305', '306', '307', '309', '310', '311', '312',
+  '313', '314', '315 A', '315 B', '316', '317', '318', '319', '320', '321', '322', '324', '325', '326', '328', '329',
+  '330', '332', '333', '334', '335', '336', '337', '338', '339', '340', '342', '344', '345', '346', '347', '348',
+  '349', '351', '352', '354', '355', '357', '358', '359', '361', '362', '363', '364', '365', '366', '367', '368',
+  '369', '370', '371', '372', '373', '375', '376', '377', '378', '379', '380', '381', '382', '384', '385', '386',
+  '387', '388', '389', '390', '391', '392', '393', '394', '395', '396', '397', '398', '399', '400', '401', '402',
+  '403', '404', '405', '406', '407', '408', '409', '410', '411', '412', '413', '414', '415', '416', '417', '418',
+  '419', '420', '421', '422', '423', '424', '425', '426', '427', '428', '429', '430', '431', '433', '434', '435',
+  '436', '438', '439', '440', '441', '442', '443', '444', '445', '446', '447', '448', '449', '450', '451', '452',
+  '453', '454', '455', '456', '457', '458', '459', '460', '461', '462', '463', '464', '465', '466', '467', '468',
+  '469', '470', '471', '472', '473', '474', '475', '476', '477', '478', '479', '480', '482', '483', '484', '486',
+  '487', '488', '489', '490', '491', '492', '493', '494', '495', '496', '497', '498', '499', '500', '501', '502',
+  '504', '505', '506', '507', '508', '509', '510', '511', '512', '513', '514', '515', '516', '517', '518', '519',
+  '520', '521', '522', '523', '526', '527', '528', '529', '530', '531', '532', '533', '534', '535', '536', '537',
+  '538', '539', '540', '541', '542', '545', '546', '547', '548', '549', '550', '552', '553', '554', '555', '556',
+  '558', '559', '560', '561', '562', '563', '564', '565', '566', '567', '568', '569', '570', '571', '572', '573',
+  '574', '575', '576', '577', '578', '579', '580', '581', '582', '583', '584', '585', '586', '587', '588', '589',
+  '590', '591', '592', '593', '594', '595', '596', '597', '598', '599', '601', '602', '604', '605', '608', '609',
+  '610', '611', '612', '613', '615', '616', '617', '618', '619', '620', '621', '622', '623', '624', '625', '626',
+  '627', '628', '629', '630', '631', '632', '633', '634', '635', '636', 'E9', 'E19', 'E20', 'E27', 'E28', 'E29',
+  'E30', 'E31', 'E32', 'E33', 'E34', 'E35', 'E38', 'E39', 'E40', 'E41', 'E42', 'E43', 'E44', 'E46', 'E48', 'E49',
+  'E50', 'E51', 'E52', 'E53', 'E54', 'E56', 'E57', 'E58', 'E60', 'E61', 'E62', 'E63', 'E64', 'E65', 'E66', 'E67',
+  'E68', 'E69', 'E70', 'E73',
+];
+
+/**
+ * Per-hymn cache-busting revision numbers (e.g. { '1': 2 }).
+ * When a recording on Cloudflare R2 is replaced/trimmed, bump its revision here
+ * and push an OTA update: devices that already downloaded an older revision
+ * automatically swap to the new file via offline-audio.ts (throttled to 2 workers).
+ */
+export const AUDIO_REVISIONS: Record<string, number> = Object.fromEntries(
+  TRIMMED_AUDIO_V2_IDS.map(id => [id, 2] as const),
+);
 
 /** Current revision number for a hymn's audio recording (defaults to 1). */
 export const getHymnAudioRevision = (hymnId: string): number =>

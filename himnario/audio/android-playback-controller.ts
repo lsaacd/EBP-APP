@@ -22,7 +22,6 @@ export interface PlaybackDriver {
   syncUpcoming?(nextId: string | null): Promise<void> | void;
   prefetch?(id: string): void;
   prefetchNeighbors?(ids: string[]): void;
-  getLeadTrim?(id: string): number;
   play(): Promise<void>;
   pause(): Promise<void>;
   reset(): Promise<void>;
@@ -122,12 +121,6 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
       next = (next + ids.length) % ids.length;
     }
     return ids[next] ?? null;
-  }
-
-  function startPositionFor(id: string | null): number {
-    if (!id || !driver.getLeadTrim) return 0;
-    const trim = driver.getLeadTrim(id);
-    return Number.isFinite(trim) && trim > 0 ? trim : 0;
   }
 
   function scheduleLookahead(id: string) {
@@ -247,7 +240,7 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
         await load(state.currentHymnId, undefined, gen);
       } else {
         if (reachedTrackEnd) {
-          await driver.seek(startPositionFor(state.currentHymnId));
+          await driver.seek(0);
           reachedTrackEnd = false;
         }
         await driver.play();
@@ -271,7 +264,7 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
         return;
       }
       if (reachedTrackEnd) {
-        await driver.seek(startPositionFor(state.currentHymnId));
+        await driver.seek(0);
         reachedTrackEnd = false;
         await driver.play();
         if (state.playbackRate !== 1 && driver.setRate) {
@@ -344,7 +337,7 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
       if (!state.currentHymnId) return;
       if (state.repeatMode === 'one') {
         reachedTrackEnd = false;
-        await driver.seek(startPositionFor(state.currentHymnId));
+        await driver.seek(0);
         await driver.play();
         if (state.playbackRate !== 1 && driver.setRate) {
           await driver.setRate(state.playbackRate);
@@ -370,10 +363,6 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
       update({ currentHymnId: id, isPlaying: true, isLoading: false, error: null });
       return command(async () => {
         if (state.currentHymnId !== id) return;
-        const leadTrim = startPositionFor(id);
-        if (leadTrim > 0) {
-          await driver.seek(leadTrim);
-        }
         if (state.playbackRate !== 1 && driver.setRate) {
           await driver.setRate(state.playbackRate);
         }

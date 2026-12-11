@@ -1,8 +1,24 @@
+/**
+ * Native audio driver (iOS AVQueuePlayer + Android ExoPlayer via react-native-track-player).
+ *
+ * AGENT NOTE — December 10, 2026 Instant-Skip & Lossless R2 Trim Architecture:
+ * • Low-latency startup: `waitForBuffer: false` disables iOS AVPlayer's stall-wait
+ *   (`automaticallyWaitsToMinimizeStalling = false`), and `playBuffer: 0.5` lowers
+ *   Android ExoPlayer's startup buffer from 2.5 s to 0.5 s.
+ * • Zero-teardown sliding queue (`[prev?, current, next?]`): NEVER call `TrackPlayer.reset()`
+ *   between skips — on iOS `reset()` sets `currentItem = nil`, which deactivates the
+ *   AirPods `AVAudioSession` and causes Bluetooth renegotiation lag. We instead advance
+ *   via `skipToNext()` / `skipToPrevious()` / `skip()`, or swap non-adjacent tracks in-place
+ *   with `TrackPlayer.load(track)`, reserving `reset()` strictly for explicit Stop/clear.
+ * • No JS silence-seek offsets: all 612 recordings with leading/trailing dead air were
+ *   losslessly trimmed directly on Cloudflare R2 (`?v=2` in `data/audioRegistry.native.ts`)
+ *   with `+faststart` (`moov` at byte 0), so every recording begins on byte 0 and hands off
+ *   gaplessly via `Event.PlaybackActiveTrackChanged` with zero `seekTo` latency.
+ */
 import TrackPlayer, { AppKilledPlaybackBehavior, Capability, Event, RepeatMode, State } from 'react-native-track-player';
 import { Asset } from 'expo-asset';
 import { hymnsData, estribillosData } from '../data/alabanzasPaginas';
 import { hasHymnAudio } from '../data/audioRegistry';
-import { getHymnAudioLeadTrim } from '../data/audioLeadTrim';
 import {
   cancelDeferredAudioSaves,
   peekPlaybackUri,
@@ -17,7 +33,6 @@ let cachedArtworkPromise: Promise<string | undefined> | null = null;
 let trackTitleResolver: ((id: string, fallbackTitle: string) => string) | null = null;
 
 // Sliding native queue & smart background prefetch state
-let pendingLeadTrim: { id: string; target: number } | null = null;
 let upcomingSyncGen = 0;
 let prefetchGen = 0;
 let prefetchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -113,27 +128,6 @@ async function buildTrackForLookahead(id: string) {
   return { id, url, title, artist, artwork };
 }
 
-function armLeadTrim(id: string): number {
-  const target = getHymnAudioLeadTrim(id);
-  pendingLeadTrim = target > 0 ? { id, target } : null;
-  return target;
-}
-
-async function applyPendingLeadTrimIfNeeded() {
-  const trim = pendingLeadTrim;
-  if (!trim) return;
-  pendingLeadTrim = null;
-  try {
-    if (typeof TrackPlayer.getProgress === 'function') {
-      const { position } = await TrackPlayer.getProgress();
-      if (Number.isFinite(position) && position >= trim.target - 0.12) return;
-    }
-    await TrackPlayer.seekTo(trim.target);
-  } catch {
-    // Ignore transient seek races during rapid track switches.
-  }
-}
-
 /** Keeps at most 1 previous track behind the active item so the native queue stays <= 3 items. */
 async function trimOldHistory() {
   if (!hasSlidingQueueApi() || typeof TrackPlayer.remove !== 'function') return;
@@ -227,11 +221,9 @@ function scheduleNeighborPrefetch(ids: string[]) {
 
 export const nativePlayer = createAndroidPlaybackController({
   prepare,
-  getLeadTrim: getHymnAudioLeadTrim,
   async load(id: string, options?: LoadOptions) {
     clearPendingPrefetch();
     upcomingSyncGen += 1;
-    const leadTrim = armLeadTrim(id);
 
     // Fast path: reuse warm native queue via skipToNext / skipToPrevious / skip / in-place load
     // without calling reset() (which deactivates iOS AVAudioSession on AirPods!).
@@ -243,14 +235,13 @@ export const nativePlayer = createAndroidPlaybackController({
 
       if (typeof activeIdx === 'number' && queue.length > 0) {
         const direction = options?.direction;
-        const initPos = leadTrim > 0 ? leadTrim : -1;
 
         if (
           direction === 1 &&
           queue[activeIdx + 1]?.id === id &&
           typeof TrackPlayer.skipToNext === 'function'
         ) {
-          await TrackPlayer.skipToNext(initPos);
+          await TrackPlayer.skipToNext();
           // Trigger deferred offline save in case the pre-queued track was still streaming remotely
           void resolvePlaybackUri(id, { deferSaveMs: SELF_CACHE_DEFER_MS }).catch(() => {});
           void trimOldHistory();
@@ -263,14 +254,14 @@ export const nativePlayer = createAndroidPlaybackController({
           queue[activeIdx - 1]?.id === id &&
           typeof TrackPlayer.skipToPrevious === 'function'
         ) {
-          await TrackPlayer.skipToPrevious(initPos);
+          await TrackPlayer.skipToPrevious();
           void resolvePlaybackUri(id, { deferSaveMs: SELF_CACHE_DEFER_MS }).catch(() => {});
           return;
         }
 
         const existingIdx = queue.findIndex(item => item?.id === id);
         if (existingIdx >= 0 && existingIdx !== activeIdx && typeof TrackPlayer.skip === 'function') {
-          await TrackPlayer.skip(existingIdx, initPos);
+          await TrackPlayer.skip(existingIdx);
           void resolvePlaybackUri(id, { deferSaveMs: SELF_CACHE_DEFER_MS }).catch(() => {});
           void trimOldHistory();
           return;
@@ -279,9 +270,6 @@ export const nativePlayer = createAndroidPlaybackController({
         if (typeof TrackPlayer.load === 'function') {
           const track = await buildTrackForActive(id);
           await TrackPlayer.load(track);
-          if (leadTrim > 0) {
-            await TrackPlayer.seekTo(leadTrim);
-          }
           if (typeof TrackPlayer.removeUpcomingTracks === 'function') {
             await TrackPlayer.removeUpcomingTracks();
           }
@@ -295,9 +283,6 @@ export const nativePlayer = createAndroidPlaybackController({
         await TrackPlayer.reset();
       }
       await TrackPlayer.add(track);
-      if (leadTrim > 0) {
-        await TrackPlayer.seekTo(leadTrim);
-      }
       return;
     }
 
@@ -305,9 +290,6 @@ export const nativePlayer = createAndroidPlaybackController({
     const track = await buildTrackForActive(id);
     await TrackPlayer.reset();
     await TrackPlayer.add(track);
-    if (leadTrim > 0) {
-      await TrackPlayer.seekTo(leadTrim);
-    }
   },
   syncUpcoming: syncUpcomingTrack,
   prefetchNeighbors: scheduleNeighborPrefetch,
@@ -322,17 +304,12 @@ export const nativePlayer = createAndroidPlaybackController({
   async reset() {
     clearPendingPrefetch();
     upcomingSyncGen += 1;
-    pendingLeadTrim = null;
     if (typeof cancelDeferredAudioSaves === 'function') {
       cancelDeferredAudioSaves();
     }
     if (ready) await TrackPlayer.reset();
   },
-  seek(position) {
-    // Manual seek always takes precedence over automatic leading-silence jump.
-    pendingLeadTrim = null;
-    return TrackPlayer.seekTo(position);
-  },
+  seek: position => TrackPlayer.seekTo(position),
   async setRate(rate) { if (ready) await TrackPlayer.setRate(rate); },
   getPlayWhenReady: () => TrackPlayer.getPlayWhenReady(),
   async setRepeatOne(enabled) { await TrackPlayer.setRepeatMode(enabled ? RepeatMode.Track : RepeatMode.Off); },
@@ -365,18 +342,8 @@ export function registerPlaybackService() {
     });
   }
   TrackPlayer.addEventListener(Event.PlaybackState, event => {
-    if (event.state === State.Error) {
-      pendingLeadTrim = null;
-      nativePlayer.playbackError(event.error);
-    } else {
-      if (
-        pendingLeadTrim &&
-        (event.state === State.Ready || event.state === State.Playing)
-      ) {
-        void applyPendingLeadTrimIfNeeded();
-      }
-      nativePlayer.playbackState(event.state === State.Playing, event.state === State.Loading || event.state === State.Buffering);
-    }
+    if (event.state === State.Error) nativePlayer.playbackError(event.error);
+    else nativePlayer.playbackState(event.state === State.Playing, event.state === State.Loading || event.state === State.Buffering);
   });
 }
 

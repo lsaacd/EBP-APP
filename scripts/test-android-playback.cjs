@@ -221,16 +221,11 @@ test('native adapter registers each notification handler once, retries failed se
       events.set(event, handler);
     },
   };
-  const leadTrim = loadTS('data/audioLeadTrim.ts');
-  assert.ok(leadTrim.getHymnAudioLeadTrim('1') >= 1.5, 'Hymn 1 should have measured leading-silence trim');
-  assert.equal(leadTrim.getHymnAudioLeadTrim('999999'), 0);
-
   const adapter = loadTS('audio/native-player.ts', {
     'react-native-track-player': { default: native, __esModule: true, Event: constants, Capability: {}, RepeatMode: {}, AppKilledPlaybackBehavior: {}, State: { Playing: 'playing', Loading: 'loading', Buffering: 'buffering', Ready: 'ready', Error: 'error' } },
     'expo-asset': { Asset: { fromModule: () => ({ localUri: 'file:///audio.m4a' }) } },
     '../data/alabanzasPaginas': { hymnsData: [{ id: '1' }, { id: '2' }, { id: '3' }], estribillosData: [] },
     '../data/audioRegistry': { getHymnAudio: () => 1, hasHymnAudio: () => true },
-    '../data/audioLeadTrim': leadTrim,
     './android-playback-controller': core,
     './offline-audio': {
       resolvePlaybackUri: async id => `https://audio.example/hymn_${id}.m4a`,
@@ -421,8 +416,62 @@ test('audioRegistry.native.ts and audioRegistry.android.ts never import ./audioR
   assert(!/from\s+['"]\.\/audioRegistry['"]/.test(nativeSrc), 'audioRegistry.native.ts must not import ./audioRegistry');
   assert(!/from\s+['"]\.\/audioRegistry['"]/.test(androidSrc), 'audioRegistry.android.ts must not import ./audioRegistry');
   const reg = loadTS('data/audioRegistry.native.ts');
-  assert.equal(reg.getHymnAudio('1'), 'https://audio.himnarioebp.com/hymn_1.m4a');
+  assert.equal(reg.getHymnAudioRevision('1'), 2);
+  assert.equal(reg.getHymnAudio('1'), 'https://audio.himnarioebp.com/hymn_1.m4a?v=2');
   assert(reg.getAllAudioIds().length > 500);
+});
+
+test('stale revision auto-refresh deletes old v1 files and throttles v2 re-downloads to at most 2 concurrent workers', async () => {
+  const files = new Map([
+    ['file:///docs/hymn-audio/hymn_1.m4a', 1000],
+    ['file:///docs/hymn-audio/hymn_2.m4a', 1000],
+    ['file:///docs/hymn-audio/hymn_3.m4a', 1000],
+    ['file:///docs/hymn-audio/hymn_E1.m4a', 1000],
+  ]);
+  let active = 0;
+  let maxConcurrent = 0;
+  const fsMock = {
+    documentDirectory: 'file:///docs/',
+    cacheDirectory: 'file:///caches/',
+    async makeDirectoryAsync() {},
+    async getInfoAsync(p) {
+      if (p.endsWith('/')) return { exists: true, isDirectory: true };
+      return files.has(p) ? { exists: true, isDirectory: false, size: files.get(p) } : { exists: false };
+    },
+    async downloadAsync(_url, p) {
+      active += 1;
+      if (active > maxConcurrent) maxConcurrent = active;
+      await new Promise(resolve => setTimeout(resolve, 15));
+      files.set(p, 900);
+      active -= 1;
+      return { status: 200 };
+    },
+    async deleteAsync(p) { files.delete(p); },
+    async moveAsync({ from, to }) { files.set(to, files.get(from)); files.delete(from); },
+    async writeAsStringAsync(p, text) { files.set(p, text.length); },
+    async readDirectoryAsync(dir) {
+      return [...files.keys()].filter(k => k.startsWith(dir)).map(k => k.slice(dir.length));
+    },
+  };
+  const ids = ['1', '2', '3', 'E1'];
+  const offline = loadTS('audio/offline-audio.ts', {
+    'react-native': { Platform: { OS: 'android' } },
+    'expo-file-system/legacy': fsMock,
+    '../data/audioRegistry.native': {
+      getAllAudioIds: () => ids,
+      getHymnAudio: id => `https://audio.example/hymn_${id}.m4a?v=2`,
+      getHymnAudioRevision: () => 2,
+    },
+  });
+  await offline.refreshOfflineAudio();
+  // Wait for throttled background queue to finish all 4 upgrades
+  for (let i = 0; i < 40 && offline.offlineAudio.getSnapshot().saved < 4; i++) {
+    await new Promise(resolve => setTimeout(resolve, 15));
+  }
+  assert.equal(offline.offlineAudio.getSnapshot().saved, 4);
+  assert.ok(maxConcurrent <= 2, `Expected max 2 concurrent background refreshes, got ${maxConcurrent}`);
+  assert.ok(files.has('file:///docs/hymn-audio/hymn_1_v2.m4a'));
+  assert.ok(!files.has('file:///docs/hymn-audio/hymn_1.m4a'));
 });
 
 test('favorites custom queue skips directly to the next favorite and setShuffle sets mode deterministically', async () => {
