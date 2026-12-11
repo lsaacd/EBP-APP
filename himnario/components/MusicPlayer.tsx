@@ -286,7 +286,7 @@ const formatTime = (ms: number): string => {
 // ProgressSection — isolated to prevent full-player re-renders
 // ─────────────────────────────────────────────────────────────
 const ProgressSection = React.memo(function ProgressSection({
-  audioAvailable, active, isLoading = false,
+  audioAvailable, active,
 }: {
   active: boolean;
   audioAvailable: boolean;
@@ -294,10 +294,6 @@ const ProgressSection = React.memo(function ProgressSection({
 }) {
   const [{position,duration},setProgress] = useState({position:0,duration:0});
   useEffect(() => {
-    if (isLoading) {
-      setProgress({ position: 0, duration: 0 });
-      return;
-    }
     if (!active) return;
     let cancelled = false, busy = false;
     const poll = async () => {
@@ -309,7 +305,7 @@ const ProgressSection = React.memo(function ProgressSection({
     };
     void poll(); const timer = setInterval(() => void poll(),250);
     return () => { cancelled = true; clearInterval(timer); };
-  },[active, isLoading]);
+  },[active]);
   
   const isSeekingRef = useRef(false);
   const pendingSeek = useRef<number | null>(null);
@@ -365,7 +361,7 @@ const ProgressSection = React.memo(function ProgressSection({
             minimumTrackTintColor={audioAvailable ? '#ffffff' : 'rgba(255,255,255,0.2)'}
             maximumTrackTintColor="rgba(255,255,255,0.2)"
             thumbTintColor={audioAvailable ? '#ffffff' : 'transparent'}
-            disabled={!audioAvailable || isLoading}
+            disabled={!audioAvailable}
           />
         </View>
       </GestureDetector>
@@ -445,6 +441,18 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
   } = useNowPlaying();
 
   const [sleepNowMs, setSleepNowMs] = useState(() => Date.now());
+  const [showBufferSpinner, setShowBufferSpinner] = useState(false);
+
+  // Grace-period buffering spinner: only appear if a slow network load takes >450 ms
+  // so local/prefetched/faststart skips stay completely flicker-free like Spotify/YouTube Music.
+  useEffect(() => {
+    if (!isLoading) {
+      setShowBufferSpinner(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowBufferSpinner(true), 450);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
   useEffect(() => {
     if (sleepTimer.mode !== 'deadline') return;
     setSleepNowMs(Date.now());
@@ -1190,18 +1198,18 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 />
               </TouchableOpacity>
 
-              {/* Play / Pause */}
+              {/* Play / Pause — Grace-period buffering (>450 ms only) with zero flicker or dimming */}
               <TouchableOpacity
                 onPress={handlePlayPause}
-                disabled={!audioAvailable || isLoading}
+                disabled={!audioAvailable}
                 style={[
                   styles.playBtn,
-                  { opacity: audioAvailable && !isLoading ? 1 : 0.35 }
+                  { opacity: audioAvailable ? 1 : 0.35 }
                 ]}
                 id="music-player-playpause"
               >
-                {isLoading ? (
-                  <ActivityIndicator size={34} color="#000" />
+                {showBufferSpinner ? (
+                  <ActivityIndicator size={32} color="#000" />
                 ) : (
                   <MaterialIcons
                     name={isPlaying ? 'pause' : 'play-arrow'}

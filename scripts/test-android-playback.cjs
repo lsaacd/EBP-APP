@@ -55,7 +55,18 @@ test('background skip works after the UI unsubscribes, and reopening does not re
 test('rapid skips coalesce to the final target and skip recordings that are unavailable', async () => {
   const { player, loads } = fixture();
   await player.open('1');
+  const observedPlaying = [];
+  const unsub = player.subscribe(() => { observedPlaying.push(player.getSnapshot().isPlaying); });
   await Promise.all([player.next(), player.next()]);
+  // Transient Buffering and Ready events while playing must never flicker isPlaying false
+  player.playbackState(false, true, false);
+  player.playbackState(false, false, false);
+  assert.ok(observedPlaying.every(p => p === true), 'skips & transient buffers must never flicker isPlaying to false');
+  assert.equal(player.getSnapshot().isPlaying, true);
+  // Explicit native pause (e.g. AirPods removed) still flips isPlaying false
+  player.playbackState(false, false, true);
+  assert.equal(player.getSnapshot().isPlaying, false);
+  unsub();
   assert.deepEqual(loads, ['1', '4']);
   assert.equal(player.getSnapshot().currentHymnId, '4');
 });

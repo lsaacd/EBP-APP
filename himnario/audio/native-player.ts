@@ -343,7 +343,15 @@ export function registerPlaybackService() {
   }
   TrackPlayer.addEventListener(Event.PlaybackState, event => {
     if (event.state === State.Error) nativePlayer.playbackError(event.error);
-    else nativePlayer.playbackState(event.state === State.Playing, event.state === State.Loading || event.state === State.Buffering);
+    else {
+      const isPlaying = event.state === State.Playing;
+      const isLoading = event.state === State.Loading || event.state === State.Buffering;
+      const explicitlyPaused =
+        event.state === State.Paused ||
+        event.state === State.Stopped ||
+        event.state === State.Ended;
+      nativePlayer.playbackState(isPlaying, isLoading, explicitlyPaused);
+    }
   });
 }
 

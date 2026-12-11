@@ -55,6 +55,7 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
   let resumeAfterInterruption = false;
   let activeLoads = 0;
   let reachedTrackEnd = false;
+  let desiredPlaying = false;
   let loadGeneration = 0;
   let shuffleOrder: string[] = [];
   let shufflePoolKey = '';
@@ -68,6 +69,7 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
   function command(action: () => Promise<void>): Promise<void> {
     const result = pending.then(action).catch(error => {
       driver.report(error);
+      desiredPlaying = false;
       update({ isLoading: false, isPlaying: false, error: 'No se pudo reproducir el audio. Intenta nuevamente.' });
     });
     pending = result;
@@ -157,7 +159,10 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
     if (!driver.hasAudio(id)) throw new Error(`No recording registered for ${id}`);
     activeLoads += 1;
     reachedTrackEnd = false;
-    update({ currentHymnId: id, isLoading: true, isPlaying: false, error: null });
+    desiredPlaying = true;
+    // Keep isPlaying optimistic (Spotify/YouTube Music pattern) so skipping tracks
+    // never flickers the Play/Pause button (❚❚ -> ▶ -> ❚❚) during fast transitions.
+    update({ currentHymnId: id, isLoading: true, isPlaying: true, error: null });
     try {
       await driver.prepare();
       if (generation !== undefined && generation !== loadGeneration) return;
@@ -175,6 +180,7 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
         await driver.setRate(state.playbackRate);
       }
       if (generation !== undefined && generation !== loadGeneration) return;
+      desiredPlaying = true;
       update({ currentHymnId: id, isPlaying: true, isLoading: false });
       scheduleLookahead(id);
     } finally {
@@ -185,8 +191,9 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
   function startTrackLoad(id: string, direction?: 1 | -1) {
     const gen = ++loadGeneration;
     reachedTrackEnd = false;
-    // Optimistically update currentHymnId on tap so UI title/lyrics/mini-player snap immediately
-    update({ currentHymnId: id, isLoading: true, error: null });
+    desiredPlaying = true;
+    // Optimistically update currentHymnId and keep isPlaying true so MiniPlayer/MusicPlayer stay rock-steady
+    update({ currentHymnId: id, isLoading: true, isPlaying: true, error: null });
     return command(() => load(id, direction, gen));
   }
 
@@ -243,6 +250,7 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
           await driver.seek(0);
           reachedTrackEnd = false;
         }
+        desiredPlaying = true;
         await driver.play();
         if (state.playbackRate !== 1 && driver.setRate) {
           await driver.setRate(state.playbackRate);
@@ -252,8 +260,9 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
     }),
     pause: () => command(async () => {
       resumeAfterInterruption = false;
+      desiredPlaying = false;
       await driver.pause();
-      update({ isPlaying: false });
+      update({ isPlaying: false, isLoading: false });
     }),
     toggle: () => command(async () => {
       resumeAfterInterruption = false;
@@ -266,6 +275,7 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
       if (reachedTrackEnd) {
         await driver.seek(0);
         reachedTrackEnd = false;
+        desiredPlaying = true;
         await driver.play();
         if (state.playbackRate !== 1 && driver.setRate) {
           await driver.setRate(state.playbackRate);
@@ -274,21 +284,26 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
         return;
       }
       const playing = await driver.getPlayWhenReady();
-      if (playing) await driver.pause();
-      else {
+      if (playing) {
+        desiredPlaying = false;
+        await driver.pause();
+      } else {
+        desiredPlaying = true;
         await driver.play();
         if (state.playbackRate !== 1 && driver.setRate) {
           await driver.setRate(state.playbackRate);
         }
       }
-      update({ isPlaying: !playing });
+      update({ isPlaying: !playing, isLoading: false });
     }),
     clear: () => {
       loadGeneration += 1;
+      desiredPlaying = false;
       resetShuffleDeck();
       return command(async () => {
         resumeAfterInterruption = false;
         reachedTrackEnd = false;
+        desiredPlaying = false;
         await driver.reset();
         update({ currentHymnId: null, currentQueueIds: null, isPlaying: false, isLoading: false, error: null });
       });
@@ -333,10 +348,14 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
       }
     }),
     ended: () => command(async () => {
-      update({ isPlaying: false });
-      if (!state.currentHymnId) return;
+      if (!state.currentHymnId) {
+        desiredPlaying = false;
+        update({ isPlaying: false });
+        return;
+      }
       if (state.repeatMode === 'one') {
         reachedTrackEnd = false;
+        desiredPlaying = true;
         await driver.seek(0);
         await driver.play();
         if (state.playbackRate !== 1 && driver.setRate) {
@@ -351,6 +370,8 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
           await load(targetId, 1, gen);
         } else {
           reachedTrackEnd = true;
+          desiredPlaying = false;
+          update({ isPlaying: false, isLoading: false });
         }
       }
     }),
@@ -360,6 +381,7 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
         return Promise.resolve();
       }
       reachedTrackEnd = false;
+      desiredPlaying = true;
       update({ currentHymnId: id, isPlaying: true, isLoading: false, error: null });
       return command(async () => {
         if (state.currentHymnId !== id) return;
@@ -372,29 +394,50 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
     interrupt: (event: { paused: boolean; permanent: boolean }) => command(async () => {
       if (event.permanent) {
         resumeAfterInterruption = false;
+        desiredPlaying = false;
         await driver.pause();
         update({ isPlaying: false });
       } else if (event.paused) {
         // Repeated loss events must not overwrite the original resume intent.
         resumeAfterInterruption = resumeAfterInterruption || await driver.getPlayWhenReady();
+        desiredPlaying = false;
         await driver.pause();
         update({ isPlaying: false });
       } else if (resumeAfterInterruption) {
         resumeAfterInterruption = false;
+        desiredPlaying = true;
         await driver.play();
         update({ isPlaying: true });
       }
     }),
-    playbackState(playing: boolean, loading: boolean) {
+    playbackState(playing: boolean, loading: boolean, explicitlyPaused?: boolean) {
       if (activeLoads > 0) {
-        update({ isLoading: true });
+        // Never flip isPlaying false mid-load while we intend to play
+        update({ isPlaying: desiredPlaying, isLoading: true });
         return;
       }
-      if (playing) reachedTrackEnd = false;
-      update({ isPlaying: playing, isLoading: loading });
+      if (playing) {
+        reachedTrackEnd = false;
+        desiredPlaying = true;
+        update({ isPlaying: true, isLoading: false });
+        return;
+      }
+      if (loading) {
+        // Transient native Buffering/Loading while playing must NOT flash ❚❚ -> ▶
+        update({ isPlaying: desiredPlaying, isLoading: true });
+        return;
+      }
+      if (explicitlyPaused === false && desiredPlaying) {
+        // Transient Ready/None frame between tracks while playWhenReady is true
+        update({ isPlaying: true, isLoading: false });
+        return;
+      }
+      desiredPlaying = false;
+      update({ isPlaying: false, isLoading: false });
     },
     playbackError(error: unknown) {
       driver.report(error);
+      desiredPlaying = false;
       update({ isPlaying: false, isLoading: false, error: 'No se pudo reproducir el audio. Intenta nuevamente.' });
     },
   };

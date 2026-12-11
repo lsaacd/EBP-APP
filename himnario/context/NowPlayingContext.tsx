@@ -81,6 +81,10 @@ interface NowPlayingState {
   setSleepTimerEndOfHymn: () => void;
   /** Cancel any active sleep timer */
   clearSleepTimer: () => void;
+  /** True while the hymn reader is in distraction-free Fullscreen Focus mode (hides MiniPlayer). */
+  readerFullscreen: boolean;
+  /** Toggle distraction-free Fullscreen Focus mode from the hymn reader. */
+  setReaderFullscreen: (enabled: boolean) => void;
 }
 
 const NowPlayingContext = createContext<NowPlayingState | null>(null);
@@ -96,6 +100,7 @@ export function NowPlayingProvider({ children }: { children: React.ReactNode }) 
   const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
   const snapshot = useSyncExternalStore(nativePlayer.subscribe, nativePlayer.getSnapshot);
   const [showFullPlayer, setShowFullPlayer] = useState(false);
+  const [readerFullscreen, setReaderFullscreen] = useState(false);
   const [miniPlayerHeight, setMiniPlayerHeight] = useState(0);
   const [lastPlayedHymnId, setLastPlayedHymnId] = useState<string | null>(null);
   const [queueLabel, setQueueLabel] = useState<string | null>(null);
@@ -242,6 +247,8 @@ export function NowPlayingProvider({ children }: { children: React.ReactNode }) 
         clearSleepTimer: () => {
           setSleepTimer({ mode: 'off' });
         },
+        readerFullscreen,
+        setReaderFullscreen,
       }}
     >
       {children}

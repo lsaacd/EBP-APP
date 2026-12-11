@@ -142,6 +142,7 @@ function ThemedStack() {
     isPlaying,
     miniPlayerHeight,
     setMiniPlayerHeight,
+    readerFullscreen,
   } = useNowPlaying();
   const insets = useSafeAreaInsets();
   const isPlayingRef = useRef(isPlaying);
@@ -604,14 +605,21 @@ function ThemedStack() {
         />
       </Stack>
 
-      {/* ── Mini Player — floats above all screens ──────────────────────── */}
+      {/* ── Mini Player — floats above all screens (hidden during Reader Fullscreen Focus) ── */}
       {currentHymnId && (
         <View
-          pointerEvents={showFullPlayer ? 'none' : 'auto'}
-          accessibilityElementsHidden={showFullPlayer}
-          importantForAccessibility={showFullPlayer ? 'no-hide-descendants' : 'auto'}
+          pointerEvents={showFullPlayer || readerFullscreen ? 'none' : 'auto'}
+          accessibilityElementsHidden={showFullPlayer || readerFullscreen}
+          importantForAccessibility={showFullPlayer || readerFullscreen ? 'no-hide-descendants' : 'auto'}
           onLayout={event => setMiniPlayerHeight(event.nativeEvent.layout.height)}
-          style={{ position: 'absolute', left: 0, right: 0, bottom: miniPlayerBottom, zIndex: 50, opacity: isIOS ? 1 : (showFullPlayer ? 0 : 1) }}
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: miniPlayerBottom,
+            zIndex: 50,
+            opacity: readerFullscreen ? 0 : isIOS ? 1 : (showFullPlayer ? 0 : 1),
+          }}
         >
           <MiniPlayer showWhileExpanded />
         </View>

@@ -30,6 +30,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -69,6 +70,7 @@ import { ANDROID_BOTTOM_BAR_HEIGHT, androidBottomInset } from '../../components/
 import GlassSurface, { GlassGroup } from '../../components/GlassSurface';
 import GlassCloseButton from '../../components/GlassCloseButton';
 import { useNowPlaying } from '../../context/NowPlayingContext';
+import { useAccessibilityPrefs } from '../../utils/useAccessibilityPrefs';
 import { hasHymnAudio } from '../../data/audioRegistry';
 import { offlineAudio } from '../../audio/offline-audio';
 import { openFeedbackSheet } from '../../utils/feedback';
@@ -423,7 +425,86 @@ export default function HymnDetail() {
   ]);
 
   // ── Music Player via global context ──────────────────────────────────
-  const { showFullPlayer, openPlayer, currentHymnId, miniPlayerHeight } = useNowPlaying();
+  const { showFullPlayer, openPlayer, currentHymnId, miniPlayerHeight, setReaderFullscreen } = useNowPlaying();
+  const { reduceMotion } = useAccessibilityPrefs();
+
+  // ── Distraction-Free Fullscreen Reading Mode (Apple Books style) ─────
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const fsProgress = useSharedValue(0);
+
+  const setFullscreenMode = useCallback(
+    (next: boolean) => {
+      if (isPreview) return;
+      setIsFullscreen(next);
+      setReaderFullscreen(next);
+      if (next) setQuickMenuOpen(false);
+    },
+    [isPreview, setReaderFullscreen],
+  );
+
+  const toggleFullscreen = useCallback(() => {
+    if (isPreview) return;
+    if (quickMenuOpen) {
+      setQuickMenuOpen(false);
+      return;
+    }
+    Haptics.haptic.selection();
+    setFullscreenMode(!isFullscreen);
+  }, [isFullscreen, isPreview, quickMenuOpen, setFullscreenMode]);
+
+  useEffect(() => {
+    fsProgress.value = withTiming(isFullscreen ? 1 : 0, {
+      duration: reduceMotion ? 0 : 230,
+    });
+  }, [fsProgress, isFullscreen, reduceMotion]);
+
+  // Always exit fullscreen when leaving the screen or opening an overlay/sheet
+  useEffect(() => {
+    if (
+      !isFocused ||
+      showFullPlayer ||
+      textSizeSheetVisible ||
+      customizeReadingVisible ||
+      projectorVisible ||
+      shareSheetVisible ||
+      commentsOpen ||
+      playlistModalVisible
+    ) {
+      setIsFullscreen(false);
+      setReaderFullscreen(false);
+    }
+  }, [
+    commentsOpen,
+    customizeReadingVisible,
+    isFocused,
+    playlistModalVisible,
+    projectorVisible,
+    setReaderFullscreen,
+    shareSheetVisible,
+    showFullPlayer,
+    textSizeSheetVisible,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      setReaderFullscreen(false);
+    };
+  }, [setReaderFullscreen]);
+
+  const fsHeaderAnimStyle = useAnimatedStyle(() => ({
+    opacity: 1 - fsProgress.value,
+    transform: [{ translateY: -22 * fsProgress.value }],
+  }));
+
+  const fsBottomAnimStyle = useAnimatedStyle(() => ({
+    opacity: 1 - fsProgress.value,
+    transform: [{ translateY: 36 * fsProgress.value }],
+  }));
+
+  const fsExitPillAnimStyle = useAnimatedStyle(() => ({
+    opacity: fsProgress.value * 0.78,
+    transform: [{ scale: 0.88 + 0.12 * fsProgress.value }],
+  }));
 
   // Anchor prev/next page numbers flush directly on top of MiniPlayer (or the bottom control bar)
   const miniPlayerVisible = Boolean(currentHymnId) && !showFullPlayer;
@@ -1081,6 +1162,35 @@ export default function HymnDetail() {
 
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={t.readerFullscreenAction}
+          onPress={() => {
+            Haptics.haptic.selection();
+            setFullscreenMode(!isFullscreen);
+          }}
+          style={({ pressed }) => [
+            styles.quickActionItem,
+            pressed && { backgroundColor: menuPressedBg },
+          ]}
+        >
+          <View style={styles.quickActionIconSlot}>
+            <AppMenuIcon
+              ios={isFullscreen ? 'arrow.down.right.and.arrow.up.left' : 'arrow.up.left.and.arrow.down.right'}
+              android={isFullscreen ? 'fullscreen-exit' : 'fullscreen'}
+              size={18}
+              containerSize={22}
+              weight="medium"
+              color={menuAccent}
+            />
+          </View>
+          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+            {t.readerFullscreenAction}
+          </Text>
+        </Pressable>
+
+        <View style={[styles.quickActionInsetDivider, { backgroundColor: menuDivider }]} />
+
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel={t.hymnLanguage}
           onPress={() => {
             Haptics.haptic.selection();
@@ -1117,6 +1227,9 @@ export default function HymnDetail() {
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <Stack.Screen options={screenOptions} />
+      {!isPreview && !projectorVisible ? (
+        <StatusBar hidden={isFullscreen} animated />
+      ) : null}
 
       {/* ─── Header (clean centered emblem in Peek Preview; full 3-zone header in Reader) ── */}
       {isPreview ? (
@@ -1137,10 +1250,12 @@ export default function HymnDetail() {
           </View>
         </View>
       ) : (
-        <View
+        <Animated.View
+          pointerEvents={isFullscreen ? 'none' : 'auto'}
           style={[
             styles.headerContainer,
             { backgroundColor: theme.background, paddingTop: insets.top },
+            fsHeaderAnimStyle,
           ]}
         >
           <View style={styles.header}>
@@ -1248,8 +1363,46 @@ export default function HymnDetail() {
               ) : null}
             </View>
           </View>
-        </View>
+        </Animated.View>
       )}
+
+      {/* ── Subtle Floating Exit Circle while in Fullscreen Focus Mode ── */}
+      {!isPreview && isFullscreen ? (
+        <Animated.View
+          style={[
+            styles.fullscreenExitWrap,
+            { top: Math.max(insets.top, 16) + 6 },
+            fsExitPillAnimStyle,
+          ]}
+        >
+          <GlassSurface
+            isInteractive
+            glassEffectStyle="regular"
+            intensity={60}
+            style={styles.cloudGlassCircle}
+          >
+            <Pressable
+              onPress={() => {
+                Haptics.haptic.selection();
+                setFullscreenMode(false);
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={t.readerExitFullscreen}
+              style={({ pressed }) => [styles.cloudGlassHit, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <AppMenuIcon
+                ios="arrow.down.right.and.arrow.up.left"
+                android="fullscreen-exit"
+                size={16}
+                containerSize={18}
+                weight="medium"
+                color={isDarkMode ? '#FFFFFF' : theme.primary}
+              />
+            </Pressable>
+          </GlassSurface>
+        </Animated.View>
+      ) : null}
 
       {/* ── Status Bar Scrim ──────────────────────────────────── */}
       {!isPreview ? (
@@ -1295,6 +1448,7 @@ export default function HymnDetail() {
             onScroll={handleScroll}
             scrollEventThrottle={32}
           >
+          <Pressable onPress={toggleFullscreen} accessible={false}>
             {/* ─── Optically Centered One-Line Editorial Hymn Title ─── */}
             <View style={[styles.hymnHeader, { marginBottom: headerMarginBottom }]}>
               <Text
@@ -1429,6 +1583,7 @@ export default function HymnDetail() {
             </View>
 
             <View style={{ height: 180 }} />
+          </Pressable>
           </ScrollView>
         </SafeAreaView>
       </PageFlipTransition>
@@ -1498,14 +1653,19 @@ export default function HymnDetail() {
           style={[styles.bottomScrim, { height: 54 }]}
         />
       ) : Platform.OS === 'android' ? (
-        <AndroidReaderControls
-          onText={() => setTextSizeSheetVisible(true)}
-          onTheme={toggleTheme}
-          onAudio={() => handlePlayAudio(hymn)}
-          hasAudio={hymnAudio(hymn)}
-        />
+        <Animated.View pointerEvents={isFullscreen ? 'none' : 'box-none'} style={fsBottomAnimStyle}>
+          <AndroidReaderControls
+            onText={() => setTextSizeSheetVisible(true)}
+            onTheme={toggleTheme}
+            onAudio={() => handlePlayAudio(hymn)}
+            hasAudio={hymnAudio(hymn)}
+          />
+        </Animated.View>
       ) : (
-        <>
+        <Animated.View
+          pointerEvents={isFullscreen ? 'none' : 'box-none'}
+          style={[StyleSheet.absoluteFill, fsBottomAnimStyle]}
+        >
           <LinearGradient
             pointerEvents="none"
             colors={[
@@ -1640,11 +1800,11 @@ export default function HymnDetail() {
               )}
             </GlassGroup>
           </View>
-        </>
+        </Animated.View>
       )}
 
-      {/* ── Prev / Next hymn navigation buttons (hidden in iOS Peek Preview) ── */}
-      {!isPreview && prevHymn ? (
+      {/* ── Prev / Next hymn navigation buttons (hidden in iOS Peek Preview & Fullscreen Focus) ── */}
+      {!isPreview && !isFullscreen && prevHymn ? (
         <TouchableOpacity
           style={[
             styles.hymnNavBtn,
@@ -1661,7 +1821,7 @@ export default function HymnDetail() {
           </Text>
         </TouchableOpacity>
       ) : null}
-      {!isPreview && nextHymn ? (
+      {!isPreview && !isFullscreen && nextHymn ? (
         <TouchableOpacity
           style={[
             styles.hymnNavBtn,
@@ -1708,6 +1868,9 @@ export default function HymnDetail() {
         hymn={hymn}
         stanzas={stanzas}
         initialDarkMode={isDarkMode}
+        onSelectHymn={(nextId) => {
+          router.replace(`/hymn/${nextId}` as any);
+        }}
       />
 
       {/* ─── Unified Share & Print PDF Sheet ─────────────── */}
@@ -1809,6 +1972,11 @@ const styles = StyleSheet.create({
     height: 36,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  fullscreenExitWrap: {
+    position: 'absolute',
+    right: 12,
+    zIndex: 42,
   },
   cloudGlassCircle: {
     width: 36,

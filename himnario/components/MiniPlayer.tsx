@@ -89,6 +89,7 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
   const touchY = useSharedValue(0);
   const touchInControls = useSharedValue(false);
   const lastPulsedIdRef = useRef<string | null>(null);
+  const suppressNextPulseRef = useRef(false);
 
   const suppressTapUntilRef = useRef(0);
   const commitFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -141,15 +142,21 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
     crossedThreshold.value = false;
   }, [currentHymnId, translateX, isCommitting, crossedThreshold]);
 
-  // Subtle Oyelo-inspired attention pulse when a track mounts or changes (respects Reduce Motion)
+  // Subtle Oyelo-inspired attention pulse when a track first starts (skipped on horizontal swipes so swiping stays flat and silky)
   useEffect(() => {
     const idStr = currentHymnId ? String(currentHymnId) : null;
     if (!idStr || transitionPreview || reduceMotion) {
       lastPulsedIdRef.current = idStr;
+      suppressNextPulseRef.current = false;
       return;
     }
     if (lastPulsedIdRef.current === idStr) return;
+    const hadPrevious = lastPulsedIdRef.current !== null;
     lastPulsedIdRef.current = idStr;
+    if (suppressNextPulseRef.current || hadPrevious) {
+      suppressNextPulseRef.current = false;
+      return;
+    }
     pulseScale.value = withSequence(
       withTiming(1.018, { duration: 150 }),
       withSpring(1, { damping: 20, stiffness: 280, mass: 0.8 }),
@@ -182,6 +189,7 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
 
   const handleCommitTrackSwipe = useCallback((direction: 1 | -1) => {
     suppressTapUntilRef.current = Date.now() + 350;
+    suppressNextPulseRef.current = true;
     void Haptics.selectionAsync().catch(() => {});
     if (direction === 1) {
       skipNext({ silent: true });
