@@ -302,3 +302,29 @@ CREATE TABLE IF NOT EXISTS admin_trusted_devices (
 );
 CREATE INDEX IF NOT EXISTS idx_admin_trusted_devices_user
   ON admin_trusted_devices(user_id, revoked_at, expires_at);
+
+-- Pending community update requests for verified churches (0022).
+CREATE TABLE IF NOT EXISTS church_update_requests (
+  id TEXT PRIMARY KEY,
+  church_id TEXT NOT NULL,
+  change_types_json TEXT NOT NULL DEFAULT '[]',
+  proposed_json TEXT NOT NULL,
+  photos_mode TEXT NOT NULL DEFAULT 'keep' CHECK (photos_mode IN ('keep', 'add', 'replace')),
+  proposed_photos_json TEXT NOT NULL DEFAULT '[]',
+  reason TEXT,
+  submitter_name TEXT,
+  submitter_contact TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  created_at INTEGER NOT NULL,
+  reviewed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_church_update_requests_status
+  ON church_update_requests(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_church_update_requests_church
+  ON church_update_requests(church_id, created_at DESC);
+
+-- Optional visitor-facing public contact fields on churches (0024).
+ALTER TABLE churches ADD COLUMN public_phone TEXT;
+ALTER TABLE churches ADD COLUMN public_whatsapp TEXT;
+ALTER TABLE churches ADD COLUMN public_email TEXT;
+ALTER TABLE churches ADD COLUMN public_website TEXT;

@@ -229,6 +229,8 @@ const AVATAR_ORIGIN = "https://audio.himnarioebp.com/";
 const AVATAR_PREFIX = "https://audio.himnarioebp.com/avatars/";
 const MAX_AVATAR_BYTES = 524_288; // 512 KB decoded
 const MAX_AVATAR_JSON_BYTES = 760_000; // ~512 KB base64 + JSON envelope
+const MAX_CHURCH_PHOTO_BYTES = 3_500_000; // 3.5 MB decoded
+const MAX_CHURCH_PHOTO_JSON_BYTES = 5_000_000; // ~3.5 MB base64 + JSON envelope
 
 function detectAvatarFormat(bytes) {
   if (!bytes || bytes.byteLength < 12) return null;
@@ -2504,6 +2506,42 @@ export async function handleCommunity(
       }
     }
     if (photos.length > maxPhotos) fail(400, "invalid_church");
+    const cleanPhone = (v) => {
+      const s = clean(v, 32);
+      if (!s) return null;
+      if (!/^[+0-9()\s.-]{5,32}$/.test(s) || s.replace(/\D/g, "").length < 7) {
+        fail(400, "invalid_church");
+      }
+      return s;
+    };
+    const cleanPublicEmail = (v) => {
+      const s = clean(v, 120);
+      if (!s) return null;
+      const lower = s.toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(lower)) {
+        fail(400, "invalid_church");
+      }
+      return lower;
+    };
+    const cleanPublicWebsite = (v) => {
+      const s = clean(v, 240);
+      if (!s) return null;
+      const withProto = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(withProto);
+      } catch {
+        fail(400, "invalid_church");
+      }
+      if (
+        (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") ||
+        !parsedUrl.hostname ||
+        !parsedUrl.hostname.includes(".")
+      ) {
+        fail(400, "invalid_church");
+      }
+      return parsedUrl.toString().slice(0, 240);
+    };
     const photoUrl = photos[0] ?? null;
     return {
       name,
@@ -2517,6 +2555,10 @@ export async function handleCommunity(
       lng,
       serviceTimes: clean(b.serviceTimes, 240),
       contactInfo: clean(b.contactInfo, 160),
+      publicPhone: cleanPhone(b.publicPhone),
+      publicWhatsapp: cleanPhone(b.publicWhatsapp),
+      publicEmail: cleanPublicEmail(b.publicEmail),
+      publicWebsite: cleanPublicWebsite(b.publicWebsite),
       photoUrl,
       photos,
       photosJson: JSON.stringify(photos),
@@ -2536,6 +2578,10 @@ export async function handleCommunity(
       lat: Number(r.lat),
       lng: Number(r.lng),
       serviceTimes: r.service_times ?? null,
+      publicPhone: r.public_phone ?? null,
+      publicWhatsapp: r.public_whatsapp ?? null,
+      publicEmail: r.public_email ?? null,
+      publicWebsite: r.public_website ?? null,
       photoUrl: photos[0] ?? null,
       photos,
       verified: r.verified === 1,
@@ -2558,7 +2604,7 @@ export async function handleCommunity(
         .toLowerCase();
     const q = fold((url.searchParams.get("q") || "").trim().slice(0, 60));
     let rows = await all(
-      "SELECT id,name,pastor_name,address,city,state,country,postal_code,lat,lng,service_times,photo_url,photos_json,verified,status,created_at,verified_at FROM churches WHERE status='approved' AND verified=1 ORDER BY country ASC, state ASC, city ASC, name ASC LIMIT 500",
+      "SELECT id,name,pastor_name,address,city,state,country,postal_code,lat,lng,service_times,public_phone,public_whatsapp,public_email,public_website,photo_url,photos_json,verified,status,created_at,verified_at FROM churches WHERE status='approved' AND verified=1 ORDER BY country ASC, state ASC, city ASC, name ASC LIMIT 500",
     );
     if (q) {
       rows = rows.filter((r) =>
@@ -2599,8 +2645,15 @@ export async function handleCommunity(
     const ct = (request.headers.get("content-type") || "").toLowerCase();
     let bytes;
     if (ct.includes("application/json")) {
-      const b = await bodyOf(request);
-      if (typeof b.base64 !== "string" || !b.base64.trim())
+      // Stream up to MAX_CHURCH_PHOTO_JSON_BYTES (bypassing parseJsonBody's 64 KB general cap).
+      const rawBytes = await readBoundedBytes(request, MAX_CHURCH_PHOTO_JSON_BYTES);
+      let b;
+      try {
+        b = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(rawBytes));
+      } catch {
+        fail(400, "invalid_json");
+      }
+      if (!b || typeof b.base64 !== "string" || !b.base64.trim())
         fail(400, "invalid_photo");
       const cleaned = b.base64
         .replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "")
@@ -2615,44 +2668,17 @@ export async function handleCommunity(
       bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     } else {
-      const ab = await request.arrayBuffer();
-      bytes = new Uint8Array(ab);
+      bytes = await readBoundedBytes(request, MAX_CHURCH_PHOTO_BYTES);
     }
     if (!bytes || bytes.byteLength < 12) fail(400, "invalid_photo");
-    if (bytes.byteLength > 3_500_000) fail(413, "photo_too_large");
-    let ext = null;
-    let mime = null;
-    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-      ext = "jpg";
-      mime = "image/jpeg";
-    } else if (
-      bytes[0] === 0x89 &&
-      bytes[1] === 0x50 &&
-      bytes[2] === 0x4e &&
-      bytes[3] === 0x47
-    ) {
-      ext = "png";
-      mime = "image/png";
-    } else if (
-      bytes[0] === 0x52 &&
-      bytes[1] === 0x49 &&
-      bytes[2] === 0x46 &&
-      bytes[3] === 0x46 &&
-      bytes[8] === 0x57 &&
-      bytes[9] === 0x45 &&
-      bytes[10] === 0x42 &&
-      bytes[11] === 0x50
-    ) {
-      ext = "webp";
-      mime = "image/webp";
-    } else {
-      fail(400, "invalid_photo_format");
-    }
-    const key = `church-photos/uploads/${crypto.randomUUID()}.${ext}`;
+    if (bytes.byteLength > MAX_CHURCH_PHOTO_BYTES) fail(413, "photo_too_large");
+    const fmt = detectAvatarFormat(bytes);
+    if (!fmt) fail(400, "invalid_photo_format");
+    const key = `church-photos/uploads/${crypto.randomUUID()}.${fmt.ext}`;
     if (env.MEDIA_BUCKET && typeof env.MEDIA_BUCKET.put === "function") {
       await env.MEDIA_BUCKET.put(key, bytes, {
         httpMetadata: {
-          contentType: mime,
+          contentType: fmt.mime,
           cacheControl: "public, max-age=31536000, immutable",
         },
       });
@@ -2670,7 +2696,7 @@ export async function handleCommunity(
     const parsed = parseChurchInput(await bodyOf(request), admin);
     const id = crypto.randomUUID();
     await env.DB.prepare(
-      "INSERT INTO churches(id,name,pastor_name,address,city,state,country,postal_code,lat,lng,service_times,contact_info,photo_url,photos_json,verified,status,submitted_by,created_at,verified_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,0,'pending',?15,?16,NULL)",
+      "INSERT INTO churches(id,name,pastor_name,address,city,state,country,postal_code,lat,lng,service_times,contact_info,public_phone,public_whatsapp,public_email,public_website,photo_url,photos_json,verified,status,submitted_by,created_at,verified_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,0,'pending',?19,?20,NULL)",
     )
       .bind(
         id,
@@ -2685,6 +2711,10 @@ export async function handleCommunity(
         parsed.lng,
         parsed.serviceTimes,
         parsed.contactInfo,
+        parsed.publicPhone,
+        parsed.publicWhatsapp,
+        parsed.publicEmail,
+        parsed.publicWebsite,
         parsed.photoUrl,
         parsed.photosJson,
         user.id,
@@ -2696,11 +2726,201 @@ export async function handleCommunity(
         to: ADMIN_EMAIL,
         from: env.EMAIL_FROM,
         subject: `Nueva iglesia pendiente de verificación: ${parsed.name}`,
-        text: `Iglesia: ${parsed.name}\nDirección: ${parsed.address}, ${parsed.city}, ${parsed.state || ""} ${parsed.country}\nCoordenadas: ${parsed.lat}, ${parsed.lng}\nMapa: https://www.google.com/maps/search/?api=1&query=${parsed.lat},${parsed.lng}\nPastor: ${parsed.pastorName || "—"}\nHorarios: ${parsed.serviceTimes || "—"}\nFotos (${parsed.photos.length}): ${parsed.photos.join(", ") || "—"}\nContacto: ${parsed.contactInfo || "—"}\nEnviado por: ${user.name} (${user.email})`,
+        text: `Iglesia: ${parsed.name}\nDirección: ${parsed.address}, ${parsed.city}, ${parsed.state || ""} ${parsed.country}\nCoordenadas: ${parsed.lat}, ${parsed.lng}\nMapa: https://www.google.com/maps/search/?api=1&query=${parsed.lat},${parsed.lng}\nPastor: ${parsed.pastorName || "—"}\nHorarios: ${parsed.serviceTimes || "—"}\nTel. público: ${parsed.publicPhone || "—"} · WhatsApp: ${parsed.publicWhatsapp || "—"} · Correo público: ${parsed.publicEmail || "—"} · Web: ${parsed.publicWebsite || "—"}\nFotos (${parsed.photos.length}): ${parsed.photos.join(", ") || "—"}\nContacto: ${parsed.contactInfo || "—"}\nEnviado por: ${user.name} (${user.email})`,
       }).catch(() => {});
       if (ctx?.waitUntil) ctx.waitUntil(notify);
     }
     return json({ ok: true, id, status: "pending" }, 201);
+  }
+  const memberChurchUpdate = path.match(
+    /^\/churches\/([a-z0-9-]+)\/update-request$/i,
+  );
+  if (memberChurchUpdate && method === "POST") {
+    participant(user);
+    await quota(env, `church-update-user:${user.id}`, admin ? 30 : 5, 86400000);
+    await quota(env, `church-update-ip:${ip}`, 10, 86400000);
+    const churchId = memberChurchUpdate[1];
+    const live = await env.DB.prepare(
+      "SELECT * FROM churches WHERE id=?1 AND verified=1 AND status='approved'",
+    )
+      .bind(churchId)
+      .first();
+    if (!live) fail(404, "church_not_found");
+
+    const b = await bodyOf(request);
+    const rawProposed =
+      b.proposed && typeof b.proposed === "object" && !Array.isArray(b.proposed)
+        ? b.proposed
+        : b;
+
+    const mergedCandidate = parseChurchInput(
+      {
+        name: rawProposed.name !== undefined ? rawProposed.name : live.name,
+        pastorName:
+          rawProposed.pastorName !== undefined
+            ? rawProposed.pastorName
+            : live.pastor_name,
+        address:
+          rawProposed.address !== undefined ? rawProposed.address : live.address,
+        city: rawProposed.city !== undefined ? rawProposed.city : live.city,
+        state: rawProposed.state !== undefined ? rawProposed.state : live.state,
+        country:
+          rawProposed.country !== undefined ? rawProposed.country : live.country,
+        postalCode:
+          rawProposed.postalCode !== undefined
+            ? rawProposed.postalCode
+            : live.postal_code,
+        lat: rawProposed.lat !== undefined ? rawProposed.lat : live.lat,
+        lng: rawProposed.lng !== undefined ? rawProposed.lng : live.lng,
+        serviceTimes:
+          rawProposed.serviceTimes !== undefined
+            ? rawProposed.serviceTimes
+            : live.service_times,
+        contactInfo: live.contact_info,
+        publicPhone:
+          rawProposed.publicPhone !== undefined
+            ? rawProposed.publicPhone
+            : live.public_phone,
+        publicWhatsapp:
+          rawProposed.publicWhatsapp !== undefined
+            ? rawProposed.publicWhatsapp
+            : live.public_whatsapp,
+        publicEmail:
+          rawProposed.publicEmail !== undefined
+            ? rawProposed.publicEmail
+            : live.public_email,
+        publicWebsite:
+          rawProposed.publicWebsite !== undefined
+            ? rawProposed.publicWebsite
+            : live.public_website,
+        photos: [],
+      },
+      admin,
+    );
+
+    const proposed = {};
+    const changeTypeSet = new Set();
+    const diffField = (key, liveVal, nextVal, category) => {
+      const a = liveVal == null ? "" : String(liveVal).trim();
+      const c = nextVal == null ? "" : String(nextVal).trim();
+      if (a !== c) {
+        proposed[key] = nextVal ?? null;
+        if (category) changeTypeSet.add(category);
+      }
+    };
+    diffField("name", live.name, mergedCandidate.name, "other");
+    diffField("pastorName", live.pastor_name, mergedCandidate.pastorName, "pastor");
+    diffField("address", live.address, mergedCandidate.address, "address");
+    diffField("city", live.city, mergedCandidate.city, "address");
+    diffField("state", live.state, mergedCandidate.state, "address");
+    diffField("postalCode", live.postal_code, mergedCandidate.postalCode, "address");
+    diffField("country", live.country, mergedCandidate.country, "address");
+    diffField("serviceTimes", live.service_times, mergedCandidate.serviceTimes, "hours");
+    diffField("publicPhone", live.public_phone, mergedCandidate.publicPhone, "contact");
+    diffField(
+      "publicWhatsapp",
+      live.public_whatsapp,
+      mergedCandidate.publicWhatsapp,
+      "contact",
+    );
+    diffField("publicEmail", live.public_email, mergedCandidate.publicEmail, "contact");
+    diffField(
+      "publicWebsite",
+      live.public_website,
+      mergedCandidate.publicWebsite,
+      "contact",
+    );
+
+    if (
+      Math.abs(Number(live.lat) - mergedCandidate.lat) > 0.00005 ||
+      Math.abs(Number(live.lng) - mergedCandidate.lng) > 0.00005
+    ) {
+      proposed.lat = Number(mergedCandidate.lat.toFixed(6));
+      proposed.lng = Number(mergedCandidate.lng.toFixed(6));
+      changeTypeSet.add("address");
+    }
+
+    const photosModeRaw =
+      typeof b.photosMode === "string" ? b.photosMode.trim().toLowerCase() : "keep";
+    if (!["keep", "add", "replace"].includes(photosModeRaw)) {
+      fail(400, "invalid_photos_mode");
+    }
+    const maxProposedPhotos = admin ? 10 : 5;
+    const proposedPhotos = [];
+    if (Array.isArray(b.proposedPhotos)) {
+      for (const item of b.proposedPhotos) {
+        if (typeof item !== "string") fail(400, "invalid_church");
+        const trimmed = item.trim();
+        if (!trimmed) continue;
+        if (trimmed.length > 300 || !/^https:\/\/[^\s"'<>]+$/i.test(trimmed)) {
+          fail(400, "invalid_church");
+        }
+        if (!proposedPhotos.includes(trimmed)) proposedPhotos.push(trimmed);
+      }
+      if (proposedPhotos.length > maxProposedPhotos) fail(400, "invalid_church");
+    }
+    if (photosModeRaw !== "keep" && proposedPhotos.length === 0) {
+      fail(400, "photos_required_for_mode");
+    }
+    const effectivePhotosMode =
+      proposedPhotos.length > 0
+        ? photosModeRaw === "keep"
+          ? "add"
+          : photosModeRaw
+        : "keep";
+    if (effectivePhotosMode !== "keep") changeTypeSet.add("photos");
+
+    let reason = null;
+    if (b.reason !== undefined && b.reason !== null && b.reason !== "") {
+      if (typeof b.reason !== "string") fail(400, "invalid_church");
+      const rTrim = b.reason
+        .replace(/\r\n?/g, "\n")
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+        .trim();
+      if (rTrim.length > 600) fail(400, "invalid_church");
+      reason = rTrim || null;
+    }
+
+    if (
+      Object.keys(proposed).length === 0 &&
+      proposedPhotos.length === 0 &&
+      !reason
+    ) {
+      fail(400, "no_changes_provided");
+    }
+
+    const reqId = crypto.randomUUID();
+    const changeTypes = [...changeTypeSet];
+    await env.DB.prepare(
+      `INSERT INTO church_update_requests (
+        id, church_id, change_types_json, proposed_json, photos_mode, proposed_photos_json,
+        reason, submitter_name, submitter_contact, status, created_at, reviewed_at
+      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'pending', ?10, NULL)`,
+    )
+      .bind(
+        reqId,
+        live.id,
+        JSON.stringify(changeTypes),
+        JSON.stringify(proposed),
+        effectivePhotosMode,
+        JSON.stringify(proposedPhotos),
+        reason,
+        user.name,
+        user.email,
+        now,
+      )
+      .run();
+
+    if (env.EMAIL_ENABLED === "true" && typeof env.EMAIL?.send === "function") {
+      const notify = env.EMAIL.send({
+        to: ADMIN_EMAIL,
+        from: env.EMAIL_FROM,
+        subject: `Actualización sugerida desde la app: ${live.name}`.slice(0, 140),
+        text: `Enviada por ${user.name} (${user.email})\nIglesia: ${live.name} (${live.city}, ${live.country})\nCampos propuestos: ${JSON.stringify(proposed)}\nFotos (${effectivePhotosMode}): ${proposedPhotos.length}\nNota: ${reason || "—"}\n\nRevisa y aprueba en Moderación o en https://himnarioebp.com/account?admin=1`,
+      }).catch(() => {});
+      if (ctx?.waitUntil) ctx.waitUntil(notify);
+    }
+    return json({ ok: true, id: reqId, status: "pending" }, 201);
   }
   if (path === "/mod/churches" && method === "GET") {
     const rows = await all(
@@ -2712,7 +2932,7 @@ export async function handleCommunity(
     const parsed = parseChurchInput(await bodyOf(request), true);
     const id = crypto.randomUUID();
     await env.DB.prepare(
-      "INSERT INTO churches(id,name,pastor_name,address,city,state,country,postal_code,lat,lng,service_times,contact_info,photo_url,photos_json,verified,status,submitted_by,created_at,verified_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,1,'approved',?15,?16,?16)",
+      "INSERT INTO churches(id,name,pastor_name,address,city,state,country,postal_code,lat,lng,service_times,contact_info,public_phone,public_whatsapp,public_email,public_website,photo_url,photos_json,verified,status,submitted_by,created_at,verified_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,1,'approved',?19,?20,?20)",
     )
       .bind(
         id,
@@ -2727,6 +2947,10 @@ export async function handleCommunity(
         parsed.lng,
         parsed.serviceTimes,
         parsed.contactInfo,
+        parsed.publicPhone,
+        parsed.publicWhatsapp,
+        parsed.publicEmail,
+        parsed.publicWebsite,
         parsed.photoUrl,
         parsed.photosJson,
         user.id,
@@ -2776,8 +3000,8 @@ export async function handleCommunity(
       .first();
     await env.DB.prepare(
       approveNow
-        ? "UPDATE churches SET name=?2,pastor_name=?3,address=?4,city=?5,state=?6,country=?7,postal_code=?8,lat=?9,lng=?10,service_times=?11,contact_info=?12,photo_url=?13,photos_json=?14,verified=1,status='approved',verified_at=COALESCE(verified_at,?15) WHERE id=?1"
-        : "UPDATE churches SET name=?2,pastor_name=?3,address=?4,city=?5,state=?6,country=?7,postal_code=?8,lat=?9,lng=?10,service_times=?11,contact_info=?12,photo_url=?13,photos_json=?14 WHERE id=?1",
+        ? "UPDATE churches SET name=?2,pastor_name=?3,address=?4,city=?5,state=?6,country=?7,postal_code=?8,lat=?9,lng=?10,service_times=?11,contact_info=?12,public_phone=?13,public_whatsapp=?14,public_email=?15,public_website=?16,photo_url=?17,photos_json=?18,verified=1,status='approved',verified_at=COALESCE(verified_at,?19) WHERE id=?1"
+        : "UPDATE churches SET name=?2,pastor_name=?3,address=?4,city=?5,state=?6,country=?7,postal_code=?8,lat=?9,lng=?10,service_times=?11,contact_info=?12,public_phone=?13,public_whatsapp=?14,public_email=?15,public_website=?16,photo_url=?17,photos_json=?18 WHERE id=?1",
     )
       .bind(
         churchId,
@@ -2792,6 +3016,10 @@ export async function handleCommunity(
         parsed.lng,
         parsed.serviceTimes,
         parsed.contactInfo,
+        parsed.publicPhone,
+        parsed.publicWhatsapp,
+        parsed.publicEmail,
+        parsed.publicWebsite,
         parsed.photoUrl,
         parsed.photosJson,
         ...(approveNow ? [now] : []),
@@ -2822,7 +3050,10 @@ export async function handleCommunity(
               c.name AS cur_name, c.pastor_name AS cur_pastor_name, c.address AS cur_address,
               c.city AS cur_city, c.state AS cur_state, c.country AS cur_country,
               c.postal_code AS cur_postal_code, c.lat AS cur_lat, c.lng AS cur_lng,
-              c.service_times AS cur_service_times, c.photo_url AS cur_photo_url, c.photos_json AS cur_photos_json
+              c.service_times AS cur_service_times,
+              c.public_phone AS cur_public_phone, c.public_whatsapp AS cur_public_whatsapp,
+              c.public_email AS cur_public_email, c.public_website AS cur_public_website,
+              c.photo_url AS cur_photo_url, c.photos_json AS cur_photos_json
        FROM church_update_requests r
        LEFT JOIN churches c ON c.id = r.church_id
        ORDER BY CASE WHEN r.status='pending' THEN 0 WHEN r.status='approved' THEN 1 ELSE 2 END, r.created_at DESC
@@ -2863,6 +3094,10 @@ export async function handleCommunity(
               lat: Number(r.cur_lat),
               lng: Number(r.cur_lng),
               serviceTimes: r.cur_service_times ?? null,
+              publicPhone: r.cur_public_phone ?? null,
+              publicWhatsapp: r.cur_public_whatsapp ?? null,
+              publicEmail: r.cur_public_email ?? null,
+              publicWebsite: r.cur_public_website ?? null,
               photos: parsePhotosRow({
                 photo_url: r.cur_photo_url,
                 photos_json: r.cur_photos_json,
@@ -2942,6 +3177,22 @@ export async function handleCommunity(
             ? proposed.serviceTimes
             : live.service_times,
         contactInfo: live.contact_info,
+        publicPhone:
+          proposed.publicPhone !== undefined
+            ? proposed.publicPhone
+            : live.public_phone,
+        publicWhatsapp:
+          proposed.publicWhatsapp !== undefined
+            ? proposed.publicWhatsapp
+            : live.public_whatsapp,
+        publicEmail:
+          proposed.publicEmail !== undefined
+            ? proposed.publicEmail
+            : live.public_email,
+        publicWebsite:
+          proposed.publicWebsite !== undefined
+            ? proposed.publicWebsite
+            : live.public_website,
         photos: finalPhotos,
       },
       true,
@@ -2949,7 +3200,7 @@ export async function handleCommunity(
 
     await env.DB.batch([
       env.DB.prepare(
-        "UPDATE churches SET name=?2,pastor_name=?3,address=?4,city=?5,state=?6,country=?7,postal_code=?8,lat=?9,lng=?10,service_times=?11,photo_url=?12,photos_json=?13 WHERE id=?1",
+        "UPDATE churches SET name=?2,pastor_name=?3,address=?4,city=?5,state=?6,country=?7,postal_code=?8,lat=?9,lng=?10,service_times=?11,public_phone=?12,public_whatsapp=?13,public_email=?14,public_website=?15,photo_url=?16,photos_json=?17 WHERE id=?1",
       ).bind(
         live.id,
         merged.name,
@@ -2962,6 +3213,10 @@ export async function handleCommunity(
         merged.lat,
         merged.lng,
         merged.serviceTimes,
+        merged.publicPhone,
+        merged.publicWhatsapp,
+        merged.publicEmail,
+        merged.publicWebsite,
         merged.photoUrl,
         merged.photosJson,
       ),

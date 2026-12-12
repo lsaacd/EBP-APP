@@ -48,6 +48,7 @@ export interface ChurchDetailActionBarProps {
   onOpenQr: () => void;
   onCopyAddress: () => void;
   onShareChurch: () => void;
+  onSuggestUpdate?: () => void;
   onEditChurch: () => void;
   onDeleteChurch: () => void;
 }
@@ -65,6 +66,7 @@ export default function ChurchDetailActionBar({
   onOpenQr,
   onCopyAddress,
   onShareChurch,
+  onSuggestUpdate,
   onEditChurch,
   onDeleteChurch,
 }: ChurchDetailActionBarProps) {
@@ -93,6 +95,14 @@ export default function ChurchDetailActionBar({
         imageColor: isIOS ? iconTint : undefined,
       },
     ];
+    if (!isPending && onSuggestUpdate) {
+      actions.push({
+        id: "suggest-update",
+        title: t.churchSuggestUpdate,
+        image: isIOS ? "square.and.pencil" : undefined,
+        imageColor: isIOS ? iconTint : undefined,
+      });
+    }
     if (isAdmin) {
       actions.push(
         {
@@ -116,10 +126,12 @@ export default function ChurchDetailActionBar({
     isDarkMode,
     isIOS,
     isPending,
+    onSuggestUpdate,
     t.churchCopyAddress,
     t.churchEditChurch,
     t.churchReviewApprove,
     t.churchShareAction,
+    t.churchSuggestUpdate,
     t.delete,
   ]);
 
@@ -127,6 +139,7 @@ export default function ChurchDetailActionBar({
     Haptics.selectionAsync().catch(() => {});
     if (id === "copy-address") onCopyAddress();
     else if (id === "share-church") onShareChurch();
+    else if (id === "suggest-update") onSuggestUpdate?.();
     else if (id === "edit-church") onEditChurch();
     else if (id === "delete-church") onDeleteChurch();
   };
@@ -137,6 +150,9 @@ export default function ChurchDetailActionBar({
       { text: t.churchCopyAddress, onPress: onCopyAddress },
       { text: t.churchShareAction, onPress: onShareChurch },
     ];
+    if (!isPending && onSuggestUpdate) {
+      buttons.push({ text: t.churchSuggestUpdate, onPress: onSuggestUpdate });
+    }
     if (isAdmin) {
       buttons.push(
         {
@@ -403,6 +419,13 @@ export default function ChurchDetailActionBar({
                     systemImage="square.and.arrow.up"
                     onPress={() => handleMenuEvent("share-church")}
                   />
+                  {!isPending && onSuggestUpdate ? (
+                    <SwiftButton
+                      label={t.churchSuggestUpdate}
+                      systemImage="square.and.pencil"
+                      onPress={() => handleMenuEvent("suggest-update")}
+                    />
+                  ) : null}
                   {isAdmin ? (
                     <SwiftSection>
                       <SwiftButton

@@ -11,6 +11,12 @@ export interface ChurchFormSnapshot {
   photoUrl: string;
   schedule: string;
   contact: string;
+  publicPhone?: string;
+  publicWhatsapp?: string;
+  publicEmail?: string;
+  publicWebsite?: string;
+  updateReason?: string;
+  photosMode?: 'keep' | 'add' | 'replace';
 }
 
 /**
@@ -26,7 +32,7 @@ export function hasUnsavedChurchDraft(
   initial: ChurchFormSnapshot | null,
   defaultCountry: string,
 ): boolean {
-  const norm = (s: string) => s.trim();
+  const norm = (s?: string) => (s ?? '').trim();
   const samePhotos = (a: string[], b: string[]) =>
     a.length === b.length && a.every((item, idx) => item === b[idx]);
 
@@ -43,7 +49,12 @@ export function hasUnsavedChurchDraft(
       current.photos.length > 0 ||
       norm(current.photoUrl).length > 0 ||
       norm(current.schedule).length > 0 ||
-      norm(current.contact).length > 0
+      norm(current.contact).length > 0 ||
+      norm(current.publicPhone).length > 0 ||
+      norm(current.publicWhatsapp).length > 0 ||
+      norm(current.publicEmail).length > 0 ||
+      norm(current.publicWebsite).length > 0 ||
+      norm(current.updateReason).length > 0
     );
   }
 
@@ -59,6 +70,12 @@ export function hasUnsavedChurchDraft(
     !samePhotos(current.photos, initial.photos) ||
     norm(current.photoUrl) !== norm(initial.photoUrl) ||
     norm(current.schedule) !== norm(initial.schedule) ||
-    norm(current.contact) !== norm(initial.contact)
+    norm(current.contact) !== norm(initial.contact) ||
+    norm(current.publicPhone) !== norm(initial.publicPhone) ||
+    norm(current.publicWhatsapp) !== norm(initial.publicWhatsapp) ||
+    norm(current.publicEmail) !== norm(initial.publicEmail) ||
+    norm(current.publicWebsite) !== norm(initial.publicWebsite) ||
+    norm(current.updateReason) !== norm(initial.updateReason) ||
+    (current.photosMode ?? 'keep') !== (initial.photosMode ?? 'keep')
   );
 }

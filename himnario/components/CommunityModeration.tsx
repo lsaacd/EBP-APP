@@ -54,6 +54,10 @@ type ModChurch = {
   photoUrl?: string | null;
   photos?: string[];
   serviceTimes: string | null;
+  publicPhone?: string | null;
+  publicWhatsapp?: string | null;
+  publicEmail?: string | null;
+  publicWebsite?: string | null;
   contactInfo: string | null;
   submittedByName: string | null;
   verified: boolean;
@@ -1127,6 +1131,14 @@ export default function CommunityModeration({
                       {l("Schedule:", "Horarios:")} {c.serviceTimes}
                     </Text>
                   )}
+                  {[c.publicPhone, c.publicWhatsapp, c.publicEmail, c.publicWebsite].filter(Boolean).length > 0 && (
+                    <Text selectable style={{ color: theme.onSurfaceVariant, fontSize: 13 }}>
+                      {l("Public contact:", "Contacto público:")}{" "}
+                      {[c.publicPhone, c.publicWhatsapp, c.publicEmail, c.publicWebsite]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                  )}
                   {!!c.contactInfo && (
                     <Text
                       selectable
@@ -1162,6 +1174,10 @@ export default function CommunityModeration({
                         lat: c.lat ?? 0,
                         lng: c.lng ?? 0,
                         serviceTimes: c.serviceTimes,
+                        publicPhone: c.publicPhone ?? null,
+                        publicWhatsapp: c.publicWhatsapp ?? null,
+                        publicEmail: c.publicEmail ?? null,
+                        publicWebsite: c.publicWebsite ?? null,
                         contactInfo: c.contactInfo,
                         photos: nextPhotos,
                         photoUrl: nextPhotos[0] || null,

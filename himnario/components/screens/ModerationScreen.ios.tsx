@@ -125,6 +125,10 @@ type ModChurch = {
   city: string;
   state: string | null;
   country: string;
+  publicPhone?: string | null;
+  publicWhatsapp?: string | null;
+  publicEmail?: string | null;
+  publicWebsite?: string | null;
   submittedByName: string | null;
   status: 'pending' | 'approved' | 'rejected';
 };
@@ -1078,6 +1082,19 @@ export default function ModerationScreenIOS({
                           {servantDisplayName(ch.pastorName)}
                         </Text>
                       ) : null}
+                      {[ch.publicPhone, ch.publicWhatsapp, ch.publicEmail, ch.publicWebsite].filter(Boolean).length > 0 ? (
+                        <Text
+                          modifiers={[
+                            font({ textStyle: 'caption' }),
+                            foregroundStyle(secondaryStyle),
+                            lineLimit(2),
+                          ]}
+                        >
+                          {[ch.publicPhone, ch.publicWhatsapp, ch.publicEmail, ch.publicWebsite]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </Text>
+                      ) : null}
                       <HStack alignment="center" spacing={8} modifiers={[padding({ top: 4 })]}>
                         <Button
                           modifiers={[
@@ -1282,6 +1299,23 @@ export default function ModerationScreenIOS({
                   const changeSummary = Array.isArray(upd.changeTypes) && upd.changeTypes.length > 0
                     ? upd.changeTypes.join(' · ')
                     : '';
+                  const proposedLines: string[] = [];
+                  if (upd.proposed && typeof upd.proposed === 'object') {
+                    const p = upd.proposed as Record<string, unknown>;
+                    if (typeof p.pastorName === 'string' && p.pastorName.trim()) {
+                      proposedLines.push(servantDisplayName(p.pastorName));
+                    }
+                    if (typeof p.serviceTimes === 'string' && p.serviceTimes.trim()) {
+                      proposedLines.push(p.serviceTimes.trim());
+                    }
+                    const contactParts = [
+                      p.publicPhone ? `${t.churchPublicPhoneLabel}: ${String(p.publicPhone)}` : null,
+                      p.publicWhatsapp ? `${t.churchPublicWhatsappLabel}: ${String(p.publicWhatsapp)}` : null,
+                      p.publicEmail ? `${t.churchPublicEmailLabel}: ${String(p.publicEmail)}` : null,
+                      p.publicWebsite ? `${t.churchPublicWebsiteLabel}: ${String(p.publicWebsite)}` : null,
+                    ].filter(Boolean) as string[];
+                    if (contactParts.length > 0) proposedLines.push(contactParts.join(' · '));
+                  }
                   return (
                     <SwipeActions key={upd.id}>
                       <VStack alignment="leading" spacing={6} modifiers={[padding({ vertical: 4 })]}>
@@ -1291,6 +1325,11 @@ export default function ModerationScreenIOS({
                         {changeSummary ? (
                           <Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), foregroundStyle(secondaryStyle)]}>
                             {changeSummary}
+                          </Text>
+                        ) : null}
+                        {proposedLines.length > 0 ? (
+                          <Text modifiers={[font({ textStyle: 'footnote' }), foregroundStyle(secondaryStyle), lineLimit(4)]}>
+                            {proposedLines.join('\n')}
                           </Text>
                         ) : null}
                         {upd.reason ? (

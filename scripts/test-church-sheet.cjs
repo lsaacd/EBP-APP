@@ -533,6 +533,9 @@ test('church unsaved draft helper detects dirty new & edited forms without false
   assert.equal(hasUnsavedChurchDraft({ ...initial }, initial, 'Estados Unidos'), false);
   assert.equal(hasUnsavedChurchDraft({ ...initial, address: '3111 Santa Fe St' }, initial, 'Estados Unidos'), true);
   assert.equal(hasUnsavedChurchDraft({ ...initial, photos: ['b', 'a'] }, initial, 'Estados Unidos'), true);
+  assert.equal(hasUnsavedChurchDraft({ ...initial, publicPhone: '+1 209 555 0140' }, initial, 'Estados Unidos'), true);
+  assert.equal(hasUnsavedChurchDraft({ ...initial, publicWebsite: 'https://example.org' }, initial, 'Estados Unidos'), true);
+  assert.equal(hasUnsavedChurchDraft({ ...initial, photosMode: 'add' }, initial, 'Estados Unidos'), true);
 });
 
 test('choir display helper supports Filadelfia, dynamic approved choirs, and slug fallbacks', () => {

@@ -1,5 +1,46 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
+const MAX_LONG_EDGE = 1400;
+const RECOMPRESS_BASE64_THRESHOLD = 2_000_000; // ~1.5 MB decoded
+
+async function encodeChurchPhotoBase64(
+  manipulateAsync: any,
+  SaveFormat: any,
+  asset: { uri: string; width?: number | null; height?: number | null },
+  es: boolean,
+): Promise<string> {
+  const w = asset.width || 0;
+  const h = asset.height || 0;
+  const actions: any[] = [];
+  if (w > MAX_LONG_EDGE && w >= h) {
+    actions.push({ resize: { width: MAX_LONG_EDGE } });
+  } else if (h > MAX_LONG_EDGE && h > w) {
+    actions.push({ resize: { height: MAX_LONG_EDGE } });
+  } else if (!w && !h) {
+    actions.push({ resize: { width: 1280 } });
+  }
+
+  let manipulated = await manipulateAsync(asset.uri, actions, {
+    compress: 0.78,
+    format: SaveFormat.JPEG,
+    base64: true,
+  });
+
+  if (manipulated.base64 && manipulated.base64.length > RECOMPRESS_BASE64_THRESHOLD) {
+    const fallbackResize = h > w ? { height: 1080 } : { width: 1080 };
+    manipulated = await manipulateAsync(asset.uri, [{ resize: fallbackResize }], {
+      compress: 0.65,
+      format: SaveFormat.JPEG,
+      base64: true,
+    });
+  }
+
+  if (!manipulated.base64) {
+    throw new Error(es ? 'No se pudo procesar la foto.' : 'Could not process photo.');
+  }
+  return manipulated.base64;
+}
+
 export async function pickAndUploadChurchPhotos(options: {
   source: 'camera' | 'library';
   remainingSlots: number;
@@ -37,16 +78,8 @@ export async function pickAndUploadChurchPhotos(options: {
     if (res.canceled || !res.assets?.length) return [];
     const uploaded: string[] = [];
     for (const asset of res.assets.slice(0, 1)) {
-      const targetWidth = asset.width && asset.width > 1400 ? 1400 : asset.width || 1280;
-      const manipulated = await manipulateAsync(
-        asset.uri,
-        [{ resize: { width: targetWidth } }],
-        { compress: 0.8, format: SaveFormat.JPEG, base64: true },
-      );
-      if (!manipulated.base64) {
-        throw new Error(es ? 'No se pudo procesar la foto.' : 'Could not process photo.');
-      }
-      const url = await uploadBase64(manipulated.base64);
+      const b64 = await encodeChurchPhotoBase64(manipulateAsync, SaveFormat, asset, es);
+      const url = await uploadBase64(b64);
       uploaded.push(url);
     }
     return uploaded;
@@ -70,16 +103,8 @@ export async function pickAndUploadChurchPhotos(options: {
   if (res.canceled || !res.assets?.length) return [];
   const uploaded: string[] = [];
   for (const asset of res.assets.slice(0, remainingSlots)) {
-    const targetWidth = asset.width && asset.width > 1400 ? 1400 : asset.width || 1280;
-    const manipulated = await manipulateAsync(
-      asset.uri,
-      [{ resize: { width: targetWidth } }],
-      { compress: 0.8, format: SaveFormat.JPEG, base64: true },
-    );
-    if (!manipulated.base64) {
-      throw new Error(es ? 'No se pudo procesar la foto.' : 'Could not process photo.');
-    }
-    const url = await uploadBase64(manipulated.base64);
+    const b64 = await encodeChurchPhotoBase64(manipulateAsync, SaveFormat, asset, es);
+    const url = await uploadBase64(b64);
     uploaded.push(url);
   }
   return uploaded;

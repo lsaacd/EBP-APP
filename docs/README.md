@@ -1,6 +1,6 @@
 # Website Maintenance (`docs/`)
 
-Static Website v2 in this directory (`v60`, Cloudflare Pages `29eb6266`; legacy GitHub Pages disabled). Live origin: `https://himnarioebp.com/`. See [Cloudflare deployment](../guides/CLOUDFLARE-DEPLOYMENT.md).
+Static Website v2 in this directory (`v61`, Cloudflare Pages `a35c0200`; legacy GitHub Pages disabled). Live origin: `https://himnarioebp.com/`. See [Cloudflare deployment](../guides/CLOUDFLARE-DEPLOYMENT.md).
 
 ## Editing Map
 
@@ -14,7 +14,7 @@ Static Website v2 in this directory (`v60`, Cloudflare Pages `29eb6266`; legacy 
 | Reader, `Personalizar Texto`, Zen Focus (`F`), & 3D page turns | `css/reading-player.css`, `js/customize-reading.js`, `js/page-flip.js` |
 | Sharing / TXT / Desktop PDF Studio preview & export | `js/sharing.js`, `js/pdf-export.js`, `css/sharing.css` |
 | Sanctuary Proyector (`v60`: Slide 1/2+ header, borderless stanza cue, inline `Aa` text config, 4 themes, `G` jump, `?` shortcuts) | `js/projection.js`, `css/projection.css` |
-| Interactive Apple Maps (`MapKit JS v5`) churches directory, photo uploads & live update modal | `churches/index.html`, `css/churches-pro.css`, `js/churches-pro.js`, `js/qr-svg.js` |
+| Interactive Apple Maps (`MapKit JS v5`) churches directory, public visitor contact (`tel:`/`wa.me`/`mailto:`/web), photo uploads & live update modal | `churches/index.html`, `css/churches-pro.css`, `js/churches-pro.js`, `js/qr-svg.js` |
 | Support, Identity, Privacy, Terms & Native Turnstile Feedback | `support.html`, `identidad.html`, `privacy.html`, `terms.html`, `feedback.html` |
 | Strict-CSP email verification/recovery, trusted-device web login & Admin console (`/account?admin=1`, `/login`) | `account.html`, `css/account.css`, `js/account.js`, `js/login.js`, `fonts/host-grotesk-*.woff2` |
 | Smart App download page & public Member Profile page | `app/index.html`, `member/index.html` |

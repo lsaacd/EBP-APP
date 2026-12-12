@@ -1,7 +1,7 @@
 # Plan: Churches Sheet Redesign, Solid-on-Expand Surface, Public Contact & Mobile "Sugerir Actualización" Parity
 
-> **Status:** Drafted December 10, 2026 — **Awaiting owner approval** before execution (no D1 migration, Worker deploy, or UI edits started yet).
-> **Rollout:** Zero native App Store rebuild needed. Runs cleanly over our existing SDK 58 `v2.1.0` native binary (`2.1.0-sdk58-1` iOS OTA #31+), paired with an additive D1 migration (`0024_church_public_contact.sql`), Cloudflare Worker deploy, and desktop web parity deploy (Pages `v61+`, always `-SkipAudioUpload`).
+> **Status:** **SHIPPED** on December 11, 2026 — Remote D1 `0024_church_public_contact.sql` applied, Cloudflare Worker `bef43565` deployed, Cloudflare Pages `v61` (`a35c0200`, `-SkipAudioUpload`) deployed, and `2.1.0-sdk58-1` iOS OTA #31 published (bundled with the `POST /churches/photos/upload` 64 KB cap fix).
+> **Rollout:** Zero native App Store rebuild needed. Live on SDK 58 `v2.1.0` (`2.1.0-sdk58-1` iOS OTA #31), Worker `bef43565`, D1 `0024`, and `himnarioebp.com` Pages `v61` (`a35c0200`).
 
 ---
 

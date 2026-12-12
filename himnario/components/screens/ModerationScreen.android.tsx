@@ -116,6 +116,10 @@ type ModChurch = {
   city: string;
   state: string | null;
   country: string;
+  publicPhone?: string | null;
+  publicWhatsapp?: string | null;
+  publicEmail?: string | null;
+  publicWebsite?: string | null;
   submittedByName: string | null;
   status: 'pending' | 'approved' | 'rejected';
 };
@@ -792,6 +796,13 @@ export default function ModerationScreenAndroid({
                             <Text color={materialColors.onSurfaceVariant} style={{ typography: 'bodySmall' }}>
                               {`${ch.address}, ${ch.city}${ch.state ? `, ${ch.state}` : ''}${ch.pastorName ? ` · ${servantDisplayName(ch.pastorName)}` : ''}`}
                             </Text>
+                            {[ch.publicPhone, ch.publicWhatsapp, ch.publicEmail, ch.publicWebsite].filter(Boolean).length > 0 ? (
+                              <Text color={materialColors.onSurfaceVariant} style={{ typography: 'bodySmall' }}>
+                                {[ch.publicPhone, ch.publicWhatsapp, ch.publicEmail, ch.publicWebsite]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </Text>
+                            ) : null}
                             <Row horizontalArrangement={{ spacedBy: 8 }}>
                               <FilledTonalButton
                                 enabled={busyId === null}

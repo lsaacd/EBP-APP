@@ -36,7 +36,12 @@ export function useCommunityApi() {
   return useCallback(
     async <T>(path: string, method = "GET", body?: object): Promise<T> => {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000);
+      const isUpload =
+        path === "/churches/photos/upload" || path === "/auth/avatar";
+      const timeout = setTimeout(
+        () => controller.abort(),
+        isUpload ? 30000 : 12000,
+      );
       try {
         const response = await fetch(`${AUTH_SYNC_API_URL}${path}`, {
           method,
@@ -103,6 +108,34 @@ export function communityError(error: unknown, es: boolean) {
     email_verification_required: [
       "Verifica tu correo para participar.",
       "Verify your email to participate.",
+    ],
+    email_unverified: [
+      "Verifica tu correo para subir fotos o enviar cambios.",
+      "Verify your email to upload photos or submit changes.",
+    ],
+    forbidden: [
+      "No tienes permiso para realizar esta acción.",
+      "You don't have permission to perform this action.",
+    ],
+    photo_too_large: [
+      "La foto es demasiado grande. Intenta con otra imagen.",
+      "The photo is too large. Please try another image.",
+    ],
+    payload_too_large: [
+      "La foto es demasiado grande para subirla. Intenta con otra imagen.",
+      "The upload is too large. Please try another image.",
+    ],
+    invalid_photo: [
+      "No se pudo leer la foto seleccionada. Intenta con otra.",
+      "Could not read the selected photo. Please try another.",
+    ],
+    invalid_photo_format: [
+      "Formato de foto no compatible. Usa JPG, PNG o WebP.",
+      "Unsupported photo format. Please use JPG, PNG, or WebP.",
+    ],
+    invalid_church: [
+      "Revisa los datos de la iglesia (nombre, dirección, horario o fotos) e inténtalo de nuevo.",
+      "Please check the church details (name, address, schedule, or photos) and try again.",
     ],
     unauthorized: ["Inicia sesión nuevamente.", "Please sign in again."],
     ugc_terms_required: [

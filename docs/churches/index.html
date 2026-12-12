@@ -34,11 +34,11 @@
     <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css">
     <script defer src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
     <link rel="stylesheet" href="/css/unified.css?v=20261206-v44">
-    <link rel="stylesheet" href="/css/churches-pro.css?v=20261206-v45">
+    <link rel="stylesheet" href="/css/churches-pro.css?v=20261211-v61">
     <script defer src="/js/web-auth.js?v=20261208-v47"></script>
     <script defer src="/js/unified.js?v=20261205-v34"></script>
     <script defer src="/js/qr-svg.js?v=20261204-v23"></script>
-    <script defer src="/js/churches-pro.js?v=20261206-v45"></script>
+    <script defer src="/js/churches-pro.js?v=20261211-v61"></script>
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","@id":"https://himnarioebp.com/churches/#page","name":"Iglesias Verificadas — Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor»","description":"Mapa interactivo y directorio oficial de congregaciones verificadas de la Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor» con horarios de culto, direcciones y rutas.","url":"https://himnarioebp.com/churches/","inLanguage":["es","en"],"isPartOf":{"@type":"WebSite","name":"Himnario El Buen Pastor","url":"https://himnarioebp.com/"},"about":{"@type":"Organization","name":"Iglesia del Dios Vivo, Columna y Apoyo de la Verdad El Buen Pastor","alternateName":["IDDV El Buen Pastor","Himnario El Buen Pastor","Iglesia del Dios Vivo El Buen Pastor"],"url":"https://himnarioebp.com/"},"mainEntity":{"@type":"ItemList","name":"Congregaciones verificadas de IDDV El Buen Pastor","itemListElement":[{"@type":"ListItem","position":1,"item":{"@type":"Church","name":"Iglesia del Dios Vivo, Columna y Apoyo de la Verdad El Buen Pastor — Riverbank","url":"https://himnarioebp.com/churches/?id=church-riverbank-ca","address":{"@type":"PostalAddress","streetAddress":"3109 Santa Fe St","addressLocality":"Riverbank","addressRegion":"CA","addressCountry":"US"}}},{"@type":"ListItem","position":2,"item":{"@type":"Church","name":"Iglesia del Dios Vivo, Columna y Apoyo de la Verdad El Buen Pastor — San Diego","url":"https://himnarioebp.com/churches/?id=c1f22196-2fcf-45b1-af87-67503113acff","address":{"@type":"PostalAddress","streetAddress":"4154 Cartagena Dr","addressLocality":"San Diego","addressRegion":"CA","addressCountry":"US"}}}]}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://himnarioebp.com/"},{"@type":"ListItem","position":2,"name":"Directorio de Iglesias","item":"https://himnarioebp.com/churches/"}]}]}</script>
 </head>
 <body class="page-churches" data-pin-base="/images/map/">
@@ -416,6 +416,30 @@
                     <div id="ch-sched-rows" class="ch-sched-rows"></div>
                 </div>
 
+                <!-- Step 3b: Optional Public Visitor Contact -->
+                <div class="ch-add-section">
+                    <span class="ch-field-label" style="margin:0" data-ch-i18n="publicContactTitle">Contacto público (opcional)</span>
+                    <p class="ch-field-hint" style="margin:0" data-ch-i18n="publicContactHint">Visible en la ficha pública de la iglesia para visitantes.</p>
+                    <div class="ch-add-grid">
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-add-pub-phone" data-ch-i18n="pubPhoneLabel">Teléfono</label>
+                            <input id="ch-add-pub-phone" type="tel" maxlength="40" placeholder="+1 209 555 0140">
+                        </div>
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-add-pub-whatsapp" data-ch-i18n="pubWhatsappLabel">WhatsApp</label>
+                            <input id="ch-add-pub-whatsapp" type="tel" maxlength="40" placeholder="+1 209 555 0140">
+                        </div>
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-add-pub-email" data-ch-i18n="pubEmailLabel">Correo público</label>
+                            <input id="ch-add-pub-email" type="email" maxlength="120" placeholder="info@iglesia.org">
+                        </div>
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-add-pub-website" data-ch-i18n="pubWebsiteLabel">Sitio web / Redes</label>
+                            <input id="ch-add-pub-website" type="url" maxlength="240" placeholder="https://…">
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Step 4: Optional Auto-Compressed Exterior Photos (Max 3, <= 1.5 MB each) -->
                 <div class="ch-add-section">
                     <div class="ch-sched-head">
@@ -502,6 +526,7 @@
                         <label class="ch-change-chip"><input type="checkbox" value="hours"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg><span data-ch-i18n="updTypeHours">Horarios</span></label>
                         <label class="ch-change-chip"><input type="checkbox" value="pastor"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span data-ch-i18n="updTypePastor">Encargado / Nombre</span></label>
                         <label class="ch-change-chip"><input type="checkbox" value="address"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span data-ch-i18n="updTypeAddress">Dirección / Mapa</span></label>
+                        <label class="ch-change-chip"><input type="checkbox" value="contact"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span data-ch-i18n="updTypeContact">Contacto</span></label>
                         <label class="ch-change-chip"><input type="checkbox" value="photos"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10.5" r="1.5"/><path d="m21 15-4.5-4.5L9 18"/></svg><span data-ch-i18n="updTypePhotos">Fotos</span></label>
                         <label class="ch-change-chip"><input type="checkbox" value="other"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span data-ch-i18n="updTypeOther">Otro / Nota</span></label>
                     </div>
@@ -577,6 +602,29 @@
                         <div class="ch-field">
                             <label class="ch-field-label" for="ch-upd-country" data-ch-i18n="addCountryLabel">País *</label>
                             <input id="ch-upd-country" name="ebp_upd_nation" type="text" maxlength="60" required autocomplete="one-time-code" data-lpignore="true" data-1p-ignore>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section C2: Public Contact (shown when 'contact' checked) -->
+                <div id="ch-upd-sec-contact" class="ch-upd-section-box" hidden>
+                    <span class="ch-field-label" style="margin:0" data-ch-i18n="publicContactTitle">Contacto público (opcional)</span>
+                    <div class="ch-add-grid">
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-upd-pub-phone" data-ch-i18n="pubPhoneLabel">Teléfono</label>
+                            <input id="ch-upd-pub-phone" type="tel" maxlength="40" placeholder="+1 209 555 0140">
+                        </div>
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-upd-pub-whatsapp" data-ch-i18n="pubWhatsappLabel">WhatsApp</label>
+                            <input id="ch-upd-pub-whatsapp" type="tel" maxlength="40" placeholder="+1 209 555 0140">
+                        </div>
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-upd-pub-email" data-ch-i18n="pubEmailLabel">Correo público</label>
+                            <input id="ch-upd-pub-email" type="email" maxlength="120" placeholder="info@iglesia.org">
+                        </div>
+                        <div class="ch-field">
+                            <label class="ch-field-label" for="ch-upd-pub-website" data-ch-i18n="pubWebsiteLabel">Sitio web / Redes</label>
+                            <input id="ch-upd-pub-website" type="url" maxlength="240" placeholder="https://…">
                         </div>
                     </div>
                 </div>

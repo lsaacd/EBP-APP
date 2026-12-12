@@ -48,11 +48,12 @@ const FEEDBACK_CATEGORY_LABELS = {
 
 const ALLOWED_PLATFORMS = new Set(['', 'ios', 'ipad', 'android', 'web', 'projector']);
 const ALLOWED_MOBILE_PLATFORMS = new Set(['ios', 'ipad', 'android']);
-const ALLOWED_CHANGE_TYPES = new Set(['hours', 'pastor', 'address', 'photos', 'other']);
+const ALLOWED_CHANGE_TYPES = new Set(['hours', 'pastor', 'address', 'contact', 'photos', 'other']);
 const CHANGE_TYPE_LABELS = {
   hours: 'Horarios de culto',
   pastor: 'Encargado / Siervo',
   address: 'Dirección / Mapa',
+  contact: 'Contacto público',
   photos: 'Fotografías',
   other: 'Otro detalle',
 };
@@ -79,6 +80,35 @@ function cleanMultiLine(value, minLen, maxLen) {
   if (normalized.length < minLen) throw new RequestError(400, 'message_too_short');
   if (normalized.length > maxLen) throw new RequestError(400, 'message_too_long');
   return normalized;
+}
+
+function cleanOptionalPhone(value) {
+  const s = cleanSingleLine(value, 32);
+  if (!s) return null;
+  if (!/^[+0-9()\s.-]{5,32}$/.test(s) || s.replace(/\D/g, '').length < 7) {
+    throw new RequestError(400, 'invalid_church');
+  }
+  return s;
+}
+
+function cleanOptionalPublicWebsite(value) {
+  const s = cleanSingleLine(value, 240);
+  if (!s) return null;
+  const withProto = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(withProto);
+  } catch {
+    throw new RequestError(400, 'invalid_church');
+  }
+  if (
+    (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') ||
+    !parsedUrl.hostname ||
+    !parsedUrl.hostname.includes('.')
+  ) {
+    throw new RequestError(400, 'invalid_church');
+  }
+  return parsedUrl.toString().slice(0, 240);
 }
 
 function cleanOptionalMultiLine(value, maxLen) {
@@ -336,6 +366,10 @@ function parsePublicChurchInput(body) {
   const country = cleanSingleLine(body.country, 60);
   const postalCode = cleanSingleLine(body.postalCode, 24);
   const serviceTimes = cleanSingleLine(body.serviceTimes, 240);
+  const publicPhone = cleanOptionalPhone(body.publicPhone);
+  const publicWhatsapp = cleanOptionalPhone(body.publicWhatsapp);
+  const publicEmail = cleanOptionalEmail(body.publicEmail);
+  const publicWebsite = cleanOptionalPublicWebsite(body.publicWebsite);
   const submitterName = cleanSingleLine(body.submitterName, 80);
   const submitterEmail = cleanOptionalEmail(body.submitterEmail);
   const notes = cleanSingleLine(body.notes, 160);
@@ -375,6 +409,10 @@ function parsePublicChurchInput(body) {
     lat,
     lng,
     serviceTimes,
+    publicPhone,
+    publicWhatsapp,
+    publicEmail,
+    publicWebsite,
     submitterName,
     submitterEmail,
     contactInfo,
@@ -398,6 +436,10 @@ function parseChurchUpdateInput(body, live) {
   const country = body.country !== undefined ? cleanSingleLine(body.country, 60) : live.country;
   const postalCode = body.postalCode !== undefined ? cleanSingleLine(body.postalCode, 24) : (live.postal_code ?? null);
   const serviceTimes = body.serviceTimes !== undefined ? cleanSingleLine(body.serviceTimes, 240) : (live.service_times ?? null);
+  const publicPhone = body.publicPhone !== undefined ? cleanOptionalPhone(body.publicPhone) : (live.public_phone ?? null);
+  const publicWhatsapp = body.publicWhatsapp !== undefined ? cleanOptionalPhone(body.publicWhatsapp) : (live.public_whatsapp ?? null);
+  const publicEmail = body.publicEmail !== undefined ? cleanOptionalEmail(body.publicEmail) : (live.public_email ?? null);
+  const publicWebsite = body.publicWebsite !== undefined ? cleanOptionalPublicWebsite(body.publicWebsite) : (live.public_website ?? null);
 
   let lat = Number(live.lat);
   let lng = Number(live.lng);
@@ -434,6 +476,10 @@ function parseChurchUpdateInput(body, live) {
   compareField('postalCode', 'Código postal', live.postal_code, postalCode);
   compareField('country', 'País', live.country, country);
   compareField('serviceTimes', 'Horarios de culto', live.service_times, serviceTimes);
+  compareField('publicPhone', 'Teléfono público', live.public_phone, publicPhone);
+  compareField('publicWhatsapp', 'WhatsApp', live.public_whatsapp, publicWhatsapp);
+  compareField('publicEmail', 'Correo público', live.public_email, publicEmail);
+  compareField('publicWebsite', 'Sitio / Redes', live.public_website, publicWebsite);
 
   const latMoved = Math.abs(Number(live.lat) - lat) > 0.00005;
   const lngMoved = Math.abs(Number(live.lng) - lng) > 0.00005;
@@ -778,8 +824,8 @@ export async function handleWebForms(
     const photosJson = JSON.stringify(photoUrls);
 
     await env.DB.prepare(
-      `INSERT INTO churches(id,name,pastor_name,address,city,state,country,postal_code,lat,lng,service_times,contact_info,photo_url,photos_json,verified,status,submitted_by,created_at,verified_at)
-       VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,0,'pending',NULL,?15,NULL)`,
+      `INSERT INTO churches(id,name,pastor_name,address,city,state,country,postal_code,lat,lng,service_times,contact_info,public_phone,public_whatsapp,public_email,public_website,photo_url,photos_json,verified,status,submitted_by,created_at,verified_at)
+       VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,0,'pending',NULL,?19,NULL)`,
     )
       .bind(
         id,
@@ -794,6 +840,10 @@ export async function handleWebForms(
         parsed.lng,
         parsed.serviceTimes,
         parsed.contactInfo,
+        parsed.publicPhone,
+        parsed.publicWhatsapp,
+        parsed.publicEmail,
+        parsed.publicWebsite,
         photoUrl,
         photosJson,
         now,
@@ -900,7 +950,7 @@ export async function handleWebForms(
     }
 
     const live = await env.DB.prepare(
-      "SELECT id,name,pastor_name,address,city,state,country,postal_code,lat,lng,service_times,photo_url,photos_json FROM churches WHERE id=?1 AND verified=1 AND status='approved'",
+      "SELECT id,name,pastor_name,address,city,state,country,postal_code,lat,lng,service_times,public_phone,public_whatsapp,public_email,public_website,photo_url,photos_json FROM churches WHERE id=?1 AND verified=1 AND status='approved'",
     )
       .bind(churchId)
       .first();

@@ -290,9 +290,11 @@
         name: 'Nombre', pastorName: 'Encargado / Siervo', address: 'Dirección',
         city: 'Ciudad', state: 'Estado', postalCode: 'Código postal',
         country: 'País', serviceTimes: 'Horarios de culto', coords: 'Coordenadas',
+        publicPhone: 'Teléfono público', publicWhatsapp: 'WhatsApp público',
+        publicEmail: 'Correo público', publicWebsite: 'Sitio web / Redes',
       },
       changeTypes: {
-        hours: 'Horarios', pastor: 'Encargado', address: 'Dirección', photos: 'Fotos', other: 'Otro',
+        hours: 'Horarios', pastor: 'Encargado', address: 'Dirección', contact: 'Contacto', photos: 'Fotos', other: 'Otro',
       },
       fbCats: {
         lyrics_error: 'Error en letra', audio_error: 'Error en audio', missing_audio: 'Falta audio', submit_audio: 'Audio enviado',
@@ -664,9 +666,11 @@
         name: 'Name', pastorName: 'Pastor / Servant', address: 'Address',
         city: 'City', state: 'State', postalCode: 'ZIP / Postal',
         country: 'Country', serviceTimes: 'Service times', coords: 'Coordinates',
+        publicPhone: 'Public phone', publicWhatsapp: 'Public WhatsApp',
+        publicEmail: 'Public email', publicWebsite: 'Website / Social',
       },
       changeTypes: {
-        hours: 'Hours', pastor: 'Leader', address: 'Address', photos: 'Photos', other: 'Other',
+        hours: 'Hours', pastor: 'Leader', address: 'Address', contact: 'Contact', photos: 'Photos', other: 'Other',
       },
       fbCats: {
         lyrics_error: 'Lyrics typo', audio_error: 'Audio error', missing_audio: 'Missing audio', submit_audio: 'Audio submitted',
@@ -2047,6 +2051,10 @@
       lat: (isUpdate && Object.hasOwn(prop, 'lat') ? prop.lat : cur.lat) ?? '',
       lng: (isUpdate && Object.hasOwn(prop, 'lng') ? prop.lng : cur.lng) ?? '',
       serviceTimes: (isUpdate && Object.hasOwn(prop, 'serviceTimes') ? prop.serviceTimes : cur.serviceTimes) || '',
+      publicPhone: (isUpdate && Object.hasOwn(prop, 'publicPhone') ? prop.publicPhone : cur.publicPhone) || '',
+      publicWhatsapp: (isUpdate && Object.hasOwn(prop, 'publicWhatsapp') ? prop.publicWhatsapp : cur.publicWhatsapp) || '',
+      publicEmail: (isUpdate && Object.hasOwn(prop, 'publicEmail') ? prop.publicEmail : cur.publicEmail) || '',
+      publicWebsite: (isUpdate && Object.hasOwn(prop, 'publicWebsite') ? prop.publicWebsite : cur.publicWebsite) || '',
       contactInfo: cur.contactInfo || '',
     };
 
@@ -2106,6 +2114,10 @@
     const fCountry = addField('dr-ch-country', `${d.fields.country} *`, init.country, { maxLength: 60, required: true });
     const fLat = addField('dr-ch-lat', `${d.lblLat} *`, init.lat, { type: 'number', step: 'any', required: true });
     const fLng = addField('dr-ch-lng', `${d.lblLng} *`, init.lng, { type: 'number', step: 'any', required: true });
+    const fPubPhone = addField('dr-ch-pub-phone', d.fields.publicPhone, init.publicPhone, { type: 'tel', maxLength: 40 });
+    const fPubWa = addField('dr-ch-pub-wa', d.fields.publicWhatsapp, init.publicWhatsapp, { type: 'tel', maxLength: 40 });
+    const fPubEmail = addField('dr-ch-pub-email', d.fields.publicEmail, init.publicEmail, { type: 'email', maxLength: 120 });
+    const fPubWeb = addField('dr-ch-pub-web', d.fields.publicWebsite, init.publicWebsite, { type: 'url', maxLength: 240 });
     const fContact = addField('dr-ch-contact', d.lblContactInfo, init.contactInfo, { full: true, maxLength: 160 });
     body.appendChild(grid);
 
@@ -2298,6 +2310,10 @@
         lat: latNum,
         lng: lngNum,
         serviceTimes: finalServiceTimes || null,
+        publicPhone: fPubPhone.value.trim() || null,
+        publicWhatsapp: fPubWa.value.trim() || null,
+        publicEmail: fPubEmail.value.trim() || null,
+        publicWebsite: fPubWeb.value.trim() || null,
         contactInfo: fContact.value.trim() || null,
         photos: activePhotos,
       };
@@ -3294,7 +3310,7 @@
 
           const prop = item.proposed || {};
           const rows = [];
-          ['name', 'pastorName', 'address', 'city', 'state', 'postalCode', 'country', 'serviceTimes'].forEach(k => {
+          ['name', 'pastorName', 'address', 'city', 'state', 'postalCode', 'country', 'serviceTimes', 'publicPhone', 'publicWhatsapp', 'publicEmail', 'publicWebsite'].forEach(k => {
             if (Object.hasOwn(prop, k)) rows.push([d.fields[k] || k, cur[k] || '—', prop[k] || '—']);
           });
           if (Object.hasOwn(prop, 'lat') || Object.hasOwn(prop, 'lng')) {
@@ -3380,9 +3396,11 @@
           head.append(left, chips);
           card.appendChild(head);
 
+          const pubParts = [c.publicPhone, c.publicWhatsapp, c.publicEmail, c.publicWebsite].filter(Boolean);
           const lines = [
             c.pastorName ? `${d.fields.pastorName}: ${c.pastorName}` : null,
             c.serviceTimes ? `${d.fields.serviceTimes}: ${c.serviceTimes}` : null,
+            pubParts.length ? `${d.changeTypes.contact}: ${pubParts.join(' · ')}` : null,
             c.contactInfo ? `${d.submittedBy}: ${c.contactInfo}` : null,
           ].filter(Boolean);
           if (lines.length) card.appendChild(el('p', 'adm-body-text', lines.join('\n')));

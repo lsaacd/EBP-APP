@@ -1,6 +1,6 @@
 # Website deployment
 
-Cloudflare Pages project: `ebp-himnario` (latest deploy `29eb6266`, `v60`; legacy GitHub Pages disabled). R2 bucket: `ebp-himnario-audio`.
+Cloudflare Pages project: `ebp-himnario` (latest deploy `a35c0200`, `v61`; legacy GitHub Pages disabled). R2 bucket: `ebp-himnario-audio`.
 Website: `https://himnarioebp.com/`; audio base used by the native app: `https://audio.himnarioebp.com/`.
 
 ## Publish

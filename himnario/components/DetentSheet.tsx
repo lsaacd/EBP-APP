@@ -10,7 +10,9 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
+  Extrapolation,
   cancelAnimation,
+  interpolate,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -33,6 +35,8 @@ type Props = {
   headerGesture?: GestureType;
   /** Rendered behind the content, clipped to the sheet's rounded shape. */
   background?: React.ReactNode;
+  /** When set, smoothly crossfades from `background` (Liquid Glass) to this solid surface as the sheet rises to its top detent. */
+  solidBackgroundColor?: string;
   /** Floats above the sheet's top-left edge and travels with it. */
   accessoryLeft?: React.ReactNode;
   /** Floats above the sheet's top-right edge and travels with it. */
@@ -54,6 +58,7 @@ export default function DetentSheet({
   children,
   headerGesture,
   background,
+  solidBackgroundColor,
   accessoryLeft,
   accessory,
   accessoryFloor = 0,
@@ -62,6 +67,7 @@ export default function DetentSheet({
 }: Props) {
   const maxHeight = snapHeights[snapHeights.length - 1];
   const minHeight = snapHeights[0];
+  const midHeight = snapHeights.length >= 2 ? snapHeights[snapHeights.length - 2] : minHeight;
   const target = snapHeights[Math.max(0, Math.min(snapHeights.length - 1, index))];
   const height = useSharedValue(target);
   const dragStart = useSharedValue(0);
@@ -102,6 +108,21 @@ export default function DetentSheet({
     transform: [{ translateY: -Math.max(accessoryFloor, height.value) }],
   }), [accessoryFloor]);
 
+  const solidBgStyle = useAnimatedStyle(() => {
+    if (!solidBackgroundColor || maxHeight <= midHeight) {
+      return { opacity: 0 };
+    }
+    const span = maxHeight - midHeight;
+    return {
+      opacity: interpolate(
+        height.value,
+        [midHeight + span * 0.14, midHeight + span * 0.84],
+        [0, 1],
+        Extrapolation.CLAMP,
+      ),
+    };
+  }, [solidBackgroundColor, midHeight, maxHeight]);
+
   return (
     <>
       <Animated.View
@@ -113,9 +134,19 @@ export default function DetentSheet({
         ]}
       >
         <View style={[styles.sheet, { paddingBottom: OVERSHOOT }, style]}>
-          {background ? (
+          {(background || solidBackgroundColor) ? (
             <View pointerEvents="none" style={styles.background}>
               {background}
+              {solidBackgroundColor ? (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { backgroundColor: solidBackgroundColor },
+                    solidBgStyle,
+                  ]}
+                />
+              ) : null}
             </View>
           ) : null}
           <GestureDetector gesture={gesture}>

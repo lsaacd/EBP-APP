@@ -902,6 +902,36 @@ test("photo uploads, 5/10 photo caps, R2 cleanup on reject/edit, churchId profil
   assert.equal(up2.status, 201);
   assert.equal(f.mediaStore.has(up2.data.key), true);
 
+  // Realistic > 64 KB iPhone JPEG photo (180 KB binary -> ~240 KB base64 JSON) must succeed
+  // (regression test for parseJsonBody's 64 KB general cap that previously returned 413).
+  const largeJpegBuf = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+    Buffer.alloc(180 * 1024, 0x22),
+  ]);
+  const upLarge = await f.call(
+    "/churches/photos/upload",
+    "POST",
+    { base64: largeJpegBuf.toString("base64") },
+    admin.token,
+  );
+  assert.equal(upLarge.status, 201);
+  assert.ok(upLarge.data.url.startsWith("https://audio.himnarioebp.com/church-photos/uploads/"));
+  assert.equal(f.mediaStore.get(upLarge.data.key).bytes.byteLength, largeJpegBuf.byteLength);
+
+  // Oversized (> 3.5 MB decoded) photo is still cleanly rejected with 413 photo_too_large.
+  const tooLargeBuf = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+    Buffer.alloc(3_600_000, 0x33),
+  ]);
+  const upTooLarge = await f.call(
+    "/churches/photos/upload",
+    "POST",
+    { base64: tooLargeBuf.toString("base64") },
+    admin.token,
+  );
+  assert.equal(upTooLarge.status, 413);
+  assert.equal(upTooLarge.data.error, "photo_too_large");
+
   // 2. Member is capped at max 5 photos
   const sixPhotos = Array.from(
     { length: 6 },
@@ -1020,6 +1050,84 @@ test("photo uploads, 5/10 photo caps, R2 cleanup on reject/edit, churchId profil
   const topList = await f.call("/verses/juan-14-6/comments?sort=top", "GET");
   assert.equal(topList.status, 200);
   assert.equal(topList.data.comments[0].id, c2.data.id);
+
+  // 6. Public church contact fields & authenticated mobile POST /churches/:id/update-request
+  const createdPub = await f.call(
+    "/mod/churches",
+    "POST",
+    {
+      name: "IDDV El Buen Pastor — Modesto",
+      address: "500 Oak St",
+      city: "Modesto",
+      state: "CA",
+      country: "United States",
+      lat: 37.6391,
+      lng: -120.9969,
+      serviceTimes: "Domingo 10:00 AM–12:00 PM",
+      contactInfo: "Privado admin 555-9999",
+      publicPhone: "+1 (209) 555-0142",
+      publicWhatsapp: "+1 (209) 555-0142",
+      publicEmail: "Modesto@Example.com",
+      publicWebsite: "facebook.com/ebpmodesto",
+    },
+    admin.token,
+  );
+  assert.equal(createdPub.status, 201);
+
+  const pubChurches = await f.call("/churches", "GET");
+  assert.equal(pubChurches.status, 200);
+  const modesto = pubChurches.data.churches.find((c) => c.id === createdPub.data.id);
+  assert.ok(modesto);
+  assert.equal(modesto.publicPhone, "+1 (209) 555-0142");
+  assert.equal(modesto.publicWhatsapp, "+1 (209) 555-0142");
+  assert.equal(modesto.publicEmail, "modesto@example.com");
+  assert.equal(modesto.publicWebsite, "https://facebook.com/ebpmodesto");
+  assert.equal(modesto.contactInfo, undefined, "private contactInfo must never leak publicly");
+
+  // Unauthenticated update-request rejected with 401
+  const anonUpd = await f.call(`/churches/${createdPub.data.id}/update-request`, "POST", {
+    proposed: { publicPhone: "+1 (209) 555-0199" },
+  });
+  assert.equal(anonUpd.status, 401);
+
+  // Verified member submits update request (public phone + schedule + reason)
+  const memUpd = await f.call(
+    `/churches/${createdPub.data.id}/update-request`,
+    "POST",
+    {
+      proposed: {
+        publicPhone: "+1 (209) 555-0199",
+        serviceTimes: "Domingo 11:00 AM–1:00 PM",
+      },
+      photosMode: "keep",
+      reason: "Cambió el número de la iglesia y horario dominical.",
+    },
+    member.token,
+  );
+  assert.equal(memUpd.status, 201);
+  assert.equal(memUpd.data.status, "pending");
+
+  // Pending request appears in /mod/church-updates with live current public contact
+  const modUpds = await f.call("/mod/church-updates", "GET", undefined, admin.token);
+  assert.equal(modUpds.status, 200);
+  const foundReq = modUpds.data.updates.find((u) => u.id === memUpd.data.id);
+  assert.ok(foundReq);
+  assert.equal(foundReq.proposed.publicPhone, "+1 (209) 555-0199");
+  assert.equal(foundReq.current.publicPhone, "+1 (209) 555-0142");
+
+  // Approving updates live church row with proposed public contact + schedule
+  const approveUpd = await f.call(
+    `/mod/church-updates/${memUpd.data.id}/approve`,
+    "POST",
+    {},
+    admin.token,
+  );
+  assert.equal(approveUpd.status, 200);
+  const afterApprove = await f.call("/churches", "GET");
+  const updatedModesto = afterApprove.data.churches.find((c) => c.id === createdPub.data.id);
+  assert.equal(updatedModesto.publicPhone, "+1 (209) 555-0199");
+  assert.equal(updatedModesto.serviceTimes, "Domingo 11:00 AM–1:00 PM");
+  assert.equal(updatedModesto.publicEmail, "modesto@example.com");
 });
 
 // ── Friends ("Hermanos"), phase 1 ───────────────────────────────────────────

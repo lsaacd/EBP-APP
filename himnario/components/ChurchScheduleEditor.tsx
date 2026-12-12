@@ -36,6 +36,12 @@ const DAYS: { index: number; es: string; en: string; esFull: string; enFull: str
   { index: 0, es: 'Dom', en: 'Sun', esFull: 'Domingo', enFull: 'Sunday' },
 ];
 
+const QUICK_PRESETS: { dayIndex: number; start: number; end: number; es: string; en: string }[] = [
+  { dayIndex: 0, start: 10 * 60, end: 12 * 60, es: '+ Dom 10:00 AM', en: '+ Sun 10:00 AM' },
+  { dayIndex: 3, start: 19 * 60, end: 21 * 60, es: '+ Mié 7:00 PM', en: '+ Wed 7:00 PM' },
+  { dayIndex: 5, start: 19 * 60, end: 21 * 60, es: '+ Vie 7:00 PM', en: '+ Fri 7:00 PM' },
+];
+
 type Entry = ScheduleEntry & { key: number };
 type ActiveField = { key: number; field: 'start' | 'end' } | null;
 
@@ -73,11 +79,12 @@ export default function ChurchScheduleEditor({ value, onChange, disabled }: Prop
     onChange(serializeSchedule(next));
   };
 
-  const addDay = (dayIndex: number) => {
+  const addDay = (dayIndex: number, customStart?: number, customEnd?: number) => {
     if (disabled || entries.length >= MAX_SERVICES) return;
     // Sunday services are usually daytime; weekday services are in the evening.
-    const start = dayIndex === 0 ? 10 * 60 : 19 * 60;
-    const entry: Entry = { key: nextKey, dayIndex, start, end: start + 120, note: '' };
+    const start = customStart ?? (dayIndex === 0 ? 10 * 60 : 19 * 60);
+    const end = customEnd ?? start + 120;
+    const entry: Entry = { key: nextKey, dayIndex, start, end, note: '' };
     const next = [...entries, entry];
     if (serializeSchedule(next).length > MAX_TEXT_LENGTH) return;
     Haptics.selectionAsync();
@@ -120,6 +127,9 @@ export default function ChurchScheduleEditor({ value, onChange, disabled }: Prop
   const chipBg = isDarkMode ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.055)';
   const hairline = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)';
   const sorted = sortScheduleEntries(entries);
+  const availablePresets = QUICK_PRESETS.filter(
+    (p) => !entries.some((e) => e.dayIndex === p.dayIndex && e.start === p.start),
+  );
   const activeEntry = active ? entries.find((e) => e.key === active.key) : undefined;
   const activeValue = activeEntry && active ? activeEntry[active.field] : null;
 
@@ -157,6 +167,36 @@ export default function ChurchScheduleEditor({ value, onChange, disabled }: Prop
           );
         })}
       </View>
+
+      {!disabled && entries.length < MAX_SERVICES && availablePresets.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.presetRow}
+        >
+          {availablePresets.map((preset) => (
+            <Pressable
+              key={`${preset.dayIndex}-${preset.start}`}
+              onPress={() => addDay(preset.dayIndex, preset.start, preset.end)}
+              accessibilityRole="button"
+              accessibilityLabel={es ? preset.es : preset.en}
+              style={({ pressed }) => [
+                styles.presetChip,
+                {
+                  backgroundColor: chipBg,
+                  borderColor: hairline,
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Text style={{ ...fonts.sansMedium, fontSize: 12, color: theme.onSurfaceVariant }}>
+                {es ? preset.es : preset.en}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
 
       {sorted.length === 0 ? (
         <Text style={{ ...fonts.sansRegular, fontSize: 12.5, color: mutedText, marginLeft: 2 }}>
@@ -291,6 +331,18 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 11,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  presetRow: {
+    gap: 6,
+    paddingVertical: 1,
+  },
+  presetChip: {
+    paddingHorizontal: 10,
+    height: 29,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

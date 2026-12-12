@@ -46,6 +46,10 @@ function createMockDb() {
                   cur_lat: c.lat,
                   cur_lng: c.lng,
                   cur_service_times: c.service_times,
+                  cur_public_phone: c.public_phone ?? null,
+                  cur_public_whatsapp: c.public_whatsapp ?? null,
+                  cur_public_email: c.public_email ?? null,
+                  cur_public_website: c.public_website ?? null,
                   cur_photo_url: c.photo_url,
                   cur_photos_json: c.photos_json,
                 };
@@ -126,11 +130,15 @@ function createMockDb() {
               lng: this.args[9],
               service_times: this.args[10],
               contact_info: this.args[11],
-              photo_url: this.args[12],
-              photos_json: this.args[13],
+              public_phone: this.args[12],
+              public_whatsapp: this.args[13],
+              public_email: this.args[14],
+              public_website: this.args[15],
+              photo_url: this.args[16],
+              photos_json: this.args[17],
               verified: 0,
               status: 'pending',
-              created_at: this.args[14],
+              created_at: this.args[18],
             });
             return { meta: { changes: 1 } };
           }
@@ -164,8 +172,12 @@ function createMockDb() {
               row.lat = this.args[8];
               row.lng = this.args[9];
               row.service_times = this.args[10];
-              row.photo_url = this.args[11];
-              row.photos_json = this.args[12];
+              row.public_phone = this.args[11];
+              row.public_whatsapp = this.args[12];
+              row.public_email = this.args[13];
+              row.public_website = this.args[14];
+              row.photo_url = this.args[15];
+              row.photos_json = this.args[16];
             }
             return { meta: { changes: row ? 1 : 0 } };
           }

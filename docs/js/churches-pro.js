@@ -165,8 +165,20 @@
       updTypeHours: 'Horarios',
       updTypePastor: 'Encargado / Nombre',
       updTypeAddress: 'Dirección / Mapa',
+      updTypeContact: 'Contacto',
       updTypePhotos: 'Fotos',
       updTypeOther: 'Otro / Nota',
+      publicContactTitle: 'Contacto público (opcional)',
+      publicContactHint: 'Visible en la ficha pública de la iglesia para visitantes.',
+      publicContactCard: 'Contacto',
+      pubPhoneLabel: 'Teléfono',
+      pubWhatsappLabel: 'WhatsApp',
+      pubEmailLabel: 'Correo público',
+      pubWebsiteLabel: 'Sitio web / Redes',
+      contactCall: 'Llamar',
+      contactWhatsapp: 'WhatsApp',
+      contactEmail: 'Correo',
+      contactWebsite: 'Sitio / Redes',
       updRelocateBtn: 'Reubicar pin',
       updPhotosHeading: 'Fotos de la iglesia',
       updPhotosKeep: 'Mantener actuales',
@@ -338,8 +350,20 @@
       updTypeHours: 'Service hours',
       updTypePastor: 'Pastor / Name',
       updTypeAddress: 'Address / Map pin',
+      updTypeContact: 'Contact',
       updTypePhotos: 'Photos',
       updTypeOther: 'Other / Note',
+      publicContactTitle: 'Public contact (optional)',
+      publicContactHint: 'Visible on the public church card for visitors.',
+      publicContactCard: 'Contact',
+      pubPhoneLabel: 'Phone',
+      pubWhatsappLabel: 'WhatsApp',
+      pubEmailLabel: 'Public email',
+      pubWebsiteLabel: 'Website / Social',
+      contactCall: 'Call',
+      contactWhatsapp: 'WhatsApp',
+      contactEmail: 'Email',
+      contactWebsite: 'Website / Social',
       updRelocateBtn: 'Re-locate pin',
       updPhotosHeading: 'Church photos',
       updPhotosKeep: 'Keep current',
@@ -2161,6 +2185,82 @@
         detailWrap.appendChild(sc);
       }
 
+      // 5b. Public Visitor Contact Card (Call, WhatsApp, Email, Website)
+      const pubContacts = [];
+      if (c.publicPhone && String(c.publicPhone).trim()) {
+        const phone = String(c.publicPhone).trim();
+        const tel = phone.replace(/[^\d+]/g, '');
+        if (tel) {
+          pubContacts.push({
+            kind: 'phone',
+            label: tr('contactCall'),
+            value: phone,
+            href: `tel:${tel}`,
+            external: false,
+            icon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+          });
+        }
+      }
+      if (c.publicWhatsapp && String(c.publicWhatsapp).trim()) {
+        const wa = String(c.publicWhatsapp).trim();
+        const digits = wa.replace(/\D/g, '');
+        if (digits.length >= 7) {
+          pubContacts.push({
+            kind: 'whatsapp',
+            label: tr('contactWhatsapp'),
+            value: wa,
+            href: `https://wa.me/${digits}`,
+            external: true,
+            icon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
+          });
+        }
+      }
+      if (c.publicEmail && String(c.publicEmail).trim()) {
+        const em = String(c.publicEmail).trim();
+        pubContacts.push({
+          kind: 'email',
+          label: tr('contactEmail'),
+          value: em,
+          href: `mailto:${encodeURIComponent(em)}`,
+          external: false,
+          icon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
+        });
+      }
+      if (c.publicWebsite && String(c.publicWebsite).trim()) {
+        const rawWeb = String(c.publicWebsite).trim();
+        const webHref = /^https?:\/\//i.test(rawWeb) ? rawWeb : `https://${rawWeb}`;
+        const webDisp = rawWeb.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '');
+        pubContacts.push({
+          kind: 'website',
+          label: tr('contactWebsite'),
+          value: webDisp,
+          href: webHref,
+          external: true,
+          icon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+        });
+      }
+      if (pubContacts.length) {
+        const cc = el('div', 'ch-contact-card');
+        cc.appendChild(el('span', 'doc-toc-title', tr('publicContactCard')));
+        pubContacts.forEach(item => {
+          const row = el('a', `ch-contact-row is-${item.kind}`);
+          row.href = item.href;
+          if (item.external) {
+            row.target = '_blank';
+            row.rel = 'noopener noreferrer';
+          }
+          const ico = el('span', 'ch-contact-ico');
+          ico.innerHTML = item.icon;
+          const copy = el('div', 'ch-contact-copy');
+          copy.append(el('strong', '', item.label), el('span', '', item.value));
+          const chev = el('span', 'ch-contact-chev', item.external ? '↗' : '›');
+          chev.setAttribute('aria-hidden', 'true');
+          row.append(ico, copy, chev);
+          cc.appendChild(row);
+        });
+        detailWrap.appendChild(cc);
+      }
+
       // 6. Compact Street View ("Mirar") Card with Apple Look Around & Google Street View Alternatives
       if (hasCoords) {
         const lookWrap = el('div', 'ch-look-wrap');
@@ -3898,6 +3998,10 @@
         const country = (document.getElementById('ch-add-country')?.value || '').trim();
         const submitterName = (document.getElementById('ch-add-sub-name')?.value || '').trim();
         const submitterEmail = (document.getElementById('ch-add-sub-email')?.value || '').trim();
+        const publicPhone = (document.getElementById('ch-add-pub-phone')?.value || '').trim();
+        const publicWhatsapp = (document.getElementById('ch-add-pub-whatsapp')?.value || '').trim();
+        const publicEmail = (document.getElementById('ch-add-pub-email')?.value || '').trim();
+        const publicWebsite = (document.getElementById('ch-add-pub-website')?.value || '').trim();
         const website = (document.getElementById('ch-add-website')?.value || '').trim();
         const serviceTimes = serializeScheduleFrom(schedRowsWrap);
         const { lat: pickedLat, lng: pickedLng } = addPicker.getCoords();
@@ -3911,6 +4015,7 @@
           const payload = {
             name, pastorName, address, city, state, postalCode, country,
             lat: pickedLat, lng: pickedLng, serviceTimes,
+            publicPhone, publicWhatsapp, publicEmail, publicWebsite,
             submitterName, submitterEmail, website,
             elapsedMs: Date.now() - openedAt,
             turnstileToken: tsToken,
@@ -3969,6 +4074,7 @@
       const secHours = document.getElementById('ch-upd-sec-hours');
       const secPastor = document.getElementById('ch-upd-sec-pastor');
       const secAddress = document.getElementById('ch-upd-sec-address');
+      const secContact = document.getElementById('ch-upd-sec-contact');
       const secPhotos = document.getElementById('ch-upd-sec-photos');
       const schedRowsWrap = document.getElementById('ch-upd-sched-rows');
       const currentPhotosEl = document.getElementById('ch-upd-current-photos');
@@ -4045,6 +4151,7 @@
         if (secPastor) secPastor.hidden = !chosen.has('pastor');
         const showAddr = chosen.has('address');
         if (secAddress) secAddress.hidden = !showAddr;
+        if (secContact) secContact.hidden = !chosen.has('contact');
         if (secPhotos) secPhotos.hidden = !chosen.has('photos');
         if (showAddr) {
           if (targetChurch && addressFieldsLoadedForId !== targetChurch.id) {
@@ -4087,6 +4194,14 @@
         const lng = Number.isFinite(Number(c.lng)) ? Number(c.lng) : null;
         document.getElementById('ch-upd-name').value = initialDisplayName;
         document.getElementById('ch-upd-pastor').value = c.pastorName || '';
+        const upPhone = document.getElementById('ch-upd-pub-phone');
+        const upWa = document.getElementById('ch-upd-pub-whatsapp');
+        const upEmail = document.getElementById('ch-upd-pub-email');
+        const upWeb = document.getElementById('ch-upd-pub-website');
+        if (upPhone) upPhone.value = c.publicPhone || '';
+        if (upWa) upWa.value = c.publicWhatsapp || '';
+        if (upEmail) upEmail.value = c.publicEmail || '';
+        if (upWeb) upWeb.value = c.publicWebsite || '';
         const addrSearch = document.getElementById('ch-upd-addr-search');
         if (addrSearch) addrSearch.value = '';
         if (getCheckedTypes().has('address')) {
@@ -4265,6 +4380,13 @@
             payload.lat = lat;
             payload.lng = lng;
           }
+        }
+
+        if (chosen.has('contact')) {
+          payload.publicPhone = (document.getElementById('ch-upd-pub-phone')?.value || '').trim();
+          payload.publicWhatsapp = (document.getElementById('ch-upd-pub-whatsapp')?.value || '').trim();
+          payload.publicEmail = (document.getElementById('ch-upd-pub-email')?.value || '').trim();
+          payload.publicWebsite = (document.getElementById('ch-upd-pub-website')?.value || '').trim();
         }
 
         if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = tr('updSubmitting'); }
