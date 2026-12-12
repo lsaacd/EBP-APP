@@ -1,5 +1,18 @@
 # App editing
 
+## December 12, 2026 — Cloudflare R2 Audio Edge Cache Rule (`HIT`) & Cloud Sync for Verse Backgrounds & Hymnal Covers (`2.1.0-sdk58-1` iOS OTA #33 + Worker `0259f993`)
+
+- **Changes (`workers/ebp-auth-sync/security.js`, `workers/ebp-auth-sync/index.js`, `himnario/data/verseBackgrounds.ts`, `himnario/data/hymnCovers.ts`, `himnario/components/VerseCard.tsx`, `himnario/context/AuthContext.tsx`, `scripts/test-auth-security.cjs`, `scripts/test-mobile-auth.cjs`, `scripts/test-mobile-auth-email.cjs`):**
+  - **Cloudflare Edge Cache Rule (`audio.himnarioebp.com/*.m4a`):** Added zone rule `66eea5ae9e4247c4b747301f11688eec` (ruleset `b49f021a4cef4bc0a92804ba6336e2e4`) enabling edge caching for R2 `.m4a` hymn audio (`cache: true`, honoring `Cache-Control: public, max-age=86400` and `?v=2`). Verified live `hymn_1.m4a?v=2` flipped `DYNAMIC` → `MISS` → **`HIT`**.
+  - **Cloud Sync for Verse Backgrounds & Hymnal Covers:** Added 6 strictly validated optional preference fields (`verseBackgroundId`, `verseBackgroundFavorites`, `verseBackgroundRotation`, `verseTextColorMode`, `hymnCoverId`, `hymnCoverFavorites`) to `user_data.preferences_json` (zero D1 migration needed), preserved them when older `v2.0.0`/web clients omit them on `PUT /sync`, extracted reactive `verseBackgroundPrefs` in `verseBackgrounds.ts` (keeping existing `AsyncStorage` keys intact), added `applyCloudHymnCoverPrefs()` in `hymnCovers.ts`, and wired `VerseCard.tsx` + `AuthContext.tsx` for instant push and cross-device/reinstall restore.
+- **Published:**
+  - Cloudflare Cache Rule (`himnarioebp.com` zone `227c5782`): ruleset **`b49f021a4cef4bc0a92804ba6336e2e4`**, rule **`66eea5ae9e4247c4b747301f11688eec`**
+  - Cloudflare Worker `ebp-himnario-sync`: **`0259f993-f140-4b9f-8468-11b433a3fecd`** (`0259f993`)
+  - `2.1.0-sdk58-1` iOS OTA #33 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched, commit `d964eec`): **`01a26a0d-d4f7-715d-b1d1-3e6d5c39e00c`** (group `c709b50c-0232-42f1-a7ff-b33d2418dcc2`)
+- **Verification:** `node --check`, `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 18 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), live R2 `cf-cache-status: HIT`, live Worker `/health` (`200 OK`), and Metro iOS export (`2,674` modules, `138` assets). On-device TestFlight `2.1.0` reinstall/cross-device check of background & cover sync pending owner test.
+
+---
+
 ## December 11, 2026 — Expo SDK 58 Native Time/Calendar Search, Multi-Day Schedule, Admin Direct-Publish Photo Pop-Up & SwiftUI Drag-to-Reorder Photos (`2.1.0-sdk58-1` iOS OTA #32 + Worker `92809180` + Pages `v62`)
 
 - **Changes (`himnario/components/ChurchScheduleEditor.tsx`, `himnario/components/churches/ChurchPhotoManager.tsx`, `himnario/components/churches/AdminChurchPhotosModal.tsx`, `himnario/components/churches/ChurchDetailActionBar.tsx`, `himnario/components/screens/ModerationScreen.ios.tsx`, `himnario/app/churches.tsx`, `himnario/utils/churchPhotoOrder.ts`, `himnario/utils/churchPhotoUpload.ts`, `himnario/context/LanguageContext.tsx`, `workers/ebp-auth-sync/community.js`, `docs/churches/index.html`, `docs/js/churches-pro.js`, `docs/css/churches-pro.css`, `docs/js/login.js`, `docs/login.html`, `scripts/test-church-sheet.cjs`):**
