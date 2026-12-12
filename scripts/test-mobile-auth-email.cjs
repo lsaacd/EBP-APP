@@ -8,7 +8,11 @@ const compiled = ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React, esModuleInterop: false,
 } }).outputText;
 const deferred = () => { let resolve, reject; const promise = new Promise((a,b) => { resolve=a; reject=b; }); return { promise, resolve, reject }; };
-const prefs = { language:'es', hymnLanguage:'es', isDarkMode:false, fontSizeMultiplier:1 };
+const prefs = {
+  language:'es', hymnLanguage:'es', isDarkMode:false, fontSizeMultiplier:1,
+  verseBackgroundId:null, verseBackgroundFavorites:[], verseBackgroundRotation:'all', verseTextColorMode:'auto',
+  hymnCoverId:'classic-default', hymnCoverFavorites:[],
+};
 const user = (id='u1', name='Cloud User') => ({ id, email:`${id}@example.com`, name });
 const cloud = (revision=1000, favorites=['cloud']) => ({ favorites, playlists:[], recents:[], preferences:{...prefs}, updatedAt:revision });
 const session = (revision=1000, syncBlocked=false) => JSON.stringify({ token:'old-token', user:user(), revision, syncBlocked, lastSyncedAt:'1000' });
@@ -33,6 +37,9 @@ function fixture(raw=null, readGate=null) {
   const serialize=fn=>{const next=storageQueue.then(fn);storageQueue=next.catch(()=>{});return next;};
   let backupFailure=false, backupGate=null;
   const backups=new Map();
+  const bgListeners=new Set(), coverListeners=new Set();
+  const bgState={ selectedId:prefs.verseBackgroundId, favoriteIds:[...prefs.verseBackgroundFavorites], rotationMode:prefs.verseBackgroundRotation, textColorMode:prefs.verseTextColorMode };
+  const coverState={ selectedId:prefs.hymnCoverId, favoriteIds:[...prefs.hymnCoverFavorites] };
   const deps={
     '@react-native-async-storage/async-storage':{default:{setItem:async(key,raw)=>{
       if(backupFailure)throw new Error('Disk full');
@@ -52,6 +59,42 @@ function fixture(raw=null, readGate=null) {
     './RecentHymnsContext':{useRecentHymns:()=>({recentIds:local.recents,setAllRecents})},
     './LanguageContext':{useLanguage:()=>({...local.preferences,setLanguage,setHymnLanguage})},
     '../theme/ThemeContext':{useTheme:()=>({...local.preferences,toggleTheme,setFontSizeMultiplier})},
+    '../data/verseBackgrounds':{
+      verseBackgroundPrefs:{
+        subscribe:fn=>{bgListeners.add(fn);return ()=>bgListeners.delete(fn);},
+        getSnapshot:()=>({...bgState, favoriteIds:[...bgState.favoriteIds]}),
+      },
+      initVerseBackgroundPrefs:async()=>{},
+      applyCloudVerseBackgroundPrefs:p=>{
+        if(p.selectedId!==undefined) bgState.selectedId=p.selectedId;
+        if(p.favoriteIds!==undefined) bgState.favoriteIds=[...p.favoriteIds];
+        if(p.rotationMode!==undefined) bgState.rotationMode=p.rotationMode;
+        if(p.textColorMode!==undefined) bgState.textColorMode=p.textColorMode;
+        Object.assign(local.preferences,{
+          verseBackgroundId:bgState.selectedId,
+          verseBackgroundFavorites:[...bgState.favoriteIds],
+          verseBackgroundRotation:bgState.rotationMode,
+          verseTextColorMode:bgState.textColorMode,
+        });
+        bgListeners.forEach(fn=>fn());
+      },
+    },
+    '../data/hymnCovers':{
+      hymnCoversStore:{
+        subscribe:fn=>{coverListeners.add(fn);return ()=>coverListeners.delete(fn);},
+        getSnapshot:()=>({...coverState, favoriteIds:[...coverState.favoriteIds]}),
+      },
+      initHymnCovers:async()=>{},
+      applyCloudHymnCoverPrefs:p=>{
+        if(p.selectedId!==undefined) coverState.selectedId=p.selectedId;
+        if(p.favoriteIds!==undefined) coverState.favoriteIds=[...p.favoriteIds];
+        Object.assign(local.preferences,{
+          hymnCoverId:coverState.selectedId,
+          hymnCoverFavorites:[...coverState.favoriteIds],
+        });
+        coverListeners.forEach(fn=>fn());
+      },
+    },
   };
   function setAllFavorites(v){local.favorites=v;schedule();}
   function setAllPlaylists(v){local.playlists=v;schedule();}

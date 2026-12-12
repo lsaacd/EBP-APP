@@ -77,6 +77,11 @@ import {
   removeOfflineVerseBackground,
   downloadAllVerseBackgrounds,
   clearAllOfflineVerseBackgrounds,
+  verseBackgroundPrefs,
+  initVerseBackgroundPrefs,
+  selectVerseBackground,
+  toggleFavoriteVerseBackground,
+  setVerseTextColorMode,
   type VerseTextColorMode,
   type VerseRotationMode,
 } from "../data/verseBackgrounds";
@@ -112,11 +117,6 @@ const empty: VerseSummary = {
   sharesCount: 0,
   likedByMe: false,
 };
-
-const BG_KEY = "@himnario_verse_background_v1";
-const BG_FAVS_KEY = "@himnario_verse_bg_favorites_v1";
-const BG_ROTATION_KEY = "@himnario_verse_bg_rotation_v1";
-const BG_TEXT_COLOR_KEY = "@himnario_verse_text_color_v1";
 
 const HAS_NATIVE_MENU =
   Platform.OS !== "web" &&
@@ -238,11 +238,15 @@ export default function VerseCard() {
     transform: [{ scale: shareScale.value }, { translateY: shareLiftY.value }],
   }));
   const shareSvgPt = Math.max(360, Math.round(1080 / PixelRatio.get()));
-  const [customBg, setCustomBg] = useState<string | null>(null),
-    [rotationMode, setRotationMode] = useState<VerseRotationMode>("all"),
-    [favoriteIds, setFavoriteIds] = useState<string[]>([]),
-    [textColorMode, setTextColorMode] = useState<VerseTextColorMode>("auto"),
-    [imageFailedId, setImageFailedId] = useState<string | null>(null),
+  const bgPrefs = useSyncExternalStore(
+    verseBackgroundPrefs.subscribe,
+    verseBackgroundPrefs.getSnapshot,
+  );
+  const customBg = bgPrefs.selectedId;
+  const rotationMode = bgPrefs.rotationMode;
+  const favoriteIds = bgPrefs.favoriteIds;
+  const textColorMode = bgPrefs.textColorMode;
+  const [imageFailedId, setImageFailedId] = useState<string | null>(null),
     [message, setMessage] = useState("");
 
   const generation = useRef(0);
@@ -630,38 +634,13 @@ export default function VerseCard() {
 
   useEffect(() => {
     void refreshOfflineVerseBackgrounds();
+    void initVerseBackgroundPrefs();
     void initHymnCovers();
     if (!cachedBrandLogoDataUri) {
       void loadBrandLogoDataUri().then((uri) => {
         if (uri) setBrandLogoUri(uri);
       });
     }
-    void AsyncStorage.getItem(BG_KEY)
-      .then(setCustomBg)
-      .catch(() => {});
-    void AsyncStorage.getItem(BG_FAVS_KEY)
-      .then((raw) => {
-        if (raw) {
-          try {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed))
-              setFavoriteIds(parsed.filter((x) => typeof x === "string"));
-          } catch {}
-        }
-      })
-      .catch(() => {});
-    void AsyncStorage.getItem(BG_ROTATION_KEY)
-      .then((val) => {
-        if (val === "all" || val === "favorites" || val === "gradients")
-          setRotationMode(val);
-      })
-      .catch(() => {});
-    void AsyncStorage.getItem(BG_TEXT_COLOR_KEY)
-      .then((val) => {
-        if (val === "auto" || val === "light" || val === "dark")
-          setTextColorMode(val);
-      })
-      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -686,47 +665,18 @@ export default function VerseCard() {
 
   const selectBackground = (id: string | null, mode?: VerseRotationMode) => {
     Haptics.selectionAsync();
-    setCustomBg(id);
     setImageFailedId(null);
-    if (mode) {
-      setRotationMode(mode);
-      void AsyncStorage.setItem(BG_ROTATION_KEY, mode).catch(() => {});
-    }
-    void (
-      id === null
-        ? AsyncStorage.removeItem(BG_KEY)
-        : AsyncStorage.setItem(BG_KEY, id)
-    ).catch(() => {});
-    if (id) {
-      const preset = VERSE_BACKGROUNDS.find((b) => b.id === id);
-      if (preset?.remoteUrl && !offlineBg.savedIds.has(id)) {
-        void downloadVerseBackground(id);
-      }
-    }
+    selectVerseBackground(id, mode);
   };
 
   const toggleFavoriteBg = (id: string) => {
     Haptics.selectionAsync();
-    setFavoriteIds((prev) => {
-      const exists = prev.includes(id);
-      const next = exists ? prev.filter((x) => x !== id) : [...prev, id];
-      void AsyncStorage.setItem(BG_FAVS_KEY, JSON.stringify(next)).catch(
-        () => {},
-      );
-      if (!exists) {
-        const preset = VERSE_BACKGROUNDS.find((b) => b.id === id);
-        if (preset?.remoteUrl && !offlineBg.savedIds.has(id)) {
-          void downloadVerseBackground(id);
-        }
-      }
-      return next;
-    });
+    toggleFavoriteVerseBackground(id);
   };
 
   const updateTextColorMode = (mode: VerseTextColorMode) => {
     Haptics.selectionAsync();
-    setTextColorMode(mode);
-    void AsyncStorage.setItem(BG_TEXT_COLOR_KEY, mode).catch(() => {});
+    setVerseTextColorMode(mode);
   };
 
   const like = () => {

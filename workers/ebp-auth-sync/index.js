@@ -499,6 +499,36 @@ const handler = {
         if (!Number.isSafeInteger(expected) || expected < 0) {
           return jsonResponse({ error: 'sync_conflict' }, 409);
         }
+        // Preserve newer optional preference keys (e.g. verse backgrounds & hymnal covers)
+        // when an older app/web client sends only the core 4 preference fields.
+        let mergedPreferences = preferences;
+        if (expected > 0) {
+          const existingRow = await env.DB.prepare(
+            'SELECT preferences_json FROM user_data WHERE user_id = ?1 AND updated_at = ?2',
+          ).bind(authUser.id, expected).first();
+          if (existingRow) {
+            const priorPrefs = safeParseJson(existingRow.preferences_json, {});
+            if (priorPrefs && typeof priorPrefs === 'object' && !Array.isArray(priorPrefs)) {
+              const preserveKeys = [
+                'verseBackgroundId',
+                'verseBackgroundFavorites',
+                'verseBackgroundRotation',
+                'verseTextColorMode',
+                'hymnCoverId',
+                'hymnCoverFavorites',
+              ];
+              const preserved = {};
+              for (const key of preserveKeys) {
+                if (preferences[key] === undefined && priorPrefs[key] !== undefined) {
+                  preserved[key] = priorPrefs[key];
+                }
+              }
+              if (Object.keys(preserved).length > 0) {
+                mergedPreferences = { ...preserved, ...preferences };
+              }
+            }
+          }
+        }
         const now = Math.max(Date.now(), expected + 1);
         const result = await env.DB.prepare(
           `INSERT INTO user_data (user_id, favorites_json, playlists_json, recents_json, preferences_json, updated_at)
@@ -508,14 +538,14 @@ const handler = {
              preferences_json = ?5, updated_at = ?6
            WHERE user_data.updated_at = ?7`,
         ).bind(authUser.id, JSON.stringify(favorites), JSON.stringify(playlists),
-          JSON.stringify(recents), JSON.stringify(preferences), now, expected).run();
+          JSON.stringify(recents), JSON.stringify(mergedPreferences), now, expected).run();
         // With expected > 0 the INSERT SELECT above has no input; use conditional UPDATE.
         let changes = result.meta?.changes || 0;
         if (expected > 0) {
           const updated = await env.DB.prepare(`UPDATE user_data SET favorites_json=?2,
             playlists_json=?3, recents_json=?4, preferences_json=?5, updated_at=?6
             WHERE user_id=?1 AND updated_at=?7`).bind(authUser.id, JSON.stringify(favorites),
-            JSON.stringify(playlists), JSON.stringify(recents), JSON.stringify(preferences), now, expected).run();
+            JSON.stringify(playlists), JSON.stringify(recents), JSON.stringify(mergedPreferences), now, expected).run();
           changes = updated.meta?.changes || 0;
         }
         if (!changes) return jsonResponse({ error: 'sync_conflict' }, 409);

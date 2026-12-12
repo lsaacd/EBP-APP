@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type VerseImageSource = { uri: string } | number;
 
@@ -114,7 +115,7 @@ export function getDailyVerseBackground(
   customBgId?: string | null,
   options?: {
     rotationMode?: VerseRotationMode;
-    favoriteIds?: ReadonlySet<string> | string[];
+    favoriteIds?: ReadonlySet<string> | ReadonlyArray<string>;
   },
 ): VerseBackgroundPreset {
   if (customBgId) {
@@ -313,4 +314,215 @@ export const offlineVerseBackgrounds = {
     };
   },
   getSnapshot: () => state,
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Reactive Verse Background Preferences Store (persisted locally + cloud-synced)
+// Preserves original AsyncStorage keys so existing users keep local choices.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const VERSE_BG_STORAGE_KEY = "@himnario_verse_background_v1";
+export const VERSE_BG_FAVS_STORAGE_KEY = "@himnario_verse_bg_favorites_v1";
+export const VERSE_BG_ROTATION_STORAGE_KEY = "@himnario_verse_bg_rotation_v1";
+export const VERSE_BG_TEXT_COLOR_STORAGE_KEY = "@himnario_verse_text_color_v1";
+
+export type VerseBackgroundPrefsState = {
+  selectedId: string | null;
+  favoriteIds: ReadonlyArray<string>;
+  rotationMode: VerseRotationMode;
+  textColorMode: VerseTextColorMode;
+};
+
+const prefListeners = new Set<() => void>();
+let prefsInitialized = false;
+let prefsMutated = false;
+
+let prefsState: VerseBackgroundPrefsState = {
+  selectedId: null,
+  favoriteIds: [],
+  rotationMode: "all",
+  textColorMode: "auto",
+};
+
+function emitPrefs(patch: Partial<VerseBackgroundPrefsState>) {
+  prefsState = {
+    ...prefsState,
+    ...patch,
+  };
+  prefListeners.forEach((l) => l());
+}
+
+function isValidVerseBgId(id: unknown): id is string {
+  return (
+    typeof id === "string" && VERSE_BACKGROUNDS.some((b) => b.id === id)
+  );
+}
+
+export async function initVerseBackgroundPrefs(): Promise<void> {
+  if (prefsInitialized) return;
+  prefsInitialized = true;
+  try {
+    const [savedId, rawFavs, rawRotation, rawTextColor] = await Promise.all([
+      AsyncStorage.getItem(VERSE_BG_STORAGE_KEY),
+      AsyncStorage.getItem(VERSE_BG_FAVS_STORAGE_KEY),
+      AsyncStorage.getItem(VERSE_BG_ROTATION_STORAGE_KEY),
+      AsyncStorage.getItem(VERSE_BG_TEXT_COLOR_STORAGE_KEY),
+    ]);
+    if (prefsMutated) return;
+    const selectedId = isValidVerseBgId(savedId) ? savedId : null;
+    let favoriteIds: string[] = [];
+    if (rawFavs) {
+      try {
+        const parsed = JSON.parse(rawFavs);
+        if (Array.isArray(parsed)) {
+          favoriteIds = Array.from(new Set(parsed.filter(isValidVerseBgId)));
+        }
+      } catch {}
+    }
+    const rotationMode: VerseRotationMode =
+      rawRotation === "all" ||
+      rawRotation === "favorites" ||
+      rawRotation === "gradients"
+        ? rawRotation
+        : "all";
+    const textColorMode: VerseTextColorMode =
+      rawTextColor === "auto" ||
+      rawTextColor === "light" ||
+      rawTextColor === "dark"
+        ? rawTextColor
+        : "auto";
+    emitPrefs({ selectedId, favoriteIds, rotationMode, textColorMode });
+  } catch {}
+}
+
+export function selectVerseBackground(
+  id: string | null,
+  mode?: VerseRotationMode,
+): void {
+  prefsMutated = true;
+  const nextId = id !== null && isValidVerseBgId(id) ? id : null;
+  const patch: Partial<VerseBackgroundPrefsState> = { selectedId: nextId };
+  if (mode) {
+    patch.rotationMode = mode;
+    void AsyncStorage.setItem(VERSE_BG_ROTATION_STORAGE_KEY, mode).catch(
+      () => {},
+    );
+  }
+  emitPrefs(patch);
+  void (
+    nextId === null
+      ? AsyncStorage.removeItem(VERSE_BG_STORAGE_KEY)
+      : AsyncStorage.setItem(VERSE_BG_STORAGE_KEY, nextId)
+  ).catch(() => {});
+  if (nextId) {
+    const preset = VERSE_BACKGROUNDS.find((b) => b.id === nextId);
+    if (preset?.remoteUrl && !savedIds.has(nextId)) {
+      void downloadVerseBackground(nextId);
+    }
+  }
+}
+
+export function toggleFavoriteVerseBackground(id: string): void {
+  if (!isValidVerseBgId(id)) return;
+  prefsMutated = true;
+  const exists = prefsState.favoriteIds.includes(id);
+  const next = exists
+    ? prefsState.favoriteIds.filter((x) => x !== id)
+    : [...prefsState.favoriteIds, id];
+  emitPrefs({ favoriteIds: next });
+  void AsyncStorage.setItem(
+    VERSE_BG_FAVS_STORAGE_KEY,
+    JSON.stringify(next),
+  ).catch(() => {});
+  if (!exists) {
+    const preset = VERSE_BACKGROUNDS.find((b) => b.id === id);
+    if (preset?.remoteUrl && !savedIds.has(id)) {
+      void downloadVerseBackground(id);
+    }
+  }
+}
+
+export function setVerseTextColorMode(mode: VerseTextColorMode): void {
+  prefsMutated = true;
+  emitPrefs({ textColorMode: mode });
+  void AsyncStorage.setItem(VERSE_BG_TEXT_COLOR_STORAGE_KEY, mode).catch(
+    () => {},
+  );
+}
+
+export function applyCloudVerseBackgroundPrefs(prefs: {
+  selectedId?: string | null;
+  favoriteIds?: string[];
+  rotationMode?: VerseRotationMode;
+  textColorMode?: VerseTextColorMode;
+}): void {
+  const patch: Partial<VerseBackgroundPrefsState> = {};
+  if (prefs.selectedId === null) {
+    patch.selectedId = null;
+  } else if (isValidVerseBgId(prefs.selectedId)) {
+    patch.selectedId = prefs.selectedId;
+  }
+  if (Array.isArray(prefs.favoriteIds)) {
+    patch.favoriteIds = Array.from(
+      new Set(prefs.favoriteIds.filter(isValidVerseBgId)),
+    );
+  }
+  if (
+    prefs.rotationMode === "all" ||
+    prefs.rotationMode === "favorites" ||
+    prefs.rotationMode === "gradients"
+  ) {
+    patch.rotationMode = prefs.rotationMode;
+  }
+  if (
+    prefs.textColorMode === "auto" ||
+    prefs.textColorMode === "light" ||
+    prefs.textColorMode === "dark"
+  ) {
+    patch.textColorMode = prefs.textColorMode;
+  }
+  if (Object.keys(patch).length === 0) return;
+  prefsMutated = true;
+  emitPrefs(patch);
+  if (patch.selectedId !== undefined) {
+    void (
+      patch.selectedId === null
+        ? AsyncStorage.removeItem(VERSE_BG_STORAGE_KEY)
+        : AsyncStorage.setItem(VERSE_BG_STORAGE_KEY, patch.selectedId)
+    ).catch(() => {});
+    if (patch.selectedId) {
+      const preset = VERSE_BACKGROUNDS.find((b) => b.id === patch.selectedId);
+      if (preset?.remoteUrl && !savedIds.has(patch.selectedId)) {
+        void downloadVerseBackground(patch.selectedId);
+      }
+    }
+  }
+  if (patch.favoriteIds !== undefined) {
+    void AsyncStorage.setItem(
+      VERSE_BG_FAVS_STORAGE_KEY,
+      JSON.stringify(patch.favoriteIds),
+    ).catch(() => {});
+  }
+  if (patch.rotationMode !== undefined) {
+    void AsyncStorage.setItem(
+      VERSE_BG_ROTATION_STORAGE_KEY,
+      patch.rotationMode,
+    ).catch(() => {});
+  }
+  if (patch.textColorMode !== undefined) {
+    void AsyncStorage.setItem(
+      VERSE_BG_TEXT_COLOR_STORAGE_KEY,
+      patch.textColorMode,
+    ).catch(() => {});
+  }
+}
+
+export const verseBackgroundPrefs = {
+  subscribe(listener: () => void) {
+    prefListeners.add(listener);
+    return () => {
+      prefListeners.delete(listener);
+    };
+  },
+  getSnapshot: (): VerseBackgroundPrefsState => prefsState,
 };

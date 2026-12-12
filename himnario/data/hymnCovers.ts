@@ -104,6 +104,7 @@ const localUris: Record<string, string> = {};
 const inFlight = new Map<string, Promise<boolean>>();
 let dirReady: Promise<void> | null = null;
 let initialized = false;
+let prefsMutated = false;
 
 let state: HymnCoverState = {
   selectedId: "classic-default",
@@ -149,19 +150,24 @@ export async function initHymnCovers(): Promise<void> {
         AsyncStorage.getItem(COVER_KEY),
         AsyncStorage.getItem(COVER_FAVS_KEY),
       ]);
-      const validId =
-        savedId && HYMN_COVERS.some((c) => c.id === savedId)
-          ? savedId
-          : "classic-default";
-      let favs: string[] = [];
-      if (rawFavs) {
-        try {
-          const parsed = JSON.parse(rawFavs);
-          if (Array.isArray(parsed))
-            favs = parsed.filter((x) => typeof x === "string");
-        } catch {}
+      if (!prefsMutated) {
+        const validId =
+          savedId && HYMN_COVERS.some((c) => c.id === savedId)
+            ? savedId
+            : "classic-default";
+        let favs: string[] = [];
+        if (rawFavs) {
+          try {
+            const parsed = JSON.parse(rawFavs);
+            if (Array.isArray(parsed))
+              favs = parsed.filter(
+                (x): x is string =>
+                  typeof x === "string" && HYMN_COVERS.some((c) => c.id === x),
+              );
+          } catch {}
+        }
+        emit({ selectedId: validId, favoriteIds: Array.from(new Set(favs)) });
       }
-      emit({ selectedId: validId, favoriteIds: favs });
     } catch {}
   }
   await refreshOfflineHymnCovers();
@@ -190,6 +196,7 @@ export async function refreshOfflineHymnCovers(): Promise<void> {
 }
 
 export function selectHymnCover(id: string): void {
+  prefsMutated = true;
   const preset =
     HYMN_COVERS.find((c) => c.id === id) ?? HYMN_COVERS[0];
   emit({ selectedId: preset.id });
@@ -200,6 +207,7 @@ export function selectHymnCover(id: string): void {
 }
 
 export function toggleFavoriteHymnCover(id: string): void {
+  prefsMutated = true;
   const exists = state.favoriteIds.includes(id);
   const next = exists
     ? state.favoriteIds.filter((x) => x !== id)
@@ -213,6 +221,46 @@ export function toggleFavoriteHymnCover(id: string): void {
     if (preset?.remoteUrl && !savedIds.has(id)) {
       void downloadHymnCover(id);
     }
+  }
+}
+
+export function applyCloudHymnCoverPrefs(prefs: {
+  selectedId?: string;
+  favoriteIds?: string[];
+}): void {
+  const patch: Partial<HymnCoverState> = {};
+  if (
+    typeof prefs.selectedId === "string" &&
+    HYMN_COVERS.some((c) => c.id === prefs.selectedId)
+  ) {
+    patch.selectedId = prefs.selectedId;
+  }
+  if (Array.isArray(prefs.favoriteIds)) {
+    const validFavs = Array.from(
+      new Set(
+        prefs.favoriteIds.filter(
+          (id): id is string =>
+            typeof id === "string" && HYMN_COVERS.some((c) => c.id === id),
+        ),
+      ),
+    );
+    patch.favoriteIds = validFavs;
+  }
+  if (Object.keys(patch).length === 0) return;
+  prefsMutated = true;
+  emit(patch);
+  if (patch.selectedId !== undefined) {
+    void AsyncStorage.setItem(COVER_KEY, patch.selectedId).catch(() => {});
+    const preset = HYMN_COVERS.find((c) => c.id === patch.selectedId);
+    if (preset?.remoteUrl && !savedIds.has(preset.id)) {
+      void downloadHymnCover(preset.id);
+    }
+  }
+  if (patch.favoriteIds !== undefined) {
+    void AsyncStorage.setItem(
+      COVER_FAVS_KEY,
+      JSON.stringify(patch.favoriteIds),
+    ).catch(() => {});
   }
 }
 

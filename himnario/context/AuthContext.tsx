@@ -15,6 +15,18 @@ import { usePlaylists, Playlist } from './PlaylistsContext';
 import { useRecentHymns } from './RecentHymnsContext';
 import { useLanguage, Language } from './LanguageContext';
 import { useTheme } from '../theme/ThemeContext';
+import {
+  verseBackgroundPrefs,
+  initVerseBackgroundPrefs,
+  applyCloudVerseBackgroundPrefs,
+  type VerseRotationMode,
+  type VerseTextColorMode,
+} from '../data/verseBackgrounds';
+import {
+  hymnCoversStore,
+  initHymnCovers,
+  applyCloudHymnCoverPrefs,
+} from '../data/hymnCovers';
 
 export const AUTH_SYNC_API_URL = process.env.EXPO_PUBLIC_AUTH_SYNC_API_URL || 'https://ebp-himnario-sync.himnario.workers.dev';
 // Latest pre-login local snapshot per prior account (or guest), without credentials.
@@ -66,6 +78,12 @@ interface SyncPayload {
     hymnLanguage: Language;
     isDarkMode: boolean;
     fontSizeMultiplier: number;
+    verseBackgroundId?: string | null;
+    verseBackgroundFavorites?: string[];
+    verseBackgroundRotation?: VerseRotationMode;
+    verseTextColorMode?: VerseTextColorMode;
+    hymnCoverId?: string;
+    hymnCoverFavorites?: string[];
   };
   updatedAt?: number;
 }
@@ -218,6 +236,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { recentIds, setAllRecents } = useRecentHymns();
   const { language, hymnLanguage, setLanguage, setHymnLanguage } = useLanguage();
   const { isDarkMode, toggleTheme, fontSizeMultiplier, setFontSizeMultiplier } = useTheme();
+  const [verseBgPrefs, setVerseBgPrefs] = useState(verseBackgroundPrefs.getSnapshot());
+  const [hymnCoverPrefs, setHymnCoverPrefs] = useState(hymnCoversStore.getSnapshot());
+
+  useEffect(() => {
+    const unsubBg = verseBackgroundPrefs.subscribe(() => {
+      setVerseBgPrefs(verseBackgroundPrefs.getSnapshot());
+    });
+    const unsubCover = hymnCoversStore.subscribe(() => {
+      setHymnCoverPrefs(hymnCoversStore.getSnapshot());
+    });
+    void initVerseBackgroundPrefs();
+    void initHymnCovers();
+    return () => {
+      unsubBg();
+      unsubCover();
+    };
+  }, []);
 
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -247,7 +282,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     favorites: favoriteIds,
     playlists,
     recents: recentIds,
-    preferences: { language, hymnLanguage, isDarkMode, fontSizeMultiplier },
+    preferences: {
+      language,
+      hymnLanguage,
+      isDarkMode,
+      fontSizeMultiplier,
+      verseBackgroundId: verseBgPrefs.selectedId,
+      verseBackgroundFavorites: [...verseBgPrefs.favoriteIds],
+      verseBackgroundRotation: verseBgPrefs.rotationMode,
+      verseTextColorMode: verseBgPrefs.textColorMode,
+      hymnCoverId: hymnCoverPrefs.selectedId,
+      hymnCoverFavorites: [...hymnCoverPrefs.favoriteIds],
+    },
   };
 
   const isCurrent = useCallback((epoch: number, activeToken?: string) => (
@@ -314,6 +360,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const recents = syncData?.recents ?? syncData?.recentIds;
     const cleanIds = (ids: unknown) => Array.isArray(ids)
       ? Array.from(new Set(ids.map(String))).filter(Boolean) : [];
+    const slugOk = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9-]{1,40}$/.test(v);
+    const cleanSlugs = (ids: unknown, fallback: string[] | undefined) => Array.isArray(ids)
+      ? Array.from(new Set(ids.filter(slugOk))).slice(0, 20)
+      : (fallback ?? []);
     return {
       favorites: cleanIds(favs),
       playlists: Array.isArray(syncData?.playlists) ? syncData.playlists : [],
@@ -326,6 +376,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         fontSizeMultiplier: typeof prefs.fontSizeMultiplier === 'number' &&
           prefs.fontSizeMultiplier >= 12 / 22 && prefs.fontSizeMultiplier <= 64 / 22
           ? prefs.fontSizeMultiplier : localPrefs.fontSizeMultiplier,
+        verseBackgroundId: prefs.verseBackgroundId === null
+          ? null
+          : slugOk(prefs.verseBackgroundId)
+            ? prefs.verseBackgroundId
+            : (localPrefs.verseBackgroundId ?? null),
+        verseBackgroundFavorites: cleanSlugs(prefs.verseBackgroundFavorites, localPrefs.verseBackgroundFavorites),
+        verseBackgroundRotation:
+          prefs.verseBackgroundRotation === 'all' ||
+          prefs.verseBackgroundRotation === 'favorites' ||
+          prefs.verseBackgroundRotation === 'gradients'
+            ? prefs.verseBackgroundRotation
+            : (localPrefs.verseBackgroundRotation ?? 'all'),
+        verseTextColorMode:
+          prefs.verseTextColorMode === 'auto' ||
+          prefs.verseTextColorMode === 'light' ||
+          prefs.verseTextColorMode === 'dark'
+            ? prefs.verseTextColorMode
+            : (localPrefs.verseTextColorMode ?? 'auto'),
+        hymnCoverId: slugOk(prefs.hymnCoverId)
+          ? prefs.hymnCoverId
+          : (localPrefs.hymnCoverId ?? 'classic-default'),
+        hymnCoverFavorites: cleanSlugs(prefs.hymnCoverFavorites, localPrefs.hymnCoverFavorites),
       },
     };
   }, []);
@@ -341,6 +413,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setHymnLanguage(next.preferences.hymnLanguage);
     if (next.preferences.isDarkMode !== localPrefs.isDarkMode) toggleTheme();
     setFontSizeMultiplier(next.preferences.fontSizeMultiplier);
+    applyCloudVerseBackgroundPrefs({
+      selectedId: next.preferences.verseBackgroundId,
+      favoriteIds: next.preferences.verseBackgroundFavorites,
+      rotationMode: next.preferences.verseBackgroundRotation,
+      textColorMode: next.preferences.verseTextColorMode,
+    });
+    applyCloudHymnCoverPrefs({
+      selectedId: next.preferences.hymnCoverId,
+      favoriteIds: next.preferences.hymnCoverFavorites,
+    });
     snapshotRef.current = next;
     syncedSnapshotRef.current = JSON.stringify(next);
     return next;

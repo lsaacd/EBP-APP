@@ -49,13 +49,36 @@ export function validateSync(value) {
   if (new Set(playlists.map(p => p.id)).size !== playlists.length) invalid();
   const prefs = value.preferences;
   if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) invalid();
-  const allowed = ['language', 'hymnLanguage', 'isDarkMode', 'fontSizeMultiplier'];
+  const allowed = [
+    'language',
+    'hymnLanguage',
+    'isDarkMode',
+    'fontSizeMultiplier',
+    'verseBackgroundId',
+    'verseBackgroundFavorites',
+    'verseBackgroundRotation',
+    'verseTextColorMode',
+    'hymnCoverId',
+    'hymnCoverFavorites',
+  ];
   if (Object.keys(prefs).some(k => !allowed.includes(k))) invalid();
   if (prefs.language !== undefined && !['es','en'].includes(prefs.language)) invalid();
   if (prefs.hymnLanguage !== undefined && !['es','en'].includes(prefs.hymnLanguage)) invalid();
   if (prefs.isDarkMode !== undefined && typeof prefs.isDarkMode !== 'boolean') invalid();
   if (prefs.fontSizeMultiplier !== undefined && (!Number.isFinite(prefs.fontSizeMultiplier) || prefs.fontSizeMultiplier < 12 / 22 || prefs.fontSizeMultiplier > 64 / 22)) invalid();
-  return { favorites, playlists, recents, preferences: { ...prefs } };
+  const slugOk = (v) => typeof v === 'string' && /^[a-z0-9-]{1,40}$/.test(v);
+  function slugIds(items, max) {
+    if (!Array.isArray(items) || items.length > max || items.some(v => !slugOk(v))) invalid();
+    return [...new Set(items)];
+  }
+  const cleanPrefs = { ...prefs };
+  if (prefs.verseBackgroundId !== undefined && prefs.verseBackgroundId !== null && !slugOk(prefs.verseBackgroundId)) invalid();
+  if (prefs.verseBackgroundFavorites !== undefined) cleanPrefs.verseBackgroundFavorites = slugIds(prefs.verseBackgroundFavorites, 20);
+  if (prefs.verseBackgroundRotation !== undefined && !['all','favorites','gradients'].includes(prefs.verseBackgroundRotation)) invalid();
+  if (prefs.verseTextColorMode !== undefined && !['auto','light','dark'].includes(prefs.verseTextColorMode)) invalid();
+  if (prefs.hymnCoverId !== undefined && !slugOk(prefs.hymnCoverId)) invalid();
+  if (prefs.hymnCoverFavorites !== undefined) cleanPrefs.hymnCoverFavorites = slugIds(prefs.hymnCoverFavorites, 20);
+  return { favorites, playlists, recents, preferences: cleanPrefs };
 }
 
 // A single SQLite statement serializes increments; no read/modify/write race.

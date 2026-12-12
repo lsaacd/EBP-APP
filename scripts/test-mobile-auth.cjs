@@ -8,7 +8,11 @@ const compiled = ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React, esModuleInterop: false,
 } }).outputText;
 const deferred = () => { let resolve, reject; const promise = new Promise((a,b) => { resolve=a; reject=b; }); return { promise, resolve, reject }; };
-const prefs = { language:'es', hymnLanguage:'es', isDarkMode:false, fontSizeMultiplier:1 };
+const prefs = {
+  language:'es', hymnLanguage:'es', isDarkMode:false, fontSizeMultiplier:1,
+  verseBackgroundId:null, verseBackgroundFavorites:[], verseBackgroundRotation:'all', verseTextColorMode:'auto',
+  hymnCoverId:'classic-default', hymnCoverFavorites:[],
+};
 const user = (id='u1', name='Cloud User') => ({ id, email:`${id}@example.com`, name });
 const cloud = (revision=1000, favorites=['cloud']) => ({ favorites, playlists:[], recents:[], preferences:{...prefs}, updatedAt:revision });
 const session = (revision=1000, syncBlocked=false) => JSON.stringify({ token:'old-token', user:user(), revision, syncBlocked, lastSyncedAt:'1000' });
@@ -33,6 +37,9 @@ function fixture(raw=null, readGate=null) {
   const serialize=fn=>{const next=storageQueue.then(fn);storageQueue=next.catch(()=>{});return next;};
   let backupFailure=false, backupGate=null;
   const backups=new Map();
+  const bgListeners=new Set(), coverListeners=new Set();
+  const bgState={ selectedId:prefs.verseBackgroundId, favoriteIds:[...prefs.verseBackgroundFavorites], rotationMode:prefs.verseBackgroundRotation, textColorMode:prefs.verseTextColorMode };
+  const coverState={ selectedId:prefs.hymnCoverId, favoriteIds:[...prefs.hymnCoverFavorites] };
   const deps={
     '@react-native-async-storage/async-storage':{default:{setItem:async(key,raw)=>{
       if(backupFailure)throw new Error('Disk full');
@@ -52,6 +59,42 @@ function fixture(raw=null, readGate=null) {
     './RecentHymnsContext':{useRecentHymns:()=>({recentIds:local.recents,setAllRecents})},
     './LanguageContext':{useLanguage:()=>({...local.preferences,setLanguage,setHymnLanguage})},
     '../theme/ThemeContext':{useTheme:()=>({...local.preferences,toggleTheme,setFontSizeMultiplier})},
+    '../data/verseBackgrounds':{
+      verseBackgroundPrefs:{
+        subscribe:fn=>{bgListeners.add(fn);return ()=>bgListeners.delete(fn);},
+        getSnapshot:()=>({...bgState, favoriteIds:[...bgState.favoriteIds]}),
+      },
+      initVerseBackgroundPrefs:async()=>{},
+      applyCloudVerseBackgroundPrefs:p=>{
+        if(p.selectedId!==undefined) bgState.selectedId=p.selectedId;
+        if(p.favoriteIds!==undefined) bgState.favoriteIds=[...p.favoriteIds];
+        if(p.rotationMode!==undefined) bgState.rotationMode=p.rotationMode;
+        if(p.textColorMode!==undefined) bgState.textColorMode=p.textColorMode;
+        Object.assign(local.preferences,{
+          verseBackgroundId:bgState.selectedId,
+          verseBackgroundFavorites:[...bgState.favoriteIds],
+          verseBackgroundRotation:bgState.rotationMode,
+          verseTextColorMode:bgState.textColorMode,
+        });
+        bgListeners.forEach(fn=>fn());
+      },
+    },
+    '../data/hymnCovers':{
+      hymnCoversStore:{
+        subscribe:fn=>{coverListeners.add(fn);return ()=>coverListeners.delete(fn);},
+        getSnapshot:()=>({...coverState, favoriteIds:[...coverState.favoriteIds]}),
+      },
+      initHymnCovers:async()=>{},
+      applyCloudHymnCoverPrefs:p=>{
+        if(p.selectedId!==undefined) coverState.selectedId=p.selectedId;
+        if(p.favoriteIds!==undefined) coverState.favoriteIds=[...p.favoriteIds];
+        Object.assign(local.preferences,{
+          hymnCoverId:coverState.selectedId,
+          hymnCoverFavorites:[...coverState.favoriteIds],
+        });
+        coverListeners.forEach(fn=>fn());
+      },
+    },
   };
   function setAllFavorites(v){local.favorites=v;schedule();}
   function setAllPlaylists(v){local.playlists=v;schedule();}
@@ -74,6 +117,9 @@ function fixture(raw=null, readGate=null) {
     setBackupFailure:v=>backupFailure=v, setBackupGate:v=>backupGate=v,
     stored:()=>stored && JSON.parse(stored), setWriteGate:g=>writeGate=g,
     editFavorites:setAllFavorites,
+    editBgPrefs:p=>{deps['../data/verseBackgrounds'].applyCloudVerseBackgroundPrefs(p);},
+    editCoverPrefs:p=>{deps['../data/hymnCovers'].applyCloudHymnCoverPrefs(p);},
+    bgState, coverState,
     runTimers(){const callbacks=[...timers.values()];timers.clear();callbacks.forEach(fn=>fn());},
     unmount(){closed=true;slots.forEach(s=>s?.cleanup?.());},
   };
@@ -153,4 +199,31 @@ test('resolveSyncConflict("cloud") aborts and stays blocked if local backup fail
 });
 test('startup restore with matching revision and identical snapshot does not trigger redundant PUT /sync',async()=>{
   const f=fixture(session());await flush();f.requests[0].resolve(reply(200,{user:user(),data:cloud(1000,['offline'])}));await flush();assert.equal(f.auth.syncBlocked,false);f.runTimers();await flush();assert.equal(f.requests.length,1);f.unmount();
+});
+test('verse background and hymnal cover preferences push to cloud on edit and restore on login',async()=>{
+  const f=fixture(session());await flush();f.requests[0].resolve(reply(200,{user:user(),data:cloud(1000,['offline'])}));await flush();
+  f.editBgPrefs({selectedId:'bg-2',favoriteIds:['bg-1','bg-2'],rotationMode:'favorites',textColorMode:'light'});
+  f.editCoverPrefs({selectedId:'emblem-burgundy',favoriteIds:['emblem-burgundy']});
+  await flush();f.runTimers();await flush();
+  const put=f.requests.at(-1);assert.equal(put.options.method,'PUT');
+  const sent=JSON.parse(put.options.body).preferences;
+  assert.equal(sent.verseBackgroundId,'bg-2');
+  assert.deepEqual(sent.verseBackgroundFavorites,['bg-1','bg-2']);
+  assert.equal(sent.verseBackgroundRotation,'favorites');
+  assert.equal(sent.verseTextColorMode,'light');
+  assert.equal(sent.hymnCoverId,'emblem-burgundy');
+  assert.deepEqual(sent.hymnCoverFavorites,['emblem-burgundy']);
+  put.resolve(reply(200,{updatedAt:2000}));await flush();
+  // Sign in on a clean fixture and verify cloud preferences hydrate both stores.
+  const f2=fixture();await flush();
+  const op=f2.auth.signIn('u1@example.com','pw');await flush();
+  f2.requests[0].resolve(reply(200,{token:'t2',user:user(),data:{favorites:['1'],playlists:[],recents:[],preferences:{...prefs,verseBackgroundId:'bg-1',verseBackgroundFavorites:['bg-1'],verseBackgroundRotation:'gradients',verseTextColorMode:'dark',hymnCoverId:'classic-black',hymnCoverFavorites:['classic-black','emblem-black']},updatedAt:2500}}));
+  await op;await flush();
+  assert.equal(f2.bgState.selectedId,'bg-1');
+  assert.deepEqual(f2.bgState.favoriteIds,['bg-1']);
+  assert.equal(f2.bgState.rotationMode,'gradients');
+  assert.equal(f2.bgState.textColorMode,'dark');
+  assert.equal(f2.coverState.selectedId,'classic-black');
+  assert.deepEqual(f2.coverState.favoriteIds,['classic-black','emblem-black']);
+  f.unmount();f2.unmount();
 });

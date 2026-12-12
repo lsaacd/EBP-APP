@@ -91,6 +91,29 @@ test('streamed byte limits, malformed JSON and nested payload validation reject 
   await assert.rejects(()=>parseJsonBody(new Request('https://example.test',{method:'POST',headers:{'Content-Type':'application/json'},body:'[]'})),e=>e.status===400);
   await assert.rejects(()=>parseJsonBody(new Request('https://example.test',{method:'POST',body:'{}'})),e=>e.status===415);
   assert.throws(()=>validateSync({...snapshot(),preferences:{admin:true}}));
+  assert.throws(()=>validateSync({...snapshot(),preferences:{verseBackgroundId:'../bad'}}));
+  assert.throws(()=>validateSync({...snapshot(),preferences:{verseBackgroundRotation:'random'}}));
+  assert.throws(()=>validateSync({...snapshot(),preferences:{verseTextColorMode:'blue'}}));
+  assert.throws(()=>validateSync({...snapshot(),preferences:{hymnCoverFavorites:['<script>']}}));
+  const bgValid = validateSync({
+    ...snapshot(),
+    preferences: {
+      language: 'es',
+      verseBackgroundId: 'bg-2',
+      verseBackgroundFavorites: ['bg-1', 'bg-2', 'bg-1'],
+      verseBackgroundRotation: 'favorites',
+      verseTextColorMode: 'light',
+      hymnCoverId: 'emblem-burgundy',
+      hymnCoverFavorites: ['emblem-burgundy', 'classic-black'],
+    },
+  });
+  assert.equal(bgValid.preferences.verseBackgroundId, 'bg-2');
+  assert.deepEqual(bgValid.preferences.verseBackgroundFavorites, ['bg-1', 'bg-2']);
+  assert.equal(bgValid.preferences.verseBackgroundRotation, 'favorites');
+  assert.equal(bgValid.preferences.verseTextColorMode, 'light');
+  assert.equal(bgValid.preferences.hymnCoverId, 'emblem-burgundy');
+  assert.deepEqual(bgValid.preferences.hymnCoverFavorites, ['emblem-burgundy', 'classic-black']);
+  assert.equal(validateSync({ ...snapshot(), preferences: { verseBackgroundId: null } }).preferences.verseBackgroundId, null);
   assert.throws(()=>validateSync({...snapshot(),playlists:[{id:'p',name:'x',createdAt:1,hymnIds:['<script>']}]}));
   assert.deepEqual(validateSync(snapshot(['315 A','E124'])).favorites,['315 A','E124']);
 });
@@ -110,4 +133,42 @@ test('registration enforces 8-character minimum password length', async () => {
   assert.equal((await short.json()).error,'weak_password');
   const ok=await f.call('/auth/register','POST',{email:'ok@example.test',name:'Valid User',password:'12345678',localData:snapshot()},null,{'CF-Connecting-IP':'192.0.2.10'});
   assert.equal(ok.status,200);
+});
+test('PUT /sync stores background/cover prefs and preserves them when older clients omit optional keys', async () => {
+  const f=fixture(), a=await register(f,'bg@example.test','192.0.2.20');
+  const put1=await f.call('/sync','PUT',{
+    ...snapshot(['1']),
+    preferences:{
+      language:'es', hymnLanguage:'es', isDarkMode:true, fontSizeMultiplier:1,
+      verseBackgroundId:'bg-2', verseBackgroundFavorites:['bg-1','bg-2'],
+      verseBackgroundRotation:'favorites', verseTextColorMode:'light',
+      hymnCoverId:'emblem-burgundy', hymnCoverFavorites:['emblem-burgundy'],
+    },
+    expectedRevision:a.data.updatedAt,
+  },a.token);
+  assert.equal(put1.status,200);
+  const rev2=(await put1.json()).updatedAt;
+  // Simulate an older v2.0.0 client sending only the 4 core preference keys:
+  const put2=await f.call('/sync','PUT',{
+    ...snapshot(['1','2']),
+    preferences:{ language:'en', hymnLanguage:'es', isDarkMode:true, fontSizeMultiplier:1 },
+    expectedRevision:rev2,
+  },a.token);
+  assert.equal(put2.status,200);
+  const rev3=(await put2.json()).updatedAt;
+  const syncGet=await (await f.call('/sync','GET',undefined,a.token)).json();
+  assert.equal(syncGet.data.preferences.language,'en');
+  assert.equal(syncGet.data.preferences.verseBackgroundId,'bg-2');
+  assert.deepEqual(syncGet.data.preferences.verseBackgroundFavorites,['bg-1','bg-2']);
+  assert.equal(syncGet.data.preferences.hymnCoverId,'emblem-burgundy');
+  // Explicit null still clears verseBackgroundId:
+  const put3=await f.call('/sync','PUT',{
+    ...snapshot(['1','2']),
+    preferences:{ language:'en', verseBackgroundId:null },
+    expectedRevision:rev3,
+  },a.token);
+  assert.equal(put3.status,200);
+  const syncGet2=await (await f.call('/sync','GET',undefined,a.token)).json();
+  assert.equal(syncGet2.data.preferences.verseBackgroundId,null);
+  assert.equal(syncGet2.data.preferences.hymnCoverId,'emblem-burgundy');
 });
