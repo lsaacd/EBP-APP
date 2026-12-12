@@ -2222,27 +2222,113 @@
     renderSchedBuilder();
     body.appendChild(schedBox);
 
-    // Editable photos list (remove unwanted photos before saving)
+    // Editable photos list with drag-and-drop reordering, ← ★ → controls & direct Admin upload
     const photosBox = el('div');
+    let dragPhotoIdx = -1;
+    const moveAdminPhoto = (from, to) => {
+      if (from === to || from < 0 || to < 0 || from >= activePhotos.length || to >= activePhotos.length) return;
+      const [picked] = activePhotos.splice(from, 1);
+      activePhotos.splice(to, 0, picked);
+      renderEditPhotos();
+    };
     const renderEditPhotos = () => {
       photosBox.innerHTML = '';
+      const headRow = el('div', 'adm-sched-head');
+      headRow.appendChild(el('strong', '', `${d.lblPhotosCurrent} (${activePhotos.length}/10)`));
+      if (activePhotos.length < 10) {
+        const upLabel = document.createElement('label');
+        upLabel.className = 'adm-btn-neutral';
+        upLabel.style.cursor = 'pointer';
+        upLabel.textContent = lang === 'en' ? '+ Add photo' : '+ Subir foto';
+        const upInp = document.createElement('input');
+        upInp.type = 'file';
+        upInp.accept = 'image/jpeg,image/png,image/webp';
+        upInp.multiple = true;
+        upInp.hidden = true;
+        upInp.addEventListener('change', async () => {
+          const files = [...(upInp.files || [])].slice(0, 10 - activePhotos.length);
+          if (!files.length) return;
+          upLabel.textContent = lang === 'en' ? 'Uploading…' : 'Subiendo…';
+          try {
+            for (const f of files) {
+              const b64 = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(new Error('read_err'));
+                reader.readAsDataURL(f);
+              });
+              const r = await window.EBPAuth.apiFetch('/churches/photos/upload', {
+                method: 'POST',
+                body: { base64: b64 },
+              });
+              if (r?.ok && r.data?.url && !activePhotos.includes(r.data.url)) {
+                activePhotos.push(r.data.url);
+              }
+            }
+          } finally {
+            renderEditPhotos();
+          }
+        });
+        upLabel.appendChild(upInp);
+        headRow.appendChild(upLabel);
+      }
+      photosBox.appendChild(headRow);
       if (!activePhotos.length) return;
-      photosBox.appendChild(el('p', 'adm-card-meta', d.lblPhotosCurrent));
       const pGrid = el('div', 'adm-photo-edit-grid');
       activePhotos.forEach((url, idx) => {
         if (typeof url !== 'string' || !url.startsWith('https://')) return;
         const item = el('div', 'adm-photo-edit-item');
+        item.draggable = activePhotos.length > 1;
+        item.style.cursor = activePhotos.length > 1 ? 'grab' : 'default';
+        if (idx === 0) item.style.outline = '2px solid #6e1619';
+        item.addEventListener('dragstart', e => {
+          dragPhotoIdx = idx;
+          item.style.opacity = '0.45';
+          try { e.dataTransfer.effectAllowed = 'move'; } catch {}
+        });
+        item.addEventListener('dragend', () => {
+          dragPhotoIdx = -1;
+          item.style.opacity = '1';
+        });
+        item.addEventListener('dragover', e => {
+          if (dragPhotoIdx >= 0 && dragPhotoIdx !== idx) e.preventDefault();
+        });
+        item.addEventListener('drop', e => {
+          if (dragPhotoIdx >= 0 && dragPhotoIdx !== idx) {
+            e.preventDefault();
+            const from = dragPhotoIdx;
+            dragPhotoIdx = -1;
+            moveAdminPhoto(from, idx);
+          }
+        });
         const img = document.createElement('img');
         img.src = url;
         img.alt = '';
         img.loading = 'lazy';
+        img.style.pointerEvents = 'none';
+        const num = document.createElement('span');
+        num.textContent = idx === 0 ? '★ 1' : String(idx + 1);
+        num.style.cssText = `position:absolute;top:5px;left:5px;padding:2px 6px;border-radius:999px;font-size:10.5px;font-weight:700;color:#fff;background:${idx === 0 ? '#6e1619' : 'rgba(0,0,0,0.72)'};`;
         const rm = el('button', 'adm-photo-edit-rm', '×');
         rm.type = 'button';
         rm.addEventListener('click', () => {
           activePhotos.splice(idx, 1);
           renderEditPhotos();
         });
-        item.append(img, rm);
+        const bar = document.createElement('div');
+        bar.style.cssText = 'position:absolute;left:4px;right:4px;bottom:4px;display:flex;gap:3px;justify-content:center;';
+        const mkCtrl = (txt, fn) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = txt;
+          b.style.cssText = 'border:0;border-radius:6px;background:rgba(0,0,0,0.74);color:#fff;font-size:11px;font-weight:700;padding:2px 6px;cursor:pointer;';
+          b.addEventListener('click', fn);
+          return b;
+        };
+        if (activePhotos.length > 1 && idx > 0) bar.appendChild(mkCtrl('‹', () => moveAdminPhoto(idx, idx - 1)));
+        if (idx > 0) bar.appendChild(mkCtrl('★', () => moveAdminPhoto(idx, 0)));
+        if (activePhotos.length > 1 && idx < activePhotos.length - 1) bar.appendChild(mkCtrl('›', () => moveAdminPhoto(idx, idx + 1)));
+        item.append(img, num, rm, bar);
         pGrid.appendChild(item);
       });
       photosBox.appendChild(pGrid);

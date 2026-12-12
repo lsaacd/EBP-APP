@@ -95,7 +95,7 @@ export default function ChurchDetailActionBar({
         imageColor: isIOS ? iconTint : undefined,
       },
     ];
-    if (!isPending && onSuggestUpdate) {
+    if (!isPending && !isAdmin && onSuggestUpdate) {
       actions.push({
         id: "suggest-update",
         title: t.churchSuggestUpdate,
@@ -150,7 +150,7 @@ export default function ChurchDetailActionBar({
       { text: t.churchCopyAddress, onPress: onCopyAddress },
       { text: t.churchShareAction, onPress: onShareChurch },
     ];
-    if (!isPending && onSuggestUpdate) {
+    if (!isPending && !isAdmin && onSuggestUpdate) {
       buttons.push({ text: t.churchSuggestUpdate, onPress: onSuggestUpdate });
     }
     if (isAdmin) {
@@ -419,7 +419,7 @@ export default function ChurchDetailActionBar({
                     systemImage="square.and.arrow.up"
                     onPress={() => handleMenuEvent("share-church")}
                   />
-                  {!isPending && onSuggestUpdate ? (
+                  {!isPending && !isAdmin && onSuggestUpdate ? (
                     <SwiftButton
                       label={t.churchSuggestUpdate}
                       systemImage="square.and.pencil"

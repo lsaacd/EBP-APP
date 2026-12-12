@@ -538,6 +538,24 @@ test('church unsaved draft helper detects dirty new & edited forms without false
   assert.equal(hasUnsavedChurchDraft({ ...initial, photosMode: 'add' }, initial, 'Estados Unidos'), true);
 });
 
+test('church photo reorder helpers match SwiftUI List.onMove semantics and safe nudges', () => {
+  const { applySwiftUIMove, movePhotoByDelta, promotePhotoToCover } = load('himnario/utils/churchPhotoOrder.ts');
+  const photos = ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'];
+  // Drag first photo below second (SwiftUI destination counts pre-removal indices)
+  assert.deepEqual(applySwiftUIMove(photos, [0], 2), ['b.jpg', 'a.jpg', 'c.jpg', 'd.jpg']);
+  // Drag first photo to very bottom (destination === length)
+  assert.deepEqual(applySwiftUIMove(photos, [0], 4), ['b.jpg', 'c.jpg', 'd.jpg', 'a.jpg']);
+  // Drag last photo to cover (slot 0)
+  assert.deepEqual(applySwiftUIMove(photos, [3], 0), ['d.jpg', 'a.jpg', 'b.jpg', 'c.jpg']);
+  // Nudge left/right safely clamps at edges
+  assert.deepEqual(movePhotoByDelta(photos, 0, -1), photos);
+  assert.deepEqual(movePhotoByDelta(photos, 1, 1), ['a.jpg', 'c.jpg', 'b.jpg', 'd.jpg']);
+  assert.deepEqual(movePhotoByDelta(photos, 3, 1), photos);
+  // Promote to cover
+  assert.deepEqual(promotePhotoToCover(photos, 2), ['c.jpg', 'a.jpg', 'b.jpg', 'd.jpg']);
+  assert.deepEqual(promotePhotoToCover(photos, 0), photos);
+});
+
 test('choir display helper supports Filadelfia, dynamic approved choirs, and slug fallbacks', () => {
   const { CHOIRS, choirDisplayName } = load('himnario/data/communityRules.js');
   assert.deepEqual(CHOIRS.filadelfia, ['Coro Filadelfia', 'Filadelfia Choir']);

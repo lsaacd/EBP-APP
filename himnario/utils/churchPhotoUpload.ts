@@ -41,13 +41,21 @@ async function encodeChurchPhotoBase64(
   return manipulated.base64;
 }
 
+export interface PendingLocalPhoto {
+  id: string;
+  localUri: string;
+}
+
 export async function pickAndUploadChurchPhotos(options: {
   source: 'camera' | 'library';
   remainingSlots: number;
   uploadBase64: (base64: string) => Promise<string>;
   es: boolean;
+  onLocalPicked?: (items: PendingLocalPhoto[]) => void;
+  onOneUploaded?: (id: string, remoteUrl: string) => void;
+  onOneFailed?: (id: string) => void;
 }): Promise<string[]> {
-  const { source, remainingSlots, uploadBase64, es } = options;
+  const { source, remainingSlots, uploadBase64, es, onLocalPicked, onOneUploaded, onOneFailed } = options;
   if (remainingSlots <= 0) return [];
 
   if (!requireOptionalNativeModule('ExponentImagePicker') || !requireOptionalNativeModule('ExpoImageManipulator')) {
@@ -60,6 +68,8 @@ export async function pickAndUploadChurchPhotos(options: {
 
   const ImagePicker = await import('expo-image-picker');
   const { manipulateAsync, SaveFormat } = await import('expo-image-manipulator');
+
+  let pickedAssets: { uri: string; width?: number | null; height?: number | null }[] = [];
 
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -76,36 +86,60 @@ export async function pickAndUploadChurchPhotos(options: {
       exif: false,
     });
     if (res.canceled || !res.assets?.length) return [];
-    const uploaded: string[] = [];
-    for (const asset of res.assets.slice(0, 1)) {
-      const b64 = await encodeChurchPhotoBase64(manipulateAsync, SaveFormat, asset, es);
-      const url = await uploadBase64(b64);
-      uploaded.push(url);
+    pickedAssets = res.assets.slice(0, 1);
+  } else {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      throw new Error(
+        es
+          ? 'Permiso de fototeca denegado. Actívalo en Ajustes para elegir fotos de la iglesia.'
+          : 'Photo library permission denied. Enable it in Settings to pick church photos.',
+      );
     }
-    return uploaded;
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: remainingSlots > 1,
+      selectionLimit: remainingSlots,
+      quality: 0.85,
+      exif: false,
+    });
+    if (res.canceled || !res.assets?.length) return [];
+    pickedAssets = res.assets.slice(0, remainingSlots);
   }
 
-  const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) {
-    throw new Error(
-      es
-        ? 'Permiso de fototeca denegado. Actívalo en Ajustes para elegir fotos de la iglesia.'
-        : 'Photo library permission denied. Enable it in Settings to pick church photos.',
-    );
-  }
-  const res = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    allowsMultipleSelection: remainingSlots > 1,
-    selectionLimit: remainingSlots,
-    quality: 0.85,
-    exif: false,
-  });
-  if (res.canceled || !res.assets?.length) return [];
-  const uploaded: string[] = [];
-  for (const asset of res.assets.slice(0, remainingSlots)) {
-    const b64 = await encodeChurchPhotoBase64(manipulateAsync, SaveFormat, asset, es);
-    const url = await uploadBase64(b64);
-    uploaded.push(url);
+  const jobs = pickedAssets.map((asset, idx) => ({
+    id: `local-${Date.now()}-${idx}`,
+    asset,
+  }));
+  onLocalPicked?.(jobs.map((j) => ({ id: j.id, localUri: j.asset.uri })));
+
+  // Upload up to 2 photos in parallel while preserving original selection order.
+  const results: (string | null)[] = new Array(jobs.length).fill(null);
+  let cursor = 0;
+  let firstError: unknown = null;
+
+  const worker = async () => {
+    while (cursor < jobs.length) {
+      const idx = cursor++;
+      const job = jobs[idx];
+      try {
+        const b64 = await encodeChurchPhotoBase64(manipulateAsync, SaveFormat, job.asset, es);
+        const url = await uploadBase64(b64);
+        results[idx] = url;
+        onOneUploaded?.(job.id, url);
+      } catch (err) {
+        onOneFailed?.(job.id);
+        if (!firstError) firstError = err;
+      }
+    }
+  };
+
+  const concurrency = Math.min(2, jobs.length);
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
+
+  const uploaded = results.filter((u): u is string => Boolean(u));
+  if (uploaded.length === 0 && firstError) {
+    throw firstError;
   }
   return uploaded;
 }

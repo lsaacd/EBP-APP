@@ -2281,14 +2281,23 @@
       const membersCard = buildChurchMembersCard(c);
       if (membersCard) detailWrap.appendChild(membersCard);
 
-      // 7. Public "Suggest an Update" Card for Verified Churches (Hours, Pastor, Address, Photos)
+      // 7. Public "Suggest an Update" Card for Verified Churches (or Direct Admin Console link for Admin)
+      const isSignedInAdmin = window.EBPAuth?.getUser?.()?.role === 'admin';
       const updCard = el('div', 'ch-suggest-update-card');
-      updCard.appendChild(el('p', '', tr('suggestUpdatePrompt')));
-      const updBtn = el('button', 'ch-suggest-update-btn');
-      updBtn.type = 'button';
-      updBtn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>${tr('suggestUpdateBtn')}</span>`;
-      updBtn.addEventListener('click', () => openUpdateModalFn?.(c));
-      updCard.appendChild(updBtn);
+      if (isSignedInAdmin) {
+        updCard.appendChild(el('p', '', lang === 'en' ? 'Admin mode · Edit church or photos directly without approval.' : 'Modo Admin · Edita esta iglesia o sus fotos sin verificación.'));
+        const admLink = el('a', 'ch-suggest-update-btn ch-admin-direct-link');
+        admLink.href = '/login';
+        admLink.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>${lang === 'en' ? 'Admin · Edit directly ↗' : 'Admin · Editar directo ↗'}</span>`;
+        updCard.appendChild(admLink);
+      } else {
+        updCard.appendChild(el('p', '', tr('suggestUpdatePrompt')));
+        const updBtn = el('button', 'ch-suggest-update-btn');
+        updBtn.type = 'button';
+        updBtn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>${tr('suggestUpdateBtn')}</span>`;
+        updBtn.addEventListener('click', () => openUpdateModalFn?.(c));
+        updCard.appendChild(updBtn);
+      }
       detailWrap.appendChild(updCard);
     }
 
@@ -3123,6 +3132,14 @@
 
     function createPhotoUploader({ inputEl, dropzoneEl, previewsEl, counterEl, onError }) {
       let items = [];
+      let dragIdx = -1;
+
+      const moveItem = (from, to) => {
+        if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return;
+        const [picked] = items.splice(from, 1);
+        items.splice(to, 0, picked);
+        render();
+      };
 
       const render = () => {
         if (counterEl) counterEl.textContent = `${items.length} / ${MAX_PHOTOS_PER_FORM}`;
@@ -3130,14 +3147,35 @@
         previewsEl.innerHTML = '';
         items.forEach((item, idx) => {
           const card = document.createElement('div');
-          card.className = 'ch-photo-thumb';
+          card.className = 'ch-photo-thumb' + (idx === 0 ? ' is-cover' : '');
+          card.draggable = items.length > 1;
+          card.addEventListener('dragstart', e => {
+            dragIdx = idx;
+            card.classList.add('is-dragging');
+            try { e.dataTransfer.effectAllowed = 'move'; } catch {}
+          });
+          card.addEventListener('dragend', () => {
+            dragIdx = -1;
+            card.classList.remove('is-dragging');
+          });
+          card.addEventListener('dragover', e => {
+            if (dragIdx >= 0 && dragIdx !== idx) e.preventDefault();
+          });
+          card.addEventListener('drop', e => {
+            if (dragIdx >= 0 && dragIdx !== idx) {
+              e.preventDefault();
+              e.stopPropagation();
+              const from = dragIdx;
+              dragIdx = -1;
+              moveItem(from, idx);
+            }
+          });
           const im = document.createElement('img');
           im.src = item.previewUrl;
           im.alt = `Photo ${idx + 1}`;
-          const kb = Math.max(1, Math.round(item.sizeBytes / 1024));
-          const sz = document.createElement('span');
-          sz.className = 'ch-photo-thumb-size';
-          sz.textContent = `${kb} KB`;
+          const badge = document.createElement('span');
+          badge.className = 'ch-photo-order-badge' + (idx === 0 ? ' is-cover' : '');
+          badge.textContent = idx === 0 ? '★ 1' : String(idx + 1);
           const rm = document.createElement('button');
           rm.type = 'button';
           rm.className = 'ch-photo-thumb-rm';
@@ -3148,7 +3186,38 @@
             items.splice(idx, 1);
             render();
           });
-          card.append(im, sz, rm);
+          const bar = document.createElement('div');
+          bar.className = 'ch-photo-order-bar';
+          if (items.length > 1 && idx > 0) {
+            const leftBtn = document.createElement('button');
+            leftBtn.type = 'button';
+            leftBtn.className = 'ch-photo-order-btn';
+            leftBtn.textContent = '‹';
+            leftBtn.addEventListener('click', () => moveItem(idx, idx - 1));
+            bar.appendChild(leftBtn);
+          }
+          if (idx > 0) {
+            const starBtn = document.createElement('button');
+            starBtn.type = 'button';
+            starBtn.className = 'ch-photo-order-btn';
+            starBtn.textContent = '★';
+            starBtn.addEventListener('click', () => moveItem(idx, 0));
+            bar.appendChild(starBtn);
+          } else {
+            const coverTag = document.createElement('span');
+            coverTag.className = 'ch-photo-order-btn is-cover-tag';
+            coverTag.textContent = lang === 'en' ? 'Cover' : 'Portada';
+            bar.appendChild(coverTag);
+          }
+          if (items.length > 1 && idx < items.length - 1) {
+            const rightBtn = document.createElement('button');
+            rightBtn.type = 'button';
+            rightBtn.className = 'ch-photo-order-btn';
+            rightBtn.textContent = '›';
+            rightBtn.addEventListener('click', () => moveItem(idx, idx + 1));
+            bar.appendChild(rightBtn);
+          }
+          card.append(im, badge, rm, bar);
           previewsEl.appendChild(card);
         });
       };

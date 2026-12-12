@@ -2639,7 +2639,7 @@ export async function handleCommunity(
   }
   if (path === "/churches/photos/upload" && method === "POST") {
     if (!user) fail(401, "unauthorized");
-    if (!user.email_verified_at) fail(403, "email_unverified");
+    if (!admin && !user.email_verified_at) fail(403, "email_unverified");
     await quota(env, `church-photo:${user.id}`, admin ? 50 : 15, 86400000);
     await quota(env, `church-photo-ip:${ip}`, 50, 86400000);
     const ct = (request.headers.get("content-type") || "").toLowerCase();

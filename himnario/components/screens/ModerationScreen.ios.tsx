@@ -30,6 +30,7 @@ import { describeCommentTarget, formatModRelativeTime } from '../../utils/modCom
 import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
 import { showSuccessToast } from '../../utils/toast';
 import UserAvatar from '../UserAvatar';
+import AdminChurchPhotosModal from '../churches/AdminChurchPhotosModal';
 import type { ModerationScreenProps } from './ModerationScreen';
 
 type ModTab = 'inbox' | 'comments' | 'members' | 'insights';
@@ -125,6 +126,13 @@ type ModChurch = {
   city: string;
   state: string | null;
   country: string;
+  postalCode?: string | null;
+  lat?: number;
+  lng?: number;
+  serviceTimes?: string | null;
+  contactInfo?: string | null;
+  photoUrl?: string | null;
+  photos?: string[];
   publicPhone?: string | null;
   publicWhatsapp?: string | null;
   publicEmail?: string | null;
@@ -209,6 +217,8 @@ export default function ModerationScreenIOS({
   const [overview, setOverview] = useState<ModOverview | null>(null);
   const [reports, setReports] = useState<ModReport[]>([]);
   const [churches, setChurches] = useState<ModChurch[]>([]);
+  const [photoEditChurch, setPhotoEditChurch] = useState<ModChurch | null>(null);
+  const [churchFilterQuery, setChurchFilterQuery] = useState('');
   const [churchUpdates, setChurchUpdates] = useState<ModChurchUpdate[]>([]);
   const [webFeedback, setWebFeedback] = useState<ModWebFeedback[]>([]);
   const [trustedDevices, setTrustedDevices] = useState<ModTrustedDevice[]>([]);
@@ -795,6 +805,7 @@ export default function ModerationScreenIOS({
   };
 
   return (
+    <>
     <Host style={{ flex: 1 }} colorScheme={scheme} seedColor={symbolTint}>
       <Form
         modifiers={[
@@ -2098,42 +2109,87 @@ export default function ModerationScreenIOS({
 
             {approvedChurches.length > 0 ? (
               <Section title={`${t.modApprovedChurches} (${approvedChurches.length})`}>
-                {approvedChurches.map((ch) => (
-                  <Button
-                    key={ch.id}
-                    modifiers={[foregroundStyle(primaryStyle)]}
-                    onPress={() => onOpenChurch(ch.id)}
-                  >
-                    <HStack alignment="center" spacing={10} modifiers={[contentShape(shapes.rectangle())]}>
-                      <SwiftUIImage
-                        systemName="building.columns.fill"
-                        size={15}
-                        modifiers={[foregroundStyle({ type: 'color', color: symbolTint })]}
-                      />
-                      <VStack alignment="leading" spacing={2}>
-                        <Text modifiers={[font({ textStyle: 'body', weight: 'medium' })]}>
-                          {churchDisplayName(ch.name, ch.city)}
-                        </Text>
-                        <Text
-                          modifiers={[
-                            font({ textStyle: 'footnote' }),
-                            foregroundStyle(secondaryStyle),
-                            lineLimit(1),
-                            truncationMode('tail'),
-                          ]}
+                {approvedChurches.length > 3 ? (
+                  <HStack alignment="center" spacing={8}>
+                    <SwiftUIImage
+                      systemName="magnifyingglass"
+                      size={14}
+                      modifiers={[foregroundStyle(secondaryStyle)]}
+                    />
+                    <TextField
+                      placeholder={t.churchAdminSearchPrompt}
+                      onTextChange={setChurchFilterQuery}
+                    />
+                  </HStack>
+                ) : null}
+                {approvedChurches
+                  .filter((ch) => {
+                    const q = churchFilterQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return [ch.name, ch.city, ch.state, ch.country]
+                      .filter(Boolean)
+                      .join(' ')
+                      .toLowerCase()
+                      .includes(q);
+                  })
+                  .map((ch) => {
+                    const photoCount = Array.isArray(ch.photos)
+                      ? ch.photos.length
+                      : ch.photoUrl
+                        ? 1
+                        : 0;
+                    return (
+                      <HStack key={ch.id} alignment="center" spacing={8}>
+                        <Button
+                          modifiers={[foregroundStyle(primaryStyle)]}
+                          onPress={() => onOpenChurch(ch.id)}
                         >
-                          {`${ch.city}${ch.state ? `, ${ch.state}` : ''} · ${ch.country}`}
-                        </Text>
-                      </VStack>
-                      <Spacer />
-                      <SwiftUIImage
-                        systemName="chevron.right"
-                        size={13}
-                        modifiers={[foregroundStyle(tertiaryStyle)]}
-                      />
-                    </HStack>
-                  </Button>
-                ))}
+                          <HStack alignment="center" spacing={10} modifiers={[contentShape(shapes.rectangle())]}>
+                            <SwiftUIImage
+                              systemName="building.columns.fill"
+                              size={15}
+                              modifiers={[foregroundStyle({ type: 'color', color: symbolTint })]}
+                            />
+                            <VStack alignment="leading" spacing={2}>
+                              <Text modifiers={[font({ textStyle: 'body', weight: 'medium' })]}>
+                                {churchDisplayName(ch.name, ch.city)}
+                              </Text>
+                              <Text
+                                modifiers={[
+                                  font({ textStyle: 'footnote' }),
+                                  foregroundStyle(secondaryStyle),
+                                  lineLimit(1),
+                                  truncationMode('tail'),
+                                ]}
+                              >
+                                {`${ch.city}${ch.state ? `, ${ch.state}` : ''} · ${ch.country}`}
+                              </Text>
+                            </VStack>
+                            <Spacer />
+                          </HStack>
+                        </Button>
+                        <Button
+                          modifiers={[
+                            buttonStyle('bordered'),
+                            buttonBorderShape('capsule'),
+                            controlSize('small'),
+                            tint(symbolTint),
+                          ]}
+                          onPress={() => {
+                            Haptics.selectionAsync().catch(() => {});
+                            setPhotoEditChurch(ch);
+                          }}
+                        >
+                          <HStack alignment="center" spacing={4}>
+                            <SwiftUIImage systemName="photo.on.rectangle.angled" size={12} />
+                            <Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' })]}>
+                              {photoCount > 0 ? `${t.churchAdminPhotosBtn} (${photoCount})` : t.churchAdminPhotosBtn}
+                            </Text>
+                          </HStack>
+                        </Button>
+                      </HStack>
+                    );
+                  })}
               </Section>
             ) : null}
 
@@ -2294,5 +2350,13 @@ export default function ModerationScreenIOS({
         ) : null}
       </Form>
     </Host>
+    <AdminChurchPhotosModal
+      church={photoEditChurch}
+      onClose={() => setPhotoEditChurch(null)}
+      onSaved={async () => {
+        await loadAll();
+      }}
+    />
+    </>
   );
 }

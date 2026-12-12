@@ -1,6 +1,6 @@
 # Website Maintenance (`docs/`)
 
-Static Website v2 in this directory (`v61`, Cloudflare Pages `a35c0200`; legacy GitHub Pages disabled). Live origin: `https://himnarioebp.com/`. See [Cloudflare deployment](../guides/CLOUDFLARE-DEPLOYMENT.md).
+Static Website v2 in this directory (`v62`, Cloudflare Pages `e8e6ba60`; legacy GitHub Pages disabled). Live origin: `https://himnarioebp.com/`. See [Cloudflare deployment](../guides/CLOUDFLARE-DEPLOYMENT.md).
 
 ## Editing Map
 

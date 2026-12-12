@@ -64,6 +64,7 @@ import ListSortMenu, { type ListSortOption } from "../components/ListSortMenu";
 import ChurchScheduleEditor, { canEditSchedule } from "../components/ChurchScheduleEditor";
 import ChurchQrSheet from "../components/ChurchQrSheet";
 import ChurchDetailActionBar from "../components/churches/ChurchDetailActionBar";
+import ChurchPhotoManager from "../components/churches/ChurchPhotoManager";
 import FriendButton from "../components/FriendButton";
 import { mergeChurchMembers, parseChurchMembers, parseChurchMembersOffset, type ChurchMemberProfile } from "../utils/friends";
 import { seedMemberPreview } from "../utils/memberProfileCache";
@@ -83,7 +84,10 @@ import {
   type MapViewportRegion,
 } from "../utils/churchMapUtils";
 import { showSuccessToast } from "../utils/toast";
-import { pickAndUploadChurchPhotos } from "../utils/churchPhotoUpload";
+import {
+  pickAndUploadChurchPhotos,
+  type PendingLocalPhoto,
+} from "../utils/churchPhotoUpload";
 import { hasUnsavedChurchDraft, type ChurchFormSnapshot } from "../utils/churchDraft";
 import {
   getAppleDrivingEstimate,
@@ -203,6 +207,25 @@ function formatWebsiteDisplay(raw: string): string {
   return raw.trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "");
 }
 
+function isSameLocalDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+const SHORT_DAYS_ES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const SHORT_DAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const SHORT_MONTHS_ES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const SHORT_MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function formatShortCalDate(d: Date, es: boolean): string {
+  const day = (es ? SHORT_DAYS_ES : SHORT_DAYS_EN)[d.getDay()];
+  const mon = (es ? SHORT_MONTHS_ES : SHORT_MONTHS_EN)[d.getMonth()];
+  return es ? `${day} ${d.getDate()} ${mon}` : `${day}, ${mon} ${d.getDate()}`;
+}
+
 export function getChurchPhotos(church: VerifiedChurch | null | undefined): string[] {
   if (!church) return [];
   const list: string[] = [];
@@ -311,7 +334,8 @@ export default function ChurchesScreen() {
   const [is3DMode, setIs3DMode] = useState(false);
   const [mapHeading, setMapHeading] = useState(0);
   const [countryFilter, setCountryFilter] = useState<string | null>(null);
-  const [serviceTodayOnly, setServiceTodayOnly] = useState(false);
+  const [calendarFilterDate, setCalendarFilterDate] = useState<Date | null>(null);
+  const [calendarPickerOpen, setCalendarPickerOpen] = useState(false);
   const [pendingChurches, setPendingChurches] = useState<VerifiedChurch[]>([]);
   const [failedPhotoIds, setFailedPhotoIds] = useState<Record<string, boolean>>({});
   const [locating, setLocating] = useState(false);
@@ -350,6 +374,7 @@ export default function ChurchesScreen() {
   const [formPostal, setFormPostal] = useState("");
   const [formCoordsInput, setFormCoordsInput] = useState("");
   const [formPhotos, setFormPhotos] = useState<string[]>([]);
+  const [pendingLocalPhotos, setPendingLocalPhotos] = useState<PendingLocalPhoto[]>([]);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [formPhotoUrl, setFormPhotoUrl] = useState("");
   const [formSchedule, setFormSchedule] = useState("");
@@ -365,7 +390,19 @@ export default function ChurchesScreen() {
   const [formError, setFormError] = useState("");
   const [showAddressFields, setShowAddressFields] = useState(false);
   const [showCoordsInput, setShowCoordsInput] = useState(false);
-  const [showPhotoUrlInput, setShowPhotoUrlInput] = useState(false);
+  const [secScheduleOpen, setSecScheduleOpen] = useState(false);
+  const [secContactOpen, setSecContactOpen] = useState(false);
+  const [secPhotosOpen, setSecPhotosOpen] = useState(false);
+  const [formAddrSearch, setFormAddrSearch] = useState("");
+  const [geocodingFormAddr, setGeocodingFormAddr] = useState(false);
+  const [locatingFormGps, setLocatingFormGps] = useState(false);
+  const formScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const sectionYRef = useRef<{ location: number; schedule: number; contact: number; photos: number }>({
+    location: 0,
+    schedule: 0,
+    contact: 0,
+    photos: 0,
+  });
   const [locationChanged, setLocationChanged] = useState(false);
   const [formToast, setFormToast] = useState<ActionToastMessage | null>(null);
   const formToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -856,10 +893,10 @@ export default function ChurchesScreen() {
       }))
       .filter((c) => {
         if (countryFilter && c.country !== countryFilter) return false;
-        if (serviceTodayOnly) {
-          const todayIdx = new Date().getDay();
+        if (calendarFilterDate) {
+          const targetDayIdx = calendarFilterDate.getDay();
           const parsed = parseServiceTimes(c.serviceTimes);
-          if (!parsed || !parsed.some((row) => row.dayIndex === todayIdx)) return false;
+          if (!parsed || !parsed.some((row) => row.dayIndex === targetDayIdx)) return false;
         }
         if (!q) return true;
         return fold(
@@ -898,7 +935,7 @@ export default function ChurchesScreen() {
       );
     }
     return list;
-  }, [churches, churchSort, countryFilter, search, serviceTodayOnly, userCoords]);
+  }, [calendarFilterDate, churches, churchSort, countryFilter, search, userCoords]);
 
   const mapPins = useMemo(
     () => buildChurchMapPins(enrichedChurches, mapRegion, selectedChurch?.id),
@@ -1260,6 +1297,7 @@ export default function ChurchesScreen() {
     setFormPostal("");
     setFormCoordsInput("");
     setFormPhotos([]);
+    setPendingLocalPhotos([]);
     setFormPhotoUrl("");
     setFormSchedule("");
     setFormContact("");
@@ -1273,7 +1311,10 @@ export default function ChurchesScreen() {
     setFormError("");
     setShowAddressFields(false);
     setShowCoordsInput(false);
-    setShowPhotoUrlInput(false);
+    setSecScheduleOpen(false);
+    setSecContactOpen(false);
+    setSecPhotosOpen(false);
+    setFormAddrSearch("");
     setLocationChanged(false);
     setFormToast(null);
     lastPastedCoordsRef.current = "";
@@ -1338,6 +1379,7 @@ export default function ChurchesScreen() {
     setFormPostal(church.postalCode || "");
     setFormCoordsInput(initialCoords);
     setFormPhotos(initialPhotos);
+    setPendingLocalPhotos([]);
     setFormPhotoUrl("");
     setFormSchedule(church.serviceTimes || "");
     setFormContact(church.contactInfo || "");
@@ -1351,7 +1393,10 @@ export default function ChurchesScreen() {
     setFormError("");
     setShowAddressFields(true);
     setShowCoordsInput(false);
-    setShowPhotoUrlInput(false);
+    setSecScheduleOpen(true);
+    setSecContactOpen(true);
+    setSecPhotosOpen(true);
+    setFormAddrSearch("");
     setLocationChanged(false);
     setFormToast(null);
     lastPastedCoordsRef.current = initialCoords;
@@ -1411,6 +1456,7 @@ export default function ChurchesScreen() {
     setFormPostal(church.postalCode || "");
     setFormCoordsInput(initialCoords);
     setFormPhotos([]);
+    setPendingLocalPhotos([]);
     setFormPhotoUrl("");
     setFormSchedule(church.serviceTimes || "");
     setFormContact("");
@@ -1424,7 +1470,10 @@ export default function ChurchesScreen() {
     setFormError("");
     setShowAddressFields(true);
     setShowCoordsInput(false);
-    setShowPhotoUrlInput(false);
+    setSecScheduleOpen(true);
+    setSecContactOpen(true);
+    setSecPhotosOpen(true);
+    setFormAddrSearch("");
     setLocationChanged(false);
     setFormToast(null);
     lastPastedCoordsRef.current = initialCoords;
@@ -1436,7 +1485,7 @@ export default function ChurchesScreen() {
   const handlePickPhotos = useCallback(
     async (source: "camera" | "library") => {
       if (uploadingPhotos || submitting) return;
-      const remaining = maxPhotos - formPhotos.length;
+      const remaining = maxPhotos - (formPhotos.length + pendingLocalPhotos.length);
       if (remaining <= 0) {
         Alert.alert(
           t.churchPhotoLimit,
@@ -1460,16 +1509,23 @@ export default function ChurchesScreen() {
             return res.url;
           },
           es,
+          onLocalPicked: (items) => {
+            setPendingLocalPhotos((prev) => [...prev, ...items]);
+          },
+          onOneUploaded: (id, remoteUrl) => {
+            setPendingLocalPhotos((prev) => prev.filter((x) => x.id !== id));
+            setFormPhotos((prev) =>
+              prev.includes(remoteUrl) || prev.length >= maxPhotos
+                ? prev
+                : [...prev, remoteUrl],
+            );
+          },
+          onOneFailed: (id) => {
+            setPendingLocalPhotos((prev) => prev.filter((x) => x.id !== id));
+          },
         });
         if (urls.length > 0) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          setFormPhotos((prev) => {
-            const merged = [...prev];
-            for (const u of urls) {
-              if (!merged.includes(u) && merged.length < maxPhotos) merged.push(u);
-            }
-            return merged;
-          });
           const msg =
             urls.length === 1
               ? t.churchPhotoAddedToast
@@ -1484,11 +1540,44 @@ export default function ChurchesScreen() {
           /network request failed|aborted|abort|timed out|failed to fetch/i.test(rawMsg);
         setFormError(isMachineOrNetworkErr ? communityError(e, es) : rawMsg);
       } finally {
+        setPendingLocalPhotos([]);
         setUploadingPhotos(false);
       }
     },
-    [t, api, es, formPhotos.length, maxPhotos, showFormToast, submitting, uploadingPhotos],
+    [
+      t,
+      api,
+      es,
+      formPhotos.length,
+      maxPhotos,
+      pendingLocalPhotos.length,
+      showFormToast,
+      submitting,
+      uploadingPhotos,
+    ],
   );
+
+  const handleAddFormPhotoUrl = useCallback(() => {
+    const clean = formPhotoUrl.trim();
+    if (!clean) return;
+    if (!/^https:\/\/[^\s"'<>]+$/i.test(clean)) {
+      setFormError(t.churchPhotoUrlMustStartWithHttps2);
+      return;
+    }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setFormPhotos((prev) =>
+      prev.includes(clean) || prev.length >= maxPhotos ? prev : [...prev, clean],
+    );
+    setFormPhotoUrl("");
+    setFormError("");
+    showFormToast(t.churchPhotoAddedToast, undefined, "photo");
+  }, [
+    formPhotoUrl,
+    maxPhotos,
+    showFormToast,
+    t.churchPhotoAddedToast,
+    t.churchPhotoUrlMustStartWithHttps2,
+  ]);
 
   const handleDeleteChurch = useCallback(
     (church: VerifiedChurch) => {
@@ -1545,6 +1634,90 @@ export default function ChurchesScreen() {
     },
     [],
   );
+
+  const handleUseMyLocationForForm = useCallback(async () => {
+    if (Platform.OS === "web" || locatingFormGps || submitting) return;
+    Haptics.selectionAsync();
+    setLocatingFormGps(true);
+    setFormError("");
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status !== "granted") {
+        setFormError(t.churchYouCanSearchByCityState);
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const { latitude: lat, longitude: lng } = pos.coords;
+      const formatted = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      lastPastedCoordsRef.current = formatted;
+      setFormCoordsInput(formatted);
+      setLocationChanged(true);
+      setShowAddressFields(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showFormToast(
+        t.churchLocationUpdatedToast,
+        `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+        "pin",
+      );
+      void autofillAddressFromCoords(lat, lng, true);
+    } catch {
+      setFormError(t.churchCouldNotLocateThatAddressAutomatically);
+    } finally {
+      setLocatingFormGps(false);
+    }
+  }, [
+    autofillAddressFromCoords,
+    locatingFormGps,
+    showFormToast,
+    submitting,
+    t.churchCouldNotLocateThatAddressAutomatically,
+    t.churchLocationUpdatedToast,
+    t.churchYouCanSearchByCityState,
+  ]);
+
+  const handleSearchFormAddress = useCallback(async () => {
+    const q = formAddrSearch.trim();
+    if (!q || Platform.OS === "web" || geocodingFormAddr || submitting) return;
+    Keyboard.dismiss();
+    Haptics.selectionAsync();
+    setGeocodingFormAddr(true);
+    setFormError("");
+    try {
+      const results = await Location.geocodeAsync(q);
+      if (!results.length) {
+        setFormError(t.churchCouldNotLocateThatAddressAutomatically);
+        return;
+      }
+      const { latitude: lat, longitude: lng } = results[0];
+      const formatted = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      lastPastedCoordsRef.current = formatted;
+      setFormCoordsInput(formatted);
+      setLocationChanged(true);
+      setShowAddressFields(true);
+      setFormAddrSearch("");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showFormToast(
+        t.churchLocationUpdatedToast,
+        `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+        "pin",
+      );
+      void autofillAddressFromCoords(lat, lng, true);
+    } catch {
+      setFormError(t.churchCouldNotLocateThatAddressAutomatically);
+    } finally {
+      setGeocodingFormAddr(false);
+    }
+  }, [
+    autofillAddressFromCoords,
+    formAddrSearch,
+    geocodingFormAddr,
+    showFormToast,
+    submitting,
+    t.churchCouldNotLocateThatAddressAutomatically,
+    t.churchLocationUpdatedToast,
+  ]);
 
   const handleStartPinPicker = useCallback(() => {
     Keyboard.dismiss();
@@ -2137,7 +2310,43 @@ export default function ChurchesScreen() {
   ]);
 
   const submitDisabled =
-    submitting || (Boolean(suggestUpdateChurch) && !suggestChanges.hasAnyChange);
+    submitting ||
+    uploadingPhotos ||
+    (Boolean(suggestUpdateChurch) && !suggestChanges.hasAnyChange);
+
+  const isCreateMode = !editingChurch && !suggestUpdateChurch;
+  const adminPhotosDirty = Boolean(
+    isAdmin &&
+      editingChurch &&
+      initialEditSnapshotRef.current &&
+      (formPhotos.length !== initialEditSnapshotRef.current.photos.length ||
+        formPhotos.some((u, idx) => u !== initialEditSnapshotRef.current!.photos[idx])),
+  );
+  const scheduleCount = useMemo(
+    () => (parseServiceTimes(formSchedule) ?? []).length,
+    [formSchedule],
+  );
+  const publicContactCount = useMemo(
+    () =>
+      [
+        formPublicPhone.trim(),
+        effectivePublicWhatsapp.trim(),
+        formPublicEmail.trim(),
+        formPublicWebsite.trim(),
+      ].filter(Boolean).length,
+    [effectivePublicWhatsapp, formPublicEmail, formPublicPhone, formPublicWebsite],
+  );
+  const scrollToFormSection = useCallback(
+    (key: "location" | "schedule" | "contact" | "photos") => {
+      Haptics.selectionAsync();
+      if (key === "schedule") setSecScheduleOpen(true);
+      if (key === "contact") setSecContactOpen(true);
+      if (key === "photos") setSecPhotosOpen(true);
+      const y = Math.max(0, sectionYRef.current[key] - 8);
+      formScrollRef.current?.scrollTo({ y, animated: true });
+    },
+    [],
+  );
 
   const renderFormField = (f: {
     label: string;
@@ -3974,12 +4183,18 @@ export default function ChurchesScreen() {
                 );
               })()}
 
-              {/* Subtle "Sugerir actualización" footer row on verified church detail cards */}
+              {/* Footer row: Admin opens direct live edit; regular members suggest an update */}
               {selectedChurch.status !== "pending" && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={t.churchSuggestUpdatePrompt}
-                  onPress={() => openSuggestUpdateModal(selectedChurch)}
+                  accessibilityLabel={
+                    isAdmin ? t.churchAdminEditDirectPrompt : t.churchSuggestUpdatePrompt
+                  }
+                  onPress={() =>
+                    isAdmin
+                      ? openEditChurchModal(selectedChurch)
+                      : openSuggestUpdateModal(selectedChurch)
+                  }
                   style={({ pressed }) => [
                     styles.suggestFooterRow,
                     {
@@ -3998,20 +4213,20 @@ export default function ChurchesScreen() {
                   ]}
                 >
                   <AppMenuIcon
-                    ios="square.and.pencil"
-                    android="edit-note"
+                    ios={isAdmin ? "pencil.circle.fill" : "square.and.pencil"}
+                    android={isAdmin ? "edit" : "edit-note"}
                     color={theme.primary}
                     size={16}
                   />
                   <Text
                     style={{
                       flex: 1,
-                      color: theme.onSurfaceVariant,
-                      ...fonts.sansMedium,
+                      color: isAdmin ? theme.onSurface : theme.onSurfaceVariant,
+                      ...(isAdmin ? fonts.sansSemiBold : fonts.sansMedium),
                       fontSize: 13.5,
                     }}
                   >
-                    {t.churchSuggestUpdatePrompt}
+                    {isAdmin ? t.churchAdminEditDirectPrompt : t.churchSuggestUpdatePrompt}
                   </Text>
                   <AppMenuIcon
                     ios="chevron.right"
@@ -4044,8 +4259,16 @@ export default function ChurchesScreen() {
                 />
               }
             >
-              {/* Quick filter strip: "Culto hoy" + Country filter */}
-        {(churches.length > 0 || availableCountries.length > 1) && (
+              {/* Quick filter strip: "Culto hoy" + iOS Calendar date search + Country filter */}
+        {(churches.length > 0 || availableCountries.length > 1) && (() => {
+          const todayDate = new Date();
+          const isTodayFilterActive = Boolean(
+            calendarFilterDate && isSameLocalDay(calendarFilterDate, todayDate),
+          );
+          const isCustomDateActive = Boolean(
+            calendarFilterDate && !isTodayFilterActive,
+          );
+          return (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -4053,33 +4276,35 @@ export default function ChurchesScreen() {
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ selected: serviceTodayOnly }}
+              accessibilityState={{ selected: isTodayFilterActive }}
               onPress={() => {
                 Haptics.selectionAsync();
-                setServiceTodayOnly((v) => !v);
+                setCalendarFilterDate((prev) =>
+                  prev && isSameLocalDay(prev, new Date()) ? null : new Date(),
+                );
               }}
               style={[
                 styles.countryChip,
                 styles.serviceTodayChip,
                 {
-                  backgroundColor: serviceTodayOnly
+                  backgroundColor: isTodayFilterActive
                     ? theme.primary
                     : isDarkMode
                       ? "rgba(28,28,30,0.88)"
                       : "rgba(255,255,255,0.92)",
-                  borderColor: serviceTodayOnly ? theme.primary : cardBorder,
+                  borderColor: isTodayFilterActive ? theme.primary : cardBorder,
                 },
               ]}
             >
               <AppMenuIcon
                 ios="calendar.badge.clock"
                 android="event-available"
-                color={serviceTodayOnly ? theme.onPrimary : theme.primary}
+                color={isTodayFilterActive ? theme.onPrimary : theme.primary}
                 size={13}
               />
               <Text
                 style={{
-                  color: serviceTodayOnly ? theme.onPrimary : theme.onSurface,
+                  color: isTodayFilterActive ? theme.onPrimary : theme.onSurface,
                   ...fonts.sansSemiBold,
                   fontSize: 12.5,
                 }}
@@ -4087,6 +4312,54 @@ export default function ChurchesScreen() {
                 {t.churchServiceTodayFilter}
               </Text>
             </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: isCustomDateActive }}
+              onPress={() => {
+                Haptics.selectionAsync();
+                if (isCustomDateActive) {
+                  setCalendarFilterDate(null);
+                } else {
+                  setCalendarPickerOpen(true);
+                }
+              }}
+              onLongPress={() => {
+                Haptics.selectionAsync();
+                setCalendarPickerOpen(true);
+              }}
+              style={[
+                styles.countryChip,
+                styles.serviceTodayChip,
+                {
+                  backgroundColor: isCustomDateActive
+                    ? theme.primary
+                    : isDarkMode
+                      ? "rgba(28,28,30,0.88)"
+                      : "rgba(255,255,255,0.92)",
+                  borderColor: isCustomDateActive ? theme.primary : cardBorder,
+                },
+              ]}
+            >
+              <AppMenuIcon
+                ios="calendar"
+                android="calendar-today"
+                color={isCustomDateActive ? theme.onPrimary : theme.primary}
+                size={13}
+              />
+              <Text
+                style={{
+                  color: isCustomDateActive ? theme.onPrimary : theme.onSurface,
+                  ...fonts.sansSemiBold,
+                  fontSize: 12.5,
+                }}
+              >
+                {isCustomDateActive && calendarFilterDate
+                  ? `${formatShortCalDate(calendarFilterDate, es)} ×`
+                  : t.churchCalendarFilter}
+              </Text>
+            </Pressable>
+
             {availableCountries.length > 1 &&
               [null, ...availableCountries].map((cName) => {
               const active = countryFilter === cName;
@@ -4124,7 +4397,8 @@ export default function ChurchesScreen() {
               );
             })}
           </ScrollView>
-        )}
+          );
+        })()}
 
               {loading ? (
                 <ActivityIndicator
@@ -4545,7 +4819,94 @@ export default function ChurchesScreen() {
                 </View>
               </GestureDetector>
 
+              {/* Quick Section Jump Pills (Edit / Suggest-Update) */}
+              {!isCreateMode && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{ flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: formDivider }}
+                  contentContainerStyle={styles.jumpStrip}
+                >
+                  {(
+                    [
+                      { key: "location", label: t.churchJumpLocation },
+                      { key: "schedule", label: scheduleCount > 0 ? `${t.churchJumpSchedule} (${scheduleCount})` : t.churchJumpSchedule },
+                      { key: "contact", label: publicContactCount > 0 ? `${t.churchJumpContact} (${publicContactCount})` : t.churchJumpContact },
+                      { key: "photos", label: formPhotos.length > 0 ? `${t.churchJumpPhotos} (${formPhotos.length})` : t.churchJumpPhotos },
+                    ] as const
+                  ).map((pill) => (
+                    <Pressable
+                      key={pill.key}
+                      onPress={() => scrollToFormSection(pill.key)}
+                      style={({ pressed }) => [
+                        styles.jumpPill,
+                        {
+                          backgroundColor: formSubtleBg,
+                          borderColor: formCardBorder,
+                          opacity: pressed ? 0.72 : 1,
+                        },
+                      ]}
+                    >
+                      <Text style={{ color: theme.onSurface, ...fonts.sansMedium, fontSize: 12.5 }}>
+                        {pill.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
+
+              {/* Admin Direct-Publish Pop-Up Bar whenever Admin adds/reorders photos */}
+              {adminPhotosDirty && (
+                <View
+                  style={[
+                    styles.adminDirectBar,
+                    {
+                      backgroundColor: isDarkMode
+                        ? "rgba(46, 158, 86, 0.18)"
+                        : "rgba(46, 158, 86, 0.12)",
+                      borderBottomColor: "rgba(46, 158, 86, 0.30)",
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <AppMenuIcon
+                      ios="checkmark.seal.fill"
+                      android="verified"
+                      color="#2E9E56"
+                      size={15}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: isDarkMode ? "#6EE7A0" : "#1D7A41",
+                        ...fonts.sansSemiBold,
+                        fontSize: 12.5,
+                        flex: 1,
+                      }}
+                    >
+                      {t.churchAdminPhotosReady}
+                    </Text>
+                  </View>
+                  <Pressable
+                    disabled={submitDisabled}
+                    onPress={() => void handleSubmitChurch()}
+                    style={({ pressed }) => [
+                      styles.adminDirectBtn,
+                      {
+                        backgroundColor: theme.primary,
+                        opacity: submitDisabled ? 0.45 : pressed ? 0.8 : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={{ color: theme.onPrimary, ...fonts.sansSemiBold, fontSize: 12.5 }}>
+                      {t.churchAdminPublishNow}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
               <ScrollView
+                ref={formScrollRef}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode={isIOS ? "interactive" : "on-drag"}
@@ -4557,7 +4918,12 @@ export default function ChurchesScreen() {
                 }}
               >
                 {/* ── SECTION 1: CHURCH & LOCATION ───────────────────────────── */}
-                <View style={styles.formSectionHeader}>
+                <View
+                  onLayout={(e) => {
+                    sectionYRef.current.location = e.nativeEvent.layout.y;
+                  }}
+                  style={styles.formSectionHeader}
+                >
                   <Text style={[styles.formSectionEyebrow, { color: mutedText }]}>
                     {t.churchSectionChurchLocation}
                   </Text>
@@ -4664,41 +5030,105 @@ export default function ChurchesScreen() {
                     </View>
 
                     {Platform.OS !== "web" && (
-                      <Pressable
-                        onPress={handleStartPinPicker}
-                        disabled={submitting}
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          parsedFormCoords
-                            ? t.churchChangeLocationOnMap
-                            : t.churchPickOnMap
-                        }
-                        style={({ pressed }) => [
-                          styles.compactLocationBtn,
-                          {
-                            backgroundColor: parsedFormCoords
-                              ? isDarkMode
-                                ? "rgba(255,255,255,0.12)"
-                                : theme.primary + "16"
-                              : theme.primary,
-                            opacity: pressed ? 0.82 : 1,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            color: parsedFormCoords ? theme.primary : theme.onPrimary,
-                            ...fonts.sansSemiBold,
-                            fontSize: 13.5,
-                          }}
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        <Pressable
+                          onPress={() => void handleUseMyLocationForForm()}
+                          disabled={submitting || locatingFormGps}
+                          accessibilityRole="button"
+                          accessibilityLabel={t.churchUseMyLocation}
+                          style={({ pressed }) => [
+                            styles.gpsMiniBtn,
+                            {
+                              backgroundColor: formSubtleBg,
+                              opacity: locatingFormGps ? 0.5 : pressed ? 0.72 : 1,
+                            },
+                          ]}
                         >
-                          {parsedFormCoords
-                            ? t.churchChangeLocationShort
-                            : t.churchPickLocationShort}
-                        </Text>
-                      </Pressable>
+                          {locatingFormGps ? (
+                            <ActivityIndicator size="small" color={theme.primary} />
+                          ) : (
+                            <AppMenuIcon
+                              ios="location.fill"
+                              android="my-location"
+                              color={theme.primary}
+                              size={15}
+                            />
+                          )}
+                        </Pressable>
+                        <Pressable
+                          onPress={handleStartPinPicker}
+                          disabled={submitting}
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            parsedFormCoords
+                              ? t.churchChangeLocationOnMap
+                              : t.churchPickOnMap
+                          }
+                          style={({ pressed }) => [
+                            styles.compactLocationBtn,
+                            {
+                              backgroundColor: parsedFormCoords
+                                ? isDarkMode
+                                  ? "rgba(255,255,255,0.12)"
+                                  : theme.primary + "16"
+                                : theme.primary,
+                              opacity: pressed ? 0.82 : 1,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: parsedFormCoords ? theme.primary : theme.onPrimary,
+                              ...fonts.sansSemiBold,
+                              fontSize: 13.5,
+                            }}
+                          >
+                            {parsedFormCoords
+                              ? t.churchChangeLocationShort
+                              : t.churchPickLocationShort}
+                          </Text>
+                        </Pressable>
+                      </View>
                     )}
                   </View>
+
+                  {/* Concise inline address search for fast pin placement */}
+                  {Platform.OS !== "web" && (
+                    <View style={styles.addrSearchRow}>
+                      <TextInput
+                        value={formAddrSearch}
+                        onChangeText={setFormAddrSearch}
+                        placeholder={t.churchSearchAddressPlaceholder}
+                        placeholderTextColor={mutedText}
+                        returnKeyType="search"
+                        onSubmitEditing={() => void handleSearchFormAddress()}
+                        editable={!submitting && !geocodingFormAddr}
+                        style={[
+                          styles.addrSearchInput,
+                          {
+                            backgroundColor: formSubtleBg,
+                            borderColor: formCardBorder,
+                            color: theme.onSurface,
+                          },
+                        ]}
+                      />
+                      {!!formAddrSearch.trim() && (
+                        <Pressable
+                          disabled={geocodingFormAddr}
+                          onPress={() => void handleSearchFormAddress()}
+                          style={[styles.addrSearchBtn, { backgroundColor: theme.primary }]}
+                        >
+                          {geocodingFormAddr ? (
+                            <ActivityIndicator size="small" color={theme.onPrimary} />
+                          ) : (
+                            <Text style={{ color: theme.onPrimary, ...fonts.sansSemiBold, fontSize: 12.5 }}>
+                              {t.churchSearchAddressAction}
+                            </Text>
+                          )}
+                        </Pressable>
+                      )}
+                    </View>
+                  )}
 
                   {/* Admin-only collapsible coordinates / Maps link paste field */}
                   {isAdmin && (
@@ -4895,734 +5325,431 @@ export default function ChurchesScreen() {
                 )}
 
                 {/* ── SECTION 2: SERVANT & SERVICE TIMES ─────────────────────── */}
-                <View style={[styles.formSectionHeader, { marginTop: 6 }]}>
-                  <Text style={[styles.formSectionEyebrow, { color: mutedText }]}>
-                    {t.churchSectionServantSchedule}
-                  </Text>
-                  {Boolean(suggestUpdateChurch) && suggestChanges.servantScheduleDirty && (
-                    <View style={styles.updatedBadgePill}>
-                      <Text style={styles.updatedBadgeText}>
-                        {t.churchSectionModifiedBadge}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-                <View style={{ gap: 6 }}>
-                  {renderFormField({
-                    label: t.churchPastorMinisterOptional,
-                    val: formPastor,
-                    set: setFormPastor,
-                    placeholder: t.churchEGPastorJuanPerez,
-                    max: 80,
-                  })}
-                  {!!formPastor.trim() && (
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: mutedText,
-                        ...fonts.sansRegular,
-                        fontSize: 12,
-                        marginLeft: 4,
-                      }}
-                    >
-                      {t.churchShownAsPreview}:{" "}
-                      <Text style={{ color: theme.onSurface, ...fonts.sansSemiBold }}>
-                        {servantDisplayName(formPastor.trim())}
-                      </Text>
-                    </Text>
-                  )}
-                </View>
-
-                {scheduleAsText ? (
-                  renderFormField({
-                    label: t.churchServiceTimesOptional,
-                    val: formSchedule,
-                    set: setFormSchedule,
-                    placeholder: t.churchEGSundays1000Am,
-                    max: 240,
-                  })
-                ) : (
-                  <View
-                    style={[
-                      styles.formGroupedCard,
-                      {
-                        backgroundColor: formCardBg,
-                        borderColor: formCardBorder,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: mutedText,
-                        ...fonts.sansSemiBold,
-                        fontSize: 12.5,
-                      }}
-                    >
-                      {t.churchServiceTimesOptional}
-                    </Text>
-                    <ChurchScheduleEditor
-                      key={formSessionKey}
-                      value={formSchedule}
-                      onChange={setFormSchedule}
-                      disabled={submitting}
-                    />
-                  </View>
-                )}
-
-                {/* ── SECTION 3: PUBLIC CONTACT (OPTIONAL) ───────────────────── */}
-                <View style={[styles.formSectionHeader, { marginTop: 6 }]}>
-                  <Text style={[styles.formSectionEyebrow, { color: mutedText }]}>
-                    {t.churchSectionPublicContact}
-                  </Text>
-                  {Boolean(suggestUpdateChurch) && suggestChanges.contactDirty && (
-                    <View style={styles.updatedBadgePill}>
-                      <Text style={styles.updatedBadgeText}>
-                        {t.churchSectionModifiedBadge}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
                 <View
-                  style={[
-                    styles.addressGroupCard,
-                    {
-                      backgroundColor: formCardBg,
-                      borderColor: formCardBorder,
-                    },
-                  ]}
+                  onLayout={(e) => {
+                    sectionYRef.current.schedule = e.nativeEvent.layout.y;
+                  }}
                 >
-                  <AnimatedField
-                    grouped
-                    label={t.churchPublicPhoneLabel}
-                    value={formPublicPhone}
-                    onChangeText={(txt) => {
-                      setFormPublicPhone(txt);
-                      if (whatsappSameAsPhone) setFormPublicWhatsapp(txt);
-                    }}
-                    placeholder={t.churchPublicPhonePlaceholder}
-                    maxLength={40}
-                    keyboardType="phone-pad"
-                    textContentType="telephoneNumber"
-                    editable={!submitting}
-                  />
-
-                  <View
-                    style={[
-                      styles.whatsappSyncRow,
-                      {
-                        borderBottomWidth: StyleSheet.hairlineWidth,
-                        borderBottomColor: formDivider,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        flex: 1,
-                        color: theme.onSurface,
-                        ...fonts.sansMedium,
-                        fontSize: 13.5,
-                      }}
-                    >
-                      {t.churchWhatsappSameAsPhone}
-                    </Text>
-                    <Switch
-                      value={whatsappSameAsPhone}
-                      disabled={submitting}
-                      onValueChange={(next) => {
+                  {isCreateMode && !secScheduleOpen ? (
+                    <Pressable
+                      onPress={() => {
                         Haptics.selectionAsync();
-                        setWhatsappSameAsPhone(next);
-                        if (next) setFormPublicWhatsapp(formPublicPhone);
+                        setSecScheduleOpen(true);
                       }}
-                      trackColor={{
-                        false: isDarkMode ? "rgba(255,255,255,0.18)" : "rgba(23,18,17,0.16)",
-                        true: theme.primary,
-                      }}
-                    />
-                  </View>
-
-                  {!whatsappSameAsPhone && (
-                    <AnimatedField
-                      grouped
-                      label={t.churchPublicWhatsappLabel}
-                      value={formPublicWhatsapp}
-                      onChangeText={setFormPublicWhatsapp}
-                      placeholder={t.churchPublicWhatsappPlaceholder}
-                      maxLength={40}
-                      keyboardType="phone-pad"
-                      textContentType="telephoneNumber"
-                      editable={!submitting}
-                    />
-                  )}
-
-                  <AnimatedField
-                    grouped
-                    label={t.churchPublicEmailLabel}
-                    value={formPublicEmail}
-                    onChangeText={setFormPublicEmail}
-                    placeholder={t.churchPublicEmailPlaceholder}
-                    maxLength={120}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    textContentType="emailAddress"
-                    editable={!submitting}
-                  />
-
-                  <AnimatedField
-                    grouped
-                    isLast
-                    label={t.churchPublicWebsiteLabel}
-                    value={formPublicWebsite}
-                    onChangeText={setFormPublicWebsite}
-                    placeholder={t.churchPublicWebsitePlaceholder}
-                    maxLength={240}
-                    keyboardType="url"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    textContentType="URL"
-                    editable={!submitting}
-                  />
-                </View>
-
-                <Text
-                  style={{
-                    color: mutedText,
-                    ...fonts.sansRegular,
-                    fontSize: 12,
-                    marginLeft: 4,
-                    marginTop: -4,
-                  }}
-                >
-                  {t.churchPublicContactHint}
-                </Text>
-
-                {/* ── SECTION 4: PHOTOS & VERIFICATION / NOTE ────────────────── */}
-                <View style={[styles.formSectionHeader, { marginTop: 6 }]}>
-                  <Text style={[styles.formSectionEyebrow, { color: mutedText }]}>
-                    {suggestUpdateChurch
-                      ? t.churchSectionPhotosNote
-                      : t.churchSectionPhotosVerify}
-                  </Text>
-                  {Boolean(suggestUpdateChurch) && suggestChanges.photosOrNoteDirty && (
-                    <View style={styles.updatedBadgePill}>
-                      <Text style={styles.updatedBadgeText}>
-                        {t.churchSectionModifiedBadge}
+                      style={({ pressed }) => [
+                        styles.collapsedSecRow,
+                        {
+                          backgroundColor: formCardBg,
+                          borderColor: formCardBorder,
+                          opacity: pressed ? 0.78 : 1,
+                        },
+                      ]}
+                    >
+                      <AppMenuIcon ios="clock" android="schedule" color={theme.primary} size={17} />
+                      <Text style={{ flex: 1, color: theme.onSurface, ...fonts.sansSemiBold, fontSize: 14.5 }}>
+                        {t.churchJumpSchedule}
                       </Text>
-                    </View>
-                  )}
-                </View>
-
-                {/* Multi-Photo Camera, Gallery & Cloud URL Manager (Max 5 user / 10 admin) */}
-                <View
-                  style={{
-                    padding: 13,
-                    borderRadius: 16,
-                    backgroundColor: formCardBg,
-                    borderWidth: StyleSheet.hairlineWidth,
-                    borderColor: formCardBorder,
-                    gap: 10,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 8,
-                    }}
-                  >
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                      <Text
-                        style={{
-                          color: theme.onSurface,
-                          ...fonts.sansSemiBold,
-                          fontSize: 13.5,
-                        }}
-                      >
-                        {t.churchPhotosLabel}
+                      <Text style={{ color: scheduleCount > 0 ? "#2E9E56" : mutedText, ...fonts.sansMedium, fontSize: 12.5 }}>
+                        {scheduleCount > 0 ? String(scheduleCount) : t.churchOptionalBadge}
                       </Text>
-                      {(!suggestUpdateChurch || formPhotosMode !== "keep") && (
+                      <AppMenuIcon ios="chevron.right" android="chevron-right" color={mutedText} size={12} weight="semibold" />
+                    </Pressable>
+                  ) : (
+                    <View style={{ gap: 10 }}>
+                      <View style={[styles.formSectionHeader, { marginTop: 4 }]}>
+                        <Text style={[styles.formSectionEyebrow, { color: mutedText }]}>
+                          {t.churchSectionServantSchedule}
+                        </Text>
+                        {Boolean(suggestUpdateChurch) && suggestChanges.servantScheduleDirty && (
+                          <View style={styles.updatedBadgePill}>
+                            <Text style={styles.updatedBadgeText}>
+                              {t.churchSectionModifiedBadge}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+
+                      <View style={{ gap: 6 }}>
+                        {renderFormField({
+                          label: t.churchPastorMinisterOptional,
+                          val: formPastor,
+                          set: setFormPastor,
+                          placeholder: t.churchEGPastorJuanPerez,
+                          max: 80,
+                        })}
+                        {!!formPastor.trim() && (
+                          <Text
+                            numberOfLines={1}
+                            style={{
+                              color: mutedText,
+                              ...fonts.sansRegular,
+                              fontSize: 12,
+                              marginLeft: 4,
+                            }}
+                          >
+                            {t.churchShownAsPreview}:{" "}
+                            <Text style={{ color: theme.onSurface, ...fonts.sansSemiBold }}>
+                              {servantDisplayName(formPastor.trim())}
+                            </Text>
+                          </Text>
+                        )}
+                      </View>
+
+                      {scheduleAsText ? (
+                        renderFormField({
+                          label: t.churchServiceTimesOptional,
+                          val: formSchedule,
+                          set: setFormSchedule,
+                          placeholder: t.churchEGSundays1000Am,
+                          max: 240,
+                        })
+                      ) : (
                         <View
                           style={[
-                            styles.photoCountBadge,
+                            styles.formGroupedCard,
                             {
-                              backgroundColor:
-                                formPhotos.length > 0
-                                  ? "rgba(52, 199, 89, 0.16)"
-                                  : formSubtleBg,
+                              backgroundColor: formCardBg,
+                              borderColor: formCardBorder,
+                            },
+                          ]}
+                        >
+                          <ChurchScheduleEditor
+                            key={formSessionKey}
+                            value={formSchedule}
+                            onChange={setFormSchedule}
+                            disabled={submitting}
+                          />
+                        </View>
+                      )}
+                    </View>
+                  )}
+                </View>
+
+                {/* ── SECTION 3: PUBLIC CONTACT (OPTIONAL) ───────────────────── */}
+                <View
+                  onLayout={(e) => {
+                    sectionYRef.current.contact = e.nativeEvent.layout.y;
+                  }}
+                >
+                  {isCreateMode && !secContactOpen ? (
+                    <Pressable
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSecContactOpen(true);
+                      }}
+                      style={({ pressed }) => [
+                        styles.collapsedSecRow,
+                        {
+                          backgroundColor: formCardBg,
+                          borderColor: formCardBorder,
+                          opacity: pressed ? 0.78 : 1,
+                        },
+                      ]}
+                    >
+                      <AppMenuIcon ios="phone.fill" android="call" color={theme.primary} size={16} />
+                      <Text style={{ flex: 1, color: theme.onSurface, ...fonts.sansSemiBold, fontSize: 14.5 }}>
+                        {t.churchJumpContact}
+                      </Text>
+                      <Text style={{ color: publicContactCount > 0 ? "#2E9E56" : mutedText, ...fonts.sansMedium, fontSize: 12.5 }}>
+                        {publicContactCount > 0 ? String(publicContactCount) : t.churchOptionalBadge}
+                      </Text>
+                      <AppMenuIcon ios="chevron.right" android="chevron-right" color={mutedText} size={12} weight="semibold" />
+                    </Pressable>
+                  ) : (
+                    <View style={{ gap: 10 }}>
+                      <View style={[styles.formSectionHeader, { marginTop: 4 }]}>
+                        <Text style={[styles.formSectionEyebrow, { color: mutedText }]}>
+                          {t.churchSectionPublicContact}
+                        </Text>
+                        {Boolean(suggestUpdateChurch) && suggestChanges.contactDirty && (
+                          <View style={styles.updatedBadgePill}>
+                            <Text style={styles.updatedBadgeText}>
+                              {t.churchSectionModifiedBadge}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+
+                      <View
+                        style={[
+                          styles.addressGroupCard,
+                          {
+                            backgroundColor: formCardBg,
+                            borderColor: formCardBorder,
+                          },
+                        ]}
+                      >
+                        <AnimatedField
+                          grouped
+                          label={t.churchPublicPhoneLabel}
+                          value={formPublicPhone}
+                          onChangeText={(txt) => {
+                            setFormPublicPhone(txt);
+                            if (whatsappSameAsPhone) setFormPublicWhatsapp(txt);
+                          }}
+                          placeholder={t.churchPublicPhonePlaceholder}
+                          maxLength={40}
+                          keyboardType="phone-pad"
+                          textContentType="telephoneNumber"
+                          editable={!submitting}
+                        />
+
+                        <View
+                          style={[
+                            styles.whatsappSyncRow,
+                            {
+                              borderBottomWidth: StyleSheet.hairlineWidth,
+                              borderBottomColor: formDivider,
                             },
                           ]}
                         >
                           <Text
-                            style={[
-                              styles.photoCountBadgeText,
-                              {
-                                color:
-                                  formPhotos.length > 0 ? "#2E9E56" : mutedText,
-                              },
-                            ]}
+                            style={{
+                              flex: 1,
+                              color: theme.onSurface,
+                              ...fonts.sansMedium,
+                              fontSize: 13.5,
+                            }}
                           >
-                            {formPhotos.length}/{maxPhotos}
+                            {t.churchWhatsappSameAsPhone}
                           </Text>
-                        </View>
-                      )}
-                    </View>
-                    {uploadingPhotos && (
-                      <View style={styles.uploadingBadge}>
-                        <ActivityIndicator size="small" color={theme.primary} />
-                        <Text
-                          style={{
-                            color: theme.primary,
-                            ...fonts.sansSemiBold,
-                            fontSize: 12,
-                          }}
-                        >
-                          {t.churchUploadingPhoto}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  {suggestUpdateChurch && (
-                    <View
-                      style={[
-                        styles.photoModeSegment,
-                        { backgroundColor: formSubtleBg },
-                      ]}
-                    >
-                      {(
-                        [
-                          { id: "keep", label: t.churchPhotosModeKeep },
-                          { id: "add", label: t.churchPhotosModeAdd },
-                          { id: "replace", label: t.churchPhotosModeReplace },
-                        ] as const
-                      ).map((opt) => {
-                        const active = formPhotosMode === opt.id;
-                        return (
-                          <Pressable
-                            key={opt.id}
+                          <Switch
+                            value={whatsappSameAsPhone}
                             disabled={submitting}
-                            onPress={() => {
+                            onValueChange={(next) => {
                               Haptics.selectionAsync();
-                              setFormPhotosMode(opt.id);
+                              setWhatsappSameAsPhone(next);
+                              if (next) setFormPublicWhatsapp(formPublicPhone);
                             }}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: active }}
-                            style={[
-                              styles.photoModeBtn,
-                              active && {
-                                backgroundColor: formCardBg,
-                                shadowColor: "#000000",
-                                shadowOpacity: isDarkMode ? 0.25 : 0.08,
-                                shadowRadius: 4,
-                                shadowOffset: { width: 0, height: 1 },
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={{
-                                ...(active ? fonts.sansSemiBold : fonts.sansMedium),
-                                fontSize: 12.5,
-                                color: active ? theme.primary : mutedText,
-                              }}
-                            >
-                              {opt.label}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  )}
-
-                  {suggestUpdateChurch && formPhotosMode === "keep" ? (
-                    (() => {
-                      const existing = getChurchPhotos(suggestUpdateChurch);
-                      if (existing.length === 0) return null;
-                      return (
-                        <ScrollView
-                          horizontal
-                          showsHorizontalScrollIndicator={false}
-                          contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
-                        >
-                          {existing.map((uri) => (
-                            <Image
-                              key={uri}
-                              source={{ uri }}
-                              style={{
-                                width: 84,
-                                height: 64,
-                                borderRadius: 10,
-                                opacity: 0.85,
-                              }}
-                              resizeMode="cover"
-                            />
-                          ))}
-                        </ScrollView>
-                      );
-                    })()
-                  ) : (
-                    <>
-                      {Platform.OS !== "web" && (
-                        <View style={{ flexDirection: "row", gap: 8 }}>
-                          <Pressable
-                            disabled={
-                              uploadingPhotos ||
-                              submitting ||
-                              formPhotos.length >= maxPhotos
-                            }
-                            onPress={() => void handlePickPhotos("camera")}
-                            style={({ pressed }) => ({
-                              flex: 1,
-                              flexDirection: "row",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              gap: 6,
-                              paddingVertical: 10,
-                              borderRadius: 11,
-                              backgroundColor: theme.primary + "16",
-                              opacity:
-                                uploadingPhotos || formPhotos.length >= maxPhotos
-                                  ? 0.45
-                                  : pressed
-                                    ? 0.8
-                                    : 1,
-                            })}
-                          >
-                            <AppMenuIcon
-                              ios="camera.fill"
-                              android="photo-camera"
-                              color={theme.primary}
-                              size={15}
-                            />
-                            <Text
-                              style={{
-                                color: theme.primary,
-                                ...fonts.sansSemiBold,
-                                fontSize: 13,
-                              }}
-                            >
-                              {t.churchTakePhoto}
-                            </Text>
-                          </Pressable>
-
-                          <Pressable
-                            disabled={
-                              uploadingPhotos ||
-                              submitting ||
-                              formPhotos.length >= maxPhotos
-                            }
-                            onPress={() => void handlePickPhotos("library")}
-                            style={({ pressed }) => ({
-                              flex: 1,
-                              flexDirection: "row",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              gap: 6,
-                              paddingVertical: 10,
-                              borderRadius: 11,
-                              backgroundColor: formSubtleBg,
-                              opacity:
-                                uploadingPhotos || formPhotos.length >= maxPhotos
-                                  ? 0.45
-                                  : pressed
-                                    ? 0.8
-                                    : 1,
-                            })}
-                          >
-                            <AppMenuIcon
-                              ios="photo.on.rectangle.angled"
-                              android="photo-library"
-                              color={theme.onSurface}
-                              size={15}
-                            />
-                            <Text
-                              style={{
-                                color: theme.onSurface,
-                                ...fonts.sansSemiBold,
-                                fontSize: 13,
-                              }}
-                            >
-                              {t.churchGallery}
-                            </Text>
-                          </Pressable>
-
-                          <Pressable
-                            disabled={
-                              uploadingPhotos ||
-                              submitting ||
-                              formPhotos.length >= maxPhotos
-                            }
-                            onPress={() => {
-                              Haptics.selectionAsync();
-                              setShowPhotoUrlInput((v) => !v);
+                            trackColor={{
+                              false: isDarkMode ? "rgba(255,255,255,0.18)" : "rgba(23,18,17,0.16)",
+                              true: theme.primary,
                             }}
-                            accessibilityRole="button"
-                            accessibilityState={{ expanded: showPhotoUrlInput }}
-                            style={({ pressed }) => ({
-                              flexDirection: "row",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              gap: 5,
-                              paddingHorizontal: 11,
-                              paddingVertical: 10,
-                              borderRadius: 11,
-                              backgroundColor: showPhotoUrlInput
-                                ? theme.primary + "22"
-                                : formSubtleBg,
-                              opacity:
-                                uploadingPhotos || formPhotos.length >= maxPhotos
-                                  ? 0.45
-                                  : pressed
-                                    ? 0.8
-                                    : 1,
-                            })}
-                          >
-                            <AppMenuIcon
-                              ios="link"
-                              android="link"
-                              color={showPhotoUrlInput ? theme.primary : theme.onSurface}
-                              size={14}
-                            />
-                            <Text
-                              style={{
-                                color: showPhotoUrlInput ? theme.primary : theme.onSurface,
-                                ...fonts.sansSemiBold,
-                                fontSize: 13,
-                              }}
-                            >
-                              {t.churchPastePhotoUrlAction}
-                            </Text>
-                          </Pressable>
-                        </View>
-                      )}
-
-                      {formPhotos.length > 0 && (
-                        <ScrollView
-                          horizontal
-                          showsHorizontalScrollIndicator={false}
-                          contentContainerStyle={{ gap: 10, paddingVertical: 2 }}
-                        >
-                          {formPhotos.map((uri, idx) => (
-                            <View
-                              key={uri}
-                              style={{
-                                width: 108,
-                                height: 84,
-                                borderRadius: 12,
-                                overflow: "hidden",
-                                borderWidth: idx === 0 ? 2 : 1,
-                                borderColor:
-                                  idx === 0 ? theme.primary : formCardBorder,
-                                position: "relative",
-                              }}
-                            >
-                              <Image
-                                source={{ uri }}
-                                style={{ width: "100%", height: "100%" }}
-                                resizeMode="cover"
-                              />
-                              {/* Set as Primary Cover badge / button */}
-                              <Pressable
-                                onPress={() => {
-                                  if (idx === 0) return;
-                                  Haptics.selectionAsync();
-                                  setFormPhotos((prev) => {
-                                    const next = [...prev];
-                                    const [picked] = next.splice(idx, 1);
-                                    next.unshift(picked);
-                                    return next;
-                                  });
-                                  showFormToast(t.churchCoverUpdatedToast, undefined, "photo");
-                                }}
-                                style={{
-                                  position: "absolute",
-                                  bottom: 5,
-                                  left: 5,
-                                  paddingHorizontal: 6,
-                                  paddingVertical: 2,
-                                  borderRadius: 6,
-                                  backgroundColor:
-                                    idx === 0
-                                      ? theme.primary
-                                      : "rgba(0,0,0,0.62)",
-                                }}
-                              >
-                                <Text
-                                  style={{
-                                    color: idx === 0 ? theme.onPrimary : "#FFFFFF",
-                                    ...fonts.sansSemiBold,
-                                    fontSize: 10,
-                                  }}
-                                >
-                                  {idx === 0
-                                    ? t.churchCover
-                                    : t.churchMakeCover}
-                                </Text>
-                              </Pressable>
-
-                              {/* Delete photo button */}
-                              <Pressable
-                                hitSlop={6}
-                                onPress={() => {
-                                  Haptics.selectionAsync();
-                                  setFormPhotos((prev) =>
-                                    prev.filter((_, i) => i !== idx),
-                                  );
-                                }}
-                                style={{
-                                  position: "absolute",
-                                  top: 5,
-                                  right: 5,
-                                  width: 22,
-                                  height: 22,
-                                  borderRadius: 11,
-                                  backgroundColor: "rgba(0,0,0,0.68)",
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                }}
-                              >
-                                <AppMenuIcon
-                                  ios="xmark"
-                                  android="close"
-                                  color="#FFFFFF"
-                                  size={11}
-                                  weight="bold"
-                                />
-                              </Pressable>
-                            </View>
-                          ))}
-                        </ScrollView>
-                      )}
-
-                      {/* Optional Cloud Photo URL input */}
-                      {formPhotos.length < maxPhotos && (showPhotoUrlInput || Platform.OS === "web") && (
-                        <View style={{ flexDirection: "row", gap: 8 }}>
-                          <TextInput
-                            value={formPhotoUrl}
-                            onChangeText={setFormPhotoUrl}
-                            placeholder={t.churchOrPasteCloudPhotoHttpsUrl}
-                            placeholderTextColor={mutedText}
-                            maxLength={300}
-                            autoCapitalize="none"
-                            autoCorrect={false}
-                            editable={!submitting && !uploadingPhotos}
-                            style={[
-                              styles.formInput,
-                              {
-                                flex: 1,
-                                backgroundColor: formSubtleBg,
-                                borderColor: formCardBorder,
-                                color: theme.onSurface,
-                                paddingVertical: 8,
-                                fontSize: 13.5,
-                              },
-                            ]}
                           />
-                          {!!formPhotoUrl.trim() && (
-                            <Pressable
-                              onPress={() => {
-                                const clean = formPhotoUrl.trim();
-                                if (!/^https:\/\/[^\s"'<>]+$/i.test(clean)) {
-                                  setFormError(t.churchPhotoUrlMustStartWithHttps2);
-                                  return;
-                                }
-                                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                                setFormPhotos((prev) =>
-                                  prev.includes(clean) || prev.length >= maxPhotos
-                                    ? prev
-                                    : [...prev, clean],
-                                );
-                                setFormPhotoUrl("");
-                                setShowPhotoUrlInput(false);
-                                setFormError("");
-                                showFormToast(t.churchPhotoAddedToast, undefined, "photo");
-                              }}
-                              style={{
-                                paddingHorizontal: 13,
-                                borderRadius: 11,
-                                backgroundColor: theme.primary,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <Text
-                                style={{
-                                  color: theme.onPrimary,
-                                  ...fonts.sansSemiBold,
-                                  fontSize: 13,
-                                }}
-                              >
-                                {t.churchAdd}
-                              </Text>
-                            </Pressable>
-                          )}
                         </View>
-                      )}
-                    </>
+
+                        {!whatsappSameAsPhone && (
+                          <AnimatedField
+                            grouped
+                            label={t.churchPublicWhatsappLabel}
+                            value={formPublicWhatsapp}
+                            onChangeText={setFormPublicWhatsapp}
+                            placeholder={t.churchPublicWhatsappPlaceholder}
+                            maxLength={40}
+                            keyboardType="phone-pad"
+                            textContentType="telephoneNumber"
+                            editable={!submitting}
+                          />
+                        )}
+
+                        <AnimatedField
+                          grouped
+                          label={t.churchPublicEmailLabel}
+                          value={formPublicEmail}
+                          onChangeText={setFormPublicEmail}
+                          placeholder={t.churchPublicEmailPlaceholder}
+                          maxLength={120}
+                          keyboardType="email-address"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          textContentType="emailAddress"
+                          editable={!submitting}
+                        />
+
+                        <AnimatedField
+                          grouped
+                          isLast
+                          label={t.churchPublicWebsiteLabel}
+                          value={formPublicWebsite}
+                          onChangeText={setFormPublicWebsite}
+                          placeholder={t.churchPublicWebsitePlaceholder}
+                          maxLength={240}
+                          keyboardType="url"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          textContentType="URL"
+                          editable={!submitting}
+                        />
+                      </View>
+                    </View>
                   )}
                 </View>
 
-                {suggestUpdateChurch ? (
-                  <AnimatedField
-                    label={t.churchUpdateNoteLabel}
-                    value={formUpdateReason}
-                    onChangeText={setFormUpdateReason}
-                    placeholder={t.churchUpdateNotePlaceholder}
-                    maxLength={280}
-                    multiline
-                    editable={!submitting}
-                    surfaceColor={formCardBg}
-                  />
-                ) : (
-                  <View
-                    style={[
-                      styles.privateVerifyCard,
-                      {
-                        backgroundColor: formSubtleBg,
-                        borderColor: formCardBorder,
-                      },
-                    ]}
-                  >
-                    <View style={styles.privateVerifyHeader}>
-                      <AppMenuIcon
-                        ios="lock.fill"
-                        android="lock"
-                        color={mutedText}
-                        size={13}
-                      />
-                      <Text
-                        style={{
-                          color: theme.onSurface,
-                          ...fonts.sansSemiBold,
-                          fontSize: 13,
-                        }}
-                      >
-                        {t.churchPrivateVerifyTitle}
-                      </Text>
-                    </View>
-                    <Text
-                      style={{
-                        color: mutedText,
-                        ...fonts.sansRegular,
-                        fontSize: 12,
-                        lineHeight: 16,
+                {/* ── SECTION 4: PHOTOS & VERIFICATION / NOTE ────────────────── */}
+                <View
+                  onLayout={(e) => {
+                    sectionYRef.current.photos = e.nativeEvent.layout.y;
+                  }}
+                >
+                  {isCreateMode && !secPhotosOpen ? (
+                    <Pressable
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSecPhotosOpen(true);
                       }}
+                      style={({ pressed }) => [
+                        styles.collapsedSecRow,
+                        {
+                          backgroundColor: formCardBg,
+                          borderColor: formCardBorder,
+                          opacity: pressed ? 0.78 : 1,
+                        },
+                      ]}
                     >
-                      {t.churchPrivateVerifySub}
-                    </Text>
-                    <AnimatedField
-                      label={t.churchVerificationPhoneOrEmailPrivate}
-                      value={formContact}
-                      onChangeText={setFormContact}
-                      placeholder={t.churchVisibleOnlyToAdministrator}
-                      maxLength={160}
-                      editable={!submitting}
-                      surfaceColor={formCardBg}
-                    />
-                  </View>
-                )}
+                      <AppMenuIcon ios="photo.on.rectangle.angled" android="photo-library" color={theme.primary} size={17} />
+                      <Text style={{ flex: 1, color: theme.onSurface, ...fonts.sansSemiBold, fontSize: 14.5 }}>
+                        {t.churchJumpPhotos}
+                      </Text>
+                      <Text style={{ color: formPhotos.length > 0 ? "#2E9E56" : mutedText, ...fonts.sansMedium, fontSize: 12.5 }}>
+                        {formPhotos.length > 0 ? `${formPhotos.length}/${maxPhotos}` : t.churchOptionalBadge}
+                      </Text>
+                      <AppMenuIcon ios="chevron.right" android="chevron-right" color={mutedText} size={12} weight="semibold" />
+                    </Pressable>
+                  ) : (
+                    <View style={{ gap: 10 }}>
+                      <View style={[styles.formSectionHeader, { marginTop: 4 }]}>
+                        <Text style={[styles.formSectionEyebrow, { color: mutedText }]}>
+                          {suggestUpdateChurch
+                            ? t.churchSectionPhotosNote
+                            : isAdmin
+                              ? t.churchJumpPhotos.toUpperCase()
+                              : t.churchSectionPhotosVerify}
+                        </Text>
+                        {Boolean(suggestUpdateChurch) && suggestChanges.photosOrNoteDirty && (
+                          <View style={styles.updatedBadgePill}>
+                            <Text style={styles.updatedBadgeText}>
+                              {t.churchSectionModifiedBadge}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+
+                      <ChurchPhotoManager
+                        photos={formPhotos}
+                        onChangePhotos={setFormPhotos}
+                        maxPhotos={maxPhotos}
+                        disabled={submitting}
+                        uploading={uploadingPhotos}
+                        pendingLocal={pendingLocalPhotos}
+                        onPickPhotos={(src) => void handlePickPhotos(src)}
+                        photoUrlDraft={formPhotoUrl}
+                        onChangePhotoUrlDraft={setFormPhotoUrl}
+                        onAddPhotoUrl={handleAddFormPhotoUrl}
+                        onToast={(msg) => showFormToast(msg, undefined, "photo")}
+                        surfaceBg={formCardBg}
+                        subtleBg={formSubtleBg}
+                        borderColor={formCardBorder}
+                        readOnlyPreviewPhotos={
+                          suggestUpdateChurch && formPhotosMode === "keep"
+                            ? getChurchPhotos(suggestUpdateChurch)
+                            : undefined
+                        }
+                        headerExtra={
+                          suggestUpdateChurch ? (
+                            <View
+                              style={[
+                                styles.photoModeSegment,
+                                { backgroundColor: formSubtleBg },
+                              ]}
+                            >
+                              {(
+                                [
+                                  { id: "keep", label: t.churchPhotosModeKeep },
+                                  { id: "add", label: t.churchPhotosModeAdd },
+                                  { id: "replace", label: t.churchPhotosModeReplace },
+                                ] as const
+                              ).map((opt) => {
+                                const active = formPhotosMode === opt.id;
+                                return (
+                                  <Pressable
+                                    key={opt.id}
+                                    disabled={submitting}
+                                    onPress={() => {
+                                      Haptics.selectionAsync();
+                                      setFormPhotosMode(opt.id);
+                                    }}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ selected: active }}
+                                    style={[
+                                      styles.photoModeBtn,
+                                      active && {
+                                        backgroundColor: formCardBg,
+                                        shadowColor: "#000000",
+                                        shadowOpacity: isDarkMode ? 0.25 : 0.08,
+                                        shadowRadius: 4,
+                                        shadowOffset: { width: 0, height: 1 },
+                                      },
+                                    ]}
+                                  >
+                                    <Text
+                                      style={{
+                                        ...(active ? fonts.sansSemiBold : fonts.sansMedium),
+                                        fontSize: 12.5,
+                                        color: active ? theme.primary : mutedText,
+                                      }}
+                                    >
+                                      {opt.label}
+                                    </Text>
+                                  </Pressable>
+                                );
+                              })}
+                            </View>
+                          ) : undefined
+                        }
+                      />
+
+                      {suggestUpdateChurch ? (
+                        <AnimatedField
+                          label={t.churchUpdateNoteLabel}
+                          value={formUpdateReason}
+                          onChangeText={setFormUpdateReason}
+                          placeholder={t.churchUpdateNotePlaceholder}
+                          maxLength={280}
+                          multiline
+                          editable={!submitting}
+                          surfaceColor={formCardBg}
+                        />
+                      ) : !isAdmin ? (
+                        <View
+                          style={[
+                            styles.privateVerifyCard,
+                            {
+                              backgroundColor: formSubtleBg,
+                              borderColor: formCardBorder,
+                            },
+                          ]}
+                        >
+                          <View style={styles.privateVerifyHeader}>
+                            <AppMenuIcon
+                              ios="lock.fill"
+                              android="lock"
+                              color={mutedText}
+                              size={13}
+                            />
+                            <Text
+                              style={{
+                                color: theme.onSurface,
+                                ...fonts.sansSemiBold,
+                                fontSize: 13,
+                              }}
+                            >
+                              {t.churchPrivateVerifyTitle}
+                            </Text>
+                          </View>
+                          <AnimatedField
+                            label={t.churchVerificationPhoneOrEmailPrivate}
+                            value={formContact}
+                            onChangeText={setFormContact}
+                            placeholder={t.churchVisibleOnlyToAdministrator}
+                            maxLength={160}
+                            editable={!submitting}
+                            surfaceColor={formCardBg}
+                          />
+                        </View>
+                      ) : null}
+                    </View>
+                  )}
+                </View>
 
                 {!!formError && (
                   <Text
@@ -5679,6 +5806,141 @@ export default function ChurchesScreen() {
             topOffset={Math.max(insets.top, 14) + 6}
           />
         </GestureHandlerRootView>
+      </Modal>
+
+      {/* ── Expo SDK 58 Native iOS Graphical Calendar Date Filter Modal ──── */}
+      <Modal
+        visible={calendarPickerOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setCalendarPickerOpen(false)}
+      >
+        <View style={styles.calendarBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setCalendarPickerOpen(false)}
+          />
+          <View
+            style={[
+              styles.calendarCard,
+              {
+                backgroundColor: formSheetBg,
+                borderColor: formCardBorder,
+              },
+            ]}
+          >
+            <View style={[styles.calendarHeader, { borderBottomColor: formDivider }]}>
+              <GlassCloseButton
+                onPress={() => setCalendarPickerOpen(false)}
+                accessibilityLabel={t.close}
+                size={32}
+              />
+              <Text
+                style={{
+                  color: theme.onSurface,
+                  ...(isIOS ? fonts.sansSemiBold : fonts.bold),
+                  fontSize: 16.5,
+                }}
+              >
+                {t.churchCalendarTitle}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setCalendarFilterDate(null);
+                  setCalendarPickerOpen(false);
+                }}
+                hitSlop={8}
+              >
+                <Text
+                  style={{
+                    color: theme.primary,
+                    ...fonts.sansSemiBold,
+                    fontSize: 13.5,
+                  }}
+                >
+                  {t.churchCalendarClear}
+                </Text>
+              </Pressable>
+            </View>
+
+            {(() => {
+              const swiftUI = isIOS ? getExpoSwiftUI() : null;
+              if (
+                swiftUI &&
+                typeof swiftUI.ui.Host === "function" &&
+                typeof swiftUI.ui.DatePicker === "function" &&
+                typeof swiftUI.modifiers.datePickerStyle === "function"
+              ) {
+                const { Host, DatePicker } = swiftUI.ui;
+                const { datePickerStyle } = swiftUI.modifiers;
+                return (
+                  <View style={{ paddingHorizontal: 10, paddingVertical: 6 }}>
+                    <Host
+                      matchContents
+                      colorScheme={isDarkMode ? "dark" : "light"}
+                      seedColor={theme.primary}
+                    >
+                      <DatePicker
+                        title={t.churchCalendarTitle}
+                        selection={calendarFilterDate ?? new Date()}
+                        displayedComponents={["date"]}
+                        onDateChange={(pickedDate) => {
+                          Haptics.selectionAsync();
+                          setCalendarFilterDate(pickedDate);
+                          setCalendarPickerOpen(false);
+                        }}
+                        modifiers={[datePickerStyle("graphical")]}
+                      />
+                    </Host>
+                  </View>
+                );
+              }
+              const upcoming = Array.from({ length: 7 }, (_, offset) => {
+                const d = new Date();
+                d.setDate(d.getDate() + offset);
+                return d;
+              });
+              return (
+                <View style={{ padding: 14, gap: 8 }}>
+                  {upcoming.map((d) => {
+                    const active = Boolean(
+                      calendarFilterDate && isSameLocalDay(calendarFilterDate, d),
+                    );
+                    return (
+                      <Pressable
+                        key={d.toDateString()}
+                        onPress={() => {
+                          Haptics.selectionAsync();
+                          setCalendarFilterDate(d);
+                          setCalendarPickerOpen(false);
+                        }}
+                        style={[
+                          styles.calendarFallbackRow,
+                          {
+                            backgroundColor: active ? theme.primary : formCardBg,
+                            borderColor: active ? theme.primary : formCardBorder,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: active ? theme.onPrimary : theme.onSurface,
+                            ...fonts.sansSemiBold,
+                            fontSize: 14.5,
+                          }}
+                        >
+                          {formatShortCalDate(d, es)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              );
+            })()}
+          </View>
+        </View>
       </Modal>
 
       {/* ── Fullscreen Church Photo Gallery Viewer Modal ──────────────────── */}
@@ -6599,19 +6861,96 @@ const styles = StyleSheet.create({
     ...fonts.sansSemiBold,
     fontSize: 11,
   },
-  photoCountBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+  jumpStrip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 7,
+    alignItems: "center",
+  },
+  jumpPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  photoCountBadgeText: {
-    ...fonts.sansSemiBold,
-    fontSize: 11.5,
-  },
-  uploadingBadge: {
+  adminDirectBar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  adminDirectBtn: {
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  gpsMiniBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addrSearchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  addrSearchInput: {
+    flex: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    ...fonts.sansRegular,
+    fontSize: 13.5,
+  },
+  addrSearchBtn: {
+    paddingHorizontal: 12,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  collapsedSecRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  calendarBackdrop: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    backgroundColor: "rgba(0,0,0,0.44)",
+  },
+  calendarCard: {
+    width: "100%",
+    maxWidth: 370,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  calendarHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  calendarFallbackRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   addressGroupCard: {
     borderRadius: 16,
