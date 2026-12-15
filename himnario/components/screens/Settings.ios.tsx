@@ -182,9 +182,13 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
   const complete = offline.saved >= offline.total && offline.total > 0;
   const hasFailed = offline.status === 'error' && offline.failed > 0;
 
-  let downloadActionTitle = t.offlineAudioDownload;
+  let downloadActionTitle = t.offlineAudioTitle;
   if (hasFailed) downloadActionTitle = t.offlineAudioRetry;
   else if (offline.started && offline.saved > 0) downloadActionTitle = t.offlineAudioResume;
+
+  const offlineProgressSummary = `${offline.saved}/${offline.total}${
+    offline.bytes > 0 ? ` · ${formatSize(offline.bytes)}` : ''
+  }`;
 
   const syncStatusLabel = isSyncing
     ? t.authSyncingStatus
@@ -478,7 +482,7 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
             </Picker>
           </Section>
 
-          {/* ─── Offline Audio ─── */}
+          {/* ─── Offline Audio (Single unified interactive row + Delete when saved) ─── */}
           <Section
             title={t.offlineAudioSectionLabel}
             footer={
@@ -493,56 +497,72 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
               </Text>
             }
           >
-            <LabeledContent
-              label={
-                <Label
-                  title={t.offlineAudioTitle}
-                  icon={renderTintedIcon('arrow.down.circle')}
-                />
-              }
-            >
-              <Text
-                modifiers={[
-                  monospacedDigit(),
-                  contentTransition('numericText'),
-                  animation(Animation.default, offline.saved),
-                  foregroundStyle(secondaryStyle),
-                ]}
+            {complete ? (
+              <LabeledContent
+                label={
+                  <Label
+                    title={t.offlineAudioTitle}
+                    icon={renderTintedIcon('checkmark.circle.fill')}
+                  />
+                }
               >
-                {`${offline.saved}/${offline.total}${
-                  offline.bytes > 0 ? ` · ${formatSize(offline.bytes)}` : ''
-                }`}
-              </Text>
-            </LabeledContent>
-
-            {downloading ? (
-              <Button
-                modifiers={[foregroundStyle(primaryStyle)]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  cancelDownloadAll();
-                }}
-              >
-                <Label
-                  title={offline.cancelling ? t.offlineAudioCancelling : t.offlineAudioCancel}
-                  icon={renderTintedIcon('pause.circle')}
-                />
-              </Button>
-            ) : !complete ? (
+                <Text
+                  modifiers={[
+                    monospacedDigit(),
+                    contentTransition('numericText'),
+                    animation(Animation.default, offline.saved),
+                    foregroundStyle(secondaryStyle),
+                  ]}
+                >
+                  {offlineProgressSummary}
+                </Text>
+              </LabeledContent>
+            ) : (
               <Button
                 modifiers={[foregroundStyle(primaryStyle)]}
                 onPress={
-                  hasFailed || offline.started
-                    ? () => void downloadAllHymnAudio()
-                    : confirmDownload
+                  downloading
+                    ? () => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        cancelDownloadAll();
+                      }
+                    : hasFailed || offline.started
+                      ? () => void downloadAllHymnAudio()
+                      : confirmDownload
                 }
               >
-                <Label
-                  title={downloadActionTitle}
-                  icon={renderTintedIcon('icloud.and.arrow.down')}
-                />
+                <HStack alignment="center" spacing={10}>
+                  <Label
+                    icon={renderTintedIcon(
+                      downloading ? 'pause.circle' : 'icloud.and.arrow.down',
+                    )}
+                  >
+                    <VStack alignment="leading" spacing={2}>
+                      <Text>
+                        {downloading
+                          ? offline.cancelling
+                            ? t.offlineAudioCancelling
+                            : t.offlineAudioCancel
+                          : downloadActionTitle}
+                      </Text>
+                      <Text
+                        modifiers={[
+                          font({ textStyle: 'footnote' }),
+                          monospacedDigit(),
+                          contentTransition('numericText'),
+                          animation(Animation.default, offline.saved),
+                          foregroundStyle(secondaryStyle),
+                        ]}
+                      >
+                        {offlineProgressSummary}
+                      </Text>
+                    </VStack>
+                  </Label>
+                  <Spacer />
+                  {!downloading ? chevron : null}
+                </HStack>
               </Button>
-            ) : null}
+            )}
 
             {!downloading && offline.saved > 0 && (
               <Button role="destructive" onPress={confirmDeleteOffline}>

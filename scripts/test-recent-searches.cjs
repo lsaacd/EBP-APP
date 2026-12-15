@@ -86,8 +86,14 @@ test('Índice long-press crash safeguards remain intact across HymnRowLink, hymn
     path.join(__dirname, '..', 'himnario/components/HymnRowLink.tsx'),
     'utf8',
   );
-  assert.match(rowLink, /<Link\.Preview style=\{previewStyle\}>/);
-  assert.match(rowLink, /<HymnPeekPreview/);
+  const rowLinkCode = rowLink.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(
+    rowLinkCode,
+    /<Link\.Preview\b/,
+    'Omit <Link.Preview> to prevent expo-router UIViewControllerHierarchyInconsistency on repeat long-press',
+  );
+  assert.match(rowLink, /<Link\.Trigger>/);
+  assert.match(rowLink, /<Link\.Menu\b/);
   assert.doesNotMatch(rowLink, /useState\(false\)/, 'Avoid mid-long-press React state updates on trigger');
 
   const hymnsScreen = fs.readFileSync(

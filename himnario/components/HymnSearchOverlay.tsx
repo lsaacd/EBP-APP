@@ -299,20 +299,18 @@ export interface HymnSearchOverlayProps {
 }
 
 type SearchListItem =
-  | { kind: 'number-jump'; key: string; hymn: any }
-  | { kind: 'summary'; key: string; total: number }
   | {
       kind: 'section-header';
       key: string;
       title: string;
       count: number;
-      icon: 'music' | 'chorus';
+      isFirstSection: boolean;
     }
   | {
       kind: 'result-row';
       key: string;
       result: SearchResult<any>;
-      isFirst: boolean;
+      isExactNumber: boolean;
       isLast: boolean;
     };
 
@@ -354,7 +352,7 @@ const HighlightedText = React.memo(function HighlightedText({
 interface SearchResultRowProps {
   result: SearchResult<any>;
   query: string;
-  isFirst: boolean;
+  isExactNumber: boolean;
   isLast: boolean;
   isSaved: boolean;
   highlightBg: string;
@@ -370,7 +368,7 @@ interface SearchResultRowProps {
 const SearchResultRow = React.memo(function SearchResultRow({
   result,
   query,
-  isFirst,
+  isExactNumber,
   isLast,
   isSaved,
   highlightBg,
@@ -396,141 +394,175 @@ const SearchResultRow = React.memo(function SearchResultRow({
   }, [result.snippet, matchedInLyrics, hymn.lyrics, query]);
 
   return (
-    <Pressable
-      onPress={() => onSelectHymn(hymn)}
-      style={({ pressed }) => [
-        styles.resultRow,
-        {
-          backgroundColor: isDarkMode
-            ? theme.surfaceVariants.containerLow
-            : theme.surfaceVariants.containerLowest,
-          borderTopLeftRadius: isFirst ? 16 : 0,
-          borderTopRightRadius: isFirst ? 16 : 0,
-          borderBottomLeftRadius: isLast ? 16 : 0,
-          borderBottomRightRadius: isLast ? 16 : 0,
-          borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
-          borderBottomColor: theme.outlineVariant + '38',
-          marginBottom: isLast ? 20 : 0,
-          opacity: pressed ? 0.72 : 1,
-        },
-      ]}
-    >
-      <Text
-        style={[styles.resultNum, { color: theme.primary }]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.7}
+    <View style={isLast ? styles.resultRowLastWrap : undefined}>
+      <Pressable
+        onPress={() => onSelectHymn(hymn)}
+        style={({ pressed }) => [
+          styles.resultRow,
+          pressed && {
+            backgroundColor: isDarkMode
+              ? 'rgba(255,255,255,0.06)'
+              : 'rgba(23,18,17,0.04)',
+          },
+        ]}
       >
-        {hymn.number}
-      </Text>
-
-      <View style={styles.resultBody}>
-        <HighlightedText
-          text={hymn.title}
-          query={query}
-          highlightColor={highlightBg}
-          numberOfLines={1}
-          style={[styles.resultTitle, { color: theme.onSurface }]}
-        />
-
-        {displaySnippet ? (
-          <View style={styles.snippetWrap}>
-            {matchedInLyrics ? (
-              <View
-                style={[
-                  styles.inLyricsPill,
-                  {
-                    backgroundColor: isDarkMode
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(110,22,25,0.08)',
-                  },
-                ]}
-              >
-                <Text style={[styles.inLyricsText, { color: theme.primary }]}>
-                  {inLyricsLabel}
-                </Text>
-              </View>
-            ) : null}
-            <HighlightedText
-              text={displaySnippet}
-              query={query}
-              highlightColor={highlightBg}
-              numberOfLines={2}
-              style={[styles.resultSnippet, { color: theme.onSurfaceVariant }]}
-            />
-          </View>
-        ) : hymn.categories ? (
+        <View
+          style={[
+            styles.resultNumBadge,
+            {
+              backgroundColor: isExactNumber
+                ? isDarkMode
+                  ? '#8B2025'
+                  : theme.primary
+                : isDarkMode
+                  ? 'rgba(255,255,255,0.085)'
+                  : 'rgba(110,22,25,0.075)',
+            },
+          ]}
+        >
           <Text
-            style={[styles.resultCategories, { color: theme.onSurfaceVariant + 'AA' }]}
-            numberOfLines={1}
-          >
-            {translateCategories(hymn.categories, language)}
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={styles.rowRight}>
-        {isSaved ? (
-          <View
             style={[
-              styles.savedDot,
+              styles.resultNum,
               {
-                backgroundColor: isDarkMode
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(110,22,25,0.08)',
+                color: isExactNumber
+                  ? '#FFFFFF'
+                  : isDarkMode
+                    ? '#FCF9F2'
+                    : theme.primary,
               },
             ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
           >
-            <AppMenuIcon
-              ios="arrow.down.circle.fill"
-              android="offline-pin"
-              size={14}
-              color={theme.primary}
-            />
-          </View>
-        ) : null}
+            {hymn.number}
+          </Text>
+        </View>
 
-        {canPlay ? (
-          <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              Haptics.haptic.tap();
-              onPlayHymn(hymn);
-            }}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={quickPlayLabel}
-            style={({ pressed }) => [
-              styles.quickPlayBtn,
-              {
-                backgroundColor: isDarkMode
-                  ? 'rgba(255,255,255,0.09)'
-                  : 'rgba(110,22,25,0.09)',
-                opacity: pressed ? 0.65 : 1,
-                transform: [{ scale: pressed ? 0.92 : 1 }],
-              },
-            ]}
-          >
-            <AppMenuIcon
-              ios="play.fill"
-              android="play-arrow"
-              size={12}
-              color={theme.primary}
-            />
-          </Pressable>
-        ) : (
-          <View style={styles.chevronWrap}>
-            <AppMenuIcon
-              ios="chevron.right"
-              android="chevron-right"
-              size={13}
-              weight="semibold"
-              color={theme.outlineVariant}
-            />
-          </View>
-        )}
-      </View>
-    </Pressable>
+        <View style={styles.resultBody}>
+          <HighlightedText
+            text={hymn.title}
+            query={query}
+            highlightColor={highlightBg}
+            numberOfLines={1}
+            style={[styles.resultTitle, { color: theme.onSurface }]}
+          />
+
+          {displaySnippet ? (
+            <View style={styles.snippetWrap}>
+              {matchedInLyrics ? (
+                <View
+                  style={[
+                    styles.inLyricsPill,
+                    {
+                      backgroundColor: isDarkMode
+                        ? 'rgba(255,255,255,0.08)'
+                        : 'rgba(110,22,25,0.08)',
+                    },
+                  ]}
+                >
+                  <Text style={[styles.inLyricsText, { color: theme.primary }]}>
+                    {inLyricsLabel}
+                  </Text>
+                </View>
+              ) : null}
+              <HighlightedText
+                text={displaySnippet}
+                query={query}
+                highlightColor={highlightBg}
+                numberOfLines={2}
+                style={[styles.resultSnippet, { color: theme.onSurfaceVariant }]}
+              />
+            </View>
+          ) : hymn.categories ? (
+            <Text
+              style={[styles.resultCategories, { color: theme.onSurfaceVariant + '99' }]}
+              numberOfLines={1}
+            >
+              {translateCategories(hymn.categories, language)}
+            </Text>
+          ) : null}
+        </View>
+
+        <View style={styles.rowRight}>
+          {isSaved ? (
+            <View
+              style={[
+                styles.savedDot,
+                {
+                  backgroundColor: isDarkMode
+                    ? 'rgba(255,255,255,0.08)'
+                    : 'rgba(110,22,25,0.08)',
+                },
+              ]}
+            >
+              <AppMenuIcon
+                ios="arrow.down.circle.fill"
+                android="offline-pin"
+                size={14}
+                color={theme.primary}
+              />
+            </View>
+          ) : null}
+
+          {canPlay ? (
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                Haptics.haptic.tap();
+                onPlayHymn(hymn);
+              }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={quickPlayLabel}
+              style={({ pressed }) => [
+                styles.quickPlayBtn,
+                {
+                  backgroundColor: isDarkMode
+                    ? 'rgba(255,255,255,0.09)'
+                    : 'rgba(110,22,25,0.09)',
+                  opacity: pressed ? 0.65 : 1,
+                  transform: [{ scale: pressed ? 0.92 : 1 }],
+                },
+              ]}
+            >
+              <AppMenuIcon
+                ios="play.fill"
+                android="play-arrow"
+                size={12}
+                color={theme.primary}
+              />
+            </Pressable>
+          ) : (
+            <View style={styles.chevronWrap}>
+              <AppMenuIcon
+                ios="chevron.right"
+                android="chevron-right"
+                size={13}
+                weight="semibold"
+                color={
+                  isDarkMode
+                    ? 'rgba(255,255,255,0.28)'
+                    : 'rgba(23,18,17,0.28)'
+                }
+              />
+            </View>
+          )}
+        </View>
+      </Pressable>
+      {!isLast ? (
+        <View
+          style={[
+            styles.resultRowDivider,
+            {
+              backgroundColor: isDarkMode
+                ? 'rgba(255,255,255,0.08)'
+                : 'rgba(23,18,17,0.07)',
+            },
+          ]}
+        />
+      ) : null}
+    </View>
   );
 });
 
@@ -645,8 +677,10 @@ function HymnSearchOverlayInner({
 
   const trimmedQuery = query.trim();
   const isAllFilter = searchFilter === 'Todos' || searchFilter === 'All';
+  const isPureNumberQuery = /^\d{1,3}$/.test(trimmedQuery);
   const totalResults = himnosHits.length + estribillosHits.length;
   const isDiscoveryState = !trimmedQuery && isAllFilter;
+  const showCategoryChips = !(isPureNumberQuery && isAllFilter);
   const highlightBg = isDarkMode
     ? 'rgba(255, 214, 102, 0.24)'
     : 'rgba(110, 22, 25, 0.14)';
@@ -657,34 +691,16 @@ function HymnSearchOverlayInner({
     return translateCategory(searchFilter, language);
   }, [isAllFilter, isTopFilter, searchFilter, language, t.filterAll, t.hymnsMostLiked]);
 
-  // Flatten grouped results into a single virtualized FlashList feed.
+  // Flatten grouped results into a clean, single virtualized FlashList feed
+  // (zero duplicate jump banner, zero orphan result-count pill — Apple Music / Spotlight rhythm).
   const listData = useMemo<SearchListItem[]>(() => {
     if (totalResults === 0) return [];
     const rows: SearchListItem[] = [];
-
-    if (/^\d{1,3}$/.test(trimmedQuery)) {
-      const exactMatch = himnosHits.find(
-        (r) => String(r.hymn.number) === trimmedQuery,
-      );
-      if (exactMatch) {
-        rows.push({
-          kind: 'number-jump',
-          key: `jump-${exactMatch.hymn.id}`,
-          hymn: exactMatch.hymn,
-        });
-      }
-    }
-
-    rows.push({
-      kind: 'summary',
-      key: 'summary',
-      total: totalResults,
-    });
+    let sectionIndex = 0;
 
     const appendSection = (
       items: SearchResult<any>[],
       title: string,
-      icon: 'music' | 'chorus',
       prefix: string,
     ) => {
       if (items.length === 0) return;
@@ -693,30 +709,32 @@ function HymnSearchOverlayInner({
         key: `sec-${prefix}`,
         title,
         count: items.length,
-        icon,
+        isFirstSection: sectionIndex === 0,
       });
+      sectionIndex += 1;
       for (let i = 0; i < items.length; i++) {
         rows.push({
           kind: 'result-row',
           key: `${prefix}-${items[i].hymn.id}`,
           result: items[i],
-          isFirst: i === 0,
+          isExactNumber: isPureNumberQuery && String(items[i].hymn.number) === trimmedQuery,
           isLast: i === items.length - 1,
         });
       }
     };
 
     if (activeSubTab === 'estribillos') {
-      appendSection(estribillosHits, t.sectionEstribillos || 'Estribillos', 'chorus', 'e');
-      appendSection(himnosHits, t.sectionHimnos || 'Himnos', 'music', 'h');
+      appendSection(estribillosHits, t.sectionEstribillos || 'Estribillos', 'e');
+      appendSection(himnosHits, t.sectionHimnos || 'Himnos', 'h');
     } else {
-      appendSection(himnosHits, t.sectionHimnos || 'Himnos', 'music', 'h');
-      appendSection(estribillosHits, t.sectionEstribillos || 'Estribillos', 'chorus', 'e');
+      appendSection(himnosHits, t.sectionHimnos || 'Himnos', 'h');
+      appendSection(estribillosHits, t.sectionEstribillos || 'Estribillos', 'e');
     }
 
     return rows;
   }, [
     totalResults,
+    isPureNumberQuery,
     trimmedQuery,
     himnosHits,
     estribillosHits,
@@ -724,11 +742,6 @@ function HymnSearchOverlayInner({
     t.sectionHimnos,
     t.sectionEstribillos,
   ]);
-
-  const countLabel =
-    totalResults === 1
-      ? t.searchResultsCount_one || (language === 'es' ? 'resultado' : 'result')
-      : t.searchResultsCount_other || (language === 'es' ? 'resultados' : 'results');
 
   return (
     <View style={styles.root}>
@@ -757,11 +770,13 @@ function HymnSearchOverlayInner({
       </Pressable>
 
       <View style={styles.contentLayer}>
-        <SearchCategoryChips
-          currentFilters={currentFilters}
-          searchFilter={searchFilter}
-          onSelectFilter={onSelectFilter}
-        />
+        {showCategoryChips ? (
+          <SearchCategoryChips
+            currentFilters={currentFilters}
+            searchFilter={searchFilter}
+            onSelectFilter={onSelectFilter}
+          />
+        ) : null}
 
         {totalResults > 0 ? (
           <View style={styles.flex1}>
@@ -774,85 +789,25 @@ function HymnSearchOverlayInner({
               keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{
-                paddingHorizontal: 16,
-                paddingTop: 6,
+                paddingHorizontal: 18,
+                paddingTop: showCategoryChips ? 4 : 10,
                 paddingBottom: bottomClearance + 220,
               }}
               renderItem={({ item }) => {
-                if (item.kind === 'number-jump') {
-                  return (
-                    <Pressable
-                      onPress={() => {
-                        Haptics.haptic.tap();
-                        onSelectHymn(item.hymn);
-                      }}
-                      style={({ pressed }) => [
-                        styles.numberJumpCard,
-                        {
-                          backgroundColor: theme.primary,
-                          opacity: pressed ? 0.86 : 1,
-                          transform: [{ scale: pressed ? 0.99 : 1 }],
-                        },
-                      ]}
-                    >
-                      <View style={styles.numberJumpBody}>
-                        <Text
-                          style={[
-                            styles.numberJumpEyebrow,
-                            { color: theme.onPrimary },
-                          ]}
-                        >
-                          {t.openHymnNumber.replace('{n}', String(item.hymn.number))}
-                        </Text>
-                        <Text
-                          numberOfLines={1}
-                          style={[styles.numberJumpTitle, { color: theme.onPrimary }]}
-                        >
-                          {item.hymn.title}
-                        </Text>
-                      </View>
-                      <AppMenuIcon
-                        ios="arrow.right.circle.fill"
-                        android="arrow-circle-right"
-                        size={24}
-                        color={theme.onPrimary}
-                      />
-                    </Pressable>
-                  );
-                }
-
-                if (item.kind === 'summary') {
-                  return (
-                    <View style={styles.summaryWrap}>
-                      <View
-                        style={[
-                          styles.summaryPill,
-                          {
-                            backgroundColor: isDarkMode
-                              ? 'rgba(255,255,255,0.08)'
-                              : 'rgba(110,22,25,0.08)',
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.summaryText, { color: theme.primary }]}>
-                          {`${item.total} ${countLabel}`}
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                }
-
                 if (item.kind === 'section-header') {
                   return (
-                    <View style={styles.sectionHeader}>
-                      <AppMenuIcon
-                        ios={item.icon === 'music' ? 'music.note' : 'text.quote'}
-                        android={item.icon === 'music' ? 'music-note' : 'queue-music'}
-                        size={15}
-                        weight="semibold"
-                        color={theme.primary}
-                      />
-                      <Text style={[styles.sectionTitle, { color: theme.primary }]}>
+                    <View
+                      style={[
+                        styles.sectionHeader,
+                        !item.isFirstSection && styles.sectionHeaderSpaced,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.sectionTitle,
+                          { color: theme.onSurfaceVariant },
+                        ]}
+                      >
                         {item.title}
                       </Text>
                       <Text
@@ -863,12 +818,6 @@ function HymnSearchOverlayInner({
                       >
                         {item.count}
                       </Text>
-                      <View
-                        style={[
-                          styles.sectionRule,
-                          { backgroundColor: theme.primary + '2B' },
-                        ]}
-                      />
                     </View>
                   );
                 }
@@ -877,7 +826,7 @@ function HymnSearchOverlayInner({
                   <SearchResultRow
                     result={item.result}
                     query={trimmedQuery}
-                    isFirst={item.isFirst}
+                    isExactNumber={item.isExactNumber}
                     isLast={item.isLast}
                     isSaved={savedIds.has(String(item.result.hymn.id))}
                     highlightBg={highlightBg}
@@ -1317,88 +1266,62 @@ const styles = StyleSheet.create({
     fontSize: 13,
     letterSpacing: -0.15,
   },
-  numberJumpCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    borderRadius: 16,
-    borderCurve: 'continuous',
-    marginBottom: 14,
-  },
-  numberJumpBody: {
-    flex: 1,
-    marginRight: 10,
-  },
-  numberJumpEyebrow: {
-    ...fonts.sansBold,
-    fontSize: 11.5,
-    letterSpacing: 0.4,
-    opacity: 0.85,
-    fontVariant: ['tabular-nums'],
-  },
-  numberJumpTitle: {
-    ...fonts.bold,
-    fontSize: 17,
-    marginTop: 2,
-  },
-  summaryWrap: {
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  summaryPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  summaryText: {
-    ...fonts.sansSemiBold,
-    fontSize: 12,
-    letterSpacing: 0.3,
-    fontVariant: ['tabular-nums'],
-  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
-    marginTop: 2,
-    gap: 7,
+    justifyContent: 'space-between',
+    marginBottom: 4,
+    paddingTop: 2,
+  },
+  sectionHeaderSpaced: {
+    marginTop: 10,
   },
   sectionTitle: {
-    ...fonts.sansBold,
+    ...fonts.sansSemiBold,
     fontSize: 12.5,
-    letterSpacing: 1.2,
+    letterSpacing: 0.7,
     textTransform: 'uppercase',
+    opacity: 0.72,
   },
   sectionCount: {
-    ...fonts.sansSemiBold,
-    fontSize: 11.5,
-    opacity: 0.65,
+    ...fonts.sansMedium,
+    fontSize: 12,
+    opacity: 0.5,
     fontVariant: ['tabular-nums'],
   },
-  sectionRule: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 6,
+  resultRowLastWrap: {
+    marginBottom: 14,
   },
   resultRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 13,
-    paddingHorizontal: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 2,
+    borderRadius: 12,
     borderCurve: 'continuous',
+  },
+  resultRowDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 56,
+  },
+  resultNumBadge: {
+    width: 44,
+    height: 34,
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
   resultNum: {
     ...fonts.bold,
-    fontSize: 20,
-    width: 46,
+    fontSize: 15,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
   resultBody: {
     flex: 1,
-    marginLeft: 10,
+    marginLeft: 12,
     marginRight: 8,
   },
   resultTitle: {

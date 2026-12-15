@@ -1,14 +1,17 @@
 /**
- * HymnRowLink — Native iOS 26 Liquid Glass `<Link.Preview />` + `<Link.Menu>`
+ * HymnRowLink — Native iOS 26 Liquid Glass `<Link.Trigger>` + `<Link.Menu>`
  * wrapper for hymn rows across Home, Hymns, Favorites, and Playlist Detail.
  *
  * - On iOS: Tapping navigates via Expo Router `<Link>` (with light haptic feedback);
- *   long-pressing opens a live rendered preview of the hymn lyrics (`<Link.Preview />`)
- *   paired with a native Liquid Glass `UIMenu` (`<Link.Menu>`) for Play Audio,
+ *   long-pressing opens the native Liquid Glass `UIMenu` (`<Link.Menu>`) for Play Audio,
  *   Save/Remove Favorite, 1-tap Add/Remove to any Playlist, and Share Hymn.
+ * - Deliberately omits `<Link.Preview>` until `expo-router`'s native `LinkPreviewNativeView.swift`
+ *   stops assigning `self.view = linkPreviewNativePreview` directly (which throws fatal
+ *   `UIViewControllerHierarchyInconsistency` when a user long-presses the same row twice in a row
+ *   while UIKit's previous preview dismissal animation is still alive).
  * - On Android / Web: Renders a standard `TouchableOpacity` with zero extra overhead.
  */
-import React, { useMemo } from 'react';
+import React from 'react';
 import {
   Platform,
   Share,
@@ -27,7 +30,6 @@ import { usePlaylists } from '../context/PlaylistsContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
 import { useLanguage } from '../context/LanguageContext';
 import { hasHymnAudio } from '../data/audioRegistry';
-import HymnPeekPreview, { getHymnPeekDimensions } from './HymnPeekPreview';
 
 export interface HymnRowLinkProps {
   hymn: {
@@ -85,7 +87,6 @@ function HymnRowLinkInner({
   const { isFavorite, toggleFavorite } = useFavorites();
   const { playlists, addHymnToPlaylist, removeHymnFromPlaylist } = usePlaylists();
   const { openPlayer } = useNowPlaying();
-  const peekDims = useMemo(() => (IS_IOS ? getHymnPeekDimensions() : null), []);
 
   const idStr = String(hymn.id);
   const canPlay = hasHymnAudio(idStr);
@@ -136,16 +137,6 @@ function HymnRowLinkInner({
     );
   }
 
-  const previewStyle = peekDims
-    ? {
-        width: peekDims.width,
-        height: peekDims.height,
-        maxWidth: peekDims.width,
-        maxHeight: peekDims.height,
-        overflow: 'hidden' as const,
-      }
-    : undefined;
-
   return (
     <Link href={href} asChild>
       <Link.Trigger>
@@ -164,14 +155,6 @@ function HymnRowLinkInner({
           <View style={style}>{children}</View>
         </TouchableOpacity>
       </Link.Trigger>
-
-      <Link.Preview style={previewStyle}>
-        <HymnPeekPreview
-          hymnId={idStr}
-          width={peekDims?.width}
-          height={peekDims?.height}
-        />
-      </Link.Preview>
 
       <Link.Menu title={`${hymn.number}. ${hymn.title}`}>
         {canPlay ? (

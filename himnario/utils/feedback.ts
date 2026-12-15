@@ -17,6 +17,7 @@ export type FeedbackCategory =
   | 'other';
 
 export interface OpenFeedbackSheetParams {
+  hymnId?: string | number;
   hymnNumber?: string | number;
   hymnTitle?: string;
   defaultCategory?: FeedbackCategory;
@@ -50,6 +51,9 @@ export const openFeedbackSheet = (
   params?: OpenFeedbackSheetParams,
 ) => {
   const query: Record<string, string> = {};
+  if (params?.hymnId !== undefined && String(params.hymnId).trim() !== '') {
+    query.hymnId = String(params.hymnId);
+  }
   if (params?.hymnNumber !== undefined && String(params.hymnNumber).trim() !== '') {
     query.hymnNumber = String(params.hymnNumber);
   }

@@ -206,3 +206,77 @@ test('ThemeContext, CustomizeReadingSheet, TextSizeSheet, and Hymn Reader wire b
   assert.match(readerSrc, /centeredLyricsColumn/);
   assert.match(readerSrc, /allHymnLines=\{allHymnLineCandidates\}/);
 });
+
+const projectorPrefs = loadTsModule('himnario/utils/projectorDisplayPrefs.ts');
+
+test('parseProjectorDisplayPrefs handles null, invalid JSON, partial objects, and full round-trip', () => {
+  assert.deepEqual(
+    projectorPrefs.parseProjectorDisplayPrefs(null),
+    projectorPrefs.DEFAULT_PROJECTOR_DISPLAY_PREFS,
+  );
+  assert.deepEqual(
+    projectorPrefs.parseProjectorDisplayPrefs('{invalid-json'),
+    projectorPrefs.DEFAULT_PROJECTOR_DISPLAY_PREFS,
+  );
+  assert.deepEqual(
+    projectorPrefs.parseProjectorDisplayPrefs('"not-an-object"'),
+    projectorPrefs.DEFAULT_PROJECTOR_DISPLAY_PREFS,
+  );
+
+  const partial = projectorPrefs.parseProjectorDisplayPrefs(
+    JSON.stringify({ showHeader: false, showStanzaLabel: false, uppercaseLyrics: true, showProgress: 'yes' }),
+  );
+  assert.equal(partial.showHeader, false);
+  assert.equal(partial.showStanzaLabel, false);
+  assert.equal(partial.uppercaseLyrics, true);
+  // Non-boolean falls back safely to default
+  assert.equal(partial.showProgress, true);
+  assert.equal(partial.showWatermark, true);
+  assert.equal(partial.showNextWhisper, true);
+  assert.equal(partial.autoHideControls, true);
+});
+
+test('hasCustomProjectorDisplayPrefs detects visibility overrides and ignores uppercaseLyrics', () => {
+  const base = { ...projectorPrefs.DEFAULT_PROJECTOR_DISPLAY_PREFS };
+  assert.equal(projectorPrefs.hasCustomProjectorDisplayPrefs(base), false);
+  assert.equal(
+    projectorPrefs.hasCustomProjectorDisplayPrefs({ ...base, uppercaseLyrics: true }),
+    false,
+  );
+  for (const key of [
+    'showHeader',
+    'showStanzaLabel',
+    'showProgress',
+    'showWatermark',
+    'showNextWhisper',
+    'autoHideControls',
+  ]) {
+    assert.equal(
+      projectorPrefs.hasCustomProjectorDisplayPrefs({ ...base, [key]: false }),
+      true,
+      `expected ${key}=false to mark display prefs customized`,
+    );
+  }
+});
+
+test('ProjectorModal wires Eye Display popover, all 9 fonts, alignment/auto-fit/caps, and AirPlay mirroring', () => {
+  const src = fs.readFileSync(
+    path.join(__dirname, '..', 'himnario/components/ProjectorModal.tsx'),
+    'utf8',
+  );
+  assert.match(src, /displayConfigOpen/);
+  assert.match(src, /READER_FONT_IDS\.map/);
+  assert.match(src, /t\.projectorDisplayTitle/);
+  assert.match(src, /t\.projectorShowHeader/);
+  assert.match(src, /t\.projectorShowStanzaLabel/);
+  assert.match(src, /t\.projectorShowProgress/);
+  assert.match(src, /t\.projectorShowWatermark/);
+  assert.match(src, /t\.projectorShowNextWhisper/);
+  assert.match(src, /t\.projectorAutoHideControls/);
+  assert.match(src, /readerAutoFitWidth/);
+  assert.match(src, /readerCenterBlock/);
+  assert.match(src, /displayPrefs\.uppercaseLyrics/);
+  assert.match(src, /displayPrefs\.showHeader\s*\?/);
+  assert.match(src, /displayPrefs\.showStanzaLabel\s*\?\s*stanzaBadge\s*:\s*''/);
+  assert.match(src, /footer:\s*displayPrefs\.showWatermark\s*\?\s*undefined\s*:\s*''/);
+});

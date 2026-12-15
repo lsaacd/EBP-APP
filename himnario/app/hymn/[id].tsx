@@ -34,9 +34,11 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  UIManager,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { MenuView } from '@react-native-menu/menu';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -104,6 +106,8 @@ import PageFlipTransition, {
 // Module-level constants — defined outside the component so they are never
 // recreated on each render. CORO_RE detects chorus stanzas by their prefix.
 const CORO_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
+const HAS_NATIVE_MENU =
+  Platform.OS !== 'web' && Boolean(UIManager.hasViewManagerConfig?.('MenuView'));
 
 function formatChorusLabel(rawLabel: string | undefined, hymnLanguage: 'es' | 'en'): string {
   const fallback = hymnLanguage === 'en' ? 'CHORUS' : 'CORO';
@@ -1573,37 +1577,102 @@ export default function HymnDetail() {
 
         <View style={[styles.quickActionInsetDivider, { backgroundColor: menuDivider }]} />
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.hymnLanguage}
-          onPress={() => {
-            Haptics.haptic.selection();
-            setHymnLanguage(hymnLanguage === 'es' ? 'en' : 'es');
-          }}
-          style={({ pressed }) => [
-            styles.quickActionItem,
-            pressed && { backgroundColor: menuPressedBg },
-          ]}
-        >
-          <View style={styles.quickActionIconSlot}>
-            <AppMenuIcon
-              ios="globe"
-              android="translate"
-              size={19}
-              containerSize={22}
-              weight="medium"
-              color={menuAccent}
-            />
-          </View>
-          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
-            {t.readerLanguageAction}
-          </Text>
-          <View style={[styles.commentsCountPill, { backgroundColor: menuChipBg }]}>
-            <Text style={[styles.commentsCountText, { color: theme.onSurfaceVariant }]}>
-              {hymnLanguage === 'es' ? t.spanish : t.english}
+        {HAS_NATIVE_MENU ? (
+          <MenuView
+            title={t.hymnLanguage}
+            themeVariant={isDarkMode ? 'dark' : 'light'}
+            shouldOpenOnLongPress={false}
+            isAnchoredToRight
+            style={styles.quickActionMenuWrap}
+            actions={[
+              {
+                id: 'es',
+                title: t.spanish,
+                state: hymnLanguage === 'es' ? 'on' : 'off',
+              },
+              {
+                id: 'en',
+                title: t.english,
+                state: hymnLanguage === 'en' ? 'on' : 'off',
+              },
+            ]}
+            onPressAction={({ nativeEvent }) => {
+              const nextLang = nativeEvent.event;
+              if (nextLang === 'es' || nextLang === 'en') {
+                Haptics.haptic.selection();
+                if (nextLang !== hymnLanguage) {
+                  setHymnLanguage(nextLang);
+                }
+                setQuickMenuOpen(false);
+              }
+            }}
+          >
+            <View
+              accessibilityRole="button"
+              accessibilityLabel={`${t.hymnLanguage}: ${hymnLanguage === 'es' ? t.spanish : t.english}`}
+              style={styles.quickActionItem}
+            >
+              <View style={styles.quickActionIconSlot}>
+                <AppMenuIcon
+                  ios="globe"
+                  android="translate"
+                  size={19}
+                  containerSize={22}
+                  weight="medium"
+                  color={menuAccent}
+                />
+              </View>
+              <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+                {t.readerLanguageAction}
+              </Text>
+              <View style={[styles.languageValuePill, { backgroundColor: menuChipBg }]}>
+                <Text style={[styles.commentsCountText, { color: theme.onSurfaceVariant }]}>
+                  {hymnLanguage === 'es' ? t.spanish : t.english}
+                </Text>
+                <AppMenuIcon
+                  ios="chevron.up.chevron.down"
+                  android="unfold-more"
+                  size={11}
+                  containerSize={13}
+                  weight="semibold"
+                  color={theme.onSurfaceVariant}
+                />
+              </View>
+            </View>
+          </MenuView>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.hymnLanguage}
+            onPress={() => {
+              Haptics.haptic.selection();
+              setHymnLanguage(hymnLanguage === 'es' ? 'en' : 'es');
+            }}
+            style={({ pressed }) => [
+              styles.quickActionItem,
+              pressed && { backgroundColor: menuPressedBg },
+            ]}
+          >
+            <View style={styles.quickActionIconSlot}>
+              <AppMenuIcon
+                ios="globe"
+                android="translate"
+                size={19}
+                containerSize={22}
+                weight="medium"
+                color={menuAccent}
+              />
+            </View>
+            <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+              {t.readerLanguageAction}
             </Text>
-          </View>
-        </Pressable>
+            <View style={[styles.languageValuePill, { backgroundColor: menuChipBg }]}>
+              <Text style={[styles.commentsCountText, { color: theme.onSurfaceVariant }]}>
+                {hymnLanguage === 'es' ? t.spanish : t.english}
+              </Text>
+            </View>
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -1804,6 +1873,7 @@ export default function HymnDetail() {
               <TouchableOpacity
                 onPress={() =>
                   openFeedbackSheet(router, {
+                    hymnId: hymn.id,
                     hymnNumber: hymn.number,
                     hymnTitle: hymn.title,
                   })
@@ -2597,6 +2667,9 @@ const styles = StyleSheet.create({
   quickActionList: {
     gap: 0,
   },
+  quickActionMenuWrap: {
+    width: '100%',
+  },
   quickActionItem: {
     minHeight: 48,
     paddingHorizontal: 12,
@@ -2626,6 +2699,14 @@ const styles = StyleSheet.create({
   commentsCountPill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
+    borderRadius: 999,
+  },
+  languageValuePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
   },
   commentsCountText: {

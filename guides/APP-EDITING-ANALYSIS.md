@@ -1,5 +1,19 @@
 # App editing
 
+## December 15, 2026 — Repeat Long-Press Crash Fix, Unified Offline Audio Row, Projector Display/Text Popovers, Native `Idioma` Menu, Simplified Search Results & Redesigned `Reportar error` Sheet (`2.1.0-sdk58-1` iOS OTA #36)
+
+- **Changes (`himnario/components/HymnRowLink.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/utils/projectorDisplayPrefs.ts`, `himnario/components/ProjectorModal.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/HymnSearchOverlay.tsx`, `himnario/utils/feedbackComposer.ts`, `himnario/utils/feedback.ts`, `himnario/app/feedback-sheet.tsx`, `himnario/context/LanguageContext.tsx`, `scripts/test-recent-searches.cjs`, `scripts/test-reader-layout-fit.cjs`, `scripts/test-feedback-composer.cjs`):**
+  - **Repeat Long-Press Crash Fix:** Removed `<Link.Preview>` from `HymnRowLink.tsx` (bypassing upstream `expo-router` `LinkPreviewNativeView.swift` fatal `UIViewControllerHierarchyInconsistency` when re-pressing the same hymn during UIKit dismissal) while keeping native iOS 26 Liquid Glass `<Link.Trigger>` + `<Link.Menu>`.
+  - **Settings Offline Audio Merge:** Combined the redundant status and download rows in `Settings.ios.tsx` into one interactive native SwiftUI `<Button>` with live `monospacedDigit` `numericText` progress and `checkmark.circle.fill` completed state.
+  - **Projector Eye & Full Text Popovers:** Built floating Liquid Glass Eye (`Pantalla`) popover with 1-tap blackout pill, long-press instant blackout shortcut, and 6 persisted visibility switches (`projectorDisplayPrefs.ts`) mirrored to AirPlay/HDMI; upgraded inline `Configurar Texto` with all 9 native iOS fonts, Alignment (`Centrado/Izquierda/Bloque`), `Sin saltos` 1-line auto-fit, `MAYÚS` ALL CAPS, and expandable `Espaciado y márgenes` steppers.
+  - **Native `Idioma` Popup & Simplified Search:** Wrapped reader Cloud popover `Idioma` row in native `<MenuView>` (`@react-native-menu/menu`) for iOS 26 Liquid Glass `UIMenu` / Android `PopupMenu`; removed duplicate white `Abrir Himno #N` card and floating `N resultados` pill in `HymnSearchOverlay.tsx` in favor of flat hairline rows, Sacred Crimson exact-number badges, quiet headers, and auto-hidden category chips on pure-number queries.
+  - **Redesigned `Reportar error` Sheet:** Rebuilt `feedback-sheet.tsx` + `feedbackComposer.ts` with dual native iOS 26 `<Stack.Toolbar>` (`xmark` left + prominent `arrow.up` Send right), clean editorial hymn badge/title header, 3-way `Letra · Audio · Otro` segmented bar, one unified crisp elevated white/charcoal composer card on Liquid Glass, dynamic 1-tap hymn stanza chips and 2-tap audio presets (`Falta audio`, `No reproduce`, `Se corta`, `Audio incorrecto`), and a built-in reply-email footer.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #36 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a27b9e-c313-76d2-bb7b-6c30c56e7802`** (group `e40a7c2f-9bcc-4011-882b-828ab864b830`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors across all 10 files), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,534` files), and Metro iOS export (`2,684` modules, `138` assets). On-device TestFlight `2.1.0` verification pending owner check.
+
+---
+
 ## December 15, 2026 — Strict 3-Phase Zero-Flash Page-Flip Handoff (`2.1.0-sdk58-1` iOS OTA #35)
 
 - **Changes (`himnario/utils/pageFlipHandoff.ts`, `himnario/components/PageFlipTransition.tsx`, `scripts/test-gesture-motion.cjs`):**
