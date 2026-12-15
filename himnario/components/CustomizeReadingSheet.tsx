@@ -18,6 +18,7 @@
  */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  Dimensions,
   Modal,
   Platform,
   Pressable,
@@ -34,6 +35,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from '../utils/haptics';
 import {
   DEFAULT_LINE_HEIGHT_MULTIPLIER,
+  DEFAULT_READER_AUTO_FIT_WIDTH,
+  DEFAULT_READER_CENTER_BLOCK,
   DEFAULT_READER_FONT_STYLE,
   DEFAULT_READER_LETTER_SPACING,
   DEFAULT_READER_MARGIN_OFFSET,
@@ -59,8 +62,18 @@ import {
   getReaderFonts,
 } from '../theme/fonts';
 import { renderWordSpacedLine } from '../utils/wordSpacing';
+import {
+  MAX_AUTO_FIT_PHONE_PX,
+  MAX_AUTO_FIT_TABLET_PX,
+  type AutoFitLineCandidate,
+  buildAutoFitProbeKey,
+  computeExactFitFontSize,
+  estimateAutoFitFontSize,
+  findWidestCandidateLines,
+} from '../utils/readerLayoutFit';
 import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import AppMenuIcon from './AppMenuIcon';
+import AutoFitMeasureProbe from './AutoFitMeasureProbe';
 import DialRuler from './DialRuler';
 import GlassCloseButton from './GlassCloseButton';
 import GlassSurface from './GlassSurface';
@@ -80,6 +93,8 @@ interface DraftTypography {
   wordSpacing: number;
   marginOffset: number;
   textAlign: ReaderTextAlign;
+  autoFitWidth: boolean;
+  centerBlock: boolean;
 }
 
 interface SmoothSliderProps {
@@ -137,6 +152,12 @@ function SmoothSlider({
   );
 }
 
+export interface CustomizePreviewStanza {
+  label: string;
+  isCoro: boolean;
+  lines: readonly string[];
+}
+
 export interface CustomizeReadingSheetProps {
   visible: boolean;
   onClose: () => void;
@@ -144,6 +165,10 @@ export interface CustomizeReadingSheetProps {
   previewTitle?: string;
   /** Optional lyric lines from the current hymn shown in the pinned live preview. */
   previewLines?: string[];
+  /** Optional full parsed stanzas of the active hymn so users can scroll through every verse in the preview. */
+  previewStanzas?: readonly CustomizePreviewStanza[];
+  /** Optional full hymn lines (all stanzas + choruses) used to match exact auto-fit sizing. */
+  allHymnLines?: readonly (string | AutoFitLineCandidate)[];
 }
 
 export default function CustomizeReadingSheet({
@@ -151,6 +176,8 @@ export default function CustomizeReadingSheet({
   onClose,
   previewTitle,
   previewLines,
+  previewStanzas,
+  allHymnLines,
 }: CustomizeReadingSheetProps) {
   const {
     theme,
@@ -173,11 +200,16 @@ export default function CustomizeReadingSheet({
     setReaderMarginOffset,
     readerTextAlign,
     setReaderTextAlign,
+    readerAutoFitWidth,
+    setReaderAutoFitWidth,
+    readerCenterBlock,
+    setReaderCenterBlock,
   } = useTheme();
   const { t, hymnLanguage } = useLanguage();
   const { reduceMotion } = useAccessibilityPrefs();
   const insets = useSafeAreaInsets();
   const isIOS = Platform.OS === 'ios';
+  const isTablet = Platform.OS === 'ios' && (Platform as { isPad?: boolean }).isPad === true;
 
   const baseSnapshot = useMemo<DraftTypography>(
     () => ({
@@ -190,11 +222,15 @@ export default function CustomizeReadingSheet({
       wordSpacing: readerWordSpacing,
       marginOffset: readerMarginOffset,
       textAlign: readerTextAlign,
+      autoFitWidth: readerAutoFitWidth,
+      centerBlock: readerCenterBlock,
     }),
     [
       fontSizeMultiplier,
       lineHeightMultiplier,
+      readerAutoFitWidth,
       readerBoldText,
+      readerCenterBlock,
       readerCustomLayout,
       readerFontStyle,
       readerLetterSpacing,
@@ -207,6 +243,11 @@ export default function CustomizeReadingSheet({
   const [edits, setEdits] = useState<Partial<DraftTypography> | null>(null);
   const [fontListExpanded, setFontListExpanded] = useState(false);
   const [previewDarkOverride, setPreviewDarkOverride] = useState<boolean | null>(null);
+  const [previewCanvasWidth, setPreviewCanvasWidth] = useState<number>(() => {
+    const winW = Dimensions.get('window').width;
+    return isTablet ? Math.min(winW, 700) : winW;
+  });
+  const [measuredProbe, setMeasuredProbe] = useState<{ key: string; width: number } | null>(null);
 
   const draft: DraftTypography = useMemo(
     () => (edits ? { ...baseSnapshot, ...edits } : baseSnapshot),
@@ -231,6 +272,8 @@ export default function CustomizeReadingSheet({
     setReaderWordSpacing(draft.wordSpacing);
     setReaderMarginOffset(draft.marginOffset);
     setReaderTextAlign(draft.textAlign);
+    setReaderAutoFitWidth(draft.autoFitWidth);
+    setReaderCenterBlock(draft.centerBlock);
     // Apply master toggle last so setLineHeightMultiplier cannot re-enable it if turned OFF
     setReaderCustomLayout(draft.customLayout);
     setEdits(null);
@@ -242,7 +285,9 @@ export default function CustomizeReadingSheet({
     onClose,
     setFontSizeMultiplier,
     setLineHeightMultiplier,
+    setReaderAutoFitWidth,
     setReaderBoldText,
+    setReaderCenterBlock,
     setReaderCustomLayout,
     setReaderFontStyle,
     setReaderLetterSpacing,
@@ -271,6 +316,8 @@ export default function CustomizeReadingSheet({
       wordSpacing: DEFAULT_READER_WORD_SPACING,
       marginOffset: DEFAULT_READER_MARGIN_OFFSET,
       textAlign: DEFAULT_READER_TEXT_ALIGN,
+      autoFitWidth: DEFAULT_READER_AUTO_FIT_WIDTH,
+      centerBlock: DEFAULT_READER_CENTER_BLOCK,
     });
   }, []);
 
@@ -283,7 +330,9 @@ export default function CustomizeReadingSheet({
     draft.letterSpacing === DEFAULT_READER_LETTER_SPACING &&
     draft.wordSpacing === DEFAULT_READER_WORD_SPACING &&
     draft.marginOffset === DEFAULT_READER_MARGIN_OFFSET &&
-    draft.textAlign === DEFAULT_READER_TEXT_ALIGN;
+    draft.textAlign === DEFAULT_READER_TEXT_ALIGN &&
+    !draft.autoFitWidth &&
+    !draft.centerBlock;
 
   const fontLabel = getReaderFontDisplayName(draft.fontStyle, t);
   const readerFonts = getReaderFonts(draft.fontStyle, draft.boldText);
@@ -294,10 +343,182 @@ export default function CustomizeReadingSheet({
   const previewInk = previewDark ? darkTheme.onSurface : lightTheme.onSurface;
   const previewMuted = previewDark ? darkTheme.onSurfaceVariant : lightTheme.onSurfaceVariant;
   const previewTitleColor = previewDark ? '#FDF9F2' : lightTheme.primary;
+  const previewCoroColor = previewDark ? '#FCF9F2' : '#6e1619';
+
+  const sampleTitle =
+    previewTitle?.trim() ||
+    (hymnLanguage === 'en' ? 'How Great Thou Art!' : '¡Cuán Grande es Él!');
+  const fallbackStanzas = useMemo<readonly CustomizePreviewStanza[]>(
+    () =>
+      hymnLanguage === 'en'
+        ? [
+            {
+              label: '1',
+              isCoro: false,
+              lines: [
+                'O Lord my God, when I in awesome wonder',
+                'Consider all the worlds Thy hands have made,',
+                'I see the stars, I hear the rolling thunder,',
+                'Thy power throughout the universe displayed.',
+              ],
+            },
+            {
+              label: 'CHORUS',
+              isCoro: true,
+              lines: [
+                'Then sings my soul, my Savior God, to Thee,',
+                'How great Thou art! How great Thou art!',
+                'Then sings my soul, my Savior God, to Thee,',
+                'How great Thou art! How great Thou art!',
+              ],
+            },
+            {
+              label: '2',
+              isCoro: false,
+              lines: [
+                'When through the woods and forest glades I wander',
+                'And hear the birds sing sweetly in the trees;',
+                'When I look down from lofty mountain grandeur',
+                'And hear the brook and feel the gentle breeze.',
+              ],
+            },
+          ]
+        : [
+            {
+              label: '1',
+              isCoro: false,
+              lines: [
+                'Señor, mi Dios, al contemplar los cielos,',
+                'El firmamento y las estrellas mil;',
+                'Al oír tu voz en los potentes truenos',
+                'Y ver brillar al sol en su cenit.',
+              ],
+            },
+            {
+              label: 'CORO',
+              isCoro: true,
+              lines: [
+                'Mi corazón entona la canción,',
+                '¡Cuán grande es Él! ¡Cuán grande es Él!',
+                'Mi corazón entona la canción,',
+                '¡Cuán grande es Él! ¡Cuán grande es Él!',
+              ],
+            },
+            {
+              label: '2',
+              isCoro: false,
+              lines: [
+                'Al recorrer los montes y los valles',
+                'Y ver las bellas flores al pasar;',
+                'Al escuchar el canto de las aves',
+                'Y el murmurar del claro manantial.',
+              ],
+            },
+          ],
+    [hymnLanguage],
+  );
+  const resolvedPreviewStanzas = useMemo<readonly CustomizePreviewStanza[]>(() => {
+    if (previewStanzas && previewStanzas.length > 0) return previewStanzas;
+    if (previewLines && previewLines.length > 0) {
+      return [{ label: '1', isCoro: false, lines: previewLines }];
+    }
+    return fallbackStanzas;
+  }, [fallbackStanzas, previewLines, previewStanzas]);
+  const autoFitSourceLines = useMemo<readonly (string | AutoFitLineCandidate)[]>(() => {
+    if (allHymnLines && allHymnLines.length > 0) return allHymnLines;
+    const out: AutoFitLineCandidate[] = [];
+    for (const st of resolvedPreviewStanzas) {
+      for (const line of st.lines) {
+        const clean = line.trim();
+        if (clean) out.push({ text: clean, isCoro: st.isCoro });
+      }
+    }
+    return out;
+  }, [allHymnLines, resolvedPreviewStanzas]);
+
+  const previewLetterSpacingPct = draft.customLayout ? draft.letterSpacing : 0;
+  const previewWordSpacing = draft.customLayout ? draft.wordSpacing : 0;
+  const previewPaddingH = draft.customLayout
+    ? Math.max(12, Math.min(48, Math.round(24 * (1 + draft.marginOffset / 100))))
+    : 24;
+  const previewAvailableWidth = Math.max(180, previewCanvasWidth - previewPaddingH * 2);
+  const autoFitMaxPx = isTablet ? MAX_AUTO_FIT_TABLET_PX : MAX_AUTO_FIT_PHONE_PX;
+
+  const probeCandidates = useMemo(
+    () =>
+      draft.autoFitWidth
+        ? findWidestCandidateLines(
+            autoFitSourceLines,
+            3,
+            previewLetterSpacingPct,
+            previewWordSpacing,
+          )
+        : [],
+    [autoFitSourceLines, draft.autoFitWidth, previewLetterSpacingPct, previewWordSpacing],
+  );
+  const probeKey = useMemo(
+    () =>
+      draft.autoFitWidth
+        ? buildAutoFitProbeKey({
+            candidates: probeCandidates,
+            fontStyle: draft.fontStyle,
+            boldText: draft.boldText,
+            letterSpacingPct: previewLetterSpacingPct,
+            wordSpacingPct: previewWordSpacing,
+          })
+        : '',
+    [
+      draft.autoFitWidth,
+      draft.boldText,
+      draft.fontStyle,
+      previewLetterSpacingPct,
+      previewWordSpacing,
+      probeCandidates,
+    ],
+  );
+  const handleMeasuredProbe = useCallback((key: string, width: number) => {
+    setMeasuredProbe((prev) =>
+      prev && prev.key === key && Math.abs(prev.width - width) < 0.5 ? prev : { key, width },
+    );
+  }, []);
+
+  const liveAutoFitPx = useMemo(() => {
+    if (!draft.autoFitWidth) return draft.fontPx;
+    if (measuredProbe && measuredProbe.key === probeKey && measuredProbe.width > 0) {
+      return computeExactFitFontSize({
+        measuredWidth: measuredProbe.width,
+        availableWidth: previewAvailableWidth,
+        maxPx: autoFitMaxPx,
+      });
+    }
+    return estimateAutoFitFontSize({
+      lines: autoFitSourceLines,
+      availableWidth: previewAvailableWidth,
+      fontStyle: draft.fontStyle,
+      boldText: draft.boldText,
+      letterSpacingPct: previewLetterSpacingPct,
+      wordSpacingPct: previewWordSpacing,
+      maxPx: autoFitMaxPx,
+    });
+  }, [
+    autoFitMaxPx,
+    autoFitSourceLines,
+    draft.autoFitWidth,
+    draft.boldText,
+    draft.fontPx,
+    draft.fontStyle,
+    measuredProbe,
+    previewAvailableWidth,
+    previewLetterSpacingPct,
+    previewWordSpacing,
+    probeKey,
+  ]);
 
   // Live preview metrics (safe zero-clipping line height matching app/hymn/[id].tsx;
-  // scales smoothly all the way across 12–64 px without freezing above 33 px)
-  const previewFontSize = Math.min(44, Math.max(12, Math.round(draft.fontPx * 0.78)));
+  // in Auto-fit mode render 1:1 at `liveAutoFitPx` so zero-wrap fitting is exact!)
+  const previewFontSize = draft.autoFitWidth
+    ? liveAutoFitPx
+    : Math.min(44, Math.max(12, Math.round(draft.fontPx * 0.78)));
   const activeLeading = draft.customLayout ? draft.lineHeight : DEFAULT_LINE_HEIGHT_MULTIPLIER;
   const previewTargetLH = Math.round(previewFontSize * activeLeading);
   const previewSafeLH = Math.max(previewTargetLH, Math.round(previewFontSize * 1.24));
@@ -305,31 +526,9 @@ export default function CustomizeReadingSheet({
   const previewLetterSpacing = draft.customLayout
     ? (previewFontSize * draft.letterSpacing) / 100
     : 0;
-  const previewWordSpacing = draft.customLayout ? draft.wordSpacing : 0;
-  const previewPaddingH = draft.customLayout
-    ? Math.max(12, Math.min(48, Math.round(24 * (1 + draft.marginOffset / 100))))
-    : 24;
   const previewAlign = draft.customLayout ? draft.textAlign : 'center';
-
-  const sampleTitle =
-    previewTitle?.trim() ||
-    (hymnLanguage === 'en' ? 'How Great Thou Art!' : '¡Cuán Grande es Él!');
-  const fallbackLines =
-    hymnLanguage === 'en'
-      ? [
-          'O Lord my God, when I in awesome wonder',
-          'Consider all the worlds Thy hands have made,',
-          'I see the stars, I hear the rolling thunder,',
-          'Thy power throughout the universe displayed.',
-        ]
-      : [
-          'Señor, mi Dios, al contemplar los cielos,',
-          'El firmamento y las estrellas mil;',
-          'Al oír tu voz en los potentes truenos',
-          'Y ver brillar al sol en su cenit.',
-        ];
-  const sampleLines =
-    previewLines && previewLines.length > 0 ? previewLines.slice(0, 4) : fallbackLines;
+  const previewCenterBlock =
+    draft.customLayout && draft.textAlign === 'left' && draft.centerBlock;
 
   // Sacred Ink Palette (zero iOS default green)
   const scheme = isDarkMode ? 'dark' : 'light';
@@ -360,13 +559,14 @@ export default function CustomizeReadingSheet({
 
   const nudgeFontPx = useCallback(
     (delta: number) => {
-      const next = Math.min(MAX_PX, Math.max(MIN_PX, draft.fontPx + delta));
-      if (next === draft.fontPx) return;
+      const basePx = draft.autoFitWidth ? liveAutoFitPx : draft.fontPx;
+      const next = Math.min(MAX_PX, Math.max(MIN_PX, basePx + delta));
+      if (!draft.autoFitWidth && next === draft.fontPx) return;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       lastHapticPx.current = next;
-      patchDraft({ fontPx: next });
+      patchDraft({ fontPx: next, autoFitWidth: false });
     },
-    [draft.fontPx, patchDraft],
+    [draft.autoFitWidth, draft.fontPx, liveAutoFitPx, patchDraft],
   );
 
   const nudgeCharSpacing = useCallback(
@@ -535,44 +735,119 @@ export default function CustomizeReadingSheet({
             </View>
           </View>
 
-          <View style={[styles.previewCanvas, { paddingHorizontal: previewPaddingH }]}>
-            {/* Title & Verse Number ALWAYS stay centered even in Left-Align Lyrics mode */}
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.previewTitle,
-                readerFonts.title,
-                {
-                  color: previewTitleColor,
-                  fontSize: Math.min(30, Math.max(16, Math.round(previewFontSize * 1.06))),
-                  letterSpacing: previewLetterSpacing,
-                },
+          <View
+            style={styles.previewCanvas}
+            onLayout={(e) => {
+              const w = Math.round(e.nativeEvent.layout.width);
+              if (w > 120 && Math.abs(w - previewCanvasWidth) >= 2) {
+                setPreviewCanvasWidth(w);
+              }
+            }}
+          >
+            {/* Hidden CoreText single-line probe for exact Auto-fit preview calibration */}
+            <AutoFitMeasureProbe
+              enabled={visible && draft.autoFitWidth}
+              probeKey={probeKey}
+              candidates={probeCandidates}
+              lyricFont={readerFonts.lyric}
+              coroFont={readerFonts.coro}
+              letterSpacingPct={previewLetterSpacingPct}
+              wordSpacingPct={previewWordSpacing}
+              onMeasuredWidth={handleMeasuredProbe}
+            />
+            <ScrollView
+              style={styles.previewScroll}
+              contentContainerStyle={[
+                styles.previewScrollContent,
+                { paddingHorizontal: previewPaddingH },
               ]}
+              nestedScrollEnabled
+              bounces
+              showsVerticalScrollIndicator
+              indicatorStyle={previewDark ? 'white' : 'black'}
             >
-              {sampleTitle}
-            </Text>
-            <Text style={[styles.previewVerseNum, { color: previewMuted }]}>1</Text>
-            <View style={styles.previewLinesWrap}>
-              {sampleLines.map((line, i) => (
-                <Text
-                  key={i}
-                  style={[
-                    readerFonts.lyric,
-                    {
-                      color: previewInk,
-                      fontSize: previewFontSize,
-                      lineHeight: previewSafeLH,
-                      marginTop: i === 0 ? 0 : previewOverlap,
-                      letterSpacing: previewLetterSpacing,
-                      textAlign: previewAlign,
-                      width: '100%',
-                    },
-                  ]}
-                >
-                  {renderWordSpacedLine(line, previewFontSize, previewWordSpacing, previewLetterSpacing)}
-                </Text>
-              ))}
-            </View>
+              {/* Title & Verse Numbers ALWAYS stay centered even in Left-Align Lyrics mode */}
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.68}
+                style={[
+                  styles.previewTitle,
+                  readerFonts.title,
+                  {
+                    color: previewTitleColor,
+                    fontSize: Math.min(30, Math.max(16, Math.round(previewFontSize * 1.06))),
+                    letterSpacing: previewLetterSpacing,
+                  },
+                ]}
+              >
+                {sampleTitle}
+              </Text>
+              <View
+                style={
+                  previewCenterBlock
+                    ? styles.previewLyricsColumnCentered
+                    : styles.previewLyricsColumnFull
+                }
+              >
+                {resolvedPreviewStanzas.map((stanza, sIdx) => (
+                  <View
+                    key={sIdx}
+                    style={[
+                      previewCenterBlock
+                        ? styles.previewStanzaBlockCentered
+                        : styles.previewStanzaBlockFull,
+                      sIdx < resolvedPreviewStanzas.length - 1 && styles.previewStanzaGap,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.previewVerseNum,
+                        stanza.isCoro
+                          ? [styles.previewCoroLabel, { color: previewCoroColor }]
+                          : { color: previewMuted },
+                      ]}
+                    >
+                      {stanza.label}
+                    </Text>
+                    <View
+                      style={
+                        previewCenterBlock
+                          ? styles.previewLinesWrapCentered
+                          : styles.previewLinesWrap
+                      }
+                    >
+                      {stanza.lines.map((line, i) => (
+                        <Text
+                          key={i}
+                          style={[
+                            stanza.isCoro ? readerFonts.coro : readerFonts.lyric,
+                            previewCenterBlock
+                              ? styles.previewLineCentered
+                              : styles.previewLineFull,
+                            {
+                              color: previewInk,
+                              fontSize: previewFontSize,
+                              lineHeight: previewSafeLH,
+                              marginTop: i === 0 ? 0 : previewOverlap,
+                              letterSpacing: previewLetterSpacing,
+                              textAlign: previewAlign,
+                            },
+                          ]}
+                        >
+                          {renderWordSpacedLine(
+                            line,
+                            previewFontSize,
+                            previewWordSpacing,
+                            previewLetterSpacing,
+                          )}
+                        </Text>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
             <LinearGradient
               pointerEvents="none"
               colors={[
@@ -750,10 +1025,10 @@ export default function CustomizeReadingSheet({
                 </Text>
                 <Pressable
                   onPress={() => {
-                    if (draft.fontPx === BASE_PX) return;
+                    if (!draft.autoFitWidth && draft.fontPx === BASE_PX) return;
                     Haptics.haptic.selection();
                     lastHapticPx.current = BASE_PX;
-                    patchDraft({ fontPx: BASE_PX });
+                    patchDraft({ fontPx: BASE_PX, autoFitWidth: false });
                   }}
                   hitSlop={8}
                   accessibilityRole="button"
@@ -762,17 +1037,27 @@ export default function CustomizeReadingSheet({
                   <Text
                     style={[
                       styles.sliderValue,
-                      { color: draft.fontPx === BASE_PX ? subtleInk : sacredAccent },
+                      {
+                        color:
+                          draft.autoFitWidth || draft.fontPx !== BASE_PX
+                            ? sacredAccent
+                            : subtleInk,
+                      },
                     ]}
                   >
-                    {`${draft.fontPx} px`}
+                    {draft.autoFitWidth
+                      ? `${t.customizeAutoBadge} · ${liveAutoFitPx} px`
+                      : `${draft.fontPx} px`}
                   </Text>
                 </Pressable>
               </View>
-              <View style={styles.sliderControlRow}>
+              <View style={[styles.sliderControlRow, draft.autoFitWidth && { opacity: 0.62 }]}>
                 <TouchableOpacity
-                  style={[styles.flankBtn, { opacity: canDecreaseFont ? 1 : 0.3 }]}
-                  disabled={!canDecreaseFont}
+                  style={[
+                    styles.flankBtn,
+                    { opacity: draft.autoFitWidth || canDecreaseFont ? 1 : 0.3 },
+                  ]}
+                  disabled={!draft.autoFitWidth && !canDecreaseFont}
                   activeOpacity={0.6}
                   hitSlop={10}
                   onPress={() => nudgeFontPx(-1)}
@@ -789,7 +1074,7 @@ export default function CustomizeReadingSheet({
                   />
                 </TouchableOpacity>
                 <SmoothSlider
-                  value={draft.fontPx}
+                  value={draft.autoFitWidth ? liveAutoFitPx : draft.fontPx}
                   min={MIN_PX}
                   max={MAX_PX}
                   step={1}
@@ -799,7 +1084,7 @@ export default function CustomizeReadingSheet({
                       lastHapticPx.current = next;
                       if (isIOS) Haptics.selectionAsync().catch(() => {});
                     }
-                    patchDraft({ fontPx: next });
+                    patchDraft({ fontPx: next, autoFitWidth: false });
                   }}
                   scheme={scheme}
                   accentColor={sacredAccent}
@@ -807,8 +1092,11 @@ export default function CustomizeReadingSheet({
                   isIOS={isIOS}
                 />
                 <TouchableOpacity
-                  style={[styles.flankBtn, { opacity: canIncreaseFont ? 1 : 0.3 }]}
-                  disabled={!canIncreaseFont}
+                  style={[
+                    styles.flankBtn,
+                    { opacity: draft.autoFitWidth || canIncreaseFont ? 1 : 0.3 },
+                  ]}
+                  disabled={!draft.autoFitWidth && !canIncreaseFont}
                   activeOpacity={0.6}
                   hitSlop={10}
                   onPress={() => nudgeFontPx(1)}
@@ -826,6 +1114,52 @@ export default function CustomizeReadingSheet({
                 </TouchableOpacity>
               </View>
             </View>
+
+            <View style={[styles.insetDivider, { backgroundColor: dividerColor }]} />
+
+            {/* Auto-Fit Longest Line Row (uniform font size across every stanza with zero line breaks) */}
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: draft.autoFitWidth }}
+              onPress={() => {
+                Haptics.haptic.selection();
+                patchDraft({ autoFitWidth: !draft.autoFitWidth });
+              }}
+              style={({ pressed }) => [
+                styles.rowItem,
+                pressed && { backgroundColor: pressedRowBg },
+              ]}
+            >
+              <View style={styles.rowLeft}>
+                <View style={styles.glyphIconWrap}>
+                  <AppMenuIcon
+                    ios="arrow.left.and.right"
+                    android="fit-screen"
+                    size={16}
+                    containerSize={20}
+                    weight="semibold"
+                    color={sacredAccent}
+                  />
+                </View>
+                <View style={styles.rowTextStack}>
+                  <Text style={[styles.rowTitle, { color: theme.onSurface }]}>
+                    {t.customizeAutoFitRow}
+                  </Text>
+                  <Text style={[styles.rowSub, { color: subtleInk }]} numberOfLines={2}>
+                    {t.customizeAutoFitSub}
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={draft.autoFitWidth}
+                onValueChange={(next) => {
+                  Haptics.haptic.selection();
+                  patchDraft({ autoFitWidth: next });
+                }}
+                trackColor={{ false: trackMaxTint, true: sacredSwitchOn }}
+                thumbColor="#FFFFFF"
+              />
+            </Pressable>
           </View>
 
           {/* Section 2: Accessibility & Layout Options */}
@@ -1161,10 +1495,17 @@ export default function CustomizeReadingSheet({
                       <Text
                         style={[
                           styles.sliderValue,
-                          { color: draft.marginOffset === 0 ? subtleInk : sacredAccent },
+                          {
+                            color:
+                              previewCenterBlock || draft.marginOffset !== 0
+                                ? sacredAccent
+                                : subtleInk,
+                          },
                         ]}
                       >
-                        {formatSignedPct(draft.marginOffset)}
+                        {previewCenterBlock
+                          ? `${t.customizeCenteredHint} · ${formatSignedPct(draft.marginOffset)}`
+                          : formatSignedPct(draft.marginOffset)}
                       </Text>
                     </Pressable>
                   </View>
@@ -1233,7 +1574,7 @@ export default function CustomizeReadingSheet({
             ) : null}
           </View>
 
-          {/* Left-Align Lyrics Toggle Card (keeps verse numbers & CORO centered; full row tappable) */}
+          {/* Alignment Card: Left-Align Lyrics + Optical Block Centering under Verse # */}
           {draft.customLayout ? (
             <View style={[styles.groupCard, { backgroundColor: cardBg, marginTop: 14 }]}>
               <Pressable
@@ -1241,7 +1582,11 @@ export default function CustomizeReadingSheet({
                 accessibilityState={{ checked: draft.textAlign === 'left' }}
                 onPress={() => {
                   Haptics.haptic.selection();
-                  patchDraft({ textAlign: draft.textAlign === 'left' ? 'center' : 'left' });
+                  const nextLeft = draft.textAlign !== 'left';
+                  patchDraft({
+                    textAlign: nextLeft ? 'left' : 'center',
+                    ...(nextLeft ? {} : { centerBlock: false }),
+                  });
                 }}
                 style={({ pressed }) => [
                   styles.rowItem,
@@ -1255,7 +1600,62 @@ export default function CustomizeReadingSheet({
                   value={draft.textAlign === 'left'}
                   onValueChange={(next) => {
                     Haptics.haptic.selection();
-                    patchDraft({ textAlign: next ? 'left' : 'center' });
+                    patchDraft({
+                      textAlign: next ? 'left' : 'center',
+                      ...(next ? {} : { centerBlock: false }),
+                    });
+                  }}
+                  trackColor={{ false: trackMaxTint, true: sacredSwitchOn }}
+                  thumbColor="#FFFFFF"
+                />
+              </Pressable>
+
+              <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
+
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityState={{ checked: previewCenterBlock }}
+                onPress={() => {
+                  Haptics.haptic.selection();
+                  const nextCenterBlock = !previewCenterBlock;
+                  patchDraft({
+                    centerBlock: nextCenterBlock,
+                    ...(nextCenterBlock ? { textAlign: 'left' } : {}),
+                  });
+                }}
+                style={({ pressed }) => [
+                  styles.rowItem,
+                  pressed && { backgroundColor: pressedRowBg },
+                ]}
+              >
+                <View style={styles.rowLeft}>
+                  <View style={styles.glyphIconWrap}>
+                    <AppMenuIcon
+                      ios="text.alignleft"
+                      android="format-align-center"
+                      size={16}
+                      containerSize={20}
+                      weight="semibold"
+                      color={sacredAccent}
+                    />
+                  </View>
+                  <View style={styles.rowTextStack}>
+                    <Text style={[styles.rowTitle, { color: theme.onSurface }]}>
+                      {t.customizeCenterBlockRow}
+                    </Text>
+                    <Text style={[styles.rowSub, { color: subtleInk }]} numberOfLines={2}>
+                      {t.customizeCenterBlockSub}
+                    </Text>
+                  </View>
+                </View>
+                <Switch
+                  value={previewCenterBlock}
+                  onValueChange={(next) => {
+                    Haptics.haptic.selection();
+                    patchDraft({
+                      centerBlock: next,
+                      ...(next ? { textAlign: 'left' } : {}),
+                    });
                   }}
                   trackColor={{ false: trackMaxTint, true: sacredSwitchOn }}
                   thumbColor="#FFFFFF"
@@ -1338,34 +1738,79 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   previewCanvas: {
-    height: 184,
-    paddingTop: 6,
+    height: 196,
     overflow: 'hidden',
     position: 'relative',
+  },
+  previewScroll: {
+    flex: 1,
+    width: '100%',
+  },
+  previewScrollContent: {
+    paddingTop: 6,
+    paddingBottom: 42,
+    alignItems: 'center',
   },
   previewTitle: {
     textAlign: 'center',
     marginBottom: 4,
     width: '100%',
   },
+  previewLyricsColumnFull: {
+    width: '100%',
+  },
+  previewLyricsColumnCentered: {
+    alignSelf: 'center',
+    alignItems: 'stretch',
+    maxWidth: '100%',
+  },
+  previewStanzaBlockFull: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  previewStanzaBlockCentered: {
+    alignItems: 'stretch',
+    maxWidth: '100%',
+  },
+  previewStanzaGap: {
+    marginBottom: 14,
+  },
   previewVerseNum: {
     ...fonts.sansBold,
     fontSize: 11.5,
     textAlign: 'center',
+    alignSelf: 'center',
     marginBottom: 5,
     opacity: 0.78,
     fontVariant: ['tabular-nums'],
   },
+  previewCoroLabel: {
+    letterSpacing: 1.8,
+    paddingLeft: 1.8,
+    opacity: 1,
+  },
   previewLinesWrap: {
     width: '100%',
     overflow: 'visible',
+  },
+  previewLinesWrapCentered: {
+    alignSelf: 'center',
+    maxWidth: '100%',
+    alignItems: 'flex-start',
+    overflow: 'visible',
+  },
+  previewLineFull: {
+    width: '100%',
+  },
+  previewLineCentered: {
+    maxWidth: '100%',
   },
   previewFadeBottom: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    height: 54,
+    height: 36,
   },
   stageDivider: {
     height: StyleSheet.hairlineWidth,
@@ -1422,10 +1867,25 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 18,
   },
+  glyphIconWrap: {
+    width: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowTextStack: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
   rowTitle: {
     ...fonts.sansRegular,
     fontSize: 16.5,
     letterSpacing: -0.2,
+  },
+  rowSub: {
+    ...fonts.sansRegular,
+    fontSize: 12.5,
+    lineHeight: 16,
   },
   rowDetail: {
     ...fonts.sansRegular,

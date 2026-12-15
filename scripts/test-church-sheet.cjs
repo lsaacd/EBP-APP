@@ -793,3 +793,143 @@ test('getHymnScrollerLabel adapts cleanly to number, A-Z, and audio-first sort m
   assert.equal(getHymnScrollerLabel(numItems, 2, 'audio'), '3/3');
   assert.equal(getHymnScrollerLabel([], 0, 'az'), '0/0');
 });
+
+test('abbreviateCityName keeps short cities intact and compacts long cities for narrow iPhones', () => {
+  const { abbreviateCityName } = load('himnario/utils/churchName.ts');
+  assert.equal(abbreviateCityName('Riverbank', 11), 'Riverbank');
+  assert.equal(abbreviateCityName('San Diego', 11), 'San Diego');
+  assert.equal(abbreviateCityName('Los Angeles', 11), 'L.A.');
+  assert.equal(abbreviateCityName('San Bernardino', 11), 'S. Bern.');
+  assert.equal(abbreviateCityName('San Francisco', 11), 'SF');
+  assert.equal(abbreviateCityName('Ciudad de México', 11), 'CDMX');
+  assert.equal(abbreviateCityName('Sacramento', 9), 'Sac.');
+  assert.equal(abbreviateCityName('San Leandro', 10), 'S. Leandro');
+  assert.equal(abbreviateCityName('', 11), '');
+});
+
+test('runPhotoUploadBatch uploads all 5 photos in order with transient retry and reports partial failures', async () => {
+  const { runPhotoUploadBatch } = load('himnario/utils/churchPhotoUpload.ts', {
+    'expo-modules-core': { requireOptionalNativeModule: () => true },
+  });
+  const jobs = [1, 2, 3, 4, 5].map((n) => ({ id: `p-${n}` }));
+  const seen = [];
+  const progress = [];
+  let flakyTried = false;
+
+  const res = await runPhotoUploadBatch(
+    jobs,
+    async (job) => {
+      seen.push(job.id);
+      if (job.id === 'p-3' && !flakyTried) {
+        flakyTried = true;
+        throw new Error('service_unavailable');
+      }
+      return `https://audio.himnarioebp.com/church-photos/uploads/${job.id}.jpg`;
+    },
+    {
+      retryDelayMs: 0,
+      onProgress: (done, total) => progress.push(`${done}/${total}`),
+    },
+  );
+  assert.equal(res.total, 5);
+  assert.equal(res.failedCount, 0);
+  assert.equal(res.uploaded.length, 5);
+  assert.deepEqual(
+    res.uploaded.map((u) => u.split('/').pop()),
+    ['p-1.jpg', 'p-2.jpg', 'p-3.jpg', 'p-4.jpg', 'p-5.jpg'],
+  );
+  assert.deepEqual(progress, ['1/5', '2/5', '3/5', '4/5', '5/5']);
+  assert.equal(flakyTried, true);
+
+  // Terminal errors (e.g. rate_limited) are not retried and surface failedCount + firstError
+  let attemptsOnP2 = 0;
+  const partial = await runPhotoUploadBatch(
+    [{ id: 'p-1' }, { id: 'p-2' }, { id: 'p-3' }],
+    async (job) => {
+      if (job.id === 'p-2') {
+        attemptsOnP2 += 1;
+        throw new Error('rate_limited');
+      }
+      return `https://audio.himnarioebp.com/church-photos/uploads/${job.id}.jpg`;
+    },
+    { retryDelayMs: 0 },
+  );
+  assert.equal(attemptsOnP2, 1);
+  assert.equal(partial.uploaded.length, 2);
+  assert.equal(partial.failedCount, 1);
+  assert.equal(partial.firstError.message, 'rate_limited');
+});
+
+test('ChurchScheduleEditor has no quick add-in templates or batch confirm box', () => {
+  const src = fs.readFileSync(
+    path.join(__dirname, '..', 'himnario/components/ChurchScheduleEditor.tsx'),
+    'utf8',
+  );
+  assert.doesNotMatch(src, /applyStarterTemplate/);
+  assert.doesNotMatch(src, /churchScheduleTemplate1/);
+  assert.doesNotMatch(src, /commitDraftBatch/);
+});
+
+test('photoViewerMath computes aspect-correct bounds and focal double-tap zoom targets', () => {
+  const {
+    computeContainedPhotoSize,
+    computePanBounds,
+    clampOffset,
+    computeDoubleTapZoomTarget,
+  } = load('himnario/utils/photoViewerMath.ts');
+
+  // Portrait 3:4 photo on 393×852 iPhone fits full width (393×524)
+  const portrait = computeContainedPhotoSize(393, 852, 900, 1200);
+  assert.equal(portrait.width, 393);
+  assert.equal(Math.round(portrait.height), 524);
+
+  // Landscape 16:9 photo on 393×852 iPhone fits full width (393×221)
+  const landscape = computeContainedPhotoSize(393, 852, 1600, 900);
+  assert.equal(landscape.width, 393);
+  assert.equal(Math.round(landscape.height), 221);
+
+  // At 1× scale, pan bounds are 0 (cannot drift into black space)
+  assert.deepEqual(computePanBounds(393, 852, 393, 524, 1), { maxX: 0, maxY: 0 });
+
+  // At 2.5× on portrait 393×524: scaledW=982.5 -> maxX=294.75, scaledH=1310 -> maxY=229
+  const bounds25 = computePanBounds(393, 852, 393, 524, 2.5);
+  assert.ok(Math.abs(bounds25.maxX - 294.75) < 0.01);
+  assert.ok(Math.abs(bounds25.maxY - 229) < 0.5);
+
+  // Landscape 393×221 at 2.5×: scaledH=552.5 < 852 -> maxY stays 0 (no vertical black drift!)
+  const landBounds = computePanBounds(393, 852, 393, 221, 2.5);
+  assert.ok(landBounds.maxX > 290);
+  assert.equal(landBounds.maxY, 0);
+
+  assert.equal(clampOffset(500, 200), 200);
+  assert.equal(clampOffset(-500, 200), -200);
+  assert.equal(clampOffset(50, 0), 0);
+
+  // Double-tap top-left quadrant shifts photo down-right to keep tapped spot under finger, clamped cleanly
+  const target = computeDoubleTapZoomTarget({
+    tapX: 100,
+    tapY: 300,
+    viewportWidth: 393,
+    viewportHeight: 852,
+    renderedWidth: 393,
+    renderedHeight: 524,
+    targetScale: 2.5,
+  });
+  assert.equal(target.scale, 2.5);
+  assert.ok(target.x > 0 && target.x <= bounds25.maxX);
+  assert.ok(target.y > 0 && target.y <= bounds25.maxY);
+
+  // ChurchPhotoLightbox is mounted in churches.tsx with GestureHandlerRootView + Pinch + Share
+  const lightboxSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'himnario/components/churches/ChurchPhotoLightbox.tsx'),
+    'utf8',
+  );
+  assert.match(lightboxSrc, /GestureHandlerRootView/);
+  assert.match(lightboxSrc, /Gesture\.Pinch/);
+  assert.match(lightboxSrc, /Sharing\.shareAsync/);
+  const churchesSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'himnario/app/churches.tsx'),
+    'utf8',
+  );
+  assert.match(churchesSrc, /<ChurchPhotoLightbox/);
+});

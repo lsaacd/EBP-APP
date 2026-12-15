@@ -121,3 +121,53 @@ test('sheet dismiss duration is instant at bottom, smooth on flicks, and capped 
   // Tap-outside on a tall sheet stays capped at 255 ms
   assert.equal(sheetDismissDurationMs(0, 760, 0), 255);
 });
+
+test('evaluateExternalRouteId ignores stale out-of-order setParams echoes after 3-forward/1-backward flips', () => {
+  const syncFile = path.join(__dirname, '../himnario/utils/hymnRouteSync.ts');
+  const syncCompiled = ts.transpileModule(fs.readFileSync(syncFile, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const syncMod = { exports: {} };
+  new Function('module', 'exports', syncCompiled)(syncMod, syncMod.exports);
+  const { evaluateExternalRouteId } = syncMod.exports;
+
+  // User flipped 1 -> 2 -> 3 -> 4 (emitted setParams('4')), then immediately flipped back to 3.
+  // When the delayed '4' echo arrives from React Navigation, activeId ('3') must NOT snap back to '4'.
+  const own = new Set(['4']);
+  const staleEcho = evaluateExternalRouteId({
+    routeId: '4',
+    prevRouteId: '1',
+    activeId: '3',
+    ownEmittedIds: own,
+  });
+  assert.deepEqual(staleEcho, { adopt: false, consumeOwnEcho: true });
+
+  // When the settled '3' echo arrives matching activeId, do not re-adopt, just consume echo.
+  const settledEcho = evaluateExternalRouteId({
+    routeId: '3',
+    prevRouteId: '4',
+    activeId: '3',
+    ownEmittedIds: new Set(['3']),
+  });
+  assert.deepEqual(settledEcho, { adopt: false, consumeOwnEcho: true });
+
+  // Genuine external navigation (e.g. MusicPlayer "Ver letra" -> hymn 250) MUST be adopted.
+  const externalPush = evaluateExternalRouteId({
+    routeId: '250',
+    prevRouteId: '3',
+    activeId: '3',
+    ownEmittedIds: new Set(),
+  });
+  assert.deepEqual(externalPush, { adopt: true, consumeOwnEcho: false });
+
+  // Unchanged routeId is always ignored.
+  assert.deepEqual(
+    evaluateExternalRouteId({
+      routeId: '3',
+      prevRouteId: '3',
+      activeId: '4',
+      ownEmittedIds: new Set(),
+    }),
+    { adopt: false, consumeOwnEcho: false },
+  );
+});

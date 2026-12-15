@@ -46,18 +46,12 @@ import {
   type SearchResult,
 } from '../utils/search-engine';
 import * as Haptics from '../utils/haptics';
+import {
+  getRecentSearchKey,
+  type RecentSearchEntry,
+} from '../utils/recentSearches';
 import AppMenuIcon from './AppMenuIcon';
-import GlassSurface from './GlassSurface';
-
-const QUICK_DISCOVERY_CATEGORIES = [
-  TOP_HYMNS_FILTER,
-  'Adoración',
-  'Alabanza',
-  'Oración',
-  'Consuelo',
-  'Confianza',
-  'Avivamiento',
-];
+import GlassCloseButton from './GlassCloseButton';
 
 const SYSTEM_FONT = Platform.OS === 'ios' ? undefined : 'sans-serif';
 const SEARCH_DEBOUNCE_MS = 85;
@@ -71,7 +65,7 @@ export interface HymnSearchBarHandle {
 export interface HymnSearchBarProps {
   isSearchActive: boolean;
   placeholder: string;
-  cancelLabel: string;
+  closeLabel: string;
   clearLabel: string;
   onFocusChange: (focused: boolean) => void;
   onCommitQuery: (query: string) => void;
@@ -89,7 +83,7 @@ export const HymnSearchBar = React.memo(
     {
       isSearchActive,
       placeholder,
-      cancelLabel,
+      closeLabel,
       clearLabel,
       onFocusChange,
       onCommitQuery,
@@ -173,18 +167,39 @@ export const HymnSearchBar = React.memo(
       onSubmitQuery(draft);
     }, [clearTimer, draft, onCommitQuery, onSubmitQuery]);
 
+    const pillBg = isDarkMode
+      ? focused
+        ? 'rgba(255,255,255,0.13)'
+        : 'rgba(255,255,255,0.095)'
+      : focused
+        ? 'rgba(23,18,17,0.075)'
+        : 'rgba(23,18,17,0.055)';
+    const pillBorder = isDarkMode
+      ? focused
+        ? 'rgba(255,255,255,0.18)'
+        : 'rgba(255,255,255,0.06)'
+      : focused
+        ? theme.primary + '38'
+        : 'rgba(23,18,17,0.06)';
+    const placeholderColor = isDarkMode
+      ? 'rgba(255,255,255,0.52)'
+      : 'rgba(23,18,17,0.46)';
+    const leadingIconColor = focused
+      ? isDarkMode
+        ? '#FFFFFF'
+        : theme.primary
+      : isDarkMode
+        ? 'rgba(255,255,255,0.62)'
+        : 'rgba(23,18,17,0.50)';
+
     return (
       <View style={styles.searchBarRowOuter}>
         <View
           style={[
             styles.searchPill,
             {
-              backgroundColor: theme.surfaceVariants.containerLow,
-              borderColor: focused
-                ? theme.primary + '55'
-                : isDarkMode
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(110,22,25,0.08)',
+              backgroundColor: pillBg,
+              borderColor: pillBorder,
             },
           ]}
         >
@@ -197,16 +212,16 @@ export const HymnSearchBar = React.memo(
             <AppMenuIcon
               ios="magnifyingglass"
               android="search"
-              size={20}
+              size={17}
               weight="medium"
-              color={focused ? theme.primary : theme.outline}
+              color={leadingIconColor}
             />
           </TouchableOpacity>
 
           <TextInput
             ref={inputRef}
             placeholder={placeholder}
-            placeholderTextColor={theme.outlineVariant + 'AA'}
+            placeholderTextColor={placeholderColor}
             style={[styles.searchInput, { color: theme.onSurface }]}
             value={draft}
             onChangeText={handleChangeText}
@@ -237,25 +252,19 @@ export const HymnSearchBar = React.memo(
               <AppMenuIcon
                 ios="xmark.circle.fill"
                 android="cancel"
-                size={19}
-                color={theme.outline}
+                size={18}
+                color={isDarkMode ? 'rgba(255,255,255,0.55)' : 'rgba(23,18,17,0.38)'}
               />
             </TouchableOpacity>
           ) : null}
         </View>
 
         {isSearchActive ? (
-          <TouchableOpacity
+          <GlassCloseButton
             onPress={handleCancelPress}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={cancelLabel}
-            style={styles.cancelBtn}
-          >
-            <Text style={[styles.cancelText, { color: theme.primary }]}>
-              {cancelLabel}
-            </Text>
-          </TouchableOpacity>
+            accessibilityLabel={closeLabel}
+            size={40}
+          />
         ) : null}
       </View>
     );
@@ -273,14 +282,16 @@ export interface HymnSearchOverlayProps {
   unfilteredTotalCount: number;
   didYouMeanHymns: any[];
   activeSubTab: 'himnos' | 'estribillos' | 'indice';
-  recentSearches: string[];
+  recentEntries: RecentSearchEntry[];
+  resolveRecentHymnTitle?: (id: string, fallback: string) => string;
   savedIds: ReadonlySet<string>;
   bottomClearance: number;
   onSelectFilter: (filter: string) => void;
   onSelectHymn: (hymn: any) => void;
   onPlayHymn: (hymn: any) => void;
-  onSelectRecent: (term: string) => void;
-  onRemoveRecent: (term: string) => void;
+  onSelectRecentHymn: (hymnId: string) => void;
+  onSelectRecentQuery: (term: string) => void;
+  onRemoveRecent: (key: string) => void;
   onClearRecent: () => void;
   onClearQuery: () => void;
   onResetFilter: () => void;
@@ -565,65 +576,36 @@ const SearchCategoryChips = React.memo(function SearchCategoryChips({
               }}
               style={({ pressed }) => [
                 styles.chipTouch,
-                pressed && { opacity: 0.78, transform: [{ scale: 0.97 }] },
+                pressed && { opacity: 0.72, transform: [{ scale: 0.97 }] },
               ]}
             >
-              {active ? (
-                <View
+              <View
+                style={[
+                  styles.chip,
+                  active
+                    ? { backgroundColor: theme.primary }
+                    : {
+                        backgroundColor: isDarkMode
+                          ? 'rgba(255,255,255,0.08)'
+                          : 'rgba(23,18,17,0.055)',
+                      },
+                ]}
+              >
+                <Text
                   style={[
-                    styles.chip,
-                    styles.chipActive,
-                    { backgroundColor: theme.primary, borderColor: theme.primary },
-                  ]}
-                >
-                  <Text style={[styles.chipText, { color: theme.onPrimary }]}>
-                    {displayLabel}
-                  </Text>
-                </View>
-              ) : Platform.OS === 'ios' ? (
-                <GlassSurface
-                  isInteractive
-                  glassEffectStyle="regular"
-                  intensity={56}
-                  tonalColor={
-                    isDarkMode
-                      ? 'rgba(255,255,255,0.09)'
-                      : theme.surfaceVariants.containerHigh
-                  }
-                  style={[
-                    styles.chip,
-                    styles.chipIosGlass,
+                    styles.chipText,
                     {
-                      borderColor: isAll
-                        ? theme.primary + '55'
+                      color: active
+                        ? theme.onPrimary
                         : isDarkMode
-                          ? 'rgba(255,255,255,0.16)'
-                          : theme.outlineVariant + '44',
+                          ? 'rgba(255,255,255,0.86)'
+                          : theme.onSurface,
                     },
                   ]}
                 >
-                  <Text style={[styles.chipText, { color: theme.onSurface }]}>
-                    {displayLabel}
-                  </Text>
-                </GlassSurface>
-              ) : (
-                <View
-                  style={[
-                    styles.chip,
-                    styles.chipAndroid,
-                    {
-                      backgroundColor: theme.surfaceVariants.containerHighest,
-                      borderColor: isAll
-                        ? theme.primary + '55'
-                        : theme.outlineVariant + '38',
-                    },
-                  ]}
-                >
-                  <Text style={[styles.chipText, { color: theme.onSurface }]}>
-                    {displayLabel}
-                  </Text>
-                </View>
-              )}
+                  {displayLabel}
+                </Text>
+              </View>
             </Pressable>
           );
         })}
@@ -643,13 +625,15 @@ function HymnSearchOverlayInner({
   unfilteredTotalCount,
   didYouMeanHymns,
   activeSubTab,
-  recentSearches,
+  recentEntries,
+  resolveRecentHymnTitle,
   savedIds,
   bottomClearance,
   onSelectFilter,
   onSelectHymn,
   onPlayHymn,
-  onSelectRecent,
+  onSelectRecentHymn,
+  onSelectRecentQuery,
   onRemoveRecent,
   onClearRecent,
   onClearQuery,
@@ -672,11 +656,6 @@ function HymnSearchOverlayInner({
     if (isTopFilter) return t.hymnsMostLiked;
     return translateCategory(searchFilter, language);
   }, [isAllFilter, isTopFilter, searchFilter, language, t.filterAll, t.hymnsMostLiked]);
-
-  const discoveryThemes = useMemo(() => {
-    const available = new Set(currentFilters);
-    return QUICK_DISCOVERY_CATEGORIES.filter((cat) => available.has(cat));
-  }, [currentFilters]);
 
   // Flatten grouped results into a single virtualized FlashList feed.
   const listData = useMemo<SearchListItem[]>(() => {
@@ -915,7 +894,7 @@ function HymnSearchOverlayInner({
             />
           </View>
         ) : isDiscoveryState ? (
-          /* ── Discovery State (Empty query — NEVER shows "No results") ── */
+          /* ── Minimal Apple Music / Spotify Discovery State (Recents rows only) ── */
           <ScrollView
             style={styles.flex1}
             contentContainerStyle={[
@@ -926,8 +905,8 @@ function HymnSearchOverlayInner({
             keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
-            {recentSearches.length > 0 ? (
-              <View style={styles.discoveryBlock}>
+            {recentEntries.length > 0 ? (
+              <View style={styles.recentListBlock}>
                 <View style={styles.discoveryHeader}>
                   <Text
                     style={[
@@ -935,165 +914,147 @@ function HymnSearchOverlayInner({
                       { color: theme.onSurfaceVariant },
                     ]}
                   >
-                    {t.recentSearches}
+                    {t.searchRecentHeading}
                   </Text>
-                  <Pressable onPress={onClearRecent} hitSlop={8}>
+                  <Pressable onPress={onClearRecent} hitSlop={10}>
                     <Text style={[styles.discoveryAction, { color: theme.primary }]}>
                       {t.clearRecentSearches}
                     </Text>
                   </Pressable>
                 </View>
-                <View style={styles.recentChipsGrid}>
-                  {recentSearches.map((term) => (
-                    <View
-                      key={term}
-                      style={[
-                        styles.recentChip,
-                        {
-                          backgroundColor: isDarkMode
-                            ? 'rgba(255,255,255,0.09)'
-                            : 'rgba(110,22,25,0.08)',
-                        },
-                      ]}
-                    >
-                      <Pressable
-                        onPress={() => {
-                          Haptics.haptic.selection();
-                          onSelectRecent(term);
-                        }}
-                        style={styles.recentChipMain}
-                      >
-                        <AppMenuIcon
-                          ios="clock.arrow.circlepath"
-                          android="history"
-                          size={13}
-                          color={theme.primary}
-                        />
-                        <Text
-                          style={[styles.recentChipText, { color: theme.onSurface }]}
-                          numberOfLines={1}
+
+                {recentEntries.map((entry, idx) => {
+                  const entryKey = getRecentSearchKey(entry);
+                  const isHymn = entry.type === 'hymn';
+                  const displayTitle = isHymn
+                    ? resolveRecentHymnTitle
+                      ? resolveRecentHymnTitle(entry.id, entry.title)
+                      : entry.title
+                    : entry.term;
+                  const showDivider = idx < recentEntries.length - 1;
+
+                  return (
+                    <View key={entryKey}>
+                      <View style={styles.recentRowOuter}>
+                        <Pressable
+                          onPress={() => {
+                            Haptics.haptic.selection();
+                            if (isHymn) {
+                              onSelectRecentHymn(entry.id);
+                            } else {
+                              onSelectRecentQuery(entry.term);
+                            }
+                          }}
+                          style={({ pressed }) => [
+                            styles.recentRowMain,
+                            pressed && { opacity: 0.62 },
+                          ]}
                         >
-                          {term}
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        onPress={() => {
-                          Haptics.haptic.selection();
-                          onRemoveRecent(term);
-                        }}
-                        hitSlop={6}
-                        accessibilityRole="button"
-                        accessibilityLabel={t.searchRemoveRecent}
-                        style={styles.recentRemoveBtn}
-                      >
-                        <AppMenuIcon
-                          ios="xmark"
-                          android="close"
-                          size={11}
-                          weight="semibold"
-                          color={theme.onSurfaceVariant}
+                          {isHymn ? (
+                            <View
+                              style={[
+                                styles.recentNumBadge,
+                                {
+                                  backgroundColor: isDarkMode
+                                    ? 'rgba(255,255,255,0.09)'
+                                    : 'rgba(110,22,25,0.08)',
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.recentNumText,
+                                  { color: isDarkMode ? '#FCF9F2' : theme.primary },
+                                ]}
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.72}
+                              >
+                                {entry.isChorus ? `E${entry.number}` : entry.number}
+                              </Text>
+                            </View>
+                          ) : (
+                            <View style={styles.recentIconSlot}>
+                              <AppMenuIcon
+                                ios="clock.arrow.circlepath"
+                                android="history"
+                                size={16}
+                                color={theme.onSurfaceVariant}
+                              />
+                            </View>
+                          )}
+
+                          <Text
+                            style={[
+                              isHymn ? styles.recentRowHymnTitle : styles.recentRowQueryText,
+                              { color: theme.onSurface },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {displayTitle}
+                          </Text>
+                        </Pressable>
+
+                        <Pressable
+                          onPress={() => {
+                            Haptics.haptic.selection();
+                            onRemoveRecent(entryKey);
+                          }}
+                          hitSlop={10}
+                          accessibilityRole="button"
+                          accessibilityLabel={t.searchRemoveRecent}
+                          style={({ pressed }) => [
+                            styles.recentRowRemoveBtn,
+                            pressed && { opacity: 0.45 },
+                          ]}
+                        >
+                          <AppMenuIcon
+                            ios="xmark"
+                            android="close"
+                            size={13}
+                            weight="medium"
+                            color={
+                              isDarkMode
+                                ? 'rgba(255,255,255,0.44)'
+                                : 'rgba(23,18,17,0.38)'
+                            }
+                          />
+                        </Pressable>
+                      </View>
+
+                      {showDivider ? (
+                        <View
+                          style={[
+                            styles.recentRowDivider,
+                            {
+                              backgroundColor: isDarkMode
+                                ? 'rgba(255,255,255,0.08)'
+                                : 'rgba(23,18,17,0.07)',
+                            },
+                          ]}
                         />
-                      </Pressable>
+                      ) : null}
                     </View>
-                  ))}
-                </View>
+                  );
+                })}
               </View>
-            ) : null}
-
-            {discoveryThemes.length > 0 ? (
-              <View style={styles.discoveryBlock}>
-                <Text
-                  style={[
-                    styles.discoveryHeading,
-                    { color: theme.onSurfaceVariant, marginBottom: 10 },
-                  ]}
-                >
-                  {t.searchQuickThemes}
+            ) : (
+              <View style={styles.quietEmptyHint}>
+                <AppMenuIcon
+                  ios="magnifyingglass"
+                  android="search"
+                  size={22}
+                  color={
+                    isDarkMode
+                      ? 'rgba(255,255,255,0.36)'
+                      : 'rgba(23,18,17,0.34)'
+                  }
+                />
+                <Text style={[styles.quietEmptyText, { color: theme.onSurfaceVariant }]}>
+                  {t.searchDiscoverySub}
                 </Text>
-                <View style={styles.quickThemesGrid}>
-                  {discoveryThemes.map((cat) => {
-                    const isTop = cat === TOP_HYMNS_FILTER;
-                    const label = isTop
-                      ? t.hymnsMostLiked
-                      : translateCategory(cat, language);
-                    return (
-                      <Pressable
-                        key={`discover-${cat}`}
-                        onPress={() => {
-                          Haptics.haptic.selection();
-                          onSelectFilter(cat);
-                        }}
-                        style={({ pressed }) => [
-                          styles.quickThemeTile,
-                          {
-                            backgroundColor: isDarkMode
-                              ? theme.surfaceVariants.containerLow
-                              : theme.surfaceVariants.containerLowest,
-                            borderColor: isDarkMode
-                              ? 'rgba(255,255,255,0.08)'
-                              : theme.outlineVariant + '30',
-                            opacity: pressed ? 0.72 : 1,
-                            transform: [{ scale: pressed ? 0.98 : 1 }],
-                          },
-                        ]}
-                      >
-                        <AppMenuIcon
-                          ios={isTop ? 'heart.fill' : 'sparkles'}
-                          android={isTop ? 'favorite' : 'auto-awesome'}
-                          size={14}
-                          color={theme.primary}
-                        />
-                        <Text
-                          style={[styles.quickThemeText, { color: theme.onSurface }]}
-                          numberOfLines={1}
-                        >
-                          {label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
               </View>
-            ) : null}
-
-            <View style={styles.discoveryTipCard}>
-              <View
-                style={[
-                  styles.emblemOuter,
-                  styles.emblemCompactOuter,
-                  {
-                    backgroundColor: isDarkMode
-                      ? 'rgba(255,255,255,0.04)'
-                      : 'rgba(110,22,25,0.05)',
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.emblemInner,
-                    styles.emblemCompactInner,
-                    {
-                      backgroundColor: isDarkMode
-                        ? 'rgba(255,255,255,0.07)'
-                        : 'rgba(110,22,25,0.09)',
-                    },
-                  ]}
-                >
-                  <AppMenuIcon
-                    ios="music.note.list"
-                    android="library-music"
-                    size={22}
-                    color={theme.primary}
-                  />
-                </View>
-              </View>
-              <Text style={[styles.emptyTitle, { color: theme.onSurface }]}>
-                {t.searchDiscoveryTitle}
-              </Text>
-              <Text style={[styles.emptySub, { color: theme.onSurfaceVariant }]}>
-                {t.searchDiscoverySub}
-              </Text>
-            </View>
+            )}
           </ScrollView>
         ) : (
           /* ── Upgraded "No Results" State (with Filter-Rescue & Did-You-Mean) ── */
@@ -1302,11 +1263,10 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
-    height: 48,
+    height: 44,
   },
   searchLeadingIcon: {
     marginRight: 8,
@@ -1323,15 +1283,6 @@ const styles = StyleSheet.create({
     padding: 4,
     marginLeft: 4,
   },
-  cancelBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 2,
-  },
-  cancelText: {
-    ...fonts.sansSemiBold,
-    fontSize: 15.5,
-    letterSpacing: -0.2,
-  },
   root: {
     flex: 1,
   },
@@ -1343,38 +1294,28 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   chipsWrap: {
-    paddingTop: 8,
+    paddingTop: 6,
     paddingBottom: 8,
   },
   chipsContent: {
     paddingHorizontal: 16,
-    gap: 8,
+    gap: 7,
     alignItems: 'center',
   },
   chipTouch: {
-    borderRadius: 20,
+    borderRadius: 999,
   },
   chip: {
-    height: 36,
-    paddingHorizontal: 15,
-    borderRadius: 18,
+    height: 32,
+    paddingHorizontal: 13,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipActive: {
-    borderWidth: 1,
-  },
-  chipIosGlass: {
-    borderRadius: 18,
-  },
-  chipAndroid: {
-    borderWidth: 1,
-    elevation: 1,
-  },
   chipText: {
-    ...fonts.sansBold,
-    fontSize: 13.5,
-    letterSpacing: -0.2,
+    ...fonts.sansSemiBold,
+    fontSize: 13,
+    letterSpacing: -0.15,
   },
   numberJumpCard: {
     flexDirection: 'row',
@@ -1518,79 +1459,95 @@ const styles = StyleSheet.create({
   },
   discoveryScroll: {
     paddingHorizontal: 18,
-    paddingTop: 14,
+    paddingTop: 10,
   },
-  discoveryBlock: {
-    marginBottom: 24,
+  recentListBlock: {
+    marginBottom: 16,
   },
   discoveryHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 6,
   },
   discoveryHeading: {
     ...fonts.sansSemiBold,
-    fontSize: 12,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    fontSize: 13.5,
+    letterSpacing: -0.1,
   },
   discoveryAction: {
-    ...fonts.sansSemiBold,
-    fontSize: 13,
-  },
-  recentChipsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  recentChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 999,
-    paddingLeft: 12,
-    paddingRight: 6,
-    paddingVertical: 7,
-    maxWidth: '100%',
-  },
-  recentChipMain: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexShrink: 1,
-  },
-  recentChipText: {
     ...fonts.sansMedium,
     fontSize: 13.5,
   },
-  recentRemoveBtn: {
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-    marginLeft: 2,
-  },
-  quickThemesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  quickThemeTile: {
+  recentRowOuter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    borderRadius: 14,
+    minHeight: 48,
+  },
+  recentRowMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 9,
+    gap: 12,
+  },
+  recentNumBadge: {
+    width: 38,
+    height: 30,
+    borderRadius: 9,
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  quickThemeText: {
-    ...fonts.sansSemiBold,
-    fontSize: 13.5,
-  },
-  discoveryTipCard: {
     alignItems: 'center',
-    paddingTop: 18,
-    paddingHorizontal: 16,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  recentNumText: {
+    ...fonts.bold,
+    fontSize: 13.5,
+    fontVariant: ['tabular-nums'],
+  },
+  recentIconSlot: {
+    width: 38,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recentRowHymnTitle: {
+    flex: 1,
+    ...fonts.sansMedium,
+    fontSize: 15.5,
+    letterSpacing: -0.15,
+  },
+  recentRowQueryText: {
+    flex: 1,
+    ...fonts.sansRegular,
+    fontSize: 15.5,
+    letterSpacing: -0.1,
+  },
+  recentRowRemoveBtn: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 4,
+  },
+  recentRowDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 50,
+  },
+  quietEmptyHint: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 56,
+    paddingHorizontal: 28,
+    gap: 10,
+  },
+  quietEmptyText: {
+    ...fonts.sansRegular,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    maxWidth: 270,
+    opacity: 0.72,
   },
   noResultsScroll: {
     alignItems: 'center',
@@ -1611,17 +1568,6 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  emblemCompactOuter: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    marginBottom: 14,
-  },
-  emblemCompactInner: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
   },
   emptyTitle: {
     ...fonts.sansSemiBold,

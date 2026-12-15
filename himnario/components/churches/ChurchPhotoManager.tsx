@@ -41,6 +41,7 @@ export interface ChurchPhotoManagerProps {
   maxPhotos: number;
   disabled?: boolean;
   uploading?: boolean;
+  uploadingLabel?: string;
   pendingLocal?: PendingLocalPhoto[];
   onPickPhotos: (source: "camera" | "library") => void;
   photoUrlDraft: string;
@@ -64,6 +65,7 @@ export default function ChurchPhotoManager({
   maxPhotos,
   disabled = false,
   uploading = false,
+  uploadingLabel,
   pendingLocal = [],
   onPickPhotos,
   photoUrlDraft,
@@ -200,7 +202,7 @@ export default function ChurchPhotoManager({
                   fontSize: 12,
                 }}
               >
-                {t.churchUploadingPhoto}
+                {uploadingLabel || t.churchUploadingPhoto}
               </Text>
             </View>
           ) : !isReadOnly && photos.length >= 2 && !disabled ? (

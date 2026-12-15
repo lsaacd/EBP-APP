@@ -94,19 +94,29 @@ export default function AdminChurchPhotosModal({
   const [pendingLocal, setPendingLocal] = useState<PendingLocalPhoto[]>([]);
   const [photoUrlDraft, setPhotoUrlDraft] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [uploadProgressLabel, setUploadProgressLabel] = useState<string | undefined>(
+    undefined,
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const initialPhotosRef = useRef<string[]>([]);
+  const loadedChurchIdRef = useRef<string | null>(null);
+  const churchId = church?.id ?? null;
 
   useEffect(() => {
-    if (!church) return;
+    if (!church || !churchId) {
+      loadedChurchIdRef.current = null;
+      return;
+    }
+    if (loadedChurchIdRef.current === churchId) return;
+    loadedChurchIdRef.current = churchId;
     const init = extractPhotos(church);
     initialPhotosRef.current = init;
     setPhotos(init);
     setPendingLocal([]);
     setPhotoUrlDraft("");
     setError("");
-  }, [church]);
+  }, [church, churchId]);
 
   const hasChanges =
     photos.length !== initialPhotosRef.current.length ||
@@ -125,9 +135,10 @@ export default function AdminChurchPhotosModal({
       }
       Haptics.selectionAsync();
       setUploading(true);
+      setUploadProgressLabel(undefined);
       setError("");
       try {
-        await pickAndUploadChurchPhotos({
+        const batch = await pickAndUploadChurchPhotos({
           source,
           remainingSlots: remaining,
           uploadBase64: async (b64) => {
@@ -139,6 +150,15 @@ export default function AdminChurchPhotosModal({
           es,
           onLocalPicked: (items) => {
             setPendingLocal((prev) => [...prev, ...items]);
+          },
+          onProgress: (done, total) => {
+            setUploadProgressLabel(
+              total > 1
+                ? t.churchUploadingPhotoProgress
+                    .replace("{done}", String(done))
+                    .replace("{total}", String(total))
+                : undefined,
+            );
           },
           onOneUploaded: (id, remoteUrl) => {
             setPendingLocal((prev) => prev.filter((x) => x.id !== id));
@@ -152,7 +172,24 @@ export default function AdminChurchPhotosModal({
             setPendingLocal((prev) => prev.filter((x) => x.id !== id));
           },
         });
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        if (batch.uploaded.length > 0) {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }
+        if (batch.failedCount > 0 && batch.firstError) {
+          const errObj = batch.firstError as any;
+          const rawMsg = typeof errObj?.message === "string" ? errObj.message.trim() : "";
+          const isMachineOrNetworkErr =
+            !rawMsg ||
+            /^[a-z0-9_]+$/.test(rawMsg) ||
+            /network request failed|aborted|abort|timed out|failed to fetch/i.test(rawMsg);
+          const reason = isMachineOrNetworkErr ? communityError(batch.firstError, es) : rawMsg;
+          setError(
+            t.churchPhotosPartialError
+              .replace("{uploaded}", String(batch.uploaded.length))
+              .replace("{total}", String(batch.total))
+              .replace("{reason}", reason),
+          );
+        }
       } catch (e: any) {
         const rawMsg = typeof e?.message === "string" ? e.message.trim() : "";
         const isMachineOrNetworkErr =
@@ -162,10 +199,21 @@ export default function AdminChurchPhotosModal({
         setError(isMachineOrNetworkErr ? communityError(e, es) : rawMsg);
       } finally {
         setPendingLocal([]);
+        setUploadProgressLabel(undefined);
         setUploading(false);
       }
     },
-    [api, es, pendingLocal.length, photos.length, saving, t.churchPhotoLimit, uploading],
+    [
+      api,
+      es,
+      pendingLocal.length,
+      photos.length,
+      saving,
+      t.churchPhotoLimit,
+      t.churchPhotosPartialError,
+      t.churchUploadingPhotoProgress,
+      uploading,
+    ],
   );
 
   const handleAddPhotoUrl = useCallback(() => {
@@ -302,6 +350,7 @@ export default function AdminChurchPhotosModal({
               maxPhotos={10}
               disabled={saving}
               uploading={uploading}
+              uploadingLabel={uploadProgressLabel}
               pendingLocal={pendingLocal}
               onPickPhotos={(src) => void handlePickPhotos(src)}
               photoUrlDraft={photoUrlDraft}

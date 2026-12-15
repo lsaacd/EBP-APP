@@ -1,16 +1,16 @@
 /**
- * ChurchScheduleEditor — Simplified multi-day & native Expo SDK 58 time picker.
+ * ChurchScheduleEditor — Simple 1-tap day & native Expo SDK 58 time picker.
  *
+ * - Tap any day pill (Lun–Dom) to toggle a service on/off immediately (no
+ *   separate batch-confirm box and no quick-add preset chips).
+ * - Weekday additions inherit the last adjusted weekday time so adding
+ *   multiple days with the same time takes 1 tap per day.
  * - iOS (Expo SDK 58 `@expo/ui/swift-ui`): renders native Apple compact
  *   `<DatePicker displayedComponents={['hourAndMinute']} />` pills tinted in
- *   Sacred Ink, opening iOS's native wheel/keypad popover for any exact minute.
- * - Multi-day batch bar: select 1+ days (e.g. Mar, Jue, Vie), pick Start/End
- *   once, and tap "Agregar" to add them all in 3 taps.
- * - Concise rows: notes stay hidden behind "+ Nota" until needed; 1-tap
- *   starter templates fill a week when empty.
+ *   Sacred Ink.
  * - Always writes via `serializeSchedule()` so cards, web & search stay in sync.
  */
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -51,10 +51,7 @@ const DAYS: { index: number; es: string; en: string; esFull: string; enFull: str
 ];
 
 type Entry = ScheduleEntry & { key: number };
-type FallbackTarget =
-  | { kind: 'draft'; field: 'start' | 'end' }
-  | { kind: 'row'; key: number; field: 'start' | 'end' }
-  | null;
+type FallbackTarget = { key: number; field: 'start' | 'end' } | null;
 
 function minutesToDate(minutes: number): Date {
   const safe = Math.max(0, Math.min(23 * 60 + 59, Math.round(minutes)));
@@ -100,96 +97,65 @@ export default function ChurchScheduleEditor({ value, onChange, disabled }: Prop
     })),
   );
   const [nextKey, setNextKey] = useState(() => entries.length + 1);
-  const [draftDays, setDraftDays] = useState<number[]>([]);
-  const [draftStart, setDraftStart] = useState(19 * 60);
-  const [draftEnd, setDraftEnd] = useState(21 * 60);
-  const [draftNoEnd, setDraftNoEnd] = useState(false);
   const [expandedNotes, setExpandedNotes] = useState<Record<number, boolean>>({});
   const [fallbackActive, setFallbackActive] = useState<FallbackTarget>(null);
+  // Remember the last edited weekday time so tapping multiple weekdays applies the same time effortlessly.
+  const lastWeekdayTimeRef = useRef<{ start: number; end: number | null }>({
+    start: 19 * 60,
+    end: 21 * 60,
+  });
 
   const commit = (next: Entry[]) => {
     setEntries(next);
     onChange(serializeSchedule(next));
   };
 
-  const toggleDraftDay = (dayIndex: number) => {
-    if (disabled || entries.length >= MAX_SERVICES) return;
-    Haptics.selectionAsync();
-    setDraftDays((prev) => {
-      const exists = prev.includes(dayIndex);
-      const next = exists ? prev.filter((d) => d !== dayIndex) : [...prev, dayIndex];
-      // Smart default: if picking Sunday alone, default to 10 AM–12 PM; otherwise evening 7–9 PM.
-      if (prev.length === 0 && next.length === 1) {
-        const s = dayIndex === 0 ? 10 * 60 : 19 * 60;
-        setDraftStart(s);
-        setDraftEnd(s + 120);
-      }
-      return next;
-    });
-  };
-
-  const commitDraftBatch = () => {
-    if (disabled || draftDays.length === 0) return;
-    let keyCursor = nextKey;
-    const additions: Entry[] = [];
-    for (const dayIndex of draftDays) {
-      if (entries.length + additions.length >= MAX_SERVICES) break;
-      const already = entries.some(
-        (e) => e.dayIndex === dayIndex && e.start === draftStart,
-      );
-      if (already) continue;
-      additions.push({
-        key: keyCursor++,
-        dayIndex,
-        start: draftStart,
-        end: draftNoEnd ? null : Math.max(draftStart + 30, draftEnd),
-        note: '',
-      });
-    }
-    if (additions.length === 0) {
-      setDraftDays([]);
+  const toggleDay = (dayIndex: number) => {
+    if (disabled) return;
+    const existingForDay = entries.filter((e) => e.dayIndex === dayIndex);
+    if (existingForDay.length === 1) {
+      Haptics.selectionAsync();
+      const targetKey = existingForDay[0].key;
+      if (fallbackActive?.key === targetKey) setFallbackActive(null);
+      commit(entries.filter((e) => e.key !== targetKey));
       return;
     }
-    const next = [...entries, ...additions];
+    if (existingForDay.length > 1 || entries.length >= MAX_SERVICES) return;
+
+    const defaults =
+      dayIndex === 0
+        ? { start: 10 * 60, end: 12 * 60 }
+        : { ...lastWeekdayTimeRef.current };
+    const created: Entry = {
+      key: nextKey,
+      dayIndex,
+      start: defaults.start,
+      end: defaults.end,
+      note: '',
+    };
+    const next = [...entries, created];
     if (serializeSchedule(next).length > MAX_TEXT_LENGTH) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setNextKey(keyCursor);
-    setDraftDays([]);
-    setFallbackActive(null);
+    Haptics.selectionAsync();
+    setNextKey((k) => k + 1);
     commit(next);
   };
 
-  const applyStarterTemplate = (
-    items: { dayIndex: number; start: number; end: number | null }[],
-  ) => {
-    if (disabled) return;
-    let keyCursor = nextKey;
-    const built: Entry[] = items.slice(0, MAX_SERVICES).map((item) => ({
-      key: keyCursor++,
-      dayIndex: item.dayIndex,
-      start: item.start,
-      end: item.end,
-      note: '',
-    }));
-    if (serializeSchedule(built).length > MAX_TEXT_LENGTH) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setNextKey(keyCursor);
-    setDraftDays([]);
-    setFallbackActive(null);
-    commit(built);
-  };
-
   const updateRow = (key: number, patch: Partial<ScheduleEntry>) => {
-    const next = entries.map((entry) =>
-      entry.key === key ? { ...entry, ...patch } : entry,
-    );
+    const next = entries.map((entry) => {
+      if (entry.key !== key) return entry;
+      const merged = { ...entry, ...patch };
+      if (merged.dayIndex !== 0 && (patch.start !== undefined || patch.end !== undefined)) {
+        lastWeekdayTimeRef.current = { start: merged.start, end: merged.end };
+      }
+      return merged;
+    });
     if (serializeSchedule(next).length > MAX_TEXT_LENGTH) return;
     commit(next);
   };
 
   const removeRow = (key: number) => {
     Haptics.selectionAsync();
-    if (fallbackActive?.kind === 'row' && fallbackActive.key === key) {
+    if (fallbackActive?.key === key) {
       setFallbackActive(null);
     }
     commit(entries.filter((entry) => entry.key !== key));
@@ -218,31 +184,9 @@ export default function ChurchScheduleEditor({ value, onChange, disabled }: Prop
     }
   };
 
-  const handleNativeDraftTimeChange = (field: 'start' | 'end', date: Date) => {
-    const minutes = dateToMinutes(date);
-    if (field === 'start') {
-      const dur = Math.max(30, draftEnd - draftStart);
-      setDraftStart(minutes);
-      setDraftEnd(Math.min(23 * 60 + 55, minutes + dur));
-    } else {
-      setDraftEnd(minutes <= draftStart ? Math.min(23 * 60 + 55, draftStart + 30) : minutes);
-    }
-  };
-
   const pickFallbackTime = (minutes: number) => {
     if (!fallbackActive) return;
     Haptics.selectionAsync();
-    if (fallbackActive.kind === 'draft') {
-      if (fallbackActive.field === 'start') {
-        const dur = Math.max(30, draftEnd - draftStart);
-        setDraftStart(minutes);
-        setDraftEnd(Math.min(23 * 60 + 30, minutes + dur));
-      } else {
-        setDraftEnd(minutes <= draftStart ? Math.min(23 * 60 + 30, draftStart + 30) : minutes);
-      }
-      setFallbackActive(null);
-      return;
-    }
     const entry = entries.find((e) => e.key === fallbackActive.key);
     if (!entry) return;
     if (fallbackActive.field === 'start') {
@@ -263,7 +207,6 @@ export default function ChurchScheduleEditor({ value, onChange, disabled }: Prop
   const chipBg = isDarkMode ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.055)';
   const hairline = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)';
   const sorted = sortScheduleEntries(entries);
-  const canAddMore = !disabled && entries.length < MAX_SERVICES;
 
   const renderTimeControl = (
     minutes: number,
@@ -296,10 +239,8 @@ export default function ChurchScheduleEditor({ value, onChange, disabled }: Prop
 
     const isSelected =
       fallbackActive !== null &&
-      fallbackActive.kind === fallbackTarget.kind &&
-      fallbackActive.field === fallbackTarget.field &&
-      (fallbackTarget.kind === 'draft' ||
-        (fallbackActive.kind === 'row' && fallbackActive.key === fallbackTarget.key));
+      fallbackActive.key === fallbackTarget.key &&
+      fallbackActive.field === fallbackTarget.field;
 
     return (
       <Pressable
@@ -329,199 +270,59 @@ export default function ChurchScheduleEditor({ value, onChange, disabled }: Prop
     );
   };
 
-  const fallbackMinStart =
-    fallbackActive?.kind === 'draft'
-      ? draftStart
-      : fallbackActive?.kind === 'row'
-        ? entries.find((e) => e.key === fallbackActive.key)?.start ?? 0
-        : 0;
+  const fallbackEntry = fallbackActive
+    ? entries.find((e) => e.key === fallbackActive.key) ?? null
+    : null;
+  const fallbackMinStart = fallbackEntry?.start ?? 0;
   const fallbackSelectedVal =
-    fallbackActive?.kind === 'draft'
-      ? fallbackActive.field === 'start'
-        ? draftStart
-        : draftEnd
-      : fallbackActive?.kind === 'row'
-        ? entries.find((e) => e.key === fallbackActive.key)?.[fallbackActive.field] ?? null
-        : null;
+    fallbackEntry && fallbackActive ? fallbackEntry[fallbackActive.field] ?? null : null;
 
   return (
     <View style={styles.root}>
-      {/* 1. Multi-Day Selector Pills */}
+      {/* 1. Simple 1-Tap Day Pills */}
       <View style={styles.dayRow}>
         {DAYS.map((day) => {
-          const picked = draftDays.includes(day.index);
           const hasSaved = entries.some((e) => e.dayIndex === day.index);
+          const dayDisabled =
+            Boolean(disabled) || (!hasSaved && entries.length >= MAX_SERVICES);
           return (
             <Pressable
               key={day.index}
-              disabled={!canAddMore}
-              onPress={() => toggleDraftDay(day.index)}
+              disabled={dayDisabled}
+              onPress={() => toggleDay(day.index)}
               accessibilityRole="button"
-              accessibilityState={{ selected: picked }}
-              accessibilityLabel={`${t.churchScheduleAddService}: ${es ? day.esFull : day.enFull}`}
+              accessibilityState={{ selected: hasSaved }}
+              accessibilityLabel={`${hasSaved ? t.churchScheduleRemoveService : t.churchScheduleAddService}: ${es ? day.esFull : day.enFull}`}
               style={({ pressed }) => [
                 styles.dayChip,
                 {
-                  backgroundColor: picked
-                    ? theme.primary
-                    : hasSaved
-                      ? theme.primary + (isDarkMode ? '28' : '14')
-                      : chipBg,
-                  borderColor: picked || hasSaved ? theme.primary : 'transparent',
-                  opacity: !canAddMore ? 0.45 : pressed ? 0.72 : 1,
+                  backgroundColor: hasSaved ? theme.primary : chipBg,
+                  borderColor: hasSaved ? theme.primary : 'transparent',
+                  opacity: dayDisabled ? 0.42 : pressed ? 0.72 : 1,
                 },
               ]}
             >
               <Text
                 style={{
-                  ...(picked || hasSaved ? fonts.sansSemiBold : fonts.sansMedium),
+                  ...(hasSaved ? fonts.sansSemiBold : fonts.sansMedium),
                   fontSize: 13,
-                  color: picked
-                    ? theme.onPrimary
-                    : hasSaved
-                      ? theme.primary
-                      : theme.onSurface,
+                  color: hasSaved ? theme.onPrimary : theme.onSurface,
                 }}
               >
                 {es ? day.es : day.en}
               </Text>
-              {hasSaved && !picked ? (
-                <View
-                  style={[styles.savedDot, { backgroundColor: theme.primary }]}
-                />
-              ) : null}
             </Pressable>
           );
         })}
       </View>
 
-      {/* 2. Batch Time Bar (appears cleanly once 1+ days are selected) */}
-      {draftDays.length > 0 && canAddMore ? (
-        <View
-          style={[
-            styles.batchBox,
-            {
-              backgroundColor: isDarkMode
-                ? 'rgba(255,255,255,0.06)'
-                : 'rgba(110,22,25,0.05)',
-              borderColor: theme.primary + '38',
-            },
-          ]}
-        >
-          <View style={styles.batchTimeRow}>
-            {renderTimeControl(
-              draftStart,
-              t.churchScheduleStarts,
-              (d) => handleNativeDraftTimeChange('start', d),
-              { kind: 'draft', field: 'start' },
-            )}
-            {!draftNoEnd ? (
-              <>
-                <Text style={{ color: mutedText, ...fonts.sansRegular, fontSize: 13 }}>–</Text>
-                {renderTimeControl(
-                  draftEnd,
-                  t.churchScheduleEnds,
-                  (d) => handleNativeDraftTimeChange('end', d),
-                  { kind: 'draft', field: 'end' },
-                )}
-              </>
-            ) : null}
-            <View style={{ flex: 1 }} />
-            <Pressable
-              onPress={commitDraftBatch}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.batchAddBtn,
-                { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 },
-              ]}
-            >
-              <Text
-                style={{
-                  color: theme.onPrimary,
-                  ...fonts.sansSemiBold,
-                  fontSize: 13,
-                }}
-              >
-                {draftDays.length === 1
-                  ? t.churchScheduleAddBatch
-                  : t.churchScheduleAddDays.replace('{n}', String(draftDays.length))}
-              </Text>
-            </Pressable>
-          </View>
-
-          <Pressable
-            onPress={() => {
-              Haptics.selectionAsync();
-              setDraftNoEnd((v) => !v);
-            }}
-            hitSlop={6}
-            style={styles.noEndRow}
-          >
-            <AppMenuIcon
-              ios={draftNoEnd ? 'checkmark.circle.fill' : 'circle'}
-              android={draftNoEnd ? 'check-circle' : 'radio-button-unchecked'}
-              color={draftNoEnd ? theme.primary : mutedText}
-              size={14}
-            />
-            <Text style={{ color: mutedText, ...fonts.sansMedium, fontSize: 12 }}>
-              {t.churchScheduleNoEndTime}
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
-
-      {/* 3. Smart Starter Templates (only when empty & not composing) */}
-      {sorted.length === 0 && draftDays.length === 0 && canAddMore ? (
-        <View style={{ gap: 8 }}>
-          <Text style={{ ...fonts.sansRegular, fontSize: 12.5, color: mutedText, marginLeft: 2 }}>
-            {t.churchScheduleQuickHint}
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.templateRow}
-          >
-            <Pressable
-              onPress={() =>
-                applyStarterTemplate([
-                  { dayIndex: 3, start: 19 * 60, end: 21 * 60 },
-                  { dayIndex: 0, start: 10 * 60, end: 12 * 60 },
-                ])
-              }
-              style={({ pressed }) => [
-                styles.templateChip,
-                { backgroundColor: chipBg, borderColor: hairline, opacity: pressed ? 0.72 : 1 },
-              ]}
-            >
-              <Text style={{ ...fonts.sansMedium, fontSize: 12, color: theme.onSurface }}>
-                + {t.churchScheduleTemplate1}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() =>
-                applyStarterTemplate([
-                  { dayIndex: 2, start: 19 * 60, end: 21 * 60 },
-                  { dayIndex: 4, start: 19 * 60, end: 21 * 60 },
-                  { dayIndex: 5, start: 19 * 60, end: 21 * 60 },
-                  { dayIndex: 0, start: 15 * 60, end: 18 * 60 },
-                ])
-              }
-              style={({ pressed }) => [
-                styles.templateChip,
-                { backgroundColor: chipBg, borderColor: hairline, opacity: pressed ? 0.72 : 1 },
-              ]}
-            >
-              <Text style={{ ...fonts.sansMedium, fontSize: 12, color: theme.onSurface }}>
-                + {t.churchScheduleTemplate2}
-              </Text>
-            </Pressable>
-          </ScrollView>
-        </View>
-      ) : null}
-
-      {/* 4. Saved Services List */}
-      {sorted.length > 0 ? (
+      {/* 2. Quiet 1-line prompt when empty (zero quick add-ins) */}
+      {sorted.length === 0 ? (
+        <Text style={{ ...fonts.sansRegular, fontSize: 12.5, color: mutedText, marginLeft: 2 }}>
+          {t.churchScheduleTapADay}
+        </Text>
+      ) : (
+        /* 3. Saved Services List */
         <View style={[styles.list, { borderColor: hairline }]}>
           {sorted.map((entry, i) => {
             const day = DAYS.find((d) => d.index === entry.dayIndex)!;
@@ -551,7 +352,7 @@ export default function ChurchScheduleEditor({ value, onChange, disabled }: Prop
                     entry.start,
                     t.churchScheduleStarts,
                     (d) => handleNativeRowTimeChange(entry, 'start', d),
-                    { kind: 'row', key: entry.key, field: 'start' },
+                    { key: entry.key, field: 'start' },
                   )}
 
                   {entry.end !== null ? (
@@ -561,7 +362,7 @@ export default function ChurchScheduleEditor({ value, onChange, disabled }: Prop
                         entry.end,
                         t.churchScheduleEnds,
                         (d) => handleNativeRowTimeChange(entry, 'end', d),
-                        { kind: 'row', key: entry.key, field: 'end' },
+                        { key: entry.key, field: 'end' },
                       )}
                     </>
                   ) : null}
@@ -594,53 +395,79 @@ export default function ChurchScheduleEditor({ value, onChange, disabled }: Prop
                     editable={!disabled}
                     style={[styles.note, { color: theme.onSurface }]}
                   />
-                ) : !disabled ? (
-                  <Pressable
-                    hitSlop={6}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      setExpandedNotes((prev) => ({ ...prev, [entry.key]: true }));
-                    }}
-                    style={styles.addNoteBtn}
-                  >
-                    <Text style={{ color: mutedText, ...fonts.sansMedium, fontSize: 12 }}>
-                      {t.churchScheduleAddNote}
-                    </Text>
-                  </Pressable>
+                ) : null}
+
+                {!disabled ? (
+                  <View style={styles.rowActions}>
+                    {!noteOpen ? (
+                      <Pressable
+                        hitSlop={6}
+                        onPress={() => {
+                          Haptics.selectionAsync();
+                          setExpandedNotes((prev) => ({ ...prev, [entry.key]: true }));
+                        }}
+                        style={styles.rowActionBtn}
+                      >
+                        <Text style={{ color: mutedText, ...fonts.sansMedium, fontSize: 12 }}>
+                          {t.churchScheduleAddNote}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                    <Pressable
+                      hitSlop={6}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        if (entry.end === null) {
+                          updateRow(entry.key, {
+                            end: Math.min(23 * 60 + 55, entry.start + 120),
+                          });
+                        } else {
+                          updateRow(entry.key, { end: null });
+                        }
+                      }}
+                      style={styles.rowActionBtn}
+                    >
+                      <Text style={{ color: mutedText, ...fonts.sansMedium, fontSize: 12 }}>
+                        {entry.end === null
+                          ? t.churchScheduleAddEndTime
+                          : t.churchScheduleNoEndTime}
+                      </Text>
+                    </Pressable>
+                  </View>
                 ) : null}
               </View>
             );
           })}
         </View>
-      ) : null}
+      )}
 
-      {/* 5. Android / Web Fallback Time Strip */}
+      {/* 4. Android / Web Fallback Time Strip */}
       {!hasNativeDatePicker && fallbackActive ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.timeStrip}
+          contentContainerStyle={styles.timeList}
         >
           {TIME_OPTIONS.filter(
-            (minutes) => fallbackActive.field === 'start' || minutes > fallbackMinStart,
+            (m) => fallbackActive.field === 'start' || m > fallbackMinStart,
           ).map((minutes) => {
-            const selected = minutes === fallbackSelectedVal;
+            const selected = fallbackSelectedVal === minutes;
             return (
               <Pressable
                 key={minutes}
                 onPress={() => pickFallbackTime(minutes)}
-                accessibilityRole="button"
-                accessibilityLabel={formatClock(minutes)}
                 style={[
                   styles.timeOption,
-                  { backgroundColor: selected ? theme.primary : chipBg },
+                  {
+                    backgroundColor: selected ? theme.primary : chipBg,
+                  },
                 ]}
               >
                 <Text
                   style={{
                     ...fonts.sansMedium,
-                    fontSize: 13.5,
+                    fontSize: 13,
                     fontVariant: ['tabular-nums'],
                     color: selected ? theme.onPrimary : theme.onSurface,
                   }}
@@ -661,86 +488,49 @@ const styles = StyleSheet.create({
   dayRow: { flexDirection: 'row', gap: 6 },
   dayChip: {
     flex: 1,
-    height: 38,
+    height: 36,
     borderRadius: 11,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  savedDot: {
-    position: 'absolute',
-    bottom: 4,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-  },
-  batchBox: {
-    borderRadius: 13,
-    borderWidth: 1,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    gap: 8,
-  },
-  batchTimeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  batchAddBtn: {
-    paddingHorizontal: 13,
-    height: 32,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  noEndRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-  },
-  templateRow: {
-    gap: 7,
-    paddingVertical: 1,
-  },
-  templateChip: {
-    paddingHorizontal: 11,
-    height: 30,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth * 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   list: {
     borderRadius: 14,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    overflow: 'hidden',
   },
-  entry: { paddingVertical: 9, gap: 5 },
+  entry: { paddingHorizontal: 12, paddingVertical: 10, gap: 6 },
   entryTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   timeChip: {
-    paddingHorizontal: 9,
     height: 32,
+    paddingHorizontal: 10,
     borderRadius: 9,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addNoteBtn: {
-    alignSelf: 'flex-start',
-    paddingVertical: 1,
-  },
   note: {
     ...fonts.sansRegular,
-    fontSize: 13,
+    fontSize: 13.5,
     paddingVertical: 2,
   },
-  timeStrip: { gap: 7, paddingRight: 8 },
+  rowActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginTop: -2,
+  },
+  rowActionBtn: {
+    paddingVertical: 2,
+  },
+  timeList: { gap: 6, paddingVertical: 2 },
   timeOption: {
-    paddingHorizontal: 12,
-    height: 36,
+    height: 34,
+    paddingHorizontal: 11,
     borderRadius: 10,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },

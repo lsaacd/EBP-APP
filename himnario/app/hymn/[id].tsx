@@ -49,6 +49,7 @@ import Animated, {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useIsFocused, useIsPreview, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
 import { DEFAULT_LINE_HEIGHT_MULTIPLIER, useTheme } from '../../theme/ThemeContext';
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
@@ -63,7 +64,9 @@ import { strings, useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import AddToPlaylistModal from '../../components/AddToPlaylistModal';
 import TextSizeSheet from '../../components/TextSizeSheet';
-import CustomizeReadingSheet from '../../components/CustomizeReadingSheet';
+import CustomizeReadingSheet, {
+  type CustomizePreviewStanza,
+} from '../../components/CustomizeReadingSheet';
 import ProjectorModal from '../../components/ProjectorModal';
 import ShareSheet from '../../components/ShareSheet';
 import VerseDiscussionSheet from '../../components/VerseDiscussionSheet';
@@ -72,6 +75,8 @@ import AndroidReaderControls from '../../components/AndroidReaderControls';
 import { ANDROID_BOTTOM_BAR_HEIGHT, androidBottomInset } from '../../components/androidBottomLayout';
 import GlassSurface, { GlassGroup } from '../../components/GlassSurface';
 import GlassCloseButton from '../../components/GlassCloseButton';
+import AutoFitMeasureProbe from '../../components/AutoFitMeasureProbe';
+import HymnPeekPreview from '../../components/HymnPeekPreview';
 import LikeSparkBurst from '../../components/LikeSparkBurst';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { useAccessibilityPrefs } from '../../utils/useAccessibilityPrefs';
@@ -81,6 +86,16 @@ import { openFeedbackSheet } from '../../utils/feedback';
 import { useHymnCommunity } from '../../utils/hymnCommunity';
 import { showSuccessToast } from '../../utils/toast';
 import { renderWordSpacedLine } from '../../utils/wordSpacing';
+import { evaluateExternalRouteId } from '../../utils/hymnRouteSync';
+import {
+  MAX_AUTO_FIT_PHONE_PX,
+  MAX_AUTO_FIT_TABLET_PX,
+  type AutoFitLineCandidate,
+  buildAutoFitProbeKey,
+  computeExactFitFontSize,
+  estimateAutoFitFontSize,
+  findWidestCandidateLines,
+} from '../../utils/readerLayoutFit';
 import PageFlipTransition, {
   type FlipDirection,
   type PageFlipTransitionHandle,
@@ -146,13 +161,31 @@ export default function HymnDetail() {
   const { id: routeIdParam, playlistId, source, sort } = useLocalSearchParams();
   const routeId = String(Array.isArray(routeIdParam) ? routeIdParam[0] : (routeIdParam ?? ''));
   const [activeId, setActiveId] = useState(routeId);
-  const lastSyncedParamRef = useRef(routeId);
+  const activeIdRef = useRef(routeId);
+  const prevRouteIdRef = useRef(routeId);
+  const ownEmittedIdsRef = useRef<Set<string>>(new Set());
   const paramSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Sync external route pushes/links (e.g. MusicPlayer "Ver letra") while ignoring our own debounced setParams
+  // Sync external route pushes/links (e.g. MusicPlayer "Ver letra") while ignoring
+  // delayed out-of-order echoes from our own debounced `router.setParams` calls.
   useEffect(() => {
-    if (routeId && routeId !== lastSyncedParamRef.current) {
-      lastSyncedParamRef.current = routeId;
+    const decision = evaluateExternalRouteId({
+      routeId,
+      prevRouteId: prevRouteIdRef.current,
+      activeId: activeIdRef.current,
+      ownEmittedIds: ownEmittedIdsRef.current,
+    });
+    prevRouteIdRef.current = routeId;
+    if (decision.consumeOwnEcho) {
+      ownEmittedIdsRef.current.delete(routeId);
+    }
+    if (decision.adopt) {
+      if (paramSyncTimerRef.current) {
+        clearTimeout(paramSyncTimerRef.current);
+        paramSyncTimerRef.current = null;
+      }
+      ownEmittedIdsRef.current.clear();
+      activeIdRef.current = routeId;
       setActiveId(routeId);
     }
   }, [routeId]);
@@ -182,6 +215,8 @@ export default function HymnDetail() {
     readerWordSpacing,
     readerMarginOffset,
     readerTextAlign,
+    readerAutoFitWidth,
+    readerCenterBlock,
     toggleTheme,
   } = useTheme();
   const readerFonts = useMemo(
@@ -334,21 +369,28 @@ export default function HymnDetail() {
     isAdmin,
     react: reactToHymn,
     refresh: refreshHymnCommunity,
-  } = useHymnCommunity(String(id));
+  } = useHymnCommunity(isFocused && !isPreview ? String(id) : undefined);
 
   // Instant in-place hymn swap (avoids native UIViewController teardown/remount from router.replace)
-  // with debounced URL param sync so rapid taps stay 0-lag and external links stay consistent.
+  // with settled URL param sync so rapid forward/backward flipping never bounces to stale hymns.
   const commitNavigateToHymn = useCallback(
     (targetHymn: any, _dir?: FlipDirection) => {
       if (!targetHymn) return;
       const nextId = String(targetHymn.id);
+      activeIdRef.current = nextId;
       setActiveId(nextId);
       if (paramSyncTimerRef.current) clearTimeout(paramSyncTimerRef.current);
       paramSyncTimerRef.current = setTimeout(() => {
         paramSyncTimerRef.current = null;
-        lastSyncedParamRef.current = nextId;
+        if (activeIdRef.current !== nextId) return;
+        if (prevRouteIdRef.current === nextId) return;
+        ownEmittedIdsRef.current.add(nextId);
+        if (ownEmittedIdsRef.current.size > 8) {
+          const oldest = ownEmittedIdsRef.current.values().next().value;
+          if (oldest) ownEmittedIdsRef.current.delete(oldest);
+        }
         router.setParams({ id: nextId });
-      }, 150);
+      }, 450);
     },
     [router],
   );
@@ -448,7 +490,7 @@ export default function HymnDetail() {
 
   // ── Music Player via global context ──────────────────────────────────
   const { showFullPlayer, openPlayer, currentHymnId, miniPlayerHeight, setReaderFullscreen } = useNowPlaying();
-  const { reduceMotion } = useAccessibilityPrefs();
+  const { reduceMotion, reduceTransparency } = useAccessibilityPrefs();
 
   // ── Distraction-Free Fullscreen Reading Mode (Apple Books style) ─────
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -749,10 +791,128 @@ export default function HymnDetail() {
     if (hymn && isFocused && !isPreview) addRecent(String(hymn.id));
   }, [hymn, addRecent, isFocused, isPreview]);
 
-  const lyricFontSize = Math.round(22 * fontSizeMultiplier);
+  const stanzas = useMemo(
+    () => (hymn ? parseHymnStanzas(hymn.lyrics, hymnLanguage) : []),
+    [hymn, hymnLanguage],
+  );
+  const allHymnLineCandidates = useMemo<AutoFitLineCandidate[]>(() => {
+    const out: AutoFitLineCandidate[] = [];
+    for (const stanza of stanzas) {
+      for (const rawLine of stanza.text.split('\n')) {
+        const clean = rawLine.trim();
+        if (clean) out.push({ text: clean, isCoro: stanza.isCoro });
+      }
+    }
+    return out;
+  }, [stanzas]);
+  const customizePreviewStanzas = useMemo<CustomizePreviewStanza[]>(
+    () =>
+      stanzas.map((stanza) => ({
+        label: stanza.isCoro
+          ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
+          : String(stanza.verseNum),
+        isCoro: stanza.isCoro,
+        lines: stanza.text
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean),
+      })),
+    [hymnLanguage, stanzas],
+  );
+
+  const manualLyricFontSize = Math.round(22 * fontSizeMultiplier);
   const effectiveLineHeightMultiplier = readerCustomLayout
     ? lineHeightMultiplier
     : DEFAULT_LINE_HEIGHT_MULTIPLIER;
+  const effectiveLetterSpacingPct = readerCustomLayout ? readerLetterSpacing : 0;
+  const effectiveWordSpacing = readerCustomLayout ? readerWordSpacing : 0;
+  const effectivePaddingH = readerCustomLayout
+    ? Math.max(12, Math.min(48, Math.round(24 * (1 + readerMarginOffset / 100))))
+    : 24;
+  const readerContentWidth = IS_IPAD
+    ? Math.min(viewportWidth - insets.left - insets.right, 780)
+    : viewportWidth - insets.left - insets.right;
+  const readerAvailableWidth = Math.max(180, readerContentWidth - effectivePaddingH * 2);
+  const autoFitMaxPx = IS_IPAD ? MAX_AUTO_FIT_TABLET_PX : MAX_AUTO_FIT_PHONE_PX;
+
+  const activeProbeCandidates = useMemo(
+    () =>
+      readerAutoFitWidth && !isPreview
+        ? findWidestCandidateLines(
+            allHymnLineCandidates,
+            3,
+            effectiveLetterSpacingPct,
+            effectiveWordSpacing,
+          )
+        : [],
+    [
+      allHymnLineCandidates,
+      effectiveLetterSpacingPct,
+      effectiveWordSpacing,
+      isPreview,
+      readerAutoFitWidth,
+    ],
+  );
+  const activeProbeKey = useMemo(
+    () =>
+      readerAutoFitWidth && !isPreview
+        ? buildAutoFitProbeKey({
+            candidates: activeProbeCandidates,
+            fontStyle: readerFontStyle,
+            boldText: readerBoldText,
+            letterSpacingPct: effectiveLetterSpacingPct,
+            wordSpacingPct: effectiveWordSpacing,
+          })
+        : '',
+    [
+      activeProbeCandidates,
+      effectiveLetterSpacingPct,
+      effectiveWordSpacing,
+      isPreview,
+      readerAutoFitWidth,
+      readerBoldText,
+      readerFontStyle,
+    ],
+  );
+  const [measuredProbe, setMeasuredProbe] = useState<{ key: string; width: number } | null>(null);
+  const handleMeasuredProbe = useCallback((key: string, width: number) => {
+    setMeasuredProbe((prev) =>
+      prev && prev.key === key && Math.abs(prev.width - width) < 0.5 ? prev : { key, width },
+    );
+  }, []);
+
+  const lyricFontSize = useMemo(() => {
+    if (!readerAutoFitWidth) return manualLyricFontSize;
+    if (measuredProbe && measuredProbe.key === activeProbeKey && measuredProbe.width > 0) {
+      return computeExactFitFontSize({
+        measuredWidth: measuredProbe.width,
+        availableWidth: readerAvailableWidth,
+        maxPx: autoFitMaxPx,
+      });
+    }
+    return estimateAutoFitFontSize({
+      lines: allHymnLineCandidates,
+      availableWidth: readerAvailableWidth,
+      fontStyle: readerFontStyle,
+      boldText: readerBoldText,
+      letterSpacingPct: effectiveLetterSpacingPct,
+      wordSpacingPct: effectiveWordSpacing,
+      maxPx: autoFitMaxPx,
+    });
+  }, [
+    activeProbeKey,
+    allHymnLineCandidates,
+    autoFitMaxPx,
+    effectiveLetterSpacingPct,
+    effectiveWordSpacing,
+    manualLyricFontSize,
+    measuredProbe,
+    readerAutoFitWidth,
+    readerAvailableWidth,
+    readerBoldText,
+    readerFontStyle,
+  ]);
+
   const lyricLineHeight = Math.round(lyricFontSize * effectiveLineHeightMultiplier);
   // Keep CoreText line box >= 1.24× so Line 1 ascenders & Spanish diacritics (¡ÁÉÍÓÚ)
   // NEVER slice off at compact line-spacing (0.85×–1.20×); pull lines 2+ upward cleanly.
@@ -768,18 +928,15 @@ export default function HymnDetail() {
   const effectiveLetterSpacing = readerCustomLayout
     ? (lyricFontSize * readerLetterSpacing) / 100
     : 0;
-  const effectiveWordSpacing = readerCustomLayout ? readerWordSpacing : 0;
-  const effectivePaddingH = readerCustomLayout
-    ? Math.max(12, Math.min(48, Math.round(24 * (1 + readerMarginOffset / 100))))
-    : 24;
-  // Floating transparent header means the scroll & page-curl canvas fills the full screen
-  // edge-to-edge (zero opaque top bar blocking lyrics in Normal or Fullscreen Focus mode).
+  // Clear top padding beneath the frosted Liquid Glass header container (full-bleed in Fullscreen Focus)
   const readerTopPad = isPreview
     ? 0
     : isFullscreen
       ? Math.max(insets.top, 18) + 8
-      : insets.top + 52;
+      : insets.top + 60;
   const effectiveTextAlign = readerCustomLayout ? readerTextAlign : 'center';
+  const isBlockCentered =
+    readerCustomLayout && readerTextAlign === 'left' && readerCenterBlock;
   const effectiveAlignItems = effectiveTextAlign === 'left' ? ('flex-start' as const) : ('center' as const);
   // Theme-reactive coro label colour: Sacred Ink burgundy in light, warm cream-white in dark
   const CORO_COLOR = isDarkMode ? '#FCF9F2' : '#6e1619';
@@ -808,6 +965,37 @@ export default function HymnDetail() {
         ? parsedPreviewStanzas
         : parsedPreviewStanzas.slice(0, 5);
       const previewTitleSize = computeSingleLineTitleSize(localizedPreview.title, viewportWidth);
+      const isActiveHymnPreview = Boolean(hymn && String(hymnData.id) === String(hymn.id));
+      let previewFontSize = manualLyricFontSize;
+      if (readerAutoFitWidth) {
+        if (isActiveHymnPreview) {
+          previewFontSize = lyricFontSize;
+        } else {
+          const allPreviewLines: AutoFitLineCandidate[] = [];
+          for (const st of parsedPreviewStanzas) {
+            for (const rawLine of st.text.split('\n')) {
+              const clean = rawLine.trim();
+              if (clean) allPreviewLines.push({ text: clean, isCoro: st.isCoro });
+            }
+          }
+          previewFontSize = estimateAutoFitFontSize({
+            lines: allPreviewLines,
+            availableWidth: readerAvailableWidth,
+            fontStyle: readerFontStyle,
+            boldText: readerBoldText,
+            letterSpacingPct: effectiveLetterSpacingPct,
+            wordSpacingPct: effectiveWordSpacing,
+            maxPx: autoFitMaxPx,
+          });
+        }
+      }
+      const previewTargetLH = Math.round(previewFontSize * effectiveLineHeightMultiplier);
+      const previewSafeLH = Math.max(previewTargetLH, Math.round(previewFontSize * 1.24));
+      const previewTightOffset =
+        previewTargetLH < previewSafeLH ? previewTargetLH - previewSafeLH : 0;
+      const previewLetterSpacing = readerCustomLayout
+        ? (previewFontSize * readerLetterSpacing) / 100
+        : 0;
       const bgStyle = options?.transparentBg
         ? styles.previewTransparent
         : { backgroundColor: theme.background };
@@ -864,52 +1052,65 @@ export default function HymnDetail() {
             ) : null}
           </View>
 
-          <View style={styles.lyricsArea}>
-            {previewStanzas.map((stanza, idx) => (
-              <View
-                key={idx}
-                style={[
-                  styles.stanzaBlock,
-                  { alignItems: effectiveAlignItems },
-                  idx < previewStanzas.length - 1 && { marginBottom: stanzaMarginBottom },
-                ]}
-              >
-                <Text
+          <View style={[styles.lyricsArea, isBlockCentered && styles.lyricsAreaCentered]}>
+            <View style={isBlockCentered ? styles.centeredLyricsColumn : styles.fullWidthColumn}>
+              {previewStanzas.map((stanza, idx) => (
+                <View
+                  key={idx}
                   style={[
-                    styles.stanzaLabel,
-                    { marginBottom: stanzaLabelMarginBottom, alignSelf: 'center', textAlign: 'center' },
-                    stanza.isCoro
-                      ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
-                      : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
+                    isBlockCentered ? styles.stanzaBlockCentered : styles.stanzaBlock,
+                    !isBlockCentered && { alignItems: effectiveAlignItems },
+                    idx < previewStanzas.length - 1 && { marginBottom: stanzaMarginBottom },
                   ]}
                 >
-                  {stanza.isCoro
-                    ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
-                    : String(stanza.verseNum)}
-                </Text>
-                <View style={[styles.stanzaLinesWrap, { alignItems: effectiveAlignItems }]}>
-                  {stanza.text.split('\n').map((line, lineIdx) => (
-                    <Text
-                      key={lineIdx}
-                      style={[
-                        styles.stanzaText,
-                        stanza.isCoro ? [styles.stanzaTextCoro, readerFonts.coro] : readerFonts.lyric,
-                        {
-                          color: theme.onSurface,
-                          fontSize: lyricFontSize,
-                          lineHeight: safeLyricLineHeight,
-                          marginTop: lineIdx === 0 ? 0 : tightLineOffset,
-                          letterSpacing: effectiveLetterSpacing,
-                          textAlign: effectiveTextAlign,
-                        },
-                      ]}
-                    >
-                      {renderWordSpacedLine(line, lyricFontSize, effectiveWordSpacing, effectiveLetterSpacing)}
-                    </Text>
-                  ))}
+                  <Text
+                    style={[
+                      styles.stanzaLabel,
+                      { marginBottom: stanzaLabelMarginBottom, alignSelf: 'center', textAlign: 'center' },
+                      stanza.isCoro
+                        ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
+                        : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
+                    ]}
+                  >
+                    {stanza.isCoro
+                      ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
+                      : String(stanza.verseNum)}
+                  </Text>
+                  <View
+                    style={
+                      isBlockCentered
+                        ? styles.stanzaLinesWrapCentered
+                        : [styles.stanzaLinesWrap, { alignItems: effectiveAlignItems }]
+                    }
+                  >
+                    {stanza.text.split('\n').map((line, lineIdx) => (
+                      <Text
+                        key={lineIdx}
+                        style={[
+                          isBlockCentered ? styles.stanzaTextCenteredBlock : styles.stanzaText,
+                          stanza.isCoro ? [styles.stanzaTextCoro, readerFonts.coro] : readerFonts.lyric,
+                          {
+                            color: theme.onSurface,
+                            fontSize: previewFontSize,
+                            lineHeight: previewSafeLH,
+                            marginTop: lineIdx === 0 ? 0 : previewTightOffset,
+                            letterSpacing: previewLetterSpacing,
+                            textAlign: effectiveTextAlign,
+                          },
+                        ]}
+                      >
+                        {renderWordSpacedLine(
+                          line,
+                          previewFontSize,
+                          effectiveWordSpacing,
+                          previewLetterSpacing,
+                        )}
+                      </Text>
+                    ))}
+                  </View>
                 </View>
-              </View>
-            ))}
+              ))}
+            </View>
           </View>
 
           <View style={[styles.hymnFooter, { borderTopColor: theme.outlineVariant + '1A' }]}>
@@ -956,44 +1157,53 @@ export default function HymnDetail() {
     [
       CORO_COLOR,
       TITLE_COLOR,
+      autoFitMaxPx,
       backScrollAnimatedStyle,
       effectiveAlignItems,
-      effectiveLetterSpacing,
+      effectiveLetterSpacingPct,
+      effectiveLineHeightMultiplier,
       effectivePaddingH,
       effectiveTextAlign,
       effectiveWordSpacing,
       headerMarginBottom,
+      hymn,
       hymnLanguage,
+      isBlockCentered,
       lyricFontSize,
+      manualLyricFontSize,
       numberLabel,
       numberMarginBottom,
+      readerAutoFitWidth,
+      readerAvailableWidth,
+      readerBoldText,
+      readerCustomLayout,
+      readerFontStyle,
       readerFonts,
+      readerLetterSpacing,
       readerTopPad,
-      safeLyricLineHeight,
       stanzaLabelMarginBottom,
       stanzaMarginBottom,
       t.appName,
       theme,
-      tightLineOffset,
       viewportWidth,
     ],
   );
 
   const prevPagePreview = useMemo(
-    () => renderStaticHymnPreview(prevHymn),
-    [prevHymn, renderStaticHymnPreview],
+    () => (isFocused && !isPreview ? renderStaticHymnPreview(prevHymn) : null),
+    [isFocused, isPreview, prevHymn, renderStaticHymnPreview],
   );
   const prevBackPreview = useMemo(
-    () => renderStaticHymnPreview(prevHymn, { transparentBg: true }),
-    [prevHymn, renderStaticHymnPreview],
+    () => (isFocused && !isPreview ? renderStaticHymnPreview(prevHymn, { transparentBg: true }) : null),
+    [isFocused, isPreview, prevHymn, renderStaticHymnPreview],
   );
   const nextPagePreview = useMemo(
-    () => renderStaticHymnPreview(nextHymn),
-    [nextHymn, renderStaticHymnPreview],
+    () => (isFocused && !isPreview ? renderStaticHymnPreview(nextHymn) : null),
+    [isFocused, isPreview, nextHymn, renderStaticHymnPreview],
   );
   const currentBackPreview = useMemo(
-    () => renderStaticHymnPreview(rawHymn, { transparentBg: true, syncScroll: true }),
-    [rawHymn, renderStaticHymnPreview],
+    () => (isFocused && !isPreview ? renderStaticHymnPreview(rawHymn, { transparentBg: true, syncScroll: true }) : null),
+    [isFocused, isPreview, rawHymn, renderStaticHymnPreview],
   );
 
   if (!hymn) {
@@ -1011,7 +1221,6 @@ export default function HymnDetail() {
     );
   }
 
-  const stanzas = parseHymnStanzas(hymn.lyrics, hymnLanguage);
   const activeTitleSize = computeSingleLineTitleSize(hymn.title, viewportWidth);
   const hymnIsFav = isFavorite(String(hymn.id));
   const cloudActive = Boolean(user) || hymnIsFav || hymnSummary.myReaction !== 0;
@@ -1399,6 +1608,10 @@ export default function HymnDetail() {
     </View>
   );
 
+  if (isPreview) {
+    return <HymnPeekPreview hymnId={String(id)} />;
+  }
+
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <Stack.Screen options={screenOptions} />
@@ -1425,6 +1638,18 @@ export default function HymnDetail() {
           </View>
         </View>
       ) : null}
+
+      {/* ── Hidden CoreText probe for exact single-line Auto-fit font sizing ── */}
+      <AutoFitMeasureProbe
+        enabled={readerAutoFitWidth && isFocused && !isPreview}
+        probeKey={activeProbeKey}
+        candidates={activeProbeCandidates}
+        lyricFont={readerFonts.lyric}
+        coroFont={readerFonts.coro}
+        letterSpacingPct={effectiveLetterSpacingPct}
+        wordSpacingPct={effectiveWordSpacing}
+        onMeasuredWidth={handleMeasuredProbe}
+      />
 
       {/* ── 120fps 3-Layer Physical Paper-Curl Reader Canvas (full edge-to-edge height) ── */}
       <PageFlipTransition
@@ -1510,52 +1735,60 @@ export default function HymnDetail() {
             </View>
 
             {/* ─── Optically Centered / Custom-Aligned Stanzas ──────────────────────── */}
-            <View style={styles.lyricsArea}>
-              {stanzas.map((stanza, idx) => (
-                <View
-                  key={idx}
-                  style={[
-                    styles.stanzaBlock,
-                    { alignItems: effectiveAlignItems },
-                    idx < stanzas.length - 1 && { marginBottom: stanzaMarginBottom },
-                  ]}
-                >
-                  <Text
+            <View style={[styles.lyricsArea, isBlockCentered && styles.lyricsAreaCentered]}>
+              <View style={isBlockCentered ? styles.centeredLyricsColumn : undefined}>
+                {stanzas.map((stanza, idx) => (
+                  <View
+                    key={idx}
                     style={[
-                      styles.stanzaLabel,
-                      { marginBottom: stanzaLabelMarginBottom, alignSelf: 'center', textAlign: 'center' },
-                      stanza.isCoro
-                        ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
-                        : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
+                      isBlockCentered ? styles.stanzaBlockCentered : styles.stanzaBlock,
+                      !isBlockCentered && { alignItems: effectiveAlignItems },
+                      idx < stanzas.length - 1 && { marginBottom: stanzaMarginBottom },
                     ]}
                   >
-                    {stanza.isCoro
-                      ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
-                      : String(stanza.verseNum)}
-                  </Text>
-                  <View style={[styles.stanzaLinesWrap, { alignItems: effectiveAlignItems }]}>
-                    {stanza.text.split('\n').map((line, lineIdx) => (
-                      <Text
-                        key={lineIdx}
-                        style={[
-                          styles.stanzaText,
-                          stanza.isCoro ? [styles.stanzaTextCoro, readerFonts.coro] : readerFonts.lyric,
-                          {
-                            color: theme.onSurface,
-                            fontSize: lyricFontSize,
-                            lineHeight: safeLyricLineHeight,
-                            marginTop: lineIdx === 0 ? 0 : tightLineOffset,
-                            letterSpacing: effectiveLetterSpacing,
-                            textAlign: effectiveTextAlign,
-                          },
-                        ]}
-                      >
-                        {renderWordSpacedLine(line, lyricFontSize, effectiveWordSpacing, effectiveLetterSpacing)}
-                      </Text>
-                    ))}
+                    <Text
+                      style={[
+                        styles.stanzaLabel,
+                        { marginBottom: stanzaLabelMarginBottom, alignSelf: 'center', textAlign: 'center' },
+                        stanza.isCoro
+                          ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
+                          : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
+                      ]}
+                    >
+                      {stanza.isCoro
+                        ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
+                        : String(stanza.verseNum)}
+                    </Text>
+                    <View
+                      style={
+                        isBlockCentered
+                          ? styles.stanzaLinesWrapCentered
+                          : [styles.stanzaLinesWrap, { alignItems: effectiveAlignItems }]
+                      }
+                    >
+                      {stanza.text.split('\n').map((line, lineIdx) => (
+                        <Text
+                          key={lineIdx}
+                          style={[
+                            isBlockCentered ? styles.stanzaTextCenteredBlock : styles.stanzaText,
+                            stanza.isCoro ? [styles.stanzaTextCoro, readerFonts.coro] : readerFonts.lyric,
+                            {
+                              color: theme.onSurface,
+                              fontSize: lyricFontSize,
+                              lineHeight: safeLyricLineHeight,
+                              marginTop: lineIdx === 0 ? 0 : tightLineOffset,
+                              letterSpacing: effectiveLetterSpacing,
+                              textAlign: effectiveTextAlign,
+                            },
+                          ]}
+                        >
+                          {renderWordSpacedLine(line, lyricFontSize, effectiveWordSpacing, effectiveLetterSpacing)}
+                        </Text>
+                      ))}
+                    </View>
                   </View>
-                </View>
-              ))}
+                ))}
+              </View>
             </View>
 
             {/* ─── Footer ──────────────────────────────────────────── */}
@@ -1597,28 +1830,49 @@ export default function HymnDetail() {
         </SafeAreaView>
       </PageFlipTransition>
 
-      {/* ─── Floating Transparent 3-Zone Reader Header (zero opaque bar; lyrics pass visibly underneath) ── */}
+      {/* ─── Frosted Liquid Glass 3-Zone Reader Header Container (blurs scrolling lyrics cleanly) ── */}
       {!isPreview ? (
         <Animated.View
-          pointerEvents={isFullscreen ? 'none' : 'box-none'}
+          pointerEvents={isFullscreen ? 'none' : 'auto'}
           style={[
             styles.headerContainer,
-            { paddingTop: insets.top },
+            {
+              paddingTop: insets.top,
+              borderBottomColor: isDarkMode
+                ? 'rgba(255,255,255,0.10)'
+                : 'rgba(23,18,17,0.08)',
+              backgroundColor:
+                Platform.OS === 'ios' && !reduceTransparency
+                  ? 'transparent'
+                  : isDarkMode
+                    ? 'rgba(6,6,8,0.95)'
+                    : 'rgba(252,249,242,0.96)',
+            },
             fsHeaderAnimStyle,
           ]}
         >
-          {/* Soft see-through feather gradient behind floating header (fades to 0% in Fullscreen Focus) */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={[
-              isDarkMode ? 'rgba(1,1,1,0.74)' : 'rgba(252,249,242,0.74)',
-              isDarkMode ? 'rgba(1,1,1,0.34)' : 'rgba(252,249,242,0.34)',
-              isDarkMode ? 'rgba(1,1,1,0.0)' : 'rgba(252,249,242,0.0)',
-            ]}
-            locations={[0, 0.62, 1]}
-            style={[styles.headerFeatherScrim, { height: insets.top + 60 }]}
-          />
-          <View pointerEvents="box-none" style={styles.header}>
+          {Platform.OS === 'ios' && !reduceTransparency ? (
+            <>
+              <BlurView
+                pointerEvents="none"
+                intensity={isDarkMode ? 76 : 82}
+                tint={isDarkMode ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
+                style={StyleSheet.absoluteFill}
+              />
+              <View
+                pointerEvents="none"
+                style={[
+                  StyleSheet.absoluteFill,
+                  {
+                    backgroundColor: isDarkMode
+                      ? 'rgba(6,6,8,0.62)'
+                      : 'rgba(252,249,242,0.74)',
+                  },
+                ]}
+              />
+            </>
+          ) : null}
+          <View style={styles.header}>
             <GlassCloseButton
               onPress={handleClose}
               accessibilityLabel={t.close}
@@ -2053,73 +2307,78 @@ export default function HymnDetail() {
         </Animated.View>
       ) : null}
 
-      {/* ─── Add to Playlist Modal ───────────────────────── */}
-      <AddToPlaylistModal
-        visible={playlistModalVisible}
-        onClose={() => setPlaylistModalVisible(false)}
-        hymnId={String(hymn.id)}
-      />
+      {isFocused ? (
+        <>
+          {/* ─── Add to Playlist Modal ───────────────────────── */}
+          <AddToPlaylistModal
+            visible={playlistModalVisible}
+            onClose={() => setPlaylistModalVisible(false)}
+            hymnId={String(hymn.id)}
+          />
 
-      {/* ─── Compact Floating Configurar Texto Liquid Glass Popover ── */}
-      <TextSizeSheet
-        visible={textSizeSheetVisible}
-        onClose={() => setTextSizeSheetVisible(false)}
-        onOpenCustomize={() => setCustomizeReadingVisible(true)}
-      />
+          {/* ─── Compact Floating Configurar Texto Liquid Glass Popover ── */}
+          <TextSizeSheet
+            visible={textSizeSheetVisible}
+            onClose={() => setTextSizeSheetVisible(false)}
+            onOpenCustomize={() => setCustomizeReadingVisible(true)}
+          />
 
-      {/* ─── Full Customize Reading Studio (live-previewing this exact hymn) ── */}
-      <CustomizeReadingSheet
-        visible={customizeReadingVisible}
-        onClose={() => setCustomizeReadingVisible(false)}
-        previewTitle={hymn.title}
-        previewLines={stanzas[0]?.text?.split('\n').filter(Boolean).slice(0, 4)}
-      />
+          {/* ─── Full Customize Reading Studio (live-previewing this exact hymn) ── */}
+          <CustomizeReadingSheet
+            visible={customizeReadingVisible}
+            onClose={() => setCustomizeReadingVisible(false)}
+            previewTitle={hymn.title}
+            previewStanzas={customizePreviewStanzas}
+            allHymnLines={allHymnLineCandidates}
+          />
 
-      {/* ─── Projector / Presentation Mode ───────────────── */}
-      <ProjectorModal
-        visible={projectorVisible}
-        onClose={() => setProjectorVisible(false)}
-        hymn={hymn}
-        stanzas={stanzas}
-        initialDarkMode={isDarkMode}
-        onSelectHymn={(nextId) => {
-          const target = ALL_HYMNS_BY_ID.get(String(nextId));
-          if (target) {
-            commitNavigateToHymn(target);
-          } else {
-            router.replace(`/hymn/${nextId}` as any);
-          }
-        }}
-      />
+          {/* ─── Projector / Presentation Mode ───────────────── */}
+          <ProjectorModal
+            visible={projectorVisible}
+            onClose={() => setProjectorVisible(false)}
+            hymn={hymn}
+            stanzas={stanzas}
+            initialDarkMode={isDarkMode}
+            onSelectHymn={(nextId) => {
+              const target = ALL_HYMNS_BY_ID.get(String(nextId));
+              if (target) {
+                commitNavigateToHymn(target);
+              } else {
+                router.replace(`/hymn/${nextId}` as any);
+              }
+            }}
+          />
 
-      {/* ─── Unified Share & Print PDF Sheet ─────────────── */}
-      <ShareSheet
-        visible={shareSheetVisible}
-        onClose={() => setShareSheetVisible(false)}
-        hymn={hymn}
-      />
+          {/* ─── Unified Share & Print PDF Sheet ─────────────── */}
+          <ShareSheet
+            visible={shareSheetVisible}
+            onClose={() => setShareSheetVisible(false)}
+            hymn={hymn}
+          />
 
-      {/* ─── Hymn Comments Discussion Sheet ──────────────── */}
-      <VerseDiscussionSheet
-        visible={commentsOpen}
-        onClose={() => {
-          setCommentsOpen(false);
-          void refreshHymnCommunity();
-        }}
-        verse={{
-          id: commentVerseId,
-          es: { ref: `${hymn.number} · ${hymn.title}`, text: '' },
-          en: { ref: `${hymn.number} · ${hymn.title}`, text: '' },
-        }}
-        titleOverride={{
-          es: strings.es.readerHymnCommentsTitle,
-          en: strings.en.readerHymnCommentsTitle,
-        }}
-        subtitleOverride={`${String(id).startsWith('E') ? t.readerChorusWord : t.readerHymnWord} ${hymn.number} · ${hymn.title}`}
-        onChanged={() => {
-          void refreshHymnCommunity();
-        }}
-      />
+          {/* ─── Hymn Comments Discussion Sheet ──────────────── */}
+          <VerseDiscussionSheet
+            visible={commentsOpen}
+            onClose={() => {
+              setCommentsOpen(false);
+              void refreshHymnCommunity();
+            }}
+            verse={{
+              id: commentVerseId,
+              es: { ref: `${hymn.number} · ${hymn.title}`, text: '' },
+              en: { ref: `${hymn.number} · ${hymn.title}`, text: '' },
+            }}
+            titleOverride={{
+              es: strings.es.readerHymnCommentsTitle,
+              en: strings.en.readerHymnCommentsTitle,
+            }}
+            subtitleOverride={`${String(id).startsWith('E') ? t.readerChorusWord : t.readerHymnWord} ${hymn.number} · ${hymn.title}`}
+            onChanged={() => {
+              void refreshHymnCommunity();
+            }}
+          />
+        </>
+      ) : null}
     </View>
   );
 }
@@ -2171,12 +2430,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 30,
-  },
-  headerFeatherScrim: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
+    overflow: 'hidden',
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   header: {
     flexDirection: 'row',
@@ -2454,14 +2709,36 @@ const styles = StyleSheet.create({
 
   lyricsArea: {
     // No `gap: 48` — `stanzaMarginBottom` on each stanzaBlock owns vertical rhythm cleanly
+    width: '100%',
+  },
+  lyricsAreaCentered: {
+    alignItems: 'center',
+  },
+  centeredLyricsColumn: {
+    alignSelf: 'center',
+    alignItems: 'stretch',
+    maxWidth: '100%',
+  },
+  fullWidthColumn: {
+    width: '100%',
   },
   stanzaBlock: {
     alignItems: 'center',
     overflow: 'visible',
   },
+  stanzaBlockCentered: {
+    alignItems: 'stretch',
+    maxWidth: '100%',
+    overflow: 'visible',
+  },
   stanzaLinesWrap: {
     width: '100%',
     alignItems: 'center',
+    overflow: 'visible',
+  },
+  stanzaLinesWrapCentered: {
+    alignItems: 'flex-start',
+    maxWidth: '100%',
     overflow: 'visible',
   },
   stanzaLabel: {
@@ -2487,6 +2764,11 @@ const styles = StyleSheet.create({
     ...fonts.regular,
     textAlign: 'center',
     width: '100%',
+  },
+  stanzaTextCenteredBlock: {
+    ...fonts.regular,
+    textAlign: 'left',
+    maxWidth: '100%',
   },
   stanzaTextCoro: {
     ...fonts.regularItalic,

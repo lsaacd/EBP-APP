@@ -163,6 +163,9 @@ export default function TextSizeSheet({
     readerWordSpacing,
     readerMarginOffset,
     readerTextAlign,
+    readerAutoFitWidth,
+    setReaderAutoFitWidth,
+    readerCenterBlock,
     resetReaderTypography,
   } = useTheme();
   const { t } = useLanguage();
@@ -213,9 +216,12 @@ export default function TextSizeSheet({
           Haptics.selectionAsync().catch(() => {});
         }
       }
+      if (readerAutoFitWidth) {
+        setReaderAutoFitWidth(false);
+      }
       setFontSizeMultiplier(clamped / BASE_PX);
     },
-    [isIOS, setFontSizeMultiplier],
+    [isIOS, readerAutoFitWidth, setFontSizeMultiplier, setReaderAutoFitWidth],
   );
 
   const applyLeading = useCallback(
@@ -430,11 +436,13 @@ export default function TextSizeSheet({
   const isDefaultFont = readerFontStyle === DEFAULT_READER_FONT_STYLE;
   const hasCustomAccessibility =
     readerBoldText ||
+    readerAutoFitWidth ||
     (readerCustomLayout &&
       (readerLetterSpacing !== DEFAULT_READER_LETTER_SPACING ||
         readerWordSpacing !== DEFAULT_READER_WORD_SPACING ||
         readerMarginOffset !== DEFAULT_READER_MARGIN_OFFSET ||
-        readerTextAlign !== DEFAULT_READER_TEXT_ALIGN));
+        readerTextAlign !== DEFAULT_READER_TEXT_ALIGN ||
+        readerCenterBlock));
   const isExtraFontActive =
     readerFontStyle !== 'serif' && readerFontStyle !== 'sans' && readerFontStyle !== 'rounded';
   const activeFontName = getReaderFontDisplayName(readerFontStyle, t);
@@ -590,20 +598,52 @@ export default function TextSizeSheet({
                 {t.textTabSize}
               </Text>
               <View style={styles.pxInlineWrap}>
-                <TextInput
-                  value={inputText}
-                  onChangeText={setDraftPx}
-                  onFocus={() => setDraftPx(String(currentPx))}
-                  onBlur={handleInputCommit}
-                  onSubmitEditing={handleInputCommit}
-                  keyboardType="number-pad"
-                  returnKeyType="done"
-                  maxLength={2}
-                  selectTextOnFocus
-                  style={[styles.rowValueInput, { color: theme.onSurface }]}
-                  accessibilityLabel={t.textSizeTitle}
-                />
-                <Text style={[styles.rowValueUnit, { color: labelMuted }]}>px</Text>
+                <Pressable
+                  onPress={() => {
+                    Haptics.haptic.selection();
+                    setReaderAutoFitWidth(!readerAutoFitWidth);
+                  }}
+                  hitSlop={6}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: readerAutoFitWidth }}
+                  accessibilityLabel={t.customizeAutoFitRow}
+                  style={({ pressed }) => [
+                    styles.autoChip,
+                    {
+                      backgroundColor: readerAutoFitWidth ? accentColor : trackBg,
+                      borderColor: readerAutoFitWidth ? accentColor : trackBorder,
+                      opacity: pressed ? 0.72 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.autoChipText,
+                      { color: readerAutoFitWidth ? accentInk : labelMuted },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {t.customizeAutoBadge}
+                  </Text>
+                </Pressable>
+                {!readerAutoFitWidth ? (
+                  <>
+                    <TextInput
+                      value={inputText}
+                      onChangeText={setDraftPx}
+                      onFocus={() => setDraftPx(String(currentPx))}
+                      onBlur={handleInputCommit}
+                      onSubmitEditing={handleInputCommit}
+                      keyboardType="number-pad"
+                      returnKeyType="done"
+                      maxLength={2}
+                      selectTextOnFocus
+                      style={[styles.rowValueInput, { color: theme.onSurface }]}
+                      accessibilityLabel={t.textSizeTitle}
+                    />
+                    <Text style={[styles.rowValueUnit, { color: labelMuted }]}>px</Text>
+                  </>
+                ) : null}
               </View>
             </View>
 
@@ -1025,6 +1065,20 @@ const styles = StyleSheet.create({
     ...fonts.sansSemiBold,
     fontSize: 14,
     letterSpacing: -0.15,
+  },
+  autoChip: {
+    height: 22,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 4,
+  },
+  autoChipText: {
+    ...fonts.sansSemiBold,
+    fontSize: 11,
+    letterSpacing: 0.1,
   },
   fontTilesRow: {
     flexDirection: 'row',

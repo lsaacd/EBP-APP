@@ -1266,32 +1266,39 @@ export default function CommunityModeration({
                             {button(
                               l("+ Photo (Gallery)", "+ Foto (Galería)"),
                               async () => {
-                                const urls = await pickAndUploadChurchPhotos({
-                                  source: "library",
-                                  remainingSlots: 10 - photos.length,
-                                  uploadBase64: async (b64) => {
-                                    const res = await api<{ url: string }>(
-                                      "/churches/photos/upload",
-                                      "POST",
-                                      { base64: b64 },
-                                    );
-                                    return res.url;
-                                  },
-                                  es,
-                                });
-                                if (urls.length > 0) {
+                                const { uploaded, failedCount, total, firstError } =
+                                  await pickAndUploadChurchPhotos({
+                                    source: "library",
+                                    remainingSlots: 10 - photos.length,
+                                    uploadBase64: async (b64) => {
+                                      const res = await api<{ url: string }>(
+                                        "/churches/photos/upload",
+                                        "POST",
+                                        { base64: b64 },
+                                      );
+                                      return res.url;
+                                    },
+                                    es,
+                                  });
+                                if (uploaded.length > 0) {
                                   const merged = [...photos];
-                                  for (const u of urls) {
+                                  for (const u of uploaded) {
                                     if (!merged.includes(u) && merged.length < 10) merged.push(u);
                                   }
                                   await saveChurchPhotos(merged);
+                                }
+                                if (failedCount > 0 && firstError) {
+                                  Alert.alert(
+                                    l("Partial upload", "Subida parcial"),
+                                    `${uploaded.length}/${total}: ${communityError(firstError, es)}`,
+                                  );
                                 }
                               },
                             )}
                             {button(
                               l("+ Photo (Camera)", "+ Foto (Cámara)"),
                               async () => {
-                                const urls = await pickAndUploadChurchPhotos({
+                                const { uploaded } = await pickAndUploadChurchPhotos({
                                   source: "camera",
                                   remainingSlots: 1,
                                   uploadBase64: async (b64) => {
@@ -1304,9 +1311,9 @@ export default function CommunityModeration({
                                   },
                                   es,
                                 });
-                                if (urls.length > 0) {
+                                if (uploaded.length > 0) {
                                   const merged = [...photos];
-                                  for (const u of urls) {
+                                  for (const u of uploaded) {
                                     if (!merged.includes(u) && merged.length < 10) merged.push(u);
                                   }
                                   await saveChurchPhotos(merged);

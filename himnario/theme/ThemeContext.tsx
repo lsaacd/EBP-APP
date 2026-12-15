@@ -32,6 +32,8 @@ export const MIN_READER_MARGIN_OFFSET = -50;
 export const MAX_READER_MARGIN_OFFSET = 80;
 export type ReaderTextAlign = 'center' | 'left';
 export const DEFAULT_READER_TEXT_ALIGN: ReaderTextAlign = 'center';
+export const DEFAULT_READER_AUTO_FIT_WIDTH = false;
+export const DEFAULT_READER_CENTER_BLOCK = false;
 
 interface ThemeContextType {
   theme: Theme;
@@ -58,6 +60,10 @@ interface ThemeContextType {
   setReaderMarginOffset: (pct: number) => void;
   readerTextAlign: ReaderTextAlign;
   setReaderTextAlign: (align: ReaderTextAlign) => void;
+  readerAutoFitWidth: boolean;
+  setReaderAutoFitWidth: (enabled: boolean) => void;
+  readerCenterBlock: boolean;
+  setReaderCenterBlock: (enabled: boolean) => void;
   resetReaderTypography: () => void;
 }
 
@@ -79,6 +85,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const [readerWordSpacing, setReaderWordSpacingState] = useState(DEFAULT_READER_WORD_SPACING);
   const [readerMarginOffset, setReaderMarginOffsetState] = useState(DEFAULT_READER_MARGIN_OFFSET);
   const [readerTextAlign, setReaderTextAlignState] = useState<ReaderTextAlign>(DEFAULT_READER_TEXT_ALIGN);
+  const [readerAutoFitWidth, setReaderAutoFitWidthState] = useState(DEFAULT_READER_AUTO_FIT_WIDTH);
+  const [readerCenterBlock, setReaderCenterBlockState] = useState(DEFAULT_READER_CENTER_BLOCK);
   const [isLoaded, setIsLoaded] = useState(false);
 
   const isDarkMode =
@@ -102,6 +110,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           'readerMarginOffset',
           'readerTextAlign',
           'readerWordSpacing',
+          'readerAutoFitWidth',
+          'readerCenterBlock',
         ]);
         const storedMode = entries[0]?.[1];
         const storedTheme = entries[1]?.[1];
@@ -114,6 +124,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         const storedMarginOffset = entries[8]?.[1];
         const storedTextAlign = entries[9]?.[1];
         const storedWordSpacing = entries[10]?.[1];
+        const storedAutoFitWidth = entries[11]?.[1];
+        const storedCenterBlock = entries[12]?.[1];
 
         if (storedMode === 'system' || storedMode === 'light' || storedMode === 'dark') {
           setAppearanceModeState(storedMode);
@@ -177,6 +189,12 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         }
         if (storedTextAlign === 'center' || storedTextAlign === 'left') {
           setReaderTextAlignState(storedTextAlign);
+        }
+        if (storedAutoFitWidth === 'true') {
+          setReaderAutoFitWidthState(true);
+        }
+        if (storedCenterBlock === 'true') {
+          setReaderCenterBlockState(true);
         }
       } catch (e) {
         console.error('Failed to load settings', e);
@@ -260,6 +278,20 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     AsyncStorage.setItem('readerTextAlign', readerTextAlign).catch(console.error);
   }, [readerTextAlign, isLoaded]);
 
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerAutoFitWidth', readerAutoFitWidth ? 'true' : 'false').catch(
+      console.error,
+    );
+  }, [readerAutoFitWidth, isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerCenterBlock', readerCenterBlock ? 'true' : 'false').catch(
+      console.error,
+    );
+  }, [readerCenterBlock, isLoaded]);
+
   const setAppearanceMode = useCallback((mode: AppearanceMode) => {
     setAppearanceModeState(mode);
   }, []);
@@ -342,6 +374,14 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     }
   }, []);
 
+  const setReaderAutoFitWidth = useCallback((enabled: boolean) => {
+    setReaderAutoFitWidthState(Boolean(enabled));
+  }, []);
+
+  const setReaderCenterBlock = useCallback((enabled: boolean) => {
+    setReaderCenterBlockState(Boolean(enabled));
+  }, []);
+
   const resetReaderTypography = useCallback(() => {
     setFontSizeMultiplierState(1.0);
     setLineHeightMultiplierState(DEFAULT_LINE_HEIGHT_MULTIPLIER);
@@ -352,6 +392,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     setReaderWordSpacingState(DEFAULT_READER_WORD_SPACING);
     setReaderMarginOffsetState(DEFAULT_READER_MARGIN_OFFSET);
     setReaderTextAlignState(DEFAULT_READER_TEXT_ALIGN);
+    setReaderAutoFitWidthState(DEFAULT_READER_AUTO_FIT_WIDTH);
+    setReaderCenterBlockState(DEFAULT_READER_CENTER_BLOCK);
   }, []);
 
   // ── Memoize theme object so consumers don't re-render on unrelated changes ─
@@ -387,6 +429,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setReaderMarginOffset,
       readerTextAlign,
       setReaderTextAlign,
+      readerAutoFitWidth,
+      setReaderAutoFitWidth,
+      readerCenterBlock,
+      setReaderCenterBlock,
       resetReaderTypography,
     }),
     [
@@ -414,6 +460,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setReaderMarginOffset,
       readerTextAlign,
       setReaderTextAlign,
+      readerAutoFitWidth,
+      setReaderAutoFitWidth,
+      readerCenterBlock,
+      setReaderCenterBlock,
       resetReaderTypography,
     ],
   );

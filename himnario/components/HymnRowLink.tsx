@@ -8,10 +8,9 @@
  *   Save/Remove Favorite, 1-tap Add/Remove to any Playlist, and Share Hymn.
  * - On Android / Web: Renders a standard `TouchableOpacity` with zero extra overhead.
  */
-import React, { useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   Platform,
-  Pressable,
   Share,
   StyleSheet,
   TouchableOpacity,
@@ -28,6 +27,7 @@ import { usePlaylists } from '../context/PlaylistsContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
 import { useLanguage } from '../context/LanguageContext';
 import { hasHymnAudio } from '../data/audioRegistry';
+import HymnPeekPreview, { getHymnPeekDimensions } from './HymnPeekPreview';
 
 export interface HymnRowLinkProps {
   hymn: {
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
   },
 });
 
-export default function HymnRowLink({
+function HymnRowLinkInner({
   hymn,
   href,
   style,
@@ -85,7 +85,7 @@ export default function HymnRowLink({
   const { isFavorite, toggleFavorite } = useFavorites();
   const { playlists, addHymnToPlaylist, removeHymnFromPlaylist } = usePlaylists();
   const { openPlayer } = useNowPlaying();
-  const [pressed, setPressed] = useState(false);
+  const peekDims = useMemo(() => (IS_IOS ? getHymnPeekDimensions() : null), []);
 
   const idStr = String(hymn.id);
   const canPlay = hasHymnAudio(idStr);
@@ -136,13 +136,22 @@ export default function HymnRowLink({
     );
   }
 
+  const previewStyle = peekDims
+    ? {
+        width: peekDims.width,
+        height: peekDims.height,
+        maxWidth: peekDims.width,
+        maxHeight: peekDims.height,
+        overflow: 'hidden' as const,
+      }
+    : undefined;
+
   return (
     <Link href={href} asChild>
       <Link.Trigger>
-        <Pressable
+        <TouchableOpacity
           style={styles.triggerFullWidth}
-          onPressIn={() => setPressed(true)}
-          onPressOut={() => setPressed(false)}
+          activeOpacity={activeOpacity}
           onPress={(event: GestureResponderEvent) => {
             if (!claimHymnNavigationSlot()) {
               event?.preventDefault?.();
@@ -152,13 +161,17 @@ export default function HymnRowLink({
             onNavigate?.();
           }}
         >
-          <View style={[style, pressed && { opacity: activeOpacity }]}>
-            {children}
-          </View>
-        </Pressable>
+          <View style={style}>{children}</View>
+        </TouchableOpacity>
       </Link.Trigger>
 
-      <Link.Preview />
+      <Link.Preview style={previewStyle}>
+        <HymnPeekPreview
+          hymnId={idStr}
+          width={peekDims?.width}
+          height={peekDims?.height}
+        />
+      </Link.Preview>
 
       <Link.Menu title={`${hymn.number}. ${hymn.title}`}>
         {canPlay ? (
@@ -251,3 +264,6 @@ export default function HymnRowLink({
     </Link>
   );
 }
+
+const HymnRowLink = React.memo(HymnRowLinkInner);
+export default HymnRowLink;

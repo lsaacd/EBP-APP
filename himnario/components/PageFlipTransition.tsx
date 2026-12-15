@@ -241,7 +241,43 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
     }, [hasPrev, hasNext, svHasNext, svHasPrev]);
 
     const safetyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const coverClearRaf1Ref = useRef<number | null>(null);
+    const coverClearRaf2Ref = useRef<number | null>(null);
     const turnTokenRef = useRef(0);
+    const [settledCover, setSettledCover] = useState<React.ReactNode | null>(null);
+    const latestPrevNodeRef = useRef<React.ReactNode | null>(null);
+    const latestNextNodeRef = useRef<React.ReactNode | null>(null);
+
+    const clearCoverTimers = useCallback(() => {
+      if (coverClearRaf1Ref.current !== null) {
+        cancelAnimationFrame(coverClearRaf1Ref.current);
+        coverClearRaf1Ref.current = null;
+      }
+      if (coverClearRaf2Ref.current !== null) {
+        cancelAnimationFrame(coverClearRaf2Ref.current);
+        coverClearRaf2Ref.current = null;
+      }
+    }, []);
+
+    const clearSettledCoverNow = useCallback(() => {
+      clearCoverTimers();
+      setSettledCover(null);
+    }, [clearCoverTimers]);
+
+    const scheduleClearSettledCover = useCallback(() => {
+      clearCoverTimers();
+      // Wait 2 UI frames after `pageKey` commits so Reanimated's UI-thread
+      // `svActive = 0` reset and the new `children` frame are 100% painted
+      // before unmasking (eliminates 1-frame flashes of adjacent hymns).
+      coverClearRaf1Ref.current = requestAnimationFrame(() => {
+        coverClearRaf1Ref.current = null;
+        coverClearRaf2Ref.current = requestAnimationFrame(() => {
+          coverClearRaf2Ref.current = null;
+          setSettledCover(null);
+        });
+      });
+    }, [clearCoverTimers]);
+
     const clearSafetyTimer = useCallback(() => {
       if (safetyResetTimerRef.current) {
         clearTimeout(safetyResetTimerRef.current);
@@ -259,12 +295,20 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       svActive.set(0);
     }, [clearSafetyTimer, svActive, svAnimT, svAnimating, svUseArc]);
 
-    // Reset synchronously on pageKey commit so there is zero 1-frame flash between underlay and new active page
+    // Reset synchronously on pageKey commit and release the pixel-matched handoff cover
+    // once the UI thread has settled `svActive = 0` on the new hymn.
     useLayoutEffect(() => {
       resetToRest();
-    }, [pageKey, resetToRest]);
+      scheduleClearSettledCover();
+    }, [pageKey, resetToRest, scheduleClearSettledCover]);
 
-    useEffect(() => clearSafetyTimer, [clearSafetyTimer]);
+    useEffect(
+      () => () => {
+        clearSafetyTimer();
+        clearCoverTimers();
+      },
+      [clearCoverTimers, clearSafetyTimer],
+    );
 
     const handleLayout = useCallback(
       (e: LayoutChangeEvent) => {
@@ -287,13 +331,36 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           return;
         }
         clearSafetyTimer();
+        clearCoverTimers();
+        // Freeze the already-visible target page on top while `children` swaps
+        // and Reanimated settles `svActive = 0` on the UI thread (zero flash!).
+        const handoffNode =
+          dir === 'right' ? latestNextNodeRef.current : latestPrevNodeRef.current;
+        if (handoffNode) {
+          setSettledCover(handoffNode);
+        }
+        cancelAnimation(svAnimT);
+        svUseArc.set(0);
+        svAnimT.set(0);
+        svAnimating.set(0);
+        svActive.set(0);
         // Safety fallback in case parent chooses not to change pageKey
         safetyResetTimerRef.current = setTimeout(() => {
           resetToRest();
-        }, 650);
+          setSettledCover(null);
+        }, 280);
         onSwipeFlip?.(dir);
       },
-      [clearSafetyTimer, onSwipeFlip, resetToRest],
+      [
+        clearCoverTimers,
+        clearSafetyTimer,
+        onSwipeFlip,
+        resetToRest,
+        svActive,
+        svAnimT,
+        svAnimating,
+        svUseArc,
+      ],
     );
 
     // Imperative programmatic page-curl turn (snappy & interruptible for rapid `< prev` / `next >` taps)
@@ -301,6 +368,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       ref,
       () => ({
         cancel() {
+          clearSettledCoverNow();
           resetToRest();
         },
         turn(dir: FlipDirection, opts?: { duration?: number }): boolean {
@@ -308,6 +376,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           if (dirNum > 0 && !hasNext) return false;
           if (dirNum < 0 && !hasPrev) return false;
 
+          clearSettledCoverNow();
           clearSafetyTimer();
           cancelAnimation(svAnimT);
           const myToken = ++turnTokenRef.current;
@@ -360,6 +429,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       }),
       [
         clearSafetyTimer,
+        clearSettledCoverNow,
         hasNext,
         hasPrev,
         notifyFlipComplete,
@@ -419,6 +489,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
         }
         svPy.value = midSide ? (isTop ? 12 : H - 12) : Math.max(2, Math.min(H - 2, relY));
         svActive.value = 1;
+        runOnJS(clearSettledCoverNow)();
       })
       .onUpdate((e) => {
         'worklet';
@@ -956,6 +1027,13 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       ? ['rgba(0,0,0,0.62)', 'rgba(0,0,0,0.18)', 'rgba(0,0,0,0)']
       : ['rgba(22,14,10,0.18)', 'rgba(22,14,10,0.045)', 'rgba(22,14,10,0)'];
 
+    const prevRenderedNode = hasPrev && renderPrevPage ? renderPrevPage() : null;
+    const nextRenderedNode = hasNext && renderNextPage ? renderNextPage() : null;
+    useLayoutEffect(() => {
+      latestPrevNodeRef.current = prevRenderedNode;
+      latestNextNodeRef.current = nextRenderedNode;
+    }, [nextRenderedNode, prevRenderedNode]);
+
     return (
       <GestureDetector gesture={panGesture}>
         <View
@@ -963,7 +1041,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           onLayout={handleLayout}
         >
           {/* Layer 1A: Revealed Next Hymn Underlay (stationary underneath during right-to-left curl) */}
-          {hasNext && renderNextPage ? (
+          {nextRenderedNode ? (
             <Animated.View
               pointerEvents="none"
               style={[
@@ -973,7 +1051,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
                 nextUnderlayStyle,
               ]}
             >
-              {renderNextPage()}
+              {nextRenderedNode}
             </Animated.View>
           ) : null}
 
@@ -1085,7 +1163,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           ) : null}
 
           {/* Layer 2B: Apple Books Inverted Previous Page Unfold (rolls in left-to-right OVER current page) */}
-          {hasPrev && renderPrevPage ? (
+          {prevRenderedNode ? (
             <Animated.View
               collapsable={false}
               pointerEvents="none"
@@ -1103,7 +1181,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
                   prevFrontStyle,
                 ]}
               >
-                {renderPrevPage()}
+                {prevRenderedNode}
               </Animated.View>
             </Animated.View>
           ) : null}
@@ -1203,6 +1281,21 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
               style={StyleSheet.absoluteFill}
             />
           </Animated.View>
+
+          {/* Zero-flash 2-frame handoff cover holding the completed target page pixel-for-pixel
+              while Reanimated settles `svActive = 0` and React swaps `children` underneath. */}
+          {settledCover ? (
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                styles.settledCover,
+                { backgroundColor: resolvedPageBg },
+              ]}
+            >
+              {settledCover}
+            </View>
+          ) : null}
         </View>
       </GestureDetector>
     );
@@ -1317,5 +1410,9 @@ const styles = StyleSheet.create({
     left: 0,
     width: 26,
     zIndex: 7,
+  },
+  settledCover: {
+    zIndex: 8,
+    overflow: 'hidden',
   },
 });

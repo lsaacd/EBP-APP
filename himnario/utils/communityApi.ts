@@ -40,7 +40,7 @@ export function useCommunityApi() {
         path === "/churches/photos/upload" || path === "/auth/avatar";
       const timeout = setTimeout(
         () => controller.abort(),
-        isUpload ? 30000 : 12000,
+        isUpload ? 45000 : 12000,
       );
       try {
         const response = await fetch(`${AUTH_SYNC_API_URL}${path}`, {

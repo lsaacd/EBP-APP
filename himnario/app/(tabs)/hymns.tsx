@@ -75,9 +75,74 @@ import {
   type SearchResult,
 } from '../../utils/search-engine';
 import { getHymnScrollerLabel } from '../../utils/hymnScrollerLabel';
+import {
+  RECENT_SEARCHES_STORAGE_KEY,
+  parseStoredRecentSearches,
+  recordRecentHymnEntry,
+  recordRecentQueryEntry,
+  removeRecentSearchEntry,
+  type RecentSearchEntry,
+} from '../../utils/recentSearches';
 
 const ALPHABET = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
 const SYSTEM_FONT = Platform.OS === 'ios' ? undefined : 'sans-serif';
+
+const IndiceHymnRow = React.memo(function IndiceHymnRow({
+  hymn,
+  rowHeight,
+  isSaved,
+  textColor,
+  primaryColor,
+  dotColor,
+}: {
+  hymn: any;
+  rowHeight: number;
+  isSaved: boolean;
+  textColor: string;
+  primaryColor: string;
+  dotColor: string;
+}) {
+  return (
+    <View style={styles.indiceRowOuter}>
+      <HymnRowLink
+        hymn={hymn}
+        href={`/hymn/${hymn.id}`}
+        style={[styles.indiceItemRow, { height: rowHeight }]}
+        activeOpacity={0.7}
+      >
+        <Text
+          style={[styles.indiceItemTitle, { color: textColor }]}
+          numberOfLines={1}
+        >
+          {hymn.title}
+        </Text>
+        {isSaved ? (
+          <View style={styles.indiceSavedIcon}>
+            <AppMenuIcon
+              ios="arrow.down.circle.fill"
+              android="offline-pin"
+              size={14}
+              color={primaryColor}
+            />
+          </View>
+        ) : null}
+        <View
+          style={[
+            styles.indiceDotsWrapper,
+            {
+              borderBottomWidth: 1,
+              borderStyle: 'dotted',
+              borderColor: dotColor,
+            },
+          ]}
+        />
+        <Text style={[styles.indiceItemNumber, { color: textColor }]}>
+          {hymn.number}
+        </Text>
+      </HymnRowLink>
+    </View>
+  );
+});
 
 const himnosSearchEngineEs = createSearchEngine(hymnsData as any[]);
 const estribillosSearchEngineEs = createSearchEngine(estribillosData as any[]);
@@ -169,7 +234,7 @@ export default function HymnListScreen() {
   const sidebarTrackRef = useRef<React.ComponentRef<typeof View>>(null);
   const { currentHymnId, miniPlayerHeight, showFullPlayer, openPlayer } = useNowPlaying();
   const [isFocused, setIsFocused] = useState(false);
-  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [recentEntries, setRecentEntries] = useState<RecentSearchEntry[]>([]);
   const blurAnim = useSharedValue(0);
   const bubbleAnimStyle = useAnimatedStyle(() => ({ opacity: bubbleOpacity.value }));
   const blurOverlayAnimStyle = useAnimatedStyle(() => ({ opacity: blurAnim.value }));
@@ -182,39 +247,56 @@ export default function HymnListScreen() {
   const [overlayMounted, setOverlayMounted] = useState(isSearchActive);
 
   useEffect(() => {
-    void AsyncStorage.getItem('@ebp_recent_searches')
+    void AsyncStorage.getItem(RECENT_SEARCHES_STORAGE_KEY)
       .then((raw) => {
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          setRecentSearches(parsed.filter((s) => typeof s === 'string' && s.trim()).slice(0, 5));
-        }
+        const parsed = parseStoredRecentSearches(raw);
+        if (parsed.length > 0) setRecentEntries(parsed);
       })
       .catch(() => {});
   }, []);
 
-  const recordRecentSearch = useCallback((rawQuery: string) => {
+  const recordRecentHymn = useCallback(
+    (hymn: { id: string | number; number: string | number; title: string }) => {
+      setRecentEntries((prev) => {
+        const next = recordRecentHymnEntry(prev, hymn);
+        void AsyncStorage.setItem(
+          RECENT_SEARCHES_STORAGE_KEY,
+          JSON.stringify(next),
+        ).catch(() => {});
+        return next;
+      });
+    },
+    [],
+  );
+
+  const recordRecentQuery = useCallback((rawQuery: string) => {
     const clean = rawQuery.trim();
     if (!clean) return;
-    setRecentSearches((prev) => {
-      const next = [clean, ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())].slice(0, 5);
-      void AsyncStorage.setItem('@ebp_recent_searches', JSON.stringify(next)).catch(() => {});
+    setRecentEntries((prev) => {
+      const next = recordRecentQueryEntry(prev, clean);
+      void AsyncStorage.setItem(
+        RECENT_SEARCHES_STORAGE_KEY,
+        JSON.stringify(next),
+      ).catch(() => {});
       return next;
     });
   }, []);
 
-  const removeRecentSearch = useCallback((termToRemove: string) => {
-    setRecentSearches((prev) => {
-      const next = prev.filter((item) => item !== termToRemove);
-      void AsyncStorage.setItem('@ebp_recent_searches', JSON.stringify(next)).catch(() => {});
+  const removeRecentSearch = useCallback((keyToRemove: string) => {
+    setRecentEntries((prev) => {
+      const next = removeRecentSearchEntry(prev, keyToRemove);
+      void AsyncStorage.setItem(
+        RECENT_SEARCHES_STORAGE_KEY,
+        JSON.stringify(next),
+      ).catch(() => {});
       return next;
     });
   }, []);
 
   const clearRecentSearches = useCallback(() => {
     Haptics.haptic.selection();
-    setRecentSearches([]);
-    void AsyncStorage.removeItem('@ebp_recent_searches').catch(() => {});
+    setRecentEntries([]);
+    void AsyncStorage.removeItem(RECENT_SEARCHES_STORAGE_KEY).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -409,10 +491,33 @@ export default function HymnListScreen() {
     searchBarRef.current?.focus();
   }, []);
 
-  const handleSelectRecent = useCallback((term: string) => {
+  const handleSelectRecentQuery = useCallback((term: string) => {
     setOverlayMounted(true);
     searchBarRef.current?.setDraft(term, true);
   }, []);
+
+  const handleSelectRecentHymn = useCallback(
+    (hymnId: string) => {
+      const target =
+        localizedHymnsById.get(hymnId) ?? localizedEstribillosById.get(hymnId);
+      if (target) {
+        recordRecentHymn(target);
+      }
+      Haptics.haptic.tap();
+      Keyboard.dismiss();
+      searchBarRef.current?.blur();
+      router.push(`/hymn/${hymnId}` as any);
+    },
+    [localizedEstribillosById, localizedHymnsById, recordRecentHymn, router],
+  );
+
+  const resolveRecentHymnTitle = useCallback(
+    (id: string, fallback: string) =>
+      localizedHymnsById.get(id)?.title ??
+      localizedEstribillosById.get(id)?.title ??
+      fallback,
+    [localizedEstribillosById, localizedHymnsById],
+  );
 
   const handleResetFilter = useCallback(() => {
     startTransition(() => {
@@ -424,10 +529,10 @@ export default function HymnListScreen() {
     (rawQuery: string) => {
       const clean = rawQuery.trim();
       if (!clean) return;
-      recordRecentSearch(clean);
       if (/^\d{1,3}$/.test(clean)) {
         const exact = localizedHymnsData.find((h: any) => String(h.number) === clean);
         if (exact) {
+          recordRecentHymn(exact);
           Haptics.haptic.tap();
           Keyboard.dismiss();
           searchBarRef.current?.blur();
@@ -435,29 +540,30 @@ export default function HymnListScreen() {
           return;
         }
       }
+      recordRecentQuery(clean);
       Keyboard.dismiss();
     },
-    [localizedHymnsData, recordRecentSearch, router],
+    [localizedHymnsData, recordRecentHymn, recordRecentQuery, router],
   );
 
   const handleSelectSearchHymn = useCallback(
     (hymn: any) => {
-      if (search.trim()) recordRecentSearch(search);
+      recordRecentHymn(hymn);
       Haptics.haptic.tap();
       Keyboard.dismiss();
       searchBarRef.current?.blur();
       router.push(`/hymn/${hymn.id}` as any);
     },
-    [recordRecentSearch, router, search],
+    [recordRecentHymn, router],
   );
 
   const handlePlaySearchHymn = useCallback(
     (hymn: any) => {
-      if (search.trim()) recordRecentSearch(search);
+      recordRecentHymn(hymn);
       Keyboard.dismiss();
       openPlayer(String(hymn.id));
     },
-    [openPlayer, recordRecentSearch, search],
+    [openPlayer, recordRecentHymn],
   );
 
   const globalSearchResults = useMemo(() => {
@@ -1287,10 +1393,19 @@ export default function HymnListScreen() {
               }
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
-              getItemLayout={(_, index) => ({ ...indexLayouts[index], index })}
-              initialNumToRender={24}
-              maxToRenderPerBatch={24}
-              windowSize={7}
+              getItemLayout={(_, index) => {
+                const entry = indexLayouts[index];
+                if (entry) return { ...entry, index };
+                const fallbackHeight = 44 * fontScale;
+                return {
+                  length: fallbackHeight,
+                  offset: 52 + index * fallbackHeight,
+                  index,
+                };
+              }}
+              initialNumToRender={18}
+              maxToRenderPerBatch={14}
+              windowSize={3}
               ListHeaderComponent={indiceToggleHeader}
               renderItem={({ item }) => {
                 if (item.type === 'main_header') {
@@ -1321,42 +1436,14 @@ export default function HymnListScreen() {
                 }
                 const isSaved = offline.savedIds.has(String(item.hymn.id));
                 return (
-                  <HymnRowLink
+                  <IndiceHymnRow
                     hymn={item.hymn}
-                    href={`/hymn/${item.hymn.id}`}
-                    style={[styles.indiceItemRow, { height: 44 * fontScale }]}
-                    activeOpacity={0.7}
-                  >
-                    <Text
-                      style={[styles.indiceItemTitle, { color: theme.onSurface }]}
-                      numberOfLines={1}
-                    >
-                      {item.hymn.title}
-                    </Text>
-                    {isSaved && (
-                      <View style={{ marginLeft: 6 }}>
-                        <AppMenuIcon
-                          ios="arrow.down.circle.fill"
-                          android="offline-pin"
-                          size={14}
-                          color={theme.primary}
-                        />
-                      </View>
-                    )}
-                    <View
-                      style={[
-                        styles.indiceDotsWrapper,
-                        {
-                          borderBottomWidth: 1,
-                          borderStyle: 'dotted',
-                          borderColor: isDarkMode ? 'rgba(255,255,255,0.22)' : '#cbb8b2',
-                        },
-                      ]}
-                    />
-                    <Text style={[styles.indiceItemNumber, { color: theme.onSurface }]}>
-                      {item.hymn.number}
-                    </Text>
-                  </HymnRowLink>
+                    rowHeight={44 * fontScale}
+                    isSaved={isSaved}
+                    textColor={theme.onSurface}
+                    primaryColor={theme.primary}
+                    dotColor={isDarkMode ? 'rgba(255,255,255,0.22)' : '#cbb8b2'}
+                  />
                 );
               }}
               ListFooterComponent={
@@ -1536,7 +1623,7 @@ export default function HymnListScreen() {
             ref={searchBarRef}
             isSearchActive={isSearchActive}
             placeholder={t.searchPlaceholder}
-            cancelLabel={t.cancel}
+            closeLabel={t.close}
             clearLabel={t.searchClearText}
             onFocusChange={handleSearchFocusChange}
             onCommitQuery={handleCommitQuery}
@@ -1550,7 +1637,7 @@ export default function HymnListScreen() {
           <Reanimated.View
             style={[
               StyleSheet.absoluteFill,
-              { zIndex: 5, top: insets.top + ipadTopOffset + 56 },
+              { zIndex: 5, top: insets.top + ipadTopOffset + 52 },
               blurOverlayAnimStyle,
             ]}
             pointerEvents={isSearchActive ? 'auto' : 'none'}
@@ -1566,13 +1653,15 @@ export default function HymnListScreen() {
               unfilteredTotalCount={globalSearchResults.unfilteredTotalCount}
               didYouMeanHymns={globalSearchResults.didYouMean}
               activeSubTab={activeSubTab}
-              recentSearches={recentSearches}
+              recentEntries={recentEntries}
+              resolveRecentHymnTitle={resolveRecentHymnTitle}
               savedIds={offline.savedIds}
               bottomClearance={hymnsScrollerBottom}
               onSelectFilter={handleFilterChange}
               onSelectHymn={handleSelectSearchHymn}
               onPlayHymn={handlePlaySearchHymn}
-              onSelectRecent={handleSelectRecent}
+              onSelectRecentHymn={handleSelectRecentHymn}
+              onSelectRecentQuery={handleSelectRecentQuery}
               onRemoveRecent={removeRecentSearch}
               onClearRecent={clearRecentSearches}
               onClearQuery={handleClearQueryOnly}
@@ -1856,6 +1945,12 @@ const styles = StyleSheet.create({
     ...fonts.bold,
     fontSize: 18,
     letterSpacing: 1.5,
+  },
+  indiceRowOuter: {
+    width: '100%',
+  },
+  indiceSavedIcon: {
+    marginLeft: 6,
   },
   indiceItemRow: {
     flexDirection: 'row',

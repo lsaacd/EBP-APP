@@ -65,6 +65,7 @@ import ChurchScheduleEditor, { canEditSchedule } from "../components/ChurchSched
 import ChurchQrSheet from "../components/ChurchQrSheet";
 import ChurchDetailActionBar from "../components/churches/ChurchDetailActionBar";
 import ChurchPhotoManager from "../components/churches/ChurchPhotoManager";
+import ChurchPhotoLightbox from "../components/churches/ChurchPhotoLightbox";
 import FriendButton from "../components/FriendButton";
 import { mergeChurchMembers, parseChurchMembers, parseChurchMembersOffset, type ChurchMemberProfile } from "../utils/friends";
 import { seedMemberPreview } from "../utils/memberProfileCache";
@@ -72,7 +73,12 @@ import UserAvatar from "../components/UserAvatar";
 import { MINISTRIES, choirDisplayName } from "../data/communityRules";
 import { useApprovedChoirs } from "../utils/choirsStore";
 import { getNextServiceSummary, parseServiceTimes } from "../utils/churchSchedule";
-import { churchDisplayName, servantBareName, servantDisplayName } from "../utils/churchName";
+import {
+  abbreviateCityName,
+  churchDisplayName,
+  servantBareName,
+  servantDisplayName,
+} from "../utils/churchName";
 import {
   buildChurchMapPins,
   churchShareUrl,
@@ -376,6 +382,9 @@ export default function ChurchesScreen() {
   const [formPhotos, setFormPhotos] = useState<string[]>([]);
   const [pendingLocalPhotos, setPendingLocalPhotos] = useState<PendingLocalPhoto[]>([]);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [uploadProgressLabel, setUploadProgressLabel] = useState<string | undefined>(
+    undefined,
+  );
   const [formPhotoUrl, setFormPhotoUrl] = useState("");
   const [formSchedule, setFormSchedule] = useState("");
   const [formContact, setFormContact] = useState("");
@@ -1497,9 +1506,10 @@ export default function ChurchesScreen() {
       }
       Haptics.selectionAsync();
       setUploadingPhotos(true);
+      setUploadProgressLabel(undefined);
       setFormError("");
       try {
-        const urls = await pickAndUploadChurchPhotos({
+        const batch = await pickAndUploadChurchPhotos({
           source,
           remainingSlots: remaining,
           uploadBase64: async (b64) => {
@@ -1511,6 +1521,15 @@ export default function ChurchesScreen() {
           es,
           onLocalPicked: (items) => {
             setPendingLocalPhotos((prev) => [...prev, ...items]);
+          },
+          onProgress: (done, total) => {
+            setUploadProgressLabel(
+              total > 1
+                ? t.churchUploadingPhotoProgress
+                    .replace("{done}", String(done))
+                    .replace("{total}", String(total))
+                : undefined,
+            );
           },
           onOneUploaded: (id, remoteUrl) => {
             setPendingLocalPhotos((prev) => prev.filter((x) => x.id !== id));
@@ -1524,13 +1543,28 @@ export default function ChurchesScreen() {
             setPendingLocalPhotos((prev) => prev.filter((x) => x.id !== id));
           },
         });
-        if (urls.length > 0) {
+        if (batch.uploaded.length > 0) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           const msg =
-            urls.length === 1
+            batch.uploaded.length === 1
               ? t.churchPhotoAddedToast
-              : t.churchPhotosAddedToast.replace("{count}", String(urls.length));
+              : t.churchPhotosAddedToast.replace("{count}", String(batch.uploaded.length));
           showFormToast(msg, undefined, "photo");
+        }
+        if (batch.failedCount > 0 && batch.firstError) {
+          const errObj = batch.firstError as any;
+          const rawMsg = typeof errObj?.message === "string" ? errObj.message.trim() : "";
+          const isMachineOrNetworkErr =
+            !rawMsg ||
+            /^[a-z0-9_]+$/.test(rawMsg) ||
+            /network request failed|aborted|abort|timed out|failed to fetch/i.test(rawMsg);
+          const reason = isMachineOrNetworkErr ? communityError(batch.firstError, es) : rawMsg;
+          setFormError(
+            t.churchPhotosPartialError
+              .replace("{uploaded}", String(batch.uploaded.length))
+              .replace("{total}", String(batch.total))
+              .replace("{reason}", reason),
+          );
         }
       } catch (e: any) {
         const rawMsg = typeof e?.message === "string" ? e.message.trim() : "";
@@ -1541,6 +1575,7 @@ export default function ChurchesScreen() {
         setFormError(isMachineOrNetworkErr ? communityError(e, es) : rawMsg);
       } finally {
         setPendingLocalPhotos([]);
+        setUploadProgressLabel(undefined);
         setUploadingPhotos(false);
       }
     },
@@ -2173,6 +2208,15 @@ export default function ChurchesScreen() {
     if (church && user.churchId !== church.id) void handleSetMyChurch(church);
   }, [churches, handleSetMyChurch, user]);
 
+  const isCompactPhone = windowWidth < 430;
+  const compactClosestDistance =
+    closestChurch && closestChurch.distanceMiles !== null
+      ? closestChurch.distanceMiles < 0.2
+        ? `${Math.max(100, Math.round(closestChurch.distanceMiles * 5280))} ft`
+        : closestChurch.distanceMiles < 10
+          ? `${closestChurch.distanceMiles.toFixed(1)} mi`
+          : `${Math.round(closestChurch.distanceMiles)} mi`
+      : "";
   const sheetSummary = loading
     ? t.churchLoadingChurches
     : enrichedChurches.length === 0
@@ -2180,9 +2224,11 @@ export default function ChurchesScreen() {
         ? t.churchNoMatchingChurchesFound
         : t.churchElBuenPastorDirectory
       : closestChurch && closestChurch.distanceMiles !== null && !search.trim()
-        ? es
-          ? `Más cercana: ${closestChurch.city} · ${formatDistance(closestChurch.distanceMiles)}`
-          : `Closest: ${closestChurch.city} · ${formatDistance(closestChurch.distanceMiles)}`
+        ? isCompactPhone
+          ? `${t.churchNearestCompactPrefix}: ${abbreviateCityName(closestChurch.city, 11)} · ${compactClosestDistance}`
+          : es
+            ? `Más cercana: ${closestChurch.city} · ${formatDistance(closestChurch.distanceMiles)}`
+            : `Closest: ${closestChurch.city} · ${formatDistance(closestChurch.distanceMiles)}`
         : es
           ? `${enrichedChurches.length} ${enrichedChurches.length === 1 ? "iglesia verificada" : "iglesias verificadas"}`
           : `${enrichedChurches.length} verified ${enrichedChurches.length === 1 ? "church" : "churches"}`;
@@ -3381,11 +3427,14 @@ export default function ChurchesScreen() {
               >
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
                   style={{
                     flex: 1,
                     color: theme.onSurface,
                     ...fonts.sansSemiBold,
                     fontSize: 15,
+                    marginRight: 6,
                   }}
                 >
                   {sheetSummary}
@@ -5630,6 +5679,7 @@ export default function ChurchesScreen() {
                         maxPhotos={maxPhotos}
                         disabled={submitting}
                         uploading={uploadingPhotos}
+                        uploadingLabel={uploadProgressLabel}
                         pendingLocal={pendingLocalPhotos}
                         onPickPhotos={(src) => void handlePickPhotos(src)}
                         photoUrlDraft={formPhotoUrl}
@@ -5943,93 +5993,32 @@ export default function ChurchesScreen() {
         </View>
       </Modal>
 
-      {/* ── Fullscreen Church Photo Gallery Viewer Modal ──────────────────── */}
-      <Modal
+      {/* ── Fullscreen Church Photo Gallery Viewer Modal (120Hz Zoom, Pan, Swipe, Share) ── */}
+      <ChurchPhotoLightbox
         visible={fullscreenPhotoIndex !== null && Boolean(selectedChurch)}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setFullscreenPhotoIndex(null)}
-      >
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: "rgba(0,0,0,0.94)",
-            justifyContent: "center",
-          }}
-        >
-          {selectedChurch && fullscreenPhotoIndex !== null && (() => {
-            const validPhotos = getChurchPhotos(selectedChurch).filter(
-              (u) => !failedPhotoIds[u],
-            );
-            return (
-              <>
-                <ScrollView
-                  horizontal
-                  pagingEnabled
-                  showsHorizontalScrollIndicator={false}
-                  contentOffset={{
-                    x: fullscreenPhotoIndex * windowWidth,
-                    y: 0,
-                  }}
-                >
-                  {validPhotos.map((uri) => (
-                    <View
-                      key={uri}
-                      style={{
-                        width: windowWidth,
-                        height: windowHeight,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Image
-                        source={{ uri }}
-                        style={{
-                          width: windowWidth,
-                          height: windowHeight * 0.76,
-                        }}
-                        resizeMode="contain"
-                      />
-                    </View>
-                  ))}
-                </ScrollView>
-                <GlassSurface
-                  isInteractive
-                  glassEffectStyle="regular"
-                  intensity={62}
-                  style={[
-                    styles.overlayGlassPill,
-                    {
-                      position: "absolute",
-                      top: insets.top + 14,
-                      right: 18,
-                    },
-                    !isIOS && { backgroundColor: "rgba(255,255,255,0.18)" },
-                  ]}
-                >
-                  <Pressable
-                    onPress={() => setFullscreenPhotoIndex(null)}
-                    accessibilityRole="button"
-                    accessibilityLabel={t.done}
-                    style={styles.overlayGlassPillHit}
-                  >
-                    <Text
-                      style={{
-                        color: "#FFFFFF",
-                        ...fonts.sansSemiBold,
-                        fontSize: 15,
-                      }}
-                    >
-                      {t.done}
-                    </Text>
-                  </Pressable>
-                </GlassSurface>
-              </>
-            );
-          })()}
-        </View>
-      </Modal>
+        photos={
+          selectedChurch
+            ? getChurchPhotos(selectedChurch).filter((u) => !failedPhotoIds[u])
+            : []
+        }
+        initialIndex={fullscreenPhotoIndex ?? 0}
+        churchTitle={selectedChurch ? churchDisplayName(selectedChurch.name) : ""}
+        churchSubtitle={
+          selectedChurch
+            ? [selectedChurch.city, selectedChurch.state].filter(Boolean).join(", ") ||
+              selectedChurch.address
+            : undefined
+        }
+        onClose={() => setFullscreenPhotoIndex(null)}
+        onDirections={
+          selectedChurch ? () => openDirections(selectedChurch) : undefined
+        }
+        onLookAround={
+          selectedChurch && isIOS
+            ? () => void openStreetPreview(selectedChurch)
+            : undefined
+        }
+      />
 
       <ChurchQrSheet church={qrShareChurch} onClose={() => setQrShareChurch(null)} />
 
