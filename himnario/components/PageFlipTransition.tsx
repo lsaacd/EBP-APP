@@ -12,7 +12,7 @@
  *   - Supports top-corner, sleek angled mid-side, and bottom-corner swipe gestures as well as
  *     imperative `< prev` / `next >` parabolic button turns (`ref.current?.turn(dir)`).
  */
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Dimensions, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -26,6 +26,15 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
+import {
+  INITIAL_HANDOFF_STATE,
+  advanceCoverPainted,
+  beginHandoff,
+  cancelHandoff,
+  finishUnmask,
+  handlePageKeyCommitted,
+  type HandoffState,
+} from '../utils/pageFlipHandoff';
 
 export type FlipDirection = 'left' | 'right';
 
@@ -241,42 +250,44 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
     }, [hasPrev, hasNext, svHasNext, svHasPrev]);
 
     const safetyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const coverClearRaf1Ref = useRef<number | null>(null);
-    const coverClearRaf2Ref = useRef<number | null>(null);
+    const paintRaf1Ref = useRef<number | null>(null);
+    const paintRaf2Ref = useRef<number | null>(null);
+    const unmaskRaf1Ref = useRef<number | null>(null);
+    const unmaskRaf2Ref = useRef<number | null>(null);
     const turnTokenRef = useRef(0);
-    const [settledCover, setSettledCover] = useState<React.ReactNode | null>(null);
+    const pageKeyRef = useRef(pageKey);
+    const onSwipeFlipRef = useRef(onSwipeFlip);
+    const handoffRef = useRef<HandoffState>(INITIAL_HANDOFF_STATE);
+    const [settledCover, setSettledCover] = useState<{
+      seq: number;
+      node: React.ReactNode;
+    } | null>(null);
     const latestPrevNodeRef = useRef<React.ReactNode | null>(null);
     const latestNextNodeRef = useRef<React.ReactNode | null>(null);
 
-    const clearCoverTimers = useCallback(() => {
-      if (coverClearRaf1Ref.current !== null) {
-        cancelAnimationFrame(coverClearRaf1Ref.current);
-        coverClearRaf1Ref.current = null;
+    useLayoutEffect(() => {
+      pageKeyRef.current = pageKey;
+      onSwipeFlipRef.current = onSwipeFlip;
+    }, [onSwipeFlip, pageKey]);
+
+    const clearHandoffRafs = useCallback(() => {
+      if (paintRaf1Ref.current !== null) {
+        cancelAnimationFrame(paintRaf1Ref.current);
+        paintRaf1Ref.current = null;
       }
-      if (coverClearRaf2Ref.current !== null) {
-        cancelAnimationFrame(coverClearRaf2Ref.current);
-        coverClearRaf2Ref.current = null;
+      if (paintRaf2Ref.current !== null) {
+        cancelAnimationFrame(paintRaf2Ref.current);
+        paintRaf2Ref.current = null;
+      }
+      if (unmaskRaf1Ref.current !== null) {
+        cancelAnimationFrame(unmaskRaf1Ref.current);
+        unmaskRaf1Ref.current = null;
+      }
+      if (unmaskRaf2Ref.current !== null) {
+        cancelAnimationFrame(unmaskRaf2Ref.current);
+        unmaskRaf2Ref.current = null;
       }
     }, []);
-
-    const clearSettledCoverNow = useCallback(() => {
-      clearCoverTimers();
-      setSettledCover(null);
-    }, [clearCoverTimers]);
-
-    const scheduleClearSettledCover = useCallback(() => {
-      clearCoverTimers();
-      // Wait 2 UI frames after `pageKey` commits so Reanimated's UI-thread
-      // `svActive = 0` reset and the new `children` frame are 100% painted
-      // before unmasking (eliminates 1-frame flashes of adjacent hymns).
-      coverClearRaf1Ref.current = requestAnimationFrame(() => {
-        coverClearRaf1Ref.current = null;
-        coverClearRaf2Ref.current = requestAnimationFrame(() => {
-          coverClearRaf2Ref.current = null;
-          setSettledCover(null);
-        });
-      });
-    }, [clearCoverTimers]);
 
     const clearSafetyTimer = useCallback(() => {
       if (safetyResetTimerRef.current) {
@@ -285,29 +296,95 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       }
     }, []);
 
-    const resetToRest = useCallback(() => {
-      turnTokenRef.current += 1;
-      clearSafetyTimer();
+    const resetCurlSharedValues = useCallback(() => {
       cancelAnimation(svAnimT);
       svUseArc.set(0);
       svAnimT.set(0);
       svAnimating.set(0);
       svActive.set(0);
-    }, [clearSafetyTimer, svActive, svAnimT, svAnimating, svUseArc]);
+    }, [svActive, svAnimT, svAnimating, svUseArc]);
 
-    // Reset synchronously on pageKey commit and release the pixel-matched handoff cover
-    // once the UI thread has settled `svActive = 0` on the new hymn.
+    const resetToRest = useCallback(() => {
+      turnTokenRef.current += 1;
+      clearSafetyTimer();
+      resetCurlSharedValues();
+    }, [clearSafetyTimer, resetCurlSharedValues]);
+
+    const abortHandoffNow = useCallback(() => {
+      clearSafetyTimer();
+      clearHandoffRafs();
+      handoffRef.current = cancelHandoff(handoffRef.current);
+      setSettledCover(null);
+    }, [clearHandoffRafs, clearSafetyTimer]);
+
+    const scheduleUnmaskCover = useCallback(
+      (seq: number) => {
+        if (unmaskRaf1Ref.current !== null) cancelAnimationFrame(unmaskRaf1Ref.current);
+        if (unmaskRaf2Ref.current !== null) cancelAnimationFrame(unmaskRaf2Ref.current);
+        // Phase 3: Wait 2 painted frames after `pageKey` commits so the new `children`
+        // (and ScrollView scroll-to-top) are 100% rendered underneath before unmasking.
+        unmaskRaf1Ref.current = requestAnimationFrame(() => {
+          unmaskRaf1Ref.current = null;
+          unmaskRaf2Ref.current = requestAnimationFrame(() => {
+            unmaskRaf2Ref.current = null;
+            if (handoffRef.current.seq !== seq) return;
+            clearSafetyTimer();
+            handoffRef.current = finishUnmask(handoffRef.current, seq);
+            setSettledCover(null);
+          });
+        });
+      },
+      [clearSafetyTimer],
+    );
+
+    // Phase 2: Once `settledCover` (`zIndex: 8`) commits and renders 2 frames on screen,
+    // reset the hidden curl layers and ask the parent to swap `pageKey` behind the cover.
+    useEffect(() => {
+      if (!settledCover) return;
+      const { seq } = settledCover;
+      if (handoffRef.current.phase !== 'painting' || handoffRef.current.seq !== seq) {
+        return;
+      }
+      if (paintRaf1Ref.current !== null) cancelAnimationFrame(paintRaf1Ref.current);
+      if (paintRaf2Ref.current !== null) cancelAnimationFrame(paintRaf2Ref.current);
+
+      paintRaf1Ref.current = requestAnimationFrame(() => {
+        paintRaf1Ref.current = null;
+        paintRaf2Ref.current = requestAnimationFrame(() => {
+          paintRaf2Ref.current = null;
+          const { next, shouldDispatchCommit } = advanceCoverPainted(handoffRef.current, seq);
+          handoffRef.current = next;
+          if (!shouldDispatchCommit || !next.dir) return;
+          // 100% hidden behind the already-composited `zIndex: 8` cover:
+          // reset curl layers to rest AND commit the new hymn in the parent.
+          resetCurlSharedValues();
+          onSwipeFlipRef.current?.(next.dir);
+        });
+      });
+    }, [resetCurlSharedValues, settledCover]);
+
+    // Phase 3: React to `pageKey` committing cleanly without unmasking prematurely.
     useLayoutEffect(() => {
-      resetToRest();
-      scheduleClearSettledCover();
-    }, [pageKey, resetToRest, scheduleClearSettledCover]);
+      const { next, action } = handlePageKeyCommitted(handoffRef.current, pageKey);
+      handoffRef.current = next;
+      if (action === 'schedule_unmask') {
+        resetToRest();
+        scheduleUnmaskCover(next.seq);
+      } else if (action === 'clear_now') {
+        clearHandoffRafs();
+        resetToRest();
+        setSettledCover(null);
+      } else {
+        resetToRest();
+      }
+    }, [clearHandoffRafs, pageKey, resetToRest, scheduleUnmaskCover]);
 
     useEffect(
       () => () => {
         clearSafetyTimer();
-        clearCoverTimers();
+        clearHandoffRafs();
       },
-      [clearCoverTimers, clearSafetyTimer],
+      [clearHandoffRafs, clearSafetyTimer],
     );
 
     const handleLayout = useCallback(
@@ -331,36 +408,34 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           return;
         }
         clearSafetyTimer();
-        clearCoverTimers();
-        // Freeze the already-visible target page on top while `children` swaps
-        // and Reanimated settles `svActive = 0` on the UI thread (zero flash!).
+        clearHandoffRafs();
         const handoffNode =
           dir === 'right' ? latestNextNodeRef.current : latestPrevNodeRef.current;
-        if (handoffNode) {
-          setSettledCover(handoffNode);
+
+        // Fallback if no preview underlay exists (e.g. reduceMotion without previews)
+        if (!handoffNode) {
+          resetCurlSharedValues();
+          onSwipeFlipRef.current?.(dir);
+          return;
         }
-        cancelAnimation(svAnimT);
-        svUseArc.set(0);
-        svAnimT.set(0);
-        svAnimating.set(0);
-        svActive.set(0);
-        // Safety fallback in case parent chooses not to change pageKey
+
+        // Phase 1: KEEP `svActive = 1` & `svAnimT = 1` FROZEN on the UI thread while
+        // painting the opaque `zIndex: 8` target cover FIRST. Never reset `svActive`
+        // before the cover has composited (prevents 100% of old-hymn flashes!).
+        const started = beginHandoff(handoffRef.current, dir, pageKeyRef.current);
+        handoffRef.current = started;
+        setSettledCover({ seq: started.seq, node: handoffNode });
+
+        // Safety fallback in case parent declines to change `pageKey`
         safetyResetTimerRef.current = setTimeout(() => {
+          if (handoffRef.current.seq !== started.seq) return;
+          clearHandoffRafs();
+          handoffRef.current = cancelHandoff(handoffRef.current);
           resetToRest();
           setSettledCover(null);
-        }, 280);
-        onSwipeFlip?.(dir);
+        }, 420);
       },
-      [
-        clearCoverTimers,
-        clearSafetyTimer,
-        onSwipeFlip,
-        resetToRest,
-        svActive,
-        svAnimT,
-        svAnimating,
-        svUseArc,
-      ],
+      [clearHandoffRafs, clearSafetyTimer, resetCurlSharedValues, resetToRest],
     );
 
     // Imperative programmatic page-curl turn (snappy & interruptible for rapid `< prev` / `next >` taps)
@@ -368,7 +443,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       ref,
       () => ({
         cancel() {
-          clearSettledCoverNow();
+          abortHandoffNow();
           resetToRest();
         },
         turn(dir: FlipDirection, opts?: { duration?: number }): boolean {
@@ -376,7 +451,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
           if (dirNum > 0 && !hasNext) return false;
           if (dirNum < 0 && !hasPrev) return false;
 
-          clearSettledCoverNow();
+          abortHandoffNow();
           clearSafetyTimer();
           cancelAnimation(svAnimT);
           const myToken = ++turnTokenRef.current;
@@ -428,8 +503,8 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
         },
       }),
       [
+        abortHandoffNow,
         clearSafetyTimer,
-        clearSettledCoverNow,
         hasNext,
         hasPrev,
         notifyFlipComplete,
@@ -454,167 +529,196 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
       ],
     );
 
-    // ── Interactive Pan Gesture (120fps UI-thread worklet) ───────────────
-    const panGesture = Gesture.Pan()
-      .enabled(gestureEnabled)
-      .activeOffsetX([-14, 14])
-      .failOffsetY([-18, 18])
-      .onStart((e) => {
-        'worklet';
-        if (svAnimating.value === 1) return;
-        if (svReduceMotion.value === 1) return;
+    // ── Interactive Pan Gesture (120fps UI-thread worklet, memoized so cover unmasking never cancels an active drag) ──
+    const panGesture = useMemo(
+      () =>
+        Gesture.Pan()
+          .enabled(gestureEnabled)
+          .activeOffsetX([-14, 14])
+          .failOffsetY([-18, 18])
+          .onStart((e) => {
+            'worklet';
+            if (svAnimating.value === 1) return;
+            if (svReduceMotion.value === 1) return;
 
-        const W = svW.value;
-        const H = svH.value;
-        const dirNum = e.translationX <= 0 ? 1 : -1;
-        // On Page 1 (no previous hymn), there is no prior page tucked behind the left spine to pull back
-        if (dirNum < 0 && svHasPrev.value === 0) return;
+            const W = svW.value;
+            const H = svH.value;
+            const dirNum = e.translationX <= 0 ? 1 : -1;
+            // On Page 1 (no previous hymn), there is no prior page tucked behind the left spine to pull back
+            if (dirNum < 0 && svHasPrev.value === 0) return;
 
-        const relY = Math.max(0, Math.min(H, e.y));
-        const midSide = relY > H * 0.24 && relY < H * 0.74;
-        const isTop = relY < (midSide ? H * 0.49 : H * 0.36);
+            const relY = Math.max(0, Math.min(H, e.y));
+            const midSide = relY > H * 0.24 && relY < H * 0.74;
+            const isTop = relY < (midSide ? H * 0.49 : H * 0.36);
 
-        svDir.value = dirNum;
-        svMidSide.value = midSide ? 1 : 0;
-        svIsTop.value = isTop ? 1 : 0;
-        svUseArc.value = 0;
+            svDir.value = dirNum;
+            svMidSide.value = midSide ? 1 : 0;
+            svIsTop.value = isTop ? 1 : 0;
+            svUseArc.value = 0;
 
-        if (dirNum > 0) {
-          const initPull = Math.min(28, Math.max(10, Math.abs(e.translationX)));
-          svPx.value = W - initPull;
-        } else {
-          // Apple Books inverted unfold: previous page emerges smoothly from the left spine (`-W -> W`)
-          const initPull = Math.min(48, Math.max(16, Math.abs(e.translationX) * 2.0));
-          svPx.value = -W + initPull;
-        }
-        svPy.value = midSide ? (isTop ? 12 : H - 12) : Math.max(2, Math.min(H - 2, relY));
-        svActive.value = 1;
-        runOnJS(clearSettledCoverNow)();
-      })
-      .onUpdate((e) => {
-        'worklet';
-        if (svReduceMotion.value === 1) return;
-        if (svAnimating.value === 1 || svActive.value === 0) return;
+            if (dirNum > 0) {
+              const initPull = Math.min(28, Math.max(10, Math.abs(e.translationX)));
+              svPx.value = W - initPull;
+            } else {
+              // Apple Books inverted unfold: previous page emerges smoothly from the left spine (`-W -> W`)
+              const initPull = Math.min(48, Math.max(16, Math.abs(e.translationX) * 2.0));
+              svPx.value = -W + initPull;
+            }
+            svPy.value = midSide ? (isTop ? 12 : H - 12) : Math.max(2, Math.min(H - 2, relY));
+            svActive.value = 1;
+            runOnJS(abortHandoffNow)();
+          })
+          .onUpdate((e) => {
+            'worklet';
+            if (svReduceMotion.value === 1) return;
+            if (svAnimating.value === 1 || svActive.value === 0) return;
 
-        const W = svW.value;
-        const H = svH.value;
-        const dirNum = svDir.value;
-        const canTurn = dirNum > 0 ? svHasNext.value === 1 : svHasPrev.value === 1;
-        const rawMoved = dirNum > 0 ? -e.translationX : e.translationX;
-        const clampedMoved = Math.max(0, rawMoved);
+            const W = svW.value;
+            const H = svH.value;
+            const dirNum = svDir.value;
+            const canTurn = dirNum > 0 ? svHasNext.value === 1 : svHasPrev.value === 1;
+            const rawMoved = dirNum > 0 ? -e.translationX : e.translationX;
+            const clampedMoved = Math.max(0, rawMoved);
 
-        let mappedX: number;
-        if (dirNum > 0) {
-          // Tactile bound-page resistance on last hymn; natural 1:1.42 Apple Books pull otherwise
-          const pullPx = canTurn
-            ? Math.max(2, Math.min(W * 1.96, 12 + clampedMoved * 1.42))
-            : Math.max(2, Math.min(44, clampedMoved * 0.2));
-          mappedX = W - pullPx;
-        } else {
-          // Inverted Apple Books unfold: sweeps `-W -> W - 1` so prev page front + curled back roll rightward
-          const pullPx = Math.max(4, Math.min(W * 2 - 2, 16 + clampedMoved * 2.15));
-          mappedX = -W + pullPx;
-        }
+            let mappedX: number;
+            if (dirNum > 0) {
+              // Tactile bound-page resistance on last hymn; natural 1:1.42 Apple Books pull otherwise
+              const pullPx = canTurn
+                ? Math.max(2, Math.min(W * 1.96, 12 + clampedMoved * 1.42))
+                : Math.max(2, Math.min(44, clampedMoved * 0.2));
+              mappedX = W - pullPx;
+            } else {
+              // Inverted Apple Books unfold: sweeps `-W -> W - 1` so prev page front + curled back roll rightward
+              const pullPx = Math.max(4, Math.min(W * 2 - 2, 16 + clampedMoved * 2.15));
+              mappedX = -W + pullPx;
+            }
 
-        if (svMidSide.value === 1) {
-          if (Math.abs(e.translationY) > 22) {
-            svIsTop.value = e.translationY > 0 ? 1 : 0;
-          }
-          const ty = Math.max(6, Math.min(H * 0.52, 10 + Math.abs(e.translationY) * 0.65));
-          svPy.value = svIsTop.value === 1 ? ty : H - ty;
-        } else {
-          const relY = Math.max(2, Math.min(H - 2, e.y));
-          svPy.value = relY;
-        }
-        svPx.value = mappedX;
-      })
-      .onEnd((e) => {
-        'worklet';
-        if (svReduceMotion.value === 1) {
-          const dirNum = e.translationX <= 0 ? 1 : -1;
-          const canTurn = dirNum > 0 ? svHasNext.value === 1 : svHasPrev.value === 1;
-          if (canTurn && Math.abs(e.translationX) > 48) {
-            runOnJS(notifyFlipComplete)(dirNum > 0 ? 'right' : 'left');
-          }
-          return;
-        }
-        if (svAnimating.value === 1 || svActive.value === 0) return;
-
-        const W = svW.value;
-        const H = svH.value;
-        const dirNum = svDir.value;
-        const isTop = svIsTop.value === 1;
-        const canTurn = dirNum > 0 ? svHasNext.value === 1 : svHasPrev.value === 1;
-        const moved = dirNum > 0 ? -e.translationX : e.translationX;
-        const speedToward = dirNum > 0 ? -e.velocityX : e.velocityX;
-
-        const commit =
-          canTurn &&
-          speedToward > -360 &&
-          (moved > W * 0.22 || (moved > 24 && speedToward > 420));
-
-        svFromX.value = svPx.value;
-        svFromY.value = svPy.value;
-
-        if (commit) {
-          // Physical left-spine book: Next peels off past `-W`; Prev unfolds flat to `W - 1`
-          const targetX = dirNum > 0 ? -W : W - 1;
-          const targetY = isTop ? 0 : H;
-          const speedBoost = Math.min(1, Math.max(0, speedToward / 2200));
-          const remRatio = Math.min(1, Math.abs(targetX - svPx.value) / (2 * W));
-          const duration = Math.round(Math.max(185, Math.min(320, 310 * remRatio * (1 - speedBoost * 0.35) + 95)));
-          const subtleArc = svMidSide.value === 1 ? (isTop ? 24 : -24) : (isTop ? 48 : -48);
-
-          svToX.value = targetX;
-          svToY.value = targetY;
-          svArcLiftY.value = subtleArc * remRatio;
-          svAnimT.value = 0;
-          svUseArc.value = 1;
-          svAnimating.value = 1;
-
-          const finishedDir: FlipDirection = dirNum > 0 ? 'right' : 'left';
-          svAnimT.value = withTiming(
-            1,
-            { duration, easing: Easing.out(Easing.cubic) },
-            (finished) => {
-              if (finished) {
-                runOnJS(notifyFlipComplete)(finishedDir);
+            if (svMidSide.value === 1) {
+              if (Math.abs(e.translationY) > 22) {
+                svIsTop.value = e.translationY > 0 ? 1 : 0;
               }
-            },
-          );
-        } else {
-          // Cancel: Next lays current page flat (`W - 1`); Prev rolls previous page back into left spine (`-W + 1`)
-          const restX = dirNum > 0 ? W - 1 : -W + 1;
-          const restY = isTop ? 0 : H;
-          svToX.value = restX;
-          svToY.value = restY;
-          svArcLiftY.value = 0;
-          svAnimT.value = 0;
-          svUseArc.value = 1;
-          svAnimating.value = 1;
-
-          svAnimT.value = withTiming(
-            1,
-            { duration: 210, easing: Easing.out(Easing.cubic) },
-            (finished) => {
-              if (finished) {
-                svUseArc.value = 0;
-                svAnimating.value = 0;
-                svActive.value = 0;
+              const ty = Math.max(6, Math.min(H * 0.52, 10 + Math.abs(e.translationY) * 0.65));
+              svPy.value = svIsTop.value === 1 ? ty : H - ty;
+            } else {
+              const relY = Math.max(2, Math.min(H - 2, e.y));
+              svPy.value = relY;
+            }
+            svPx.value = mappedX;
+          })
+          .onEnd((e) => {
+            'worklet';
+            if (svReduceMotion.value === 1) {
+              const dirNum = e.translationX <= 0 ? 1 : -1;
+              const canTurn = dirNum > 0 ? svHasNext.value === 1 : svHasPrev.value === 1;
+              if (canTurn && Math.abs(e.translationX) > 48) {
+                runOnJS(notifyFlipComplete)(dirNum > 0 ? 'right' : 'left');
               }
-            },
-          );
-        }
-      })
-      .onFinalize((_e, success) => {
-        'worklet';
-        // Recover cleanly if iOS interrupts the gesture (e.g., Control Center / notification pull-down)
-        if (!success && svActive.value === 1 && svAnimating.value === 0) {
-          svUseArc.value = 0;
-          svAnimT.value = 0;
-          svActive.value = 0;
-        }
-      });
+              return;
+            }
+            if (svAnimating.value === 1 || svActive.value === 0) return;
+
+            const W = svW.value;
+            const H = svH.value;
+            const dirNum = svDir.value;
+            const isTop = svIsTop.value === 1;
+            const canTurn = dirNum > 0 ? svHasNext.value === 1 : svHasPrev.value === 1;
+            const moved = dirNum > 0 ? -e.translationX : e.translationX;
+            const speedToward = dirNum > 0 ? -e.velocityX : e.velocityX;
+
+            const commit =
+              canTurn &&
+              speedToward > -360 &&
+              (moved > W * 0.22 || (moved > 24 && speedToward > 420));
+
+            svFromX.value = svPx.value;
+            svFromY.value = svPy.value;
+
+            if (commit) {
+              // Physical left-spine book: Next peels off past `-W`; Prev unfolds flat to `W - 1`
+              const targetX = dirNum > 0 ? -W : W - 1;
+              const targetY = isTop ? 0 : H;
+              const speedBoost = Math.min(1, Math.max(0, speedToward / 2200));
+              const remRatio = Math.min(1, Math.abs(targetX - svPx.value) / (2 * W));
+              const duration = Math.round(
+                Math.max(185, Math.min(320, 310 * remRatio * (1 - speedBoost * 0.35) + 95)),
+              );
+              const subtleArc = svMidSide.value === 1 ? (isTop ? 24 : -24) : (isTop ? 48 : -48);
+
+              svToX.value = targetX;
+              svToY.value = targetY;
+              svArcLiftY.value = subtleArc * remRatio;
+              svAnimT.value = 0;
+              svUseArc.value = 1;
+              svAnimating.value = 1;
+
+              const finishedDir: FlipDirection = dirNum > 0 ? 'right' : 'left';
+              svAnimT.value = withTiming(
+                1,
+                { duration, easing: Easing.out(Easing.cubic) },
+                (finished) => {
+                  if (finished) {
+                    runOnJS(notifyFlipComplete)(finishedDir);
+                  }
+                },
+              );
+            } else {
+              // Cancel: Next lays current page flat (`W - 1`); Prev rolls previous page back into left spine (`-W + 1`)
+              const restX = dirNum > 0 ? W - 1 : -W + 1;
+              const restY = isTop ? 0 : H;
+              svToX.value = restX;
+              svToY.value = restY;
+              svArcLiftY.value = 0;
+              svAnimT.value = 0;
+              svUseArc.value = 1;
+              svAnimating.value = 1;
+
+              svAnimT.value = withTiming(
+                1,
+                { duration: 210, easing: Easing.out(Easing.cubic) },
+                (finished) => {
+                  if (finished) {
+                    svUseArc.value = 0;
+                    svAnimating.value = 0;
+                    svActive.value = 0;
+                  }
+                },
+              );
+            }
+          })
+          .onFinalize((_e, success) => {
+            'worklet';
+            // Recover cleanly if iOS interrupts the gesture (e.g., Control Center / notification pull-down)
+            if (!success && svActive.value === 1 && svAnimating.value === 0) {
+              svUseArc.value = 0;
+              svAnimT.value = 0;
+              svActive.value = 0;
+            }
+          }),
+      [
+        abortHandoffNow,
+        gestureEnabled,
+        notifyFlipComplete,
+        svActive,
+        svAnimT,
+        svAnimating,
+        svArcLiftY,
+        svDir,
+        svFromX,
+        svFromY,
+        svH,
+        svHasNext,
+        svHasPrev,
+        svIsTop,
+        svMidSide,
+        svPx,
+        svPy,
+        svReduceMotion,
+        svToX,
+        svToY,
+        svUseArc,
+        svW,
+      ],
+    );
 
     // ── Single-Pass UI-Thread Fold Solver (computed once per frame) ──────
     const fold = useDerivedValue<FoldGeometry>(() => {
@@ -1282,10 +1386,12 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
             />
           </Animated.View>
 
-          {/* Zero-flash 2-frame handoff cover holding the completed target page pixel-for-pixel
-              while Reanimated settles `svActive = 0` and React swaps `children` underneath. */}
+          {/* Strict 3-phase handoff cover holding the completed target page pixel-for-pixel
+              while Reanimated resets `svActive = 0` and React swaps `children` underneath. */}
           {settledCover ? (
             <View
+              key={settledCover.seq}
+              collapsable={false}
               pointerEvents="none"
               style={[
                 StyleSheet.absoluteFill,
@@ -1293,7 +1399,7 @@ const PageFlipTransition = forwardRef<PageFlipTransitionHandle, PageFlipTransiti
                 { backgroundColor: resolvedPageBg },
               ]}
             >
-              {settledCover}
+              {settledCover.node}
             </View>
           ) : null}
         </View>

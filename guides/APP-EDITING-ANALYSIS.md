@@ -1,5 +1,16 @@
 # App editing
 
+## December 15, 2026 — Strict 3-Phase Zero-Flash Page-Flip Handoff (`2.1.0-sdk58-1` iOS OTA #35)
+
+- **Changes (`himnario/utils/pageFlipHandoff.ts`, `himnario/components/PageFlipTransition.tsx`, `scripts/test-gesture-motion.cjs`):**
+  - Eliminated the every-page old-hymn flash from OTA #34 (caused by calling `svActive.set(0)` synchronously in `notifyFlipComplete()` before React painted `settledCover` or updated `activeId`) as well as the Fabric vs. Reanimated underlay swap race.
+  - Added pure 3-phase handoff state machine `pageFlipHandoff.ts` (`painting` with curl frozen at `t = 1` → 2 RAFs until opaque `zIndex: 8` cover is composited → `committing` resets `svActive = 0` & dispatches `onSwipeFlip` hidden behind the cover → `unmasking` clears cover 2 RAFs after `pageKey` commits) and memoized `panGesture` so cover removal never cancels an active swipe.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #35 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a27b7d-3864-7c0d-b6e3-3ff0a0c339ef`** (group `de60ee8d-c444-4d24-a3fc-0fc714fda07a`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors, `0` warnings), all 20 `scripts/test-*.cjs` (`PASS`, incl. `14/14` `test-gesture-motion.cjs`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,531` files), and Metro iOS export (`2,682` modules, `138` assets). On-device TestFlight `2.1.0` page-flip verification pending owner check.
+
+---
+
 ## December 15, 2026 — Simplified Search & Índice Peek Fix, Simplified Churches Schedule/Upload/Lightbox, Frosted Hymn Header & Zero-Glitch Page Flip, Auto-Fit & Center Block Typography (`2.1.0-sdk58-1` iOS OTA #34)
 
 - **Changes (`himnario/utils/recentSearches.ts`, `himnario/components/HymnPeekPreview.tsx`, `himnario/components/HymnRowLink.tsx`, `himnario/components/HymnSearchOverlay.tsx`, `himnario/app/(tabs)/hymns.tsx`, `himnario/components/ChurchScheduleEditor.tsx`, `himnario/utils/churchName.ts`, `himnario/utils/churchPhotoUpload.ts`, `himnario/utils/communityApi.ts`, `himnario/components/churches/ChurchPhotoManager.tsx`, `himnario/components/churches/AdminChurchPhotosModal.tsx`, `himnario/components/CommunityModeration.tsx`, `himnario/utils/photoViewerMath.ts`, `himnario/components/churches/ChurchPhotoLightbox.tsx`, `himnario/app/churches.tsx`, `himnario/utils/hymnRouteSync.ts`, `himnario/components/PageFlipTransition.tsx`, `himnario/utils/readerLayoutFit.ts`, `himnario/components/AutoFitMeasureProbe.tsx`, `himnario/theme/ThemeContext.tsx`, `himnario/components/CustomizeReadingSheet.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/context/LanguageContext.tsx`, `scripts/test-recent-searches.cjs`, `scripts/test-reader-layout-fit.cjs`, `scripts/test-church-sheet.cjs`, `scripts/test-gesture-motion.cjs`):**

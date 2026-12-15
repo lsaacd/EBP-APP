@@ -171,3 +171,78 @@ test('evaluateExternalRouteId ignores stale out-of-order setParams echoes after 
     { adopt: false, consumeOwnEcho: false },
   );
 });
+
+test('pageFlipHandoff enforces strict 3-phase ordering (paint cover -> commit behind cover -> unmask)', () => {
+  const handoffFile = path.join(__dirname, '../himnario/utils/pageFlipHandoff.ts');
+  const handoffCompiled = ts.transpileModule(fs.readFileSync(handoffFile, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const handoffMod = { exports: {} };
+  new Function('module', 'exports', handoffCompiled)(handoffMod, handoffMod.exports);
+  const handoff = handoffMod.exports;
+  let state = handoff.INITIAL_HANDOFF_STATE;
+
+  // Phase 1: curl ends on hymn '1' flipping forward -> 'painting' (curl stays frozen!)
+  state = handoff.beginHandoff(state, 'right', '1');
+  assert.equal(state.phase, 'painting');
+  assert.equal(state.dir, 'right');
+  assert.equal(state.fromPageKey, '1');
+  const seq1 = state.seq;
+
+  // Stale sequence numbers cannot advance Phase 2
+  const stale = handoff.advanceCoverPainted(state, seq1 - 1);
+  assert.equal(stale.shouldDispatchCommit, false);
+  assert.equal(stale.next.phase, 'painting');
+
+  // Phase 2: cover is painted on GPU -> transitions to 'committing' and dispatches commit ONCE
+  const phase2 = handoff.advanceCoverPainted(state, seq1);
+  assert.equal(phase2.shouldDispatchCommit, true);
+  assert.equal(phase2.next.phase, 'committing');
+  state = phase2.next;
+
+  // Repeated RAF call never double-dispatches
+  const duplicate = handoff.advanceCoverPainted(state, seq1);
+  assert.equal(duplicate.shouldDispatchCommit, false);
+
+  // Same pageKey does NOT trigger unmask prematurely
+  const sameKey = handoff.handlePageKeyCommitted(state, '1');
+  assert.equal(sameKey.action, 'none');
+
+  // Phase 3: parent commits new pageKey '2' -> enters 'unmasking'
+  const phase3 = handoff.handlePageKeyCommitted(state, '2');
+  assert.equal(phase3.action, 'schedule_unmask');
+  assert.equal(phase3.next.phase, 'unmasking');
+  state = phase3.next;
+
+  // Final unmask clears back to idle with bumped seq
+  const done = handoff.finishUnmask(state, seq1);
+  assert.equal(done.phase, 'idle');
+  assert.ok(done.seq > seq1);
+
+  // External pageKey jump while still in Phase 1 'painting' clears cover immediately (never masks external target)
+  const paintingAgain = handoff.beginHandoff(done, 'left', '2');
+  const external = handoff.handlePageKeyCommitted(paintingAgain, '99');
+  assert.equal(external.action, 'clear_now');
+  assert.equal(external.next.phase, 'idle');
+
+  // Cancelling mid-Phase 1 invalidates the pending RAF so stale commits never fire
+  const cancelled = handoff.cancelHandoff(paintingAgain);
+  assert.equal(cancelled.phase, 'idle');
+  assert.equal(handoff.advanceCoverPainted(cancelled, paintingAgain.seq).shouldDispatchCommit, false);
+
+  // Structural guard: PageFlipTransition.tsx must NEVER call `svActive.set(0)` inside `notifyFlipComplete`
+  const src = fs.readFileSync(
+    path.join(__dirname, '..', 'himnario/components/PageFlipTransition.tsx'),
+    'utf8',
+  );
+  const notifyBlock = src.slice(
+    src.indexOf('const notifyFlipComplete = useCallback('),
+    src.indexOf('// Imperative programmatic page-curl turn'),
+  );
+  assert.match(notifyBlock, /beginHandoff\(/);
+  assert.doesNotMatch(
+    notifyBlock,
+    /svActive\.set\(0\)/,
+    'notifyFlipComplete must keep svActive=1 frozen while Phase 1 paints the cover',
+  );
+});
