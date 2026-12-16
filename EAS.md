@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 15, 2026 — High-Resolution Templo Mayor Banner on Home Motto Card & Doctrine Modal (`2.1.0-sdk58-1` iOS OTA #37)
+
+- **Changes (`himnario/assets/images/templo-mayor-banner.jpg`, `himnario/app/(tabs)/home.tsx`, `himnario/context/LanguageContext.tsx`):**
+  - **High-Resolution Renewed Temple Asset (`templo-mayor-banner.jpg`):** Added bundled offline-first `1920 × 1080` progressive JPEG (`391.6 KB` / `401 KB` Metro, cross-free) recreating the renewed white, warm sandstone-tan, and cool blue-grey **Templo Mayor El Buen Pastor** facade & courtyard with crisp Spanish signage (`TEMPLO MAYOR / EL BUEN PASTOR` and Gothic `Jesucristo es el Señor`).
+  - **Home Motto Banner Card & Modal 16:9 Hero (`home.tsx`, `LanguageContext.tsx`):** Upgraded the Home *Name, Motto, Foundation & Purpose* card (`mottoCard`) into an `expo-image` photo banner (`minHeight: 232` iPhone / `270` iPad, `contentPosition={{ top: '22%' }}`) with Light/Dark-tuned bottom `LinearGradient` scrims; added a framed full-bleed `16:9` unobstructed hero banner at the top of the `doctrineModal` scroll sheet with localized `doctrineTempleCaption`.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #37 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a27cb5-5c0a-711e-ab27-6330bbf54b68` (`https://u.expo.dev/update/01a27cb5-5c0a-711e-ab27-6330bbf54b68`, group `5836b308-bbc2-4d6a-a9bd-677c199cc7c3`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors on `home.tsx` & `LanguageContext.tsx`), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,534` files), and Metro iOS export (`2,685` modules, `139` assets).
+
 ## December 15, 2026 — Repeat Long-Press Crash Fix, Unified Offline Audio Row, Projector Eye & Full Text Popovers, Native `Idioma` Menu, Simplified Search Results & Redesigned `Reportar error` Sheet (`2.1.0-sdk58-1` iOS OTA #36)
 
 - **Changes (`himnario/components/HymnRowLink.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/utils/projectorDisplayPrefs.ts`, `himnario/components/ProjectorModal.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/HymnSearchOverlay.tsx`, `himnario/utils/feedbackComposer.ts`, `himnario/utils/feedback.ts`, `himnario/app/feedback-sheet.tsx`, `himnario/context/LanguageContext.tsx`, `scripts/test-recent-searches.cjs`, `scripts/test-reader-layout-fit.cjs`, `scripts/test-feedback-composer.cjs`):**

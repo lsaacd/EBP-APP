@@ -1,5 +1,17 @@
 # App editing
 
+## December 15, 2026 — High-Resolution Templo Mayor Banner on Home Motto Card & Doctrine Sheet (`2.1.0-sdk58-1` iOS OTA #37)
+
+- **Changes (`himnario/assets/images/templo-mayor-banner.jpg`, `himnario/app/(tabs)/home.tsx`, `himnario/context/LanguageContext.tsx`):**
+  - Added bundled offline-first `1920 × 1080` progressive JPEG (`391.6 KB`, cross-free) of the renewed white / warm sandstone-tan / cool blue-grey **Templo Mayor El Buen Pastor** facade & courtyard with crisp Spanish signage (`TEMPLO MAYOR / EL BUEN PASTOR` and Gothic `Jesucristo es el Señor`).
+  - Upgraded the Home *Name, Motto, Foundation & Purpose* card (`mottoCard` in `home.tsx`) into a photo banner card using `expo-image` (`contentFit="cover"`, `contentPosition={{ top: '22%' }}`) with Light/Dark-tuned bottom `LinearGradient` scrims so the white facade stays clear above and the motto text remains high-contrast below.
+  - Added a framed full-bleed `16:9` unobstructed Templo Mayor hero banner at the top of the `doctrineModal` scroll sheet with localized `doctrineTempleCaption` (`LanguageContext.tsx`).
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #37 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a27cb5-5c0a-711e-ab27-6330bbf54b68`** (group `5836b308-bbc2-4d6a-a9bd-677c199cc7c3`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` on `home.tsx` & `LanguageContext.tsx` (`0` errors), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,534` files), and Metro iOS export (`2,685` modules, `139` assets). On-device TestFlight `2.1.0` visual verification pending owner check.
+
+---
+
 ## December 15, 2026 — Repeat Long-Press Crash Fix, Unified Offline Audio Row, Projector Display/Text Popovers, Native `Idioma` Menu, Simplified Search Results & Redesigned `Reportar error` Sheet (`2.1.0-sdk58-1` iOS OTA #36)
 
 - **Changes (`himnario/components/HymnRowLink.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/utils/projectorDisplayPrefs.ts`, `himnario/components/ProjectorModal.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/HymnSearchOverlay.tsx`, `himnario/utils/feedbackComposer.ts`, `himnario/utils/feedback.ts`, `himnario/app/feedback-sheet.tsx`, `himnario/context/LanguageContext.tsx`, `scripts/test-recent-searches.cjs`, `scripts/test-reader-layout-fit.cjs`, `scripts/test-feedback-composer.cjs`):**

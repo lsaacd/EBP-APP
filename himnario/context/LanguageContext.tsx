@@ -373,6 +373,7 @@ export const strings = {
     // Doctrine card
     doctrineCardTitle: 'Nombre, Lema, Fundamento y Finalidad',
     doctrineCardSub: 'Conoce la identidad de nuestra Iglesia',
+    doctrineTempleCaption: 'Templo Mayor · El Buen Pastor',
     // Doctrine modal
     doctrineModalTitle: 'Nombre, Lema, Fundamento y Finalidad',
     doctrineIntro: 'Alabar al Señor quiere decir "hablar bien de Dios". A través de este Himnario, la Iglesia del Dios Vivo Columna y Apoyo de la Verdad "El Buen Pastor", proclama con todas sus fuerzas el Bien maravilloso que de Jesucristo ha recibido, pues solamente Él es digno de recibir toda alabanza. A Jesucristo Nuestro Señor sea la gloria y el imperio por los siglos de los siglos. Amén.',
@@ -1736,6 +1737,7 @@ export const strings = {
     // Doctrine card
     doctrineCardTitle: 'Name, Motto, Foundation & Purpose',
     doctrineCardSub: 'Learn about the identity of our Church',
+    doctrineTempleCaption: 'Templo Mayor · El Buen Pastor',
     // Doctrine modal
     doctrineModalTitle: 'Name, Motto, Foundation & Purpose',
     doctrineIntro: 'To praise the Lord means to "speak well of God." Through this Hymnal, the Church of the Living God, Pillar and Ground of the Truth "El Buen Pastor," proclaims with all its strength the wonderful Good it has received from Jesus Christ, for only He is worthy to receive all praise. To Jesus Christ our Lord be the glory and the dominion forever and ever. Amen.',
