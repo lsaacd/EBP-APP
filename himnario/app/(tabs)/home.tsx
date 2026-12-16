@@ -233,9 +233,6 @@ export default function HomeScreen() {
   const bandTopBorderColor = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
 
   const heroSubtitle = t.homeCompleteHymnAndChorusCollection;
-  const mottoBannerScrimColors: [string, string, string] = isDarkMode
-    ? ['rgba(20,18,48,0.34)', 'rgba(20,18,48,0.16)', 'rgba(20,18,48,0.00)']
-    : ['rgba(24,22,58,0.24)', 'rgba(24,22,58,0.10)', 'rgba(24,22,58,0.00)'];
   const docHeroScrimColors: [string, string, string] = isDarkMode
     ? ['rgba(12,10,8,0.10)', 'rgba(12,10,8,0.10)', 'rgba(12,10,8,0.66)']
     : ['rgba(12,10,8,0.00)', 'rgba(12,10,8,0.00)', 'rgba(12,10,8,0.62)'];
@@ -362,31 +359,45 @@ export default function HomeScreen() {
                 style={[
                   styles.mottoCard,
                   {
-                    backgroundColor: '#2B3572',
-                    borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(28,24,60,0.12)',
+                    backgroundColor: isDarkMode ? '#1C1C1E' : '#FCF9F3',
+                    borderColor: isDarkMode ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.08)',
                   },
                 ]}
               >
-                <ExpoImage
-                  source={TEMPLO_MAYOR_ILLUSTRATED}
-                  contentFit="cover"
-                  contentPosition={IS_IPAD ? { top: '28%' } : 'center'}
-                  cachePolicy="memory-disk"
-                  style={StyleSheet.absoluteFill}
-                  accessibilityIgnoresInvertColors
-                />
-                <LinearGradient
-                  colors={mottoBannerScrimColors}
-                  locations={[0, 0.36, 0.56]}
-                  style={StyleSheet.absoluteFill}
-                  pointerEvents="none"
-                />
-                <View style={styles.mottoCardContent}>
-                  <Text style={styles.mottoEyebrowText} numberOfLines={1}>
-                    {t.churchMottoLabel}
-                  </Text>
-                  <Text style={styles.mottoQuoteText}>
+                <View style={styles.mottoArtHeader}>
+                  <ExpoImage
+                    source={TEMPLO_MAYOR_ILLUSTRATED}
+                    contentFit="cover"
+                    contentPosition="center"
+                    cachePolicy="memory-disk"
+                    style={StyleSheet.absoluteFill}
+                    accessibilityIgnoresInvertColors
+                  />
+                  {isDarkMode && (
+                    <View
+                      pointerEvents="none"
+                      style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.12)' }]}
+                    />
+                  )}
+                </View>
+                <View
+                  style={[
+                    styles.mottoFooter,
+                    {
+                      borderTopColor: isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(120,104,88,0.16)',
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.mottoQuoteText,
+                      { color: isDarkMode ? '#F5F2EC' : '#1A1614' },
+                    ]}
+                  >
                     {`“${t.churchMottoText}”`}
+                  </Text>
+                  <Text style={[styles.mottoEyebrowText, { color: theme.primary }]} numberOfLines={1}>
+                    {t.churchMottoLabel}
                   </Text>
                 </View>
               </View>
@@ -904,35 +915,37 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Doctrine & Church Motto illustrated sanctuary banner card
+  // Doctrine & Church Motto editorial split card (Option B)
   mottoCardShadow: {
     borderRadius: 22,
     borderCurve: 'continuous',
   },
   mottoCardLightShadow: {
-    shadowColor: '#1B1A3A',
-    shadowOpacity: 0.14,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
   },
   mottoCard: {
     borderRadius: 22,
     borderCurve: 'continuous',
     overflow: 'hidden',
     width: '100%',
-    aspectRatio: IS_IPAD ? 16 / 9 : 1600 / 1296,
-    minHeight: IS_IPAD ? 340 : 284,
-    justifyContent: 'flex-start',
-    alignItems: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
-  mottoCardContent: {
+  mottoArtHeader: {
+    width: '100%',
+    aspectRatio: IS_IPAD ? 21 / 9 : 16 / 9,
+    overflow: 'hidden',
+  },
+  mottoFooter: {
     width: '100%',
     alignItems: 'center',
-    paddingTop: IS_IPAD ? 28 : 22,
+    paddingVertical: IS_IPAD ? 22 : 18,
     paddingHorizontal: 22,
-    gap: 7,
+    gap: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   lightCardShadow: {
     shadowColor: '#000000',
@@ -941,26 +954,18 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
+  mottoQuoteText: {
+    ...fonts.regularItalic,
+    fontSize: IS_IPAD ? 21 : 18.5,
+    lineHeight: IS_IPAD ? 28 : 25,
+    textAlign: 'center',
+    maxWidth: IS_IPAD ? 520 : 320,
+  },
   mottoEyebrowText: {
     ...(IS_IOS ? fonts.sansSemiBold : fonts.semiBold),
     fontSize: 11.5,
-    letterSpacing: 1.5,
-    color: 'rgba(236,230,255,0.9)',
+    letterSpacing: 1.4,
     textAlign: 'center',
-    textShadowColor: 'rgba(18,16,44,0.45)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
-  mottoQuoteText: {
-    ...fonts.regularItalic,
-    fontSize: IS_IPAD ? 23 : 19.5,
-    lineHeight: IS_IPAD ? 30 : 26,
-    color: '#FFFFFF',
-    textAlign: 'center',
-    maxWidth: IS_IPAD ? 480 : 320,
-    textShadowColor: 'rgba(18,16,44,0.48)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 6,
   },
 
   // Recents

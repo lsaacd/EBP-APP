@@ -1,5 +1,16 @@
 # App editing
 
+## December 15, 2026 — Option B Editorial Daylight Split Card for Home Motto (`2.1.0-sdk58-1` iOS OTA #39)
+
+- **Changes (`himnario/assets/images/templo-mayor-illustrated.jpg`, `himnario/app/(tabs)/home.tsx`):**
+  - Swapped `templo-mayor-illustrated.jpg` to the cross-free `1920 × 1080` (`337.4 KB`) matte-gouache daylight illustration of the renewed **Templo Mayor El Buen Pastor**.
+  - Refactored the Home `mottoCard` into a zero-overlay Apple Books / Bible App–inspired split card (`16:9` art header on iPhone / `21:9` on iPad + subtle `12%` dark tint in Dark Mode, paired with a hairline-separated `#FCF9F3` / `#1C1C1E` footer holding the centered italic serif motto and Sacred Crimson `t.churchMottoLabel`), keeping the real renewed `16:9` photo (`templo-mayor-banner.jpg`) inside `doctrineModal`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #39 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a27ce0-b2ce-7c4d-9113-96cf4b061997`** (group `c625ed71-2900-4514-80ef-09551efe7c4a`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` on `home.tsx` (`0` errors), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,534` files), and Metro iOS export (`2,686` modules, `140` assets). On-device TestFlight `2.1.0` visual verification pending owner check.
+
+---
+
 ## December 15, 2026 — Option A Hallow-Style Painterly Templo Mayor Home Motto Card (`2.1.0-sdk58-1` iOS OTA #38)
 
 - **Changes (`himnario/assets/images/templo-mayor-illustrated.jpg`, `himnario/app/(tabs)/home.tsx`):**
