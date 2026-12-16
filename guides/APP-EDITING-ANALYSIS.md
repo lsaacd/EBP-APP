@@ -1,5 +1,16 @@
 # App editing
 
+## December 15, 2026 — Hand-Coded Hallow-Style Adaptive Flat-Vector Templo Mayor Home Motto Card (`2.1.0-sdk58-1` iOS OTA #40)
+
+- **Changes (`himnario/components/TemploMayorArtwork.tsx`, `himnario/app/(tabs)/home.tsx`, removed `himnario/assets/images/templo-mayor-illustrated.jpg`):**
+  - Built a pure handcrafted `react-native-svg` lineless flat-vector illustration (`TemploMayorArtwork.tsx`) zoomed in on the iconic center of **Templo Mayor El Buen Pastor** (cross-free belvedere crown, warm amber glowing sanctuary windows, open Bible with sandstone cover backing, 4-arch pointed portico, smooth cypress silhouettes, wide steps, and a crisp Hallow-style diagonal foreground shadow).
+  - Wired live Light & Dark Mode palette switching into `home.tsx` (soft morning sky + espresso serif / Sacred Crimson eyebrow in Light Mode; deep twilight dusk + moonlit cream temple + white serif / champagne eyebrow in Dark Mode), removed the `345 KB` raster illustration, and kept the real renewed `16:9` photo (`templo-mayor-banner.jpg`) inside `doctrineModal`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #40 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a27dcc-2cd5-7290-9bcd-db711f093bf2`** (group `5d4d5cff-736f-4e77-b7db-397efaee3f0c`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors on `home.tsx` & `TemploMayorArtwork.tsx`), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,535` files), and Metro iOS export (`2,686` modules, `139` assets — zero new raster uploads). On-device TestFlight `2.1.0` visual verification pending owner check.
+
+---
+
 ## December 15, 2026 — Option B Editorial Daylight Split Card for Home Motto (`2.1.0-sdk58-1` iOS OTA #39)
 
 - **Changes (`himnario/assets/images/templo-mayor-illustrated.jpg`, `himnario/app/(tabs)/home.tsx`):**

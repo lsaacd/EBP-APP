@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 15, 2026 — Hand-Coded Hallow-Style Adaptive Flat-Vector Templo Mayor Home Motto Card (`2.1.0-sdk58-1` iOS OTA #40)
+
+- **Changes (`himnario/components/TemploMayorArtwork.tsx`, `himnario/app/(tabs)/home.tsx`, removed `himnario/assets/images/templo-mayor-illustrated.jpg`):**
+  - **Handcrafted Lineless Flat-Vector Sanctuary (`TemploMayorArtwork.tsx`):** Replaced the raster AI illustration with a pure `react-native-svg` lineless geometric illustration zoomed in on the iconic center of **Templo Mayor El Buen Pastor** (cross-free stepped belvedere crown, warm glowing central shaft & paired pointed-arch sanctuary windows, open Bible with sandstone cover backing, 4-arch pointed portico with glowing center doors, smooth cypress silhouettes, wide layered steps, and a crisp diagonal sunlight shadow across the right foreground).
+  - **Live Light & Dark Palette Adaptation (`home.tsx`):** Automatically switches between soft morning sky + white/sandstone temple + espresso serif / Sacred Crimson eyebrow in Light Mode and deep velvety twilight dusk + moonlit cream temple + glowing amber windows + crisp white serif / champagne eyebrow in Dark Mode (0 ms load, zero raster asset overhead; keeps the renewed `16:9` real photo `templo-mayor-banner.jpg` inside `doctrineModal`).
+- **TestFlight SDK 58 `2.1.0` iOS OTA #40 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a27dcc-2cd5-7290-9bcd-db711f093bf2` (`https://u.expo.dev/update/01a27dcc-2cd5-7290-9bcd-db711f093bf2`, group `5d4d5cff-736f-4e77-b7db-397efaee3f0c`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` on `home.tsx` & `TemploMayorArtwork.tsx` (`0` errors; `0` warnings on `TemploMayorArtwork.tsx`), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,535` files), and Metro iOS export (`2,686` modules, `139` assets — zero new raster uploads).
+
 ## December 15, 2026 — Option B Editorial Daylight Split Card for Home Motto (`2.1.0-sdk58-1` iOS OTA #39)
 
 - **Changes (`himnario/assets/images/templo-mayor-illustrated.jpg`, `himnario/app/(tabs)/home.tsx`):**
