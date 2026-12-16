@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 15, 2026 — Option A Hallow-Style Painterly Templo Mayor Home Motto Card (`2.1.0-sdk58-1` iOS OTA #38)
+
+- **Changes (`himnario/assets/images/templo-mayor-illustrated.jpg`, `himnario/app/(tabs)/home.tsx`):**
+  - **Digitized Painterly Sanctuary Art (`templo-mayor-illustrated.jpg`):** Added bundled offline-first `1600 × 1296` progressive JPEG (`345.6 KB` / `354 KB` Metro, cross-free) recreating **Templo Mayor El Buen Pastor** in a warm painterly twilight gouache illustration with glowing amber sanctuary windows and serene indigo-violet sky headroom built specifically for centered UI typography.
+  - **Home Motto Card Redesign (`home.tsx`):** Upgraded `mottoCard` from the raw photo + dark bottom scrim to the digitized painterly illustration with centered `t.churchMottoLabel` eyebrow + centered white italic serif motto floating cleanly in the upper twilight sky (zero text covering the temple, zero muddy bottom scrim, subtle top-only sky mist, `aspectRatio: 1600 / 1296` on iPhone / `16 / 9` on iPad), aligned the `sectionTitleInlineRow` chevron cleanly to the right edge, and kept the crisp real-world `16:9` renewed photograph (`templo-mayor-banner.jpg`) inside `doctrineModal`.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #38 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a27cd9-b7bc-7f7b-bf21-d85391e7e709` (`https://u.expo.dev/update/01a27cd9-b7bc-7f7b-bf21-d85391e7e709`, group `d639f83f-5178-4bf3-93e0-2e7ee21cd9ea`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` on `home.tsx` (`0` errors), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,534` files), and Metro iOS export (`2,686` modules, `140` assets).
+
 ## December 15, 2026 — High-Resolution Templo Mayor Banner on Home Motto Card & Doctrine Modal (`2.1.0-sdk58-1` iOS OTA #37)
 
 - **Changes (`himnario/assets/images/templo-mayor-banner.jpg`, `himnario/app/(tabs)/home.tsx`, `himnario/context/LanguageContext.tsx`):**
