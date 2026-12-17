@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 16, 2026 — Full-Screen Editorial Church Identity Page (`2.1.0-sdk58-1` iOS OTA #43)
+
+- **Changes (`himnario/app/church-identity.tsx`, `himnario/app/_layout.tsx`, `himnario/app/(tabs)/home.tsx`, removed `himnario/assets/images/templo-mayor-banner.jpg`):**
+  - **Full-Screen Editorial Page (`church-identity.tsx`, `_layout.tsx`):** Replaced the bottom-sheet `doctrineModal` in `home.tsx` with a dedicated full-screen Expo Router reading page (`slide_from_right`, edge-swipe-back enabled, floating Liquid Glass `GlassCloseButton` + scroll-reveal frosted `BlurView` compact title header).
+  - **Zero AI UI Clichés & 100% Verbatim Doctrinal Text:** Removed `templo-mayor-banner.jpg` (`401 KB`), removed the tinted left-bar Scripture box, removed stacked white dashboard cards, and removed square icon badges — replacing them with one continuous archival paper surface (`#FCF9F4` Light / `#0F0E0E` Dark), a quiet tappable `Nombre · Lema · Fundamento · Finalidad` chapter jump strip, a centered printed-book Scripture epigraph between thin hairlines, and four continuous Roman-numeral chapters (`I`–`IV`) preserving every word verbatim.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #43 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a281ab-05d5-7e67-b0f4-2832f769ec26` (`https://u.expo.dev/update/01a281ab-05d5-7e67-b0f4-2832f769ec26`, group `a2cae931-5042-4a3c-a8d6-b98add6faf00`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors; `0` warnings on `church-identity.tsx`), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,536` files), and Metro iOS export (`2,686` modules, `138` assets).
+
 ## December 16, 2026 — Swap `Moderna` to `Palatino` Quick-Font Tile in `Configurar Texto` (`2.1.0-sdk58-1` iOS OTA #42)
 
 - **Changes (`himnario/components/TextSizeSheet.tsx`):**

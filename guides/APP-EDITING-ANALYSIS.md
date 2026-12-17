@@ -1,5 +1,16 @@
 # App editing
 
+## December 16, 2026 — Full-Screen Editorial Church Identity Page (`2.1.0-sdk58-1` iOS OTA #43)
+
+- **Changes (`himnario/app/church-identity.tsx`, `himnario/app/_layout.tsx`, `himnario/app/(tabs)/home.tsx`, removed `himnario/assets/images/templo-mayor-banner.jpg`):**
+  - Replaced the bottom-sheet doctrine modal & hero photo with a dedicated full-screen editorial reading page (`app/church-identity.tsx`, native `slide_from_right` with swipe-back and floating Liquid Glass `✕` + scroll-reveal frosted title).
+  - Removed all card boxes, square icon badges, tinted left-bar callout box, and `templo-mayor-banner.jpg` (`401 KB`); organized the page like a printed hymnal preface with a quiet `Nombre · Lema · Fundamento · Finalidad` chapter jump bar, centered epigraph between hairlines, and four continuous Roman-numeral chapters (`I`–`IV`) keeping 100% of the text verbatim.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #43 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a281ab-05d5-7e67-b0f4-2832f769ec26`** (group `a2cae931-5042-4a3c-a8d6-b98add6faf00`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors; `0` warnings on `church-identity.tsx`), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,536` files), and Metro iOS export (`2,686` modules, `138` assets). On-device TestFlight `2.1.0` check pending owner verification.
+
+---
+
 ## December 16, 2026 — Swap `Moderna` to `Palatino` Quick-Font Tile in `Configurar Texto` (`2.1.0-sdk58-1` iOS OTA #42)
 
 - **Changes (`himnario/components/TextSizeSheet.tsx`):**

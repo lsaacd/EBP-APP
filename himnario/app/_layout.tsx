@@ -462,6 +462,9 @@ function ThemedStack() {
         {/* ── Verified Churches Map & Directory — native iOS push ────────── */}
         <Stack.Screen name="churches" options={{ animation: 'slide_from_right', gestureEnabled: true, fullScreenGestureEnabled: true }} />
 
+        {/* ── Church Identity (Name, Motto, Foundation & Purpose) — full-screen reading page ── */}
+        <Stack.Screen name="church-identity" options={{ animation: 'slide_from_right', gestureEnabled: true, fullScreenGestureEnabled: true }} />
+
         {/* ── Full-screen Member Profile — native iOS push ───────────────── */}
         <Stack.Screen name="member/[id]" options={{ animation: 'slide_from_right', gestureEnabled: true, fullScreenGestureEnabled: true }} />
 

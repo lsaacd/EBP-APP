@@ -12,34 +12,24 @@
  *
  * @returns {React.JSX.Element} The rendered Home screen.
  */
-import SheetGrabber from '../../components/SheetGrabber';
-import GlassSurface from '../../components/GlassSurface';
 import AppMenuIcon from '../../components/AppMenuIcon';
-import { buildSheetBackdropGesture, buildSheetPanGesture } from '../../utils/useSheetBackdropGesture';
-import React, { useState, useRef, useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useSyncExternalStore } from 'react';
 import {
   View,
   Text,
   Image,
   StyleSheet,
   Pressable,
-  ScrollView,
   Platform,
   BackHandler,
-  Modal,
-  useWindowDimensions,
 } from 'react-native';
-import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Reanimated, {
-  Easing,
   Extrapolation,
   interpolate,
   runOnJS,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useNavigation, useFocusEffect } from 'expo-router';
@@ -63,12 +53,10 @@ import {
   resolveActiveHymnCover,
 } from '../../data/hymnCovers';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image as ExpoImage } from 'expo-image';
 import TemploMayorArtwork from '../../components/TemploMayorArtwork';
 
 const IS_IOS = Platform.OS === 'ios';
 const IS_IPAD = IS_IOS && Boolean((Platform as any).isPad);
-const TEMPLO_MAYOR_BANNER = require('../../assets/images/templo-mayor-banner.jpg');
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -134,63 +122,6 @@ export default function HomeScreen() {
     return unsubscribe;
   }, [navigation]);
 
-  const [showDoctrine, setShowDoctrine] = useState(false);
-  const { height: screenHeight } = useWindowDimensions();
-  const docTravel = Math.max(460, Math.round(screenHeight * 0.88));
-  const docProgress = useSharedValue(1);
-  const docDragOrigin = useSharedValue(0);
-
-  const finishCloseDoctrine = useCallback(() => {
-    setShowDoctrine(false);
-  }, []);
-
-  const closeDoctrine = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    docProgress.value = withTiming(1, { duration: 230, easing: Easing.out(Easing.cubic) });
-    setTimeout(finishCloseDoctrine, 230);
-  }, [docProgress, finishCloseDoctrine]);
-
-  useEffect(() => {
-    if (showDoctrine) {
-      docProgress.value = 1;
-      requestAnimationFrame(() => {
-        docProgress.value = withSpring(0, { damping: 28, stiffness: 245, mass: 0.92, overshootClamping: true });
-      });
-    } else {
-      docProgress.value = 1;
-    }
-  }, [showDoctrine, docProgress]);
-
-  const docBackdropPan = useMemo(
-    () =>
-      buildSheetBackdropGesture({
-        progress: docProgress,
-        dragOrigin: docDragOrigin,
-        travel: docTravel,
-        enabled: showDoctrine,
-        onTapClose: closeDoctrine,
-        onFinishDismiss: finishCloseDoctrine,
-      }),
-    [docProgress, docDragOrigin, docTravel, showDoctrine, closeDoctrine, finishCloseDoctrine],
-  );
-  const docHeaderPan = useMemo(
-    () =>
-      buildSheetPanGesture({
-        progress: docProgress,
-        dragOrigin: docDragOrigin,
-        travel: docTravel,
-        enabled: showDoctrine,
-        onFinishDismiss: finishCloseDoctrine,
-      }),
-    [docProgress, docDragOrigin, docTravel, showDoctrine, finishCloseDoctrine],
-  );
-  const docBackdropStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(docProgress.value, [0, 1], [1, 0], Extrapolation.CLAMP),
-  }));
-  const docSheetAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: docProgress.value * docTravel }],
-  }));
-
   const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
   const allHymns = [...hymnsData, ...estribillosData];
   const recentHymns = recentIds
@@ -233,9 +164,6 @@ export default function HomeScreen() {
   const bandTopBorderColor = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
 
   const heroSubtitle = t.homeCompleteHymnAndChorusCollection;
-  const docHeroScrimColors: [string, string, string] = isDarkMode
-    ? ['rgba(12,10,8,0.10)', 'rgba(12,10,8,0.10)', 'rgba(12,10,8,0.66)']
-    : ['rgba(12,10,8,0.00)', 'rgba(12,10,8,0.00)', 'rgba(12,10,8,0.62)'];
 
   // ── Shared scroll content ─────────────────────────────────────────────────
   const scrollContent = (
@@ -319,7 +247,7 @@ export default function HomeScreen() {
       <Pressable
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setShowDoctrine(true);
+          router.push('/church-identity' as any);
         }}
         accessibilityRole="button"
         accessibilityLabel={`${t.doctrineCardTitle} — ${t.churchMottoText}`}
@@ -499,218 +427,6 @@ export default function HomeScreen() {
     </>
   );
 
-  const docCardBg = isDarkMode ? '#1F1F23' : '#FFFFFF';
-  const docSheetBg = isDarkMode ? '#131316' : '#FAF6EE';
-  const docBorder = isDarkMode ? 'rgba(255,255,255,0.09)' : theme.outlineVariant + '55';
-  const docMuted = isDarkMode ? 'rgba(235,235,245,0.62)' : theme.onSurfaceVariant;
-  const docIconBg = isDarkMode ? 'rgba(255,255,255,0.09)' : theme.primary + '12';
-
-  const doctrineSections: {
-    key: string;
-    ios: React.ComponentProps<typeof AppMenuIcon>['ios'];
-    android: React.ComponentProps<typeof AppMenuIcon>['android'];
-    title: string;
-    body: string;
-  }[] = [
-    { key: 'name', ios: 'building.columns', android: 'account-balance', title: t.doctrineName, body: t.doctrineNameBody },
-    { key: 'motto', ios: 'quote.opening', android: 'format-quote', title: t.doctrineMotto, body: t.doctrineMottoBody },
-    { key: 'foundation', ios: 'book.closed.fill', android: 'menu-book', title: t.doctrineFoundation, body: t.doctrineFoundationBody },
-    { key: 'purpose', ios: 'sparkles', android: 'auto-awesome', title: t.doctrinePurpose, body: t.doctrinePurposeBody },
-  ];
-
-  // Shared Modal JSX — Glorify-style backdrop/grabber/header swipe-down + Sacred Ink editorial cards
-  const doctrineModal = (
-    <Modal
-      visible={showDoctrine}
-      transparent
-      animationType="none"
-      presentationStyle="overFullScreen"
-      statusBarTranslucent
-      onRequestClose={closeDoctrine}
-    >
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <View style={styles.docOverlay}>
-          <GestureDetector gesture={docBackdropPan}>
-            <Reanimated.View style={[styles.docScrim, docBackdropStyle]}>
-              <Pressable
-                style={StyleSheet.absoluteFill}
-                accessibilityRole="button"
-                accessibilityLabel={t.close}
-                onPress={closeDoctrine}
-              />
-            </Reanimated.View>
-          </GestureDetector>
-
-          <Reanimated.View style={[styles.docSheetOuter, docSheetAnimStyle]}>
-            <GestureDetector gesture={docHeaderPan}>
-              <View style={styles.docGrabberZone}>
-                <SheetGrabber inline interactive />
-              </View>
-            </GestureDetector>
-
-            <View
-              style={[
-                styles.docSheet,
-                {
-                  backgroundColor: docSheetBg,
-                  maxHeight: Math.round(screenHeight * 0.88),
-                },
-              ]}
-            >
-              {/* Draggable Sticky Header */}
-              <GestureDetector gesture={docHeaderPan}>
-                <View style={[styles.docHeader, { borderBottomColor: docBorder }]}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[styles.docEyebrow, { color: docMuted }]}>
-                      {t.homeOurChurchMotto.toUpperCase()}
-                    </Text>
-                    <Text style={[styles.docModalTitle, { color: theme.primary }]}>
-                      {t.doctrineModalTitle}
-                    </Text>
-                  </View>
-                  <GlassSurface
-                    isInteractive
-                    glassEffectStyle="regular"
-                    intensity={58}
-                    style={[
-                      styles.docCloseGlass,
-                      !IS_IOS && {
-                        backgroundColor: docIconBg,
-                        overflow: 'hidden',
-                      },
-                    ]}
-                  >
-                    <Pressable
-                      onPress={closeDoctrine}
-                      accessibilityRole="button"
-                      accessibilityLabel={t.close}
-                      style={({ pressed }) => [styles.docCloseGlassHit, pressed && { opacity: 0.72 }]}
-                    >
-                      <AppMenuIcon
-                        ios="xmark"
-                        android="close"
-                        color={theme.primary}
-                        size={19}
-                        containerSize={22}
-                        scale="large"
-                        weight="semibold"
-                      />
-                    </Pressable>
-                  </GlassSurface>
-                </View>
-              </GestureDetector>
-
-              <ScrollView
-                showsVerticalScrollIndicator={true}
-                indicatorStyle={isDarkMode ? 'white' : 'black'}
-                contentContainerStyle={[
-                  styles.docScroll,
-                  { paddingBottom: Math.max(insets.bottom, 22) + 12 },
-                ]}
-              >
-                {/* Full-Frame 16:9 Templo Mayor Architectural Hero */}
-                <View
-                  style={[
-                    styles.docHeroBanner,
-                    {
-                      backgroundColor: isDarkMode ? '#1C1C1E' : '#EAE6DF',
-                      borderColor: docBorder,
-                    },
-                  ]}
-                  accessible
-                  accessibilityRole="image"
-                  accessibilityLabel={t.doctrineTempleCaption}
-                >
-                  <ExpoImage
-                    source={TEMPLO_MAYOR_BANNER}
-                    contentFit="cover"
-                    contentPosition="center"
-                    cachePolicy="memory-disk"
-                    style={StyleSheet.absoluteFill}
-                    accessibilityIgnoresInvertColors
-                  />
-                  <LinearGradient
-                    colors={docHeroScrimColors}
-                    locations={[0, 0.68, 1]}
-                    style={StyleSheet.absoluteFill}
-                    pointerEvents="none"
-                  />
-                  <View style={styles.docHeroCaptionWrap}>
-                    <Text style={styles.docHeroCaption} numberOfLines={1}>
-                      {t.doctrineTempleCaption}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Intro Paragraph */}
-                <Text style={[styles.docIntroBody, { color: theme.onSurface }]}>
-                  {t.doctrineIntro}
-                </Text>
-
-                {/* Highlighted Scripture Quote Callout */}
-                <View
-                  style={[
-                    styles.docVerseCard,
-                    {
-                      backgroundColor: isDarkMode ? 'rgba(255,255,255,0.05)' : theme.primary + '0A',
-                      borderColor: isDarkMode ? 'rgba(255,255,255,0.10)' : theme.primary + '22',
-                    },
-                  ]}
-                >
-                  <View style={[styles.docVerseAccent, { backgroundColor: theme.primary }]} />
-                  <Text style={[styles.docVerse, { color: theme.primary }]}>
-                    {t.doctrineVerse}
-                  </Text>
-                </View>
-
-                {/* 4 Editorial Identity Cards */}
-                <View style={styles.docCardsStack}>
-                  {doctrineSections.map((sec) => (
-                    <View
-                      key={sec.key}
-                      style={[
-                        styles.docSectionCard,
-                        { backgroundColor: docCardBg, borderColor: docBorder },
-                      ]}
-                    >
-                      <View style={styles.docSectionHeader}>
-                        <View style={[styles.docSectionIcon, { backgroundColor: docIconBg }]}>
-                          <AppMenuIcon
-                            ios={sec.ios}
-                            android={sec.android}
-                            color={theme.primary}
-                            size={18}
-                            containerSize={20}
-                            weight="semibold"
-                          />
-                        </View>
-                        <Text style={[styles.docSectionTitle, { color: theme.primary }]}>
-                          {sec.title}
-                        </Text>
-                      </View>
-                      <Text style={[styles.docBody, { color: theme.onSurface }]}>
-                        {sec.body}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-
-                {/* Bottom Pill Close Action */}
-                <TactilePressable
-                  style={[styles.docCloseBtn, { backgroundColor: theme.primary }]}
-                  onPress={closeDoctrine}
-                  accessibilityLabel={t.close}
-                >
-                  <Text style={[styles.docCloseTxt, { color: theme.onPrimary }]}>{t.close}</Text>
-                </TactilePressable>
-              </ScrollView>
-            </View>
-          </Reanimated.View>
-        </View>
-      </GestureHandlerRootView>
-    </Modal>
-  );
-
   // Compact Home actions preserve the original scroll-driven header fade on the 120Hz UI thread.
   const homeHeader = (
     <Reanimated.View
@@ -766,8 +482,6 @@ export default function HomeScreen() {
       />
 
       {homeHeader}
-
-      {doctrineModal}
     </TabSwipeWrapper>
   );
 }
@@ -1038,157 +752,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 21,
     paddingVertical: 6,
-  },
-
-  // Doctrine modal
-  docOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  docScrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.48)',
-  },
-  docSheetOuter: {
-    width: '100%',
-  },
-  docGrabberZone: {
-    alignItems: 'center',
-    paddingTop: 6,
-    paddingBottom: 8,
-  },
-  docSheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    overflow: 'hidden',
-  },
-  docHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 22,
-    paddingTop: 18,
-    paddingBottom: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  docEyebrow: {
-    ...fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 1.1,
-  },
-  docModalTitle: {
-    ...fonts.bold,
-    fontSize: 22,
-    lineHeight: 27,
-  },
-  docCloseGlass: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  docCloseGlassHit: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  docScroll: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    gap: 16,
-  },
-  docHeroBanner: {
-    width: '100%',
-    aspectRatio: 16 / 9,
-    borderRadius: 18,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    justifyContent: 'flex-end',
-  },
-  docHeroCaptionWrap: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  docHeroCaption: {
-    ...(IS_IOS ? fonts.sansSemiBold : fonts.semiBold),
-    fontSize: 12.5,
-    letterSpacing: 0.2,
-    color: 'rgba(255,255,255,0.94)',
-    textShadowColor: 'rgba(0,0,0,0.5)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
-  docIntroBody: {
-    ...(IS_IOS ? fonts.sansRegular : fonts.regular),
-    fontSize: 15.5,
-    lineHeight: 24.5,
-    paddingHorizontal: 4,
-  },
-  docVerseCard: {
-    flexDirection: 'row',
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 12,
-    alignItems: 'stretch',
-  },
-  docVerseAccent: {
-    width: 3.5,
-    borderRadius: 2,
-  },
-  docVerse: {
-    flex: 1,
-    ...fonts.regularItalic,
-    fontSize: 15.5,
-    lineHeight: 23.5,
-  },
-  docCardsStack: {
-    gap: 12,
-  },
-  docSectionCard: {
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
-    gap: 10,
-  },
-  docSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  docSectionIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  docSectionTitle: {
-    ...fonts.bold,
-    fontSize: 19,
-    flex: 1,
-  },
-  docBody: {
-    ...(IS_IOS ? fonts.sansRegular : fonts.regular),
-    fontSize: 15,
-    lineHeight: 23.5,
-    opacity: 0.92,
-  },
-  docCloseBtn: {
-    marginTop: 6,
-    height: 48,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  docCloseTxt: {
-    ...(IS_IOS ? fonts.sansSemiBold : fonts.semiBold),
-    fontSize: 16,
   },
 });
