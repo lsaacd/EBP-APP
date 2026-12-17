@@ -50,19 +50,19 @@ interface ArtworkPalette {
 }
 
 const LIGHT_PALETTE: ArtworkPalette = {
-  skyTop: '#DAE4F2',
-  skyMid: '#E8EBF1',
-  skyHorizon: '#F6E8D8',
-  haloColor: '#FFF7EA',
-  haloOpacity: 0.72,
+  skyTop: '#D6E2F0',
+  skyMid: '#E5EAF2',
+  skyHorizon: '#F5E7D7',
+  haloColor: '#FFF8EC',
+  haloOpacity: 0.78,
   canopyBack: '#CCBBAE',
-  canopyFront: '#B9A696',
+  canopyFront: '#B8A595',
   wallMain: '#FFFFFF',
   wallWing: '#F7F1E8',
   wallShadowSide: '#EAE1D4',
-  plinth: '#B9C3CE',
+  plinth: '#B8C2CD',
   pilaster: '#B5987C',
-  pilasterCap: '#987C61',
+  pilasterCap: '#977B60',
   spandrel: '#B3967A',
   archRecess: '#5B473B',
   windowGlowTop: '#F3C98D',
@@ -72,21 +72,21 @@ const LIGHT_PALETTE: ArtworkPalette = {
   biblePageLeft: '#FFFFFF',
   biblePageRight: '#EFE6D9',
   bibleFold: '#C7B49E',
-  cypressLight: '#5B6F64',
-  cypressDark: '#44574D',
-  groundLight: '#EDE5DA',
+  cypressLight: '#5A6E63',
+  cypressDark: '#43564C',
+  groundLight: '#EAE1D5',
   stepTop: '#FAF6F0',
-  stepRiser: '#DCD2C5',
+  stepRiser: '#D9CFC2',
   diagonalShadow: '#2B243E',
-  diagonalShadowOpacity: 0.21,
+  diagonalShadowOpacity: 0.2,
 };
 
 const DARK_PALETTE: ArtworkPalette = {
-  skyTop: '#22152E',
-  skyMid: '#341E42',
+  skyTop: '#1F132B',
+  skyMid: '#331D42',
   skyHorizon: '#63374B',
   haloColor: '#C96D68',
-  haloOpacity: 0.28,
+  haloOpacity: 0.3,
   canopyBack: '#542B3E',
   canopyFront: '#422032',
   wallMain: '#F5EDE2',
@@ -106,20 +106,21 @@ const DARK_PALETTE: ArtworkPalette = {
   bibleFold: '#BFA995',
   cypressLight: '#331E38',
   cypressDark: '#231229',
-  groundLight: '#3E273E',
+  groundLight: '#281530',
   stepTop: '#E5D8CA',
-  stepRiser: '#BAA99C',
-  diagonalShadow: '#140620',
+  stepRiser: '#B8A79A',
+  diagonalShadow: '#12051E',
   diagonalShadowOpacity: 0.56,
 };
 
 /**
- * Handcrafted lineless flat-vector architectural illustration of
+ * Full-bleed lineless flat-vector architectural stage of
  * Templo Mayor El Buen Pastor (strictly cross-free).
  *
- * Uses bold sunlit planes, warm glowing arched openings, generous open sky
- * headroom above for centered motto typography, and a crisp diagonal foreground
- * shadow across the sanctuary steps — adapting natively to Light & Dark Mode.
+ * Designed to fill an entire edge-to-edge Home section container:
+ *  - Expansive atmospheric sky above (`y: -60..86`) for centered motto display typography
+ *  - Bold zoomed-in sanctuary architecture (`y: 86..238`) with glowing windows & open Bible
+ *  - Wide layered sanctuary steps & diagonal shadow (`y: 238..318`) anchoring a bottom pill CTA
  */
 export default function TemploMayorArtwork({
   isDarkMode,
@@ -133,16 +134,16 @@ export default function TemploMayorArtwork({
     <Svg
       width={width}
       height={height}
-      viewBox="0 -24 360 304"
+      viewBox="0 -60 360 378"
       preserveAspectRatio="xMidYMax slice"
     >
       <Defs>
         <LinearGradient id={`sky-${sfx}`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor={p.skyTop} />
-          <Stop offset="56%" stopColor={p.skyMid} />
+          <Stop offset="58%" stopColor={p.skyMid} />
           <Stop offset="100%" stopColor={p.skyHorizon} />
         </LinearGradient>
-        <RadialGradient id={`halo-${sfx}`} cx="50%" cy="62%" r="48%">
+        <RadialGradient id={`halo-${sfx}`} cx="50%" cy="58%" r="46%">
           <Stop offset="0%" stopColor={p.haloColor} stopOpacity={p.haloOpacity} />
           <Stop offset="100%" stopColor={p.haloColor} stopOpacity={0} />
         </RadialGradient>
@@ -152,21 +153,21 @@ export default function TemploMayorArtwork({
         </LinearGradient>
       </Defs>
 
-      {/* 1. Open Atmospheric Sky Backdrop + Soft Horizon Halo Behind Sanctuary */}
-      <Rect x={0} y={-24} width={360} height={304} fill={`url(#sky-${sfx})`} />
-      <Circle cx={180} cy={144} r={145} fill={`url(#halo-${sfx})`} />
+      {/* 1. Full-Bleed Atmospheric Sky Backdrop + Soft Horizon Halo */}
+      <Rect x={-20} y={-60} width={400} height={378} fill={`url(#sky-${sfx})`} />
+      <Circle cx={180} cy={142} r={155} fill={`url(#halo-${sfx})`} />
 
-      {/* 2. Simplified Organic Background Tree Canopies */}
+      {/* 2. Simplified Organic Background Tree Canopies (Edge-to-Edge) */}
       <Path
-        d="M -10 240 L -10 156 C 12 132, 54 130, 82 154 C 102 140, 134 142, 152 162 L 208 162 C 228 140, 260 138, 282 156 C 308 134, 344 134, 370 158 L 370 240 Z"
+        d="M -40 240 L -40 156 C -8 130, 48 128, 82 154 C 102 140, 134 142, 152 162 L 208 162 C 228 140, 260 138, 282 156 C 314 130, 368 132, 400 158 L 400 240 Z"
         fill={p.canopyBack}
       />
       <Path
-        d="M -10 240 L -10 176 C 18 156, 56 160, 78 178 L 282 178 C 306 158, 342 156, 370 176 L 370 240 Z"
+        d="M -40 240 L -40 176 C 10 156, 54 160, 78 178 L 282 178 C 308 158, 352 156, 400 176 L 400 240 Z"
         fill={p.canopyFront}
       />
 
-      {/* 3. Flanking Sanctuary Wings (Zoomed-in bold iconic center only) */}
+      {/* 3. Flanking Sanctuary Wings */}
       <Rect x={48} y={150} width={78} height={88} fill={p.wallWing} />
       <Rect x={48} y={222} width={78} height={16} fill={p.plinth} />
       <Rect x={48} y={220} width={78} height={2.5} fill={p.pilaster} />
@@ -229,7 +230,7 @@ export default function TemploMayorArtwork({
       <Rect x={170} y={149} width={20} height={2.5} fill={p.wallMain} />
       <Rect x={170} y={168} width={20} height={2.5} fill={p.wallMain} />
 
-      {/* 7. Sculptural Open Bible Above Portico (crisp warm cover backing + angled pages) */}
+      {/* 7. Sculptural Open Bible Above Portico */}
       <G>
         <Polygon points="162,188.5 164.5,175.5 180,178.5 195.5,175.5 198,188.5" fill={p.bibleCover} />
         <Polygon points="164,186.5 166,174 180,177 180,187" fill={p.biblePageLeft} />
@@ -275,10 +276,10 @@ export default function TemploMayorArtwork({
 
       {/* 9. Symmetrical Sculpted Cypress Trees */}
       {[
-        { cx: 34, h: 66, w: 14, dark: true },
-        { cx: 56, h: 52, w: 12, dark: false },
-        { cx: 304, h: 52, w: 12, dark: false },
-        { cx: 326, h: 66, w: 14, dark: true },
+        { cx: 26, h: 72, w: 15, dark: true },
+        { cx: 52, h: 54, w: 12, dark: false },
+        { cx: 308, h: 54, w: 12, dark: false },
+        { cx: 334, h: 72, w: 15, dark: true },
       ].map(({ cx, h, w, dark }) => {
         const baseY = 238;
         const topY = baseY - h;
@@ -292,23 +293,23 @@ export default function TemploMayorArtwork({
         );
       })}
 
-      {/* 10. Ground Terrace & Inviting Layered Sanctuary Steps */}
-      <Rect x={0} y={238} width={360} height={42} fill={p.groundLight} />
-      {[0, 1, 2, 3, 4].map((step) => {
-        const y = 238 + step * 8.4;
-        const inset = 92 - step * 14;
+      {/* 10. Ground Terrace & Deep Layered Sanctuary Steps (anchors bottom pill CTA) */}
+      <Rect x={-20} y={238} width={400} height={80} fill={p.groundLight} />
+      {[0, 1, 2, 3, 4, 5].map((step) => {
+        const y = 238 + step * 8.5;
+        const inset = Math.max(-10, 88 - step * 16);
         const stepW = 360 - inset * 2;
         return (
           <G key={step}>
             <Rect x={inset} y={y} width={stepW} height={5.2} fill={p.stepTop} />
-            <Rect x={inset} y={y + 5.2} width={stepW} height={3.2} fill={p.stepRiser} />
+            <Rect x={inset} y={y + 5.2} width={stepW} height={3.3} fill={p.stepRiser} />
           </G>
         );
       })}
 
       {/* 11. Crisp Diagonal Sunlight Shadow Across Steps & Right Foreground */}
       <Polygon
-        points="162,280 248,238 360,238 360,280"
+        points="146,318 248,238 380,238 380,318"
         fill={p.diagonalShadow}
         opacity={p.diagonalShadowOpacity}
       />

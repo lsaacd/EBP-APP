@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 16, 2026 — Full-Bleed Adaptive SVG Templo Mayor Home Stage with SF Pro Rounded Typography & Floating Pill (`2.1.0-sdk58-1` iOS OTA #41)
+
+- **Changes (`himnario/components/TemploMayorArtwork.tsx`, `himnario/app/(tabs)/home.tsx`):**
+  - **Full-Bleed Edge-to-Edge SVG Section Stage:** Replaced the entire grey section wrapper, redundant header, and floating inner rounded card box in `home.tsx` with a single edge-to-edge full-bleed adaptive `TemploMayorArtwork` stage (`viewBox="0 -60 360 378"`, `height: 418` iPhone / `456` iPad, Light & Dark Mode palettes).
+  - **Matched Modern Rounded Typography & Floating Pill CTA:** Replaced the old book-italic serif with native **SF Pro Rounded** (`fonts.roundedBold` for the centered motto quote and calm sentence-case `fonts.roundedSemiBold` for `t.homeOurChurchMotto`) floating cleanly in the open upper sky, anchored by a crisp white floating capsule CTA button (`t.doctrineCardTitle` + temple icon + chevron) over the sanctuary steps.
+- **TestFlight SDK 58 `2.1.0` iOS OTA #41 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+  - **Update ID:** `01a28183-8846-733f-a5f5-812153d777bf` (`https://u.expo.dev/update/01a28183-8846-733f-a5f5-812153d777bf`, group `c9e07511-31df-4f23-9b07-b94a8651a01e`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` on `home.tsx` & `TemploMayorArtwork.tsx` (`0` errors; `0` warnings on `TemploMayorArtwork.tsx`), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,535` files), and Metro iOS export (`2,686` modules, `139` assets — zero new raster uploads).
+
 ## December 15, 2026 — Hand-Coded Hallow-Style Adaptive Flat-Vector Templo Mayor Home Motto Card (`2.1.0-sdk58-1` iOS OTA #40)
 
 - **Changes (`himnario/components/TemploMayorArtwork.tsx`, `himnario/app/(tabs)/home.tsx`, removed `himnario/assets/images/templo-mayor-illustrated.jpg`):**
