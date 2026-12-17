@@ -221,6 +221,8 @@ export default function HymnDetail() {
     readerTextAlign,
     readerAutoFitWidth,
     readerCenterBlock,
+    readerVerseNumberStyle,
+    readerChorusStyle,
     toggleTheme,
   } = useTheme();
   const readerFonts = useMemo(
@@ -833,10 +835,18 @@ export default function HymnDetail() {
   const effectivePaddingH = readerCustomLayout
     ? Math.max(12, Math.min(48, Math.round(24 * (1 + readerMarginOffset / 100))))
     : 24;
+  const effectiveVerseNumberStyle = readerCustomLayout ? readerVerseNumberStyle : 'top';
+  const effectiveChorusStyle = readerCustomLayout ? readerChorusStyle : 'match';
+  const hasMarginChorus = effectiveChorusStyle === 'margin';
+  const hasMarginNumbers = effectiveVerseNumberStyle === 'margin';
+  const marginGutterWidth = hasMarginChorus ? 58 : hasMarginNumbers ? 30 : 0;
   const readerContentWidth = IS_IPAD
     ? Math.min(viewportWidth - insets.left - insets.right, 780)
     : viewportWidth - insets.left - insets.right;
-  const readerAvailableWidth = Math.max(180, readerContentWidth - effectivePaddingH * 2);
+  const readerAvailableWidth = Math.max(
+    160,
+    readerContentWidth - effectivePaddingH * 2 - (marginGutterWidth > 0 ? marginGutterWidth + 10 : 0),
+  );
   const autoFitMaxPx = IS_IPAD ? MAX_AUTO_FIT_TABLET_PX : MAX_AUTO_FIT_PHONE_PX;
 
   const activeProbeCandidates = useMemo(
@@ -940,11 +950,167 @@ export default function HymnDetail() {
       : insets.top + 60;
   const effectiveTextAlign = readerCustomLayout ? readerTextAlign : 'center';
   const isBlockCentered =
-    readerCustomLayout && readerTextAlign === 'left' && readerCenterBlock;
+    readerCustomLayout &&
+    ((readerTextAlign === 'left' && readerCenterBlock) || hasMarginNumbers || hasMarginChorus);
   const effectiveAlignItems = effectiveTextAlign === 'left' ? ('flex-start' as const) : ('center' as const);
   // Theme-reactive coro label colour: Sacred Ink burgundy in light, warm cream-white in dark
   const CORO_COLOR = isDarkMode ? '#FCF9F2' : '#6e1619';
   const TITLE_COLOR = isDarkMode ? '#FCF9F2' : theme.primary;
+
+  const renderStanzaNode = useCallback(
+    (
+      stanza: Stanza,
+      idx: number,
+      total: number,
+      metrics: { fontSize: number; safeLH: number; tightOffset: number; letterSpacing: number },
+    ) => {
+      const isCoroCentered = stanza.isCoro && effectiveChorusStyle === 'center';
+      const isCoroMargin = stanza.isCoro && effectiveChorusStyle === 'margin';
+      const isVerseMargin = !stanza.isCoro && effectiveVerseNumberStyle === 'margin';
+      const useMarginRow = isCoroMargin || isVerseMargin;
+      const stanzaTextAlign: 'center' | 'left' = isCoroCentered
+        ? 'center'
+        : useMarginRow
+          ? 'left'
+          : effectiveTextAlign;
+      const blockCenteredHere = !isCoroCentered && isBlockCentered;
+      const labelText = stanza.isCoro
+        ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
+        : String(stanza.verseNum);
+
+      if (useMarginRow) {
+        return (
+          <View
+            key={idx}
+            style={[
+              styles.stanzaMarginRow,
+              idx < total - 1 && { marginBottom: stanzaMarginBottom },
+            ]}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.72}
+              style={[
+                styles.stanzaMarginGutter,
+                { width: marginGutterWidth || 30, lineHeight: metrics.safeLH },
+                stanza.isCoro
+                  ? [styles.stanzaMarginGutterCoro, { color: CORO_COLOR }]
+                  : {
+                      color: theme.onSurfaceVariant,
+                      fontSize: Math.max(13, Math.round(metrics.fontSize * 0.72)),
+                    },
+              ]}
+            >
+              {stanza.isCoro ? `${labelText}:` : labelText}
+            </Text>
+            <View style={styles.stanzaMarginLines}>
+              {stanza.text.split('\n').map((line, lineIdx) => (
+                <Text
+                  key={lineIdx}
+                  style={[
+                    styles.stanzaTextMargin,
+                    stanza.isCoro ? [styles.stanzaTextCoro, readerFonts.coro] : readerFonts.lyric,
+                    {
+                      color: theme.onSurface,
+                      fontSize: metrics.fontSize,
+                      lineHeight: metrics.safeLH,
+                      marginTop: lineIdx === 0 ? 0 : metrics.tightOffset,
+                      letterSpacing: metrics.letterSpacing,
+                      textAlign: 'left',
+                    },
+                  ]}
+                >
+                  {renderWordSpacedLine(
+                    line,
+                    metrics.fontSize,
+                    effectiveWordSpacing,
+                    metrics.letterSpacing,
+                  )}
+                </Text>
+              ))}
+            </View>
+          </View>
+        );
+      }
+
+      return (
+        <View
+          key={idx}
+          style={[
+            blockCenteredHere ? styles.stanzaBlockCentered : styles.stanzaBlock,
+            isCoroCentered && styles.stanzaBlockCenterAxis,
+            !blockCenteredHere && !isCoroCentered && { alignItems: effectiveAlignItems },
+            idx < total - 1 && { marginBottom: stanzaMarginBottom },
+          ]}
+        >
+          <Text
+            style={[
+              styles.stanzaLabel,
+              { marginBottom: stanzaLabelMarginBottom, alignSelf: 'center', textAlign: 'center' },
+              stanza.isCoro
+                ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
+                : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
+            ]}
+          >
+            {labelText}
+          </Text>
+          <View
+            style={
+              blockCenteredHere
+                ? styles.stanzaLinesWrapCentered
+                : [
+                    styles.stanzaLinesWrap,
+                    { alignItems: isCoroCentered ? 'center' : effectiveAlignItems },
+                  ]
+            }
+          >
+            {stanza.text.split('\n').map((line, lineIdx) => (
+              <Text
+                key={lineIdx}
+                style={[
+                  blockCenteredHere ? styles.stanzaTextCenteredBlock : styles.stanzaText,
+                  stanza.isCoro ? [styles.stanzaTextCoro, readerFonts.coro] : readerFonts.lyric,
+                  {
+                    color: theme.onSurface,
+                    fontSize: metrics.fontSize,
+                    lineHeight: metrics.safeLH,
+                    marginTop: lineIdx === 0 ? 0 : metrics.tightOffset,
+                    letterSpacing: metrics.letterSpacing,
+                    textAlign: stanzaTextAlign,
+                  },
+                ]}
+              >
+                {renderWordSpacedLine(
+                  line,
+                  metrics.fontSize,
+                  effectiveWordSpacing,
+                  metrics.letterSpacing,
+                )}
+              </Text>
+            ))}
+          </View>
+        </View>
+      );
+    },
+    [
+      CORO_COLOR,
+      effectiveAlignItems,
+      effectiveChorusStyle,
+      effectiveTextAlign,
+      effectiveVerseNumberStyle,
+      effectiveWordSpacing,
+      hymnLanguage,
+      isBlockCentered,
+      marginGutterWidth,
+      readerFonts.coro,
+      readerFonts.lyric,
+      stanzaLabelMarginBottom,
+      stanzaMarginBottom,
+      theme.onSurface,
+      theme.onSurfaceVariant,
+    ],
+  );
 
   // Use animation: 'none' on intra-hymn replace so completed paper curls commit instantaneously without double-fading
   const screenOptions = useMemo(
@@ -1058,62 +1224,14 @@ export default function HymnDetail() {
 
           <View style={[styles.lyricsArea, isBlockCentered && styles.lyricsAreaCentered]}>
             <View style={isBlockCentered ? styles.centeredLyricsColumn : styles.fullWidthColumn}>
-              {previewStanzas.map((stanza, idx) => (
-                <View
-                  key={idx}
-                  style={[
-                    isBlockCentered ? styles.stanzaBlockCentered : styles.stanzaBlock,
-                    !isBlockCentered && { alignItems: effectiveAlignItems },
-                    idx < previewStanzas.length - 1 && { marginBottom: stanzaMarginBottom },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.stanzaLabel,
-                      { marginBottom: stanzaLabelMarginBottom, alignSelf: 'center', textAlign: 'center' },
-                      stanza.isCoro
-                        ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
-                        : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
-                    ]}
-                  >
-                    {stanza.isCoro
-                      ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
-                      : String(stanza.verseNum)}
-                  </Text>
-                  <View
-                    style={
-                      isBlockCentered
-                        ? styles.stanzaLinesWrapCentered
-                        : [styles.stanzaLinesWrap, { alignItems: effectiveAlignItems }]
-                    }
-                  >
-                    {stanza.text.split('\n').map((line, lineIdx) => (
-                      <Text
-                        key={lineIdx}
-                        style={[
-                          isBlockCentered ? styles.stanzaTextCenteredBlock : styles.stanzaText,
-                          stanza.isCoro ? [styles.stanzaTextCoro, readerFonts.coro] : readerFonts.lyric,
-                          {
-                            color: theme.onSurface,
-                            fontSize: previewFontSize,
-                            lineHeight: previewSafeLH,
-                            marginTop: lineIdx === 0 ? 0 : previewTightOffset,
-                            letterSpacing: previewLetterSpacing,
-                            textAlign: effectiveTextAlign,
-                          },
-                        ]}
-                      >
-                        {renderWordSpacedLine(
-                          line,
-                          previewFontSize,
-                          effectiveWordSpacing,
-                          previewLetterSpacing,
-                        )}
-                      </Text>
-                    ))}
-                  </View>
-                </View>
-              ))}
+              {previewStanzas.map((stanza, idx) =>
+                renderStanzaNode(stanza, idx, previewStanzas.length, {
+                  fontSize: previewFontSize,
+                  safeLH: previewSafeLH,
+                  tightOffset: previewTightOffset,
+                  letterSpacing: previewLetterSpacing,
+                }),
+              )}
             </View>
           </View>
 
@@ -1159,15 +1277,12 @@ export default function HymnDetail() {
       );
     },
     [
-      CORO_COLOR,
       TITLE_COLOR,
       autoFitMaxPx,
       backScrollAnimatedStyle,
-      effectiveAlignItems,
       effectiveLetterSpacingPct,
       effectiveLineHeightMultiplier,
       effectivePaddingH,
-      effectiveTextAlign,
       effectiveWordSpacing,
       headerMarginBottom,
       hymn,
@@ -1182,13 +1297,14 @@ export default function HymnDetail() {
       readerBoldText,
       readerCustomLayout,
       readerFontStyle,
-      readerFonts,
+      readerFonts.title,
       readerLetterSpacing,
       readerTopPad,
-      stanzaLabelMarginBottom,
-      stanzaMarginBottom,
+      renderStanzaNode,
       t.appName,
-      theme,
+      theme.background,
+      theme.onSurfaceVariant,
+      theme.outlineVariant,
       viewportWidth,
     ],
   );
@@ -1806,57 +1922,14 @@ export default function HymnDetail() {
             {/* ─── Optically Centered / Custom-Aligned Stanzas ──────────────────────── */}
             <View style={[styles.lyricsArea, isBlockCentered && styles.lyricsAreaCentered]}>
               <View style={isBlockCentered ? styles.centeredLyricsColumn : undefined}>
-                {stanzas.map((stanza, idx) => (
-                  <View
-                    key={idx}
-                    style={[
-                      isBlockCentered ? styles.stanzaBlockCentered : styles.stanzaBlock,
-                      !isBlockCentered && { alignItems: effectiveAlignItems },
-                      idx < stanzas.length - 1 && { marginBottom: stanzaMarginBottom },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.stanzaLabel,
-                        { marginBottom: stanzaLabelMarginBottom, alignSelf: 'center', textAlign: 'center' },
-                        stanza.isCoro
-                          ? [styles.stanzaLabelCoro, { color: CORO_COLOR }]
-                          : [styles.stanzaLabelVerse, { color: theme.onSurfaceVariant }],
-                      ]}
-                    >
-                      {stanza.isCoro
-                        ? stanza.coroLabel || formatChorusLabel(undefined, hymnLanguage)
-                        : String(stanza.verseNum)}
-                    </Text>
-                    <View
-                      style={
-                        isBlockCentered
-                          ? styles.stanzaLinesWrapCentered
-                          : [styles.stanzaLinesWrap, { alignItems: effectiveAlignItems }]
-                      }
-                    >
-                      {stanza.text.split('\n').map((line, lineIdx) => (
-                        <Text
-                          key={lineIdx}
-                          style={[
-                            isBlockCentered ? styles.stanzaTextCenteredBlock : styles.stanzaText,
-                            stanza.isCoro ? [styles.stanzaTextCoro, readerFonts.coro] : readerFonts.lyric,
-                            {
-                              color: theme.onSurface,
-                              fontSize: lyricFontSize,
-                              lineHeight: safeLyricLineHeight,
-                              marginTop: lineIdx === 0 ? 0 : tightLineOffset,
-                              letterSpacing: effectiveLetterSpacing,
-                              textAlign: effectiveTextAlign,
-                            },
-                          ]}
-                        >
-                          {renderWordSpacedLine(line, lyricFontSize, effectiveWordSpacing, effectiveLetterSpacing)}
-                        </Text>
-                      ))}
-                    </View>
-                  </View>
-                ))}
+                {stanzas.map((stanza, idx) =>
+                  renderStanzaNode(stanza, idx, stanzas.length, {
+                    fontSize: lyricFontSize,
+                    safeLH: safeLyricLineHeight,
+                    tightOffset: tightLineOffset,
+                    letterSpacing: effectiveLetterSpacing,
+                  }),
+                )}
               </View>
             </View>
 
@@ -2811,6 +2884,41 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     maxWidth: '100%',
     overflow: 'visible',
+  },
+  stanzaBlockCenterAxis: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+  },
+  stanzaMarginRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    maxWidth: '100%',
+    overflow: 'visible',
+  },
+  stanzaMarginGutter: {
+    ...fonts.sansBold,
+    marginRight: 10,
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+    flexShrink: 0,
+    opacity: 0.85,
+  },
+  stanzaMarginGutterCoro: {
+    ...fonts.sansBold,
+    fontSize: 11.5,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+    opacity: 1,
+  },
+  stanzaMarginLines: {
+    flexShrink: 1,
+    alignItems: 'flex-start',
+    overflow: 'visible',
+  },
+  stanzaTextMargin: {
+    ...fonts.regular,
+    textAlign: 'left',
+    flexShrink: 1,
   },
   stanzaLinesWrap: {
     width: '100%',

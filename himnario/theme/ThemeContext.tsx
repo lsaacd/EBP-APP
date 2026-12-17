@@ -34,6 +34,10 @@ export type ReaderTextAlign = 'center' | 'left';
 export const DEFAULT_READER_TEXT_ALIGN: ReaderTextAlign = 'center';
 export const DEFAULT_READER_AUTO_FIT_WIDTH = false;
 export const DEFAULT_READER_CENTER_BLOCK = false;
+export type ReaderVerseNumberStyle = 'top' | 'margin';
+export const DEFAULT_READER_VERSE_NUMBER_STYLE: ReaderVerseNumberStyle = 'top';
+export type ReaderChorusStyle = 'match' | 'center' | 'margin';
+export const DEFAULT_READER_CHORUS_STYLE: ReaderChorusStyle = 'match';
 
 interface ThemeContextType {
   theme: Theme;
@@ -64,6 +68,10 @@ interface ThemeContextType {
   setReaderAutoFitWidth: (enabled: boolean) => void;
   readerCenterBlock: boolean;
   setReaderCenterBlock: (enabled: boolean) => void;
+  readerVerseNumberStyle: ReaderVerseNumberStyle;
+  setReaderVerseNumberStyle: (style: ReaderVerseNumberStyle) => void;
+  readerChorusStyle: ReaderChorusStyle;
+  setReaderChorusStyle: (style: ReaderChorusStyle) => void;
   resetReaderTypography: () => void;
 }
 
@@ -87,6 +95,12 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const [readerTextAlign, setReaderTextAlignState] = useState<ReaderTextAlign>(DEFAULT_READER_TEXT_ALIGN);
   const [readerAutoFitWidth, setReaderAutoFitWidthState] = useState(DEFAULT_READER_AUTO_FIT_WIDTH);
   const [readerCenterBlock, setReaderCenterBlockState] = useState(DEFAULT_READER_CENTER_BLOCK);
+  const [readerVerseNumberStyle, setReaderVerseNumberStyleState] = useState<ReaderVerseNumberStyle>(
+    DEFAULT_READER_VERSE_NUMBER_STYLE,
+  );
+  const [readerChorusStyle, setReaderChorusStyleState] = useState<ReaderChorusStyle>(
+    DEFAULT_READER_CHORUS_STYLE,
+  );
   const [isLoaded, setIsLoaded] = useState(false);
 
   const isDarkMode =
@@ -112,6 +126,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           'readerWordSpacing',
           'readerAutoFitWidth',
           'readerCenterBlock',
+          'readerVerseNumberStyle',
+          'readerChorusStyle',
         ]);
         const storedMode = entries[0]?.[1];
         const storedTheme = entries[1]?.[1];
@@ -126,6 +142,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         const storedWordSpacing = entries[10]?.[1];
         const storedAutoFitWidth = entries[11]?.[1];
         const storedCenterBlock = entries[12]?.[1];
+        const storedVerseNumberStyle = entries[13]?.[1];
+        const storedChorusStyle = entries[14]?.[1];
 
         if (storedMode === 'system' || storedMode === 'light' || storedMode === 'dark') {
           setAppearanceModeState(storedMode);
@@ -195,6 +213,16 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         }
         if (storedCenterBlock === 'true') {
           setReaderCenterBlockState(true);
+        }
+        if (storedVerseNumberStyle === 'top' || storedVerseNumberStyle === 'margin') {
+          setReaderVerseNumberStyleState(storedVerseNumberStyle);
+        }
+        if (
+          storedChorusStyle === 'match' ||
+          storedChorusStyle === 'center' ||
+          storedChorusStyle === 'margin'
+        ) {
+          setReaderChorusStyleState(storedChorusStyle);
         }
       } catch (e) {
         console.error('Failed to load settings', e);
@@ -292,6 +320,16 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     );
   }, [readerCenterBlock, isLoaded]);
 
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerVerseNumberStyle', readerVerseNumberStyle).catch(console.error);
+  }, [readerVerseNumberStyle, isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerChorusStyle', readerChorusStyle).catch(console.error);
+  }, [readerChorusStyle, isLoaded]);
+
   const setAppearanceMode = useCallback((mode: AppearanceMode) => {
     setAppearanceModeState(mode);
   }, []);
@@ -382,6 +420,18 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     setReaderCenterBlockState(Boolean(enabled));
   }, []);
 
+  const setReaderVerseNumberStyle = useCallback((style: ReaderVerseNumberStyle) => {
+    if (style === 'top' || style === 'margin') {
+      setReaderVerseNumberStyleState(style);
+    }
+  }, []);
+
+  const setReaderChorusStyle = useCallback((style: ReaderChorusStyle) => {
+    if (style === 'match' || style === 'center' || style === 'margin') {
+      setReaderChorusStyleState(style);
+    }
+  }, []);
+
   const resetReaderTypography = useCallback(() => {
     setFontSizeMultiplierState(1.0);
     setLineHeightMultiplierState(DEFAULT_LINE_HEIGHT_MULTIPLIER);
@@ -394,6 +444,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     setReaderTextAlignState(DEFAULT_READER_TEXT_ALIGN);
     setReaderAutoFitWidthState(DEFAULT_READER_AUTO_FIT_WIDTH);
     setReaderCenterBlockState(DEFAULT_READER_CENTER_BLOCK);
+    setReaderVerseNumberStyleState(DEFAULT_READER_VERSE_NUMBER_STYLE);
+    setReaderChorusStyleState(DEFAULT_READER_CHORUS_STYLE);
   }, []);
 
   // ── Memoize theme object so consumers don't re-render on unrelated changes ─
@@ -433,6 +485,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setReaderAutoFitWidth,
       readerCenterBlock,
       setReaderCenterBlock,
+      readerVerseNumberStyle,
+      setReaderVerseNumberStyle,
+      readerChorusStyle,
+      setReaderChorusStyle,
       resetReaderTypography,
     }),
     [
@@ -464,6 +520,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setReaderAutoFitWidth,
       readerCenterBlock,
       setReaderCenterBlock,
+      readerVerseNumberStyle,
+      setReaderVerseNumberStyle,
+      readerChorusStyle,
+      setReaderChorusStyle,
       resetReaderTypography,
     ],
   );

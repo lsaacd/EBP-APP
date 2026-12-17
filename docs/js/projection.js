@@ -1,7 +1,10 @@
 /* =========================================================================
    EBP Web Proyector — Editorial Sanctuary Display (Apple Keynote / Liquid Glass)
-   - Floating glass dock with 3.5s mouse-stillness auto-hide
+   - Floating glass dock with toggleable 3.5s mouse-stillness auto-hide
    - 4 synced paper themes: Obsidiana, Pizarra, Sepia, Marfil
+   - Full Configurar Texto popover (all fonts, themes, size, leading, Center/Left/Block
+     alignment, 1-Line Auto-Fit, ALL CAPS, expandable Letter/Word/Margins steppers)
+   - Eye / Pantalla Display popover (Hero Blackout + 6 granular visibility switches)
    - Fullscreen on BOTH F and P + Esc exit + G Quick Hymn Jump + ? Shortcuts
    - Operator-only Next-Stanza whisper + 3D EBPPageFlip stanza curl
    ========================================================================= */
@@ -25,15 +28,80 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const THEMES = ['obsidiana', 'pizarra', 'sepia', 'marfil'];
-  const THEME_LABELS = { obsidiana: 'Obsidiana', pizarra: 'Pizarra', sepia: 'Sepia', marfil: 'Marfil' };
+  const THEME_LABELS_ES = { obsidiana: 'Obsidiana', pizarra: 'Pizarra', sepia: 'Sepia', marfil: 'Marfil' };
+  const THEME_LABELS_EN = { obsidiana: 'Obsidian', pizarra: 'Slate', sepia: 'Sepia', marfil: 'Ivory' };
   const PAPER_MAP = { obsidian: 'obsidiana', slate: 'pizarra', sepia: 'sepia', ivory: 'marfil' };
   const DARK_THEMES = new Set(['obsidiana', 'pizarra']);
   const DEFAULT_LEADING = 1.34;
-  const FONT_TILES = [
-    { id: 'serif', label: 'Clásica', fallbackStack: "'Newsreader', 'New York', ui-serif, Georgia, serif" },
-    { id: 'sans', label: 'Moderna', fallbackStack: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Host Grotesk', 'Segoe UI', sans-serif" },
-    { id: 'rounded', label: 'Suave', fallbackStack: "ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif" },
+  const DISPLAY_PREFS_KEY = 'ebp-proj-display-prefs-v1';
+  const DEFAULT_DISPLAY_PREFS = Object.freeze({
+    showHeader: true,
+    showStanzaLabel: true,
+    showProgress: true,
+    showWatermark: true,
+    showNextWhisper: true,
+    autoHideControls: true,
+    uppercaseLyrics: false,
+  });
+
+  const FALLBACK_FONTS = [
+    { id: 'serif', es: 'Clásica', en: 'Classic', stack: "'Newsreader', 'New York', ui-serif, Georgia, serif" },
+    { id: 'palatino', es: 'Palatino', en: 'Palatino', stack: "'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif" },
+    { id: 'rounded', es: 'Suave', en: 'Rounded', stack: "ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif" },
+    { id: 'sans', es: 'Moderna', en: 'Modern', stack: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Host Grotesk', 'Segoe UI', sans-serif" },
   ];
+
+  function getOrderedFonts() {
+    const crFonts = window.EBPCustomizeReading?.FONTS;
+    if (!Array.isArray(crFonts) || !crFonts.length) return FALLBACK_FONTS;
+    const priority = ['serif', 'palatino', 'rounded', 'sans'];
+    const byId = new Map(crFonts.map((f) => [f.id, f]));
+    const ordered = [];
+    priority.forEach((id) => {
+      if (byId.has(id)) ordered.push(byId.get(id));
+    });
+    crFonts.forEach((f) => {
+      if (!priority.includes(f.id)) ordered.push(f);
+    });
+    return ordered;
+  }
+
+  function isEn() {
+    return document.documentElement.lang === 'en';
+  }
+
+  function themeLabel(key) {
+    return (isEn() ? THEME_LABELS_EN : THEME_LABELS_ES)[key] || key;
+  }
+
+  function loadDisplayPrefs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(DISPLAY_PREFS_KEY) || 'null');
+      if (!raw || typeof raw !== 'object') return { ...DEFAULT_DISPLAY_PREFS };
+      return {
+        showHeader: typeof raw.showHeader === 'boolean' ? raw.showHeader : true,
+        showStanzaLabel: typeof raw.showStanzaLabel === 'boolean' ? raw.showStanzaLabel : true,
+        showProgress: typeof raw.showProgress === 'boolean' ? raw.showProgress : true,
+        showWatermark: typeof raw.showWatermark === 'boolean' ? raw.showWatermark : true,
+        showNextWhisper: typeof raw.showNextWhisper === 'boolean' ? raw.showNextWhisper : true,
+        autoHideControls: typeof raw.autoHideControls === 'boolean' ? raw.autoHideControls : true,
+        uppercaseLyrics: typeof raw.uppercaseLyrics === 'boolean' ? raw.uppercaseLyrics : false,
+      };
+    } catch {
+      return { ...DEFAULT_DISPLAY_PREFS };
+    }
+  }
+
+  function hasCustomDisplayPrefs(prefs) {
+    return (
+      prefs.showHeader !== DEFAULT_DISPLAY_PREFS.showHeader ||
+      prefs.showStanzaLabel !== DEFAULT_DISPLAY_PREFS.showStanzaLabel ||
+      prefs.showProgress !== DEFAULT_DISPLAY_PREFS.showProgress ||
+      prefs.showWatermark !== DEFAULT_DISPLAY_PREFS.showWatermark ||
+      prefs.showNextWhisper !== DEFAULT_DISPLAY_PREFS.showNextWhisper ||
+      prefs.autoHideControls !== DEFAULT_DISPLAY_PREFS.autoHideControls
+    );
+  }
 
   const ICONS = {
     close: '<path d="M18 6 6 18M6 6l12 12"/>',
@@ -46,6 +114,14 @@ document.addEventListener('DOMContentLoaded', () => {
     search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4"/><path d="M12 17.5h.01"/>',
     hide: '<path d="m6 9 6 6 6-6"/>',
+    chevUp: '<path d="m18 15-6-6-6 6"/>',
+    sliders: '<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/>',
+    headerIco: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+    stanzaIco: '<path d="M10 6h10M10 12h10M10 18h10M4 6h1v4M4 10h2M4 16h2v2H4"/>',
+    progressIco: '<path d="M3 12h18"/><circle cx="10" cy="12" r="3" fill="currentColor"/>',
+    watermarkIco: '<path d="M4 19h16M7 15c2-4 4-4 6 0s4-4 4-7"/>',
+    nextIco: '<path d="M4 6h11M4 12h7M4 18h7M16 11l4 3-4 3Z"/>',
+    timerIco: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/>',
   };
   const svg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -78,7 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
   exitBtn.title = 'Salir · Esc';
   exitBtn.onclick = () => closeProjection();
 
-  // Top-right Slide Counter pill (balances Exit pill & auto-hides on idle)
+  // Top-right Slide Counter pill
   const counterPill = document.createElement('div');
   counterPill.className = 'proj-counter';
   counterPill.setAttribute('aria-hidden', 'true');
@@ -137,11 +213,13 @@ document.addEventListener('DOMContentLoaded', () => {
     ['← / → / Espacio', 'Cambiar estrofa'],
     ['1–9 / C', 'Estrofa o Coro'],
     ['T', 'Configurar texto'],
+    ['D', 'Pantalla (visibilidad)'],
     ['+ / −', 'Tamaño de letra'],
     ['F / P', 'Pantalla completa'],
     ['G', 'Cambiar himno'],
     ['M', 'Cambiar tema'],
-    ['O', 'Ocultar letra'],
+    ['O / B', 'Ocultar letra'],
+    ['U', 'MAYÚSCULAS'],
     ['H', 'Ocultar barra'],
   ].forEach(([k, lbl]) => {
     const item = document.createElement('span');
@@ -162,7 +240,9 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const sep = () => { const s = document.createElement('span'); s.className = 'proj-sep'; s.setAttribute('aria-hidden', 'true'); return s; };
 
-  // Inline Floating Configurar Texto Popover (mirrors mobile ProjectorModal)
+  // =========================================================================
+  // 1. Inline Floating Configurar Texto Popover (Full Parity with Mobile App)
+  // =========================================================================
   const textPop = document.createElement('div');
   textPop.className = 'proj-text-pop';
   textPop.hidden = true;
@@ -181,25 +261,52 @@ document.addEventListener('DOMContentLoaded', () => {
   textPopHeadRight.append(boldToggleBtn, textPopClose);
   textPopHead.append(textPopTitle, textPopHeadRight);
 
-  const fontTilesRow = document.createElement('div');
-  fontTilesRow.className = 'proj-font-tiles';
+  const textPopScroll = document.createElement('div');
+  textPopScroll.className = 'proj-pop-scroll';
+
+  // All Fonts Horizontal Visual Aa Squircle Strip
+  const fontStrip = document.createElement('div');
+  fontStrip.className = 'proj-font-strip';
+  fontStrip.setAttribute('role', 'radiogroup');
+  fontStrip.setAttribute('aria-label', 'Tipo de letra');
   const fontTileBtns = {};
-  FONT_TILES.forEach((opt) => {
+  const ORDERED_FONTS = getOrderedFonts();
+  ORDERED_FONTS.forEach((opt) => {
     const tile = document.createElement('button');
     tile.type = 'button';
     tile.className = 'proj-font-tile';
     tile.dataset.font = opt.id;
-    const stack = window.EBPCustomizeReading?.getFont?.(opt.id)?.stack || opt.fallbackStack;
-    tile.innerHTML = `<span class="proj-font-aa" style="font-family:${stack.replace(/"/g, '&quot;')}">Aa</span><span class="proj-font-lbl">${opt.label}</span>`;
+    tile.setAttribute('role', 'radio');
+    tile.setAttribute('aria-checked', 'false');
+    tile.innerHTML = `<span class="proj-font-aa" style="font-family:${opt.stack.replace(/"/g, '&quot;')}">Aa</span><span class="proj-font-lbl">${opt.es}</span>`;
     tile.onclick = () => applyProjFont(opt.id);
     fontTileBtns[opt.id] = tile;
-    fontTilesRow.append(tile);
+    fontStrip.append(tile);
   });
 
+  // 4 Labeled Paper Theme Tiles inside Configurar Texto
+  const themeTilesRow = document.createElement('div');
+  themeTilesRow.className = 'proj-theme-tiles';
+  themeTilesRow.setAttribute('role', 'radiogroup');
+  themeTilesRow.setAttribute('aria-label', 'Tema de proyección');
+  const themeTileBtns = {};
+  THEMES.forEach((key) => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'proj-theme-tile';
+    tile.dataset.theme = key;
+    tile.setAttribute('role', 'radio');
+    tile.setAttribute('aria-checked', 'false');
+    tile.innerHTML = `<span class="proj-swatch-mini" data-theme="${key}"></span><span class="proj-font-lbl">${THEME_LABELS_ES[key]}</span>`;
+    tile.onclick = () => applyTheme(key, true);
+    themeTileBtns[key] = tile;
+    themeTilesRow.append(tile);
+  });
+
+  // Size & Line Spacing Metrics Row
   const metricsRow = document.createElement('div');
   metricsRow.className = 'proj-metrics-row';
 
-  // Size Pill inside Configurar Texto
   const fontPill = document.createElement('div');
   fontPill.className = 'proj-font-pill';
   fontPill.setAttribute('role', 'group');
@@ -217,7 +324,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const autoFontBtn = makeBtn('Auto', 'Ajustar automáticamente', 'Tamaño automático', () => { manualFont = null; cancelTurn(); render(); });
   fontPill.append(decFontBtn, fontInput, incFontBtn, autoFontBtn);
 
-  // Line Spacing Pill inside Configurar Texto
   const leadingPill = document.createElement('div');
   leadingPill.className = 'proj-font-pill proj-leading-pill';
   leadingPill.setAttribute('role', 'group');
@@ -226,10 +332,209 @@ document.addEventListener('DOMContentLoaded', () => {
   const leadingValBtn = makeBtn('1.34×', 'Restablecer interlineado', 'Clic para restablecer', () => setProjLeading(DEFAULT_LEADING), 'proj-leading-val');
   const incLeadingBtn = makeBtn('+', 'Aumentar interlineado', 'Aumentar interlineado', () => setProjLeading(projLeading + 0.08));
   leadingPill.append(decLeadingBtn, leadingValBtn, incLeadingBtn);
-
   metricsRow.append(fontPill, leadingPill);
-  textPop.append(textPopHead, fontTilesRow, metricsRow);
 
+  // Personalization Quick Row: Alignment (Center / Left / Block) + 1-Line Auto-Fit + ALL CAPS
+  const quickChipsRow = document.createElement('div');
+  quickChipsRow.className = 'proj-chips-row';
+
+  const alignSeg = document.createElement('div');
+  alignSeg.className = 'proj-align-seg';
+  alignSeg.setAttribute('role', 'radiogroup');
+  alignSeg.setAttribute('aria-label', 'Alineación de letra');
+  const alignBtns = {};
+  [
+    { key: 'center', es: 'Centrado', en: 'Center' },
+    { key: 'left', es: 'Izquierda', en: 'Left' },
+    { key: 'block', es: 'Bloque', en: 'Block' },
+  ].forEach((opt) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'proj-align-btn';
+    b.dataset.align = opt.key;
+    b.setAttribute('role', 'radio');
+    b.textContent = opt.es;
+    b.onclick = () => applyProjAlign(opt.key);
+    alignBtns[opt.key] = b;
+    alignSeg.append(b);
+  });
+
+  const fitOneLineBtn = document.createElement('button');
+  fitOneLineBtn.type = 'button';
+  fitOneLineBtn.className = 'proj-toggle-pill';
+  fitOneLineBtn.setAttribute('role', 'switch');
+  fitOneLineBtn.textContent = 'Sin saltos';
+  fitOneLineBtn.title = 'Ajusta cada verso a una sola línea sin cortes';
+  fitOneLineBtn.onclick = () => toggleProjAutoFit();
+
+  const capsBtn = document.createElement('button');
+  capsBtn.type = 'button';
+  capsBtn.className = 'proj-toggle-pill';
+  capsBtn.setAttribute('role', 'switch');
+  capsBtn.textContent = 'MAYÚS';
+  capsBtn.title = 'Mostrar letra en mayúsculas · U';
+  capsBtn.onclick = () => {
+    patchDisplayPrefs({ uppercaseLyrics: !displayPrefs.uppercaseLyrics });
+    render();
+  };
+
+  quickChipsRow.append(alignSeg, fitOneLineBtn, capsBtn);
+
+  // Expandable Spacing & Margins Accordion (Letras / Palabras / Márgenes)
+  const advToggleBtn = document.createElement('button');
+  advToggleBtn.type = 'button';
+  advToggleBtn.className = 'proj-adv-toggle';
+  advToggleBtn.setAttribute('aria-expanded', 'false');
+  advToggleBtn.innerHTML = `<span class="proj-adv-left">${svg('sliders')}<span class="proj-adv-lbl">Espaciado y márgenes</span></span><span class="proj-adv-chev">${svg('hide')}</span>`;
+  advToggleBtn.onclick = () => {
+    advancedTextOpen = !advancedTextOpen;
+    advToggleBtn.setAttribute('aria-expanded', String(advancedTextOpen));
+    advToggleBtn.querySelector('.proj-adv-chev').innerHTML = svg(advancedTextOpen ? 'chevUp' : 'hide');
+    advBody.hidden = !advancedTextOpen;
+  };
+
+  const advBody = document.createElement('div');
+  advBody.className = 'proj-adv-body';
+  advBody.hidden = true;
+
+  function buildAdvStepper(id, labelEs, onDec, onReset, onInc) {
+    const row = document.createElement('div');
+    row.className = 'proj-adv-row';
+    const lbl = document.createElement('span');
+    lbl.className = 'proj-adv-row-lbl';
+    lbl.textContent = labelEs;
+    const ctrl = document.createElement('div');
+    ctrl.className = 'proj-font-pill proj-adv-stepper';
+    const dec = makeBtn('−', `Reducir ${labelEs}`, '', onDec);
+    const val = makeBtn('0%', `Restablecer ${labelEs}`, 'Clic para restablecer', onReset, 'proj-leading-val');
+    const inc = makeBtn('+', `Aumentar ${labelEs}`, '', onInc);
+    ctrl.append(dec, val, inc);
+    row.append(lbl, ctrl);
+    return { row, lbl, dec, val, inc };
+  }
+
+  const advLetter = buildAdvStepper(
+    'letters',
+    'Letras',
+    () => nudgeProjLetter(-2),
+    () => setProjLetter(0),
+    () => nudgeProjLetter(2),
+  );
+  const advWord = buildAdvStepper(
+    'words',
+    'Palabras',
+    () => nudgeProjWord(-4),
+    () => setProjWord(0),
+    () => nudgeProjWord(4),
+  );
+  const advMargin = buildAdvStepper(
+    'margins',
+    'Márgenes',
+    () => nudgeProjMargin(-10),
+    () => setProjMargin(0),
+    () => nudgeProjMargin(10),
+  );
+  advBody.append(advLetter.row, advWord.row, advMargin.row);
+
+  textPopScroll.append(fontStrip, themeTilesRow, metricsRow, quickChipsRow, advToggleBtn, advBody);
+  textPop.append(textPopHead, textPopScroll);
+
+  // =========================================================================
+  // 2. Inline Floating Eye / Pantalla Display Popover (Full Parity with Mobile)
+  // =========================================================================
+  const displayPop = document.createElement('div');
+  displayPop.className = 'proj-text-pop proj-display-pop';
+  displayPop.hidden = true;
+  displayPop.setAttribute('role', 'dialog');
+  displayPop.setAttribute('aria-label', 'Pantalla');
+
+  const displayPopHead = document.createElement('div');
+  displayPopHead.className = 'proj-text-head';
+  const displayPopTitle = document.createElement('span');
+  displayPopTitle.className = 'proj-text-title';
+  displayPopTitle.textContent = 'Pantalla';
+  const displayPopHeadRight = document.createElement('div');
+  displayPopHeadRight.className = 'proj-text-head-right';
+  const displayResetBtn = document.createElement('button');
+  displayResetBtn.type = 'button';
+  displayResetBtn.className = 'proj-display-reset';
+  displayResetBtn.textContent = 'Restablecer';
+  displayResetBtn.hidden = true;
+  displayResetBtn.onclick = () => {
+    blank = false;
+    patchDisplayPrefs({
+      showHeader: DEFAULT_DISPLAY_PREFS.showHeader,
+      showStanzaLabel: DEFAULT_DISPLAY_PREFS.showStanzaLabel,
+      showProgress: DEFAULT_DISPLAY_PREFS.showProgress,
+      showWatermark: DEFAULT_DISPLAY_PREFS.showWatermark,
+      showNextWhisper: DEFAULT_DISPLAY_PREFS.showNextWhisper,
+      autoHideControls: DEFAULT_DISPLAY_PREFS.autoHideControls,
+    });
+    render();
+  };
+  const displayPopClose = makeBtn(svg('close'), 'Cerrar opciones de pantalla', 'Cerrar · Esc', () => setDisplayPopOpen(false), 'proj-pop-close');
+  displayPopHeadRight.append(displayResetBtn, displayPopClose);
+  displayPopHead.append(displayPopTitle, displayPopHeadRight);
+
+  const displayPopScroll = document.createElement('div');
+  displayPopScroll.className = 'proj-pop-scroll';
+
+  const blankHeroBtn = document.createElement('button');
+  blankHeroBtn.type = 'button';
+  blankHeroBtn.className = 'proj-blank-hero';
+  blankHeroBtn.setAttribute('role', 'switch');
+  blankHeroBtn.onclick = () => {
+    cancelTurn();
+    blank = !blank;
+    render();
+  };
+
+  const displaySwitchesCard = document.createElement('div');
+  displaySwitchesCard.className = 'proj-switches-card';
+
+  const DISPLAY_ROWS = [
+    { key: 'showHeader', ico: 'headerIco', es: 'Título y número', en: 'Title & Number' },
+    { key: 'showStanzaLabel', ico: 'stanzaIco', es: 'Etiqueta de estrofa', en: 'Verse Label' },
+    { key: 'showProgress', ico: 'progressIco', es: 'Barra de progreso', en: 'Progress Bar' },
+    { key: 'showWatermark', ico: 'watermarkIco', es: 'Marca de agua', en: 'Watermark' },
+    { key: 'showNextWhisper', ico: 'nextIco', es: 'Vista «Siguiente»', en: 'Next Verse Preview' },
+    { key: 'autoHideControls', ico: 'timerIco', es: 'Ocultar controles auto', en: 'Auto-Hide Controls' },
+  ];
+  const displayRowControls = {};
+  DISPLAY_ROWS.forEach((item) => {
+    const row = document.createElement('label');
+    row.className = 'proj-switch-row';
+    const left = document.createElement('span');
+    left.className = 'proj-switch-left';
+    const ico = document.createElement('span');
+    ico.className = 'proj-switch-ico';
+    ico.innerHTML = svg(item.ico);
+    const lbl = document.createElement('span');
+    lbl.className = 'proj-switch-lbl';
+    lbl.textContent = item.es;
+    left.append(ico, lbl);
+    const sw = document.createElement('span');
+    sw.className = 'proj-switch';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.onchange = () => {
+      patchDisplayPrefs({ [item.key]: Boolean(input.checked) });
+      render();
+    };
+    const track = document.createElement('span');
+    track.className = 'proj-switch-track';
+    sw.append(input, track);
+    row.append(left, sw);
+    displaySwitchesCard.append(row);
+    displayRowControls[item.key] = { row, ico, lbl, input };
+  });
+
+  displayPopScroll.append(blankHeroBtn, displaySwitchesCard);
+  displayPop.append(displayPopHead, displayPopScroll);
+
+  // =========================================================================
+  // 3. Floating Apple Keynote Dock
+  // =========================================================================
   const dock = document.createElement('div');
   dock.className = 'proj-dock';
   dock.id = 'projection-controls';
@@ -266,8 +571,8 @@ document.addEventListener('DOMContentLoaded', () => {
     sw.type = 'button';
     sw.className = 'proj-swatch';
     sw.dataset.theme = key;
-    sw.setAttribute('aria-label', `Tema ${THEME_LABELS[key]}`);
-    sw.title = `${THEME_LABELS[key]} · M`;
+    sw.setAttribute('aria-label', `Tema ${THEME_LABELS_ES[key]}`);
+    sw.title = `${THEME_LABELS_ES[key]} · M`;
     sw.onclick = () => applyTheme(key, true);
     swatchBtns[key] = sw;
     themeDots.append(sw);
@@ -277,21 +582,33 @@ document.addEventListener('DOMContentLoaded', () => {
   const actionsGroup = document.createElement('div');
   actionsGroup.className = 'proj-group';
   const jumpBtn = makeBtn(svg('search'), 'Cambiar himno', 'Cambiar himno · G', () => openJump());
-  const blankBtn = makeBtn(svg('eye'), 'Ocultar letra', 'Ocultar letra · O', () => { cancelTurn(); blank = !blank; render(); });
+  const eyeBtn = makeBtn(`${svg('eye')}<span class="proj-eye-dot" hidden aria-hidden="true"></span>`, 'Pantalla y visibilidad', 'Pantalla · D (Shift+clic / O para ocultar letra)', (e) => {
+    if (e && e.shiftKey) {
+      cancelTurn();
+      blank = !blank;
+      setDisplayPopOpen(false);
+      render();
+      return;
+    }
+    setDisplayPopOpen(displayPop.hidden);
+  }, 'proj-eye-btn');
   const fsBtn = makeBtn(svg('expand'), 'Pantalla completa', 'Pantalla completa · F / P', () => toggleFullscreen());
   const helpBtn = makeBtn(svg('help'), 'Atajos de teclado', 'Atajos · ?', () => {
     const nextOpen = shortcutsPop.hidden;
-    if (nextOpen) setTextPopOpen(false);
+    if (nextOpen) {
+      setTextPopOpen(false);
+      setDisplayPopOpen(false);
+    }
     shortcutsPop.hidden = !nextOpen;
     helpBtn.setAttribute('aria-pressed', String(nextOpen));
     pokeIdle();
   });
   const hideBtn = makeBtn(svg('hide'), 'Ocultar barra', 'Ocultar barra · H', () => setControls(false));
-  actionsGroup.append(jumpBtn, blankBtn, fsBtn, helpBtn, hideBtn);
+  actionsGroup.append(jumpBtn, eyeBtn, fsBtn, helpBtn, hideBtn);
 
   dockRow.append(navGroup, sep(), textCfgBtn, sep(), themeDots, sep(), actionsGroup);
   dock.append(nextWhisper, dockRow);
-  dockWrap.append(textPop, shortcutsPop, dock);
+  dockWrap.append(textPop, displayPop, shortcutsPop, dock);
 
   // Reveal pill (when manually hidden via H)
   const revealBtn = document.createElement('button');
@@ -330,11 +647,14 @@ document.addEventListener('DOMContentLoaded', () => {
   view.append(progressBar, exitBtn, counterPill, stage, branding, dockWrap, revealBtn, toast, jumpBackdrop);
   screen.append(view);
 
+  // =========================================================================
   // State
+  // =========================================================================
   let slides = [];
   let index = 0;
   let blank = false;
   let projTheme = 'obsidiana';
+  let displayPrefs = loadDisplayPrefs();
   let projLeading = (() => {
     try {
       const saved = parseFloat(localStorage.getItem('ebp-proj-leading') || '');
@@ -344,6 +664,14 @@ document.addEventListener('DOMContentLoaded', () => {
   })();
   let projFontId = 'serif';
   let projBold = false;
+  let projCustomLayout = false;
+  let projTextAlign = 'center';
+  let projCenterBlock = false;
+  let projAutoFit = false;
+  let projLetterSpacing = 0;
+  let projWordSpacing = 0;
+  let projMarginOffset = 0;
+  let advancedTextOpen = false;
   let manualFont = null;
   let idleTimer = 0;
   let toastTimer = 0;
@@ -364,13 +692,79 @@ document.addEventListener('DOMContentLoaded', () => {
     toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2600);
   }
 
+  function patchDisplayPrefs(patch) {
+    displayPrefs = { ...displayPrefs, ...patch };
+    try { localStorage.setItem(DISPLAY_PREFS_KEY, JSON.stringify(displayPrefs)); } catch {}
+    applyDisplayPrefsToDOM();
+    if (!displayPrefs.autoHideControls) {
+      clearTimeout(idleTimer);
+      view.classList.remove('is-idle');
+    } else {
+      pokeIdle();
+    }
+  }
+
+  function applyDisplayPrefsToDOM() {
+    view.classList.toggle('hide-header', !displayPrefs.showHeader);
+    view.classList.toggle('hide-stanza-label', !displayPrefs.showStanzaLabel);
+    view.classList.toggle('hide-progress', !displayPrefs.showProgress);
+    view.classList.toggle('hide-watermark', !displayPrefs.showWatermark);
+    view.classList.toggle('is-uppercase', Boolean(displayPrefs.uppercaseLyrics));
+
+    const en = isEn();
+    displayPopTitle.textContent = en ? 'Display' : 'Pantalla';
+    displayResetBtn.textContent = en ? 'Reset' : 'Restablecer';
+    displayResetBtn.hidden = !(blank || hasCustomDisplayPrefs(displayPrefs));
+
+    blankHeroBtn.setAttribute('aria-checked', String(blank));
+    blankHeroBtn.classList.toggle('is-active', blank);
+    blankHeroBtn.innerHTML = `${svg(blank ? 'eye' : 'eyeOff')}<span>${blank ? (en ? 'Show lyrics' : 'Mostrar letra') : (en ? 'Hide lyrics' : 'Ocultar letra')}</span><kbd>O</kbd>`;
+
+    DISPLAY_ROWS.forEach((item) => {
+      const ctrl = displayRowControls[item.key];
+      if (!ctrl) return;
+      const checked = Boolean(displayPrefs[item.key]);
+      ctrl.input.checked = checked;
+      ctrl.lbl.textContent = en ? item.en : item.es;
+      ctrl.ico.classList.toggle('is-on', checked);
+    });
+
+    const eyeCustomized = hasCustomDisplayPrefs(displayPrefs);
+    const eyeOpen = !displayPop.hidden;
+    eyeBtn.innerHTML = `${svg(blank ? 'eyeOff' : 'eye')}<span class="proj-eye-dot"${(!eyeOpen && !blank && eyeCustomized) ? '' : ' hidden'} aria-hidden="true"></span>`;
+    eyeBtn.setAttribute('aria-pressed', String(eyeOpen || blank));
+    eyeBtn.setAttribute('aria-expanded', String(eyeOpen));
+    eyeBtn.setAttribute('aria-label', en ? 'Display options' : 'Pantalla y visibilidad');
+    eyeBtn.title = en
+      ? 'Display · D (Shift+click or O to hide lyrics)'
+      : 'Pantalla · D (Shift+clic u O para ocultar letra)';
+
+    capsBtn.setAttribute('aria-checked', String(Boolean(displayPrefs.uppercaseLyrics)));
+    capsBtn.classList.toggle('is-active', Boolean(displayPrefs.uppercaseLyrics));
+    capsBtn.textContent = en ? 'CAPS' : 'MAYÚS';
+  }
+
   function setTextPopOpen(open) {
     if (open) {
+      displayPop.hidden = true;
       shortcutsPop.hidden = true;
       helpBtn.setAttribute('aria-pressed', 'false');
     }
     textPop.hidden = !open;
     textCfgBtn.setAttribute('aria-pressed', String(open));
+    applyDisplayPrefsToDOM();
+    pokeIdle();
+  }
+
+  function setDisplayPopOpen(open) {
+    if (open) {
+      textPop.hidden = true;
+      textCfgBtn.setAttribute('aria-pressed', 'false');
+      shortcutsPop.hidden = true;
+      helpBtn.setAttribute('aria-pressed', 'false');
+    }
+    displayPop.hidden = !open;
+    applyDisplayPrefsToDOM();
     pokeIdle();
   }
 
@@ -379,28 +773,108 @@ document.addEventListener('DOMContentLoaded', () => {
     view.dataset.projTheme = projTheme;
     const isLight = !DARK_THEMES.has(projTheme);
     view.classList.toggle('projection-light', isLight);
-    THEMES.forEach((k) => swatchBtns[k].setAttribute('aria-pressed', String(k === projTheme)));
+    THEMES.forEach((k) => {
+      swatchBtns[k].setAttribute('aria-pressed', String(k === projTheme));
+      themeTileBtns[k]?.setAttribute('aria-checked', String(k === projTheme));
+      const lbl = themeTileBtns[k]?.querySelector('.proj-font-lbl');
+      if (lbl) lbl.textContent = themeLabel(k);
+    });
     if (persist) {
       try { localStorage.setItem('ebp-proj-theme', projTheme); } catch {}
     }
   }
 
+  function fmtSignedPct(n) {
+    return n > 0 ? `+${n}%` : `${n}%`;
+  }
+
   function syncTextControlsUI() {
-    FONT_TILES.forEach((opt) => {
-      fontTileBtns[opt.id]?.setAttribute('aria-pressed', String(projFontId === opt.id));
+    const en = isEn();
+    textPopTitle.textContent = en ? 'Configure Text' : 'Configurar Texto';
+    ORDERED_FONTS.forEach((opt) => {
+      const tile = fontTileBtns[opt.id];
+      if (!tile) return;
+      const on = projFontId === opt.id;
+      tile.setAttribute('aria-checked', String(on));
+      tile.classList.toggle('is-active', on);
+      const aa = tile.querySelector('.proj-font-aa');
+      if (aa) aa.style.fontWeight = projBold ? '700' : '500';
+      const lbl = tile.querySelector('.proj-font-lbl');
+      if (lbl) lbl.textContent = en ? opt.en : opt.es;
     });
+    THEMES.forEach((k) => {
+      const lbl = themeTileBtns[k]?.querySelector('.proj-font-lbl');
+      if (lbl) lbl.textContent = themeLabel(k);
+    });
+
     boldToggleBtn.setAttribute('aria-pressed', String(projBold));
     view.classList.toggle('is-bold', projBold);
     view.style.setProperty('--proj-leading', projLeading.toFixed(2));
     leadingValBtn.textContent = `${projLeading.toFixed(2)}×`;
     leadingValBtn.classList.toggle('is-modified', Math.abs(projLeading - DEFAULT_LEADING) >= 0.01);
+
+    const effectiveAlign = projCustomLayout ? projTextAlign : 'center';
+    const isBlock = projCustomLayout && projTextAlign === 'left' && projCenterBlock;
+    const activeAlignKey = isBlock ? 'block' : effectiveAlign;
+    [
+      { key: 'center', es: 'Centrado', en: 'Center' },
+      { key: 'left', es: 'Izquierda', en: 'Left' },
+      { key: 'block', es: 'Bloque', en: 'Block' },
+    ].forEach((opt) => {
+      const b = alignBtns[opt.key];
+      if (!b) return;
+      b.textContent = en ? opt.en : opt.es;
+      const active = activeAlignKey === opt.key;
+      b.setAttribute('aria-checked', String(active));
+      b.classList.toggle('is-active', active);
+    });
+
+    fitOneLineBtn.textContent = en ? '1 Line' : 'Sin saltos';
+    fitOneLineBtn.setAttribute('aria-checked', String(projAutoFit));
+    fitOneLineBtn.classList.toggle('is-active', projAutoFit);
+
+    const advLbl = advToggleBtn.querySelector('.proj-adv-lbl');
+    if (advLbl) advLbl.textContent = en ? 'Spacing & Margins' : 'Espaciado y márgenes';
+    advLetter.lbl.textContent = en ? 'Letters' : 'Letras';
+    advWord.lbl.textContent = en ? 'Words' : 'Palabras';
+    advMargin.lbl.textContent = en ? 'Margins' : 'Márgenes';
+
+    advLetter.val.textContent = fmtSignedPct(projLetterSpacing);
+    advLetter.val.classList.toggle('is-modified', projLetterSpacing !== 0);
+    advLetter.dec.disabled = projLetterSpacing <= -10;
+    advLetter.inc.disabled = projLetterSpacing >= 20;
+
+    advWord.val.textContent = fmtSignedPct(projWordSpacing);
+    advWord.val.classList.toggle('is-modified', projWordSpacing !== 0);
+    advWord.dec.disabled = projWordSpacing <= -20;
+    advWord.inc.disabled = projWordSpacing >= 20;
+
+    advMargin.val.textContent = fmtSignedPct(projMarginOffset);
+    advMargin.val.classList.toggle('is-modified', projMarginOffset !== 0);
+    advMargin.dec.disabled = projMarginOffset <= -50;
+    advMargin.inc.disabled = projMarginOffset >= 150;
+
+    // Apply layout custom properties to stage
+    const letterEm = projCustomLayout ? projLetterSpacing / 100 : 0;
+    const wordEm = projCustomLayout ? (projWordSpacing / 100) * 0.42 : 0;
+    const maxW = projCustomLayout
+      ? (projMarginOffset <= 0
+          ? Math.round(1340 - projMarginOffset * 5.2)
+          : Math.round(Math.max(420, 1340 - projMarginOffset * 5.4)))
+      : 1340;
+    view.style.setProperty('--proj-letter-spacing', letterEm === 0 ? '0px' : `${letterEm.toFixed(4)}em`);
+    view.style.setProperty('--proj-word-spacing', wordEm === 0 ? 'normal' : `${wordEm.toFixed(4)}em`);
+    view.style.setProperty('--proj-align', effectiveAlign);
+    view.style.setProperty('--proj-max-w', `min(90vw, ${maxW}px)`);
+    text.classList.toggle('is-center-block', isBlock);
+    applyDisplayPrefsToDOM();
   }
 
   function applyProjFont(id) {
     projFontId = id;
     const stack =
       window.EBPCustomizeReading?.getFont?.(id)?.stack ||
-      FONT_TILES.find((f) => f.id === id)?.fallbackStack;
+      ORDERED_FONTS.find((f) => f.id === id)?.stack;
     if (stack) {
       view.style.setProperty('--proj-font-body', stack);
       view.style.setProperty('--proj-font-title', stack);
@@ -425,15 +899,77 @@ document.addEventListener('DOMContentLoaded', () => {
     fitStage();
   }
 
-  function syncReaderFont() {
+  function applyProjAlign(mode) {
+    if (mode === 'center') {
+      projTextAlign = 'center';
+      projCenterBlock = false;
+      window.EBPApp?.setTypography?.({ textAlign: 'center', centerBlock: false });
+    } else if (mode === 'left') {
+      projCustomLayout = true;
+      projTextAlign = 'left';
+      projCenterBlock = false;
+      window.EBPApp?.setTypography?.({ customLayout: true, textAlign: 'left', centerBlock: false });
+    } else {
+      projCustomLayout = true;
+      projTextAlign = 'left';
+      projCenterBlock = true;
+      window.EBPApp?.setTypography?.({ customLayout: true, textAlign: 'left', centerBlock: true });
+    }
+    syncTextControlsUI();
+    fitStage();
+  }
+
+  function toggleProjAutoFit() {
+    projAutoFit = !projAutoFit;
+    manualFont = null;
+    window.EBPApp?.setTypography?.({ autoFitWidth: projAutoFit });
+    syncTextControlsUI();
+    render();
+  }
+
+  function setProjLetter(next) {
+    projLetterSpacing = Math.max(-10, Math.min(20, Math.round(next)));
+    if (projLetterSpacing !== 0) projCustomLayout = true;
+    window.EBPApp?.setTypography?.({ customLayout: projCustomLayout, letterSpacing: projLetterSpacing });
+    syncTextControlsUI();
+    fitStage();
+  }
+  function nudgeProjLetter(delta) { setProjLetter(projLetterSpacing + delta); }
+
+  function setProjWord(next) {
+    projWordSpacing = Math.max(-20, Math.min(20, Math.round(next)));
+    if (projWordSpacing !== 0) projCustomLayout = true;
+    window.EBPApp?.setTypography?.({ customLayout: projCustomLayout, wordSpacing: projWordSpacing });
+    syncTextControlsUI();
+    fitStage();
+  }
+  function nudgeProjWord(delta) { setProjWord(projWordSpacing + delta); }
+
+  function setProjMargin(next) {
+    projMarginOffset = Math.max(-50, Math.min(150, Math.round(next)));
+    if (projMarginOffset !== 0) projCustomLayout = true;
+    window.EBPApp?.setTypography?.({ customLayout: projCustomLayout, marginOffset: projMarginOffset });
+    syncTextControlsUI();
+    fitStage();
+  }
+  function nudgeProjMargin(delta) { setProjMargin(projMarginOffset + delta); }
+
+  function syncReaderTypography() {
     const typo = window.EBPApp?.getTypography?.();
     if (typo) {
       if (typo.fontStyle) projFontId = typo.fontStyle;
       projBold = Boolean(typo.boldText);
+      projCustomLayout = Boolean(typo.customLayout);
+      projTextAlign = typo.textAlign === 'left' ? 'left' : 'center';
+      projCenterBlock = Boolean(typo.centerBlock);
+      projAutoFit = Boolean(typo.autoFitWidth);
+      projLetterSpacing = Number.isFinite(Number(typo.letterSpacing)) ? Number(typo.letterSpacing) : 0;
+      projWordSpacing = Number.isFinite(Number(typo.wordSpacing)) ? Number(typo.wordSpacing) : 0;
+      projMarginOffset = Number.isFinite(Number(typo.marginOffset)) ? Number(typo.marginOffset) : 0;
     }
     const resolvedStack =
       window.EBPCustomizeReading?.getFont?.(projFontId)?.stack ||
-      FONT_TILES.find((f) => f.id === projFontId)?.fallbackStack;
+      ORDERED_FONTS.find((f) => f.id === projFontId)?.stack;
     const readerEl = document.getElementById('reader');
     const cs = readerEl ? getComputedStyle(readerEl) : null;
     const bodyFont = resolvedStack || cs?.getPropertyValue('--reader-font-body')?.trim();
@@ -462,13 +998,24 @@ document.addEventListener('DOMContentLoaded', () => {
   function pokeIdle() {
     clearTimeout(idleTimer);
     view.classList.remove('is-idle');
-    if (view.hidden || !jumpBackdrop.hidden || !shortcutsPop.hidden || !textPop.hidden) return;
+    if (
+      view.hidden ||
+      !displayPrefs.autoHideControls ||
+      !jumpBackdrop.hidden ||
+      !shortcutsPop.hidden ||
+      !textPop.hidden ||
+      !displayPop.hidden
+    ) {
+      return;
+    }
     idleTimer = setTimeout(() => {
       if (
         view.hidden ||
+        !displayPrefs.autoHideControls ||
         !jumpBackdrop.hidden ||
         !shortcutsPop.hidden ||
         !textPop.hidden ||
+        !displayPop.hidden ||
         dockWrap.matches(':hover') ||
         exitBtn.matches(':hover') ||
         document.activeElement === fontInput
@@ -495,6 +1042,10 @@ document.addEventListener('DOMContentLoaded', () => {
       setTextPopOpen(false);
       return;
     }
+    if (!displayPop.hidden) {
+      setDisplayPopOpen(false);
+      return;
+    }
     if (!shortcutsPop.hidden) {
       shortcutsPop.hidden = true;
       helpBtn.setAttribute('aria-pressed', 'false');
@@ -517,8 +1068,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!visible) {
       textPop.hidden = true;
       textCfgBtn.setAttribute('aria-pressed', 'false');
+      displayPop.hidden = true;
       shortcutsPop.hidden = true;
       helpBtn.setAttribute('aria-pressed', 'false');
+      applyDisplayPrefsToDOM();
       text.focus({ preventScroll: true });
     } else {
       pokeIdle();
@@ -576,18 +1129,47 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function fitStage() {
     if (view.hidden || blank) return;
-    const lines = (slides[index]?.text || '').split('\n').length;
+    const rawText = slides[index]?.text || '';
+    const lineList = rawText.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = Math.max(lineList.length, 1);
     if (manualFont !== null) {
       text.style.fontSize = `${manualFont}px`;
       fontInput.value = String(manualFont);
       if (textCfgPx) textCfgPx.textContent = String(manualFont);
       return;
     }
-    const maxStageH = view.clientHeight - 165;
+    const headerBonus = (displayPrefs.showHeader ? 0 : 48) + (displayPrefs.showStanzaLabel ? 0 : 28);
+    const maxStageH = view.clientHeight - 175 + headerBonus;
     let sz = Math.min(68, Math.max(24, Math.round((window.innerHeight * 0.52) / Math.max(lines, 3.8))));
+
+    if (projAutoFit && typeof window.EBPApp?.computeAutoFitPx === 'function') {
+      const stageW = Math.min(
+        text.clientWidth || Math.round(window.innerWidth * 0.88),
+        Math.round(window.innerWidth * 0.9),
+      );
+      const stack =
+        window.EBPCustomizeReading?.getFont?.(projFontId)?.stack ||
+        ORDERED_FONTS.find((f) => f.id === projFontId)?.stack;
+      const isChorus = Boolean(slides[index]?.chorus);
+      const fitLines = lineList.map((ln) => ({
+        text: displayPrefs.uppercaseLyrics ? ln.toUpperCase() : ln,
+        chorus: isChorus,
+      }));
+      const byWidth = window.EBPApp.computeAutoFitPx(fitLines, stageW, {
+        fontStack: stack,
+        boldText: projBold,
+        letterSpacing: projCustomLayout ? projLetterSpacing : 0,
+        wordSpacing: projCustomLayout ? projWordSpacing : 0,
+        minPx: 16,
+        maxPx: 68,
+        safetyPx: 20,
+      });
+      sz = Math.min(sz, byWidth);
+    }
+
     text.style.fontSize = `${sz}px`;
     let guard = 0;
-    while (stage.scrollHeight > maxStageH && sz > 18 && guard++ < 36) {
+    while (stage.scrollHeight > maxStageH && sz > 16 && guard++ < 38) {
       sz -= 2;
       text.style.fontSize = `${sz}px`;
     }
@@ -598,10 +1180,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function render() {
     view.classList.toggle('is-blank', blank);
-    blankBtn.innerHTML = svg(blank ? 'eyeOff' : 'eye');
-    blankBtn.setAttribute('aria-pressed', String(blank));
-    blankBtn.setAttribute('aria-label', blank ? 'Mostrar letra' : 'Ocultar letra');
-    blankBtn.title = `${blank ? 'Mostrar letra' : 'Ocultar letra'} · O`;
+    applyDisplayPrefsToDOM();
 
     const cur = slides[index];
     const isChorus = Boolean(cur?.chorus);
@@ -611,7 +1190,9 @@ document.addEventListener('DOMContentLoaded', () => {
     lyricsLines.textContent = cur?.text || '';
     text.classList.toggle('is-chorus', isChorus);
     metaLabel.classList.toggle('is-chorus', isChorus);
-    metaLabel.textContent = isChorus ? 'CORO' : `ESTROFA ${cur?.label || index + 1}`;
+    metaLabel.textContent = isChorus
+      ? (isEn() ? 'CHORUS' : 'CORO')
+      : (isEn() ? `VERSE ${cur?.label || index + 1}` : `ESTROFA ${cur?.label || index + 1}`);
 
     numberLabel.textContent = document.querySelector('#number')?.textContent || '';
     titleLabel.textContent = document.querySelector('#title')?.textContent || '';
@@ -625,14 +1206,20 @@ document.addEventListener('DOMContentLoaded', () => {
     progressFill.style.transform = `scaleX(${ratio.toFixed(4)})`;
 
     const nextSlide = slides[index + 1];
-    if (nextSlide) {
+    if (!displayPrefs.showNextWhisper || slides.length <= 1) {
+      nextWhisper.hidden = true;
+    } else if (nextSlide) {
       const firstLine = (nextSlide.text || '').split('\n')[0].trim();
-      const tag = nextSlide.chorus ? 'Coro' : `Estrofa ${nextSlide.label}`;
-      nextWhisper.innerHTML = `<strong>Siguiente</strong><span>${tag} — ${firstLine.replace(/[<>&]/g, '')}</span>`;
+      const tag = nextSlide.chorus
+        ? (isEn() ? 'Chorus' : 'Coro')
+        : (isEn() ? `Verse ${nextSlide.label}` : `Estrofa ${nextSlide.label}`);
+      nextWhisper.innerHTML = `<strong>${isEn() ? 'Next' : 'Siguiente'}</strong><span>${tag} — ${firstLine.replace(/[<>&]/g, '')}</span>`;
       nextWhisper.hidden = false;
     } else {
-      nextWhisper.innerHTML = '<strong>Fin</strong><span>Última estrofa de esta alabanza</span>';
-      nextWhisper.hidden = slides.length <= 1;
+      nextWhisper.innerHTML = isEn()
+        ? '<strong>End</strong><span>Final verse of this hymn</span>'
+        : '<strong>Fin</strong><span>Última estrofa de esta alabanza</span>';
+      nextWhisper.hidden = false;
     }
 
     autoFontBtn.setAttribute('aria-pressed', String(manualFont === null));
@@ -726,8 +1313,10 @@ document.addEventListener('DOMContentLoaded', () => {
   function openJump() {
     textPop.hidden = true;
     textCfgBtn.setAttribute('aria-pressed', 'false');
+    displayPop.hidden = true;
     shortcutsPop.hidden = true;
     helpBtn.setAttribute('aria-pressed', 'false');
+    applyDisplayPrefsToDOM();
     jumpBackdrop.hidden = false;
     view.classList.remove('is-idle');
     clearTimeout(idleTimer);
@@ -748,7 +1337,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof window.EBPApp?.openHymn === 'function') {
       window.EBPApp.openHymn(String(id));
     }
-    // Reader DOM updates synchronously inside openHymn()
     if (loadSlidesFromReader()) {
       index = 0;
       blank = false;
@@ -769,16 +1357,22 @@ document.addEventListener('DOMContentLoaded', () => {
   // Launch & Close
   launch.onclick = () => {
     window.EBPApp?.setFocusMode?.(false);
+    displayPrefs = loadDisplayPrefs();
     const saved = (() => { try { return localStorage.getItem('ebp-proj-theme'); } catch { return null; } })();
     const readerPaper = PAPER_MAP[document.body.dataset.paperTheme] || (document.body.classList.contains('dark') ? 'obsidiana' : 'marfil');
     applyTheme(saved && THEMES.includes(saved) ? saved : readerPaper, false);
-    syncReaderFont();
+    syncReaderTypography();
     if (!loadSlidesFromReader()) return;
     index = 0;
     blank = false;
     manualFont = null;
+    advancedTextOpen = false;
+    advToggleBtn.setAttribute('aria-expanded', 'false');
+    advToggleBtn.querySelector('.proj-adv-chev').innerHTML = svg('hide');
+    advBody.hidden = true;
     textPop.hidden = true;
     textCfgBtn.setAttribute('aria-pressed', 'false');
+    displayPop.hidden = true;
     shortcutsPop.hidden = true;
     helpBtn.setAttribute('aria-pressed', 'false');
     jumpBackdrop.hidden = true;
@@ -799,6 +1393,7 @@ document.addEventListener('DOMContentLoaded', () => {
     jumpBackdrop.hidden = true;
     textPop.hidden = true;
     textCfgBtn.setAttribute('aria-pressed', 'false');
+    displayPop.hidden = true;
     shortcutsPop.hidden = true;
     helpBtn.setAttribute('aria-pressed', 'false');
     view.classList.remove('is-idle', 'controls-hidden', 'is-blank');
@@ -816,6 +1411,12 @@ document.addEventListener('DOMContentLoaded', () => {
     cancelTurn();
     if (!view.hidden) render();
   });
+  window.addEventListener('ebp:langchange', () => {
+    if (!view.hidden) {
+      syncTextControlsUI();
+      render();
+    }
+  });
   reducedMotion.addEventListener('change', cancelTurn);
 
   document.addEventListener('keydown', (e) => {
@@ -831,6 +1432,8 @@ document.addEventListener('DOMContentLoaded', () => {
       e.stopImmediatePropagation();
       if (!textPop.hidden) {
         setTextPopOpen(false);
+      } else if (!displayPop.hidden) {
+        setDisplayPopOpen(false);
       } else if (!shortcutsPop.hidden) {
         shortcutsPop.hidden = true;
         helpBtn.setAttribute('aria-pressed', 'false');
@@ -851,12 +1454,14 @@ document.addEventListener('DOMContentLoaded', () => {
       helpBtn.click();
       return;
     }
-    if (['arrowright', 'arrowleft', ' ', 'c', 'f', 'p', 'g', 'm', 'h', 'o', 't', ...'123456789'].includes(key)) {
+    if (['arrowright', 'arrowleft', ' ', 'c', 'f', 'p', 'g', 'm', 'h', 'o', 'b', 'd', 'u', 't', ...'123456789'].includes(key)) {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (key === 'h') setControls(view.classList.contains('controls-hidden'));
       else if (key === 't') setTextPopOpen(textPop.hidden);
-      else if (key === 'o') blankBtn.click();
+      else if (key === 'd') setDisplayPopOpen(displayPop.hidden);
+      else if (key === 'o' || key === 'b') { cancelTurn(); blank = !blank; render(); }
+      else if (key === 'u') { patchDisplayPrefs({ uppercaseLyrics: !displayPrefs.uppercaseLyrics }); render(); }
       else if (key === 'f' || key === 'p') toggleFullscreen();
       else if (key === 'g') openJump();
       else if (key === 'm') applyTheme(THEMES[(THEMES.indexOf(projTheme) + 1) % THEMES.length], true);

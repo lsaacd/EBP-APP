@@ -37,10 +37,12 @@ import {
   DEFAULT_LINE_HEIGHT_MULTIPLIER,
   DEFAULT_READER_AUTO_FIT_WIDTH,
   DEFAULT_READER_CENTER_BLOCK,
+  DEFAULT_READER_CHORUS_STYLE,
   DEFAULT_READER_FONT_STYLE,
   DEFAULT_READER_LETTER_SPACING,
   DEFAULT_READER_MARGIN_OFFSET,
   DEFAULT_READER_TEXT_ALIGN,
+  DEFAULT_READER_VERSE_NUMBER_STYLE,
   DEFAULT_READER_WORD_SPACING,
   MAX_LINE_HEIGHT_MULTIPLIER,
   MAX_READER_LETTER_SPACING,
@@ -50,8 +52,10 @@ import {
   MIN_READER_LETTER_SPACING,
   MIN_READER_MARGIN_OFFSET,
   MIN_READER_WORD_SPACING,
+  type ReaderChorusStyle,
   type ReaderFontStyle,
   type ReaderTextAlign,
+  type ReaderVerseNumberStyle,
   useTheme,
 } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -95,6 +99,8 @@ interface DraftTypography {
   textAlign: ReaderTextAlign;
   autoFitWidth: boolean;
   centerBlock: boolean;
+  verseNumberStyle: ReaderVerseNumberStyle;
+  chorusStyle: ReaderChorusStyle;
 }
 
 interface SmoothSliderProps {
@@ -204,6 +210,10 @@ export default function CustomizeReadingSheet({
     setReaderAutoFitWidth,
     readerCenterBlock,
     setReaderCenterBlock,
+    readerVerseNumberStyle,
+    setReaderVerseNumberStyle,
+    readerChorusStyle,
+    setReaderChorusStyle,
   } = useTheme();
   const { t, hymnLanguage } = useLanguage();
   const { reduceMotion } = useAccessibilityPrefs();
@@ -224,6 +234,8 @@ export default function CustomizeReadingSheet({
       textAlign: readerTextAlign,
       autoFitWidth: readerAutoFitWidth,
       centerBlock: readerCenterBlock,
+      verseNumberStyle: readerVerseNumberStyle,
+      chorusStyle: readerChorusStyle,
     }),
     [
       fontSizeMultiplier,
@@ -231,11 +243,13 @@ export default function CustomizeReadingSheet({
       readerAutoFitWidth,
       readerBoldText,
       readerCenterBlock,
+      readerChorusStyle,
       readerCustomLayout,
       readerFontStyle,
       readerLetterSpacing,
       readerMarginOffset,
       readerTextAlign,
+      readerVerseNumberStyle,
       readerWordSpacing,
     ],
   );
@@ -274,6 +288,8 @@ export default function CustomizeReadingSheet({
     setReaderTextAlign(draft.textAlign);
     setReaderAutoFitWidth(draft.autoFitWidth);
     setReaderCenterBlock(draft.centerBlock);
+    setReaderVerseNumberStyle(draft.verseNumberStyle);
+    setReaderChorusStyle(draft.chorusStyle);
     // Apply master toggle last so setLineHeightMultiplier cannot re-enable it if turned OFF
     setReaderCustomLayout(draft.customLayout);
     setEdits(null);
@@ -288,11 +304,13 @@ export default function CustomizeReadingSheet({
     setReaderAutoFitWidth,
     setReaderBoldText,
     setReaderCenterBlock,
+    setReaderChorusStyle,
     setReaderCustomLayout,
     setReaderFontStyle,
     setReaderLetterSpacing,
     setReaderMarginOffset,
     setReaderTextAlign,
+    setReaderVerseNumberStyle,
     setReaderWordSpacing,
   ]);
 
@@ -318,6 +336,8 @@ export default function CustomizeReadingSheet({
       textAlign: DEFAULT_READER_TEXT_ALIGN,
       autoFitWidth: DEFAULT_READER_AUTO_FIT_WIDTH,
       centerBlock: DEFAULT_READER_CENTER_BLOCK,
+      verseNumberStyle: DEFAULT_READER_VERSE_NUMBER_STYLE,
+      chorusStyle: DEFAULT_READER_CHORUS_STYLE,
     });
   }, []);
 
@@ -332,7 +352,9 @@ export default function CustomizeReadingSheet({
     draft.marginOffset === DEFAULT_READER_MARGIN_OFFSET &&
     draft.textAlign === DEFAULT_READER_TEXT_ALIGN &&
     !draft.autoFitWidth &&
-    !draft.centerBlock;
+    !draft.centerBlock &&
+    draft.verseNumberStyle === DEFAULT_READER_VERSE_NUMBER_STYLE &&
+    draft.chorusStyle === DEFAULT_READER_CHORUS_STYLE;
 
   const fontLabel = getReaderFontDisplayName(draft.fontStyle, t);
   const readerFonts = getReaderFonts(draft.fontStyle, draft.boldText);
@@ -441,7 +463,16 @@ export default function CustomizeReadingSheet({
   const previewPaddingH = draft.customLayout
     ? Math.max(12, Math.min(48, Math.round(24 * (1 + draft.marginOffset / 100))))
     : 24;
-  const previewAvailableWidth = Math.max(180, previewCanvasWidth - previewPaddingH * 2);
+  const previewVerseNumStyle: ReaderVerseNumberStyle = draft.customLayout
+    ? draft.verseNumberStyle
+    : 'top';
+  const previewChorusStyle: ReaderChorusStyle = draft.customLayout ? draft.chorusStyle : 'match';
+  const previewMarginGutterW =
+    previewChorusStyle === 'margin' ? 54 : previewVerseNumStyle === 'margin' ? 26 : 0;
+  const previewAvailableWidth = Math.max(
+    160,
+    previewCanvasWidth - previewPaddingH * 2 - previewMarginGutterW,
+  );
   const autoFitMaxPx = isTablet ? MAX_AUTO_FIT_TABLET_PX : MAX_AUTO_FIT_PHONE_PX;
 
   const probeCandidates = useMemo(
@@ -529,6 +560,12 @@ export default function CustomizeReadingSheet({
   const previewAlign = draft.customLayout ? draft.textAlign : 'center';
   const previewCenterBlock =
     draft.customLayout && draft.textAlign === 'left' && draft.centerBlock;
+  const activeLayoutPreset: 'center' | 'block' | 'hymnal' =
+    previewVerseNumStyle === 'margin'
+      ? 'hymnal'
+      : previewAlign === 'left'
+        ? 'block'
+        : 'center';
 
   // Sacred Ink Palette (zero iOS default green)
   const scheme = isDarkMode ? 'dark' : 'light';
@@ -790,62 +827,138 @@ export default function CustomizeReadingSheet({
                     : styles.previewLyricsColumnFull
                 }
               >
-                {resolvedPreviewStanzas.map((stanza, sIdx) => (
-                  <View
-                    key={sIdx}
-                    style={[
-                      previewCenterBlock
-                        ? styles.previewStanzaBlockCentered
-                        : styles.previewStanzaBlockFull,
-                      sIdx < resolvedPreviewStanzas.length - 1 && styles.previewStanzaGap,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.previewVerseNum,
-                        stanza.isCoro
-                          ? [styles.previewCoroLabel, { color: previewCoroColor }]
-                          : { color: previewMuted },
-                      ]}
-                    >
-                      {stanza.label}
-                    </Text>
-                    <View
-                      style={
-                        previewCenterBlock
-                          ? styles.previewLinesWrapCentered
-                          : styles.previewLinesWrap
-                      }
-                    >
-                      {stanza.lines.map((line, i) => (
+                {resolvedPreviewStanzas.map((stanza, sIdx) => {
+                  const isCoroCentered = stanza.isCoro && previewChorusStyle === 'center';
+                  const isCoroMargin = stanza.isCoro && previewChorusStyle === 'margin';
+                  const isVerseMargin = !stanza.isCoro && previewVerseNumStyle === 'margin';
+                  const useMarginRow = isCoroMargin || isVerseMargin;
+                  const stanzaTextAlign = isCoroCentered
+                    ? 'center'
+                    : useMarginRow
+                      ? 'left'
+                      : previewAlign;
+                  const blockCenteredHere =
+                    !isCoroCentered && (previewCenterBlock || useMarginRow);
+
+                  if (useMarginRow) {
+                    const gutterLabel = stanza.isCoro ? `${stanza.label}:` : stanza.label;
+                    return (
+                      <View
+                        key={sIdx}
+                        style={[
+                          styles.previewMarginRow,
+                          sIdx < resolvedPreviewStanzas.length - 1 && styles.previewStanzaGap,
+                        ]}
+                      >
                         <Text
-                          key={i}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.72}
                           style={[
-                            stanza.isCoro ? readerFonts.coro : readerFonts.lyric,
-                            previewCenterBlock
-                              ? styles.previewLineCentered
-                              : styles.previewLineFull,
-                            {
-                              color: previewInk,
-                              fontSize: previewFontSize,
-                              lineHeight: previewSafeLH,
-                              marginTop: i === 0 ? 0 : previewOverlap,
-                              letterSpacing: previewLetterSpacing,
-                              textAlign: previewAlign,
-                            },
+                            styles.previewMarginGutter,
+                            stanza.isCoro
+                              ? [
+                                  styles.previewMarginGutterCoro,
+                                  { color: previewCoroColor, lineHeight: previewSafeLH },
+                                ]
+                              : {
+                                  color: previewMuted,
+                                  fontSize: Math.max(11, Math.round(previewFontSize * 0.72)),
+                                  lineHeight: previewSafeLH,
+                                },
+                            previewChorusStyle === 'margin' && styles.previewMarginGutterWide,
                           ]}
                         >
-                          {renderWordSpacedLine(
-                            line,
-                            previewFontSize,
-                            previewWordSpacing,
-                            previewLetterSpacing,
-                          )}
+                          {gutterLabel}
                         </Text>
-                      ))}
+                        <View style={styles.previewMarginLines}>
+                          {stanza.lines.map((line, i) => (
+                            <Text
+                              key={i}
+                              style={[
+                                stanza.isCoro ? readerFonts.coro : readerFonts.lyric,
+                                styles.previewLineMargin,
+                                {
+                                  color: previewInk,
+                                  fontSize: previewFontSize,
+                                  lineHeight: previewSafeLH,
+                                  marginTop: i === 0 ? 0 : previewOverlap,
+                                  letterSpacing: previewLetterSpacing,
+                                  textAlign: 'left',
+                                },
+                              ]}
+                            >
+                              {renderWordSpacedLine(
+                                line,
+                                previewFontSize,
+                                previewWordSpacing,
+                                previewLetterSpacing,
+                              )}
+                            </Text>
+                          ))}
+                        </View>
+                      </View>
+                    );
+                  }
+
+                  return (
+                    <View
+                      key={sIdx}
+                      style={[
+                        blockCenteredHere
+                          ? styles.previewStanzaBlockCentered
+                          : styles.previewStanzaBlockFull,
+                        isCoroCentered && styles.previewStanzaBlockCenterAxis,
+                        sIdx < resolvedPreviewStanzas.length - 1 && styles.previewStanzaGap,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.previewVerseNum,
+                          stanza.isCoro
+                            ? [styles.previewCoroLabel, { color: previewCoroColor }]
+                            : { color: previewMuted },
+                        ]}
+                      >
+                        {stanza.label}
+                      </Text>
+                      <View
+                        style={
+                          blockCenteredHere
+                            ? styles.previewLinesWrapCentered
+                            : styles.previewLinesWrap
+                        }
+                      >
+                        {stanza.lines.map((line, i) => (
+                          <Text
+                            key={i}
+                            style={[
+                              stanza.isCoro ? readerFonts.coro : readerFonts.lyric,
+                              blockCenteredHere
+                                ? styles.previewLineCentered
+                                : styles.previewLineFull,
+                              {
+                                color: previewInk,
+                                fontSize: previewFontSize,
+                                lineHeight: previewSafeLH,
+                                marginTop: i === 0 ? 0 : previewOverlap,
+                                letterSpacing: previewLetterSpacing,
+                                textAlign: stanzaTextAlign,
+                              },
+                            ]}
+                          >
+                            {renderWordSpacedLine(
+                              line,
+                              previewFontSize,
+                              previewWordSpacing,
+                              previewLetterSpacing,
+                            )}
+                          </Text>
+                        ))}
+                      </View>
                     </View>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             </ScrollView>
             <LinearGradient
@@ -1574,95 +1687,270 @@ export default function CustomizeReadingSheet({
             ) : null}
           </View>
 
-          {/* Alignment Card: Left-Align Lyrics + Optical Block Centering under Verse # */}
-          {draft.customLayout ? (
-            <View style={[styles.groupCard, { backgroundColor: cardBg, marginTop: 14 }]}>
-              <Pressable
-                accessibilityRole="switch"
-                accessibilityState={{ checked: draft.textAlign === 'left' }}
-                onPress={() => {
-                  Haptics.haptic.selection();
-                  const nextLeft = draft.textAlign !== 'left';
-                  patchDraft({
-                    textAlign: nextLeft ? 'left' : 'center',
-                    ...(nextLeft ? {} : { centerBlock: false }),
-                  });
-                }}
-                style={({ pressed }) => [
-                  styles.rowItem,
-                  pressed && { backgroundColor: pressedRowBg },
-                ]}
-              >
-                <Text style={[styles.rowTitle, { color: theme.onSurface }]}>
-                  {t.customizeLeftAlignRow}
-                </Text>
-                <Switch
-                  value={draft.textAlign === 'left'}
-                  onValueChange={(next) => {
-                    Haptics.haptic.selection();
-                    patchDraft({
-                      textAlign: next ? 'left' : 'center',
-                      ...(next ? {} : { centerBlock: false }),
-                    });
-                  }}
-                  trackColor={{ false: trackMaxTint, true: sacredSwitchOn }}
-                  thumbColor="#FFFFFF"
-                />
-              </Pressable>
-
-              <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
-
-              <Pressable
-                accessibilityRole="switch"
-                accessibilityState={{ checked: previewCenterBlock }}
-                onPress={() => {
-                  Haptics.haptic.selection();
-                  const nextCenterBlock = !previewCenterBlock;
-                  patchDraft({
-                    centerBlock: nextCenterBlock,
-                    ...(nextCenterBlock ? { textAlign: 'left' } : {}),
-                  });
-                }}
-                style={({ pressed }) => [
-                  styles.rowItem,
-                  pressed && { backgroundColor: pressedRowBg },
-                ]}
-              >
-                <View style={styles.rowLeft}>
-                  <View style={styles.glyphIconWrap}>
-                    <AppMenuIcon
-                      ios="text.alignleft"
-                      android="format-align-center"
-                      size={16}
-                      containerSize={20}
-                      weight="semibold"
-                      color={sacredAccent}
-                    />
-                  </View>
-                  <View style={styles.rowTextStack}>
-                    <Text style={[styles.rowTitle, { color: theme.onSurface }]}>
-                      {t.customizeCenterBlockRow}
-                    </Text>
-                    <Text style={[styles.rowSub, { color: subtleInk }]} numberOfLines={2}>
-                      {t.customizeCenterBlockSub}
-                    </Text>
-                  </View>
-                </View>
-                <Switch
-                  value={previewCenterBlock}
-                  onValueChange={(next) => {
-                    Haptics.haptic.selection();
-                    patchDraft({
-                      centerBlock: next,
-                      ...(next ? { textAlign: 'left' } : {}),
-                    });
-                  }}
-                  trackColor={{ false: trackMaxTint, true: sacredSwitchOn }}
-                  thumbColor="#FFFFFF"
-                />
-              </Pressable>
+          {/* Visual Stanza Layout Card: 3 Mini-Diagram Cards (Centrado / Bloque / Himnario) + Números & Coro Segmented Pickers */}
+          <View style={[styles.groupCard, { backgroundColor: cardBg, marginTop: 14 }]}>
+            <View style={styles.layoutBlock}>
+              <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
+                {t.customizeStanzaLayoutLabel}
+              </Text>
+              <View style={styles.layoutCardsRow}>
+                {(
+                  [
+                    {
+                      key: 'center' as const,
+                      label: t.customizeLayoutCentered,
+                      onPress: () => {
+                        Haptics.haptic.selection();
+                        patchDraft({
+                          textAlign: 'center',
+                          centerBlock: false,
+                          verseNumberStyle: 'top',
+                          chorusStyle: 'match',
+                        });
+                      },
+                    },
+                    {
+                      key: 'block' as const,
+                      label: t.customizeLayoutBlock,
+                      onPress: () => {
+                        Haptics.haptic.selection();
+                        patchDraft({
+                          customLayout: true,
+                          textAlign: 'left',
+                          centerBlock: true,
+                          verseNumberStyle: 'top',
+                          chorusStyle:
+                            draft.chorusStyle === 'margin' ? 'center' : draft.chorusStyle,
+                        });
+                      },
+                    },
+                    {
+                      key: 'hymnal' as const,
+                      label: t.customizeLayoutHymnal,
+                      onPress: () => {
+                        Haptics.haptic.selection();
+                        patchDraft({
+                          customLayout: true,
+                          textAlign: 'left',
+                          centerBlock: true,
+                          verseNumberStyle: 'margin',
+                          chorusStyle: 'margin',
+                        });
+                      },
+                    },
+                  ] as const
+                ).map((preset) => {
+                  const selected = activeLayoutPreset === preset.key;
+                  const barInk = selected ? sacredAccent : subtleInk;
+                  const tileBg = selected
+                    ? isDarkMode
+                      ? 'rgba(253,249,242,0.11)'
+                      : 'rgba(110,22,25,0.08)'
+                    : isDarkMode
+                      ? 'rgba(255,255,255,0.05)'
+                      : 'rgba(23,18,17,0.035)';
+                  return (
+                    <Pressable
+                      key={preset.key}
+                      onPress={preset.onPress}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={preset.label}
+                      style={({ pressed }) => [
+                        styles.layoutPresetCard,
+                        {
+                          backgroundColor: tileBg,
+                          borderColor: selected ? sacredAccent : dividerColor,
+                          borderWidth: selected ? 1.75 : StyleSheet.hairlineWidth,
+                          opacity: pressed ? 0.78 : 1,
+                        },
+                      ]}
+                    >
+                      <View style={styles.layoutDiagram}>
+                        {preset.key === 'center' ? (
+                          <View style={styles.diagCenter}>
+                            <View style={[styles.diagNumDot, { backgroundColor: barInk }]} />
+                            <View style={[styles.diagLine, { width: '88%', backgroundColor: barInk }]} />
+                            <View style={[styles.diagLine, { width: '68%', backgroundColor: barInk, opacity: 0.72 }]} />
+                            <View style={[styles.diagLine, { width: '78%', backgroundColor: barInk, opacity: 0.72 }]} />
+                          </View>
+                        ) : preset.key === 'block' ? (
+                          <View style={styles.diagBlock}>
+                            <View style={[styles.diagNumDot, { alignSelf: 'center', backgroundColor: barInk }]} />
+                            <View style={[styles.diagLine, { width: '92%', backgroundColor: barInk }]} />
+                            <View style={[styles.diagLine, { width: '66%', backgroundColor: barInk, opacity: 0.72 }]} />
+                            <View style={[styles.diagLine, { width: '80%', backgroundColor: barInk, opacity: 0.72 }]} />
+                          </View>
+                        ) : (
+                          <View style={styles.diagHymnal}>
+                            <View style={styles.diagHymnalRow}>
+                              <Text style={[styles.diagMiniNum, { color: barInk }]}>1</Text>
+                              <View style={styles.diagHymnalLines}>
+                                <View style={[styles.diagLine, { width: '94%', backgroundColor: barInk }]} />
+                                <View style={[styles.diagLine, { width: '72%', backgroundColor: barInk, opacity: 0.72 }]} />
+                              </View>
+                            </View>
+                            <View style={styles.diagHymnalRow}>
+                              <Text style={[styles.diagMiniNum, { color: sacredAccent }]}>C</Text>
+                              <View style={styles.diagHymnalLines}>
+                                <View style={[styles.diagLine, { width: '82%', backgroundColor: sacredAccent, opacity: 0.85 }]} />
+                                <View style={[styles.diagLine, { width: '60%', backgroundColor: sacredAccent, opacity: 0.58 }]} />
+                              </View>
+                            </View>
+                          </View>
+                        )}
+                      </View>
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.82}
+                        style={[
+                          styles.layoutPresetLabel,
+                          { color: selected ? sacredAccent : theme.onSurface },
+                          selected && fonts.sansSemiBold,
+                        ]}
+                      >
+                        {preset.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
-          ) : null}
+
+            <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
+
+            {/* Verse Numbers Segmented Row: Arriba | Al margen */}
+            <View style={styles.segRowBlock}>
+              <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
+                {t.customizeVerseNumbersLabel}
+              </Text>
+              <View style={[styles.segTrack, { backgroundColor: trackBg, borderColor: trackBorder }]}>
+                {(
+                  [
+                    { key: 'top' as const, label: t.customizeNumbersTop },
+                    { key: 'margin' as const, label: t.customizeNumbersMargin },
+                  ] as const
+                ).map((opt) => {
+                  const selected = previewVerseNumStyle === opt.key;
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      onPress={() => {
+                        Haptics.haptic.selection();
+                        if (opt.key === 'margin') {
+                          patchDraft({
+                            customLayout: true,
+                            textAlign: 'left',
+                            centerBlock: true,
+                            verseNumberStyle: 'margin',
+                          });
+                        } else {
+                          patchDraft({
+                            customLayout: true,
+                            verseNumberStyle: 'top',
+                          });
+                        }
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      style={[
+                        styles.segBtn,
+                        selected && {
+                          backgroundColor: isDarkMode ? '#FDF9F2' : theme.primary,
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.84}
+                        style={[
+                          styles.segBtnLabel,
+                          {
+                            color: selected
+                              ? isDarkMode
+                                ? '#141112'
+                                : '#FFFFFF'
+                              : theme.onSurface,
+                          },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
+
+            {/* Chorus Style Segmented Row: Igual | Centrado | Al margen */}
+            <View style={styles.segRowBlock}>
+              <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
+                {t.customizeChorusStyleLabel}
+              </Text>
+              <View style={[styles.segTrack, { backgroundColor: trackBg, borderColor: trackBorder }]}>
+                {(
+                  [
+                    { key: 'match' as const, label: t.customizeChorusMatch },
+                    { key: 'center' as const, label: t.customizeChorusCentered },
+                    { key: 'margin' as const, label: t.customizeChorusMargin },
+                  ] as const
+                ).map((opt) => {
+                  const selected = previewChorusStyle === opt.key;
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      onPress={() => {
+                        Haptics.haptic.selection();
+                        if (opt.key === 'margin') {
+                          patchDraft({
+                            customLayout: true,
+                            textAlign: 'left',
+                            centerBlock: true,
+                            chorusStyle: 'margin',
+                          });
+                        } else {
+                          patchDraft({
+                            customLayout: true,
+                            chorusStyle: opt.key,
+                          });
+                        }
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      style={[
+                        styles.segBtn,
+                        selected && {
+                          backgroundColor: isDarkMode ? '#FDF9F2' : theme.primary,
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.84}
+                        style={[
+                          styles.segBtnLabel,
+                          {
+                            color: selected
+                              ? isDarkMode
+                                ? '#141112'
+                                : '#FFFFFF'
+                              : theme.onSurface,
+                          },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
 
           {/* Full-Width Reset Style Pill Button */}
           <Pressable
@@ -1987,5 +2275,136 @@ const styles = StyleSheet.create({
     ...fonts.sansSemiBold,
     fontSize: 16,
     letterSpacing: -0.2,
+  },
+  // Printed-Hymnal Hanging Margin Preview Styles
+  previewStanzaBlockCenterAxis: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+  },
+  previewMarginRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    maxWidth: '100%',
+  },
+  previewMarginGutter: {
+    ...fonts.sansBold,
+    width: 22,
+    marginRight: 8,
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+    flexShrink: 0,
+  },
+  previewMarginGutterWide: {
+    width: 48,
+  },
+  previewMarginGutterCoro: {
+    ...fonts.sansBold,
+    fontSize: 10,
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+  },
+  previewMarginLines: {
+    flexShrink: 1,
+    alignItems: 'flex-start',
+  },
+  previewLineMargin: {
+    flexShrink: 1,
+  },
+  // Visual 3-Style Stanza Layout Cards & Segmented Pickers
+  layoutBlock: {
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    gap: 10,
+  },
+  layoutCardsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  layoutPresetCard: {
+    flex: 1,
+    borderRadius: 15,
+    borderCurve: 'continuous',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    gap: 7,
+  },
+  layoutDiagram: {
+    width: 58,
+    height: 36,
+    justifyContent: 'center',
+  },
+  diagCenter: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  diagBlock: {
+    alignItems: 'flex-start',
+    paddingHorizontal: 5,
+    gap: 4,
+  },
+  diagHymnal: {
+    gap: 5,
+  },
+  diagHymnalRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 5,
+  },
+  diagMiniNum: {
+    ...fonts.sansBold,
+    fontSize: 8.5,
+    lineHeight: 10,
+    width: 9,
+    textAlign: 'right',
+  },
+  diagHymnalLines: {
+    flex: 1,
+    gap: 3,
+    paddingTop: 1.5,
+  },
+  diagNumDot: {
+    width: 10,
+    height: 2.5,
+    borderRadius: 2,
+    opacity: 0.75,
+  },
+  diagLine: {
+    height: 2.5,
+    borderRadius: 2,
+  },
+  layoutPresetLabel: {
+    ...fonts.sansMedium,
+    fontSize: 12.5,
+    letterSpacing: -0.15,
+    textAlign: 'center',
+  },
+  segRowBlock: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  segTrack: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 3,
+    gap: 3,
+  },
+  segBtn: {
+    flex: 1,
+    height: 34,
+    borderRadius: 9.5,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  segBtnLabel: {
+    ...fonts.sansSemiBold,
+    fontSize: 13,
+    letterSpacing: -0.15,
+    textAlign: 'center',
   },
 });

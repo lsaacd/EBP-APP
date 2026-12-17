@@ -186,17 +186,24 @@ test('ThemeContext, CustomizeReadingSheet, TextSizeSheet, and Hymn Reader wire b
   );
   assert.match(themeSrc, /readerAutoFitWidth/);
   assert.match(themeSrc, /readerCenterBlock/);
+  assert.match(themeSrc, /readerVerseNumberStyle/);
+  assert.match(themeSrc, /readerChorusStyle/);
   assert.match(themeSrc, /setReaderAutoFitWidthState\(DEFAULT_READER_AUTO_FIT_WIDTH\)/);
   assert.match(themeSrc, /setReaderCenterBlockState\(DEFAULT_READER_CENTER_BLOCK\)/);
+  assert.match(themeSrc, /setReaderVerseNumberStyleState\(DEFAULT_READER_VERSE_NUMBER_STYLE\)/);
+  assert.match(themeSrc, /setReaderChorusStyleState\(DEFAULT_READER_CHORUS_STYLE\)/);
 
   const sheetSrc = fs.readFileSync(
     path.join(__dirname, '..', 'himnario/components/CustomizeReadingSheet.tsx'),
     'utf8',
   );
   assert.match(sheetSrc, /customizeAutoFitRow/);
-  assert.match(sheetSrc, /customizeCenterBlockRow/);
+  assert.match(sheetSrc, /customizeLayoutHymnal/);
+  assert.match(sheetSrc, /customizeVerseNumbersLabel/);
+  assert.match(sheetSrc, /customizeChorusStyleLabel/);
   assert.match(sheetSrc, /AutoFitMeasureProbe/);
   assert.match(sheetSrc, /previewLinesWrapCentered/);
+  assert.match(sheetSrc, /previewMarginRow/);
 
   const readerSrc = fs.readFileSync(
     path.join(__dirname, '..', 'himnario/app/hymn/[id].tsx'),
@@ -204,7 +211,16 @@ test('ThemeContext, CustomizeReadingSheet, TextSizeSheet, and Hymn Reader wire b
   );
   assert.match(readerSrc, /AutoFitMeasureProbe/);
   assert.match(readerSrc, /centeredLyricsColumn/);
+  assert.match(readerSrc, /stanzaMarginRow/);
   assert.match(readerSrc, /allHymnLines=\{allHymnLineCandidates\}/);
+
+  const webLibSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'docs/js/library.js'),
+    'utf8',
+  );
+  assert.match(webLibSrc, /is-verse-margin/);
+  assert.match(webLibSrc, /is-chorus-center/);
+  assert.match(webLibSrc, /is-chorus-margin/);
 });
 
 const projectorPrefs = loadTsModule('himnario/utils/projectorDisplayPrefs.ts');

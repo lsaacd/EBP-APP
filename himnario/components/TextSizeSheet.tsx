@@ -36,10 +36,12 @@ import * as Haptics from '../utils/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   DEFAULT_LINE_HEIGHT_MULTIPLIER,
+  DEFAULT_READER_CHORUS_STYLE,
   DEFAULT_READER_FONT_STYLE,
   DEFAULT_READER_LETTER_SPACING,
   DEFAULT_READER_MARGIN_OFFSET,
   DEFAULT_READER_TEXT_ALIGN,
+  DEFAULT_READER_VERSE_NUMBER_STYLE,
   DEFAULT_READER_WORD_SPACING,
   MAX_LINE_HEIGHT_MULTIPLIER,
   MIN_LINE_HEIGHT_MULTIPLIER,
@@ -166,6 +168,8 @@ export default function TextSizeSheet({
     readerAutoFitWidth,
     setReaderAutoFitWidth,
     readerCenterBlock,
+    readerVerseNumberStyle,
+    readerChorusStyle,
     resetReaderTypography,
   } = useTheme();
   const { t } = useLanguage();
@@ -442,7 +446,9 @@ export default function TextSizeSheet({
         readerWordSpacing !== DEFAULT_READER_WORD_SPACING ||
         readerMarginOffset !== DEFAULT_READER_MARGIN_OFFSET ||
         readerTextAlign !== DEFAULT_READER_TEXT_ALIGN ||
-        readerCenterBlock));
+        readerCenterBlock ||
+        readerVerseNumberStyle !== DEFAULT_READER_VERSE_NUMBER_STYLE ||
+        readerChorusStyle !== DEFAULT_READER_CHORUS_STYLE));
   const isExtraFontActive =
     readerFontStyle !== 'serif' && readerFontStyle !== 'palatino' && readerFontStyle !== 'rounded';
   const activeFontName = getReaderFontDisplayName(readerFontStyle, t);

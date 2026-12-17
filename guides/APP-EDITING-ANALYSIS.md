@@ -1,5 +1,23 @@
 # App editing
 
+## December 16, 2026 — Visual Stanza Layout Cards (`Centrado`/`Bloque`/`Himnario`), Hanging Margin Numbers & Chorus Options + Full Website `v63` Parity (`2.1.0-sdk58-1` iOS OTA #44 + Pages `fe396f0c`)
+
+- **Mobile Changes (`himnario/theme/ThemeContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/CustomizeReadingSheet.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/hymn/[id].tsx`, `scripts/test-reader-layout-fit.cjs`):**
+  - Added persisted `readerVerseNumberStyle` (`'top' | 'margin'`) and `readerChorusStyle` (`'match' | 'center' | 'margin'`) to `ThemeContext` (and `resetReaderTypography` + `TextSizeSheet` reset state).
+  - Replaced stacked alignment toggles in `CustomizeReadingSheet` with 3 visual mini-diagram preset cards (**Centrado**, **Bloque**, **Himnario**) plus 2 segmented pickers (**Números de estrofa:** `Arriba | Al margen`, **Estilo de coro:** `Igual | Centrado | Al margen`), updating live preview and live reader (`app/hymn/[id].tsx` + 3-layer paper-curl previews + Auto-Fit gutter reserve).
+- **Website `v63` Changes (`docs/index.html`, `docs/identidad.html`, `docs/js/library.js`, `docs/js/customize-reading.js`, `docs/js/projection.js`, `docs/css/reading-player.css`, `docs/css/projection.css`, `docs/css/unified.css`):**
+  - Swapped `Apariencia` quick-font middle tile from `Moderna` to **`Palatino`**, added `Auto` single-line fit (`computeAutoFitPx`) + `Ajustar a una línea`, and implemented full parity for the 3 visual layout cards + `Números`/`Coro` segmented pickers and hanging-margin printed-hymnal layout.
+  - Fixed Fullscreen reading mode hover bug (removed `reader-focus-peek` that hid `Salir · F` and popped chrome back on top-edge hover; replaced with a calm floating Liquid Glass focus bar with `‹`/`›`, theme toggle, and rock-solid `Salir · F` plus clear top padding).
+  - Upgraded desktop Proyector (`projection.js` + `projection.css`) to full mobile parity: Eye (`Pantalla` / `D`) display visibility popover (Hero Blackout `O`/`B` + 6 persisted visibility toggles + Reset + dot badge) and full `Configurar Texto` (`Aa` / `T`) popover (all fonts strip, 4 labeled theme tiles, Center/Left/Block alignment, `Sin saltos` 1-line fit, `MAYÚS` `U`, and expandable `Espaciado y márgenes` steppers).
+  - Refined `/identidad` (`docs/identidad.html` + `unified.css`) to printed-book editorial typography matching `church-identity.tsx` (100% verbatim text).
+  - Exported Adobe Illustrator–ready Light & Dark `.svg` templates of `TemploMayorArtwork` in `guides/artwork/`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #44 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a28201-a0e0-75d2-b6d1-51ede7e2bdc5`** (group `d04cc1f4-28c3-423e-bc84-bb17d9c6d8c9`)
+  - Cloudflare Pages `v63` (`ebp-himnario` → `https://himnarioebp.com/`, `-SkipAudioUpload`): **`fe396f0c`** (`https://fe396f0c.ebp-himnario.pages.dev`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), `node --check` on `library.js`/`customize-reading.js`/`projection.js`, all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,538` files), and Metro iOS export (`2,686` modules, `138` assets). On-device TestFlight `2.1.0` & live web visual check pending owner verification.
+
+---
+
 ## December 16, 2026 — Full-Screen Editorial Church Identity Page (`2.1.0-sdk58-1` iOS OTA #43)
 
 - **Changes (`himnario/app/church-identity.tsx`, `himnario/app/_layout.tsx`, `himnario/app/(tabs)/home.tsx`, removed `himnario/assets/images/templo-mayor-banner.jpg`):**

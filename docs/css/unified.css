@@ -1477,8 +1477,8 @@ body.dark .doc-article .eyebrow { color: #a69c91; }
 .doc-article h2,
 .doc-article section[id] { scroll-margin-top: 116px; }
 .doc-article h2 { font: 700 24px/1.25 var(--font-sans); letter-spacing: -.02em; margin: 40px 0 12px; color: var(--ink); }
-.doc-article .identity-intro { padding: 20px 22px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); margin: 0 0 26px; }
-.doc-article .identity-intro p { margin: 0; }
+.doc-article .identity-intro { padding: 0; border-radius: 0; background: none; border: 0; margin: 0 0 28px; }
+.doc-article .identity-intro p { margin: 0; font: 400 clamp(17px, 1.35vw, 18.5px)/1.76 var(--font-serif); color: color-mix(in srgb, var(--ink) 88%, transparent); }
 .doc-article h3 { font: 600 18px/1.3 var(--font-sans); margin: 26px 0 8px; }
 .doc-article p { margin: 0 0 14px; color: color-mix(in srgb, var(--ink) 86%, transparent); }
 .doc-article ul { margin: 0 0 16px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
@@ -1578,41 +1578,44 @@ body.dark .end-verse .verse-reference {
 
 .identity-quote {
   position: relative;
-  margin: 28px 0 36px;
-  padding: 26px 28px 24px;
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(110, 22, 25, 0.036) 0%, rgba(110, 22, 25, 0.015) 100%);
-  border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
-  border-left: 3.5px solid var(--ebp-burgundy);
-  font: italic 500 clamp(19.5px, 2vw, 23px)/1.56 var(--font-serif);
+  margin: 34px auto 40px;
+  padding: 26px 12px 24px;
+  max-width: 600px;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 0;
+  background: none;
+  text-align: center;
+  font: italic 400 clamp(19px, 1.9vw, 22px)/1.6 var(--font-serif);
   font-optical-sizing: auto;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.008em;
   text-wrap: balance;
-  color: rgba(23, 18, 17, 0.90);
+  color: color-mix(in srgb, var(--ink) 88%, transparent);
 }
 body.dark .identity-quote {
-  background: linear-gradient(180deg, rgba(252, 249, 242, 0.052) 0%, rgba(252, 249, 242, 0.022) 100%);
-  border-color: rgba(252, 249, 242, 0.11);
-  border-left-color: rgba(252, 249, 242, 0.55);
-  color: rgba(252, 249, 242, 0.94);
+  background: none;
+  border-top-color: rgba(252, 249, 242, 0.14);
+  border-bottom-color: rgba(252, 249, 242, 0.14);
+  color: rgba(252, 249, 242, 0.92);
 }
 .identity-quote footer {
-  display: inline-flex;
-  align-items: center;
+  display: block;
   margin-top: 14px;
-  padding: 6px 13px;
-  border-radius: 999px;
-  font: 700 11px/1.2 var(--font-sans);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: 600 11px/1.3 var(--font-sans);
   font-style: normal;
-  letter-spacing: 0.10em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ebp-burgundy);
-  background: rgba(110, 22, 25, 0.085);
 }
 body.dark .identity-quote footer {
-  color: #e6dfd3;
-  background: rgba(252, 249, 242, 0.09);
-  border: 1px solid rgba(252, 249, 242, 0.12);
+  color: rgba(252, 249, 242, 0.62);
+  background: none;
+  border: 0;
 }
 
 .fb-tabs { display: inline-flex; gap: 6px; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); margin: 22px 0; }

@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="378" viewBox="0 0 360 378">
+  <defs>
+    <linearGradient id="sky-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1F132B"/>
+      <stop offset="58%" stop-color="#331D42"/>
+      <stop offset="100%" stop-color="#63374B"/>
+    </linearGradient>
+    <radialGradient id="halo-dark" cx="50%" cy="58%" r="46%">
+      <stop offset="0%" stop-color="#C96D68" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#C96D68" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="win-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8C77C"/>
+      <stop offset="100%" stop-color="#E68A47"/>
+    </linearGradient>
+  </defs>
+
+  <g id="01_Sky_and_Halo">
+    <rect id="Sky_Backdrop" x="-20" y="0" width="400" height="378" fill="url(#sky-dark)"/>
+    <circle id="Horizon_Halo" cx="180" cy="202" r="155" fill="url(#halo-dark)"/>
+  </g>
+
+  <g id="02_Background_Canopies">
+    <path id="Canopy_Back" d="M -40 300 L -40 216 C -8 190, 48 188, 82 214 C 102 200, 134 202, 152 222 L 208 222 C 228 200, 260 198, 282 216 C 314 190, 368 192, 400 218 L 400 300 Z" fill="#542B3E"/>
+    <path id="Canopy_Front" d="M -40 300 L -40 236 C 10 216, 54 220, 78 238 L 282 238 C 308 218, 352 216, 400 236 L 400 300 Z" fill="#422032"/>
+  </g>
+
+  <g id="03_Sanctuary_Wings">
+    <g id="Left_Wing">
+      <rect x="48" y="210" width="78" height="88" fill="#E6DACA"/>
+      <rect x="48" y="282" width="78" height="16" fill="#8A8496"/>
+      <rect x="48" y="280" width="78" height="2.5" fill="#A8866C"/>
+      <rect x="45" y="207" width="82" height="4" fill="#A8866C"/>
+    </g>
+    <g id="Right_Wing">
+      <rect x="234" y="210" width="78" height="88" fill="#CFC0B0"/>
+      <rect x="234" y="282" width="78" height="16" fill="#8A8496"/>
+      <rect x="234" y="280" width="78" height="2.5" fill="#A8866C"/>
+      <rect x="233" y="207" width="82" height="4" fill="#A8866C"/>
+    </g>
+  </g>
+
+  <g id="04_Side_Windows">
+    <g id="Window_1">
+      <path d="M 72 222 L 83.5 234 L 83.5 274 L 60.5 274 L 60.5 234 Z" fill="#A8866C"/>
+      <path d="M 72 225.5 L 80.5 235.5 L 80.5 271.5 L 63.5 271.5 L 63.5 235.5 Z" fill="url(#win-dark)"/>
+      <rect x="71.1" y="225.5" width="1.8" height="46" fill="#F5EDE2" opacity="0.85"/>
+      <rect x="63.5" y="251" width="17" height="1.8" fill="#F5EDE2" opacity="0.85"/>
+    </g>
+    <g id="Window_2">
+      <path d="M 102 222 L 113.5 234 L 113.5 274 L 90.5 274 L 90.5 234 Z" fill="#A8866C"/>
+      <path d="M 102 225.5 L 110.5 235.5 L 110.5 271.5 L 93.5 271.5 L 93.5 235.5 Z" fill="url(#win-dark)"/>
+      <rect x="101.1" y="225.5" width="1.8" height="46" fill="#F5EDE2" opacity="0.85"/>
+      <rect x="93.5" y="251" width="17" height="1.8" fill="#F5EDE2" opacity="0.85"/>
+    </g>
+    <g id="Window_3">
+      <path d="M 258 222 L 269.5 234 L 269.5 274 L 246.5 274 L 246.5 234 Z" fill="#A8866C"/>
+      <path d="M 258 225.5 L 266.5 235.5 L 266.5 271.5 L 249.5 271.5 L 249.5 235.5 Z" fill="url(#win-dark)"/>
+      <rect x="257.1" y="225.5" width="1.8" height="46" fill="#F5EDE2" opacity="0.85"/>
+      <rect x="249.5" y="251" width="17" height="1.8" fill="#F5EDE2" opacity="0.85"/>
+    </g>
+    <g id="Window_4">
+      <path d="M 288 222 L 299.5 234 L 299.5 274 L 276.5 274 L 276.5 234 Z" fill="#A8866C"/>
+      <path d="M 288 225.5 L 296.5 235.5 L 296.5 271.5 L 279.5 271.5 L 279.5 235.5 Z" fill="url(#win-dark)"/>
+      <rect x="287.1" y="225.5" width="1.8" height="46" fill="#F5EDE2" opacity="0.85"/>
+      <rect x="279.5" y="251" width="17" height="1.8" fill="#F5EDE2" opacity="0.85"/>
+    </g>
+  </g>
+
+  <g id="05_Corner_Pilasters">
+    <g id="Pilaster_1">
+      <rect x="44" y="205" width="8" height="93" fill="#A8866C"/>
+      <rect x="42" y="202" width="12" height="3.5" fill="#8A6B53"/>
+      <rect x="42" y="288" width="12" height="10" fill="#F5EDE2"/>
+    </g>
+    <g id="Pilaster_2">
+      <rect x="122" y="184" width="8" height="114" fill="#A8866C"/>
+      <rect x="120" y="181" width="12" height="3.5" fill="#8A6B53"/>
+      <rect x="120" y="288" width="12" height="10" fill="#F5EDE2"/>
+    </g>
+    <g id="Pilaster_3">
+      <rect x="230" y="184" width="8" height="114" fill="#A8866C"/>
+      <rect x="228" y="181" width="12" height="3.5" fill="#8A6B53"/>
+      <rect x="228" y="288" width="12" height="10" fill="#F5EDE2"/>
+    </g>
+    <g id="Pilaster_4">
+      <rect x="308" y="205" width="8" height="93" fill="#A8866C"/>
+      <rect x="306" y="202" width="12" height="3.5" fill="#8A6B53"/>
+      <rect x="306" y="288" width="12" height="10" fill="#F5EDE2"/>
+    </g>
+  </g>
+
+  <g id="06_Central_Tower_and_Crown">
+    <rect id="Central_Bay_Wall" x="130" y="188" width="100" height="110" fill="#F5EDE2"/>
+    <polygon id="Crown_Trapezoid" points="150,188 158,180 202,180 210,188" fill="#A8866C"/>
+    <rect id="Crown_Sign_Band" x="156" y="168" width="48" height="13" fill="#F5EDE2"/>
+    <rect id="Crown_Cornice" x="154" y="178" width="52" height="3" fill="#A8866C"/>
+    <rect id="Belvedere_Recess" x="161" y="159" width="38" height="9" fill="#3A232D"/>
+    <rect x="161" y="159" width="4" height="9" fill="#F5EDE2"/>
+    <rect x="178" y="159" width="4" height="9" fill="#F5EDE2"/>
+    <rect x="195" y="159" width="4" height="9" fill="#F5EDE2"/>
+    <rect id="Parapet_Crest_Bar" x="155" y="154" width="50" height="5.5" fill="#F5EDE2"/>
+    <polygon id="Crest_Left" points="155,154 159,149 163,154" fill="#F5EDE2"/>
+    <polygon id="Crest_Center" points="175,154 180,147 185,154" fill="#F5EDE2"/>
+    <polygon id="Crest_Right" points="197,154 201,149 205,154" fill="#F5EDE2"/>
+  </g>
+
+  <g id="07_Center_Window_Shaft">
+    <rect x="166" y="188" width="28" height="60" fill="#3A232D"/>
+    <rect x="170" y="191" width="20" height="54" fill="url(#win-dark)"/>
+    <rect x="174" y="188" width="3" height="60" fill="#F5EDE2"/>
+    <rect x="183" y="188" width="3" height="60" fill="#F5EDE2"/>
+    <rect x="170" y="209" width="20" height="2.5" fill="#F5EDE2"/>
+    <rect x="170" y="228" width="20" height="2.5" fill="#F5EDE2"/>
+  </g>
+
+  <g id="08_Open_Bible">
+    <polygon id="Bible_Cover" points="162,248.5 164.5,235.5 180,238.5 195.5,235.5 198,248.5" fill="#8D6C53"/>
+    <polygon id="Bible_Page_Left" points="164,246.5 166,234 180,237 180,247" fill="#FFF9F0"/>
+    <polygon id="Bible_Page_Right" points="196,246.5 194,234 180,237 180,247" fill="#E7D9C8"/>
+    <rect id="Bible_Center_Fold" x="179.2" y="237" width="1.6" height="10" fill="#BFA995"/>
+  </g>
+
+  <g id="09_Entrance_Portico">
+    <rect id="Portico_Roof" x="106" y="247.5" width="148" height="4.5" fill="#F5EDE2"/>
+    <rect id="Portico_Spandrel" x="110" y="252" width="140" height="46" fill="#9B7B63"/>
+    <rect id="Portico_Backdrop" x="114" y="266" width="132" height="32" fill="#3A232D"/>
+    <g id="Portico_Arch_1">
+      <path d="M 115.5 298 L 115.5 269 Q 116 259 130.5 254.5 Q 145 259 145.5 269 L 145.5 298 Z" fill="#F5EDE2"/>
+      <path d="M 118.5 298 L 118.5 270 Q 119 262 130.5 258 Q 142 262 142.5 270 L 142.5 298 Z" fill="#3A232D"/>
+    </g>
+    <g id="Portico_Arch_2">
+      <path d="M 148.5 298 L 148.5 269 Q 149 259 163.5 254.5 Q 178 259 178.5 269 L 178.5 298 Z" fill="#F5EDE2"/>
+      <path d="M 151.5 298 L 151.5 270 Q 152 262 163.5 258 Q 175 262 175.5 270 L 175.5 298 Z" fill="#F09B51" opacity="0.92"/>
+      <rect x="151.5" y="286" width="24" height="12" fill="#3A232D" opacity="0.28"/>
+    </g>
+    <g id="Portico_Arch_3">
+      <path d="M 181.5 298 L 181.5 269 Q 182 259 196.5 254.5 Q 211 259 211.5 269 L 211.5 298 Z" fill="#F5EDE2"/>
+      <path d="M 184.5 298 L 184.5 270 Q 185 262 196.5 258 Q 208 262 208.5 270 L 208.5 298 Z" fill="#F09B51" opacity="0.92"/>
+      <rect x="184.5" y="286" width="24" height="12" fill="#3A232D" opacity="0.28"/>
+    </g>
+    <g id="Portico_Arch_4">
+      <path d="M 214.5 298 L 214.5 269 Q 215 259 229.5 254.5 Q 244 259 244.5 269 L 244.5 298 Z" fill="#F5EDE2"/>
+      <path d="M 217.5 298 L 217.5 270 Q 218 262 229.5 258 Q 241 262 241.5 270 L 241.5 298 Z" fill="#3A232D"/>
+    </g>
+    <g id="Portico_Column_1">
+      <rect x="111" y="265" width="4.5" height="33" fill="#F5EDE2"/>
+      <rect x="110" y="294" width="6.5" height="4" fill="#E6DACA"/>
+    </g>
+    <g id="Portico_Column_2">
+      <rect x="145" y="265" width="4.5" height="33" fill="#F5EDE2"/>
+      <rect x="144" y="294" width="6.5" height="4" fill="#E6DACA"/>
+    </g>
+    <g id="Portico_Column_3">
+      <rect x="178" y="265" width="4.5" height="33" fill="#F5EDE2"/>
+      <rect x="177" y="294" width="6.5" height="4" fill="#E6DACA"/>
+    </g>
+    <g id="Portico_Column_4">
+      <rect x="211" y="265" width="4.5" height="33" fill="#F5EDE2"/>
+      <rect x="210" y="294" width="6.5" height="4" fill="#E6DACA"/>
+    </g>
+    <g id="Portico_Column_5">
+      <rect x="245" y="265" width="4.5" height="33" fill="#F5EDE2"/>
+      <rect x="244" y="294" width="6.5" height="4" fill="#E6DACA"/>
+    </g>
+  </g>
+
+  <g id="10_Cypress_Trees">
+    <path id="Cypress_1" d="M 26 226 C 31.25 244, 33.5 282.16, 30.125 298 L 21.875 298 C 18.5 282.16, 20.75 244, 26 226 Z" fill="#231229"/>
+    <path id="Cypress_2" d="M 52 244 C 56.2 257.5, 58 286.12, 55.3 298 L 48.7 298 C 46 286.12, 47.8 257.5, 52 244 Z" fill="#331E38"/>
+    <path id="Cypress_3" d="M 308 244 C 312.2 257.5, 314 286.12, 311.3 298 L 304.7 298 C 302 286.12, 303.8 257.5, 308 244 Z" fill="#331E38"/>
+    <path id="Cypress_4" d="M 334 226 C 339.25 244, 341.5 282.16, 338.125 298 L 329.875 298 C 326.5 282.16, 328.75 244, 334 226 Z" fill="#231229"/>
+  </g>
+
+  <g id="11_Terrace_and_Steps">
+    <rect id="Ground_Terrace" x="-20" y="298" width="400" height="80" fill="#281530"/>
+    <g id="Step_1">
+      <rect x="88" y="298" width="184" height="5.2" fill="#E5D8CA"/>
+      <rect x="88" y="303.2" width="184" height="3.3" fill="#B8A79A"/>
+    </g>
+    <g id="Step_2">
+      <rect x="72" y="306.5" width="216" height="5.2" fill="#E5D8CA"/>
+      <rect x="72" y="311.7" width="216" height="3.3" fill="#B8A79A"/>
+    </g>
+    <g id="Step_3">
+      <rect x="56" y="315" width="248" height="5.2" fill="#E5D8CA"/>
+      <rect x="56" y="320.2" width="248" height="3.3" fill="#B8A79A"/>
+    </g>
+    <g id="Step_4">
+      <rect x="40" y="323.5" width="280" height="5.2" fill="#E5D8CA"/>
+      <rect x="40" y="328.7" width="280" height="3.3" fill="#B8A79A"/>
+    </g>
+    <g id="Step_5">
+      <rect x="24" y="332" width="312" height="5.2" fill="#E5D8CA"/>
+      <rect x="24" y="337.2" width="312" height="3.3" fill="#B8A79A"/>
+    </g>
+    <g id="Step_6">
+      <rect x="8" y="340.5" width="344" height="5.2" fill="#E5D8CA"/>
+      <rect x="8" y="345.7" width="344" height="3.3" fill="#B8A79A"/>
+    </g>
+  </g>
+
+  <g id="12_Diagonal_Shadow">
+    <polygon id="Foreground_Shadow" points="146,378 248,298 380,298 380,378" fill="#12051E" opacity="0.56"/>
+  </g>
+
+  <!-- Toggle this layer on in Adobe Illustrator to see where the app's Motto Text & Bottom Button sit. Hide or delete before exporting. -->
+  <g id="99_UI_Guides_Hide_Before_Export" display="none" opacity="0.45">
+    <rect id="Guide_Top_Motto_Text_Area" x="20" y="25" width="320" height="80" rx="8" fill="none" stroke="#FFFFFF" stroke-width="1" stroke-dasharray="4 3"/>
+    <rect id="Guide_Bottom_Button_Pill" x="20" y="315" width="320" height="41" rx="20.5" fill="none" stroke="#FFFFFF" stroke-width="1" stroke-dasharray="4 3"/>
+  </g>
+</svg>

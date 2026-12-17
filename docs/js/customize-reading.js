@@ -143,6 +143,10 @@
     wordSpacing: 0,
     marginOffset: 0,
     textAlign: 'center',
+    autoFitWidth: false,
+    centerBlock: false,
+    verseNumberStyle: 'top',
+    chorusStyle: 'match',
     paperTheme: 'ivory',
   });
 
@@ -167,6 +171,8 @@
       fontRow: 'Fuente',
       boldRow: 'Texto en negrita',
       sizeLabel: 'TAMAÑO DE TEXTO',
+      autoFitRow: 'Ajustar a una línea',
+      autoFitSub: 'Adapta la fuente a la línea más larga sin saltos',
       sectionLayout: 'Accesibilidad y diseño',
       customizeRow: 'Personalizar',
       leadingLabel: 'INTERLINEADO',
@@ -174,6 +180,19 @@
       wordSpacingLabel: 'ESPACIADO ENTRE PALABRAS',
       marginsLabel: 'MÁRGENES',
       leftAlignRow: 'Alinear letra a la izquierda',
+      centerBlockRow: 'Centrar bloque',
+      centerBlockSub: 'Centra el margen bajo el número de estrofa',
+      stanzaLayoutLabel: 'DISEÑO DE ESTROFAS',
+      layoutCentered: 'Centrado',
+      layoutBlock: 'Bloque',
+      layoutHymnal: 'Himnario',
+      verseNumbersLabel: 'NÚMEROS DE ESTROFA',
+      numbersTop: 'Arriba',
+      numbersMargin: 'Al margen',
+      chorusStyleLabel: 'ESTILO DE CORO',
+      chorusMatch: 'Igual',
+      chorusCentered: 'Centrado',
+      chorusMargin: 'Al margen',
       resetBtn: 'Restablecer estilo',
       resetShort: 'Restablecer',
       saveBtn: 'Guardar',
@@ -183,7 +202,9 @@
       previewLight: 'Claro',
       previewDark: 'Oscuro',
       boldShort: 'Negrita',
+      autoFitShort: 'Auto',
       alignLeftShort: 'Izquierda',
+      centerBlockShort: 'Bloque',
       marginsShort: 'Márgenes',
       resetHint: 'Clic para restablecer',
       customizeBtn: 'Personalizar',
@@ -209,6 +230,8 @@
       fontRow: 'Font',
       boldRow: 'Bold Text',
       sizeLabel: 'FONT SIZE',
+      autoFitRow: 'Fit to One Line',
+      autoFitSub: 'Scales text uniformly to the longest line',
       sectionLayout: 'Accessibility & Layout Options',
       customizeRow: 'Customize',
       leadingLabel: 'LINE SPACING',
@@ -216,6 +239,19 @@
       wordSpacingLabel: 'WORD SPACING',
       marginsLabel: 'MARGINS',
       leftAlignRow: 'Left-Align Lyrics',
+      centerBlockRow: 'Center Block',
+      centerBlockSub: 'Centers left-aligned lines under verse number',
+      stanzaLayoutLabel: 'STANZA LAYOUT',
+      layoutCentered: 'Centered',
+      layoutBlock: 'Block',
+      layoutHymnal: 'Hymnal',
+      verseNumbersLabel: 'VERSE NUMBERS',
+      numbersTop: 'Above',
+      numbersMargin: 'Left Margin',
+      chorusStyleLabel: 'CHORUS STYLE',
+      chorusMatch: 'Match',
+      chorusCentered: 'Centered',
+      chorusMargin: 'Left Margin',
       resetBtn: 'Reset Style',
       resetShort: 'Reset',
       saveBtn: 'Save',
@@ -225,7 +261,9 @@
       previewLight: 'Light',
       previewDark: 'Dark',
       boldShort: 'Bold',
+      autoFitShort: 'Auto',
       alignLeftShort: 'Left',
+      centerBlockShort: 'Block',
       marginsShort: 'Margins',
       resetHint: 'Click to reset',
       customizeBtn: 'Customize',
@@ -322,6 +360,7 @@
   let fontGridOpen = false;
   let rulerDrag = null;
   let lastSampleKey = '';
+  let lastAutoFitPx = DEFAULTS.size;
 
   const SUN_SVG =
     '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
@@ -333,6 +372,8 @@
     '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   const CHEV_SVG =
     '<svg class="cr-chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
+  const AUTOFIT_SVG =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>';
 
   function buildRulerTicksHtml() {
     const steps = Math.round((LIMITS.maxLeading - LIMITS.minLeading) / 0.05);
@@ -414,7 +455,7 @@
 
               <div class="cr-inset-div"></div>
 
-              <div class="cr-slider-block">
+              <div class="cr-slider-block" id="cr-size-block">
                 <div class="cr-slider-head">
                   <span class="cr-eyebrow" id="cr-lbl-size">TAMAÑO DE TEXTO</span>
                   <button type="button" class="cr-val-pill" id="cr-val-size">26 px</button>
@@ -424,6 +465,22 @@
                   <input type="range" class="cr-range" id="cr-range-size" min="${LIMITS.minSize}" max="${LIMITS.maxSize}" step="1">
                   <button type="button" class="cr-step-btn is-lg" id="cr-size-inc" aria-label="Aumentar tamaño">A</button>
                 </div>
+              </div>
+
+              <div class="cr-inset-div"></div>
+
+              <div class="cr-row cr-row-sub">
+                <span class="cr-row-left">
+                  <span class="cr-glyph-badge cr-glyph-ico">${AUTOFIT_SVG}</span>
+                  <span class="cr-row-stack">
+                    <label class="cr-row-label" for="cr-autofit-switch" id="cr-lbl-autofit">Ajustar a una línea</label>
+                    <span class="cr-row-sub-text" id="cr-sub-autofit">Adapta la fuente a la línea más larga sin saltos</span>
+                  </span>
+                </span>
+                <label class="cr-switch">
+                  <input type="checkbox" id="cr-autofit-switch">
+                  <span class="cr-switch-track"></span>
+                </label>
               </div>
             </div>
 
@@ -498,17 +555,59 @@
                     <button type="button" class="cr-step-btn" id="cr-margin-inc" aria-label="Aumentar márgenes">+</button>
                   </div>
                 </div>
+              </div>
+            </div>
 
-                <div class="cr-full-div"></div>
+            <div class="cr-card cr-layout-card">
+              <div class="cr-layout-block">
+                <span class="cr-eyebrow" id="cr-lbl-stanza-layout">DISEÑO DE ESTROFAS</span>
+                <div class="cr-layout-cards" id="cr-layout-cards" role="radiogroup" aria-label="Diseño de estrofas">
+                  <button type="button" class="cr-layout-preset" data-layout-preset="center" role="radio" aria-checked="true">
+                    <span class="cr-diag cr-diag-center" aria-hidden="true">
+                      <span class="cr-diag-dot"></span>
+                      <span class="cr-diag-bar" style="width:88%"></span>
+                      <span class="cr-diag-bar is-soft" style="width:68%"></span>
+                      <span class="cr-diag-bar is-soft" style="width:78%"></span>
+                    </span>
+                    <span class="cr-layout-lbl" id="cr-lbl-preset-center">Centrado</span>
+                  </button>
+                  <button type="button" class="cr-layout-preset" data-layout-preset="block" role="radio" aria-checked="false">
+                    <span class="cr-diag cr-diag-block" aria-hidden="true">
+                      <span class="cr-diag-dot is-centered"></span>
+                      <span class="cr-diag-bar" style="width:92%"></span>
+                      <span class="cr-diag-bar is-soft" style="width:66%"></span>
+                      <span class="cr-diag-bar is-soft" style="width:80%"></span>
+                    </span>
+                    <span class="cr-layout-lbl" id="cr-lbl-preset-block">Bloque</span>
+                  </button>
+                  <button type="button" class="cr-layout-preset" data-layout-preset="hymnal" role="radio" aria-checked="false">
+                    <span class="cr-diag cr-diag-hymnal" aria-hidden="true">
+                      <span class="cr-diag-hrow"><span class="cr-diag-num">1</span><span class="cr-diag-hlines"><span class="cr-diag-bar" style="width:94%"></span><span class="cr-diag-bar is-soft" style="width:72%"></span></span></span>
+                      <span class="cr-diag-hrow"><span class="cr-diag-num is-accent">C</span><span class="cr-diag-hlines"><span class="cr-diag-bar is-accent" style="width:82%"></span><span class="cr-diag-bar is-accent is-soft" style="width:60%"></span></span></span>
+                    </span>
+                    <span class="cr-layout-lbl" id="cr-lbl-preset-hymnal">Himnario</span>
+                  </button>
+                </div>
+              </div>
 
-                <div class="cr-row">
-                  <span class="cr-row-left">
-                    <label class="cr-row-label" for="cr-align-switch" id="cr-lbl-align">Alinear letra a la izquierda</label>
-                  </span>
-                  <label class="cr-switch">
-                    <input type="checkbox" id="cr-align-switch">
-                    <span class="cr-switch-track"></span>
-                  </label>
+              <div class="cr-full-div"></div>
+
+              <div class="cr-seg-block">
+                <span class="cr-eyebrow" id="cr-lbl-verse-nums">NÚMEROS DE ESTROFA</span>
+                <div class="cr-seg-track" id="cr-verse-nums-seg" role="radiogroup" aria-label="Números de estrofa">
+                  <button type="button" class="cr-seg-btn" data-verse-num="top" role="radio" aria-checked="true">Arriba</button>
+                  <button type="button" class="cr-seg-btn" data-verse-num="margin" role="radio" aria-checked="false">Al margen</button>
+                </div>
+              </div>
+
+              <div class="cr-full-div"></div>
+
+              <div class="cr-seg-block">
+                <span class="cr-eyebrow" id="cr-lbl-chorus-style">ESTILO DE CORO</span>
+                <div class="cr-seg-track" id="cr-chorus-style-seg" role="radiogroup" aria-label="Estilo de coro">
+                  <button type="button" class="cr-seg-btn" data-chorus-style="match" role="radio" aria-checked="true">Igual</button>
+                  <button type="button" class="cr-seg-btn" data-chorus-style="center" role="radio" aria-checked="false">Centrado</button>
+                  <button type="button" class="cr-seg-btn" data-chorus-style="margin" role="radio" aria-checked="false">Al margen</button>
                 </div>
               </div>
             </div>
@@ -596,30 +695,96 @@
       renderDialog();
     });
 
+    d.querySelector('#cr-autofit-switch').addEventListener('change', (e) => {
+      draft.autoFitWidth = Boolean(e.target.checked);
+      renderDialog();
+    });
+
     d.querySelector('#cr-custom-switch').addEventListener('change', (e) => {
       draft.customLayout = Boolean(e.target.checked);
       renderDialog();
     });
 
-    d.querySelector('#cr-align-switch').addEventListener('change', (e) => {
-      draft.textAlign = e.target.checked ? 'left' : 'center';
-      renderDialog();
+    // Visual 3-style Stanza Layout Preset Cards
+    d.querySelectorAll('#cr-layout-cards .cr-layout-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = btn.dataset.layoutPreset;
+        if (preset === 'center') {
+          draft.textAlign = 'center';
+          draft.centerBlock = false;
+          draft.verseNumberStyle = 'top';
+          draft.chorusStyle = 'match';
+        } else if (preset === 'block') {
+          draft.customLayout = true;
+          draft.textAlign = 'left';
+          draft.centerBlock = true;
+          draft.verseNumberStyle = 'top';
+          if (draft.chorusStyle === 'margin') draft.chorusStyle = 'center';
+        } else if (preset === 'hymnal') {
+          draft.customLayout = true;
+          draft.textAlign = 'left';
+          draft.centerBlock = true;
+          draft.verseNumberStyle = 'margin';
+          draft.chorusStyle = 'margin';
+        }
+        renderDialog();
+      });
+    });
+
+    // Verse Numbers Segmented Picker (Arriba | Al margen)
+    d.querySelectorAll('#cr-verse-nums-seg .cr-seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.verseNum;
+        if (val === 'margin') {
+          draft.customLayout = true;
+          draft.textAlign = 'left';
+          draft.centerBlock = true;
+          draft.verseNumberStyle = 'margin';
+        } else {
+          draft.customLayout = true;
+          draft.verseNumberStyle = 'top';
+        }
+        renderDialog();
+      });
+    });
+
+    // Chorus Style Segmented Picker (Igual | Centrado | Al margen)
+    d.querySelectorAll('#cr-chorus-style-seg .cr-seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.chorusStyle;
+        if (val === 'margin') {
+          draft.customLayout = true;
+          draft.textAlign = 'left';
+          draft.centerBlock = true;
+          draft.chorusStyle = 'margin';
+        } else if (val === 'center' || val === 'match') {
+          draft.customLayout = true;
+          draft.chorusStyle = val;
+        }
+        renderDialog();
+      });
     });
 
     // Font size controls
     d.querySelector('#cr-range-size').addEventListener('input', (e) => {
+      draft.autoFitWidth = false;
       draft.size = clamp(Math.round(Number(e.target.value)), LIMITS.minSize, LIMITS.maxSize);
       renderDialog();
     });
     d.querySelector('#cr-size-dec').addEventListener('click', () => {
-      draft.size = clamp(draft.size - 1, LIMITS.minSize, LIMITS.maxSize);
+      const base = draft.autoFitWidth ? lastAutoFitPx : draft.size;
+      draft.autoFitWidth = false;
+      draft.size = clamp(base - 1, LIMITS.minSize, LIMITS.maxSize);
       renderDialog();
     });
     d.querySelector('#cr-size-inc').addEventListener('click', () => {
-      draft.size = clamp(draft.size + 1, LIMITS.minSize, LIMITS.maxSize);
+      const base = draft.autoFitWidth ? lastAutoFitPx : draft.size;
+      draft.autoFitWidth = false;
+      draft.size = clamp(base + 1, LIMITS.minSize, LIMITS.maxSize);
       renderDialog();
     });
     d.querySelector('#cr-val-size').addEventListener('click', () => {
+      draft.autoFitWidth = false;
       draft.size = DEFAULTS.size;
       renderDialog();
     });
@@ -756,6 +921,10 @@
       draft.wordSpacing === DEFAULTS.wordSpacing &&
       draft.marginOffset === DEFAULTS.marginOffset &&
       draft.textAlign === DEFAULTS.textAlign &&
+      draft.autoFitWidth === DEFAULTS.autoFitWidth &&
+      draft.centerBlock === DEFAULTS.centerBlock &&
+      draft.verseNumberStyle === DEFAULTS.verseNumberStyle &&
+      draft.chorusStyle === DEFAULTS.chorusStyle &&
       draft.paperTheme === defaultPaper
     );
   }
@@ -783,13 +952,25 @@
     dialog.querySelector('#cr-lbl-font').textContent = c.fontRow;
     dialog.querySelector('#cr-lbl-bold').textContent = c.boldRow;
     dialog.querySelector('#cr-lbl-size').textContent = c.sizeLabel;
+    dialog.querySelector('#cr-lbl-autofit').textContent = c.autoFitRow;
+    dialog.querySelector('#cr-sub-autofit').textContent = c.autoFitSub;
     dialog.querySelector('#cr-sec-layout').textContent = c.sectionLayout;
     dialog.querySelector('#cr-lbl-customize').textContent = c.customizeRow;
     dialog.querySelector('#cr-lbl-leading').textContent = c.leadingLabel;
     dialog.querySelector('#cr-lbl-char').textContent = c.charSpacingLabel;
     dialog.querySelector('#cr-lbl-word').textContent = c.wordSpacingLabel;
     dialog.querySelector('#cr-lbl-margins').textContent = c.marginsLabel;
-    dialog.querySelector('#cr-lbl-align').textContent = c.leftAlignRow;
+    dialog.querySelector('#cr-lbl-stanza-layout').textContent = c.stanzaLayoutLabel;
+    dialog.querySelector('#cr-lbl-preset-center').textContent = c.layoutCentered;
+    dialog.querySelector('#cr-lbl-preset-block').textContent = c.layoutBlock;
+    dialog.querySelector('#cr-lbl-preset-hymnal').textContent = c.layoutHymnal;
+    dialog.querySelector('#cr-lbl-verse-nums').textContent = c.verseNumbersLabel;
+    dialog.querySelector('#cr-verse-nums-seg [data-verse-num="top"]').textContent = c.numbersTop;
+    dialog.querySelector('#cr-verse-nums-seg [data-verse-num="margin"]').textContent = c.numbersMargin;
+    dialog.querySelector('#cr-lbl-chorus-style').textContent = c.chorusStyleLabel;
+    dialog.querySelector('#cr-chorus-style-seg [data-chorus-style="match"]').textContent = c.chorusMatch;
+    dialog.querySelector('#cr-chorus-style-seg [data-chorus-style="center"]').textContent = c.chorusCentered;
+    dialog.querySelector('#cr-chorus-style-seg [data-chorus-style="margin"]').textContent = c.chorusMargin;
     dialog.querySelector('#cr-reset').textContent = c.resetBtn;
     dialog.querySelector('#cr-reset-top').textContent = c.resetShort;
     dialog.querySelector('#cr-save-lbl').textContent = c.saveBtn;
@@ -854,25 +1035,74 @@
     }
 
     // Live typography metrics (wide fluid proportions — zero awkward cutoffs!)
-    const previewPx = isDesktop
-      ? clamp(Math.round(draft.size * 0.76), 12, 42)
-      : clamp(Math.round(draft.size * 0.7), 13, 28);
     const activeLeading = draft.customLayout ? draft.leading : DEFAULTS.leading;
     const activeLetterEm = draft.customLayout ? draft.letterSpacing / 100 : 0;
     const activeWordEm = draft.customLayout ? (draft.wordSpacing / 100) * 0.42 : 0;
     const activeAlign = draft.customLayout ? draft.textAlign : 'center';
+    const activeVerseNumStyle = draft.customLayout ? draft.verseNumberStyle : 'top';
+    const activeChorusStyle = draft.customLayout ? draft.chorusStyle : 'match';
+    const activeCenterBlock =
+      draft.customLayout &&
+      ((draft.textAlign === 'left' && draft.centerBlock) ||
+        activeVerseNumStyle === 'margin' ||
+        activeChorusStyle === 'margin');
+    const activePreset =
+      activeVerseNumStyle === 'margin'
+        ? 'hymnal'
+        : activeAlign === 'left'
+          ? 'block'
+          : 'center';
+
+    const stanzasMaxWNum = draft.customLayout
+      ? isDesktop
+        ? draft.marginOffset <= 0
+          ? 560
+          : Math.round(Math.max(210, 560 - draft.marginOffset * 2.33))
+        : draft.marginOffset <= 0
+          ? 380
+          : Math.round(Math.max(165, 380 - draft.marginOffset * 1.43))
+      : isDesktop
+        ? 560
+        : 380;
+    const stanzasMaxW = draft.customLayout && draft.marginOffset > 0 ? `${stanzasMaxWNum}px` : '100%';
+
+    const previewCanvasEl = dialog.querySelector('#cr-preview-canvas');
+    const gutterReserve = activeChorusStyle === 'margin' ? 72 : activeVerseNumStyle === 'margin' ? 36 : 0;
+    const previewAvailW = Math.min(
+      stanzasMaxWNum,
+      Math.max(180, (previewCanvasEl?.clientWidth || (isDesktop ? 540 : 360)) - 68 - gutterReserve),
+    );
+    const previewSampleLines = [];
+    sample.stanzas.forEach((st) => {
+      String(st.text || '')
+        .split('\n')
+        .forEach((ln) => {
+          const clean = ln.trim();
+          if (clean) previewSampleLines.push({ text: clean, chorus: Boolean(st.chorus) });
+        });
+    });
+    const autoFitMaxPx = isDesktop ? 36 : 26;
+    const computedAutoPx =
+      draft.autoFitWidth && typeof window.EBPApp?.computeAutoFitPx === 'function'
+        ? window.EBPApp.computeAutoFitPx(previewSampleLines, previewAvailW, {
+            fontStack: fontObj.stack,
+            boldText: draft.boldText,
+            letterSpacing: draft.customLayout ? draft.letterSpacing : 0,
+            wordSpacing: draft.customLayout ? draft.wordSpacing : 0,
+            minPx: 12,
+            maxPx: autoFitMaxPx,
+          })
+        : draft.size;
+    lastAutoFitPx = draft.autoFitWidth ? computedAutoPx : draft.size;
+
+    const previewPx = draft.autoFitWidth
+      ? computedAutoPx
+      : isDesktop
+        ? clamp(Math.round(draft.size * 0.76), 12, 42)
+        : clamp(Math.round(draft.size * 0.7), 13, 28);
 
     const ratioLeading = (activeLeading - LIMITS.minLeading) / (LIMITS.maxLeading - LIMITS.minLeading);
     const stanzaGapPx = Math.round((8 + ratioLeading * 34) * Math.max(0.55, Math.min(1.25, previewPx / 21)));
-    const stanzasMaxW = draft.customLayout
-      ? isDesktop
-        ? draft.marginOffset <= 0
-          ? '100%'
-          : `${Math.round(Math.max(210, 560 - draft.marginOffset * 2.33))}px`
-        : draft.marginOffset <= 0
-          ? '100%'
-          : `${Math.round(Math.max(165, 380 - draft.marginOffset * 1.43))}px`
-      : '100%';
 
     previewTitleEl.textContent = sample.title;
     previewTitleEl.style.fontFamily = fontObj.stack;
@@ -882,6 +1112,10 @@
     previewTitleEl.style.fontWeight = draft.boldText ? '800' : '700';
     previewTitleEl.style.letterSpacing = `${activeLetterEm}em`;
 
+    stanzasWrap.classList.toggle('is-center-block', activeCenterBlock);
+    stanzasWrap.classList.toggle('is-verse-margin', activeVerseNumStyle === 'margin');
+    stanzasWrap.classList.toggle('is-chorus-center', activeChorusStyle === 'center');
+    stanzasWrap.classList.toggle('is-chorus-margin', activeChorusStyle === 'margin');
     stanzasWrap.style.fontFamily = fontObj.stack;
     stanzasWrap.style.fontSize = `${previewPx}px`;
     stanzasWrap.style.fontWeight = draft.boldText ? '600' : '400';
@@ -895,13 +1129,20 @@
     // Subtle live specs strip underneath desktop preview sheet
     const metaParts = [paperName, fontDisplayName];
     if (draft.boldText) metaParts.push(c.boldShort);
-    metaParts.push(`${draft.size} px`);
+    metaParts.push(draft.autoFitWidth ? `${c.autoFitShort} · ${computedAutoPx} px` : `${draft.size} px`);
     metaParts.push(`${activeLeading.toFixed(2)}×`);
     if (draft.customLayout && draft.marginOffset !== 0) {
       metaParts.push(`${c.marginsShort} ${formatSignedPct(draft.marginOffset)}`);
     }
-    if (draft.customLayout && draft.textAlign === 'left') {
+    if (activePreset === 'hymnal') {
+      metaParts.push(c.layoutHymnal);
+    } else if (activeCenterBlock) {
+      metaParts.push(c.centerBlockShort);
+    } else if (draft.customLayout && draft.textAlign === 'left') {
       metaParts.push(c.alignLeftShort);
+    }
+    if (activeChorusStyle === 'center') {
+      metaParts.push(`${lang === 'en' ? 'Chorus' : 'Coro'}: ${c.chorusCentered}`);
     }
     dialog.querySelector('#cr-preview-meta').textContent = metaParts.join(' · ');
 
@@ -927,20 +1168,39 @@
       if (nameEl) nameEl.textContent = getFontName(fId, lang);
     });
 
-    // Switches
+    // Switches & Visual Layout Pickers
     dialog.querySelector('#cr-bold-switch').checked = draft.boldText;
+    dialog.querySelector('#cr-autofit-switch').checked = draft.autoFitWidth;
     dialog.querySelector('#cr-custom-switch').checked = draft.customLayout;
-    dialog.querySelector('#cr-align-switch').checked = draft.textAlign === 'left';
     dialog.querySelector('#cr-custom-panel').hidden = !draft.customLayout;
 
+    dialog.querySelectorAll('#cr-layout-cards .cr-layout-preset').forEach((btn) => {
+      const selected = btn.dataset.layoutPreset === activePreset;
+      btn.classList.toggle('is-selected', selected);
+      btn.setAttribute('aria-checked', String(selected));
+    });
+    dialog.querySelectorAll('#cr-verse-nums-seg .cr-seg-btn').forEach((btn) => {
+      const selected = btn.dataset.verseNum === activeVerseNumStyle;
+      btn.classList.toggle('is-selected', selected);
+      btn.setAttribute('aria-checked', String(selected));
+    });
+    dialog.querySelectorAll('#cr-chorus-style-seg .cr-seg-btn').forEach((btn) => {
+      const selected = btn.dataset.chorusStyle === activeChorusStyle;
+      btn.classList.toggle('is-selected', selected);
+      btn.setAttribute('aria-checked', String(selected));
+    });
+
     // Sliders & resettable value pills
-    setRangeFill(dialog.querySelector('#cr-range-size'), draft.size, LIMITS.minSize, LIMITS.maxSize);
+    const sizeBlock = dialog.querySelector('#cr-size-block');
+    if (sizeBlock) sizeBlock.classList.toggle('is-auto-fit', draft.autoFitWidth);
+    const displaySizeVal = draft.autoFitWidth ? computedAutoPx : draft.size;
+    setRangeFill(dialog.querySelector('#cr-range-size'), displaySizeVal, LIMITS.minSize, LIMITS.maxSize);
     const valSize = dialog.querySelector('#cr-val-size');
-    valSize.textContent = `${draft.size} px`;
+    valSize.textContent = draft.autoFitWidth ? `${c.autoFitShort} · ${computedAutoPx} px` : `${draft.size} px`;
     valSize.title = c.resetHint;
-    valSize.classList.toggle('is-modified', draft.size !== DEFAULTS.size);
-    dialog.querySelector('#cr-size-dec').disabled = draft.size <= LIMITS.minSize;
-    dialog.querySelector('#cr-size-inc').disabled = draft.size >= LIMITS.maxSize;
+    valSize.classList.toggle('is-modified', draft.autoFitWidth || draft.size !== DEFAULTS.size);
+    dialog.querySelector('#cr-size-dec').disabled = !draft.autoFitWidth && draft.size <= LIMITS.minSize;
+    dialog.querySelector('#cr-size-inc').disabled = !draft.autoFitWidth && draft.size >= LIMITS.maxSize;
 
     // Tactile Leading Ruler position
     const valLeading = dialog.querySelector('#cr-val-leading');
@@ -1020,12 +1280,19 @@
       wordSpacing: clamp(Number(current.wordSpacing ?? 0), LIMITS.minWordSpacing, LIMITS.maxWordSpacing),
       marginOffset: clamp(Number(current.marginOffset ?? 0), LIMITS.minMarginOffset, LIMITS.maxMarginOffset),
       textAlign: current.textAlign === 'left' ? 'left' : 'center',
+      autoFitWidth: Boolean(current.autoFitWidth),
+      centerBlock: Boolean(current.centerBlock),
+      verseNumberStyle: current.verseNumberStyle === 'margin' ? 'margin' : 'top',
+      chorusStyle:
+        current.chorusStyle === 'center' || current.chorusStyle === 'margin'
+          ? current.chorusStyle
+          : 'match',
       paperTheme: isValidPaperTheme(current.paperTheme) ? current.paperTheme : fallbackPaper,
     };
     fontGridOpen = window.innerWidth >= 860;
     lastSampleKey = '';
-    renderDialog();
     if (!d.open) d.showModal();
+    renderDialog();
   }
 
   function closeDialog() {
