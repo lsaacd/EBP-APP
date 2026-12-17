@@ -444,7 +444,7 @@ export default function TextSizeSheet({
         readerTextAlign !== DEFAULT_READER_TEXT_ALIGN ||
         readerCenterBlock));
   const isExtraFontActive =
-    readerFontStyle !== 'serif' && readerFontStyle !== 'sans' && readerFontStyle !== 'rounded';
+    readerFontStyle !== 'serif' && readerFontStyle !== 'palatino' && readerFontStyle !== 'rounded';
   const activeFontName = getReaderFontDisplayName(readerFontStyle, t);
   const hasAnyOverride =
     !isDefaultSize || !isDefaultLeading || !isDefaultFont || hasCustomAccessibility || brightnessOverridden;
@@ -469,7 +469,7 @@ export default function TextSizeSheet({
 
   const fontOptions: { id: ReaderFontStyle; label: string }[] = [
     { id: 'serif', label: t.readerFontClassic },
-    { id: 'sans', label: t.readerFontModern },
+    { id: 'palatino', label: getReaderFontDisplayName('palatino', t) },
     { id: 'rounded', label: t.readerFontRounded },
   ];
 
@@ -537,7 +537,7 @@ export default function TextSizeSheet({
       <View style={styles.bodySplit}>
         <GestureDetector gesture={bodyPan}>
           <View style={styles.leftColumn}>
-            {/* 0. Apple Books–style 3 Font Preset Tiles (`Clásica`, `Moderna`, `Suave`) */}
+            {/* 0. Apple Books–style 3 Font Preset Tiles (`Clásica`, `Palatino`, `Suave`) */}
             <View style={styles.fontTilesRow}>
               {fontOptions.map((opt) => {
                 const active = readerFontStyle === opt.id;

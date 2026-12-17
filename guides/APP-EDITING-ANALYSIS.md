@@ -1,5 +1,15 @@
 # App editing
 
+## December 16, 2026 — Swap `Moderna` to `Palatino` Quick-Font Tile in `Configurar Texto` (`2.1.0-sdk58-1` iOS OTA #42)
+
+- **Changes (`himnario/components/TextSizeSheet.tsx`):**
+  - Replaced the middle quick-font preset tile (`sans` / `Moderna`) with **`palatino`** (`Palatino`) so the 3 quick tiles (`Clásica`, `Palatino`, `Suave`) look visibly distinct, and updated `isExtraFontActive` accordingly (keeping `Moderna` / San Francisco available in `Personalizar`).
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #42 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a28190-7c99-7483-9eb5-aabf2eb60840`** (group `350f485b-f862-49ee-b031-00538fa69ed6`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` on `TextSizeSheet.tsx` (`0` errors), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,535` files), and Metro iOS export (`2,686` modules, `139` assets). On-device TestFlight `2.1.0` check pending owner verification.
+
+---
+
 ## December 16, 2026 — Full-Bleed Adaptive SVG Templo Mayor Home Stage with SF Pro Rounded Typography & Floating Pill (`2.1.0-sdk58-1` iOS OTA #41)
 
 - **Changes (`himnario/components/TemploMayorArtwork.tsx`, `himnario/app/(tabs)/home.tsx`):**
