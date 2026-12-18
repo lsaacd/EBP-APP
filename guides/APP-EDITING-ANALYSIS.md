@@ -1,5 +1,18 @@
 # App editing
 
+## December 18, 2026 — Church Community & Testimonies Chat, Apple Settings `Ajustes` Header, Swipe-Right `Reproducir` & Visual Verse Numbers / Chorus Cards (`2.1.0-sdk58-1` iOS OTA #52)
+
+- **Changes (`himnario/utils/communityChat.ts`, `himnario/app/community-chat.tsx`, `himnario/components/CommunityChatShowcaseCard.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/utils/notifications.ts`, `himnario/app/_layout.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/PlaylistDetailScreen.tsx`, `himnario/components/CustomizeReadingSheet.tsx`, `himnario/context/LanguageContext.tsx`):**
+  - Built live Sacred Ink × Liquid Glass **Comunidad y Testimonios** showcase card inside `CommunityHub.tsx` and full-screen `/community-chat` screen (`app/community-chat.tsx`) over existing live Cloudflare Worker `/verses/:channelId/(summary|comments)` + `/hymns/top` endpoints (4 chat channels: `Testimonios`, `Himnos`, `Gratitud`, `Oración`; `Recientes` / `Populares` sort toggle; `+` Hymn Tagging `[Himno #364]` rendered as tappable hymn cards; likes, threaded replies, report/block/edit/delete, UGC terms gate, push notification routing; and 5th `Populares` hub opening each hymn's live `VerseDiscussionSheet`).
+  - Matched Apple's native iOS 26 Settings header in `Settings.ios.tsx` (`headerProminence('increased')`, explicit pure `#000000`/`#FFFFFF` text, removed intermediate `Cuenta y nube` heading).
+  - Unified swipe-right across **Mis Favoritos**, **Listas**, and **PlaylistDetailScreen** to emerald **Reproducir** (`play.fill`).
+  - Upgraded `CustomizeReadingSheet.tsx` **Verse Numbers** (`Arriba` / `Al lado`, `Above` / `Beside`) and **Chorus** (`Igual` / `Centrado` / `Al lado`, `Same` / `Centered` / `Beside`) to matching visual mini-diagram cards.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #52 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a28a36-def4-7c99-9dbc-4df6ef9f78ba`** (group `f2e2b075-422a-4916-a9e0-e7f2ac5aa274`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,547` files), and Metro iOS export (`2,697` modules, `144` assets). On-device TestFlight `2.1.0` check pending owner verification.
+
+---
+
 ## December 18, 2026 — Aligned `Ajustes` over `Cuenta y nube`, Bottom Liquid Glass Undo Snackbar, Asymmetric Swipe-Right Quick Actions, Seamless Home/Tablet Surfaces & Muted Apple Maps Bento Card (`2.1.0-sdk58-1` iOS OTA #51)
 
 - **Changes (`himnario/components/screens/Settings.ios.tsx`, `himnario/app/(tabs)/settings/_layout.tsx`, `himnario/app/_layout.tsx`, `himnario/components/ToastCapsule.tsx`, `himnario/utils/toast.ts`, `himnario/components/SwipeToDeleteRow.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/PlaylistDetailScreen.tsx`, `himnario/app/(tabs)/home.tsx`, `himnario/app/(tabs)/hymns.tsx`, `himnario/app/(tabs)/favorites/_layout.tsx`, `himnario/app/church-identity.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/context/LanguageContext.tsx`):**

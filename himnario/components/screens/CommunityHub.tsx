@@ -48,6 +48,7 @@ import * as Haptics from '../../utils/haptics';
 import TemploMayorArtwork from '../TemploMayorArtwork';
 import AppMenuIcon from '../AppMenuIcon';
 import GlassSurface from '../GlassSurface';
+import CommunityChatShowcaseCard from '../CommunityChatShowcaseCard';
 import TabSwipeWrapper from '../TabSwipeWrapper';
 
 const IS_IOS = Platform.OS === 'ios';
@@ -706,7 +707,17 @@ export default function CommunityHub() {
             </View>
           </Pressable>
 
-          {/* 2. Comunidad & Mi Servicio y Perfil (or Guest Sign-In Card) */}
+          {/* 2. Live Community, Hymn Chat & Testimonies Showcase */}
+          <CommunityChatShowcaseCard
+            cardBg={cardBg}
+            cardBorder={cardBorder}
+            textColor={textColor}
+            mutedColor={mutedColor}
+            sectionLabelColor={sectionLabelColor}
+            dividerColor={dividerColor}
+          />
+
+          {/* 3. Comunidad & Mi Servicio y Perfil (or Guest Sign-In Card) */}
           {user ? (
             <>
               <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>

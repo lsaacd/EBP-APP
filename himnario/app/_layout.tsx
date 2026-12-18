@@ -253,6 +253,8 @@ function ThemedStack() {
         router.push('/my-profile/friends' as any);
       } else if (dest.kind === 'hymn') {
         router.push(`/hymn/${encodeURIComponent(dest.hymnId)}` as any);
+      } else if (dest.kind === 'community') {
+        router.push(`/community-chat?channel=${encodeURIComponent(dest.channelId)}` as any);
       } else {
         router.navigate('/(tabs)/home' as any);
       }
@@ -288,6 +290,7 @@ function ThemedStack() {
   const isPad = isIOS && Boolean((Platform as any).isPad);
   const isPlaylist = pathname.startsWith('/playlist/');
   const isChurches = pathname === '/churches';
+  const isCommunityChat = pathname === '/community-chat';
   const isMember = pathname.startsWith('/member/');
   const isMyProfile = pathname === '/my-profile' || pathname.startsWith('/my-profile/');
   const isHymn = pathname.startsWith('/hymn/');
@@ -389,7 +392,7 @@ function ThemedStack() {
 
   let computedMiniPlayerBottom: number;
 
-  if (isPlaylist || isChurches || isMember || isMyProfile) {
+  if (isPlaylist || isChurches || isCommunityChat || isMember || isMyProfile) {
     // Playlist, Churches & Profile pages have no bottom tab bar or tool bar at all
     computedMiniPlayerBottom = pillBottom;
   } else if (isIOS && !isHymn && !isTextSizeSheet) {
@@ -464,6 +467,9 @@ function ThemedStack() {
 
         {/* ── Church Identity (Name, Motto, Foundation & Purpose) — full-screen reading page ── */}
         <Stack.Screen name="church-identity" options={{ animation: 'slide_from_right', gestureEnabled: true, fullScreenGestureEnabled: true }} />
+
+        {/* ── Church Community, Hymn Chat & Testimonies — full-screen live feed ── */}
+        <Stack.Screen name="community-chat" options={{ animation: 'slide_from_right', gestureEnabled: true, fullScreenGestureEnabled: true }} />
 
         {/* ── Full-screen Member Profile — native iOS push ───────────────── */}
         <Stack.Screen name="member/[id]" options={{ animation: 'slide_from_right', gestureEnabled: true, fullScreenGestureEnabled: true }} />
@@ -608,12 +614,12 @@ function ThemedStack() {
         />
       </Stack>
 
-      {/* ── Mini Player — floats above all screens (hidden during Reader Fullscreen Focus) ── */}
+      {/* ── Mini Player — floats above all screens (hidden during Reader Fullscreen Focus & Community Chat composer) ── */}
       {currentHymnId && (
         <View
-          pointerEvents={showFullPlayer || readerFullscreen ? 'none' : 'auto'}
-          accessibilityElementsHidden={showFullPlayer || readerFullscreen}
-          importantForAccessibility={showFullPlayer || readerFullscreen ? 'no-hide-descendants' : 'auto'}
+          pointerEvents={showFullPlayer || readerFullscreen || isCommunityChat ? 'none' : 'auto'}
+          accessibilityElementsHidden={showFullPlayer || readerFullscreen || isCommunityChat}
+          importantForAccessibility={showFullPlayer || readerFullscreen || isCommunityChat ? 'no-hide-descendants' : 'auto'}
           onLayout={event => setMiniPlayerHeight(event.nativeEvent.layout.height)}
           style={{
             position: 'absolute',
@@ -621,7 +627,7 @@ function ThemedStack() {
             right: 0,
             bottom: miniPlayerBottom,
             zIndex: 50,
-            opacity: readerFullscreen ? 0 : isIOS ? 1 : (showFullPlayer ? 0 : 1),
+            opacity: readerFullscreen || isCommunityChat ? 0 : isIOS ? 1 : (showFullPlayer ? 0 : 1),
           }}
         >
           <MiniPlayer showWhileExpanded />
@@ -676,9 +682,11 @@ function ThemedStack() {
         enableStacking={false}
         duration={2200}
         offset={
-          Boolean(currentHymnId) && !showFullPlayer && !readerFullscreen
+          Boolean(currentHymnId) && !showFullPlayer && !readerFullscreen && !isCommunityChat
             ? miniPlayerBottom + resolvedMiniPlayerHeight + 10
-            : miniPlayerBottom + 12
+            : isCommunityChat
+              ? Math.max(insets.bottom, 16) + 74
+              : miniPlayerBottom + 12
         }
         swipeToDismissDirection="up"
       />

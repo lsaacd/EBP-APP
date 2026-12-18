@@ -475,13 +475,17 @@ export default function FavoritesScreen() {
               rowBackgroundColor={canvasBg}
               accessibilityDeleteLabel={t.favoritesRemoveFromFavorites}
               deleteShortLabel={t.swipeRemove}
-              leadingAction={{
-                label: t.swipeAddToPlaylist,
-                iosIcon: 'text.badge.plus',
-                androidIcon: 'playlist-add',
-                color: isDarkMode ? '#8C272B' : '#6E1619',
-                onPress: () => setPlaylistModalHymnId(idStr),
-              }}
+              leadingAction={
+                canPlay
+                  ? {
+                      label: t.favoritesPlay,
+                      iosIcon: 'play.fill',
+                      androidIcon: 'play-arrow',
+                      color: isDarkMode ? '#2B7A54' : '#247A4F',
+                      onPress: () => handlePlaySingleFavorite(idStr),
+                    }
+                  : undefined
+              }
               onDelete={() => {
                 toggleFavorite(idStr);
                 showUndoToast(

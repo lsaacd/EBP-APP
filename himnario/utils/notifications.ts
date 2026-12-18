@@ -26,6 +26,7 @@ export type AppNotification = {
 export type NotificationDestination =
   | { kind: 'friends' }
   | { kind: 'hymn'; hymnId: string }
+  | { kind: 'community'; channelId: string }
   | { kind: 'home' };
 
 const VALID_TYPES = new Set<string>([
@@ -104,9 +105,11 @@ export function parseNotificationDestination(
   ) {
     return { kind: 'friends' };
   }
-  const hymnId = hymnIdFromContext(
-    typeof input.contextId === 'string' ? input.contextId : null,
-  );
+  const rawContext = typeof input.contextId === 'string' ? input.contextId : null;
+  if (rawContext && rawContext.startsWith('church-')) {
+    return { kind: 'community', channelId: rawContext };
+  }
+  const hymnId = hymnIdFromContext(rawContext);
   if (hymnId) return { kind: 'hymn', hymnId };
   return { kind: 'home' };
 }

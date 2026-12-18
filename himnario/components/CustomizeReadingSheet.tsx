@@ -1820,12 +1820,12 @@ export default function CustomizeReadingSheet({
 
             <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
 
-            {/* Verse Numbers Segmented Row: Arriba | Al margen */}
-            <View style={styles.segRowBlock}>
+            {/* Verse Numbers Visual Diagram Cards: Arriba | Al lado */}
+            <View style={styles.layoutBlock}>
               <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
                 {t.customizeVerseNumbersLabel}
               </Text>
-              <View style={[styles.segTrack, { backgroundColor: trackBg, borderColor: trackBorder }]}>
+              <View style={styles.layoutCardsRow}>
                 {(
                   [
                     { key: 'top' as const, label: t.customizeNumbersTop },
@@ -1833,6 +1833,15 @@ export default function CustomizeReadingSheet({
                   ] as const
                 ).map((opt) => {
                   const selected = previewVerseNumStyle === opt.key;
+                  const numInk = selected ? sacredAccent : theme.onSurface;
+                  const lineInk = selected ? sacredAccent : subtleInk;
+                  const tileBg = selected
+                    ? isDarkMode
+                      ? 'rgba(253,249,242,0.11)'
+                      : 'rgba(110,22,25,0.08)'
+                    : isDarkMode
+                      ? 'rgba(255,255,255,0.05)'
+                      : 'rgba(23,18,17,0.035)';
                   return (
                     <Pressable
                       key={opt.key}
@@ -1854,26 +1863,42 @@ export default function CustomizeReadingSheet({
                       }}
                       accessibilityRole="radio"
                       accessibilityState={{ selected }}
-                      style={[
-                        styles.segBtn,
-                        selected && {
-                          backgroundColor: isDarkMode ? '#FDF9F2' : theme.primary,
+                      accessibilityLabel={opt.label}
+                      style={({ pressed }) => [
+                        styles.layoutPresetCard,
+                        {
+                          backgroundColor: tileBg,
+                          borderColor: selected ? sacredAccent : dividerColor,
+                          borderWidth: selected ? 1.75 : StyleSheet.hairlineWidth,
+                          opacity: pressed ? 0.78 : 1,
                         },
                       ]}
                     >
+                      <View style={styles.subDiagram}>
+                        {opt.key === 'top' ? (
+                          <View style={styles.diagNumTopWrap}>
+                            <Text style={[styles.diagHighlightBadge, { color: numInk }]}>1</Text>
+                            <View style={[styles.diagLine, { width: '78%', backgroundColor: lineInk, opacity: 0.45 }]} />
+                            <View style={[styles.diagLine, { width: '62%', backgroundColor: lineInk, opacity: 0.35 }]} />
+                          </View>
+                        ) : (
+                          <View style={styles.diagNumSideWrap}>
+                            <Text style={[styles.diagHighlightBadge, styles.diagSideBadge, { color: numInk }]}>1</Text>
+                            <View style={styles.diagSideLines}>
+                              <View style={[styles.diagLine, { width: '92%', backgroundColor: lineInk, opacity: 0.45 }]} />
+                              <View style={[styles.diagLine, { width: '70%', backgroundColor: lineInk, opacity: 0.35 }]} />
+                            </View>
+                          </View>
+                        )}
+                      </View>
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
                         minimumFontScale={0.84}
                         style={[
-                          styles.segBtnLabel,
-                          {
-                            color: selected
-                              ? isDarkMode
-                                ? '#141112'
-                                : '#FFFFFF'
-                              : theme.onSurface,
-                          },
+                          styles.layoutPresetLabel,
+                          { color: selected ? sacredAccent : theme.onSurface },
+                          selected && fonts.sansSemiBold,
                         ]}
                       >
                         {opt.label}
@@ -1886,12 +1911,12 @@ export default function CustomizeReadingSheet({
 
             <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
 
-            {/* Chorus Style Segmented Row: Igual | Centrado | Al margen */}
-            <View style={styles.segRowBlock}>
+            {/* Chorus Visual Diagram Cards: Igual | Centrado | Al lado */}
+            <View style={styles.layoutBlock}>
               <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
                 {t.customizeChorusStyleLabel}
               </Text>
-              <View style={[styles.segTrack, { backgroundColor: trackBg, borderColor: trackBorder }]}>
+              <View style={styles.layoutCardsRow}>
                 {(
                   [
                     { key: 'match' as const, label: t.customizeChorusMatch },
@@ -1900,6 +1925,16 @@ export default function CustomizeReadingSheet({
                   ] as const
                 ).map((opt) => {
                   const selected = previewChorusStyle === opt.key;
+                  const coroInk = selected ? sacredAccent : theme.onSurface;
+                  const lineInk = selected ? sacredAccent : subtleInk;
+                  const tileBg = selected
+                    ? isDarkMode
+                      ? 'rgba(253,249,242,0.11)'
+                      : 'rgba(110,22,25,0.08)'
+                    : isDarkMode
+                      ? 'rgba(255,255,255,0.05)'
+                      : 'rgba(23,18,17,0.035)';
+                  const matchIsCentered = previewAlign === 'center' && !previewCenterBlock;
                   return (
                     <Pressable
                       key={opt.key}
@@ -1921,26 +1956,48 @@ export default function CustomizeReadingSheet({
                       }}
                       accessibilityRole="radio"
                       accessibilityState={{ selected }}
-                      style={[
-                        styles.segBtn,
-                        selected && {
-                          backgroundColor: isDarkMode ? '#FDF9F2' : theme.primary,
+                      accessibilityLabel={opt.label}
+                      style={({ pressed }) => [
+                        styles.layoutPresetCard,
+                        {
+                          backgroundColor: tileBg,
+                          borderColor: selected ? sacredAccent : dividerColor,
+                          borderWidth: selected ? 1.75 : StyleSheet.hairlineWidth,
+                          opacity: pressed ? 0.78 : 1,
                         },
                       ]}
                     >
+                      <View style={styles.subDiagram}>
+                        {opt.key === 'match' ? (
+                          <View style={matchIsCentered ? styles.diagNumTopWrap : styles.diagBlockSmall}>
+                            <Text style={[styles.diagChorusTag, { color: coroInk, alignSelf: 'center' }]}>C</Text>
+                            <View style={[styles.diagLine, { width: '86%', backgroundColor: lineInk, opacity: 0.45 }]} />
+                            <View style={[styles.diagLine, { width: '64%', backgroundColor: lineInk, opacity: 0.35 }]} />
+                          </View>
+                        ) : opt.key === 'center' ? (
+                          <View style={styles.diagNumTopWrap}>
+                            <Text style={[styles.diagChorusTag, { color: coroInk }]}>CORO</Text>
+                            <View style={[styles.diagLine, { width: '84%', backgroundColor: coroInk, opacity: 0.72 }]} />
+                            <View style={[styles.diagLine, { width: '60%', backgroundColor: coroInk, opacity: 0.5 }]} />
+                          </View>
+                        ) : (
+                          <View style={styles.diagNumSideWrap}>
+                            <Text style={[styles.diagHighlightBadge, styles.diagSideBadge, { color: coroInk }]}>C</Text>
+                            <View style={styles.diagSideLines}>
+                              <View style={[styles.diagLine, { width: '90%', backgroundColor: coroInk, opacity: 0.72 }]} />
+                              <View style={[styles.diagLine, { width: '68%', backgroundColor: coroInk, opacity: 0.5 }]} />
+                            </View>
+                          </View>
+                        )}
+                      </View>
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
                         minimumFontScale={0.84}
                         style={[
-                          styles.segBtnLabel,
-                          {
-                            color: selected
-                              ? isDarkMode
-                                ? '#141112'
-                                : '#FFFFFF'
-                              : theme.onSurface,
-                          },
+                          styles.layoutPresetLabel,
+                          { color: selected ? sacredAccent : theme.onSurface },
+                          selected && fonts.sansSemiBold,
                         ]}
                       >
                         {opt.label}
@@ -2379,32 +2436,43 @@ const styles = StyleSheet.create({
     letterSpacing: -0.15,
     textAlign: 'center',
   },
-  segRowBlock: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  segTrack: {
-    flexDirection: 'row',
-    borderRadius: 12,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 3,
-    gap: 3,
-  },
-  segBtn: {
-    flex: 1,
-    height: 34,
-    borderRadius: 9.5,
-    borderCurve: 'continuous',
-    alignItems: 'center',
+  subDiagram: {
+    width: 62,
+    height: 30,
     justifyContent: 'center',
-    paddingHorizontal: 6,
   },
-  segBtnLabel: {
-    ...fonts.sansSemiBold,
-    fontSize: 13,
-    letterSpacing: -0.15,
-    textAlign: 'center',
+  diagNumTopWrap: {
+    alignItems: 'center',
+    gap: 3.5,
+  },
+  diagBlockSmall: {
+    alignItems: 'flex-start',
+    paddingHorizontal: 4,
+    gap: 3.5,
+  },
+  diagNumSideWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 2,
+  },
+  diagSideLines: {
+    flex: 1,
+    gap: 4,
+  },
+  diagHighlightBadge: {
+    ...fonts.sansBold,
+    fontSize: 10.5,
+    lineHeight: 12,
+  },
+  diagSideBadge: {
+    width: 11,
+    textAlign: 'right',
+  },
+  diagChorusTag: {
+    ...fonts.sansBold,
+    fontSize: 7.5,
+    lineHeight: 9,
+    letterSpacing: 0.6,
   },
 });
