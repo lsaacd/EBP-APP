@@ -40,6 +40,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
 import { useLanguage } from '../context/LanguageContext';
 import * as Haptics from '../utils/haptics';
+import { persistPlaylistCover } from '../utils/playlistCovers';
 import GlassSurface from './GlassSurface';
 import AppMenuIcon from './AppMenuIcon';
 
@@ -116,7 +117,8 @@ export default function CreatePlaylistModal({
         quality: 0.8,
       });
       if (!result.canceled && result.assets?.[0]?.uri) {
-        setCoverUri(result.assets[0].uri);
+        const durableUri = await persistPlaylistCover(result.assets[0].uri);
+        setCoverUri(durableUri);
       }
     } catch {
       // Ignore picker cancellation/errors
@@ -133,7 +135,8 @@ export default function CreatePlaylistModal({
         quality: 0.8,
       });
       if (!result.canceled && result.assets?.[0]?.uri) {
-        setCoverUri(result.assets[0].uri);
+        const durableUri = await persistPlaylistCover(result.assets[0].uri);
+        setCoverUri(durableUri);
       }
     } catch {
       // Ignore camera cancellation/errors

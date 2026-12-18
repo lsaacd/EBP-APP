@@ -1738,93 +1738,47 @@ export default function ProfileSubPagesIOS({
             ) : null}
           </Section>
 
-          <Section title={t.accountStatus}>
-            <LabeledContent label={t.authEmailLabel}>
-              <Text
-                modifiers={[
-                  foregroundStyle(secondaryStyle),
-                  lineLimit(1),
-                  truncationMode('tail'),
-                ]}
+          {!user.emailVerified ? (
+            <Section title={t.accountStatus}>
+              <Button
+                modifiers={[foregroundStyle(primaryStyle), disabled(Boolean(emailAction))]}
+                onPress={() => void handleEmailVerification('verification')}
               >
-                {user.email}
-              </Text>
-            </LabeledContent>
+                <HStack
+                  alignment="center"
+                  spacing={10}
+                  modifiers={[contentShape(shapes.rectangle())]}
+                >
+                  <Label
+                    title={t.authSendVerification}
+                    icon={renderTintedIcon('envelope')}
+                  />
+                  <Spacer />
+                  {emailAction === 'verification' ? <ProgressView /> : null}
+                </HStack>
+              </Button>
 
-            <LabeledContent label={t.accountStatus}>
-              <Text
-                modifiers={[
-                  foregroundStyle(
-                    user.emailVerified
-                      ? { type: 'color', color: '#34C759' }
-                      : secondaryStyle,
-                  ),
-                ]}
+              <Button
+                modifiers={[foregroundStyle(primaryStyle), disabled(Boolean(emailAction))]}
+                onPress={() => void handleEmailVerification('refresh')}
               >
-                {user.emailVerified ? `${t.accountVerified} · ${statsSummary}` : t.accountUnverified}
-              </Text>
-            </LabeledContent>
-
-            {!user.emailVerified ? (
-              <>
-                <Button
-                  modifiers={[foregroundStyle(primaryStyle), disabled(Boolean(emailAction))]}
-                  onPress={() => void handleEmailVerification('verification')}
+                <HStack
+                  alignment="center"
+                  spacing={10}
+                  modifiers={[contentShape(shapes.rectangle())]}
                 >
-                  <HStack
-                    alignment="center"
-                    spacing={10}
-                    modifiers={[contentShape(shapes.rectangle())]}
-                  >
-                    <Label
-                      title={t.authSendVerification}
-                      icon={renderTintedIcon('envelope')}
-                    />
-                    <Spacer />
-                    {emailAction === 'verification' ? <ProgressView /> : null}
-                  </HStack>
-                </Button>
-
-                <Button
-                  modifiers={[foregroundStyle(primaryStyle), disabled(Boolean(emailAction))]}
-                  onPress={() => void handleEmailVerification('refresh')}
-                >
-                  <HStack
-                    alignment="center"
-                    spacing={10}
-                    modifiers={[contentShape(shapes.rectangle())]}
-                  >
-                    <Label
-                      title={t.authRefreshVerification}
-                      icon={renderTintedIcon('arrow.clockwise')}
-                    />
-                    <Spacer />
-                    {emailAction === 'refresh' ? <ProgressView /> : null}
-                  </HStack>
-                </Button>
-              </>
-            ) : null}
-          </Section>
+                  <Label
+                    title={t.authRefreshVerification}
+                    icon={renderTintedIcon('arrow.clockwise')}
+                  />
+                  <Spacer />
+                  {emailAction === 'refresh' ? <ProgressView /> : null}
+                </HStack>
+              </Button>
+            </Section>
+          ) : null}
 
           {renderErrorSection()}
-
-          <Section
-            title={t.dangerZoneTitle}
-            footer={
-              <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
-                <Text modifiers={[foregroundStyle(secondaryStyle)]}>
-                  {t.dangerZoneFooter}
-                </Text>
-              </VStack>
-            }
-          >
-            <Button role="destructive" onPress={onConfirmDeleteAccount}>
-              <Label
-                title={t.authDeleteAccount}
-                icon={renderDestructiveIcon('trash')}
-              />
-            </Button>
-          </Section>
         </Form>
       </Host>
     );

@@ -1,5 +1,18 @@
 # App editing
 
+## December 18, 2026 — Decluttered `Mi perfil` & Member Preview Buttons, Fixed `Ajustes` Alignment & Durable On-Device Playlist Covers (`2.1.0-sdk58-1` iOS OTA #50)
+
+- **Changes (`himnario/app/my-profile.tsx`, `himnario/components/screens/MyProfileOverview.ios.tsx`, `himnario/components/screens/ProfileSubPages.ios.tsx`, `himnario/app/member/[id].tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/utils/playlistCovers.ts`, `himnario/components/CreatePlaylistModal.tsx`, `himnario/context/PlaylistsContext.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/PlaylistDetailScreen.tsx`):**
+  - Removed duplicate top-right `👁️`/`✏️` buttons, duplicate `Cambiar foto de perfil`, dead read-only `Estado`/`Favoritos` rows, and duplicated `Comunidad`/Admin sections from `Mi perfil` (`MyProfileOverview.ios.tsx` / `app/my-profile.tsx`), plus duplicate `Eliminar cuenta` & read-only `Estado` cards from `Información de perfil` (`ProfileSubPages.ios.tsx`).
+  - Removed duplicate `👁️` icon and fixed the unresponsive `···` menu in `app/member/[id].tsx` by using a reliable native `Pressable` action sheet.
+  - Fixed `Ajustes` large title alignment (`leading: 0`, `top: 12`, `bottom: 4`) and account row avatar spacing (`frame: 42`, `spacing: 14`) in `Settings.ios.tsx`.
+  - Added `utils/playlistCovers.ts` to persist captured/picked custom playlist covers permanently in `FileSystem.documentDirectory/playlist-covers/` with Undo-safe lazy orphan cleanup on app mount and `onError` default-cover fallback in `FavoritesScreen` & `PlaylistDetailScreen`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #50 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a289f9-7b15-7aee-ae4d-fe4544ab4168`** (group `5164e58a-4555-4165-8a09-82b2524afb11`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,544` files), and Metro iOS export (`2,694` modules, `144` assets). On-device TestFlight `2.1.0` check pending owner verification.
+
+---
+
 ## December 17, 2026 — `v2.0.0` Tab Bar + 5th `Iglesia` Tab, Standard Apple Maps Layer, Simplified Default-ON Privacy/Notifications, YouTube Music Swipe-to-Delete & Apple Music Playlist/Add-Hymns Sheets (`2.1.0-sdk58-1` iOS OTA #49)
 
 - **Changes (`himnario/app/(tabs)/_layout.tsx`, `himnario/assets/images/ios-tabs/*.png`, `himnario/app/churches.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/components/screens/ProfileSubPages.ios.tsx`, `himnario/components/screens/FriendsScreen.ios.tsx`, `himnario/components/screens/NotificationsScreen.ios.tsx`, `himnario/context/AuthContext.tsx`, `himnario/context/PlaylistsContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/SwipeToDeleteRow.tsx`, `himnario/components/CreatePlaylistModal.tsx`, `himnario/components/AddHymnsPickerModal.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/PlaylistDetailScreen.tsx`):**

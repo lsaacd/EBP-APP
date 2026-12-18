@@ -243,67 +243,8 @@ export default function MyProfileScreen() {
         headerLargeTitle: false,
         headerLargeTitleEnabled: false,
         headerRight:
-          isIOS && section === 'overview'
+          isIOS && hasSwiftUI && section === 'friends'
             ? () => (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t.profileViewAsAction}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      router.push(
-                        `/member/${encodeURIComponent(user.id)}?preview=friend` as any,
-                      );
-                    }}
-                    style={({ pressed }) => [
-                      {
-                        width: 34,
-                        height: 34,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        opacity: pressed ? 0.65 : 1,
-                      },
-                    ]}
-                  >
-                    <AppMenuIcon
-                      ios="eye"
-                      android="visibility"
-                      color={headerAccent}
-                      size={19}
-                      containerSize={22}
-                      weight="semibold"
-                    />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t.editProfileAction}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      openSection('account-edit');
-                    }}
-                    style={({ pressed }) => [
-                      {
-                        width: 34,
-                        height: 34,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        opacity: pressed ? 0.65 : 1,
-                      },
-                    ]}
-                  >
-                    <AppMenuIcon
-                      ios="pencil"
-                      android="edit"
-                      color={headerAccent}
-                      size={20}
-                      containerSize={22}
-                      weight="semibold"
-                    />
-                  </Pressable>
-                </View>
-              )
-            : isIOS && hasSwiftUI && section === 'friends'
-              ? () => (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t.friendsPrivacyTitle}

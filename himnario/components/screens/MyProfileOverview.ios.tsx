@@ -219,7 +219,7 @@ export default function MyProfileOverviewIOS({
           scrollEdgeEffectStyle('soft', 'all'),
         ]}
       >
-        {/* ─── Compact Identity Header Card ─── */}
+        {/* ─── Account & Preview (clean, zero duplicates or dead rows) ─── */}
         <Section modifiers={[listSectionMargins({ edges: 'top', length: 6 })]}>
           <Button
             modifiers={[foregroundStyle(primaryStyle)]}
@@ -277,11 +277,11 @@ export default function MyProfileOverviewIOS({
                   >
                     {displayName}
                   </Text>
-                  {user.badgeVerified && user.ministry === 'obispo' ? (
+                  {user.emailVerified ? (
                     <SwiftUIImage
                       systemName="checkmark.seal.fill"
-                      size={15}
-                      modifiers={[foregroundStyle({ type: 'color', color: accentTint })]}
+                      size={14}
+                      modifiers={[foregroundStyle({ type: 'color', color: '#34C759' })]}
                     />
                   ) : null}
                 </HStack>
@@ -301,63 +301,9 @@ export default function MyProfileOverviewIOS({
             </HStack>
           </Button>
 
-          <Button
-            modifiers={[foregroundStyle(primaryStyle), disabled(updatingAvatar)]}
-            onPress={openAvatarMenu}
-          >
-            <HStack
-              alignment="center"
-              spacing={10}
-              modifiers={[contentShape(shapes.rectangle())]}
-            >
-              <Label
-                title={updatingAvatar ? t.avatarUpdating : t.avatarChangeAction}
-                icon={
-                  <SwiftUIImage
-                    systemName="camera"
-                    size={17}
-                    modifiers={[
-                      foregroundStyle({ type: 'color', color: symbolTint }),
-                      frame({ width: 22, alignment: 'center' }),
-                    ]}
-                  />
-                }
-              />
-              <Spacer />
-              {updatingAvatar ? <ProgressView /> : chevron}
-            </HStack>
-          </Button>
-
           {navRow(t.profileViewAsAction, 'eye', null, () => {
             router.push(`/member/${encodeURIComponent(user.id)}?preview=friend` as any);
           })}
-
-          <LabeledContent label={t.accountStatus}>
-            <Text
-              modifiers={[
-                foregroundStyle(
-                  user.emailVerified
-                    ? { type: 'color', color: '#34C759' }
-                    : secondaryStyle,
-                ),
-              ]}
-            >
-              {user.emailVerified ? t.accountVerified : t.accountUnverified}
-            </Text>
-          </LabeledContent>
-
-          <LabeledContent label={t.tabFavorites}>
-            <Text
-              modifiers={[
-                monospacedDigit(),
-                contentTransition('numericText'),
-                animation(Animation.default, favoriteIds.length * 1000 + playlists.length),
-                foregroundStyle(secondaryStyle),
-              ]}
-            >
-              {`${favoriteIds.length} · ${playlists.length} ${playlists.length === 1 ? t.playlistsCount_one : t.playlistsCount_other}`}
-            </Text>
-          </LabeledContent>
 
           {!user.emailVerified
             ? navRow(
@@ -368,50 +314,6 @@ export default function MyProfileOverviewIOS({
               )
             : null}
         </Section>
-
-        {/* ─── Community & Church ─── */}
-        <Section title={t.communitySectionTitle}>
-          {navRow(
-            t.friendsTitle,
-            'person.2',
-            friendsBadge > 0
-              ? `${friendsLists.friends.length} · +${friendsBadge}`
-              : String(friendsLists.friends.length),
-            () => onOpenSection('friends'),
-            friendsBadge > 0,
-            friendsLists.friends.length * 1000 + friendsBadge,
-          )}
-          {navRow(
-            t.notificationsTitle,
-            'bell',
-            notificationsUnread > 0 ? String(notificationsUnread) : null,
-            () => onOpenSection('notifications'),
-            notificationsUnread > 0,
-            notificationsUnread,
-          )}
-          {navRow(t.profileMinistry, 'person.text.rectangle', ministryLabel, () =>
-            onOpenSection('ministry'),
-          )}
-          {navRow(t.profileChoir, 'music.note.list', choirLabel, () =>
-            onOpenSection('choir'),
-          )}
-          {navRow(t.profileMyChurch, 'building.columns', churchLabel, () =>
-            onOpenSection('church-location'),
-          )}
-          {navRow(t.profileBlocked, 'hand.raised', null, () => onOpenSection('blocks'))}
-        </Section>
-
-        {/* ─── Dedicated Admin Section (strictly gated for Admin) ─── */}
-        {isAdmin ? (
-          <Section title={t.adminSectionTitle}>
-            {navRow(
-              t.profileModeration,
-              'shield.lefthalf.filled',
-              null,
-              () => onOpenSection('moderation'),
-            )}
-          </Section>
-        ) : null}
 
         {/* ─── Session ─── */}
         <Section>

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { pruneOrphanPlaylistCovers } from '../utils/playlistCovers';
 
 const STORAGE_KEY = '@himnario_playlists';
 
@@ -52,6 +53,7 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
           if (!Array.isArray(parsed)) return;
           playlistsRef.current = parsed;
           setPlaylists(parsed);
+          void pruneOrphanPlaylistCovers(parsed.map((p: Playlist) => p?.coverUri));
         } catch {}
       })
       .catch(() => {});

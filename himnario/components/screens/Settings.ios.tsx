@@ -285,7 +285,7 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
         seedColor={symbolTint}
       >
         <Form modifiers={formModifiers}>
-          {/* ─── Tight Large Title (zero dead space above; collapses into floating blur bar on scroll) ─── */}
+          {/* ─── Large Title aligned flush with inset-grouped card edge & balanced top spacing ─── */}
           <Section modifiers={[listSectionMargins({ edges: 'top', length: 0 })]}>
             <Text
               modifiers={[
@@ -293,10 +293,10 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
                 foregroundStyle(primaryStyle),
                 listRowBackground('clear'),
                 listRowInsets({
-                  top: isPad ? 52 : 4,
-                  leading: 20,
-                  bottom: 0,
-                  trailing: 20,
+                  top: isPad ? 52 : 12,
+                  leading: 0,
+                  bottom: 4,
+                  trailing: 0,
                 }),
               ]}
             >
@@ -318,12 +318,12 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
                   router.push('/my-profile' as any);
                 }}
               >
-                <HStack alignment="center" spacing={12}>
+                <HStack alignment="center" spacing={14}>
                   {user.avatarUrl && typeof RNHostView === 'function' ? (
                     <>
                       <ZStack
                         alignment="center"
-                        modifiers={[frame({ width: 38, height: 38 })]}
+                        modifiers={[frame({ width: 42, height: 42 })]}
                       >
                         <RNHostView matchContents>
                           <UserAvatar
@@ -332,7 +332,7 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
                               user.initials ||
                               computeUserInitials(user.displayName, user.email)
                             }
-                            size={38}
+                            size={40}
                             backgroundColor={isDarkMode ? '#F3EEE8' : '#6e1619'}
                             textColor={isDarkMode ? '#1A1A1A' : '#FFFFFF'}
                           />

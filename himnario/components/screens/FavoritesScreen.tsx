@@ -123,6 +123,7 @@ export default function FavoritesScreen() {
     hymnCoversStore.getSnapshot,
   );
   const [failedCoverId, setFailedCoverId] = useState<string | null>(null);
+  const [failedPlaylistCovers, setFailedPlaylistCovers] = useState<Record<string, true>>({});
   useEffect(() => {
     void initHymnCovers();
   }, []);
@@ -728,14 +729,23 @@ export default function FavoritesScreen() {
           backgroundColor: isDarkMode ? '#1C1C1E' : '#2A1214',
         };
 
+        const hasCustomCover = Boolean(playlist.coverUri && !failedPlaylistCovers[playlist.id]);
         const coverThumb = (
           <View style={coverThumbStyle}>
             <Image
-              source={playlist.coverUri ? { uri: playlist.coverUri } : EBP_HYMN_COVER}
+              source={hasCustomCover ? { uri: playlist.coverUri! } : EBP_HYMN_COVER}
               style={{ width: 54, height: 54 }}
               resizeMode="cover"
+              onError={
+                hasCustomCover
+                  ? () =>
+                      setFailedPlaylistCovers((prev) =>
+                        prev[playlist.id] ? prev : { ...prev, [playlist.id]: true },
+                      )
+                  : undefined
+              }
             />
-            {!playlist.coverUri ? (
+            {!hasCustomCover ? (
               <LinearGradient
                 colors={[tintWash, 'rgba(0,0,0,0.36)']}
                 style={StyleSheet.absoluteFill}

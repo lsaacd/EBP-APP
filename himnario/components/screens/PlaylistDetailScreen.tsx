@@ -102,6 +102,7 @@ export default function PlaylistDetailScreen() {
 
   // Add Hymns picker sheet state
   const [addHymnsOpen, setAddHymnsOpen] = useState(false);
+  const [coverFailed, setCoverFailed] = useState(false);
   const [hymnSearch, setHymnSearch] = useState('');
 
   // Rename sheet state
@@ -511,18 +512,28 @@ export default function PlaylistDetailScreen() {
               <Link.AppleZoomTarget>
                 <View style={styles.heroArtworkTarget}>
                   <Image
-                    source={playlist.coverUri ? { uri: playlist.coverUri } : EBP_HYMN_COVER}
+                    source={
+                      playlist.coverUri && !coverFailed
+                        ? { uri: playlist.coverUri }
+                        : EBP_HYMN_COVER
+                    }
                     style={styles.heroArtworkImg}
                     resizeMode="cover"
+                    onError={playlist.coverUri && !coverFailed ? () => setCoverFailed(true) : undefined}
                   />
                 </View>
               </Link.AppleZoomTarget>
             ) : (
               <View style={styles.heroArtworkTarget}>
                 <Image
-                  source={playlist.coverUri ? { uri: playlist.coverUri } : EBP_HYMN_COVER}
+                  source={
+                    playlist.coverUri && !coverFailed
+                      ? { uri: playlist.coverUri }
+                      : EBP_HYMN_COVER
+                  }
                   style={styles.heroArtworkImg}
                   resizeMode="cover"
+                  onError={playlist.coverUri && !coverFailed ? () => setCoverFailed(true) : undefined}
                 />
               </View>
             )}

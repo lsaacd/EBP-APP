@@ -1116,203 +1116,23 @@ export default function MemberProfileScreen() {
                   />
                 </Pressable>
 
-                {/* 2. Self-Preview Audience Menu (Self Only — replaces oversized banner) */}
-                {isSelf && user ? (
-                  swiftUI?.ui.Menu ? (() => {
-                    const {
-                      Button: SwiftButton,
-                      Host,
-                      Image: SwiftImage,
-                      Menu: SwiftMenu,
-                      Section: SwiftSection,
-                    } = swiftUI.ui;
-                    const { font, foregroundStyle, frame } = swiftUI.modifiers;
-                    return (
-                      <Host
-                        style={styles.topIconBtn}
-                        colorScheme={isDarkMode ? 'dark' : 'light'}
-                        seedColor={primaryInk}
-                      >
-                        <SwiftMenu
-                          label={
-                            <SwiftImage
-                              systemName="eye"
-                              size={19}
-                              modifiers={[
-                                font({ size: 19, weight: 'medium' }),
-                                foregroundStyle({ type: 'color', color: primaryInk }),
-                                frame({ width: 40, height: 40 }),
-                              ]}
-                            />
-                          }
-                        >
-                          <SwiftSection title={t.profilePreviewBannerHint}>
-                            <SwiftButton
-                              label={t.profilePreviewAsFriend}
-                              systemImage={previewAs === 'friend' ? 'checkmark' : 'person.2'}
-                              onPress={() => {
-                                Haptics.selectionAsync();
-                                setPreviewAs('friend');
-                              }}
-                            />
-                            <SwiftButton
-                              label={t.profilePreviewAsPublic}
-                              systemImage={previewAs === 'public' ? 'checkmark' : 'globe'}
-                              onPress={() => {
-                                Haptics.selectionAsync();
-                                setPreviewAs('public');
-                              }}
-                            />
-                          </SwiftSection>
-                          <SwiftButton
-                            label={t.profilePrivacyShortcut}
-                            systemImage="lock.shield"
-                            onPress={() => {
-                              Haptics.selectionAsync();
-                              router.push('/my-profile/friends' as any);
-                            }}
-                          />
-                        </SwiftMenu>
-                      </Host>
-                    );
-                  })() : (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={t.profilePreviewBannerHint}
-                      onPress={openFallbackPreviewMenu}
-                      style={({ pressed }) => [styles.topIconBtn, pressed && { opacity: 0.6 }]}
-                    >
-                      <AppMenuIcon
-                        ios="eye"
-                        android="visibility"
-                        color={primaryInk}
-                        size={19}
-                        containerSize={22}
-                        weight="medium"
-                      />
-                    </Pressable>
-                  )
-                ) : null}
-
-                {/* 3. More Menu (Native SwiftUI Menu with SF Symbols on iOS) */}
+                {/* 2. More Menu (reliable Pressable menu; duplicate Eye removed since "Como amistad" pill toggles directly) */}
                 {effective ? (
-                  swiftUI?.ui.Menu ? (() => {
-                    const {
-                      Button: SwiftButton,
-                      Host,
-                      Image: SwiftImage,
-                      Menu: SwiftMenu,
-                      Section: SwiftSection,
-                    } = swiftUI.ui;
-                    const { font, foregroundStyle, frame } = swiftUI.modifiers;
-                    return (
-                      <Host
-                        style={styles.topIconBtn}
-                        colorScheme={isDarkMode ? 'dark' : 'light'}
-                        seedColor={primaryInk}
-                      >
-                        <SwiftMenu
-                          label={
-                            <SwiftImage
-                              systemName="ellipsis"
-                              size={20}
-                              modifiers={[
-                                font({ size: 20, weight: 'semibold' }),
-                                foregroundStyle({ type: 'color', color: primaryInk }),
-                                frame({ width: 40, height: 40 }),
-                              ]}
-                            />
-                          }
-                        >
-                          <SwiftButton
-                            label={t.profileCopyProfileLink}
-                            systemImage="doc.on.doc"
-                            onPress={() => void handleCopyLink()}
-                          />
-                          {effective.churchId ? (
-                            <SwiftButton
-                              label={t.profileViewChurch}
-                              systemImage="building.columns"
-                              onPress={handleOpenChurchOnMap}
-                            />
-                          ) : null}
-                          {isSelf ? (
-                            <SwiftButton
-                              label={t.profilePrivacyShortcut}
-                              systemImage="lock.shield"
-                              onPress={() => {
-                                Haptics.selectionAsync();
-                                router.push('/my-profile/friends' as any);
-                              }}
-                            />
-                          ) : null}
-                          {!isSelf && effective.friendStatus === 'friends' ? (
-                            <SwiftButton
-                              role="destructive"
-                              label={t.friendsRemove}
-                              systemImage="person.badge.minus"
-                              onPress={() =>
-                                confirmRemoveFriend(t.friendsRemoveTitle, t.friendsRemove)
-                              }
-                            />
-                          ) : null}
-                          {!isSelf && user ? (
-                            <SwiftButton
-                              role="destructive"
-                              label={t.memberBlockUser}
-                              systemImage="hand.raised"
-                              onPress={handleBlockMember}
-                            />
-                          ) : null}
-                          {isAdmin && !isSelf ? (
-                            <SwiftSection title={t.profileAdminSection}>
-                              {effective.ministry === 'obispo' ? (
-                                <SwiftButton
-                                  label={
-                                    effective.badgeVerified
-                                      ? t.profileAdminRevokeObispo
-                                      : t.profileAdminVerifyObispo
-                                  }
-                                  systemImage="checkmark.seal"
-                                  onPress={() => handleAdminAction('verify-obispo')}
-                                />
-                              ) : null}
-                              {effective.avatarUrl ? (
-                                <SwiftButton
-                                  role="destructive"
-                                  label={t.profileAdminClearAvatar}
-                                  systemImage="trash"
-                                  onPress={() => handleAdminAction('clear-avatar')}
-                                />
-                              ) : null}
-                              <SwiftButton
-                                role="destructive"
-                                label={t.profileAdminSuspend}
-                                systemImage="person.crop.circle.badge.xmark"
-                                onPress={() => handleAdminAction('suspend')}
-                              />
-                            </SwiftSection>
-                          ) : null}
-                        </SwiftMenu>
-                      </Host>
-                    );
-                  })() : (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={t.churchMoreActions}
-                      onPress={openFallbackMoreMenu}
-                      style={({ pressed }) => [styles.topIconBtn, pressed && { opacity: 0.6 }]}
-                    >
-                      <AppMenuIcon
-                        ios="ellipsis"
-                        android="more-horiz"
-                        color={primaryInk}
-                        size={20}
-                        containerSize={24}
-                        weight="semibold"
-                      />
-                    </Pressable>
-                  )
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t.churchMoreActions}
+                    onPress={openFallbackMoreMenu}
+                    style={({ pressed }) => [styles.topIconBtn, pressed && { opacity: 0.6 }]}
+                  >
+                    <AppMenuIcon
+                      ios="ellipsis"
+                      android="more-horiz"
+                      color={primaryInk}
+                      size={20}
+                      containerSize={24}
+                      weight="semibold"
+                    />
+                  </Pressable>
                 ) : null}
               </View>
             </GlassSurface>
