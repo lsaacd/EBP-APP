@@ -145,7 +145,10 @@ export default function HomeScreen() {
     });
   };
 
-  const rootBackgroundColor = isDarkMode ? '#010101' : '#FFFFFF';
+  const topOverscrollColor = isDarkMode ? '#010101' : '#FFFFFF';
+  // Match the root backdrop to the bottom stop of the final gradient band so
+  // tablet/short-content viewports and bottom rubber-band bounce never show a hard color seam.
+  const rootBackgroundColor = isDarkMode ? '#000000' : '#EAEAEF';
   const headerTitleColor = isDarkMode ? '#ffffff' : '#111111';
   const sectionHeadingColor = isDarkMode ? '#ffffff' : '#111111';
   const sectionSubColor = isDarkMode ? 'rgba(235,235,245,0.6)' : '#6E6E73';
@@ -166,6 +169,12 @@ export default function HomeScreen() {
   // ── Shared scroll content ─────────────────────────────────────────────────
   const scrollContent = (
     <>
+      {/* Seamless top overscroll cap matching the top band so pull-down never reveals bottom tint */}
+      <View
+        pointerEvents="none"
+        style={[styles.topOverscrollCap, { backgroundColor: topOverscrollColor }]}
+      />
+
       {/* ─── Top Section — "Explora los Himnos" (Apple Books Continue style) ─── */}
       <LinearGradient
         colors={topBandGradientColors}
@@ -247,6 +256,7 @@ export default function HomeScreen() {
         locations={[0, 0.55, 1]}
         style={[
           styles.sectionBand,
+          styles.lastSectionBand,
           { borderTopColor: bandTopBorderColor, paddingBottom: bottomClearance },
         ]}
       >
@@ -445,7 +455,18 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   scroll: {
+    flexGrow: 1,
     paddingHorizontal: 0,
+  },
+  topOverscrollCap: {
+    position: 'absolute',
+    top: -600,
+    left: 0,
+    right: 0,
+    height: 606,
+  },
+  lastSectionBand: {
+    flexGrow: 1,
   },
 
   // Top Hero Section (Apple Books "Continue" Card style with Leather Hymnal Cover)

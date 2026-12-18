@@ -13,7 +13,7 @@ export default function FavoritesLayout() {
         headerShown: false,
         statusBarStyle: showFullPlayer || isDarkMode ? 'light' : 'dark',
         contentStyle: {
-          backgroundColor: isDarkMode ? '#010101' : '#fcf9f2',
+          backgroundColor: isDarkMode ? '#000000' : '#FCF9F2',
         },
       }}
     >

@@ -292,6 +292,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: IS_IPAD ? 40 : 24,
   },
   column: {

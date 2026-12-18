@@ -667,14 +667,19 @@ function ThemedStack() {
       {/* ── Apple App Intents (Siri, Shortcuts, Spotlight) root dispatcher & catalog sync ── */}
       <AppIntentHandler />
 
-      {/* ── Global Single-Slot Compact Liquid Glass Capsule Toast Host (`sonner-native`) ── */}
+      {/* ── Global Single-Slot Bottom Liquid Glass Snackbar Host (`sonner-native`) ── */}
+      {/* Clears floating bottom tab bar (and shifts smoothly above MiniPlayer when active) */}
       <Toaster
         theme={isDarkMode ? 'dark' : 'light'}
-        position="top-center"
+        position="bottom-center"
         visibleToasts={1}
         enableStacking={false}
-        duration={1800}
-        offset={isPad ? Math.max(insets.top, 20) + 56 : insets.top + 4}
+        duration={2200}
+        offset={
+          Boolean(currentHymnId) && !showFullPlayer && !readerFullscreen
+            ? miniPlayerBottom + resolvedMiniPlayerHeight + 10
+            : miniPlayerBottom + 12
+        }
         swipeToDismissDirection="up"
       />
       </View>

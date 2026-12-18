@@ -1602,8 +1602,8 @@ export default function HymnListScreen() {
     >
       <LinearGradient
         colors={[
-          isDarkMode ? 'rgba(1,1,1,0.92)' : 'rgba(250,245,238,0.95)',
-          isDarkMode ? 'rgba(1,1,1,0.0)' : 'rgba(250,245,238,0.0)',
+          isDarkMode ? 'rgba(1,1,1,0.92)' : 'rgba(252,249,242,0.95)',
+          isDarkMode ? 'rgba(1,1,1,0.0)' : 'rgba(252,249,242,0.0)',
         ]}
         style={[styles.statusBarScrim, { height: insets.top + 28 }]}
         pointerEvents="none"

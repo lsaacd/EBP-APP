@@ -42,6 +42,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeContext';
 import { usePlaylists } from '../../context/PlaylistsContext';
+import { useFavorites } from '../../context/FavoritesContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage, translateCategories } from '../../context/LanguageContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
@@ -50,7 +51,7 @@ import { getLocalizedHymn } from '../../data/alabanzasEnglish';
 import { hasHymnAudio } from '../../data/audioRegistry';
 import { fonts } from '../../theme/theme';
 import * as Haptics from '../../utils/haptics';
-import { showUndoToast } from '../../utils/toast';
+import { showSuccessToast, showUndoToast } from '../../utils/toast';
 import { useFriends } from '../../utils/friendsStore';
 import { communityError } from '../../utils/communityApi';
 import { churchDisplayName } from '../../utils/churchName';
@@ -90,6 +91,7 @@ export default function PlaylistDetailScreen() {
     addHymnToPlaylist,
     removeHymnFromPlaylist,
   } = usePlaylists();
+  const { isFavorite, toggleFavorite } = useFavorites();
   const { user, openAuthSheet } = useAuth();
   const { lists: friendLists, loading: friendsLoading, refresh: refreshFriends, sendPlaylist } = useFriends();
 
@@ -260,13 +262,18 @@ export default function PlaylistDetailScreen() {
     setRenameOpen(false);
   };
 
-  const handleRemoveHymn = (hymnId: string) => {
+  const handleRemoveHymn = (hymnId: string, hymnTitle?: string) => {
     if (!id) return;
     const pid = String(id);
     removeHymnFromPlaylist(pid, hymnId);
-    showUndoToast(t.removedFromPlaylist, t.undoAction, () => {
-      addHymnToPlaylist(pid, hymnId);
-    });
+    showUndoToast(
+      t.removedFromPlaylist,
+      t.undoAction,
+      () => {
+        addHymnToPlaylist(pid, hymnId);
+      },
+      hymnTitle,
+    );
   };
 
   const scrollY = useSharedValue(0);
@@ -697,7 +704,34 @@ export default function PlaylistDetailScreen() {
                   <SwipeToDeleteRow
                     rowBackgroundColor={canvasBg}
                     accessibilityDeleteLabel={t.favoritesRemoveFromPlaylist}
-                    onDelete={() => handleRemoveHymn(idStr)}
+                    deleteShortLabel={t.swipeRemove}
+                    leadingAction={{
+                      label: t.swipeFavorite,
+                      iosIcon: isFavorite(idStr) ? 'bookmark.slash' : 'bookmark.fill',
+                      androidIcon: isFavorite(idStr) ? 'bookmark-remove' : 'bookmark',
+                      color: isFavorite(idStr)
+                        ? isDarkMode
+                          ? '#48484A'
+                          : '#636366'
+                        : isDarkMode
+                          ? '#B87D22'
+                          : '#C68B2C',
+                      onPress: () => {
+                        const wasFav = isFavorite(idStr);
+                        toggleFavorite(idStr);
+                        if (wasFav) {
+                          showUndoToast(
+                            t.removedFromFavorites,
+                            t.undoAction,
+                            () => toggleFavorite(idStr),
+                            hymn.title,
+                          );
+                        } else {
+                          showSuccessToast(t.addedToFavorites, hymn.title);
+                        }
+                      },
+                    }}
+                    onDelete={() => handleRemoveHymn(idStr, hymn.title)}
                   >
                   <View
                     style={[
@@ -822,7 +856,7 @@ export default function PlaylistDetailScreen() {
                       }
                       onRemove={() => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                        handleRemoveHymn(idStr);
+                        handleRemoveHymn(idStr, hymn.title);
                       }}
                     />
                   </View>

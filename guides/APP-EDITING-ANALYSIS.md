@@ -1,5 +1,19 @@
 # App editing
 
+## December 18, 2026 — Aligned `Ajustes` over `Cuenta y nube`, Bottom Liquid Glass Undo Snackbar, Asymmetric Swipe-Right Quick Actions, Seamless Home/Tablet Surfaces & Muted Apple Maps Bento Card (`2.1.0-sdk58-1` iOS OTA #51)
+
+- **Changes (`himnario/components/screens/Settings.ios.tsx`, `himnario/app/(tabs)/settings/_layout.tsx`, `himnario/app/_layout.tsx`, `himnario/components/ToastCapsule.tsx`, `himnario/utils/toast.ts`, `himnario/components/SwipeToDeleteRow.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/PlaylistDetailScreen.tsx`, `himnario/app/(tabs)/home.tsx`, `himnario/app/(tabs)/hymns.tsx`, `himnario/app/(tabs)/favorites/_layout.tsx`, `himnario/app/church-identity.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/context/LanguageContext.tsx`):**
+  - Combined `Ajustes` and `Cuenta y nube` in a shared leading `<VStack>` inside the first SwiftUI `<Section header={...}>` on iOS 26 (keeping `leading: 20` fallback on pre-iOS 26) so `Ajustes` sits 0.0pt flush directly over `Cuenta y nube` with tight vertical spacing.
+  - Moved global `<Toaster>` to `position="bottom-center"` dynamically clearing the bottom tab bar and `MiniPlayer` (swipe down to dismiss), and redesigned `ToastCapsule` into an iOS 26 Liquid Glass bottom bar with contextual icons, single-line `message · description` text, bold `↩ Deshacer` pill, and a 4.2s Reanimated countdown hairline.
+  - Upgraded `SwipeToDeleteRow` to asymmetric actions: swipe left deletes (`#FF3B30` + Undo toast), while swipe right triggers a distinct spring-back quick action (`Lista` on Mis Favoritos hymns, `Reproducir` on Listas playlists, and `Favorito` toggle on PlaylistDetailScreen hymns).
+  - Fixed the Home bottom color mismatch on iPhone & tablets (`rootBackgroundColor = #EAEAEF/#000000`, `flexGrow: 1` on `ScrollView` & last `Himnos Recientes` band, `-600pt` top `#FFFFFF/#010101` overscroll cap) plus matched backgrounds across `Settings`, `Favorites`, `Hymns`, `CommunityHub`, and `church-identity`.
+  - Upgraded `CommunityHub`'s Map Bento Card to native iOS `mapType="mutedStandard"` with Light/Dark adaptive styling, generous `* 2.15` framing, top-right non-colliding Liquid Glass count chip, bottom fade gradient into the `24pt` rounded footer (`MAPA VERIFICADO · EBP`, `Tu iglesia · <name>`, compact `Explorar ↗`), and scroll-faded hero text preventing Dynamic Island overlap.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #51 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a28a15-60ef-78cd-9c79-d91dc097952e`** (group `3b39cc00-4450-4ab7-8e02-cc1fb0ff702b`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,544` files), and Metro iOS export (`2,694` modules, `144` assets). On-device TestFlight `2.1.0` check pending owner verification.
+
+---
+
 ## December 18, 2026 — Decluttered `Mi perfil` & Member Preview Buttons, Fixed `Ajustes` Alignment & Durable On-Device Playlist Covers (`2.1.0-sdk58-1` iOS OTA #50)
 
 - **Changes (`himnario/app/my-profile.tsx`, `himnario/components/screens/MyProfileOverview.ios.tsx`, `himnario/components/screens/ProfileSubPages.ios.tsx`, `himnario/app/member/[id].tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/utils/playlistCovers.ts`, `himnario/components/CreatePlaylistModal.tsx`, `himnario/context/PlaylistsContext.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/PlaylistDetailScreen.tsx`):**

@@ -50,7 +50,7 @@ import {
 } from '../../data/hymnCovers';
 import { fonts } from '../../theme/theme';
 import * as Haptics from '../../utils/haptics';
-import { showSuccessToast, showUndoToast } from '../../utils/toast';
+import { showInfoToast, showSuccessToast, showUndoToast } from '../../utils/toast';
 import TactilePressable from '../TactilePressable';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
@@ -474,6 +474,14 @@ export default function FavoritesScreen() {
             <SwipeToDeleteRow
               rowBackgroundColor={canvasBg}
               accessibilityDeleteLabel={t.favoritesRemoveFromFavorites}
+              deleteShortLabel={t.swipeRemove}
+              leadingAction={{
+                label: t.swipeAddToPlaylist,
+                iosIcon: 'text.badge.plus',
+                androidIcon: 'playlist-add',
+                color: isDarkMode ? '#8C272B' : '#6E1619',
+                onPress: () => setPlaylistModalHymnId(idStr),
+              }}
               onDelete={() => {
                 toggleFavorite(idStr);
                 showUndoToast(
@@ -787,6 +795,20 @@ export default function FavoritesScreen() {
               rowBackgroundColor={canvasBg}
               borderRadius={10}
               accessibilityDeleteLabel={t.deletePlaylist}
+              deleteShortLabel={t.delete}
+              leadingAction={{
+                label: t.favoritesPlay,
+                iosIcon: 'play.fill',
+                androidIcon: 'play-arrow',
+                color: isDarkMode ? '#2B7A54' : '#247A4F',
+                onPress: () => {
+                  if (playableCount === 0) {
+                    showInfoToast(t.favoritesNoAudioAlert);
+                  } else {
+                    handlePlayPlaylistFromCard(playlist, false);
+                  }
+                },
+              }}
               onDelete={() => {
                 const deletedCopy = { ...playlist, hymnIds: [...playlist.hymnIds] };
                 deletePlaylist(playlist.id);

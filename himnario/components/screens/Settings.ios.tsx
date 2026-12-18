@@ -275,39 +275,64 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
     ...(scrollGeometryModifier ? [scrollGeometryModifier] : []),
   ];
 
+  const isIOS26 = parseInt(String(Platform.Version), 10) >= 26;
   const stickyBarTop = isPad ? Math.max(insets.top, 20) + 48 : insets.top;
+  const settingsCanvasBg = isDarkMode ? '#000000' : '#F2F2F7';
 
   return (
-    <View style={settingsStyles.root}>
+    <View style={[settingsStyles.root, { backgroundColor: settingsCanvasBg }]}>
       <Host
         style={settingsStyles.root}
         colorScheme={scheme}
         seedColor={symbolTint}
       >
         <Form modifiers={formModifiers}>
-          {/* ─── Large Title aligned flush with inset-grouped card edge & balanced top spacing ─── */}
-          <Section modifiers={[listSectionMargins({ edges: 'top', length: 0 })]}>
-            <Text
-              modifiers={[
-                font({ size: 34, weight: 'bold' }),
-                foregroundStyle(primaryStyle),
-                listRowBackground('clear'),
-                listRowInsets({
-                  top: isPad ? 52 : 12,
-                  leading: 0,
-                  bottom: 4,
-                  trailing: 0,
-                }),
-              ]}
-            >
-              {t.tabSettings}
-            </Text>
-          </Section>
+          {/* ─── Pre-iOS 26 fallback large title (prevents automatic uppercase in iOS 17–18 section headers) ─── */}
+          {!isIOS26 ? (
+            <Section modifiers={[listSectionMargins({ edges: 'top', length: 0 })]}>
+              <Text
+                modifiers={[
+                  font({ size: 34, weight: 'bold' }),
+                  foregroundStyle(primaryStyle),
+                  listRowBackground('clear'),
+                  listRowInsets({
+                    top: isPad ? 52 : 6,
+                    leading: 20,
+                    bottom: 0,
+                    trailing: 20,
+                  }),
+                ]}
+              >
+                {t.tabSettings}
+              </Text>
+            </Section>
+          ) : null}
 
-          {/* ─── Account & Cloud ─── */}
+          {/* ─── Account & Cloud (on iOS 26, shares one leading VStack header with "Ajustes" so both align 0.0pt flush) ─── */}
           <Section
-            title={t.accountSectionLabel}
-            modifiers={[listSectionMargins({ edges: 'top', length: 6 })]}
+            title={isIOS26 ? undefined : t.accountSectionLabel}
+            header={
+              isIOS26 ? (
+                <VStack
+                  alignment="leading"
+                  spacing={14}
+                  modifiers={[padding({ top: isPad ? 48 : 8, bottom: 2 })]}
+                >
+                  <Text
+                    modifiers={[
+                      font({ size: 34, weight: 'bold' }),
+                      foregroundStyle(primaryStyle),
+                    ]}
+                  >
+                    {t.tabSettings}
+                  </Text>
+                  <Text>{t.accountSectionLabel}</Text>
+                </VStack>
+              ) : undefined
+            }
+            modifiers={[
+              listSectionMargins({ edges: 'top', length: isIOS26 ? 0 : 4 }),
+            ]}
             footer={user ? undefined : <Text>{t.authSettingsCardHint}</Text>}
           >
             {user ? (

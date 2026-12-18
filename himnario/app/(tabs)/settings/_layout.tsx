@@ -18,6 +18,9 @@ export default function SettingsLayout() {
       screenOptions={{
         headerShown: false,
         statusBarStyle: showFullPlayer || isDarkMode ? 'light' : 'dark',
+        contentStyle: {
+          backgroundColor: isDarkMode ? '#000000' : '#F2F2F7',
+        },
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
