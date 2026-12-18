@@ -1,5 +1,17 @@
 # App editing
 
+## December 17, 2026 — Maximized Always-Filled 32pt Tab Icons, Stretchy Overscroll Church Hero, Live Web-Style Map Bento Card & Duplicate Cleanup (`2.1.0-sdk58-1` iOS OTA #48)
+
+- **Changes (`himnario/app/(tabs)/_layout.tsx`, `himnario/assets/images/ios-tabs/tab-*-filled*.png`, `himnario/components/TemploMayorArtwork.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/components/AuthSheetSwiftUI.tsx`, `himnario/components/AuthSheet.tsx`, `himnario/components/screens/MyProfileOverview.ios.tsx`, `himnario/context/LanguageContext.tsx`):**
+  - Normalized all 5 filled tab PNGs (`home`, `hymns`, `favorites`, `church`, `settings`) to maximum crisp optical size (`88–92px` in `96×96` `@3x`) and switched all 5 tabs on iOS and Android to always-filled icons with native iOS 26 system font.
+  - Replaced `<RefreshControl>` on `CommunityHub` with silent focus refresh + infinite top sky cap + stretchy overscroll animation, and raised `TemploMayorArtwork` sky headroom (`viewTop = -252`, `heroHeight 516pt+`) so Motto & chip sit cleanly above the roof crown with zero overlap.
+  - Added a live web-style Apple Maps Bento Card (`MapView` + Fabric-safe `church-pin` markers + `Mapa verificado · EBP` badge + `Abrir mapa →` footer) directly below the hero fade, and removed duplicate church buttons from `CommunityHub`, `AuthSheetSwiftUI`, `AuthSheet`, and `MyProfileOverview.ios`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #48 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a28758-02dd-7285-a4f1-be6a180b5c0b`** (group `e69b0bba-43cc-4fe1-8340-d3e949a06664`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors; `0` warnings on `CommunityHub.tsx`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,540` files), and Metro iOS export (`2,685` modules, `129` assets). On-device TestFlight `2.1.0` check pending owner verification.
+
+---
+
 ## December 17, 2026 — Restore Full-Size 32pt PNG Tab Icons, Always-Filled Apple Books Home & Native iOS Tab Bar Font (`2.1.0-sdk58-1` iOS OTA #47)
 
 - **Changes (`himnario/app/(tabs)/_layout.tsx`):**

@@ -2,25 +2,25 @@
  * CommunityHub (`/(tabs)/community`) — Dedicated 5th tab ("Iglesia" / "Church").
  *
  * Features:
- * - Full-bleed edge-to-edge Templo Mayor SVG hero extending behind the status bar
- *   with a smooth entrance fade, 120Hz scroll-linked parallax, centered church motto,
- *   and a seamless bottom gradient melt into the page surface.
- * - Floating "Buscar tu iglesia" pill anchoring the base of the artwork -> `/churches`.
- * - 1-tap access to Comunidad (Amistades, Notificaciones with live badges),
- *   Mi Servicio y Perfil (Mi iglesia, Ministerio, Coro, Bloqueados),
- *   Nuestra Iglesia (Mapa de Iglesias, Nombre/Lema/Fundamento/Finalidad),
- *   and Admin Moderation (strictly gated).
+ * - Stretchy full-bleed Templo Mayor SVG hero extending seamlessly behind the status bar
+ *   (zero overscroll gap/spinner, 120Hz parallax, generous sky headroom above the crown,
+ *   centered motto + "Read identity & purpose" chip, melting softly into the page surface).
+ * - Web-inspired live Apple Maps Bento Card showing verified church pins & user's home
+ *   church -> 1-tap open into `/churches`.
+ * - 1-tap inset-grouped hub for Comunidad (Amistades, Notificaciones with live badges),
+ *   Mi Servicio y Perfil (Mi iglesia, Ministerio, Coro, Bloqueados), and Admin Moderation.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
+  Image,
   Platform,
   Pressable,
-  RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import MapView, { Marker, type Region } from 'react-native-maps';
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
@@ -40,8 +40,10 @@ import { useNowPlaying } from '../../context/NowPlayingContext';
 import { useFriends } from '../../utils/friendsStore';
 import { useNotifications } from '../../utils/notificationsStore';
 import { useApprovedChoirs } from '../../utils/choirsStore';
+import { useCommunityApi } from '../../utils/communityApi';
 import { MINISTRIES, choirDisplayName } from '../../data/communityRules';
 import { churchDisplayName } from '../../utils/churchName';
+import { NIGHT_3D_ANDROID_MAP_STYLE } from '../churches/MapLayersPopover';
 import * as Haptics from '../../utils/haptics';
 import TemploMayorArtwork from '../TemploMayorArtwork';
 import AppMenuIcon from '../AppMenuIcon';
@@ -49,6 +51,27 @@ import TabSwipeWrapper from '../TabSwipeWrapper';
 
 const IS_IOS = Platform.OS === 'ios';
 const IS_IPAD = IS_IOS && Boolean((Platform as any).isPad);
+
+const CHURCH_PIN_IMG = require('../../assets/images/church-pin.png');
+const CHURCH_PIN_SELECTED_IMG = require('../../assets/images/church-pin-selected.png');
+
+interface PreviewChurch {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  city?: string | null;
+  state?: string | null;
+}
+
+const DEFAULT_MAP_REGION: Region = {
+  latitude: 30.0,
+  longitude: -107.0,
+  latitudeDelta: 24,
+  longitudeDelta: 26,
+};
+
+let cachedPreviewChurches: PreviewChurch[] | null = null;
 
 interface HubRowProps {
   title: string;
@@ -116,13 +139,7 @@ function HubRow({
 
       <View style={styles.rowTrailing}>
         {detail ? (
-          <Text
-            style={[
-              styles.rowDetail,
-              { color: mutedColor },
-            ]}
-            numberOfLines={1}
-          >
+          <Text style={[styles.rowDetail, { color: mutedColor }]} numberOfLines={1}>
             {detail}
           </Text>
         ) : null}
@@ -154,7 +171,7 @@ export default function CommunityHub() {
   const insets = useSafeAreaInsets();
   const { theme, isDarkMode } = useTheme();
   const { language, t } = useLanguage();
-  const { user, refreshUser, openAuthSheet } = useAuth();
+  const { user, openAuthSheet } = useAuth();
   const { currentHymnId, showFullPlayer } = useNowPlaying();
   const {
     lists: friendsLists,
@@ -166,23 +183,91 @@ export default function CommunityHub() {
     refreshIfStale: refreshNotifications,
   } = useNotifications();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
+  const api = useCommunityApi();
 
   const es = language !== 'en';
   const scrollViewRef = useRef<any>(null);
+  const mapRef = useRef<MapView | null>(null);
   const scrollY = useSharedValue(0);
-  const [refreshing, setRefreshing] = useState(false);
+  const [previewChurches, setPreviewChurches] = useState<PreviewChurch[]>(
+    cachedPreviewChurches ?? [],
+  );
 
   const hasMiniPlayer = Boolean(currentHymnId) && !showFullPlayer;
-  const bottomClearance = Math.max(insets.bottom, 20) + (hasMiniPlayer ? 148 : 96);
+  const bottomClearance = Math.max(insets.bottom, 20) + (hasMiniPlayer ? 148 : 104);
   const ipadTopOffset = IS_IPAD ? 48 : 0;
-  const heroHeight = Math.max(468, Math.round(insets.top + ipadTopOffset + 416));
+  // Tall, airy hero leaves generous open sky above the Templo Mayor roof crown
+  const heroHeight = Math.max(516, Math.round(insets.top + ipadTopOffset + 456));
+
+  // Silently keep community badges fresh when focusing this tab (no jarring pull-to-refresh gap)
+  useFocusEffect(
+    useCallback(() => {
+      if (user) {
+        void refreshFriends();
+        void refreshNotifications();
+      }
+    }, [user, refreshFriends, refreshNotifications]),
+  );
+
+  // Load verified churches once for the live Map Bento Card
+  useEffect(() => {
+    if (cachedPreviewChurches && cachedPreviewChurches.length > 0) return;
+    let cancelled = false;
+    void api<{ churches?: PreviewChurch[] }>('/churches')
+      .then((res) => {
+        if (cancelled) return;
+        const valid = (res.churches || []).filter(
+          (c) =>
+            typeof c.lat === 'number' &&
+            typeof c.lng === 'number' &&
+            Number.isFinite(c.lat) &&
+            Number.isFinite(c.lng),
+        );
+        cachedPreviewChurches = valid;
+        setPreviewChurches(valid);
+      })
+      .catch(() => {
+        // Non-blocking: card still renders map & opens full directory cleanly
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
+
+  // Compute the ideal map viewport: focus on user's saved home church when available
+  const homeChurchId = user?.churchId ?? null;
+  const mapRegion = useMemo<Region>(() => {
+    if (homeChurchId && previewChurches.length > 0) {
+      const home = previewChurches.find((c) => c.id === homeChurchId);
+      if (home) {
+        return {
+          latitude: home.lat,
+          longitude: home.lng,
+          latitudeDelta: 0.22,
+          longitudeDelta: 0.22,
+        };
+      }
+    }
+    if (previewChurches.length > 0) {
+      const lats = previewChurches.map((c) => c.lat);
+      const lngs = previewChurches.map((c) => c.lng);
+      const minLat = Math.min(...lats);
+      const maxLat = Math.max(...lats);
+      const minLng = Math.min(...lngs);
+      const maxLng = Math.max(...lngs);
+      return {
+        latitude: (minLat + maxLat) / 2,
+        longitude: (minLng + maxLng) / 2,
+        latitudeDelta: Math.max(4, (maxLat - minLat) * 1.35),
+        longitudeDelta: Math.max(4, (maxLng - minLng) * 1.35),
+      };
+    }
+    return DEFAULT_MAP_REGION;
+  }, [previewChurches, homeChurchId]);
 
   useEffect(() => {
-    if (user) {
-      void refreshFriends();
-      void refreshNotifications();
-    }
-  }, [user, refreshFriends, refreshNotifications]);
+    mapRef.current?.animateToRegion(mapRegion, 350);
+  }, [mapRegion]);
 
   // Android: tapping active tab scrolls to top
   useEffect(() => {
@@ -207,57 +292,45 @@ export default function CommunityHub() {
     }, [router]),
   );
 
-  const handleRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      if (user) {
-        await Promise.all([
-          refreshUser(),
-          refreshFriends(0),
-          refreshNotifications(0),
-        ]);
-      }
-    } catch {
-      // Ignore refresh network hiccups
-    } finally {
-      setRefreshing(false);
-    }
-  }, [user, refreshUser, refreshFriends, refreshNotifications]);
-
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
       scrollY.value = event.contentOffset.y;
     },
   });
 
-  // 120Hz parallax + overscroll pull-down zoom + gentle scroll-away fade on the SVG hero
+  // Seamless stretchy overscroll (like Hallow) + gentle parallax on scroll down
   const artworkAnimStyle = useAnimatedStyle(() => {
     const y = scrollY.value;
-    const scale =
-      y < 0
-        ? interpolate(y, [-140, 0], [1.14, 1], Extrapolation.CLAMP)
-        : 1;
-    const translateY =
-      y < 0
-        ? y * 0.45
-        : interpolate(y, [0, heroHeight], [0, heroHeight * 0.24], Extrapolation.CLAMP);
+    if (y < 0) {
+      const stretch = 1 + Math.min(-y, 260) / heroHeight;
+      return {
+        opacity: 1,
+        transform: [{ translateY: y * 0.5 }, { scale: stretch }],
+      };
+    }
+    const translateY = interpolate(
+      y,
+      [0, heroHeight],
+      [0, heroHeight * 0.2],
+      Extrapolation.CLAMP,
+    );
     const opacity = interpolate(
       y,
-      [0, heroHeight * 0.72, heroHeight],
-      [1, 0.88, 0.35],
+      [0, heroHeight * 0.78, heroHeight],
+      [1, 0.9, 0.42],
       Extrapolation.CLAMP,
     );
     return {
       opacity,
-      transform: [{ translateY }, { scale }],
+      transform: [{ translateY }, { scale: 1 }],
     };
   });
 
-  // Floating sticky header fades in cleanly once the user scrolls past the sky motto
+  // Floating sticky header fades in cleanly once scrolled past the hero
   const stickyHeaderAnimStyle = useAnimatedStyle(() => ({
     opacity: interpolate(
       scrollY.value,
-      [heroHeight - 170, heroHeight - 95],
+      [heroHeight - 150, heroHeight - 75],
       [0, 1],
       Extrapolation.CLAMP,
     ),
@@ -268,7 +341,7 @@ export default function CommunityHub() {
       {
         translateY: interpolate(
           scrollY.value,
-          [heroHeight - 170, heroHeight - 95],
+          [heroHeight - 150, heroHeight - 75],
           [6, 0],
           Extrapolation.CLAMP,
         ),
@@ -277,10 +350,11 @@ export default function CommunityHub() {
   }));
 
   // Surface tokens — pageBg MUST match TemploMayorArtwork fadeToColor for zero seam
+  const skyTopColor = isDarkMode ? '#1F132B' : '#D6E2F0';
   const pageBg = isDarkMode ? '#010101' : IS_IOS ? '#F2F2F7' : '#FAF7F2';
   const cardBg = isDarkMode ? '#1C1C1E' : '#FFFFFF';
   const cardBorder = isDarkMode
-    ? 'rgba(255,255,255,0.08)'
+    ? 'rgba(255,255,255,0.09)'
     : 'rgba(0,0,0,0.06)';
   const textColor = isDarkMode ? '#FFFFFF' : '#111111';
   const mutedColor = isDarkMode ? 'rgba(235,235,245,0.62)' : '#6E6E73';
@@ -340,22 +414,21 @@ export default function CommunityHub() {
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void handleRefresh()}
-            tintColor={isDarkMode ? '#FFFFFF' : theme.primary}
-            progressViewOffset={insets.top + 16}
-          />
-        }
+        bounces={true}
       >
-        {/* ─── Full-Bleed Edge-to-Edge Templo Mayor Hero (bleeds behind status bar + melts into pageBg) ─── */}
+        {/* Seamless sky extension above y=0 so rubber-band pull-down never shows a grey/white gap */}
+        <View
+          pointerEvents="none"
+          style={[styles.overscrollSkyCap, { backgroundColor: skyTopColor }]}
+        />
+
+        {/* ─── Full-Bleed Stretchy Templo Mayor Hero (bleeds behind status bar + melts cleanly into pageBg) ─── */}
         <View
           style={[
             styles.heroStage,
             {
               height: heroHeight,
-              backgroundColor: isDarkMode ? '#1F132B' : '#D6E2F0',
+              backgroundColor: skyTopColor,
             },
           ]}
         >
@@ -371,15 +444,14 @@ export default function CommunityHub() {
             />
           </Reanimated.View>
 
-          {/* Hero Foreground Overlay: Top Title + Sky Motto + Bottom Search Pill */}
+          {/* Hero Foreground: Top Title + Sky Motto positioned strictly above the Templo Mayor roof */}
           <View
             style={[
               styles.heroOverlay,
               IS_IPAD && styles.tabletCenter,
-              { paddingTop: insets.top + ipadTopOffset + 10 },
+              { paddingTop: insets.top + ipadTopOffset + 6 },
             ]}
           >
-            {/* Top-left large title inside the open sky */}
             <View style={styles.heroTopBar}>
               <Text
                 style={[
@@ -392,7 +464,6 @@ export default function CommunityHub() {
               </Text>
             </View>
 
-            {/* Centered Sky Motto Block (tapping opens full-screen /church-identity) */}
             <Pressable
               onPress={openChurchIdentity}
               accessibilityRole="button"
@@ -431,9 +502,9 @@ export default function CommunityHub() {
                   {
                     backgroundColor: isDarkMode
                       ? 'rgba(255,255,255,0.14)'
-                      : 'rgba(255,255,255,0.68)',
+                      : 'rgba(255,255,255,0.74)',
                     borderColor: isDarkMode
-                      ? 'rgba(255,255,255,0.20)'
+                      ? 'rgba(255,255,255,0.22)'
                       : 'rgba(92,53,56,0.14)',
                   },
                 ]}
@@ -457,52 +528,139 @@ export default function CommunityHub() {
                 />
               </View>
             </Pressable>
-
-            {/* Spacer lets the Templo Mayor facade shine cleanly in the middle */}
-            <View style={styles.heroArtworkSpacer} pointerEvents="none" />
-
-            {/* Floating White Search Pill straddling the soft bottom fade */}
-            <Pressable
-              onPress={openChurchesMap}
-              accessibilityRole="button"
-              accessibilityLabel={t.churchTabSearchPlaceholder}
-              style={({ pressed }) => [
-                styles.searchPill,
-                isDarkMode ? styles.searchPillDark : styles.searchPillLight,
-                pressed && {
-                  opacity: 0.92,
-                  transform: [{ scale: 0.985 }],
-                },
-              ]}
-            >
-              <AppMenuIcon
-                ios="magnifyingglass"
-                android="search"
-                size={18}
-                containerSize={22}
-                weight="semibold"
-                color="#7A1C1C"
-              />
-              <Text style={styles.searchPillText} numberOfLines={1}>
-                {t.churchTabSearchPlaceholder}
-              </Text>
-              <AppMenuIcon
-                ios="map"
-                android="map"
-                size={16}
-                containerSize={20}
-                weight="medium"
-                color="rgba(27,23,38,0.48)"
-              />
-            </Pressable>
           </View>
         </View>
 
-        {/* ─── Inset-Grouped Sections Below the Seamless Fade ─── */}
+        {/* ─── Content Below the Seamless Hero Melt ─── */}
         <View style={[styles.sectionsWrap, IS_IPAD && styles.tabletCenter]}>
+          {/* 1. Web-Style Live Apple Maps Bento Card (Verified Congregations -> /churches) */}
+          <Pressable
+            onPress={openChurchesMap}
+            accessibilityRole="button"
+            accessibilityLabel={t.churchTabSearchPlaceholder}
+            style={({ pressed }) => [
+              styles.mapBentoCard,
+              {
+                backgroundColor: cardBg,
+                borderColor: cardBorder,
+              },
+              isDarkMode ? styles.cardShadowDark : styles.cardShadowLight,
+              pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] },
+            ]}
+          >
+            <View style={styles.mapCanvasWrap} pointerEvents="none">
+              <MapView
+                ref={mapRef}
+                style={StyleSheet.absoluteFill}
+                initialRegion={mapRegion}
+                userInterfaceStyle={isDarkMode ? 'dark' : 'light'}
+                customMapStyle={
+                  Platform.OS === 'android' && isDarkMode
+                    ? NIGHT_3D_ANDROID_MAP_STYLE
+                    : undefined
+                }
+                scrollEnabled={false}
+                zoomEnabled={false}
+                rotateEnabled={false}
+                pitchEnabled={false}
+                showsCompass={false}
+                showsScale={false}
+                showsUserLocation={false}
+                toolbarEnabled={false}
+                liteMode={Platform.OS === 'android'}
+              >
+                {previewChurches.slice(0, 60).map((ch) => {
+                  const isHome = Boolean(user?.churchId && ch.id === user.churchId);
+                  return (
+                    <Marker
+                      key={ch.id}
+                      coordinate={{ latitude: ch.lat, longitude: ch.lng }}
+                      anchor={{ x: 0.5, y: 0.88 }}
+                      tracksViewChanges={false}
+                      zIndex={isHome ? 20 : 1}
+                    >
+                      <View collapsable={false}>
+                        <Image
+                          source={isHome ? CHURCH_PIN_SELECTED_IMG : CHURCH_PIN_IMG}
+                          style={{ width: isHome ? 34 : 26, height: isHome ? 30 : 23 }}
+                          resizeMode="contain"
+                          fadeDuration={0}
+                        />
+                      </View>
+                    </Marker>
+                  );
+                })}
+              </MapView>
+
+              {/* Top-left floating badge matching website `ios-map-box` */}
+              <View
+                style={[
+                  styles.mapFloatingBadge,
+                  {
+                    backgroundColor: isDarkMode
+                      ? 'rgba(20,20,24,0.82)'
+                      : 'rgba(255,255,255,0.90)',
+                    borderColor: isDarkMode
+                      ? 'rgba(255,255,255,0.14)'
+                      : 'rgba(0,0,0,0.08)',
+                  },
+                ]}
+              >
+                <View style={styles.mapBadgeDot} />
+                <Text
+                  style={[
+                    styles.mapBadgeText,
+                    { color: isDarkMode ? '#FFFFFF' : '#1C1C1E' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {t.churchTabMapBadge}
+                </Text>
+              </View>
+            </View>
+
+            {/* Bottom bento footer bar */}
+            <View
+              style={[
+                styles.mapBentoFoot,
+                { borderTopColor: dividerColor },
+              ]}
+            >
+              <View style={styles.mapFootTextCol}>
+                <Text style={[styles.mapFootTitle, { color: textColor }]} numberOfLines={1}>
+                  {t.churchTabSearchPlaceholder}
+                </Text>
+                <Text style={[styles.mapFootSub, { color: mutedColor }]} numberOfLines={1}>
+                  {user?.churchName
+                    ? `${churchDisplayName(user.churchName)} · ${t.churchTabMapSubtitle}`
+                    : t.churchTabMapSubtitle}
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.mapOpenPill,
+                  { backgroundColor: theme.primary },
+                ]}
+              >
+                <Text style={[styles.mapOpenPillText, { color: theme.onPrimary }]}>
+                  {t.churchTabOpenMap}
+                </Text>
+                <AppMenuIcon
+                  ios="arrow.right"
+                  android="arrow-forward"
+                  size={12}
+                  containerSize={14}
+                  weight="semibold"
+                  color={theme.onPrimary}
+                />
+              </View>
+            </View>
+          </Pressable>
+
+          {/* 2. Comunidad & Mi Servicio y Perfil (or Guest Sign-In Card) */}
           {user ? (
             <>
-              {/* 1. Comunidad (Amistades & Notificaciones) */}
               <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>
                 {t.communitySectionTitle}
               </Text>
@@ -532,7 +690,6 @@ export default function CommunityHub() {
                 />
               </View>
 
-              {/* 2. Mi Servicio y Perfil (Mi iglesia, Ministerio, Coro, Bloqueados) */}
               <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>
                 {t.churchTabServiceSection}
               </Text>
@@ -577,7 +734,6 @@ export default function CommunityHub() {
               </View>
             </>
           ) : (
-            /* Guest Sign-In Prompt Card */
             <View
               style={[
                 styles.guestCard,
@@ -629,35 +785,7 @@ export default function CommunityHub() {
             </View>
           )}
 
-          {/* 3. Nuestra Iglesia (Always available for guests & members) */}
-          <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>
-            {t.churchTabDirectorySection}
-          </Text>
-          <View
-            style={[
-              styles.cardGroup,
-              { backgroundColor: cardBg, borderColor: cardBorder },
-            ]}
-          >
-            <HubRow
-              title={t.churchTabExploreMap}
-              iosIcon="map"
-              androidIcon="map"
-              detail={t.profileMap}
-              onPress={openChurchesMap}
-              isFirst
-              {...sharedRowProps}
-            />
-            <HubRow
-              title={t.doctrineCardTitle}
-              iosIcon="book.closed"
-              androidIcon="menu-book"
-              onPress={openChurchIdentity}
-              {...sharedRowProps}
-            />
-          </View>
-
-          {/* 4. Administración (Strictly gated for Admin) */}
+          {/* 3. Administración (Strictly gated for Admin) */}
           {isAdmin ? (
             <>
               <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>
@@ -713,12 +841,7 @@ export default function CommunityHub() {
             ]}
           />
         )}
-        <View
-          style={[
-            styles.stickyBorder,
-            { backgroundColor: dividerColor },
-          ]}
-        />
+        <View style={[styles.stickyBorder, { backgroundColor: dividerColor }]} />
         <Reanimated.View style={[styles.stickyTitleWrap, stickyTitleAnimStyle]}>
           <Text style={[styles.stickyTitle, { color: textColor }]} numberOfLines={1}>
             {t.tabChurch}
@@ -743,22 +866,27 @@ const styles = StyleSheet.create({
     maxWidth: 680,
     alignSelf: 'center',
   },
+  overscrollSkyCap: {
+    position: 'absolute',
+    top: -600,
+    left: 0,
+    right: 0,
+    height: 606,
+  },
   heroStage: {
     width: '100%',
-    overflow: 'hidden',
+    overflow: 'visible',
     position: 'relative',
   },
   heroOverlay: {
-    flex: 1,
     paddingHorizontal: 20,
-    paddingBottom: 14,
-    justifyContent: 'space-between',
+    alignItems: 'stretch',
   },
   heroTopBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 12,
   },
   heroScreenTitle: {
     ...fonts.roundedBold,
@@ -798,63 +926,112 @@ const styles = StyleSheet.create({
     maxWidth: 330,
   },
   mottoChip: {
-    marginTop: 4,
+    marginTop: 5,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },
   mottoChipText: {
     ...fonts.sansSemiBold,
-    fontSize: 12,
+    fontSize: 12.5,
     letterSpacing: -0.1,
-  },
-  heroArtworkSpacer: {
-    flex: 1,
-    minHeight: 152,
-  },
-  searchPill: {
-    height: 52,
-    borderRadius: 999,
-    backgroundColor: '#FFFFFF',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 18,
-    gap: 10,
-  },
-  searchPillLight: {
-    shadowColor: '#1B1726',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    elevation: 4,
-  },
-  searchPillDark: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.36,
-    shadowRadius: 16,
-    elevation: 5,
-  },
-  searchPillText: {
-    ...fonts.sansMedium,
-    flex: 1,
-    fontSize: 16,
-    color: '#3A3A3C',
   },
   sectionsWrap: {
     paddingHorizontal: 16,
-    paddingTop: 10,
+    marginTop: -6,
+  },
+  // Web-inspired Apple Maps Bento Card
+  mapBentoCard: {
+    borderRadius: 20,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  cardShadowLight: {
+    shadowColor: '#1B1726',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 3,
+  },
+  cardShadowDark: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.34,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+  mapCanvasWrap: {
+    width: '100%',
+    height: 192,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  mapFloatingBadge: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  mapBadgeDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#6E1619',
+  },
+  mapBadgeText: {
+    ...fonts.sansSemiBold,
+    fontSize: 11.5,
+    letterSpacing: -0.1,
+  },
+  mapBentoFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  mapFootTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  mapFootTitle: {
+    ...fonts.sansSemiBold,
+    fontSize: 16,
+    letterSpacing: -0.2,
+  },
+  mapFootSub: {
+    ...fonts.sansRegular,
+    fontSize: 13,
+  },
+  mapOpenPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  mapOpenPillText: {
+    ...fonts.sansSemiBold,
+    fontSize: 13,
   },
   sectionHeader: {
     ...fonts.sansSemiBold,
     fontSize: 12.5,
     letterSpacing: 0.4,
     textTransform: 'uppercase',
-    marginTop: 18,
+    marginTop: 22,
     marginBottom: 7,
     marginLeft: 14,
   },
@@ -908,7 +1085,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   guestCard: {
-    marginTop: 14,
+    marginTop: 18,
     borderRadius: 18,
     padding: 20,
     borderWidth: StyleSheet.hairlineWidth,

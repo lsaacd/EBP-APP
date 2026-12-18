@@ -398,13 +398,6 @@ export default function MyProfileOverviewIOS({
           {navRow(t.profileMyChurch, 'building.columns', churchLabel, () =>
             onOpenSection('church-location'),
           )}
-          {navRow(t.profileChurches, 'map', t.profileMap, () => {
-            router.push(
-              (user.churchId
-                ? `/churches?id=${encodeURIComponent(user.churchId)}`
-                : '/churches') as any,
-            );
-          })}
           {navRow(t.profileBlocked, 'hand.raised', null, () => onOpenSection('blocks'))}
         </Section>
 

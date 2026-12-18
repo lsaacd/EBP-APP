@@ -417,7 +417,6 @@ function AuthSheetSwiftUIContent({
 
   const appMenuSection = (
     <Section title={t.authQuickAccessTitle}>
-      {renderMenuButtonRow(t.profileChurches, 'map', onOpenChurches, t.profileMap)}
       {renderMenuButtonRow(t.accountScanQrCode, 'qrcode.viewfinder', onOpenScanQr)}
       {renderMenuButtonRow(t.tabSettings, 'gearshape', onOpenSettings)}
       {renderMenuButtonRow(t.accountShareApp, 'square.and.arrow.up', onOpenShareApp)}

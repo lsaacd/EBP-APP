@@ -1,5 +1,17 @@
 # Native builds and updates
 
+## December 17, 2026 — Maximized Always-Filled 32pt Tab Icons, Stretchy Overscroll Church Hero, Live Web-Style Map Bento Card & Duplicate Cleanup (`2.1.0-sdk58-1` iOS OTA #48)
+
+- **Changes (`himnario/app/(tabs)/_layout.tsx`, `himnario/assets/images/ios-tabs/tab-*-filled*.png`, `himnario/components/TemploMayorArtwork.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/components/AuthSheetSwiftUI.tsx`, `himnario/components/AuthSheet.tsx`, `himnario/components/screens/MyProfileOverview.ios.tsx`, `himnario/context/LanguageContext.tsx`):**
+  - **Maximized Always-Filled 32pt Tab Icons:** Scaled all 5 filled tab PNGs (`home`, `hymns`, `favorites`, `church`, `settings` at `@1x`/`@2x`/`@3x`) to fill their full `96×96` frame uniformly (`88–92px` optical span), switched all 5 tabs on iOS and Android to always-filled icons tinting to Sacred Ink red in Light Mode (`#ffffff` in Dark Mode), and kept Apple's authentic native iOS 26 tab bar font.
+  - **Stretchy Zero-Gap Overscroll Hero & Clear Sky Headroom:** Removed `<RefreshControl>` (replaced with silent focus refresh), added an infinite sky backdrop cap + stretchy overscroll scaling so pulling down stretches the sky cleanly behind the status bar with zero grey seam/spinner, and raised `TemploMayorArtwork` (`viewTop = -252`) + `heroHeight` (`516pt+`) so the Motto & `"Read identity & purpose ›"` chip float completely in clear sky above the sanctuary crown.
+  - **Web-Style Live Apple Maps Bento Card:** Added a live Light/Dark adaptive `<MapView>` card directly beneath the hero fade (modeled on `docs/index.html`'s `ios-map-box`) with Fabric-safe `church-pin` markers centered on the user's home church or verified congregations, floating **`Mapa verificado · EBP`** pill badge, and **`Buscar tu iglesia`** / **`Abrir mapa →`** footer opening `/churches` without hijacking vertical scroll.
+  - **Removed Duplicate Church Buttons:** Removed the duplicate `NUESTRA IGLESIA` section at the bottom of `CommunityHub.tsx` and removed duplicate `Iglesias (Mapa)` rows from `AuthSheetSwiftUI.tsx`, `AuthSheet.tsx`, and `MyProfileOverview.ios.tsx`.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #48 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a28758-02dd-7285-a4f1-be6a180b5c0b` (`https://u.expo.dev/update/01a28758-02dd-7285-a4f1-be6a180b5c0b`, group `e69b0bba-43cc-4fe1-8340-d3e949a06664`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors; `0` warnings on `CommunityHub.tsx`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,540` files), and Metro iOS export (`2,685` modules, `129` assets).
+
 ## December 17, 2026 — Restore Full-Size 32pt PNG Tab Icons, Always-Filled Apple Books Home & Native iOS Tab Bar Font (`2.1.0-sdk58-1` iOS OTA #47)
 
 - **Changes (`himnario/app/(tabs)/_layout.tsx`):**

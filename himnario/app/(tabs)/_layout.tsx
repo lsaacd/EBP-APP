@@ -97,8 +97,8 @@ function PlatformBottomBar({ state, descriptors, navigation }: any) {
                 ) : (
                   <View style={navStyles.iconBadgeWrap}>
                     <Ionicons
-                      name={androidTabIcon(route.name, selected)}
-                      size={26}
+                      name={androidTabIcon(route.name, true)}
+                      size={28}
                       color={itemColor}
                     />
                     {route.name === 'community' && communityBadge > 0 ? (
@@ -291,12 +291,12 @@ function IOSTabs() {
         <NativeTabs.Trigger.Label>{t.tabHome}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
-      {/* iOS-only 32pt template PNGs share identical frames so UIKit lays out
-          every label at the same baseline from the very first render. */}
+      {/* All 5 tabs use maximized 32pt always-filled template PNGs matching Apple Books,
+          switching tint from dark ink to Sacred Ink burgundy-red in Light Mode (white in Dark Mode). */}
       <NativeTabs.Trigger name="hymns" disableTransparentOnScrollEdge>
         <NativeTabs.Trigger.Icon
           src={{
-            default: require('../../assets/images/ios-tabs/tab-hymns-outline.png'),
+            default: require('../../assets/images/ios-tabs/tab-hymns-filled.png'),
             selected: require('../../assets/images/ios-tabs/tab-hymns-filled.png'),
           }}
         />
@@ -312,7 +312,7 @@ function IOSTabs() {
       >
         <NativeTabs.Trigger.Icon
           src={{
-            default: require('../../assets/images/ios-tabs/tab-favorites-outline.png'),
+            default: require('../../assets/images/ios-tabs/tab-favorites-filled.png'),
             selected: require('../../assets/images/ios-tabs/tab-favorites-filled.png'),
           }}
         />
@@ -328,7 +328,7 @@ function IOSTabs() {
       >
         <NativeTabs.Trigger.Icon
           src={{
-            default: require('../../assets/images/ios-tabs/tab-church-outline.png'),
+            default: require('../../assets/images/ios-tabs/tab-church-filled.png'),
             selected: require('../../assets/images/ios-tabs/tab-church-filled.png'),
           }}
         />
@@ -343,7 +343,7 @@ function IOSTabs() {
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Icon
           src={{
-            default: require('../../assets/images/ios-tabs/tab-settings-outline.png'),
+            default: require('../../assets/images/ios-tabs/tab-settings-filled.png'),
             selected: require('../../assets/images/ios-tabs/tab-settings-filled.png'),
           }}
         />
