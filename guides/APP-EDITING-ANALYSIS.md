@@ -1,5 +1,16 @@
 # App editing
 
+## December 17, 2026 — Restore Full-Size 32pt PNG Tab Icons, Always-Filled Apple Books Home & Native iOS Tab Bar Font (`2.1.0-sdk58-1` iOS OTA #47)
+
+- **Changes (`himnario/app/(tabs)/_layout.tsx`):**
+  - Restored full-size 32pt template PNG icons (`outline` default / `filled` selected) for **Hymns**, **Favorites**, **Church**, and **Settings** while keeping **Home** always filled (`tab-home-filled.png`) like Apple Books, tinting to Sacred Ink burgundy-red (`theme.primary`) when active in Light Mode and `#ffffff` in Dark Mode.
+  - Omitted custom `fontSize` / `fontWeight` overrides in `labelStyle` (keeping only `color`) so UIKit uses Apple's native iOS 26 `UITabBarItem` system font & weight.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #47 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a28734-1958-718e-98b1-a6fb92eb0c69`** (group `302eaa40-009f-442e-b4cd-f9c59a936ae5`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), and Metro iOS export (`2,689` modules, `141` assets). On-device TestFlight `2.1.0` check pending owner verification.
+
+---
+
 ## December 17, 2026 — Apple Books–Style Always-Filled SF Symbol Tab Icons, Lighter Medium Labels, Zero-Badge Fix & Hero Sky Clearance (`2.1.0-sdk58-1` iOS OTA #46)
 
 - **Changes (`himnario/app/(tabs)/_layout.tsx`, `himnario/components/TemploMayorArtwork.tsx`, `himnario/components/screens/CommunityHub.tsx`):**
