@@ -1,13 +1,12 @@
 /**
- * CommunityChatScreen (`/community-chat`) — Full-screen Church Community, Hymn Chat & Testimonies.
+ * CommunityChatScreen (`/community-chat`) — Full-screen Church Community & Testimonies.
  *
  * Calm, typographic, Apple-editorial design in Himnario El Buen Pastor's Sacred Ink language:
- * - Hand-crafted cross-free architectural & bookplate SVG tiles (`CommunityChannelArtwork`)
+ * - 3 balanced, symmetric cross-free architectural/bookplate SVG channels (`Testimonios`, `Himnos`, `Peticiones`)
  * - Editorial serif prompt masthead with a 2.5pt Sacred Ink left rule (zero heavy gradient boxes)
  * - Airy borderless thread stream with printed-hymnal-slip hymn tags & threaded replies
- * - Crisp iOS Messages–style bottom composer with `+` Hymn Tagging
- * - 5th tab (`popular`): live `/hymns/top` Most Popular Hymns hub with 1-tap `Chat` opening each
- *   hymn's live `VerseDiscussionSheet` (`hymn-${slug}`), Play audio, or Read lyrics.
+ * - Crisp iOS Messages–style bottom composer with `+` Hymn Tagging & automatic `hymnId` pre-tagging
+ *   when opened from a hymn's "Comentar en Comunidad" action.
  *
  * Powered 100% by existing live Cloudflare Worker endpoints with zero backend schema changes.
  */
@@ -35,12 +34,10 @@ import { BlurView } from 'expo-blur';
 import { uuid } from 'expo-modules-core';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
-import { strings, translateCategories, useLanguage } from '../context/LanguageContext';
+import { strings, useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { useNowPlaying } from '../context/NowPlayingContext';
 import { hymnsData, estribillosData } from '../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../data/alabanzasEnglish';
-import { hasHymnAudio } from '../data/audioRegistry';
 import { MINISTRIES, choirDisplayName, normalizeComment, wordCount } from '../data/communityRules';
 import { useApprovedChoirs } from '../utils/choirsStore';
 import {
@@ -54,15 +51,10 @@ import {
   COMMUNITY_CHANNELS,
   formatBodyWithHymnTag,
   formatShortRelativeTime,
-  isChatChannelId,
-  isCommunityTabKey,
   parseHymnTagFromBody,
-  rankPopularHymns,
+  resolveCommunityChannelId,
   type CommunityChatChannelId,
-  type CommunityTabKey,
 } from '../utils/communityChat';
-import { useTopHymns } from '../utils/topHymns';
-import { slugifyHymnId, type HymnSummary } from '../utils/hymnCommunity';
 import { seedMemberPreview } from '../utils/memberProfileCache';
 import { showErrorToast, showInfoToast, showSuccessToast } from '../utils/toast';
 import * as Haptics from '../utils/haptics';
@@ -71,7 +63,6 @@ import CommunityChannelArtwork from '../components/CommunityChannelArtwork';
 import GlassSurface from '../components/GlassSurface';
 import GlassCloseButton from '../components/GlassCloseButton';
 import UserAvatar from '../components/UserAvatar';
-import VerseDiscussionSheet from '../components/VerseDiscussionSheet';
 
 const IS_IOS = Platform.OS === 'ios';
 const IS_IPAD = IS_IOS && Boolean((Platform as any).isPad);
@@ -92,33 +83,25 @@ function createRequestId(): string {
   return `${rand()}${rand()}-${rand()}-4${rand().slice(1)}-a${rand().slice(1)}-${rand()}${rand()}${rand()}`;
 }
 
-function getChannelLabel(id: CommunityTabKey, t: typeof strings.es): string {
+function getChannelLabel(id: CommunityChatChannelId, t: typeof strings.es): string {
   switch (id) {
     case 'church-testimonios':
       return t.churchChatChannelTestimonios;
     case 'church-himnos':
       return t.churchChatChannelHimnos;
-    case 'church-gratitud':
-      return t.churchChatChannelGratitud;
     case 'church-oracion':
       return t.churchChatChannelOracion;
-    case 'popular':
-      return t.churchChatChannelPopular;
   }
 }
 
-function getChannelPrompt(id: CommunityTabKey, t: typeof strings.es): string {
+function getChannelPrompt(id: CommunityChatChannelId, t: typeof strings.es): string {
   switch (id) {
     case 'church-testimonios':
       return t.churchChatPromptTestimonios;
     case 'church-himnos':
       return t.churchChatPromptHimnos;
-    case 'church-gratitud':
-      return t.churchChatPromptGratitud;
     case 'church-oracion':
       return t.churchChatPromptOracion;
-    case 'popular':
-      return t.churchChatPromptPopular;
   }
 }
 
@@ -128,21 +111,18 @@ function getComposerPlaceholder(id: CommunityChatChannelId, t: typeof strings.es
       return t.churchChatComposerPlaceholder;
     case 'church-himnos':
       return t.churchChatComposerHymnsPlaceholder;
-    case 'church-gratitud':
-      return t.churchChatComposerGratitudePlaceholder;
     case 'church-oracion':
       return t.churchChatComposerPrayerPlaceholder;
   }
 }
 
 export default function CommunityChatScreen() {
-  const params = useLocalSearchParams<{ channel?: string; compose?: string }>();
+  const params = useLocalSearchParams<{ channel?: string; compose?: string; hymnId?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme, isDarkMode } = useTheme();
   const { language, hymnLanguage, t } = useLanguage();
   const { user, openAuthSheet, acceptUgcTerms } = useAuth();
-  const { openPlayer } = useNowPlaying();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
   const api = useCommunityApi();
 
@@ -155,11 +135,20 @@ export default function CommunityChatScreen() {
 
   const paramChannel = Array.isArray(params.channel) ? params.channel[0] : params.channel;
   const paramCompose = Array.isArray(params.compose) ? params.compose[0] : params.compose;
+  const paramHymnId = Array.isArray(params.hymnId) ? params.hymnId[0] : params.hymnId;
+  const validParamHymnId = useMemo(() => {
+    const clean = (paramHymnId ?? '').trim();
+    if (!clean) return null;
+    if (RAW_HYMN_BY_ID.has(clean)) return clean;
+    const upper = clean.toUpperCase();
+    if (RAW_HYMN_BY_ID.has(upper)) return upper;
+    return null;
+  }, [paramHymnId]);
 
-  const initialChannel: CommunityTabKey = isCommunityTabKey(paramChannel)
-    ? paramChannel
-    : 'church-testimonios';
-  const [activeTab, setActiveTab] = useState<CommunityTabKey>(initialChannel);
+  const initialChannel: CommunityChatChannelId = validParamHymnId && !paramChannel
+    ? 'church-himnos'
+    : resolveCommunityChannelId(paramChannel);
+  const [activeTab, setActiveTab] = useState<CommunityChatChannelId>(initialChannel);
   const [sortMode, setSortMode] = useState<'newest' | 'top'>('newest');
 
   // Chat state per active channel
@@ -179,38 +168,37 @@ export default function CommunityChatScreen() {
   const [draftBody, setDraftBody] = useState('');
   const [replyTarget, setReplyTarget] = useState<{ id: string; authorName: string } | null>(null);
   const [editTarget, setEditTarget] = useState<{ id: string } | null>(null);
-  const [taggedHymnId, setTaggedHymnId] = useState<string | null>(null);
+  const [taggedHymnId, setTaggedHymnId] = useState<string | null>(validParamHymnId);
   const [posting, setPosting] = useState(false);
   const requestIdRef = useRef<string>(createRequestId());
 
-  // Hymn tag picker modal + UGC acceptance modal + Popular hymn discussion sheet
+  // Hymn tag picker modal + UGC acceptance modal
   const [hymnPickerOpen, setHymnPickerOpen] = useState(false);
   const [hymnPickerQuery, setHymnPickerQuery] = useState('');
   const [ugcModalOpen, setUgcModalOpen] = useState(false);
   const [acceptingUgc, setAcceptingUgc] = useState(false);
-  const [popularChatHymn, setPopularChatHymn] = useState<any | null>(null);
 
-  // Popular Hymns live ranking + summary comment counts
-  const { likes: topLikes, loading: topLoading } = useTopHymns(activeTab === 'popular');
-  const [hymnCommentCounts, setHymnCommentCounts] = useState<Record<string, number>>({});
-
-  // Sync param changes (e.g. deep link from push notification)
+  // Sync param changes (e.g. deep link from push notification or hymn "Comentar en Comunidad")
   useEffect(() => {
-    if (isCommunityTabKey(paramChannel)) {
-      setActiveTab(paramChannel);
+    if (paramChannel) {
+      setActiveTab(resolveCommunityChannelId(paramChannel));
+    } else if (validParamHymnId) {
+      setActiveTab('church-himnos');
     }
-  }, [paramChannel]);
+  }, [paramChannel, validParamHymnId]);
 
   useEffect(() => {
-    if (paramCompose === '1' && isChatChannelId(activeTab) && user?.emailVerified) {
+    if (validParamHymnId) {
+      setTaggedHymnId(validParamHymnId);
+    }
+  }, [validParamHymnId]);
+
+  useEffect(() => {
+    if (paramCompose === '1' && user?.emailVerified) {
       const timer = setTimeout(() => inputRef.current?.focus(), 260);
       return () => clearTimeout(timer);
     }
   }, [paramCompose, activeTab, user?.emailVerified]);
-
-  const activeChatChannelId: CommunityChatChannelId | null = isChatChannelId(activeTab)
-    ? activeTab
-    : null;
 
   const loadChannel = useCallback(
     async (channelId: CommunityChatChannelId, sort: 'newest' | 'top', isRefresh = false) => {
@@ -246,20 +234,19 @@ export default function CommunityChatScreen() {
   );
 
   useEffect(() => {
-    if (!activeChatChannelId) return;
     setComments([]);
     setNextCursor(null);
     setReplyTarget(null);
     setEditTarget(null);
-    void loadChannel(activeChatChannelId, sortMode, false);
-  }, [activeChatChannelId, sortMode, loadChannel]);
+    void loadChannel(activeTab, sortMode, false);
+  }, [activeTab, sortMode, loadChannel]);
 
   const handleLoadMore = useCallback(async () => {
-    if (!activeChatChannelId || !nextCursor || loadingMore) return;
+    if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
     try {
       const pageRes = await api<CommentPage>(
-        `/verses/${activeChatChannelId}/comments?sort=${sortMode}&limit=20&cursor=${encodeURIComponent(nextCursor)}`,
+        `/verses/${activeTab}/comments?sort=${sortMode}&limit=20&cursor=${encodeURIComponent(nextCursor)}`,
       );
       const more = Array.isArray(pageRes?.comments) ? pageRes.comments : [];
       setComments((prev) => {
@@ -279,47 +266,7 @@ export default function CommunityChatScreen() {
     } finally {
       setLoadingMore(false);
     }
-  }, [activeChatChannelId, api, es, loadingMore, nextCursor, sortMode]);
-
-  // Popular Hymns list — strictly type-safe wrapper preventing rankByLikes crashes
-  const popularHymns = useMemo(() => {
-    if (activeTab !== 'popular') return [];
-    return rankPopularHymns(ALL_RAW_HYMNS, topLikes, 30).map(({ hymn, slug, likes }) => ({
-      raw: hymn,
-      localized: getLocalizedHymn(hymn, displayHymnLang),
-      slug,
-      likes,
-    }));
-  }, [activeTab, displayHymnLang, topLikes]);
-
-  // Quietly fetch comment counts for the top 12 popular hymns when viewing Populares
-  useEffect(() => {
-    if (activeTab !== 'popular' || popularHymns.length === 0) return;
-    let cancelled = false;
-    const topSlice = popularHymns.slice(0, 12);
-    void Promise.all(
-      topSlice.map(async ({ slug }) => {
-        try {
-          const summary = await api<HymnSummary>(`/hymns/${slug}/summary`);
-          return [slug, Math.max(0, Number(summary?.commentsCount) || 0)] as const;
-        } catch {
-          return null;
-        }
-      }),
-    ).then((results) => {
-      if (cancelled) return;
-      const updates: Record<string, number> = {};
-      for (const entry of results) {
-        if (entry) updates[entry[0]] = entry[1];
-      }
-      if (Object.keys(updates).length > 0) {
-        setHymnCommentCounts((prev) => ({ ...prev, ...updates }));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTab, api, popularHymns]);
+  }, [activeTab, api, es, loadingMore, nextCursor, sortMode]);
 
   // Hymn search list for the "+ Tag a hymn" modal
   const pickerHymns = useMemo(() => {
@@ -472,9 +419,7 @@ export default function CommunityChatScreen() {
                   void api(`/verse-comments/${encodeURIComponent(comment.id)}`, 'DELETE')
                     .then(() => {
                       showSuccessToast(t.churchChatDeletedToast);
-                      if (activeChatChannelId) {
-                        void loadChannel(activeChatChannelId, sortMode, true);
-                      }
+                      void loadChannel(activeTab, sortMode, true);
                     })
                     .catch((e) => showErrorToast(communityError(e, es)));
                 },
@@ -519,9 +464,7 @@ export default function CommunityChatScreen() {
                       void api(`/users/${encodeURIComponent(comment.userId!)}/block`, 'POST', {})
                         .then(() => {
                           showSuccessToast(t.churchChatBlockDone);
-                          if (activeChatChannelId) {
-                            void loadChannel(activeChatChannelId, sortMode, true);
-                          }
+                          void loadChannel(activeTab, sortMode, true);
                         })
                         .catch((e) => showErrorToast(communityError(e, es)));
                     },
@@ -539,9 +482,7 @@ export default function CommunityChatScreen() {
               void api(`/mod/comments/${encodeURIComponent(comment.id)}/hide`, 'POST', {})
                 .then(() => {
                   showSuccessToast(t.churchChatDeletedToast);
-                  if (activeChatChannelId) {
-                    void loadChannel(activeChatChannelId, sortMode, true);
-                  }
+                  void loadChannel(activeTab, sortMode, true);
                 })
                 .catch((e) => showErrorToast(communityError(e, es)));
             },
@@ -557,7 +498,7 @@ export default function CommunityChatScreen() {
       Alert.alert(safeAuthor, undefined, buttons);
     },
     [
-      activeChatChannelId,
+      activeTab,
       api,
       es,
       isAdmin,
@@ -581,7 +522,7 @@ export default function CommunityChatScreen() {
 
   // Send / Edit submit
   const handleSubmit = useCallback(async () => {
-    if (!activeChatChannelId || posting) return;
+    if (posting) return;
     if (!user) {
       Haptics.selectionAsync().catch(() => {});
       openAuthSheet();
@@ -617,7 +558,7 @@ export default function CommunityChatScreen() {
         });
         showSuccessToast(t.churchChatEditedToast);
       } else {
-        await api(`/verses/${activeChatChannelId}/comments`, 'POST', {
+        await api(`/verses/${activeTab}/comments`, 'POST', {
           body: normalized,
           parentId: replyTarget?.id ?? null,
           clientRequestId: requestIdRef.current,
@@ -629,7 +570,7 @@ export default function CommunityChatScreen() {
       setReplyTarget(null);
       setEditTarget(null);
       Keyboard.dismiss();
-      await loadChannel(activeChatChannelId, sortMode, true);
+      await loadChannel(activeTab, sortMode, true);
     } catch (e) {
       if (e instanceof Error && e.message === 'idempotency_conflict') {
         requestIdRef.current = createRequestId();
@@ -639,7 +580,7 @@ export default function CommunityChatScreen() {
       setPosting(false);
     }
   }, [
-    activeChatChannelId,
+    activeTab,
     api,
     draftBody,
     editTarget,
@@ -799,7 +740,6 @@ export default function CommunityChatScreen() {
         </Pressable>
 
         <View style={styles.postContentCol}>
-          {/* Header: Name + Verified + · Time + Overflow */}
           <View style={styles.postHeaderRow}>
             <Pressable
               onPress={() => handleVisitAuthor(item)}
@@ -906,7 +846,7 @@ export default function CommunityChatScreen() {
             </Pressable>
           </View>
 
-          {/* Threaded Replies with hairline thread rail */}
+          {/* Threaded Replies */}
           {visibleReplies.length > 0 ? (
             <View style={[styles.repliesWrap, { borderLeftColor: dividerColor }]}>
               {visibleReplies.map((rep) => {
@@ -991,15 +931,11 @@ export default function CommunityChatScreen() {
     );
   };
 
-  // Top Bookplate Channel Strip + Editorial Serif Prompt Masthead + Sort Bar
+  // Top 3-Channel Symmetric Row + Editorial Serif Masthead + Sort Bar
   const listHeader = (
     <View style={[styles.headerContent, IS_IPAD && styles.tabletCenter]}>
-      {/* 1. Hand-Crafted Bookplate SVG Channel Tiles */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.channelStrip}
-      >
+      {/* 1. Balanced 3-Column Bookplate SVG Channel Strip (Zero Horizontal Scroll) */}
+      <View style={styles.channelRow}>
         {COMMUNITY_CHANNELS.map((ch) => {
           const selected = activeTab === ch.id;
           const label = getChannelLabel(ch.id, t);
@@ -1022,9 +958,7 @@ export default function CommunityChatScreen() {
               <View
                 style={[
                   styles.channelFrame,
-                  {
-                    borderColor: selected ? sacredRule : 'transparent',
-                  },
+                  { borderColor: selected ? sacredRule : 'transparent' },
                 ]}
               >
                 <View
@@ -1039,7 +973,7 @@ export default function CommunityChatScreen() {
                   <CommunityChannelArtwork
                     channelId={ch.id}
                     isDarkMode={isDarkMode}
-                    size={58}
+                    size={62}
                   />
                 </View>
               </View>
@@ -1056,7 +990,7 @@ export default function CommunityChatScreen() {
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
       {/* 2. Serene Editorial Prompt Masthead (Left Sacred Ink Rule, Zero Gradient Box) */}
       <View style={styles.mastheadWrap}>
@@ -1067,26 +1001,22 @@ export default function CommunityChatScreen() {
             </Text>
             <Text style={[styles.mastheadDot, { color: mutedInk }]}>·</Text>
             <Text style={[styles.mastheadCount, { color: mutedInk }]}>
-              {activeChatChannelId
-                ? commentsCount === 1
-                  ? t.churchChatMessagesCount_one
-                  : t.churchChatMessagesCount_other.replace('{n}', String(commentsCount))
-                : `${popularHymns.length} ${t.tabHymns.toLowerCase()}`}
+              {commentsCount === 1
+                ? t.churchChatMessagesCount_one
+                : t.churchChatMessagesCount_other.replace('{n}', String(commentsCount))}
             </Text>
             <View style={{ flex: 1 }} />
-            {activeChatChannelId ? (
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  void Linking.openURL('https://himnarioebp.com/terms.html#community').catch(() => {});
-                }}
-                hitSlop={8}
-              >
-                <Text style={[styles.guidelinesLink, { color: mutedInk }]}>
-                  {t.churchChatGuidelines}
-                </Text>
-              </Pressable>
-            ) : null}
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                void Linking.openURL('https://himnarioebp.com/terms.html#community').catch(() => {});
+              }}
+              hitSlop={8}
+            >
+              <Text style={[styles.guidelinesLink, { color: mutedInk }]}>
+                {t.churchChatGuidelines}
+              </Text>
+            </Pressable>
           </View>
 
           <Text style={[styles.mastheadPrompt, { color: primaryInk }]}>
@@ -1095,45 +1025,41 @@ export default function CommunityChatScreen() {
         </View>
       </View>
 
-      {/* 3. Clean Editorial Sort Strip (Recientes / Populares) or Hairline Divider */}
-      {activeChatChannelId ? (
-        <View style={[styles.sortBar, { borderBottomColor: dividerColor }]}>
-          {(['newest', 'top'] as const).map((mode) => {
-            const active = sortMode === mode;
-            return (
-              <Pressable
-                key={mode}
-                onPress={() => {
-                  if (sortMode === mode) return;
-                  Haptics.selectionAsync().catch(() => {});
-                  setSortMode(mode);
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                style={styles.sortTabBtn}
+      {/* 3. Clean Editorial Sort Strip (Recientes / Populares) */}
+      <View style={[styles.sortBar, { borderBottomColor: dividerColor }]}>
+        {(['newest', 'top'] as const).map((mode) => {
+          const active = sortMode === mode;
+          return (
+            <Pressable
+              key={mode}
+              onPress={() => {
+                if (sortMode === mode) return;
+                Haptics.selectionAsync().catch(() => {});
+                setSortMode(mode);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              style={styles.sortTabBtn}
+            >
+              <Text
+                style={[
+                  styles.sortTabText,
+                  { color: active ? primaryInk : mutedInk },
+                  active && fonts.sansSemiBold,
+                ]}
               >
-                <Text
-                  style={[
-                    styles.sortTabText,
-                    { color: active ? primaryInk : mutedInk },
-                    active && fonts.sansSemiBold,
-                  ]}
-                >
-                  {mode === 'newest' ? t.churchChatSortRecent : t.churchChatSortPopular}
-                </Text>
-                <View
-                  style={[
-                    styles.sortTabIndicator,
-                    { backgroundColor: active ? sacredRule : 'transparent' },
-                  ]}
-                />
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : (
-        <View style={[styles.mastheadHairline, { backgroundColor: dividerColor }]} />
-      )}
+                {mode === 'newest' ? t.churchChatSortRecent : t.churchChatSortPopular}
+              </Text>
+              <View
+                style={[
+                  styles.sortTabIndicator,
+                  { backgroundColor: active ? sacredRule : 'transparent' },
+                ]}
+              />
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 
@@ -1150,491 +1076,311 @@ export default function CommunityChatScreen() {
           style={styles.flex1}
           contentContainerStyle={{
             paddingTop: headerBarHeight + 6,
-            paddingBottom: activeChatChannelId ? 24 : Math.max(insets.bottom, 24) + 24,
+            paddingBottom: 24,
             flexGrow: 1,
           }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           showsVerticalScrollIndicator={false}
           refreshControl={
-            activeChatChannelId ? (
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={() => void loadChannel(activeChatChannelId, sortMode, true)}
-                tintColor={sacredAccent}
-                progressViewOffset={headerBarHeight}
-              />
-            ) : undefined
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void loadChannel(activeTab, sortMode, true)}
+              tintColor={sacredAccent}
+              progressViewOffset={headerBarHeight}
+            />
           }
         >
           {listHeader}
 
-          {/* ─── CHANNEL BODY: Live Chat Feed OR Most Popular Hymns ─── */}
+          {/* ─── Live Chat Thread Feed ─── */}
           <View style={[styles.feedContainer, IS_IPAD && styles.tabletCenter]}>
-            {activeChatChannelId ? (
-              loading && comments.length === 0 ? (
-                <View style={styles.stateBox}>
-                  <ActivityIndicator size="small" color={sacredAccent} />
-                </View>
-              ) : loadError && comments.length === 0 ? (
-                <View style={styles.stateBox}>
-                  <Text style={[styles.emptyBody, { color: mutedInk }]}>{loadError}</Text>
-                  <Pressable
-                    onPress={() => void loadChannel(activeChatChannelId, sortMode, false)}
-                    style={[styles.retryPill, { backgroundColor: theme.primary }]}
-                  >
-                    <Text style={[styles.retryPillText, { color: theme.onPrimary }]}>
-                      {t.offlineAudioRetry}
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : comments.length === 0 ? (
-                <View style={styles.stateBox}>
-                  <View
-                    style={[
-                      styles.emptyArtworkFrame,
-                      { borderColor: dividerColor },
-                    ]}
-                  >
-                    <CommunityChannelArtwork
-                      channelId={activeTab}
-                      isDarkMode={isDarkMode}
-                      size={68}
-                    />
-                  </View>
-                  <Text style={[styles.emptyTitle, { color: primaryInk }]}>
-                    {t.churchChatEmptyTitle}
-                  </Text>
-                  <Text style={[styles.emptyBody, { color: mutedInk }]}>
-                    {t.churchChatEmptyBody}
-                  </Text>
-                  <Pressable
-                    onPress={() => {
-                      if (!user) {
-                        openAuthSheet();
-                      } else {
-                        inputRef.current?.focus();
-                      }
-                    }}
-                    style={({ pressed }) => [
-                      styles.retryPill,
-                      { backgroundColor: isDarkMode ? '#F5F3EF' : theme.primary },
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.retryPillText,
-                        { color: isDarkMode ? '#141211' : theme.onPrimary },
-                      ]}
-                    >
-                      {user ? t.churchChatStartWriting : t.authSignIn}
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <>
-                  {comments.map((item, idx) => renderPostItem(item, idx))}
-                  {nextCursor ? (
-                    <Pressable
-                      onPress={() => void handleLoadMore()}
-                      disabled={loadingMore}
-                      style={({ pressed }) => [
-                        styles.loadMoreBtn,
-                        { borderColor: dividerColor, opacity: pressed ? 0.65 : 1 },
-                      ]}
-                    >
-                      {loadingMore ? (
-                        <ActivityIndicator size="small" color={sacredAccent} />
-                      ) : (
-                        <Text style={[styles.loadMoreText, { color: sacredAccent }]}>
-                          {t.churchChatLoadMore}
-                        </Text>
-                      )}
-                    </Pressable>
-                  ) : null}
-                </>
-              )
-            ) : topLoading && popularHymns.length === 0 ? (
+            {loading && comments.length === 0 ? (
               <View style={styles.stateBox}>
                 <ActivityIndicator size="small" color={sacredAccent} />
               </View>
-            ) : popularHymns.length === 0 ? (
+            ) : loadError && comments.length === 0 ? (
               <View style={styles.stateBox}>
-                <View
-                  style={[
-                    styles.emptyArtworkFrame,
-                    { borderColor: dividerColor },
-                  ]}
+                <Text style={[styles.emptyBody, { color: mutedInk }]}>{loadError}</Text>
+                <Pressable
+                  onPress={() => void loadChannel(activeTab, sortMode, false)}
+                  style={[styles.retryPill, { backgroundColor: theme.primary }]}
                 >
+                  <Text style={[styles.retryPillText, { color: theme.onPrimary }]}>
+                    {t.offlineAudioRetry}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : comments.length === 0 ? (
+              <View style={styles.stateBox}>
+                <View style={[styles.emptyArtworkFrame, { borderColor: dividerColor }]}>
                   <CommunityChannelArtwork
-                    channelId="popular"
+                    channelId={activeTab}
                     isDarkMode={isDarkMode}
                     size={68}
                   />
                 </View>
-                <Text style={[styles.emptyBody, { color: mutedInk }]}>
-                  {t.churchChatPopularEmpty}
+                <Text style={[styles.emptyTitle, { color: primaryInk }]}>
+                  {t.churchChatEmptyTitle}
                 </Text>
+                <Text style={[styles.emptyBody, { color: mutedInk }]}>
+                  {t.churchChatEmptyBody}
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    if (!user) {
+                      openAuthSheet();
+                    } else {
+                      inputRef.current?.focus();
+                    }
+                  }}
+                  style={({ pressed }) => [
+                    styles.retryPill,
+                    { backgroundColor: isDarkMode ? '#F5F3EF' : theme.primary },
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.retryPillText,
+                      { color: isDarkMode ? '#141211' : theme.onPrimary },
+                    ]}
+                  >
+                    {user ? t.churchChatStartWriting : t.authSignIn}
+                  </Text>
+                </Pressable>
               </View>
             ) : (
-              <View style={styles.popularList}>
-                {popularHymns.map((entry, idx) => {
-                  const idStr = String(entry.localized?.id ?? entry.raw.id);
-                  const canPlay = hasHymnAudio(idStr);
-                  const commentCount = hymnCommentCounts[entry.slug] ?? 0;
-                  const rankColor = idx < 3 ? sacredAccent : mutedInk;
-                  const catLabel = entry.raw.categories
-                    ? translateCategories(entry.raw.categories, language)
-                    : '';
-
-                  return (
-                    <View
-                      key={idStr}
-                      style={[
-                        styles.popularRow,
-                        idx > 0 && {
-                          borderTopWidth: StyleSheet.hairlineWidth,
-                          borderTopColor: dividerColor,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.popularRank, { color: rankColor }]}>
-                        {idx + 1}
+              <>
+                {comments.map((item, idx) => renderPostItem(item, idx))}
+                {nextCursor ? (
+                  <Pressable
+                    onPress={() => void handleLoadMore()}
+                    disabled={loadingMore}
+                    style={({ pressed }) => [
+                      styles.loadMoreBtn,
+                      { borderColor: dividerColor, opacity: pressed ? 0.65 : 1 },
+                    ]}
+                  >
+                    {loadingMore ? (
+                      <ActivityIndicator size="small" color={sacredAccent} />
+                    ) : (
+                      <Text style={[styles.loadMoreText, { color: sacredAccent }]}>
+                        {t.churchChatLoadMore}
                       </Text>
-
-                      <Pressable
-                        onPress={() => {
-                          Haptics.selectionAsync().catch(() => {});
-                          router.push(`/hymn/${encodeURIComponent(idStr)}` as any);
-                        }}
-                        style={styles.popularMainHit}
-                      >
-                        <View style={styles.popularTitleRow}>
-                          <Text style={[styles.popularHymnNum, { color: sacredAccent }]}>
-                            {entry.localized.number}
-                          </Text>
-                          <Text
-                            numberOfLines={1}
-                            style={[styles.popularHymnTitle, { color: primaryInk }]}
-                          >
-                            {entry.localized.title}
-                          </Text>
-                        </View>
-                        <View style={styles.popularMetaRow}>
-                          <AppMenuIcon
-                            ios="heart.fill"
-                            android="favorite"
-                            size={10.5}
-                            containerSize={12.5}
-                            color="#D9383E"
-                          />
-                          <Text style={[styles.popularMetaText, { color: mutedInk }]}>
-                            {entry.likes}
-                          </Text>
-                          {commentCount > 0 ? (
-                            <>
-                              <Text style={[styles.popularMetaDot, { color: mutedInk }]}>·</Text>
-                              <AppMenuIcon
-                                ios="bubble.left"
-                                android="chat-bubble-outline"
-                                size={10.5}
-                                containerSize={12.5}
-                                color={mutedInk}
-                              />
-                              <Text style={[styles.popularMetaText, { color: mutedInk }]}>
-                                {commentCount}
-                              </Text>
-                            </>
-                          ) : null}
-                          {catLabel ? (
-                            <>
-                              <Text style={[styles.popularMetaDot, { color: mutedInk }]}>·</Text>
-                              <Text
-                                numberOfLines={1}
-                                style={[styles.popularMetaText, { color: mutedInk, flexShrink: 1 }]}
-                              >
-                                {catLabel}
-                              </Text>
-                            </>
-                          ) : null}
-                        </View>
-                      </Pressable>
-
-                      {canPlay ? (
-                        <Pressable
-                          onPress={() => {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                            openPlayer(
-                              idStr,
-                              popularHymns.map((p) => String(p.localized.id)),
-                              { label: t.churchChatChannelPopular, shuffle: false },
-                            );
-                          }}
-                          hitSlop={6}
-                          accessibilityRole="button"
-                          accessibilityLabel={t.favoritesPlayNow}
-                          style={({ pressed }) => [
-                            styles.popularIconBtn,
-                            {
-                              borderColor: dividerColor,
-                              backgroundColor: surfaceBg,
-                              opacity: pressed ? 0.65 : 1,
-                            },
-                          ]}
-                        >
-                          <AppMenuIcon
-                            ios="play.fill"
-                            android="play-arrow"
-                            size={12}
-                            containerSize={14}
-                            color={primaryInk}
-                          />
-                        </Pressable>
-                      ) : null}
-
-                      <Pressable
-                        onPress={() => {
-                          Haptics.selectionAsync().catch(() => {});
-                          setPopularChatHymn(entry.localized);
-                        }}
-                        style={({ pressed }) => [
-                          styles.popularChatPill,
-                          {
-                            borderColor: dividerColor,
-                            backgroundColor: surfaceBg,
-                            opacity: pressed ? 0.7 : 1,
-                          },
-                        ]}
-                      >
-                        <AppMenuIcon
-                          ios="bubble.right"
-                          android="chat-bubble-outline"
-                          size={12.5}
-                          containerSize={14}
-                          color={sacredAccent}
-                        />
-                        <Text style={[styles.popularChatPillText, { color: primaryInk }]}>
-                          {t.churchChatOpenHymnChat}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  );
-                })}
-              </View>
+                    )}
+                  </Pressable>
+                ) : null}
+              </>
             )}
           </View>
         </ScrollView>
 
         {/* ─── Crisp iOS Messages–Style Bottom Composer Bar ─── */}
-        {activeChatChannelId ? (
-          <View
-            style={[
-              styles.composerWrap,
-              IS_IPAD && styles.tabletCenter,
-              {
-                paddingBottom: composerBottomPad,
-                backgroundColor: canvasBg,
-                borderTopColor: dividerColor,
-              },
-            ]}
-          >
-            {/* Active context chip (Replying / Editing / Tagged Hymn) */}
-            {replyTarget || editTarget || taggedHymnInfo || words >= 75 ? (
-              <View style={styles.composerChipsRow}>
-                {replyTarget ? (
-                  <View
-                    style={[
-                      styles.composerContextChip,
-                      { backgroundColor: inputBg, borderColor: dividerColor },
-                    ]}
-                  >
-                    <Text style={[styles.composerContextText, { color: primaryInk }]} numberOfLines={1}>
-                      {t.churchChatReplyingTo.replace('{name}', replyTarget.authorName)}
-                    </Text>
-                    <Pressable onPress={() => setReplyTarget(null)} hitSlop={8}>
-                      <AppMenuIcon ios="xmark" android="close" size={11.5} color={mutedInk} />
-                    </Pressable>
-                  </View>
-                ) : null}
-
-                {editTarget ? (
-                  <View
-                    style={[
-                      styles.composerContextChip,
-                      { backgroundColor: inputBg, borderColor: dividerColor },
-                    ]}
-                  >
-                    <Text style={[styles.composerContextText, { color: primaryInk }]}>
-                      {t.churchChatEditing}
-                    </Text>
-                    <Pressable
-                      onPress={() => {
-                        setEditTarget(null);
-                        setDraftBody('');
-                        setTaggedHymnId(null);
-                      }}
-                      hitSlop={8}
-                    >
-                      <AppMenuIcon ios="xmark" android="close" size={11.5} color={mutedInk} />
-                    </Pressable>
-                  </View>
-                ) : null}
-
-                {taggedHymnInfo && !replyTarget ? (
-                  <View
-                    style={[
-                      styles.composerContextChip,
-                      { backgroundColor: slipBg, borderColor: dividerColor },
-                    ]}
-                  >
-                    <AppMenuIcon ios="music.note" android="music-note" size={11.5} color={sacredAccent} />
-                    <Text
-                      style={[styles.composerContextText, { color: sacredAccent }]}
-                      numberOfLines={1}
-                    >
-                      {`${taggedHymnInfo.number} · ${taggedHymnInfo.title}`}
-                    </Text>
-                    <Pressable onPress={() => setTaggedHymnId(null)} hitSlop={8}>
-                      <AppMenuIcon ios="xmark" android="close" size={11.5} color={mutedInk} />
-                    </Pressable>
-                  </View>
-                ) : null}
-
-                {words >= 75 ? (
-                  <View style={{ flex: 1, alignItems: 'flex-end', justifyContent: 'center' }}>
-                    <Text
-                      style={[
-                        styles.wordCountText,
-                        { color: words > 100 ? '#D9383E' : mutedInk },
-                      ]}
-                    >
-                      {`${words}/100`}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
-
-            <View style={styles.composerRow}>
-              {/* Left "+" Hymn Tag Button */}
-              {!replyTarget ? (
-                <Pressable
-                  onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
-                    if (!user) {
-                      openAuthSheet();
-                      return;
-                    }
-                    setHymnPickerQuery('');
-                    setHymnPickerOpen(true);
-                  }}
-                  hitSlop={6}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.churchChatTagHymn}
-                  style={({ pressed }) => [
-                    styles.plusBtn,
-                    {
-                      backgroundColor: taggedHymnId ? sacredRule : inputBg,
-                      borderColor: taggedHymnId ? 'transparent' : dividerColor,
-                      opacity: pressed ? 0.7 : 1,
-                    },
+        <View
+          style={[
+            styles.composerWrap,
+            IS_IPAD && styles.tabletCenter,
+            {
+              paddingBottom: composerBottomPad,
+              backgroundColor: canvasBg,
+              borderTopColor: dividerColor,
+            },
+          ]}
+        >
+          {replyTarget || editTarget || taggedHymnInfo || words >= 75 ? (
+            <View style={styles.composerChipsRow}>
+              {replyTarget ? (
+                <View
+                  style={[
+                    styles.composerContextChip,
+                    { backgroundColor: inputBg, borderColor: dividerColor },
                   ]}
                 >
-                  <AppMenuIcon
-                    ios={taggedHymnId ? 'music.note' : 'plus'}
-                    android={taggedHymnId ? 'music-note' : 'add'}
-                    size={16}
-                    containerSize={20}
-                    weight="semibold"
-                    color={taggedHymnId ? '#FFFFFF' : primaryInk}
-                  />
-                </Pressable>
+                  <Text style={[styles.composerContextText, { color: primaryInk }]} numberOfLines={1}>
+                    {t.churchChatReplyingTo.replace('{name}', replyTarget.authorName)}
+                  </Text>
+                  <Pressable onPress={() => setReplyTarget(null)} hitSlop={8}>
+                    <AppMenuIcon ios="xmark" android="close" size={11.5} color={mutedInk} />
+                  </Pressable>
+                </View>
               ) : null}
 
-              <View
-                style={[
-                  styles.composerInputShell,
+              {editTarget ? (
+                <View
+                  style={[
+                    styles.composerContextChip,
+                    { backgroundColor: inputBg, borderColor: dividerColor },
+                  ]}
+                >
+                  <Text style={[styles.composerContextText, { color: primaryInk }]}>
+                    {t.churchChatEditing}
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      setEditTarget(null);
+                      setDraftBody('');
+                      setTaggedHymnId(null);
+                    }}
+                    hitSlop={8}
+                  >
+                    <AppMenuIcon ios="xmark" android="close" size={11.5} color={mutedInk} />
+                  </Pressable>
+                </View>
+              ) : null}
+
+              {taggedHymnInfo && !replyTarget ? (
+                <View
+                  style={[
+                    styles.composerContextChip,
+                    { backgroundColor: slipBg, borderColor: dividerColor },
+                  ]}
+                >
+                  <AppMenuIcon ios="music.note" android="music-note" size={11.5} color={sacredAccent} />
+                  <Text
+                    style={[styles.composerContextText, { color: sacredAccent }]}
+                    numberOfLines={1}
+                  >
+                    {`${taggedHymnInfo.number} · ${taggedHymnInfo.title}`}
+                  </Text>
+                  <Pressable onPress={() => setTaggedHymnId(null)} hitSlop={8}>
+                    <AppMenuIcon ios="xmark" android="close" size={11.5} color={mutedInk} />
+                  </Pressable>
+                </View>
+              ) : null}
+
+              {words >= 75 ? (
+                <View style={{ flex: 1, alignItems: 'flex-end', justifyContent: 'center' }}>
+                  <Text
+                    style={[
+                      styles.wordCountText,
+                      { color: words > 100 ? '#D9383E' : mutedInk },
+                    ]}
+                  >
+                    {`${words}/100`}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          <View style={styles.composerRow}>
+            {!replyTarget ? (
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  if (!user) {
+                    openAuthSheet();
+                    return;
+                  }
+                  setHymnPickerQuery('');
+                  setHymnPickerOpen(true);
+                }}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={t.churchChatTagHymn}
+                style={({ pressed }) => [
+                  styles.plusBtn,
                   {
-                    backgroundColor: inputBg,
-                    borderColor: dividerColor,
+                    backgroundColor: taggedHymnId ? sacredRule : inputBg,
+                    borderColor: taggedHymnId ? 'transparent' : dividerColor,
+                    opacity: pressed ? 0.7 : 1,
                   },
                 ]}
               >
-                {user ? (
-                  <TextInput
-                    ref={inputRef}
-                    value={draftBody}
-                    onChangeText={setDraftBody}
-                    placeholder={
-                      replyTarget
-                        ? t.churchChatComposerReplyPlaceholder
-                        : getComposerPlaceholder(activeChatChannelId, t)
-                    }
-                    placeholderTextColor={mutedInk}
-                    multiline
-                    maxLength={1000}
-                    style={[styles.composerInput, { color: primaryInk }]}
+                <AppMenuIcon
+                  ios={taggedHymnId ? 'music.note' : 'plus'}
+                  android={taggedHymnId ? 'music-note' : 'add'}
+                  size={16}
+                  containerSize={20}
+                  weight="semibold"
+                  color={taggedHymnId ? '#FFFFFF' : primaryInk}
+                />
+              </Pressable>
+            ) : null}
+
+            <View
+              style={[
+                styles.composerInputShell,
+                {
+                  backgroundColor: inputBg,
+                  borderColor: dividerColor,
+                },
+              ]}
+            >
+              {user ? (
+                <TextInput
+                  ref={inputRef}
+                  value={draftBody}
+                  onChangeText={setDraftBody}
+                  placeholder={
+                    replyTarget
+                      ? t.churchChatComposerReplyPlaceholder
+                      : getComposerPlaceholder(activeTab, t)
+                  }
+                  placeholderTextColor={mutedInk}
+                  multiline
+                  maxLength={1000}
+                  style={[styles.composerInput, { color: primaryInk }]}
+                />
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    openAuthSheet();
+                  }}
+                  style={styles.composerGuestHit}
+                >
+                  <Text style={[styles.composerGuestText, { color: mutedInk }]} numberOfLines={1}>
+                    {t.churchChatComposerSignIn}
+                  </Text>
+                </Pressable>
+              )}
+
+              <Pressable
+                onPress={() => void handleSubmit()}
+                disabled={!canSend && Boolean(user)}
+                accessibilityRole="button"
+                accessibilityLabel={t.sendFeedback}
+                style={({ pressed }) => [
+                  styles.sendBtn,
+                  {
+                    backgroundColor: canSend
+                      ? isDarkMode
+                        ? '#F5F3EF'
+                        : theme.primary
+                      : isDarkMode
+                        ? 'rgba(255,255,255,0.09)'
+                        : 'rgba(22,20,18,0.08)',
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                {posting ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={isDarkMode ? '#141211' : '#FFFFFF'}
                   />
                 ) : (
-                  <Pressable
-                    onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
-                      openAuthSheet();
-                    }}
-                    style={styles.composerGuestHit}
-                  >
-                    <Text style={[styles.composerGuestText, { color: mutedInk }]} numberOfLines={1}>
-                      {t.churchChatComposerSignIn}
-                    </Text>
-                  </Pressable>
-                )}
-
-                <Pressable
-                  onPress={() => void handleSubmit()}
-                  disabled={!canSend && Boolean(user)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.sendFeedback}
-                  style={({ pressed }) => [
-                    styles.sendBtn,
-                    {
-                      backgroundColor: canSend
+                  <AppMenuIcon
+                    ios="arrow.up"
+                    android="arrow-upward"
+                    size={15}
+                    containerSize={17}
+                    weight="bold"
+                    color={
+                      canSend
                         ? isDarkMode
-                          ? '#F5F3EF'
-                          : theme.primary
-                        : isDarkMode
-                          ? 'rgba(255,255,255,0.09)'
-                          : 'rgba(22,20,18,0.08)',
-                      opacity: pressed ? 0.78 : 1,
-                    },
-                  ]}
-                >
-                  {posting ? (
-                    <ActivityIndicator
-                      size="small"
-                      color={isDarkMode ? '#141211' : '#FFFFFF'}
-                    />
-                  ) : (
-                    <AppMenuIcon
-                      ios="arrow.up"
-                      android="arrow-upward"
-                      size={15}
-                      containerSize={17}
-                      weight="bold"
-                      color={
-                        canSend
-                          ? isDarkMode
-                            ? '#141211'
-                            : '#FFFFFF'
-                          : mutedInk
-                      }
-                    />
-                  )}
-                </Pressable>
-              </View>
+                          ? '#141211'
+                          : '#FFFFFF'
+                        : mutedInk
+                    }
+                  />
+                )}
+              </Pressable>
             </View>
           </View>
-        ) : null}
+        </View>
       </KeyboardAvoidingView>
 
       {/* ─── Clean Centered Frosted Top Navigation Bar ─── */}
@@ -1834,36 +1580,6 @@ export default function CommunityChatScreen() {
           </View>
         </View>
       </Modal>
-
-      {/* ─── Per-Hymn Live Discussion Sheet (from Populares tab) ─── */}
-      {popularChatHymn && popularChatHymn.id != null ? (
-        <VerseDiscussionSheet
-          visible={Boolean(popularChatHymn)}
-          onClose={() => setPopularChatHymn(null)}
-          verse={{
-            id: `hymn-${slugifyHymnId(popularChatHymn.id)}`,
-            es: { ref: `${popularChatHymn.number} · ${popularChatHymn.title}`, text: '' },
-            en: { ref: `${popularChatHymn.number} · ${popularChatHymn.title}`, text: '' },
-          }}
-          titleOverride={{
-            es: strings.es.readerHymnCommentsTitle,
-            en: strings.en.readerHymnCommentsTitle,
-          }}
-          subtitleOverride={`${
-            String(popularChatHymn.id).startsWith('E') ? t.readerChorusWord : t.readerHymnWord
-          } ${popularChatHymn.number} · ${popularChatHymn.title}`}
-          onChanged={() => {
-            const slug = slugifyHymnId(popularChatHymn.id);
-            void api<HymnSummary>(`/hymns/${slug}/summary`)
-              .then((s) => {
-                if (typeof s?.commentsCount === 'number') {
-                  setHymnCommentCounts((prev) => ({ ...prev, [slug]: s.commentsCount }));
-                }
-              })
-              .catch(() => {});
-          }}
-        />
-      ) : null}
     </View>
   );
 }
@@ -1925,22 +1641,25 @@ const styles = StyleSheet.create({
     width: 36,
   },
   headerContent: {
-    paddingTop: 12,
+    paddingTop: 14,
   },
-  channelStrip: {
+  // Symmetric 3-column channel row (zero scroll, balanced across all widths)
+  channelRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-evenly',
     paddingHorizontal: 18,
-    gap: 12,
     paddingBottom: 16,
   },
   channelItem: {
+    flex: 1,
     alignItems: 'center',
-    width: 68,
     gap: 6,
   },
   channelFrame: {
-    width: 65,
-    height: 65,
-    borderRadius: 19,
+    width: 70,
+    height: 70,
+    borderRadius: 20,
     borderCurve: 'continuous',
     borderWidth: 2,
     padding: 2,
@@ -1948,9 +1667,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   channelArtworkBox: {
-    width: 58,
-    height: 58,
-    borderRadius: 15,
+    width: 62,
+    height: 62,
+    borderRadius: 16,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
@@ -1959,7 +1678,7 @@ const styles = StyleSheet.create({
   },
   channelLabel: {
     ...fonts.sansMedium,
-    fontSize: 11.5,
+    fontSize: 12.5,
     letterSpacing: -0.1,
     textAlign: 'center',
   },
@@ -2003,10 +1722,6 @@ const styles = StyleSheet.create({
     fontSize: 18.5,
     lineHeight: 25.5,
     letterSpacing: -0.2,
-  },
-  mastheadHairline: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: 18,
   },
   // Underlined editorial sort bar
   sortBar: {
@@ -2089,7 +1804,6 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 2,
   },
-  // Miniature printed-hymnal-slip tag
   hymnSlip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2187,7 +1901,6 @@ const styles = StyleSheet.create({
     ...fonts.sansSemiBold,
     fontSize: 12.5,
   },
-  // Empty / loading states
   stateBox: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -2239,76 +1952,6 @@ const styles = StyleSheet.create({
   loadMoreText: {
     ...fonts.sansSemiBold,
     fontSize: 13.5,
-  },
-  // Popular Hymns editorial list
-  popularList: {
-    paddingTop: 4,
-  },
-  popularRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 14,
-  },
-  popularRank: {
-    ...fonts.bold,
-    fontSize: 15,
-    width: 24,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
-  },
-  popularMainHit: {
-    flex: 1,
-    gap: 3,
-  },
-  popularTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-  },
-  popularHymnNum: {
-    ...fonts.bold,
-    fontSize: 14.5,
-    fontVariant: ['tabular-nums'],
-  },
-  popularHymnTitle: {
-    ...fonts.semiBold,
-    fontSize: 15.5,
-    flex: 1,
-  },
-  popularMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  popularMetaText: {
-    ...fonts.sansRegular,
-    fontSize: 12.5,
-    fontVariant: ['tabular-nums'],
-  },
-  popularMetaDot: {
-    fontSize: 12,
-  },
-  popularIconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  popularChatPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    height: 32,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  popularChatPillText: {
-    ...fonts.sansMedium,
-    fontSize: 12.5,
   },
   // iOS Messages–style bottom composer
   composerWrap: {

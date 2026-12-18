@@ -1,53 +1,59 @@
 /**
- * FriendsScreen (iOS 26 Native SwiftUI Form) — Clean people-first Friends hub.
+ * FriendsScreen (iOS 26 Native SwiftUI Form) — Effortless, people-first Friends hub.
  *
- * Moves the 4 Privacy switches + explanatory note out of the main feed into a
- * native SwiftUI Liquid Glass BottomSheet opened from the header shield button,
- * keeping the main view calm and focused on Friends, Requests / Shared Playlists,
- * and Congregation members with native SwipeActions and ContentUnavailableView.
+ * - Streamlined 2-tab navigation: `Mis amistades` & `Mi iglesia` (Shared Playlists retired).
+ * - Quick-Add section with 1-tap Invite Link (`Share.share`) & scannable `MyProfileQrModal`.
+ * - Incoming friend requests pinned directly at the top of `Mis amistades` with 1-tap Accept/Decline.
+ * - Live accent-insensitive congregation search inside `Mi iglesia` + 1-tap Choose Church CTA.
+ * - Privacy switches in a native SwiftUI Liquid Glass BottomSheet opened from the header shield button.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Share } from 'react-native';
+import type { TextFieldRef } from '@expo/ui/swift-ui';
 import type { SFSymbol } from 'sf-symbols-typescript';
 import * as Haptics from '../../utils/haptics';
 import { useTheme } from '../../theme/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
-import { usePlaylists } from '../../context/PlaylistsContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { MINISTRIES, choirDisplayName } from '../../data/communityRules';
 import { useApprovedChoirs } from '../../utils/choirsStore';
-import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
-import { getLocalizedHymn } from '../../data/alabanzasEnglish';
 import { communityError } from '../../utils/communityApi';
 import { churchDisplayName } from '../../utils/churchName';
+import { profileShareUrl } from '../../utils/deepLinks';
 import {
   type FriendProfile,
   type FriendStatus,
-  type SharedPlaylist,
 } from '../../utils/friends';
 import { useFriends } from '../../utils/friendsStore';
 import { seedMemberPreview } from '../../utils/memberProfileCache';
 import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
 import { showSuccessToast } from '../../utils/toast';
+import MyProfileQrModal from '../MyProfileQrModal';
 import UserAvatar from '../UserAvatar';
 import type { FriendsScreenProps } from './FriendsScreen';
 
 type Table = Record<string, [string, string]>;
-type FriendsTab = 'friends' | 'requests' | 'church';
+type FriendsTab = 'friends' | 'church';
+
+function normalizeFold(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 export default function FriendsScreenIOS({
   privacySheetOpen,
   onPrivacySheetOpenChange,
   onOpenChurchesMap,
-  onOpenHymn,
   onOpenMember,
 }: FriendsScreenProps) {
   const swiftUI = getExpoSwiftUI();
   const { theme, isDarkMode } = useTheme();
-  const { language, hymnLanguage, t } = useLanguage();
+  const { language, t } = useLanguage();
   const { user, updateProfile, refreshUser } = useAuth();
-  const { importPlaylist } = usePlaylists();
   const { currentHymnId, showFullPlayer } = useNowPlaying();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
   const es = language !== 'en';
@@ -56,21 +62,18 @@ export default function FriendsScreenIOS({
   const {
     lists,
     suggestions,
-    sharedPlaylists,
     loading,
     refresh,
     refreshSuggestions,
     request: requestFriend,
     accept: acceptFriend,
     remove: removeFriend,
-    markSharedPlaylistSeen,
-    deleteSharedPlaylist,
   } = useFriends();
 
   const [activeTab, setActiveTab] = useState<FriendsTab>('friends');
-  const [openSharedId, setOpenSharedId] = useState<string | null>(null);
-  const [savedSharedIds, setSavedSharedIds] = useState<Record<string, boolean>>({});
-  const [deletingSharedId, setDeletingSharedId] = useState<string | null>(null);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [churchQuery, setChurchQuery] = useState('');
+  const churchSearchRef = useRef<TextFieldRef>(null);
   const [actingUserId, setActingUserId] = useState<string | null>(null);
   const [savingSwitch, setSavingSwitch] = useState<string | null>(null);
 
@@ -103,21 +106,6 @@ export default function FriendsScreenIOS({
       });
     }
   }, [lists.friends]);
-
-  const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
-
-  const hymnById = useMemo(() => {
-    const map = new Map<string, { id: string; number: string; title: string }>();
-    for (const raw of [...hymnsData, ...estribillosData]) {
-      const hymn = getLocalizedHymn(raw as any, displayHymnLang) as any;
-      map.set(String(raw.id), {
-        id: String(raw.id),
-        number: String(hymn.number),
-        title: String(hymn.title),
-      });
-    }
-    return map;
-  }, [displayHymnLang]);
 
   const roleLine = useCallback(
     (person: FriendProfile) =>
@@ -155,6 +143,20 @@ export default function FriendsScreenIOS({
   const handleRefresh = useCallback(async () => {
     await Promise.all([refresh(), refreshSuggestions()]);
   }, [refresh, refreshSuggestions]);
+
+  const handleShareInviteLink = useCallback(async () => {
+    if (!user) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    const url = profileShareUrl(user.id);
+    try {
+      await Share.share({
+        message: `${t.friendsInviteShareMessage}${url}`,
+        url,
+      });
+    } catch {
+      // User dismissed share sheet
+    }
+  }, [t.friendsInviteShareMessage, user]);
 
   const handleAcceptRequest = useCallback(
     (person: FriendProfile) => {
@@ -219,34 +221,6 @@ export default function FriendsScreenIOS({
     [actingUserId, es, requestFriend, t.churchError, t.friendsRequestSent],
   );
 
-  const handleSaveSharedPlaylist = useCallback(
-    (item: SharedPlaylist) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      importPlaylist(item.name, item.hymnIds);
-      setSavedSharedIds((prev) => ({ ...prev, [item.id]: true }));
-      showSuccessToast(t.friendsPlaylistSaved);
-      if (!item.seen) {
-        void markSharedPlaylistSeen(item.id);
-      }
-    },
-    [importPlaylist, markSharedPlaylistSeen, t.friendsPlaylistSaved],
-  );
-
-  const handleDeleteSharedPlaylist = useCallback(
-    (item: SharedPlaylist) => {
-      if (deletingSharedId) return;
-      Haptics.selectionAsync().catch(() => {});
-      setDeletingSharedId(item.id);
-      deleteSharedPlaylist(item.id)
-        .then(() => {
-          if (openSharedId === item.id) setOpenSharedId(null);
-        })
-        .catch((e: unknown) => Alert.alert(t.churchError, communityError(e, es)))
-        .finally(() => setDeletingSharedId(null));
-    },
-    [deleteSharedPlaylist, deletingSharedId, es, openSharedId, t.churchError],
-  );
-
   const handleSavePrivacySwitch = useCallback(
     (
       key:
@@ -279,6 +253,26 @@ export default function FriendsScreenIOS({
     [es, refreshSuggestions, savingSwitch, t.churchError, t.profileVisibilitySaved, updateProfile],
   );
 
+  const hasLinkedChurch = Boolean(user?.churchId) || suggestions.hasChurch;
+  const myChurchLabel = churchDisplayName(
+    suggestions.churchName || user?.churchName || '',
+  );
+  const directoryMatchesChurch = !user?.churchId || user.churchId === suggestions.churchId;
+  const churchMembers = useMemo(
+    () => (directoryMatchesChurch ? suggestions.churchMembers : []),
+    [directoryMatchesChurch, suggestions.churchMembers],
+  );
+  const nextOffset = directoryMatchesChurch ? suggestions.churchMembersNextOffset : null;
+
+  const filteredChurchMembers = useMemo(() => {
+    const q = normalizeFold(churchQuery);
+    if (!q) return churchMembers;
+    return churchMembers.filter((person) => {
+      const hay = normalizeFold(`${person.name} ${roleLine(person)}`);
+      return hay.includes(q);
+    });
+  }, [churchMembers, churchQuery, roleLine]);
+
   if (!swiftUI || !user) return null;
 
   const {
@@ -286,7 +280,6 @@ export default function FriendsScreenIOS({
     Button,
     Circle,
     ContentUnavailableView,
-    DisclosureGroup,
     Form,
     Group,
     Host,
@@ -301,6 +294,7 @@ export default function FriendsScreenIOS({
     Spacer,
     SwipeActions,
     Text,
+    TextField,
     Toggle,
     Toolbar,
     ToolbarItem,
@@ -330,6 +324,7 @@ export default function FriendsScreenIOS({
     refreshable,
     scrollEdgeEffectStyle,
     shapes,
+    submitLabel,
     tag,
     tint,
     truncationMode,
@@ -347,16 +342,6 @@ export default function FriendsScreenIOS({
   const tertiaryStyle = { type: 'hierarchical' as const, style: 'tertiary' as const };
   const bottomPad = hasMiniPlayer ? 92 : 28;
   const hasRNHost = typeof RNHostView === 'function';
-
-  const hasLinkedChurch = Boolean(user.churchId) || suggestions.hasChurch;
-  const myChurchLabel = churchDisplayName(
-    suggestions.churchName || user.churchName || '',
-  );
-  const directoryMatchesChurch = !user.churchId || user.churchId === suggestions.churchId;
-  const churchMembers = directoryMatchesChurch ? suggestions.churchMembers : [];
-  const nextOffset = directoryMatchesChurch ? suggestions.churchMembersNextOffset : null;
-  const requestsBadgeCount =
-    lists.incoming.length + sharedPlaylists.filter((p) => !p.seen).length;
 
   const chevron = (
     <SwiftUIImage
@@ -575,136 +560,6 @@ export default function FriendsScreenIOS({
     return <Group key={person.id}>{tappableRow}</Group>;
   };
 
-  const renderSharedPlaylistsSection = () => {
-    if (sharedPlaylists.length === 0) return null;
-    return (
-      <Section title={`${t.friendsSharedPlaylists} (${sharedPlaylists.length})`}>
-        {sharedPlaylists.map((item) => {
-          const open = openSharedId === item.id;
-          const saved = savedSharedIds[item.id] === true;
-          const known = item.hymnIds
-            .map((id) => hymnById.get(id))
-            .filter(Boolean) as { id: string; number: string; title: string }[];
-          const countLabel = `${known.length} ${
-            known.length === 1 ? t.songCount_one : t.songCount_other
-          }`;
-          const senderLabel = t.friendsSharedBy.replace('{name}', item.fromName);
-
-          return (
-            <DisclosureGroup
-              key={item.id}
-              isExpanded={open}
-              onIsExpandedChange={(nextOpen) => {
-                Haptics.selectionAsync().catch(() => {});
-                setOpenSharedId(nextOpen ? item.id : null);
-                if (nextOpen && !item.seen) {
-                  void markSharedPlaylistSeen(item.id);
-                }
-              }}
-            >
-              <DisclosureGroup.Label>
-                <Label icon={renderTintedIcon('music.note.list', 18)}>
-                  <VStack alignment="leading" spacing={2}>
-                    <Text
-                      modifiers={[
-                        font({ textStyle: 'body', weight: 'semibold' }),
-                        lineLimit(1),
-                        truncationMode('tail'),
-                      ]}
-                    >
-                      {item.name}
-                    </Text>
-                    <Text
-                      modifiers={[
-                        font({ textStyle: 'footnote' }),
-                        foregroundStyle(secondaryStyle),
-                        lineLimit(1),
-                        truncationMode('tail'),
-                      ]}
-                    >
-                      {`${senderLabel} · ${countLabel}`}
-                    </Text>
-                  </VStack>
-                </Label>
-              </DisclosureGroup.Label>
-
-              {known.map((hymn) => (
-                <Button
-                  key={hymn.id}
-                  modifiers={[foregroundStyle(primaryStyle)]}
-                  onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
-                    onOpenHymn(hymn.id);
-                  }}
-                >
-                  <HStack
-                    alignment="center"
-                    spacing={10}
-                    modifiers={[contentShape(shapes.rectangle())]}
-                  >
-                    <Text
-                      modifiers={[
-                        font({ textStyle: 'subheadline', weight: 'bold' }),
-                        foregroundStyle({ type: 'color', color: symbolTint }),
-                        frame({ width: 42, alignment: 'leading' }),
-                      ]}
-                    >
-                      {hymn.number}
-                    </Text>
-                    <Text
-                      modifiers={[
-                        font({ textStyle: 'subheadline' }),
-                        lineLimit(1),
-                        truncationMode('tail'),
-                      ]}
-                    >
-                      {hymn.title}
-                    </Text>
-                    <Spacer />
-                    {chevron}
-                  </HStack>
-                </Button>
-              ))}
-
-              <HStack alignment="center" spacing={10}>
-                <Button
-                  onPress={() => handleSaveSharedPlaylist(item)}
-                  modifiers={[
-                    buttonStyle('borderedProminent'),
-                    buttonBorderShape('capsule'),
-                    controlSize('small'),
-                    tint(prominentFill),
-                    disabled(saved || known.length === 0),
-                  ]}
-                >
-                  <Text
-                    modifiers={[
-                      font({ textStyle: 'footnote', weight: 'semibold' }),
-                      foregroundStyle({ type: 'color', color: prominentInk }),
-                    ]}
-                  >
-                    {saved ? t.friendsPlaylistSaved : t.friendsSavePlaylist}
-                  </Text>
-                </Button>
-                <Spacer />
-                <Button
-                  role="destructive"
-                  onPress={() => handleDeleteSharedPlaylist(item)}
-                  modifiers={[
-                    buttonStyle('borderless'),
-                    disabled(deletingSharedId === item.id),
-                  ]}
-                >
-                  <SwiftUIImage systemName="trash" size={15} />
-                </Button>
-              </HStack>
-            </DisclosureGroup>
-          );
-        })}
-      </Section>
-    );
-  };
-
   const renderChurchTab = () => {
     if (!hasLinkedChurch) {
       return (
@@ -721,36 +576,37 @@ export default function FriendsScreenIOS({
               </VStack>
             }
           >
+            <ContentUnavailableView
+              title={t.friendsNoChurchTitle}
+              systemImage="building.columns"
+              description={t.friendsNoChurchBody}
+              modifiers={[
+                listRowBackground('clear'),
+                padding({ top: 18, bottom: 10 }),
+              ]}
+            />
             <Button
-              modifiers={[foregroundStyle(primaryStyle)]}
               onPress={() => {
                 Haptics.selectionAsync().catch(() => {});
                 onOpenChurchesMap();
               }}
+              modifiers={[
+                buttonStyle('borderedProminent'),
+                buttonBorderShape('capsule'),
+                tint(prominentFill),
+                frame({ maxWidth: Infinity, alignment: 'center' }),
+                listRowBackground('clear'),
+              ]}
             >
-              <HStack
-                alignment="center"
-                spacing={10}
-                modifiers={[contentShape(shapes.rectangle())]}
+              <Text
+                modifiers={[
+                  font({ textStyle: 'subheadline', weight: 'semibold' }),
+                  foregroundStyle({ type: 'color', color: prominentInk }),
+                  padding({ horizontal: 16, vertical: 4 }),
+                ]}
               >
-                <Label icon={renderTintedIcon('building.columns', 18)}>
-                  <VStack alignment="leading" spacing={2}>
-                    <Text modifiers={[font({ textStyle: 'body', weight: 'semibold' })]}>
-                      {t.friendsNoChurchTitle}
-                    </Text>
-                    <Text
-                      modifiers={[
-                        font({ textStyle: 'footnote' }),
-                        foregroundStyle(secondaryStyle),
-                      ]}
-                    >
-                      {t.friendsNoChurchBody}
-                    </Text>
-                  </VStack>
-                </Label>
-                <Spacer />
-                {chevron}
-              </HStack>
+                {t.friendsChooseChurchCta}
+              </Text>
             </Button>
           </Section>
         </>
@@ -763,6 +619,39 @@ export default function FriendsScreenIOS({
 
     return (
       <>
+        {churchMembers.length > 0 ? (
+          <Section>
+            <HStack alignment="center" spacing={10}>
+              <SwiftUIImage
+                systemName="magnifyingglass"
+                size={15}
+                modifiers={[foregroundStyle(secondaryStyle)]}
+              />
+              <TextField
+                ref={churchSearchRef}
+                placeholder={t.friendsSearchChurchPlaceholder}
+                onTextChange={setChurchQuery}
+                modifiers={[submitLabel('search')]}
+              />
+              {churchQuery.length > 0 ? (
+                <Button
+                  onPress={() => {
+                    setChurchQuery('');
+                    void churchSearchRef.current?.setText?.('');
+                  }}
+                  modifiers={[buttonStyle('borderless')]}
+                >
+                  <SwiftUIImage
+                    systemName="xmark.circle.fill"
+                    size={16}
+                    modifiers={[foregroundStyle(tertiaryStyle)]}
+                  />
+                </Button>
+              ) : null}
+            </HStack>
+          </Section>
+        ) : null}
+
         <Section
           title={headerTitle}
           footer={
@@ -781,8 +670,18 @@ export default function FriendsScreenIOS({
               )}
               modifiers={[padding({ top: 12, bottom: 12 })]}
             />
+          ) : filteredChurchMembers.length === 0 ? (
+            <Text
+              modifiers={[
+                font({ textStyle: 'subheadline' }),
+                foregroundStyle(secondaryStyle),
+                padding({ vertical: 10 }),
+              ]}
+            >
+              {t.friendsSearchChurchEmpty}
+            </Text>
           ) : (
-            churchMembers.map((person) => {
+            filteredChurchMembers.map((person) => {
               const role = roleLine(person);
               const badgeText =
                 person.friendStatus === 'friends'
@@ -886,7 +785,7 @@ export default function FriendsScreenIOS({
             })
           )}
 
-          {nextOffset !== null ? (
+          {nextOffset !== null && !churchQuery ? (
             <Button
               label={t.churchMembersLoadMore}
               onPress={() => void refreshSuggestions(nextOffset)}
@@ -918,6 +817,8 @@ export default function FriendsScreenIOS({
     );
   };
 
+  const friendsTabCount = lists.friends.length + lists.incoming.length;
+
   return (
     <>
       <Host style={{ flex: 1 }} colorScheme={scheme} seedColor={symbolTint}>
@@ -929,12 +830,12 @@ export default function FriendsScreenIOS({
             refreshable(handleRefresh),
           ]}
         >
-          {/* ── Native iOS 26 Segmented Picker ── */}
+          {/* ── Clean 2-Tab Native iOS 26 Segmented Picker ── */}
           <Section modifiers={[listSectionMargins({ edges: 'top', length: 6 })]}>
             <Picker
               selection={activeTab}
               onSelectionChange={(next) => {
-                if (next === 'friends' || next === 'requests' || next === 'church') {
+                if (next === 'friends' || next === 'church') {
                   Haptics.selectionAsync().catch(() => {});
                   setActiveTab(next);
                 }
@@ -946,14 +847,9 @@ export default function FriendsScreenIOS({
               ]}
             >
               <Text modifiers={[tag('friends')]}>
-                {lists.friends.length > 0
-                  ? `${t.friendsTabMine} (${lists.friends.length})`
+                {friendsTabCount > 0
+                  ? `${t.friendsTabMine} (${friendsTabCount})`
                   : t.friendsTabMine}
-              </Text>
-              <Text modifiers={[tag('requests')]}>
-                {requestsBadgeCount > 0
-                  ? `${t.friendsTabRequests} (${requestsBadgeCount})`
-                  : t.friendsTabRequests}
               </Text>
               <Text modifiers={[tag('church')]}>
                 {churchMembers.length > 0
@@ -963,95 +859,178 @@ export default function FriendsScreenIOS({
             </Picker>
           </Section>
 
-          {/* ── Tab 1: Friends ── */}
+          {/* ── Tab 1: Quick Invite + Inline Incoming Requests + Friends + Outgoing ── */}
           {activeTab === 'friends' ? (
-            lists.friends.length > 0 ? (
-              <Section
-                title={`${t.friendsMine} (${lists.friends.length})`}
-                footer={
-                  <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
-                    <Text> </Text>
-                  </VStack>
-                }
-              >
-                {lists.friends.map((person) => renderFriendRow(person, 'friends'))}
-              </Section>
-            ) : (
-              <Section
-                footer={
-                  <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
-                    <Text> </Text>
-                  </VStack>
-                }
-              >
-                {loading ? (
-                  <HStack
-                    alignment="center"
+            <>
+              {/* Quick-Add Action Strip (Always 1 tap away) */}
+              <Section>
+                <HStack
+                  alignment="center"
+                  spacing={10}
+                  modifiers={[
+                    listRowBackground('clear'),
+                    listRowInsets({ top: 0, leading: 0, bottom: 0, trailing: 0 }),
+                  ]}
+                >
+                  <Button
+                    onPress={() => void handleShareInviteLink()}
                     modifiers={[
-                      frame({ maxWidth: Infinity, alignment: 'center' }),
-                      padding({ top: 28, bottom: 28 }),
-                      listRowBackground('clear'),
+                      buttonStyle('borderedProminent'),
+                      buttonBorderShape('capsule'),
+                      tint(prominentFill),
+                      frame({ maxWidth: Infinity }),
                     ]}
                   >
-                    <ProgressView />
-                  </HStack>
-                ) : (
-                  <ContentUnavailableView
-                    title={t.friendsEmptyTitle}
-                    systemImage="person.2"
-                    description={t.friendsEmptyBody}
-                    modifiers={[
-                      listRowBackground('clear'),
-                      padding({ top: 28, bottom: 20 }),
-                    ]}
-                  />
-                )}
-              </Section>
-            )
-          ) : null}
+                    <HStack alignment="center" spacing={6} modifiers={[padding({ vertical: 4 })]}>
+                      <SwiftUIImage
+                        systemName="square.and.arrow.up"
+                        size={14}
+                        modifiers={[foregroundStyle({ type: 'color', color: prominentInk })]}
+                      />
+                      <Text
+                        modifiers={[
+                          font({ textStyle: 'subheadline', weight: 'semibold' }),
+                          foregroundStyle({ type: 'color', color: prominentInk }),
+                          lineLimit(1),
+                        ]}
+                      >
+                        {t.friendsInviteShare}
+                      </Text>
+                    </HStack>
+                  </Button>
 
-          {/* ── Tab 2: Requests & Shared Playlists ── */}
-          {activeTab === 'requests' ? (
-            <>
+                  <Button
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setQrModalOpen(true);
+                    }}
+                    modifiers={[
+                      buttonStyle('bordered'),
+                      buttonBorderShape('capsule'),
+                      frame({ maxWidth: Infinity }),
+                    ]}
+                  >
+                    <HStack alignment="center" spacing={6} modifiers={[padding({ vertical: 4 })]}>
+                      <SwiftUIImage
+                        systemName="qrcode"
+                        size={14}
+                        modifiers={[foregroundStyle({ type: 'color', color: symbolTint })]}
+                      />
+                      <Text
+                        modifiers={[
+                          font({ textStyle: 'subheadline', weight: 'semibold' }),
+                          foregroundStyle(primaryStyle),
+                          lineLimit(1),
+                        ]}
+                      >
+                        {t.friendsInviteQr}
+                      </Text>
+                    </HStack>
+                  </Button>
+                </HStack>
+              </Section>
+
+              {/* Pinned Incoming Requests (Zero extra tab hops) */}
               {lists.incoming.length > 0 ? (
-                <Section title={`${t.friendsRequests} (${lists.incoming.length})`}>
+                <Section title={`${t.friendsPendingHeader} (${lists.incoming.length})`}>
                   {lists.incoming.map((person) => renderFriendRow(person, 'incoming'))}
                 </Section>
               ) : null}
-              {renderSharedPlaylistsSection()}
-              {lists.outgoing.length > 0 ? (
-                <Section title={`${t.friendsSent} (${lists.outgoing.length})`}>
-                  {lists.outgoing.map((person) => renderFriendRow(person, 'outgoing'))}
+
+              {/* Accepted Friends */}
+              {lists.friends.length > 0 ? (
+                <Section
+                  title={`${t.friendsMine} (${lists.friends.length})`}
+                  footer={
+                    lists.outgoing.length === 0 ? (
+                      <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
+                        <Text> </Text>
+                      </VStack>
+                    ) : undefined
+                  }
+                >
+                  {lists.friends.map((person) => renderFriendRow(person, 'friends'))}
+                </Section>
+              ) : lists.incoming.length === 0 ? (
+                <Section
+                  footer={
+                    lists.outgoing.length === 0 ? (
+                      <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
+                        <Text> </Text>
+                      </VStack>
+                    ) : undefined
+                  }
+                >
+                  {loading ? (
+                    <HStack
+                      alignment="center"
+                      modifiers={[
+                        frame({ maxWidth: Infinity, alignment: 'center' }),
+                        padding({ top: 28, bottom: 28 }),
+                        listRowBackground('clear'),
+                      ]}
+                    >
+                      <ProgressView />
+                    </HStack>
+                  ) : (
+                    <>
+                      <ContentUnavailableView
+                        title={t.friendsEmptyTitle}
+                        systemImage="person.2"
+                        description={t.friendsEmptyActionHint}
+                        modifiers={[
+                          listRowBackground('clear'),
+                          padding({ top: 18, bottom: 8 }),
+                        ]}
+                      />
+                      <Button
+                        modifiers={[foregroundStyle(primaryStyle)]}
+                        onPress={() => {
+                          Haptics.selectionAsync().catch(() => {});
+                          setActiveTab('church');
+                        }}
+                      >
+                        <HStack
+                          alignment="center"
+                          spacing={10}
+                          modifiers={[contentShape(shapes.rectangle())]}
+                        >
+                          <Label
+                            title={hasLinkedChurch ? t.friendsTabChurch : t.friendsChooseChurchCta}
+                            icon={renderTintedIcon('building.columns', 16)}
+                          />
+                          <Spacer />
+                          {chevron}
+                        </HStack>
+                      </Button>
+                    </>
+                  )}
                 </Section>
               ) : null}
-              {lists.incoming.length === 0 &&
-              lists.outgoing.length === 0 &&
-              sharedPlaylists.length === 0 ? (
+
+              {/* Sent Outgoing Requests (compact section below friends) */}
+              {lists.outgoing.length > 0 ? (
                 <Section
+                  title={`${t.friendsSent} (${lists.outgoing.length})`}
                   footer={
                     <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
                       <Text> </Text>
                     </VStack>
                   }
                 >
-                  <ContentUnavailableView
-                    title={t.friendsTabRequests}
-                    systemImage="tray"
-                    description={t.friendsEmptyBody}
-                    modifiers={[
-                      listRowBackground('clear'),
-                      padding({ top: 28, bottom: 20 }),
-                    ]}
-                  />
+                  {lists.outgoing.map((person) => renderFriendRow(person, 'outgoing'))}
                 </Section>
               ) : null}
             </>
           ) : null}
 
-          {/* ── Tab 3: Congregation Members ── */}
+          {/* ── Tab 2: Congregation Members + Search ── */}
           {activeTab === 'church' ? renderChurchTab() : null}
         </Form>
       </Host>
+
+      {/* ── Scannable Sacred Ink Profile QR Sheet ── */}
+      <MyProfileQrModal visible={qrModalOpen} onClose={() => setQrModalOpen(false)} />
 
       {/* ── Native Liquid Glass Privacy BottomSheet (opened from top-right shield button) ── */}
       <Host

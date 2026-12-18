@@ -67,7 +67,6 @@ import AddToPlaylistModal from './AddToPlaylistModal';
 import ProjectorModal, { type ProjectorStanza } from './ProjectorModal';
 import LikeSparkBurst from './LikeSparkBurst';
 import ShareSheet from './ShareSheet';
-import VerseDiscussionSheet from './VerseDiscussionSheet';
 import AppMenuIcon from './AppMenuIcon';
 import GlassCloseButton from './GlassCloseButton';
 import { useHymnCommunity } from '../utils/hymnCommunity';
@@ -109,33 +108,6 @@ function ThumbIcon({
         strokeWidth={2.25}
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-/** Full-bleed rounded comment-text-outline SVG matching the 2.25 stroke weight. */
-function CommentIcon({
-  size = 28,
-  color,
-}: {
-  size?: number;
-  color: string;
-}) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M2.4 5C2.4 3.5 3.6 2.4 5.1 2.4H18.9C20.4 2.4 21.6 3.5 21.6 5V15.8C21.6 17.3 20.4 18.4 18.9 18.4H10.2L5.9 21.8C5.3 22.2 4.5 21.8 4.5 21.1V18.4H5.1C3.6 18.4 2.4 17.3 2.4 15.8V5Z"
-        stroke={color}
-        strokeWidth={2.25}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M7.2 8.2H16.8M7.2 12.6H13.4"
-        stroke={color}
-        strokeWidth={2.25}
-        strokeLinecap="round"
       />
     </Svg>
   );
@@ -388,7 +360,6 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
   const isSavedOffline = offlineSnapshot.savedIds.has(String(currentId));
 
   const [showShareModal, setShowShareModal] = useState(false);
-  const [commentsOpen, setCommentsOpen] = useState(false);
   const [projectorVisible, setProjectorVisible] = useState(false);
 
   const projectorStanzas = useMemo<ProjectorStanza[]>(() => {
@@ -406,11 +377,9 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
   }, [hymn?.lyrics, hymnLanguage]);
 
   const {
-    commentVerseId,
     summary: hymnSummary,
     isAdmin,
     react: reactToHymn,
-    refresh: refreshHymnCommunity,
   } = useHymnCommunity(currentId);
 
   // Crisp, non-wobbly micro-animations + YouTube-style Like spark burst
@@ -419,7 +388,6 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
   const likeTranslateY = useSharedValue(0);
   const likeBurst = useSharedValue(0);
   const dislikeScale = useSharedValue(1);
-  const commentScale = useSharedValue(1);
   const projectorScale = useSharedValue(1);
   const lyricsScale = useSharedValue(1);
   const playlistScale = useSharedValue(1);
@@ -437,9 +405,6 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
   }));
   const dislikeAnimStyle = useAnimatedStyle(() => ({
     transform: [{ scale: dislikeScale.value }],
-  }));
-  const commentAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: commentScale.value }],
   }));
   const projectorAnimStyle = useAnimatedStyle(() => ({
     transform: [{ scale: projectorScale.value }],
@@ -509,17 +474,6 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
       withTiming(1, { duration: 110, easing: Easing.inOut(Easing.quad) }),
     );
     reactToHymn(-1);
-  };
-
-  const handleCommentsTap = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    cancelAnimation(commentScale);
-    commentScale.value = withSequence(
-      withTiming(0.86, { duration: 60, easing: Easing.out(Easing.quad) }),
-      withTiming(1.08, { duration: 95, easing: Easing.out(Easing.cubic) }),
-      withTiming(1, { duration: 105, easing: Easing.inOut(Easing.quad) }),
-    );
-    setCommentsOpen(true);
   };
 
   const handleProjectorTap = () => {
@@ -648,7 +602,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
   const hasPrevTrack = Boolean(prevHymn);
   const hasNextTrack = Boolean(nextHymn);
   const playerGesturesEnabled =
-    visible && !showShareModal && !playlistModalVisible && !commentsOpen && !projectorVisible;
+    visible && !showShareModal && !playlistModalVisible && !projectorVisible;
 
   const artworkPan = useMemo(
     () =>
@@ -1022,27 +976,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                   )}
               </Pressable>
 
-              {/* 3. Comments (containerless) */}
-              <Pressable
-                onPress={handleCommentsTap}
-                style={({ pressed }) => [
-                  styles.containerlessBtn,
-                  pressed && { opacity: 0.72 },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={t.playerComments}
-              >
-                <Animated.View style={commentAnimStyle}>
-                  <CommentIcon size={27} color="rgba(255,255,255,0.94)" />
-                </Animated.View>
-                {hymnSummary.commentsCount > 0 && (
-                  <Text style={styles.engagementPrimaryText}>
-                    {hymnSummary.commentsCount}
-                  </Text>
-                )}
-              </Pressable>
-
-              {/* 4. Projector (containerless, unified 2.25 rounded stroke) */}
+              {/* 3. Projector (containerless, unified 2.25 rounded stroke) */}
               <Pressable
                 onPress={handleProjectorTap}
                 style={({ pressed }) => [
@@ -1394,27 +1328,6 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
         hymn={hymn}
         stanzas={projectorStanzas}
         initialDarkMode={true}
-      />
-
-      <VerseDiscussionSheet
-        visible={commentsOpen}
-        onClose={() => {
-          setCommentsOpen(false);
-          void refreshHymnCommunity();
-        }}
-        verse={{
-          id: commentVerseId,
-          es: { ref: `${hymn.number} · ${hymn.title}`, text: '' },
-          en: { ref: `${hymn.number} · ${hymn.title}`, text: '' },
-        }}
-        titleOverride={{
-          es: 'Comentarios del himno',
-          en: 'Hymn comments',
-        }}
-        subtitleOverride={`${String(currentId).startsWith('E') ? (language === 'en' ? 'Chorus' : 'Estribillo') : (language === 'en' ? 'Hymn' : 'Himno')} ${hymn.number} · ${hymn.title}`}
-        onChanged={() => {
-          void refreshHymnCommunity();
-        }}
       />
       </GestureHandlerRootView>
     </Animated.View>

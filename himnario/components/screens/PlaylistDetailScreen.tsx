@@ -13,14 +13,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   Pressable,
-  ScrollView,
   FlatList,
   Image,
   Platform,
   Alert,
   Modal,
   TextInput,
-  ActivityIndicator,
   KeyboardAvoidingView,
   useWindowDimensions,
 } from 'react-native';
@@ -42,7 +40,6 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeContext';
 import { usePlaylists } from '../../context/PlaylistsContext';
-import { useAuth } from '../../context/AuthContext';
 import { useLanguage, translateCategories } from '../../context/LanguageContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
@@ -51,13 +48,9 @@ import { hasHymnAudio } from '../../data/audioRegistry';
 import { fonts } from '../../theme/theme';
 import * as Haptics from '../../utils/haptics';
 import { showUndoToast } from '../../utils/toast';
-import { useFriends } from '../../utils/friendsStore';
-import { communityError } from '../../utils/communityApi';
-import { churchDisplayName } from '../../utils/churchName';
 import AppMenuIcon from '../AppMenuIcon';
 import GlassSurface from '../GlassSurface';
 import TactilePressable from '../TactilePressable';
-import SheetGrabber from '../SheetGrabber';
 import HymnRowLink from '../HymnRowLink';
 import ListSortMenu, { type ListSortOption } from '../ListSortMenu';
 import AnimatedEqualizer from '../AnimatedEqualizer';
@@ -90,15 +83,6 @@ export default function PlaylistDetailScreen() {
     addHymnToPlaylist,
     removeHymnFromPlaylist,
   } = usePlaylists();
-  const { user, openAuthSheet } = useAuth();
-  const { lists: friendLists, loading: friendsLoading, refresh: refreshFriends, sendPlaylist } = useFriends();
-
-  // Share with friend sheet state
-  const [sharePickerOpen, setSharePickerOpen] = useState(false);
-  const [sendingToId, setSendingToId] = useState<string | null>(null);
-  const [sentToIds, setSentToIds] = useState<Record<string, boolean>>({});
-  const [shareMessage, setShareMessage] = useState<string | null>(null);
-  const [shareError, setShareError] = useState<string | null>(null);
 
   // Add Hymns picker sheet state
   const [addHymnsOpen, setAddHymnsOpen] = useState(false);
@@ -191,45 +175,6 @@ export default function PlaylistDetailScreen() {
     },
     [playlist, playableIds, sortedPlaylistIds, openPlayer, t.favoritesNoAudioAlert],
   );
-
-  const handleOpenShareWithFriend = () => {
-    Haptics.selectionAsync();
-    if (!user) {
-      Alert.alert(t.friendsSharePlaylist, t.friendsSharePlaylistSignIn, [
-        { text: t.cancel, style: 'cancel' },
-        { text: t.authSignIn, onPress: () => openAuthSheet() },
-      ]);
-      return;
-    }
-    if (!user.emailVerified) {
-      Alert.alert(t.friendsSharePlaylist, t.friendsSharePlaylistSignIn);
-      return;
-    }
-    setShareMessage(null);
-    setShareError(null);
-    setSentToIds({});
-    setSharePickerOpen(true);
-    void refreshFriends();
-  };
-
-  const handleSendToFriend = async (friendId: string, friendName: string) => {
-    if (!playlist || sendingToId || sentToIds[friendId]) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSendingToId(friendId);
-    setShareError(null);
-    setShareMessage(null);
-    try {
-      await sendPlaylist(friendId, playlist.name, playlist.hymnIds);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setSentToIds((prev) => ({ ...prev, [friendId]: true }));
-      setShareMessage(t.friendsSharePlaylistSent.replace('{name}', friendName));
-    } catch (e) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setShareError(communityError(e, language === 'es'));
-    } finally {
-      setSendingToId(null);
-    }
-  };
 
   const handleDeletePlaylist = () => {
     Alert.alert(t.deletePlaylistTitle, t.deletePlaylistConfirm, [
@@ -413,28 +358,6 @@ export default function PlaylistDetailScreen() {
             },
           ]}
         >
-          {playlistHymns.length > 0 ? (
-            <Pressable
-              onPress={handleOpenShareWithFriend}
-              accessibilityRole="button"
-              accessibilityLabel={t.friendsSharePlaylist}
-              style={({ pressed }) => [
-                { width: 44, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-                pressed && { opacity: 0.72 },
-              ]}
-            >
-              <AppMenuIcon
-                ios="square.and.arrow.up"
-                android="share"
-                size={22}
-                containerSize={26}
-                scale="large"
-                color={primaryInk}
-                weight="medium"
-              />
-            </Pressable>
-          ) : null}
-
           {swiftUI?.ui.Menu ? (() => {
             const { Button: SwiftButton, Host, Image: SwiftImage, Menu: SwiftMenu, Section: SwiftSection } = swiftUI.ui;
             const { font, foregroundStyle, frame } = swiftUI.modifiers;
@@ -458,9 +381,6 @@ export default function PlaylistDetailScreen() {
                   }
                 >
                   <SwiftButton label={t.playlistAddHymns} systemImage="plus" onPress={openAddHymnsSheet} />
-                  {playlistHymns.length > 0 ? (
-                    <SwiftButton label={t.friendsSharePlaylist} systemImage="paperplane" onPress={handleOpenShareWithFriend} />
-                  ) : null}
                   <SwiftButton label={t.playlistRenameAction} systemImage="pencil" onPress={handleOpenRename} />
                   <SwiftSection>
                     <SwiftButton role="destructive" label={t.deletePlaylist} systemImage="trash" onPress={handleDeletePlaylist} />
@@ -473,16 +393,12 @@ export default function PlaylistDetailScreen() {
               themeVariant={isDarkMode ? 'dark' : 'light'}
               shouldOpenOnLongPress={false}
               actions={[
-                ...(playlistHymns.length > 0
-                  ? [{ id: 'share', title: t.friendsSharePlaylist, image: IS_IOS ? 'paperplane' : undefined, imageColor: primaryInk }]
-                  : []),
                 { id: 'add', title: t.playlistAddHymns, image: IS_IOS ? 'plus' : undefined, imageColor: primaryInk },
                 { id: 'rename', title: t.playlistRenameAction, image: IS_IOS ? 'pencil' : undefined, imageColor: primaryInk },
                 { id: 'delete', title: t.deletePlaylist, attributes: { destructive: true }, image: IS_IOS ? 'trash' : undefined, imageColor: '#FF453A' },
               ]}
               onPressAction={({ nativeEvent }) => {
-                if (nativeEvent.event === 'share') handleOpenShareWithFriend();
-                else if (nativeEvent.event === 'add') openAddHymnsSheet();
+                if (nativeEvent.event === 'add') openAddHymnsSheet();
                 else if (nativeEvent.event === 'rename') handleOpenRename();
                 else if (nativeEvent.event === 'delete') handleDeletePlaylist();
               }}
@@ -951,166 +867,6 @@ export default function PlaylistDetailScreen() {
             </View>
           </View>
         </KeyboardAvoidingView>
-      </Modal>
-
-      {/* ── Share with Friend Sheet ── */}
-      <Modal
-        visible={sharePickerOpen}
-        transparent
-        animationType="slide"
-        presentationStyle="overFullScreen"
-        statusBarTranslucent
-        onRequestClose={() => setSharePickerOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            accessibilityRole="button"
-            accessibilityLabel={t.close}
-            onPress={() => setSharePickerOpen(false)}
-          />
-          <SheetGrabber inline />
-          <View
-            style={[
-              styles.shareSheet,
-              {
-                backgroundColor: theme.surfaceVariants.containerLow,
-                paddingBottom: Math.max(insets.bottom, 22),
-              },
-            ]}
-          >
-            <View style={styles.shareSheetHeader}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[styles.shareSheetTitle, { color: theme.onSurface }]}>
-                  {t.friendsSharePlaylist}
-                </Text>
-                <Text style={[styles.shareSheetSub, { color: theme.onSurfaceVariant }]}>
-                  {t.friendsSharePlaylistSub}
-                </Text>
-              </View>
-              <GlassSurface isInteractive glassEffectStyle="regular" intensity={58} style={styles.closeGlass}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t.close}
-                  onPress={() => setSharePickerOpen(false)}
-                  style={styles.closeGlass}
-                >
-                  <AppMenuIcon
-                    ios="xmark"
-                    android="close"
-                    color={theme.primary}
-                    size={19}
-                    containerSize={22}
-                    scale="large"
-                    weight="semibold"
-                  />
-                </Pressable>
-              </GlassSurface>
-            </View>
-
-            {shareMessage ? (
-              <Text style={[styles.feedbackText, { color: '#34C759' }]}>{shareMessage}</Text>
-            ) : null}
-            {shareError ? (
-              <Text accessibilityRole="alert" style={[styles.feedbackText, { color: theme.error || '#c0392b' }]}>
-                {shareError}
-              </Text>
-            ) : null}
-
-            {friendsLoading && friendLists.friends.length === 0 ? (
-              <ActivityIndicator color={theme.primary} style={{ paddingVertical: 28 }} />
-            ) : friendLists.friends.length === 0 ? (
-              <View style={styles.emptyFriendsBox}>
-                <AppMenuIcon ios="person.2" android="group" color={theme.onSurfaceVariant} size={28} />
-                <Text style={[styles.emptyFriendsText, { color: theme.onSurfaceVariant }]}>
-                  {t.friendsSharePlaylistEmpty}
-                </Text>
-              </View>
-            ) : (
-              <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
-                <View
-                  style={[
-                    styles.friendsCard,
-                    {
-                      backgroundColor: isDarkMode ? '#222225' : '#FFFFFF',
-                      borderColor: isDarkMode ? 'rgba(255,255,255,0.08)' : theme.outlineVariant + '50',
-                    },
-                  ]}
-                >
-                  {friendLists.friends.map((friend, idx) => {
-                    const isSending = sendingToId === friend.id;
-                    const isSent = sentToIds[friend.id] === true;
-                    const church = friend.churchName ? churchDisplayName(friend.churchName) : '';
-                    return (
-                      <View key={friend.id}>
-                        {idx > 0 && (
-                          <View
-                            style={{
-                              height: StyleSheet.hairlineWidth,
-                              marginLeft: 66,
-                              backgroundColor: isDarkMode ? 'rgba(255,255,255,0.09)' : theme.outlineVariant,
-                            }}
-                          />
-                        )}
-                        <Pressable
-                          accessibilityRole="button"
-                          disabled={Boolean(sendingToId) || isSent}
-                          onPress={() => void handleSendToFriend(friend.id, friend.name)}
-                          style={({ pressed }) => [
-                            styles.friendRow,
-                            pressed && {
-                              backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : theme.primary + '0D',
-                            },
-                          ]}
-                        >
-                          <View
-                            style={[
-                              styles.friendAvatar,
-                              { backgroundColor: isDarkMode ? '#F3EEE8' : theme.primary },
-                            ]}
-                          >
-                            <Text
-                              style={{
-                                ...fonts.sansBold,
-                                fontSize: 14,
-                                color: isDarkMode ? '#1A1A1A' : '#FFFFFF',
-                              }}
-                            >
-                              {friend.initials}
-                            </Text>
-                          </View>
-                          <View style={{ flex: 1, gap: 1 }}>
-                            <Text
-                              numberOfLines={1}
-                              style={{ ...fonts.sansSemiBold, fontSize: 15.5, color: theme.onSurface }}
-                            >
-                              {friend.name}
-                            </Text>
-                            {church ? (
-                              <Text
-                                numberOfLines={1}
-                                style={{ ...fonts.sansRegular, fontSize: 13, color: theme.onSurfaceVariant }}
-                              >
-                                {church}
-                              </Text>
-                            ) : null}
-                          </View>
-                          {isSending ? (
-                            <ActivityIndicator size="small" color={theme.primary} />
-                          ) : isSent ? (
-                            <AppMenuIcon ios="checkmark.circle.fill" android="check-circle" color="#34C759" size={22} />
-                          ) : (
-                            <AppMenuIcon ios="paperplane" android="send" color={theme.primary} size={18} />
-                          )}
-                        </Pressable>
-                      </View>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-            )}
-          </View>
-        </View>
       </Modal>
     </View>
   );

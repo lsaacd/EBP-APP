@@ -62,7 +62,7 @@ import * as Haptics from '../../utils/haptics';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useRecentHymns } from '../../context/RecentHymnsContext';
 import { usePlaylists } from '../../context/PlaylistsContext';
-import { strings, useLanguage } from '../../context/LanguageContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import AddToPlaylistModal from '../../components/AddToPlaylistModal';
 import TextSizeSheet from '../../components/TextSizeSheet';
@@ -71,7 +71,6 @@ import CustomizeReadingSheet, {
 } from '../../components/CustomizeReadingSheet';
 import ProjectorModal from '../../components/ProjectorModal';
 import ShareSheet from '../../components/ShareSheet';
-import VerseDiscussionSheet from '../../components/VerseDiscussionSheet';
 import AppMenuIcon from '../../components/AppMenuIcon';
 import AndroidReaderControls from '../../components/AndroidReaderControls';
 import { ANDROID_BOTTOM_BAR_HEIGHT, androidBottomInset } from '../../components/androidBottomLayout';
@@ -315,7 +314,6 @@ export default function HymnDetail() {
   const [customizeReadingVisible, setCustomizeReadingVisible] = useState(false);
   const [projectorVisible, setProjectorVisible] = useState(false);
   const [shareSheetVisible, setShareSheetVisible] = useState(false);
-  const [commentsOpen, setCommentsOpen] = useState(false);
 
   const quickMenuAnim = useSharedValue(0);
   useEffect(() => {
@@ -370,11 +368,9 @@ export default function HymnDetail() {
 
   const offlineSnapshot = useSyncExternalStore(offlineAudio.subscribe, offlineAudio.getSnapshot);
   const {
-    commentVerseId,
     summary: hymnSummary,
     isAdmin,
     react: reactToHymn,
-    refresh: refreshHymnCommunity,
   } = useHymnCommunity(isFocused && !isPreview ? String(id) : undefined);
 
   // Instant in-place hymn swap (avoids native UIViewController teardown/remount from router.replace)
@@ -537,14 +533,12 @@ export default function HymnDetail() {
       customizeReadingVisible ||
       projectorVisible ||
       shareSheetVisible ||
-      commentsOpen ||
       playlistModalVisible
     ) {
       setIsFullscreen(false);
       setReaderFullscreen(false);
     }
   }, [
-    commentsOpen,
     customizeReadingVisible,
     isFocused,
     playlistModalVisible,
@@ -1602,7 +1596,10 @@ export default function HymnDetail() {
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             setQuickMenuOpen(false);
-            setCommentsOpen(true);
+            router.push({
+              pathname: '/community-chat',
+              params: { channel: 'church-himnos', hymnId: String(id), compose: '1' },
+            } as any);
           }}
           style={({ pressed }) => [
             styles.quickActionItem,
@@ -1611,24 +1608,17 @@ export default function HymnDetail() {
         >
           <View style={styles.quickActionIconSlot}>
             <AppMenuIcon
-              ios="bubble.left"
-              android="chat-bubble-outline"
-              size={19}
+              ios="bubble.left.and.bubble.right"
+              android="forum"
+              size={18}
               containerSize={22}
               weight="medium"
               color={menuAccent}
             />
           </View>
           <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
-            {t.playerComments}
+            {t.readerCommentInCommunity}
           </Text>
-          {hymnSummary.commentsCount > 0 ? (
-            <View style={[styles.commentsCountPill, { backgroundColor: menuChipBg }]}>
-              <Text style={[styles.commentsCountText, { color: theme.onSurfaceVariant }]}>
-                {String(hymnSummary.commentsCount)}
-              </Text>
-            </View>
-          ) : null}
         </Pressable>
 
         {/* Subtle iOS 26 UIMenu group separator */}
@@ -2497,28 +2487,6 @@ export default function HymnDetail() {
             visible={shareSheetVisible}
             onClose={() => setShareSheetVisible(false)}
             hymn={hymn}
-          />
-
-          {/* ─── Hymn Comments Discussion Sheet ──────────────── */}
-          <VerseDiscussionSheet
-            visible={commentsOpen}
-            onClose={() => {
-              setCommentsOpen(false);
-              void refreshHymnCommunity();
-            }}
-            verse={{
-              id: commentVerseId,
-              es: { ref: `${hymn.number} · ${hymn.title}`, text: '' },
-              en: { ref: `${hymn.number} · ${hymn.title}`, text: '' },
-            }}
-            titleOverride={{
-              es: strings.es.readerHymnCommentsTitle,
-              en: strings.en.readerHymnCommentsTitle,
-            }}
-            subtitleOverride={`${String(id).startsWith('E') ? t.readerChorusWord : t.readerHymnWord} ${hymn.number} · ${hymn.title}`}
-            onChanged={() => {
-              void refreshHymnCommunity();
-            }}
           />
         </>
       ) : null}

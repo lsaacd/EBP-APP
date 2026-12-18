@@ -1,5 +1,19 @@
 # App editing
 
+## December 18, 2026 — Retired Shared Playlists, 3-Channel `Comunidad` + Hymn Comment Bridge, 2-Tab `Amistades` w/ QR & Search, & `Iglesia` Self-Preview (`2.1.0-sdk58-1` iOS OTA #54)
+
+- **Changes (`himnario/utils/friendsStore.ts`, `himnario/components/screens/PlaylistDetailScreen.tsx`, `himnario/components/screens/FriendsScreen.ios.tsx`, `himnario/components/FriendsPanel.tsx`, `himnario/components/MyProfileQrModal.tsx`, `himnario/utils/communityChat.ts`, `himnario/components/CommunityChannelArtwork.tsx`, `himnario/app/community-chat.tsx`, `himnario/components/CommunityChatShowcaseCard.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/MusicPlayer.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/app/member/[id].tsx`, `himnario/context/LanguageContext.tsx`, `scripts/test-community-chat.cjs`):**
+  - Retired Shared Playlists from mobile stores & UI (`friendsStore.ts` no longer queries `/playlists/shared`; removed share-playlist buttons/modals/inbox rows from `PlaylistDetailScreen.tsx`, `member/[id].tsx`, `FriendsScreen.ios.tsx`, and `FriendsPanel.tsx`; Worker routes left passively intact for `v2.0.0`).
+  - Streamlined `Comunidad` from 5 to 3 symmetric non-scrolling SVG bookplate channels (`Testimonios`, `Himnos`, `Peticiones`, routing legacy `church-gratitud` deep links safely to `church-testimonios`).
+  - Kept `👍`/`👎` Likes on hymns & `MusicPlayer`, removed the empty per-hymn `VerseDiscussionSheet` from `app/hymn/[id].tsx` and `MusicPlayer.tsx`, and bridged the hymn Cloud menu's **`Comentar en Comunidad`** straight to `Comunidad → Himnos` with `hymnId` pre-tagged.
+  - Upgraded `Amistades` (iOS & Android) to 2 clean tabs (`Mis amistades` & `Mi iglesia`), pinned incoming requests at the top, added 1-tap `Invitar enlace` + pure-SVG `MyProfileQrModal.tsx`, non-dead-end empty states, and live congregation search.
+  - Added a live **`Cómo te ven otros`** identity card inside `CommunityHub.tsx` (`Iglesia` tab) and replaced the subtle self-preview chip in `app/member/[id].tsx` with a prominent iOS 26 segmented switcher (`Como amistad` | `Como público`) + live visibility explanation + 1-tap `Privacidad ›` shortcut.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #54 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a28b52-eaaf-709a-a0d2-50e91948a981`** (group `83fd8e2a-1335-4ab4-aa39-64f23ee26f8f`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors across all 14 touched files), all 22 `scripts/test-*.cjs` suites (`PASS`, including 5/5 in `test-community-chat.cjs`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,550` files), and Metro iOS export (`2,699` modules, `144` assets). On-device TestFlight `2.1.0` verification pending owner check.
+
+---
+
 ## December 18, 2026 — Fixed `Populares` Chat Crash, Bespoke Editorial SVG Community Chat Redesign & Aligned Customize Text Chorus Preview (`2.1.0-sdk58-1` iOS OTA #53)
 
 - **Changes (`himnario/components/CommunityChannelArtwork.tsx`, `himnario/utils/communityChat.ts`, `himnario/app/community-chat.tsx`, `himnario/components/CommunityChatShowcaseCard.tsx`, `himnario/components/CustomizeReadingSheet.tsx`, `himnario/app/_layout.tsx`, `scripts/test-community-chat.cjs`):**

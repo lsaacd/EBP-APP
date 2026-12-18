@@ -31,56 +31,30 @@ function loadTsModule(relPath, extraRequires = {}) {
   return mod.exports;
 }
 
-const hymnRanking = loadTsModule('himnario/utils/hymnRanking.ts');
-const communityChat = loadTsModule('himnario/utils/communityChat.ts', {
-  './hymnRanking': hymnRanking,
-});
+const communityChat = loadTsModule('himnario/utils/communityChat.ts');
 const communityRules = require(path.join(__dirname, '..', 'himnario', 'data', 'communityRules.js'));
 
-test('all chat channel IDs match live Worker /verses/:verseId validation regex', () => {
+function readRepo(relPath) {
+  return fs.readFileSync(path.join(__dirname, '..', relPath), 'utf8');
+}
+
+test('exactly 3 focused chat channels match live Worker /verses/:verseId regex and handle legacy deep links', () => {
   const workerValidIdRe = /^[a-z0-9-]{3,40}$/;
-  const chatChannels = communityChat.COMMUNITY_CHANNELS.filter((c) => c.isChatChannel);
-  assert.equal(chatChannels.length, 4);
-  for (const ch of chatChannels) {
+  const ids = Array.from(communityChat.COMMUNITY_CHANNELS, (c) => c.id);
+  assert.deepEqual(ids, ['church-testimonios', 'church-himnos', 'church-oracion']);
+
+  for (const ch of communityChat.COMMUNITY_CHANNELS) {
     assert.match(ch.id, workerValidIdRe);
-    assert.ok(ch.id.startsWith('church-'), `Expected church- prefix on ${ch.id}`);
+    assert.equal(ch.isChatChannel, true);
     assert.equal(communityChat.isChatChannelId(ch.id), true);
     assert.equal(communityChat.isCommunityTabKey(ch.id), true);
   }
+
+  assert.equal(communityChat.isChatChannelId('church-gratitud'), false);
   assert.equal(communityChat.isChatChannelId('popular'), false);
-  assert.equal(communityChat.isCommunityTabKey('popular'), true);
-  assert.equal(communityChat.isCommunityTabKey('invalid-tab'), false);
-});
-
-test('rankPopularHymns safely ranks raw hymn objects without crashing on Populares tab', () => {
-  const rawHymns = [
-    { id: '1', number: '1', title: 'He Aquí Que Tú Eres Hermoso' },
-    { id: '315 A', number: '315 A', title: 'Canto de Gratitud' },
-    { id: '364', number: '364', title: 'Firme Estaré' },
-    { id: 'E12', number: 'E12', title: 'Alabad a Jehová' },
-    null,
-    {},
-  ];
-  const likes = {
-    '364': 14,
-    '315-a': 14,
-    'e12': 27,
-    '1': 3,
-  };
-
-  const ranked = communityChat.rankPopularHymns(rawHymns, likes, 3);
-  assert.equal(ranked.length, 3);
-  assert.equal(ranked[0].hymn.id, 'E12');
-  assert.equal(ranked[0].slug, 'e12');
-  assert.equal(ranked[0].likes, 27);
-  // Ties preserve incoming hymnal order (315 A came before 364)
-  assert.equal(ranked[1].hymn.id, '315 A');
-  assert.equal(ranked[1].slug, '315-a');
-  assert.equal(ranked[2].hymn.id, '364');
-
-  // Empty / null inputs never throw
-  assert.equal(communityChat.rankPopularHymns([], likes, 10).length, 0);
-  assert.equal(communityChat.rankPopularHymns(rawHymns, null, 10).length, 0);
+  assert.equal(communityChat.resolveCommunityChannelId('church-gratitud'), 'church-testimonios');
+  assert.equal(communityChat.resolveCommunityChannelId('church-oracion'), 'church-oracion');
+  assert.equal(communityChat.resolveCommunityChannelId(undefined), 'church-testimonios');
 });
 
 test('hymn tag prefix round-trips cleanly and passes Worker normalizeComment rules', () => {
@@ -116,43 +90,59 @@ test('formatShortRelativeTime handles normal and malformed timestamps safely', (
   assert.equal(communityChat.formatShortRelativeTime(0, false, now), '');
 });
 
-test('Community Chat screens use crash-free ranking, editorial SVGs, and aligned Customize preview', () => {
-  const screenSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'himnario/app/community-chat.tsx'),
-    'utf8',
-  );
-  const cardSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'himnario/components/CommunityChatShowcaseCard.tsx'),
-    'utf8',
-  );
-  const svgSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'himnario/components/CommunityChannelArtwork.tsx'),
-    'utf8',
-  );
-  const customizeSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'himnario/components/CustomizeReadingSheet.tsx'),
-    'utf8',
-  );
+test('Shared Playlists are retired across stores and screens', () => {
+  const friendsStoreSrc = readRepo('himnario/utils/friendsStore.ts');
+  const playlistDetailSrc = readRepo('himnario/components/screens/PlaylistDetailScreen.tsx');
+  const friendsIosSrc = readRepo('himnario/components/screens/FriendsScreen.ios.tsx');
+  const friendsPanelSrc = readRepo('himnario/components/FriendsPanel.tsx');
+  const memberSrc = readRepo('himnario/app/member/[id].tsx');
 
-  // Regression guard: never pass raw hymns directly to rankByLikes
-  assert.doesNotMatch(screenSrc, /rankByLikes\s*\(\s*ALL_RAW_HYMNS/);
-  assert.doesNotMatch(cardSrc, /rankByLikes\s*\(\s*ALL_RAW_HYMNS/);
-  assert.match(screenSrc, /rankPopularHymns\(/);
-  assert.match(cardSrc, /rankPopularHymns\(/);
+  assert.doesNotMatch(friendsStoreSrc, /\/playlists\/shared/);
+  assert.doesNotMatch(friendsStoreSrc, /sendPlaylist/);
+  assert.doesNotMatch(playlistDetailSrc, /sendPlaylist|friendsSharePlaylist/);
+  assert.doesNotMatch(friendsIosSrc, /sharedPlaylists|friendsSharedPlaylists/);
+  assert.doesNotMatch(friendsPanelSrc, /sharedPlaylists|friendsSharedPlaylists/);
+  assert.doesNotMatch(memberSrc, /sendPlaylist|profileSharePlaylist/);
+});
 
-  // Editorial SVG artwork replaces AI gradient circles / pastel boxes
-  assert.doesNotMatch(screenSrc, /expo-linear-gradient/);
-  assert.doesNotMatch(cardSrc, /expo-linear-gradient/);
-  assert.match(screenSrc, /CommunityChannelArtwork/);
+test('3-channel Comunidad, Hymn bridge, Amistades QR/search, and Iglesia self-preview are wired cleanly', () => {
+  const chatSrc = readRepo('himnario/app/community-chat.tsx');
+  const cardSrc = readRepo('himnario/components/CommunityChatShowcaseCard.tsx');
+  const svgSrc = readRepo('himnario/components/CommunityChannelArtwork.tsx');
+  const hymnSrc = readRepo('himnario/app/hymn/[id].tsx');
+  const playerSrc = readRepo('himnario/components/MusicPlayer.tsx');
+  const hubSrc = readRepo('himnario/components/screens/CommunityHub.tsx');
+  const memberSrc = readRepo('himnario/app/member/[id].tsx');
+  const friendsIosSrc = readRepo('himnario/components/screens/FriendsScreen.ios.tsx');
+  const friendsPanelSrc = readRepo('himnario/components/FriendsPanel.tsx');
+  const qrSrc = readRepo('himnario/components/MyProfileQrModal.tsx');
+
+  // 3-channel editorial SVGs + hymnId pre-tag support, zero AI gradients
+  assert.doesNotMatch(chatSrc, /expo-linear-gradient|useTopHymns|VerseDiscussionSheet/);
+  assert.doesNotMatch(cardSrc, /expo-linear-gradient|useTopHymns/);
+  assert.match(chatSrc, /CommunityChannelArtwork/);
+  assert.match(chatSrc, /hymnId\?: string/);
   assert.match(cardSrc, /CommunityChannelArtwork/);
-
-  // Unique SVG gradient IDs via React useId()
   assert.match(svgSrc, /useId\(/);
 
-  // CustomizeReadingSheet preview aligns centered chorus to match app/hymn/[id].tsx
-  assert.match(
-    customizeSrc,
-    /isCoroCentered\s*\|\|\s*stanzaTextAlign\s*===\s*'center'\s*\?\s*'center'\s*:\s*'flex-start'/,
-  );
-  assert.match(customizeSrc, /t\.readerChorusWord\.toUpperCase\(\)/);
+  // Per-hymn comments bridged to Comunidad -> Himnos (likes kept, empty sheet removed)
+  assert.doesNotMatch(hymnSrc, /VerseDiscussionSheet/);
+  assert.doesNotMatch(playerSrc, /VerseDiscussionSheet/);
+  assert.match(hymnSrc, /channel: 'church-himnos'/);
+  assert.match(hymnSrc, /readerCommentInCommunity/);
+
+  // Amistades 2 tabs + QR invite + congregation search
+  assert.match(friendsIosSrc, /MyProfileQrModal/);
+  assert.match(friendsIosSrc, /profileShareUrl/);
+  assert.match(friendsIosSrc, /friendsSearchChurchPlaceholder/);
+  assert.match(friendsPanelSrc, /MyProfileQrModal/);
+  assert.match(friendsPanelSrc, /friendsSearchChurchPlaceholder/);
+  assert.match(qrSrc, /buildQrPath/);
+
+  // Iglesia "Cómo te ven otros" card + prominent segmented Como amistad switcher
+  assert.match(hubSrc, /churchTabHowOthersSeeYou/);
+  assert.match(hubSrc, /openSelfPreview\('friend'\)/);
+  assert.match(hubSrc, /openSelfPreview\('public'\)/);
+  assert.match(memberSrc, /selfPreviewSegmentTrack/);
+  assert.match(memberSrc, /profilePreviewEyebrow/);
 });

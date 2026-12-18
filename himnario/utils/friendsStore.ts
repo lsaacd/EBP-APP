@@ -14,20 +14,17 @@ import {
   parseFriendFavorites,
   parseFriendLists,
   parseFriendStatus,
-  parseSharedPlaylists,
   parseSuggestions,
   type FriendFavorites,
   type FriendLists,
   type FriendStatus,
   type FriendSuggestions,
-  type SharedPlaylist,
 } from './friends';
 
 type Cache = {
   userId: string;
   lists: FriendLists;
   suggestions: FriendSuggestions;
-  sharedPlaylists: SharedPlaylist[];
 };
 let cache: Cache | null = null;
 let lastFetchedAt = 0;
@@ -47,9 +44,6 @@ export function useFriends() {
   const [suggestions, setSuggestions] = useState<FriendSuggestions>(
     () => mine()?.suggestions ?? EMPTY_SUGGESTIONS,
   );
-  const [sharedPlaylists, setSharedPlaylists] = useState<SharedPlaylist[]>(
-    () => mine()?.sharedPlaylists ?? [],
-  );
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -57,7 +51,6 @@ export function useFriends() {
       const current = cache && cache.userId === userId ? cache : null;
       setLists(current?.lists ?? EMPTY_FRIEND_LISTS);
       setSuggestions(current?.suggestions ?? EMPTY_SUGGESTIONS);
-      setSharedPlaylists(current?.sharedPlaylists ?? []);
     };
     listeners.add(listener);
     listener();
@@ -73,29 +66,16 @@ export function useFriends() {
     }
     setLoading(true);
     try {
-      const [listsResult, sharedResult] = await Promise.allSettled([
-        api('/friends'),
-        api('/playlists/shared'),
-      ]);
+      const listsPayload = await api('/friends');
       const current = cache && cache.userId === userId ? cache : null;
-      const nextLists =
-        listsResult.status === 'fulfilled'
-          ? parseFriendLists(listsResult.value)
-          : current?.lists ?? EMPTY_FRIEND_LISTS;
-      const nextShared =
-        sharedResult.status === 'fulfilled'
-          ? parseSharedPlaylists(sharedResult.value)
-          : current?.sharedPlaylists ?? [];
-      if (listsResult.status === 'fulfilled' || sharedResult.status === 'fulfilled') {
-        lastFetchedAt = Date.now();
-        lastFetchedUserId = userId;
-        publish({
-          userId,
-          lists: nextLists,
-          suggestions: current?.suggestions ?? EMPTY_SUGGESTIONS,
-          sharedPlaylists: nextShared,
-        });
-      }
+      const nextLists = parseFriendLists(listsPayload);
+      lastFetchedAt = Date.now();
+      lastFetchedUserId = userId;
+      publish({
+        userId,
+        lists: nextLists,
+        suggestions: current?.suggestions ?? EMPTY_SUGGESTIONS,
+      });
     } catch {
       // A server without this feature yet, or no connection: keep what we have.
     } finally {
@@ -134,7 +114,6 @@ export function useFriends() {
         userId,
         lists: current?.lists ?? EMPTY_FRIEND_LISTS,
         suggestions: next,
-        sharedPlaylists: current?.sharedPlaylists ?? [],
       });
     } catch {
       // Same as above: an older server simply has no suggestions.
@@ -182,66 +161,11 @@ export function useFriends() {
     [api],
   );
 
-  /** Send a copy of a playlist to an accepted friend. */
-  const sendPlaylist = useCallback(
-    async (otherId: string, name: string, hymnIds: string[]): Promise<void> => {
-      await api(`/friends/${otherId}/playlists`, 'POST', {
-        name: name.trim().slice(0, 60),
-        hymnIds: hymnIds.slice(0, 200),
-      });
-    },
-    [api],
-  );
-
-  /** Mark a received shared playlist as seen and clear its badge contribution. */
-  const markSharedPlaylistSeen = useCallback(
-    async (sharedId: string): Promise<void> => {
-      if (!userId) return;
-      const current = cache && cache.userId === userId ? cache : null;
-      if (current) {
-        publish({
-          ...current,
-          sharedPlaylists: current.sharedPlaylists.map((item) =>
-            item.id === sharedId ? { ...item, seen: true } : item,
-          ),
-        });
-      }
-      try {
-        await api(`/playlists/shared/${sharedId}/seen`, 'POST', {});
-      } catch {
-        // Non-fatal; will reconcile on next refresh.
-      }
-    },
-    [api, userId],
-  );
-
-  /** Delete a received shared playlist from the inbox. */
-  const deleteSharedPlaylist = useCallback(
-    async (sharedId: string): Promise<void> => {
-      if (!userId) return;
-      const before = cache && cache.userId === userId ? cache : null;
-      if (before) {
-        publish({
-          ...before,
-          sharedPlaylists: before.sharedPlaylists.filter((item) => item.id !== sharedId),
-        });
-      }
-      try {
-        await api(`/playlists/shared/${sharedId}`, 'DELETE');
-      } catch (e) {
-        if (before && cache?.userId === userId) publish(before);
-        throw e;
-      }
-    },
-    [api, userId],
-  );
-
-  const badgeCount = friendsBadgeCount(lists, sharedPlaylists);
+  const badgeCount = friendsBadgeCount(lists, []);
 
   return {
     lists,
     suggestions,
-    sharedPlaylists,
     badgeCount,
     loading,
     refresh,
@@ -251,8 +175,5 @@ export function useFriends() {
     accept,
     remove,
     fetchFavorites,
-    sendPlaylist,
-    markSharedPlaylistSeen,
-    deleteSharedPlaylist,
   };
 }

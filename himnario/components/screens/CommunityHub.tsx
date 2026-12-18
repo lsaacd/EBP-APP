@@ -36,7 +36,7 @@ import Reanimated, {
 import { useTheme } from '../../theme/ThemeContext';
 import { fonts } from '../../theme/theme';
 import { useLanguage } from '../../context/LanguageContext';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, computeUserInitials } from '../../context/AuthContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { useFriends } from '../../utils/friendsStore';
 import { useNotifications } from '../../utils/notificationsStore';
@@ -49,6 +49,7 @@ import TemploMayorArtwork from '../TemploMayorArtwork';
 import AppMenuIcon from '../AppMenuIcon';
 import GlassSurface from '../GlassSurface';
 import CommunityChatShowcaseCard from '../CommunityChatShowcaseCard';
+import UserAvatar from '../UserAvatar';
 import TabSwipeWrapper from '../TabSwipeWrapper';
 
 const IS_IOS = Platform.OS === 'ios';
@@ -415,6 +416,41 @@ export default function CommunityHub() {
     router.push(`/my-profile/${section}` as any);
   };
 
+  const openSelfPreview = (mode: 'friend' | 'public') => {
+    if (!user) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    router.push({
+      pathname: '/member/[id]',
+      params: { id: user.id, preview: mode },
+    } as any);
+  };
+
+  const userDisplayName = user ? user.displayName || user.email.split('@')[0] : '';
+  const userInitials = user
+    ? user.initials || computeUserInitials(user.displayName, user.email)
+    : '';
+  const hasDirectoryVisibility = Boolean(
+    user &&
+      (user.showChurchLocation ||
+        user.suggestToChurchMembers ||
+        user.directoryVisibleToAll),
+  );
+  const visibilityPart = !hasDirectoryVisibility
+    ? t.churchTabProfileHiddenDirectory
+    : user?.churchName
+      ? t.churchTabProfileVisibleIn.replace('{church}', churchDisplayName(user.churchName))
+      : t.churchTabProfileVisibleGeneral;
+  const favoritesPart = user?.shareFavoritesWithFriends
+    ? t.churchTabProfileFavoritesOn
+    : t.churchTabProfileFavoritesOff;
+  const liveVisibilityLine = `${visibilityPart} · ${favoritesPart}`;
+  const friendsRowDetail =
+    friendsLists.incoming.length > 0
+      ? friendsLists.incoming.length === 1
+        ? t.friendsPendingSubtitle_one
+        : t.friendsPendingSubtitle_other.replace('{n}', String(friendsLists.incoming.length))
+      : String(friendsLists.friends.length);
+
   const sharedRowProps = {
     isDarkMode,
     primaryColor: theme.primary,
@@ -733,7 +769,7 @@ export default function CommunityHub() {
                   title={t.friendsTitle}
                   iosIcon="person.2"
                   androidIcon="people-outline"
-                  detail={String(friendsLists.friends.length)}
+                  detail={friendsRowDetail}
                   badgeCount={friendsBadge}
                   onPress={() => openProfileSection('friends')}
                   isFirst
@@ -747,6 +783,134 @@ export default function CommunityHub() {
                   onPress={() => openProfileSection('notifications')}
                   {...sharedRowProps}
                 />
+              </View>
+
+              {/* Live "Cómo te ven otros" Identity Preview Card */}
+              <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>
+                {t.churchTabHowOthersSeeYou}
+              </Text>
+              <View
+                style={[
+                  styles.profilePreviewCard,
+                  { backgroundColor: cardBg, borderColor: cardBorder },
+                ]}
+              >
+                <Pressable
+                  onPress={() => openSelfPreview('friend')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.profileViewAsAction}
+                  style={({ pressed }) => [
+                    styles.profilePreviewTop,
+                    pressed && {
+                      backgroundColor: isDarkMode
+                        ? 'rgba(255,255,255,0.05)'
+                        : 'rgba(110,22,25,0.04)',
+                    },
+                  ]}
+                >
+                  <UserAvatar
+                    uri={user.avatarUrl}
+                    initials={userInitials}
+                    size={46}
+                    fontSize={16}
+                    backgroundColor={isDarkMode ? '#2A2527' : theme.primary}
+                    textColor="#FFFFFF"
+                  />
+                  <View style={styles.profilePreviewMeta}>
+                    <View style={styles.profilePreviewNameRow}>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.profilePreviewName, { color: textColor }]}
+                      >
+                        {userDisplayName}
+                      </Text>
+                      {user.badgeVerified ? (
+                        <AppMenuIcon
+                          ios="checkmark.seal.fill"
+                          android="verified"
+                          size={14}
+                          containerSize={16}
+                          color={isDarkMode ? '#E8B4B6' : theme.primary}
+                        />
+                      ) : null}
+                    </View>
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.profilePreviewSub, { color: mutedColor }]}
+                    >
+                      {liveVisibilityLine}
+                    </Text>
+                  </View>
+                  <AppMenuIcon
+                    ios="chevron.right"
+                    android="chevron-right"
+                    size={13}
+                    containerSize={16}
+                    weight="semibold"
+                    color={isDarkMode ? 'rgba(235,235,245,0.34)' : 'rgba(60,60,67,0.34)'}
+                  />
+                </Pressable>
+
+                <View style={[styles.profilePreviewDivider, { backgroundColor: dividerColor }]} />
+
+                <View style={styles.profilePreviewBtnRow}>
+                  <Pressable
+                    onPress={() => openSelfPreview('friend')}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.previewFriendBtn,
+                      {
+                        backgroundColor: mapCtaBg,
+                        opacity: pressed ? 0.84 : 1,
+                      },
+                    ]}
+                  >
+                    <AppMenuIcon
+                      ios="person.2.fill"
+                      android="people"
+                      size={14}
+                      containerSize={16}
+                      weight="semibold"
+                      color={mapCtaInk}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.previewActionText, { color: mapCtaInk }]}
+                    >
+                      {t.profilePreviewAsFriend}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => openSelfPreview('public')}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.previewPublicBtn,
+                      {
+                        backgroundColor: isDarkMode
+                          ? 'rgba(255,255,255,0.07)'
+                          : 'rgba(22,20,18,0.045)',
+                        borderColor: dividerColor,
+                        opacity: pressed ? 0.72 : 1,
+                      },
+                    ]}
+                  >
+                    <AppMenuIcon
+                      ios="globe"
+                      android="public"
+                      size={14}
+                      containerSize={16}
+                      weight="medium"
+                      color={textColor}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.previewActionText, { color: textColor }]}
+                    >
+                      {t.profilePreviewAsPublic}
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
 
               <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>
@@ -1127,6 +1291,75 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  profilePreviewCard: {
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  profilePreviewTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 14,
+  },
+  profilePreviewMeta: {
+    flex: 1,
+    gap: 3,
+  },
+  profilePreviewNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  profilePreviewName: {
+    ...fonts.sansSemiBold,
+    fontSize: 16,
+    letterSpacing: -0.2,
+    flexShrink: 1,
+  },
+  profilePreviewSub: {
+    ...fonts.sansRegular,
+    fontSize: 12.5,
+    lineHeight: 17,
+  },
+  profilePreviewDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 15,
+  },
+  profilePreviewBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  previewFriendBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  previewPublicBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  previewActionText: {
+    ...fonts.sansSemiBold,
+    fontSize: 13.5,
   },
   row: {
     minHeight: 52,

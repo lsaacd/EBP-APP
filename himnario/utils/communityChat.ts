@@ -1,54 +1,55 @@
 /**
- * communityChat — Shared channel definitions, hymn-tag parsing, and time helpers
+ * communityChat — Shared 3-channel definitions, hymn-tag parsing, and time helpers
  * for the Iglesia tab's Community & Testimonies ("Comunidad y Testimonios") chat.
  *
- * All 4 discussion channels map directly to existing live Cloudflare Worker
- * `/verses/:channelId/(summary|comments)` endpoints (`[a-z0-9-]{3,40}`), giving full
- * real-time likes, threaded replies, moderation, reporting, blocking, UGC terms,
- * and push notifications with zero backend schema changes.
+ * The 3 focused channels (`Testimonios`, `Himnos`, `Peticiones`) map directly to
+ * existing live Cloudflare Worker `/verses/:channelId/(summary|comments)` endpoints
+ * (`[a-z0-9-]{3,40}`), giving full real-time likes, threaded replies, moderation,
+ * reporting, blocking, UGC terms, and push notifications with zero backend changes.
  *
  * Pure TypeScript (no React Native imports) so it can also be unit-tested in Node.
  */
 
-import { hymnSlug, rankByLikes, type LikesBySlug } from './hymnRanking';
-
 export type CommunityChatChannelId =
   | 'church-testimonios'
   | 'church-himnos'
-  | 'church-gratitud'
   | 'church-oracion';
 
-export type CommunityTabKey = CommunityChatChannelId | 'popular';
+export type CommunityTabKey = CommunityChatChannelId;
 
 export interface CommunityChannelMeta {
-  id: CommunityTabKey;
-  isChatChannel: boolean;
+  id: CommunityChatChannelId;
+  isChatChannel: true;
 }
 
 export const COMMUNITY_CHANNELS: readonly CommunityChannelMeta[] = [
   { id: 'church-testimonios', isChatChannel: true },
   { id: 'church-himnos', isChatChannel: true },
-  { id: 'church-gratitud', isChatChannel: true },
   { id: 'church-oracion', isChatChannel: true },
-  { id: 'popular', isChatChannel: false },
 ] as const;
 
 export function isChatChannelId(value: string | null | undefined): value is CommunityChatChannelId {
   return (
     value === 'church-testimonios' ||
     value === 'church-himnos' ||
-    value === 'church-gratitud' ||
     value === 'church-oracion'
   );
 }
 
 export function isCommunityTabKey(value: string | null | undefined): value is CommunityTabKey {
-  return value === 'popular' || isChatChannelId(value);
+  return isChatChannelId(value);
+}
+
+/** Resolves any channel param (including legacy `church-gratitud` deep links) to one of the 3 active channels. */
+export function resolveCommunityChannelId(value: string | null | undefined): CommunityChatChannelId {
+  if (isChatChannelId(value)) return value;
+  if (value === 'church-gratitud') return 'church-testimonios';
+  return 'church-testimonios';
 }
 
 export function getCommunityChannel(id: string | null | undefined): CommunityChannelMeta {
-  const found = COMMUNITY_CHANNELS.find((c) => c.id === id);
-  return found ?? COMMUNITY_CHANNELS[0];
+  const resolved = resolveCommunityChannelId(id);
+  return COMMUNITY_CHANNELS.find((c) => c.id === resolved) ?? COMMUNITY_CHANNELS[0];
 }
 
 // Prefix format stored cleanly in plain-text comments (passes `normalizeComment` with zero HTML/URLs):
@@ -86,31 +87,6 @@ export function formatBodyWithHymnTag(
   const isChorus = /^E\d+$/i.test(cleanId);
   const tag = isChorus ? `[Coro ${cleanId.toUpperCase()}]` : `[Himno #${cleanId}]`;
   return trimmed ? `${tag} ${trimmed}` : tag;
-}
-
-/**
- * Type-safe ranking helper for the "Populares" tab and Iglesia card preview.
- * Always wraps raw hymns in `{ hymn }` as required by `rankByLikes` so calling
- * code can never crash with `Cannot read property 'id' of undefined`.
- */
-export function rankPopularHymns<T extends { id: string | number }>(
-  hymns: readonly T[],
-  likes: LikesBySlug | null | undefined,
-  limit = 30,
-): { hymn: T; slug: string; likes: number }[] {
-  if (!Array.isArray(hymns) || hymns.length === 0 || !likes || typeof likes !== 'object') {
-    return [];
-  }
-  const wrapped = hymns
-    .filter((h): h is T => Boolean(h && h.id !== undefined && h.id !== null))
-    .map((hymn) => ({ hymn }));
-  return rankByLikes(wrapped, likes)
-    .slice(0, Math.max(0, limit))
-    .map((entry) => ({
-      hymn: entry.hymn,
-      slug: hymnSlug(entry.hymn.id),
-      likes: entry.likes,
-    }));
 }
 
 /** Compact editorial relative timestamp (`ahora`, `20m`, `3h`, `2d`, `14 dic`). */

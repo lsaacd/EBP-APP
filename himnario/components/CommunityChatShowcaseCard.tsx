@@ -1,17 +1,15 @@
 /**
- * CommunityChatShowcaseCard — Calm, editorial "Comunidad y Testimonios" card embedded
- * inside the Iglesia tab (`CommunityHub.tsx`).
+ * CommunityChatShowcaseCard — Calm, editorial 3-channel "Comunidad y Testimonios" card
+ * embedded inside the Iglesia tab (`CommunityHub.tsx`).
  *
- * Uses the exact same hand-crafted cross-free architectural & bookplate SVG tiles
- * (`CommunityChannelArtwork`) and Sacred Ink editorial typography as `/community-chat`,
- * with zero rainbow gradient circles, zero nested gradient boxes, zero nested Pressables,
- * and type-safe Popular Hymns ranking via `rankPopularHymns`.
+ * Balanced 3-column layout (`Testimonios` · `Himnos` · `Peticiones`) with hand-crafted
+ * cross-free architectural/bookplate SVG tiles (`CommunityChannelArtwork`), zero horizontal
+ * scroll, zero nested Pressables, and live 2-post preview.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -31,13 +29,9 @@ import {
 import {
   COMMUNITY_CHANNELS,
   formatShortRelativeTime,
-  isChatChannelId,
   parseHymnTagFromBody,
-  rankPopularHymns,
   type CommunityChatChannelId,
-  type CommunityTabKey,
 } from '../utils/communityChat';
-import { useTopHymns } from '../utils/topHymns';
 import * as Haptics from '../utils/haptics';
 import AppMenuIcon from './AppMenuIcon';
 import CommunityChannelArtwork from './CommunityChannelArtwork';
@@ -54,48 +48,36 @@ const previewCache = new Map<
   { comments: VerseComment[]; count: number; fetchedAt: number }
 >();
 
-function getChannelLabel(id: CommunityTabKey, t: typeof strings.es): string {
+function getChannelLabel(id: CommunityChatChannelId, t: typeof strings.es): string {
   switch (id) {
     case 'church-testimonios':
       return t.churchChatChannelTestimonios;
     case 'church-himnos':
       return t.churchChatChannelHimnos;
-    case 'church-gratitud':
-      return t.churchChatChannelGratitud;
     case 'church-oracion':
       return t.churchChatChannelOracion;
-    case 'popular':
-      return t.churchChatChannelPopular;
   }
 }
 
-function getChannelPrompt(id: CommunityTabKey, t: typeof strings.es): string {
+function getChannelPrompt(id: CommunityChatChannelId, t: typeof strings.es): string {
   switch (id) {
     case 'church-testimonios':
       return t.churchChatPromptTestimonios;
     case 'church-himnos':
       return t.churchChatPromptHimnos;
-    case 'church-gratitud':
-      return t.churchChatPromptGratitud;
     case 'church-oracion':
       return t.churchChatPromptOracion;
-    case 'popular':
-      return t.churchChatPromptPopular;
   }
 }
 
-function getComposerPlaceholder(id: CommunityTabKey, t: typeof strings.es): string {
+function getComposerPlaceholder(id: CommunityChatChannelId, t: typeof strings.es): string {
   switch (id) {
     case 'church-testimonios':
       return t.churchChatComposerPlaceholder;
     case 'church-himnos':
       return t.churchChatComposerHymnsPlaceholder;
-    case 'church-gratitud':
-      return t.churchChatComposerGratitudePlaceholder;
     case 'church-oracion':
       return t.churchChatComposerPrayerPlaceholder;
-    case 'popular':
-      return t.churchChatOpenFullPrompt;
   }
 }
 
@@ -123,30 +105,16 @@ export default function CommunityChatShowcaseCard({
   const es = language !== 'en';
   const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
 
-  const [activeTab, setActiveTab] = useState<CommunityTabKey>('church-testimonios');
+  const [activeTab, setActiveTab] = useState<CommunityChatChannelId>('church-testimonios');
   const [sortMode, setSortMode] = useState<'newest' | 'top'>('newest');
   const [previewPosts, setPreviewPosts] = useState<VerseComment[]>([]);
   const [previewCount, setPreviewCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(false);
   const fetchSeqRef = useRef(0);
 
-  const activeChatId: CommunityChatChannelId | null = isChatChannelId(activeTab)
-    ? activeTab
-    : null;
   const sacredAccent = isDarkMode ? '#E8B4B6' : theme.primary;
   const sacredRule = isDarkMode ? '#B85A5E' : theme.primary;
   const avatarBg = isDarkMode ? '#272426' : '#6E1619';
-
-  const { likes: topLikes, loading: topLoading } = useTopHymns(activeTab === 'popular');
-
-  // Crash-free type-safe ranking via rankPopularHymns
-  const topThreeHymns = useMemo(() => {
-    if (activeTab !== 'popular') return [];
-    return rankPopularHymns(ALL_RAW_HYMNS, topLikes, 3).map(({ hymn, likes }) => ({
-      localized: getLocalizedHymn(hymn, displayHymnLang),
-      likes,
-    }));
-  }, [activeTab, displayHymnLang, topLikes]);
 
   const loadPreview = useCallback(
     async (channelId: CommunityChatChannelId, sort: 'newest' | 'top') => {
@@ -185,12 +153,11 @@ export default function CommunityChatShowcaseCard({
   );
 
   useEffect(() => {
-    if (!activeChatId) return;
-    void loadPreview(activeChatId, sortMode);
-  }, [activeChatId, sortMode, loadPreview]);
+    void loadPreview(activeTab, sortMode);
+  }, [activeTab, sortMode, loadPreview]);
 
   const openChat = useCallback(
-    (channel: CommunityTabKey, compose = false) => {
+    (channel: CommunityChatChannelId, compose = false) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       router.push({
         pathname: '/community-chat',
@@ -234,12 +201,8 @@ export default function CommunityChatShowcaseCard({
           isDarkMode ? styles.shadowDark : styles.shadowLight,
         ]}
       >
-        {/* 1. Hand-Crafted Bookplate SVG Channel Strip */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.channelStrip}
-        >
+        {/* 1. Balanced 3-Column Bookplate SVG Channel Strip (Zero Scroll) */}
+        <View style={styles.channelRow}>
           {COMMUNITY_CHANNELS.map((ch) => {
             const selected = activeTab === ch.id;
             const label = getChannelLabel(ch.id, t);
@@ -280,7 +243,7 @@ export default function CommunityChatShowcaseCard({
                     <CommunityChannelArtwork
                       channelId={ch.id}
                       isDarkMode={isDarkMode}
-                      size={50}
+                      size={54}
                     />
                   </View>
                 </View>
@@ -297,69 +260,61 @@ export default function CommunityChatShowcaseCard({
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
 
         <View style={[styles.hairline, { backgroundColor: dividerColor }]} />
 
         {/* 2. Editorial Prompt Band (Zero Nested Pressables, Zero Gradient Box) */}
         <View style={styles.promptBand}>
-          {/* Sibling Top Meta Row: Kicker + Count on Left, Clean Sort Links on Right */}
           <View style={styles.promptMetaBar}>
             <View style={styles.promptKickerGroup}>
               <Text style={[styles.promptKicker, { color: sacredAccent }]}>
                 {getChannelLabel(activeTab, t)}
               </Text>
-              {activeChatId ? (
-                <>
-                  <Text style={[styles.metaDot, { color: mutedColor }]}>·</Text>
-                  <Text style={[styles.metaCount, { color: mutedColor }]}>
-                    {previewCount === 1
-                      ? t.churchChatMessagesCount_one
-                      : t.churchChatMessagesCount_other.replace('{n}', String(previewCount))}
-                  </Text>
-                </>
-              ) : null}
+              <Text style={[styles.metaDot, { color: mutedColor }]}>·</Text>
+              <Text style={[styles.metaCount, { color: mutedColor }]}>
+                {previewCount === 1
+                  ? t.churchChatMessagesCount_one
+                  : t.churchChatMessagesCount_other.replace('{n}', String(previewCount))}
+              </Text>
             </View>
 
-            {activeChatId ? (
-              <View style={styles.sortInlineRow}>
-                {(['newest', 'top'] as const).map((mode, i) => {
-                  const isActive = sortMode === mode;
-                  return (
-                    <React.Fragment key={mode}>
-                      {i > 0 ? (
-                        <Text style={[styles.metaDot, { color: dividerColor }]}>|</Text>
-                      ) : null}
-                      <Pressable
-                        onPress={() => {
-                          if (sortMode === mode) return;
-                          Haptics.selectionAsync().catch(() => {});
-                          setSortMode(mode);
-                        }}
-                        hitSlop={6}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: isActive }}
+            <View style={styles.sortInlineRow}>
+              {(['newest', 'top'] as const).map((mode, i) => {
+                const isActive = sortMode === mode;
+                return (
+                  <React.Fragment key={mode}>
+                    {i > 0 ? (
+                      <Text style={[styles.metaDot, { color: dividerColor }]}>|</Text>
+                    ) : null}
+                    <Pressable
+                      onPress={() => {
+                        if (sortMode === mode) return;
+                        Haptics.selectionAsync().catch(() => {});
+                        setSortMode(mode);
+                      }}
+                      hitSlop={6}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: isActive }}
+                    >
+                      <Text
+                        style={[
+                          styles.sortInlineText,
+                          { color: isActive ? textColor : mutedColor },
+                          isActive && fonts.sansSemiBold,
+                        ]}
                       >
-                        <Text
-                          style={[
-                            styles.sortInlineText,
-                            { color: isActive ? textColor : mutedColor },
-                            isActive && fonts.sansSemiBold,
-                          ]}
-                        >
-                          {mode === 'newest'
-                            ? t.churchChatSortRecent
-                            : t.churchChatSortPopular}
-                        </Text>
-                      </Pressable>
-                    </React.Fragment>
-                  );
-                })}
-              </View>
-            ) : null}
+                        {mode === 'newest'
+                          ? t.churchChatSortRecent
+                          : t.churchChatSortPopular}
+                      </Text>
+                    </Pressable>
+                  </React.Fragment>
+                );
+              })}
+            </View>
           </View>
 
-          {/* Tappable Left-Ruled Editorial Serif Prompt */}
           <Pressable
             onPress={() => openChat(activeTab, false)}
             style={({ pressed }) => [
@@ -376,140 +331,94 @@ export default function CommunityChatShowcaseCard({
 
         <View style={[styles.hairline, { backgroundColor: dividerColor }]} />
 
-        {/* 3. Live Preview Posts (or Top 3 Popular Hymns) */}
+        {/* 3. Live 2-Post Preview */}
         <View style={styles.previewBody}>
-          {activeChatId ? (
-            loading && previewPosts.length === 0 ? (
-              <View style={styles.previewLoader}>
-                <ActivityIndicator size="small" color={sacredAccent} />
-              </View>
-            ) : previewPosts.length === 0 ? (
-              <Pressable
-                onPress={() => openChat(activeTab, true)}
-                style={({ pressed }) => [styles.emptyPreview, pressed && { opacity: 0.7 }]}
-              >
-                <Text style={[styles.emptyPreviewText, { color: mutedColor }]}>
-                  {t.churchChatEmptyBody}
-                </Text>
-              </Pressable>
-            ) : (
-              previewPosts.map((post, idx) => {
-                const parsed = parseHymnTagFromBody(post.body || '');
-                const taggedRaw = parsed.hymnId
-                  ? RAW_HYMN_BY_ID.get(parsed.hymnId) ??
-                    RAW_HYMN_BY_ID.get(parsed.hymnId.toUpperCase())
-                  : null;
-                const taggedHymn = taggedRaw
-                  ? getLocalizedHymn(taggedRaw, displayHymnLang)
-                  : null;
-                const relTime = formatShortRelativeTime(post.createdAt, es);
-
-                return (
-                  <Pressable
-                    key={post.id}
-                    onPress={() => openChat(activeTab, false)}
-                    style={({ pressed }) => [
-                      styles.previewPostRow,
-                      idx > 0 && {
-                        borderTopWidth: StyleSheet.hairlineWidth,
-                        borderTopColor: dividerColor,
-                      },
-                      pressed && { opacity: 0.72 },
-                    ]}
-                  >
-                    <UserAvatar
-                      uri={post.authorAvatarUrl}
-                      initials={post.authorInitials || '•'}
-                      size={30}
-                      backgroundColor={avatarBg}
-                      textColor="#FFFFFF"
-                    />
-                    <View style={styles.previewPostCol}>
-                      <View style={styles.previewPostHeader}>
-                        <Text
-                          numberOfLines={1}
-                          style={[styles.previewAuthor, { color: textColor }]}
-                        >
-                          {post.authorName || ''}
-                        </Text>
-                        {relTime ? (
-                          <Text style={[styles.previewTime, { color: mutedColor }]}>
-                            {relTime}
-                          </Text>
-                        ) : null}
-                      </View>
-                      {taggedHymn ? (
-                        <Text
-                          numberOfLines={1}
-                          style={[styles.previewHymnBadge, { color: sacredAccent }]}
-                        >
-                          {`#${taggedHymn.number} · ${taggedHymn.title}`}
-                        </Text>
-                      ) : null}
-                      {parsed.cleanBody ? (
-                        <Text
-                          numberOfLines={2}
-                          style={[styles.previewPostText, { color: mutedColor }]}
-                        >
-                          {parsed.cleanBody}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </Pressable>
-                );
-              })
-            )
-          ) : topLoading && topThreeHymns.length === 0 ? (
+          {loading && previewPosts.length === 0 ? (
             <View style={styles.previewLoader}>
               <ActivityIndicator size="small" color={sacredAccent} />
             </View>
-          ) : topThreeHymns.length === 0 ? (
+          ) : previewPosts.length === 0 ? (
             <Pressable
-              onPress={() => openChat('popular', false)}
-              style={styles.emptyPreview}
+              onPress={() => openChat(activeTab, true)}
+              style={({ pressed }) => [styles.emptyPreview, pressed && { opacity: 0.7 }]}
             >
               <Text style={[styles.emptyPreviewText, { color: mutedColor }]}>
-                {t.churchChatPopularEmpty}
+                {t.churchChatEmptyBody}
               </Text>
             </Pressable>
           ) : (
-            topThreeHymns.map((entry, idx) => (
-              <Pressable
-                key={String(entry.localized.id)}
-                onPress={() => openChat('popular', false)}
-                style={({ pressed }) => [
-                  styles.popularPreviewRow,
-                  idx > 0 && {
-                    borderTopWidth: StyleSheet.hairlineWidth,
-                    borderTopColor: dividerColor,
-                  },
-                  pressed && { opacity: 0.72 },
-                ]}
-              >
-                <Text style={[styles.popularRankNum, { color: sacredAccent }]}>
-                  {idx + 1}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.popularPreviewTitle, { color: textColor }]}
+            previewPosts.map((post, idx) => {
+              const parsed = parseHymnTagFromBody(post.body || '');
+              const taggedRaw = parsed.hymnId
+                ? RAW_HYMN_BY_ID.get(parsed.hymnId) ??
+                  RAW_HYMN_BY_ID.get(parsed.hymnId.toUpperCase())
+                : null;
+              const taggedHymn = taggedRaw
+                ? getLocalizedHymn(taggedRaw, displayHymnLang)
+                : null;
+              const relTime = formatShortRelativeTime(post.createdAt, es);
+
+              return (
+                <Pressable
+                  key={post.id}
+                  onPress={() => openChat(activeTab, false)}
+                  style={({ pressed }) => [
+                    styles.previewPostRow,
+                    idx > 0 && {
+                      borderTopWidth: StyleSheet.hairlineWidth,
+                      borderTopColor: dividerColor,
+                    },
+                    pressed && { opacity: 0.72 },
+                  ]}
                 >
-                  {`${entry.localized.number} · ${entry.localized.title}`}
-                </Text>
-                <View style={styles.popularLikesBadge}>
-                  <AppMenuIcon ios="heart.fill" android="favorite" size={10.5} color="#D9383E" />
-                  <Text style={[styles.popularLikesText, { color: mutedColor }]}>
-                    {entry.likes}
-                  </Text>
-                </View>
-              </Pressable>
-            ))
+                  <UserAvatar
+                    uri={post.authorAvatarUrl}
+                    initials={post.authorInitials || '•'}
+                    size={30}
+                    backgroundColor={avatarBg}
+                    textColor="#FFFFFF"
+                  />
+                  <View style={styles.previewPostCol}>
+                    <View style={styles.previewPostHeader}>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.previewAuthor, { color: textColor }]}
+                      >
+                        {post.authorName || ''}
+                      </Text>
+                      {relTime ? (
+                        <Text style={[styles.previewTime, { color: mutedColor }]}>
+                          {relTime}
+                        </Text>
+                      ) : null}
+                    </View>
+                    {taggedHymn ? (
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.previewHymnBadge, { color: sacredAccent }]}
+                      >
+                        {`#${taggedHymn.number} · ${taggedHymn.title}`}
+                      </Text>
+                    ) : null}
+                    {parsed.cleanBody ? (
+                      <Text
+                        numberOfLines={2}
+                        style={[styles.previewPostText, { color: mutedColor }]}
+                      >
+                        {parsed.cleanBody}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            })
           )}
         </View>
 
         {/* 4. Understated Native Composer Entry Bar -> Opens Full Chat */}
         <View style={styles.composerBarWrap}>
           <Pressable
-            onPress={() => openChat(activeTab, Boolean(activeChatId))}
+            onPress={() => openChat(activeTab, true)}
             accessibilityRole="button"
             accessibilityLabel={getComposerPlaceholder(activeTab, t)}
             style={({ pressed }) => [
@@ -524,8 +433,8 @@ export default function CommunityChatShowcaseCard({
             ]}
           >
             <AppMenuIcon
-              ios={activeChatId ? 'square.and.pencil' : 'music.note.list'}
-              android={activeChatId ? 'edit' : 'queue-music'}
+              ios="square.and.pencil"
+              android="edit"
               size={15}
               containerSize={18}
               weight="medium"
@@ -583,7 +492,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    paddingTop: 14,
+    paddingTop: 15,
     paddingBottom: 14,
   },
   shadowLight: {
@@ -600,20 +509,22 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 4,
   },
-  channelStrip: {
+  channelRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-evenly',
     paddingHorizontal: 14,
-    gap: 10,
-    paddingBottom: 13,
+    paddingBottom: 14,
   },
   channelItem: {
+    flex: 1,
     alignItems: 'center',
-    width: 62,
-    gap: 5,
+    gap: 6,
   },
   channelFrame: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+    width: 61,
+    height: 61,
+    borderRadius: 17,
     borderCurve: 'continuous',
     borderWidth: 2,
     padding: 1.5,
@@ -621,9 +532,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   channelArtworkBox: {
-    width: 50,
-    height: 50,
-    borderRadius: 13,
+    width: 54,
+    height: 54,
+    borderRadius: 14,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
@@ -632,7 +543,7 @@ const styles = StyleSheet.create({
   },
   channelLabel: {
     ...fonts.sansMedium,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: -0.1,
     textAlign: 'center',
   },
@@ -740,34 +651,6 @@ const styles = StyleSheet.create({
     ...fonts.sansRegular,
     fontSize: 13.5,
     lineHeight: 18.5,
-  },
-  popularPreviewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 11,
-  },
-  popularRankNum: {
-    ...fonts.bold,
-    fontSize: 14,
-    width: 18,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
-  },
-  popularPreviewTitle: {
-    ...fonts.semiBold,
-    fontSize: 14,
-    flex: 1,
-  },
-  popularLikesBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  popularLikesText: {
-    ...fonts.sansMedium,
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
   },
   composerBarWrap: {
     paddingHorizontal: 14,

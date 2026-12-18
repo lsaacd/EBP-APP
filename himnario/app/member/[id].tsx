@@ -25,7 +25,6 @@ import { useTheme } from '../../theme/ThemeContext';
 import { useLanguage, categoryTranslations } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useFavorites } from '../../context/FavoritesContext';
-import { usePlaylists } from '../../context/PlaylistsContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { fonts } from '../../theme/theme';
 import { useCommunityApi, communityError } from '../../utils/communityApi';
@@ -115,7 +114,6 @@ export default function MemberProfileScreen() {
   const { language, hymnLanguage, t } = useLanguage();
   const { user, openAuthSheet } = useAuth();
   const { favoriteIds: myFavoriteIds } = useFavorites();
-  const { playlists: myPlaylists } = usePlaylists();
   const { currentHymnId } = useNowPlaying();
   const api = useCommunityApi();
   const {
@@ -124,7 +122,6 @@ export default function MemberProfileScreen() {
     request: sendFriendRequest,
     accept: acceptFriendRequest,
     remove: removeFriendLink,
-    sendPlaylist,
   } = useFriends();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
 
@@ -136,6 +133,9 @@ export default function MemberProfileScreen() {
   const isSelf = Boolean(user && memberId && user.id === memberId);
 
   const [previewAs, setPreviewAs] = useState<PreviewAudience>(initialPreview);
+  useEffect(() => {
+    setPreviewAs(params.preview === 'public' ? 'public' : 'friend');
+  }, [params.preview]);
   const [profile, setProfile] = useState<CachedMemberProfile | null>(() =>
     memberId ? buildInitialMemberProfile(user?.id, memberId) : null,
   );
@@ -153,8 +153,6 @@ export default function MemberProfileScreen() {
   const [adminBusy, setAdminBusy] = useState(false);
   const [avatarLightboxOpen, setAvatarLightboxOpen] = useState(false);
 
-  const [shareSheetOpen, setShareSheetOpen] = useState(false);
-  const [sendingPlaylistId, setSendingPlaylistId] = useState<string | null>(null);
   const [embeddedChurch, setEmbeddedChurch] = useState<EmbeddedChurch | null>(null);
 
   const fetchSeqRef = useRef(0);
@@ -615,35 +613,6 @@ export default function MemberProfileScreen() {
       ]);
     },
     [effective, handleFriendAction, t.cancel],
-  );
-
-  const handleSendPlaylistToFriend = useCallback(
-    async (playlistId: string, name: string, hymnIds: string[]) => {
-      if (!effective || sendingPlaylistId) return;
-      Haptics.selectionAsync();
-      setSendingPlaylistId(playlistId);
-      try {
-        await sendPlaylist(effective.id, name, hymnIds);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setShareSheetOpen(false);
-        showSuccessToast(
-          t.friendsSharePlaylistSent.replace('{name}', effective.name),
-        );
-      } catch (e) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        Alert.alert(t.churchError, communityError(e, es));
-      } finally {
-        setSendingPlaylistId(null);
-      }
-    },
-    [
-      effective,
-      es,
-      sendPlaylist,
-      sendingPlaylistId,
-      t.churchError,
-      t.friendsSharePlaylistSent,
-    ],
   );
 
   const handleBlockMember = useCallback(() => {
@@ -1204,35 +1173,140 @@ export default function MemberProfileScreen() {
           </View>
         ) : (
           <>
-            {/* ── Oyelo-Consistent Centered iOS 26 Editorial Hero ── */}
-            <View style={styles.identityBlock}>
-              {/* Compact 1-tap Self-Preview Indicator Pill (replaces 92pt banner) */}
-              {isSelf && user ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t.profilePreviewBannerHint}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setPreviewAs((prev) => (prev === 'friend' ? 'public' : 'friend'));
-                  }}
-                  style={({ pressed }) => [
-                    styles.previewChip,
-                    { backgroundColor: chipBg, opacity: pressed ? 0.68 : 1 },
+            {/* ── Prominent, Unmistakable Self-Preview Audience Switcher ── */}
+            {isSelf && user ? (
+              <View
+                style={[
+                  styles.selfPreviewBanner,
+                  {
+                    backgroundColor: isDarkMode ? '#18181B' : '#FFFFFF',
+                    borderColor: isDarkMode
+                      ? 'rgba(232,180,182,0.28)'
+                      : 'rgba(110,22,25,0.22)',
+                  },
+                ]}
+              >
+                <View style={styles.selfPreviewTopRow}>
+                  <View style={styles.selfPreviewEyebrowWrap}>
+                    <AppMenuIcon
+                      ios="eye.fill"
+                      android="visibility"
+                      color={isDarkMode ? '#E8B4B6' : theme.primary}
+                      size={13}
+                      containerSize={15}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.selfPreviewEyebrow,
+                        { color: isDarkMode ? '#E8B4B6' : theme.primary },
+                      ]}
+                    >
+                      {t.profilePreviewEyebrow}
+                    </Text>
+                  </View>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      router.push('/my-profile/friends' as any);
+                    }}
+                    style={({ pressed }) => [
+                      styles.selfPreviewPrivacyBtn,
+                      pressed && { opacity: 0.65 },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.selfPreviewPrivacyText,
+                        { color: isDarkMode ? '#E8B4B6' : theme.primary },
+                      ]}
+                    >
+                      {t.profilePrivacyShortcut}
+                    </Text>
+                    <AppMenuIcon
+                      ios="chevron.right"
+                      android="chevron-right"
+                      color={isDarkMode ? '#E8B4B6' : theme.primary}
+                      size={10.5}
+                      containerSize={12}
+                      weight="semibold"
+                    />
+                  </Pressable>
+                </View>
+
+                <View
+                  style={[
+                    styles.selfPreviewSegmentTrack,
+                    {
+                      backgroundColor: isDarkMode
+                        ? 'rgba(255,255,255,0.08)'
+                        : 'rgba(22,20,18,0.06)',
+                    },
                   ]}
                 >
-                  <AppMenuIcon
-                    ios="eye"
-                    android="visibility"
-                    color={mutedText}
-                    size={13}
-                  />
-                  <Text style={[styles.previewChipText, { color: mutedText }]}>
-                    {previewAs === 'friend'
-                      ? t.profilePreviewAsFriend
-                      : t.profilePreviewAsPublic}
-                  </Text>
-                </Pressable>
-              ) : null}
+                  {(['friend', 'public'] as const).map((mode) => {
+                    const active = previewAs === mode;
+                    return (
+                      <Pressable
+                        key={mode}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                        onPress={() => {
+                          if (previewAs === mode) return;
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          setPreviewAs(mode);
+                        }}
+                        style={({ pressed }) => [
+                          styles.selfPreviewSegmentBtn,
+                          active && [
+                            styles.selfPreviewSegmentActive,
+                            { backgroundColor: accentBtnBg },
+                          ],
+                          pressed && !active && { opacity: 0.72 },
+                        ]}
+                      >
+                        <AppMenuIcon
+                          ios={mode === 'friend' ? 'person.2.fill' : 'globe'}
+                          android={mode === 'friend' ? 'people' : 'public'}
+                          color={active ? accentBtnText : mutedText}
+                          size={14}
+                          containerSize={16}
+                          weight={active ? 'semibold' : 'medium'}
+                        />
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.selfPreviewSegmentText,
+                            { color: active ? accentBtnText : mutedText },
+                            active && fonts.sansBold,
+                          ]}
+                        >
+                          {mode === 'friend'
+                            ? t.profilePreviewAsFriend
+                            : t.profilePreviewAsPublic}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <Text style={[styles.selfPreviewSummary, { color: mutedText }]}>
+                  {previewAs === 'friend'
+                    ? user.shareFavoritesWithFriends !== false
+                      ? t.profilePreviewFriendSummaryAll
+                      : t.profilePreviewFriendSummaryNoFavs
+                    : user.showChurchLocation || user.directoryVisibleToAll
+                      ? t.profilePreviewPublicSummary
+                      : t.profilePreviewPublicHiddenChurch}
+                </Text>
+              </View>
+            ) : null}
+
+            {/* ── Oyelo-Consistent Centered iOS 26 Editorial Hero ── */}
+            <View style={styles.identityBlock}>
 
               {/* Centered Avatar */}
               <Pressable
@@ -1446,29 +1520,40 @@ export default function MemberProfileScreen() {
                   </Pressable>
                 ) : effective.friendStatus === 'friends' ? (
                   <Pressable
+                    disabled={friendBusy}
                     accessibilityRole="button"
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      setShareSheetOpen(true);
-                    }}
+                    onPress={() =>
+                      confirmRemoveFriend(t.friendsRemoveTitle, t.friendsRemove)
+                    }
                     style={({ pressed }) => [
                       styles.primaryCapsuleBtn,
-                      { backgroundColor: accentBtnBg, opacity: pressed ? 0.84 : 1 },
+                      {
+                        backgroundColor: secondaryFill,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: secondaryBtnBorder,
+                        opacity: pressed ? 0.76 : 1,
+                      },
                     ]}
                   >
-                    <AppMenuIcon
-                      ios="music.note.list"
-                      android="queue-music"
-                      color={accentBtnText}
-                      size={16}
-                      weight="semibold"
-                    />
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.primaryCapsuleText, { color: accentBtnText }]}
-                    >
-                      {t.profileSharePlaylist}
-                    </Text>
+                    {friendBusy ? (
+                      <ActivityIndicator size="small" color={primaryInk} />
+                    ) : (
+                      <>
+                        <AppMenuIcon
+                          ios="checkmark"
+                          android="check"
+                          color={primaryInk}
+                          size={14}
+                          weight="bold"
+                        />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.primaryCapsuleText, { color: primaryInk }]}
+                        >
+                          {t.friendsAreFriends}
+                        </Text>
+                      </>
+                    )}
                   </Pressable>
                 ) : effective.friendStatus === 'outgoing' ? (
                   <Pressable
@@ -2127,113 +2212,6 @@ export default function MemberProfileScreen() {
         )}
       </ScrollView>
 
-      {/* ── Share Playlist Modal (when tapping Share Playlist on a friend's profile) ── */}
-      <Modal
-        visible={shareSheetOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShareSheetOpen(false)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setShareSheetOpen(false)}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            style={styles.shareSheetContainer}
-          >
-            <GlassSurface
-              glassEffectStyle="regular"
-              intensity={78}
-              tonalColor={isDarkMode ? '#1C1C1E' : '#FFFFFF'}
-              style={[
-                styles.shareSheetCard,
-                {
-                  borderColor: hairline,
-                },
-              ]}
-            >
-              <View style={styles.shareSheetHeader}>
-                <Text style={[styles.shareSheetTitle, { color: primaryInk }]}>
-                  {t.profileSharePlaylistTitle.replace('{name}', effective?.name || '')}
-                </Text>
-                <Pressable
-                  hitSlop={10}
-                  onPress={() => setShareSheetOpen(false)}
-                  accessibilityLabel={t.close}
-                >
-                  <AppMenuIcon
-                    ios="xmark.circle.fill"
-                    android="close"
-                    color={mutedText}
-                    size={22}
-                  />
-                </Pressable>
-              </View>
-
-              {myPlaylists.length === 0 ? (
-                <Text
-                  style={{
-                    ...fonts.sansRegular,
-                    fontSize: 14,
-                    color: mutedText,
-                    textAlign: 'center',
-                    paddingVertical: 18,
-                  }}
-                >
-                  {t.profileNoPlaylistsToShare}
-                </Text>
-              ) : (
-                <ScrollView style={{ maxHeight: 320 }}>
-                  {myPlaylists.map((pl, idx) => {
-                    const sending = sendingPlaylistId === pl.id;
-                    return (
-                      <View key={pl.id}>
-                        {idx > 0 ? (
-                          <View style={[styles.fullDivider, { backgroundColor: hairline }]} />
-                        ) : null}
-                        <Pressable
-                          disabled={Boolean(sendingPlaylistId)}
-                          onPress={() =>
-                            void handleSendPlaylistToFriend(pl.id, pl.name, pl.hymnIds)
-                          }
-                          style={({ pressed }) => [
-                            styles.sharePlaylistRow,
-                            pressed && { opacity: 0.72 },
-                          ]}
-                        >
-                          <View style={{ flex: 1, gap: 2 }}>
-                            <Text
-                              numberOfLines={1}
-                              style={{ ...fonts.sansSemiBold, fontSize: 15, color: primaryInk }}
-                            >
-                              {pl.name}
-                            </Text>
-                            <Text style={{ ...fonts.sansRegular, fontSize: 12.5, color: mutedText }}>
-                              {`${pl.hymnIds.length} ${pl.hymnIds.length === 1 ? t.songCount_one : t.songCount_other}`}
-                            </Text>
-                          </View>
-                          {sending ? (
-                            <ActivityIndicator size="small" color={primaryInk} />
-                          ) : (
-                            <AppMenuIcon
-                              ios="paperplane.fill"
-                              android="send"
-                              color={primaryInk}
-                              size={16}
-                            />
-                          )}
-                        </Pressable>
-                      </View>
-                    );
-                  })}
-                </ScrollView>
-              )}
-            </GlassSurface>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
       {/* ── Full-Screen Avatar Lightbox ── */}
       <Modal
         visible={avatarLightboxOpen && Boolean(effective?.avatarUrl)}
@@ -2349,24 +2327,85 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  selfPreviewBanner: {
+    marginHorizontal: 18,
+    marginTop: 2,
+    marginBottom: 14,
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  selfPreviewTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  selfPreviewEyebrowWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  selfPreviewEyebrow: {
+    ...fonts.sansBold,
+    fontSize: 10.5,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    flexShrink: 1,
+  },
+  selfPreviewPrivacyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  selfPreviewPrivacyText: {
+    ...fonts.sansSemiBold,
+    fontSize: 12,
+  },
+  selfPreviewSegmentTrack: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    borderCurve: 'continuous',
+    padding: 3,
+    gap: 3,
+  },
+  selfPreviewSegmentBtn: {
+    flex: 1,
+    height: 36,
+    borderRadius: 9.5,
+    borderCurve: 'continuous',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+  },
+  selfPreviewSegmentActive: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.14,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  selfPreviewSegmentText: {
+    ...fonts.sansMedium,
+    fontSize: 13.5,
+  },
+  selfPreviewSummary: {
+    ...fonts.sansRegular,
+    fontSize: 12.5,
+    lineHeight: 17.5,
+  },
   identityBlock: {
     paddingHorizontal: 24,
     paddingTop: 4,
     paddingBottom: 18,
     alignItems: 'center',
     gap: 12,
-  },
-  previewChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  previewChipText: {
-    ...fonts.sansMedium,
-    fontSize: 12.5,
   },
   avatarWrap: {
     position: 'relative',

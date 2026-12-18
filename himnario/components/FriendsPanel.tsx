@@ -1,51 +1,58 @@
 /**
- * FriendsPanel — the friendships page inside the account sheet:
- * - Animated iOS Liquid Glass segmented control (Amistades | Solicitudes | Mi iglesia)
- * - Clean member rows that navigate to the full-screen /member/[id] profile page
- * - Shared playlists inbox & privacy switches (including friends-list visibility)
+ * FriendsPanel — Cross-platform (Android / fallback) friendships hub matching
+ * `FriendsScreen.ios.tsx`:
+ * - Clean 2-tab segmented control (`Mis amistades` | `Mi iglesia`)
+ * - Quick-Add bar (`Invitar enlace` + scannable `MyProfileQrModal`)
+ * - Inline incoming requests pinned at the top of `Mis amistades`
+ * - Live congregation search inside `Mi iglesia` & simplified privacy switches
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Pressable,
+  Share,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
-import Animated, {
-  FadeIn,
-} from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { usePlaylists } from '../context/PlaylistsContext';
 import { fonts } from '../theme/theme';
 import { MINISTRIES, choirDisplayName } from '../data/communityRules';
 import { useApprovedChoirs } from '../utils/choirsStore';
-import { hymnsData, estribillosData } from '../data/alabanzasPaginas';
-import { getLocalizedHymn } from '../data/alabanzasEnglish';
 import * as Haptics from '../utils/haptics';
 import { communityError } from '../utils/communityApi';
 import { churchDisplayName } from '../utils/churchName';
+import { profileShareUrl } from '../utils/deepLinks';
 import {
   type FriendProfile,
   type FriendStatus,
-  type SharedPlaylist,
 } from '../utils/friends';
 import { useFriends } from '../utils/friendsStore';
 import { seedMemberPreview } from '../utils/memberProfileCache';
 import AppMenuIcon from './AppMenuIcon';
 import LiquidGlassSegmented from './LiquidGlassSegmented';
 import FriendButton from './FriendButton';
+import MyProfileQrModal from './MyProfileQrModal';
 import UserAvatar from './UserAvatar';
 
 type Table = Record<string, [string, string]>;
-type FriendsTab = 'friends' | 'requests' | 'church';
+type FriendsTab = 'friends' | 'church';
+
+function normalizeFold(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 export default function FriendsPanel({
-  onOpenHymn,
   onOpenChurchesMap,
   onOpenMember,
 }: {
@@ -54,29 +61,23 @@ export default function FriendsPanel({
   onOpenMember?: (memberId: string) => void;
 }) {
   const { theme, isDarkMode } = useTheme();
-  const { language, hymnLanguage, t } = useLanguage();
+  const { language, t } = useLanguage();
   const { user, updateProfile, refreshUser } = useAuth();
-  const { importPlaylist } = usePlaylists();
   const es = language !== 'en';
 
   const {
     lists,
     suggestions,
-    sharedPlaylists,
     loading,
     refresh,
     refreshSuggestions,
     accept: acceptFriend,
     remove: declineFriend,
-    markSharedPlaylistSeen,
-    deleteSharedPlaylist,
   } = useFriends();
 
   const [activeTab, setActiveTab] = useState<FriendsTab>('friends');
-
-  const [openSharedId, setOpenSharedId] = useState<string | null>(null);
-  const [savedSharedIds, setSavedSharedIds] = useState<Record<string, boolean>>({});
-  const [deletingSharedId, setDeletingSharedId] = useState<string | null>(null);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [churchQuery, setChurchQuery] = useState('');
   const [actingRequestId, setActingRequestId] = useState<string | null>(null);
   const [savingSwitch, setSavingSwitch] = useState<string | null>(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
@@ -92,7 +93,6 @@ export default function FriendsPanel({
     }
   }, [refreshUser, suggestions.churchId, user]);
 
-  // Seed loaded friends in memory so tapping any friend opens their full-screen profile at 0ms (even if Wi-Fi drops).
   useEffect(() => {
     for (const friend of lists.friends) {
       seedMemberPreview({
@@ -117,20 +117,19 @@ export default function FriendsPanel({
     setActiveTab(next);
   }, []);
 
-  const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
-
-  const hymnById = useMemo(() => {
-    const map = new Map<string, { id: string; number: string; title: string }>();
-    for (const raw of [...hymnsData, ...estribillosData]) {
-      const hymn = getLocalizedHymn(raw as any, displayHymnLang) as any;
-      map.set(String(raw.id), {
-        id: String(raw.id),
-        number: String(hymn.number),
-        title: String(hymn.title),
+  const handleShareInviteLink = useCallback(async () => {
+    if (!user) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const url = profileShareUrl(user.id);
+    try {
+      await Share.share({
+        message: `${t.friendsInviteShareMessage}${url}`,
+        url,
       });
+    } catch {
+      // User dismissed share sheet
     }
-    return map;
-  }, [displayHymnLang]);
+  }, [t.friendsInviteShareMessage, user]);
 
   const cardBg = isDarkMode ? '#1C1C1E' : '#FFFFFF';
   const cardBorder = isDarkMode ? 'rgba(255,255,255,0.09)' : 'rgba(60,60,67,0.08)';
@@ -138,13 +137,16 @@ export default function FriendsPanel({
   const divider = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(60,60,67,0.12)';
 
   const { bySlug: choirsBySlug } = useApprovedChoirs();
-  const roleLine = (person: FriendProfile) =>
-    [
-      person.ministry ? (MINISTRIES as Table)[person.ministry]?.[es ? 0 : 1] : null,
-      person.choir ? choirDisplayName(person.choir, es, choirsBySlug) : null,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+  const roleLine = useCallback(
+    (person: FriendProfile) =>
+      [
+        person.ministry ? (MINISTRIES as Table)[person.ministry]?.[es ? 0 : 1] : null,
+        person.choir ? choirDisplayName(person.choir, es, choirsBySlug) : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    [choirsBySlug, es],
+  );
 
   const openMemberPage = (person: FriendProfile, status: FriendStatus) => {
     Haptics.selectionAsync();
@@ -266,25 +268,25 @@ export default function FriendsPanel({
                   {status === 'incoming' ? (
                     <View style={styles.inlineActions}>
                       <Pressable
-                        accessibilityRole="button"
                         disabled={Boolean(actingRequestId)}
+                        accessibilityRole="button"
                         onPress={() => handleAcceptRequest(person)}
                         style={({ pressed }) => [
                           styles.acceptPill,
                           {
-                            backgroundColor: theme.primary,
-                            opacity: isActing ? 0.6 : pressed ? 0.84 : 1,
+                            backgroundColor: isDarkMode ? '#FFFFFF' : theme.primary,
+                            opacity: pressed ? 0.8 : 1,
                           },
                         ]}
                       >
                         {isActing ? (
-                          <ActivityIndicator size="small" color={theme.onPrimary} />
+                          <ActivityIndicator size="small" color={isDarkMode ? '#000000' : '#FFFFFF'} />
                         ) : (
                           <Text
                             style={{
                               ...fonts.sansSemiBold,
-                              fontSize: 12.5,
-                              color: theme.onPrimary,
+                              fontSize: 13,
+                              color: isDarkMode ? '#000000' : '#FFFFFF',
                             }}
                           >
                             {t.friendsAccept}
@@ -292,36 +294,33 @@ export default function FriendsPanel({
                         )}
                       </Pressable>
                       <Pressable
+                        disabled={Boolean(actingRequestId)}
                         accessibilityRole="button"
                         accessibilityLabel={t.friendsDecline}
-                        disabled={Boolean(actingRequestId)}
                         onPress={() => handleDeclineRequest(person)}
                         style={({ pressed }) => [
                           styles.declineCircle,
                           {
                             backgroundColor: isDarkMode
                               ? 'rgba(255,255,255,0.10)'
-                              : theme.surfaceVariants.containerHigh,
+                              : 'rgba(60,60,67,0.08)',
                             opacity: pressed ? 0.72 : 1,
                           },
                         ]}
                       >
-                        <AppMenuIcon
-                          ios="xmark"
-                          android="close"
-                          color={mutedText}
-                          size={13}
-                          weight="semibold"
-                        />
+                        <AppMenuIcon ios="xmark" android="close" color={mutedText} size={13} weight="bold" />
                       </Pressable>
                     </View>
-                  ) : status === 'none' ? (
+                  ) : null}
+
+                  {status === 'none' ? (
                     <View style={{ paddingRight: 12 }}>
                       <FriendButton
                         userId={person.id}
                         name={person.name}
                         status="none"
                         compact
+                        onStatusChange={() => void refreshSuggestions()}
                       />
                     </View>
                   ) : null}
@@ -334,49 +333,46 @@ export default function FriendsPanel({
     );
   };
 
-  const saveSwitch = (
-    key:
-      | 'shareFavoritesWithFriends'
-      | 'showFriendsList'
-      | 'suggestToChurchMembers'
-      | 'directoryVisibleToAll',
+  const handleSavePrivacySwitch = (
+    key: 'shareFavoritesWithFriends' | 'showFriendsList' | 'churchVisibility',
     value: boolean,
   ) => {
     if (savingSwitch) return;
     Haptics.selectionAsync();
     setSavingSwitch(key);
-    updateProfile({ [key]: value })
+    const payload =
+      key === 'churchVisibility'
+        ? {
+            showChurchLocation: value,
+            suggestToChurchMembers: value,
+            directoryVisibleToAll: value,
+          }
+        : { [key]: value };
+    updateProfile(payload)
       .then(() => {
-        if (key === 'suggestToChurchMembers' || key === 'directoryVisibleToAll') {
-          void refreshSuggestions();
-        }
+        if (key === 'churchVisibility') void refreshSuggestions();
       })
       .catch((e: unknown) => Alert.alert(t.churchError, communityError(e, es)))
       .finally(() => setSavingSwitch(null));
   };
 
   const switchRow = (
-    key:
-      | 'shareFavoritesWithFriends'
-      | 'showFriendsList'
-      | 'suggestToChurchMembers'
-      | 'directoryVisibleToAll',
+    key: 'shareFavoritesWithFriends' | 'showFriendsList' | 'churchVisibility',
     title: string,
-    subtitle: string,
+    sub: string,
     value: boolean,
   ) => (
     <View style={styles.switchRow}>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ ...fonts.sansMedium, fontSize: 15.5, color: theme.onSurface }}>{title}</Text>
+        <Text style={{ ...fonts.sansMedium, fontSize: 15, color: theme.onSurface }}>{title}</Text>
         <Text style={{ ...fonts.sansRegular, fontSize: 12.5, lineHeight: 17, color: mutedText }}>
-          {subtitle}
+          {sub}
         </Text>
       </View>
       <Switch
-        accessibilityLabel={title}
         value={value}
         disabled={savingSwitch !== null}
-        onValueChange={(next) => saveSwitch(key, next)}
+        onValueChange={(next) => handleSavePrivacySwitch(key, next)}
         trackColor={{
           false: isDarkMode ? 'rgba(255,255,255,0.16)' : theme.outlineVariant,
           true: isDarkMode ? theme.surfaceVariants.containerHighest : theme.primary,
@@ -386,252 +382,22 @@ export default function FriendsPanel({
     </View>
   );
 
-  const toggleSharedPlaylist = (item: SharedPlaylist) => {
-    Haptics.selectionAsync();
-    const opening = openSharedId !== item.id;
-    setOpenSharedId(opening ? item.id : null);
-    if (opening && !item.seen) {
-      void markSharedPlaylistSeen(item.id);
-    }
-  };
-
-  const handleSaveSharedPlaylist = (item: SharedPlaylist) => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    importPlaylist(item.name, item.hymnIds);
-    setSavedSharedIds((prev) => ({ ...prev, [item.id]: true }));
-    if (!item.seen) {
-      void markSharedPlaylistSeen(item.id);
-    }
-  };
-
-  const handleDeleteSharedPlaylist = (item: SharedPlaylist) => {
-    if (deletingSharedId) return;
-    Haptics.selectionAsync();
-    setDeletingSharedId(item.id);
-    deleteSharedPlaylist(item.id)
-      .then(() => {
-        if (openSharedId === item.id) setOpenSharedId(null);
-      })
-      .catch((e: unknown) => Alert.alert(t.churchError, communityError(e, es)))
-      .finally(() => setDeletingSharedId(null));
-  };
-
-  const renderSharedPlaylistsSection = () => {
-    if (sharedPlaylists.length === 0) return null;
-    return (
-      <View style={{ gap: 8 }}>
-        <Text style={[styles.sectionHeader, { color: mutedText }]}>
-          {`${t.friendsSharedPlaylists} (${sharedPlaylists.length})`}
-        </Text>
-        <View style={[styles.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-          {sharedPlaylists.map((item, index) => {
-            const open = openSharedId === item.id;
-            const saved = savedSharedIds[item.id] === true;
-            const known = item.hymnIds
-              .map((id) => hymnById.get(id))
-              .filter(Boolean) as { id: string; number: string; title: string }[];
-            const countLabel = `${known.length} ${
-              known.length === 1 ? t.songCount_one : t.songCount_other
-            }`;
-            const senderLabel = t.friendsSharedBy.replace('{name}', item.fromName);
-            return (
-              <View key={item.id}>
-                {index > 0 && <View style={[styles.divider, { backgroundColor: divider }]} />}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: open }}
-                  onPress={() => toggleSharedPlaylist(item)}
-                  style={({ pressed }) => [
-                    styles.rowMainHit,
-                    pressed && {
-                      backgroundColor: isDarkMode
-                        ? 'rgba(255,255,255,0.06)'
-                        : theme.primary + '0D',
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.avatar,
-                      {
-                        backgroundColor: item.seen
-                          ? theme.surfaceVariants.containerHighest
-                          : theme.primary,
-                      },
-                    ]}
-                  >
-                    <AppMenuIcon
-                      ios="music.note.list"
-                      android="queue-music"
-                      color={item.seen ? theme.primary : theme.onPrimary}
-                      size={18}
-                    />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      {!item.seen && (
-                        <View
-                          style={{
-                            width: 7,
-                            height: 7,
-                            borderRadius: 3.5,
-                            backgroundColor: theme.primary,
-                          }}
-                        />
-                      )}
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          ...fonts.sansSemiBold,
-                          fontSize: 16,
-                          color: theme.onSurface,
-                          flexShrink: 1,
-                        }}
-                      >
-                        {item.name}
-                      </Text>
-                    </View>
-                    <Text
-                      numberOfLines={1}
-                      style={{ ...fonts.sansRegular, fontSize: 13, color: mutedText }}
-                    >
-                      {`${senderLabel} · ${countLabel}`}
-                    </Text>
-                  </View>
-                  <AppMenuIcon
-                    ios={open ? 'chevron.up' : 'chevron.down'}
-                    android={open ? 'expand-less' : 'expand-more'}
-                    color={mutedText}
-                    size={13}
-                    weight="semibold"
-                  />
-                </Pressable>
-
-                {open && (
-                  <View style={styles.details}>
-                    {known.length > 0 && (
-                      <View style={{ gap: 2 }}>
-                        {known.map((hymn) => (
-                          <Pressable
-                            key={hymn.id}
-                            accessibilityRole="button"
-                            onPress={() => {
-                              Haptics.selectionAsync();
-                              onOpenHymn?.(hymn.id);
-                            }}
-                            style={({ pressed }) => [styles.hymnRow, pressed && { opacity: 0.6 }]}
-                          >
-                            <Text
-                              style={{
-                                ...fonts.bold,
-                                fontSize: 15,
-                                color: theme.primary,
-                                width: 44,
-                              }}
-                              numberOfLines={1}
-                            >
-                              {hymn.number}
-                            </Text>
-                            <Text
-                              style={{
-                                ...fonts.sansRegular,
-                                fontSize: 14.5,
-                                color: theme.onSurface,
-                                flex: 1,
-                              }}
-                              numberOfLines={1}
-                            >
-                              {hymn.title}
-                            </Text>
-                            <AppMenuIcon
-                              ios="chevron.right"
-                              android="chevron-right"
-                              color={mutedText}
-                              size={11}
-                              weight="semibold"
-                            />
-                          </Pressable>
-                        ))}
-                      </View>
-                    )}
-
-                    <View
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}
-                    >
-                      <Pressable
-                        accessibilityRole="button"
-                        disabled={saved || known.length === 0}
-                        onPress={() => handleSaveSharedPlaylist(item)}
-                        style={({ pressed }) => ({
-                          flex: 1,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 6,
-                          paddingVertical: 10,
-                          paddingHorizontal: 14,
-                          borderRadius: 12,
-                          backgroundColor: saved
-                            ? theme.surfaceVariants.containerHigh
-                            : theme.primary,
-                          opacity: pressed ? 0.85 : 1,
-                        })}
-                      >
-                        <AppMenuIcon
-                          ios={saved ? 'checkmark' : 'plus.circle.fill'}
-                          android={saved ? 'check' : 'playlist-add'}
-                          color={saved ? theme.primary : theme.onPrimary}
-                          size={15}
-                        />
-                        <Text
-                          style={{
-                            ...fonts.sansSemiBold,
-                            fontSize: 13.5,
-                            color: saved ? theme.primary : theme.onPrimary,
-                          }}
-                        >
-                          {saved ? t.friendsPlaylistSaved : t.friendsSavePlaylist}
-                        </Text>
-                      </Pressable>
-
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t.delete}
-                        disabled={deletingSharedId === item.id}
-                        onPress={() => handleDeleteSharedPlaylist(item)}
-                        style={({ pressed }) => ({
-                          paddingVertical: 10,
-                          paddingHorizontal: 12,
-                          borderRadius: 12,
-                          backgroundColor: theme.surfaceVariants.containerHigh,
-                          opacity:
-                            deletingSharedId === item.id ? 0.5 : pressed ? 0.78 : 1,
-                        })}
-                      >
-                        <AppMenuIcon
-                          ios="trash"
-                          android="delete-outline"
-                          color={mutedText}
-                          size={16}
-                        />
-                      </Pressable>
-                    </View>
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </View>
-      </View>
-    );
-  };
-
   const hasLinkedChurch = Boolean(user?.churchId) || suggestions.hasChurch;
   const myChurchLabel = churchDisplayName(
     suggestions.churchName || user?.churchName || '',
   );
   const directoryMatchesChurch = !user?.churchId || user.churchId === suggestions.churchId;
-  const churchMembers = directoryMatchesChurch ? suggestions.churchMembers : [];
+  const churchMembers = useMemo(
+    () => (directoryMatchesChurch ? suggestions.churchMembers : []),
+    [directoryMatchesChurch, suggestions.churchMembers],
+  );
+  const filteredChurchMembers = useMemo(() => {
+    const q = normalizeFold(churchQuery);
+    if (!q) return churchMembers;
+    return churchMembers.filter((person) =>
+      normalizeFold(`${person.name} ${roleLine(person)}`).includes(q),
+    );
+  }, [churchMembers, churchQuery, roleLine]);
 
   const renderMyChurchMembersSection = () => {
     if (!hasLinkedChurch) return null;
@@ -640,7 +406,30 @@ export default function FriendsPanel({
       : t.friendsFromMyChurch;
     const nextOffset = directoryMatchesChurch ? suggestions.churchMembersNextOffset : null;
     return (
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 10 }}>
+        {churchMembers.length > 0 ? (
+          <View
+            style={[
+              styles.searchBox,
+              { backgroundColor: cardBg, borderColor: cardBorder },
+            ]}
+          >
+            <AppMenuIcon ios="magnifyingglass" android="search" size={16} color={mutedText} />
+            <TextInput
+              value={churchQuery}
+              onChangeText={setChurchQuery}
+              placeholder={t.friendsSearchChurchPlaceholder}
+              placeholderTextColor={mutedText}
+              style={[styles.searchInput, { color: theme.onSurface }]}
+            />
+            {churchQuery.length > 0 ? (
+              <Pressable onPress={() => setChurchQuery('')} hitSlop={8}>
+                <AppMenuIcon ios="xmark.circle.fill" android="cancel" size={16} color={mutedText} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
         <View
           style={{
             flexDirection: 'row',
@@ -667,6 +456,7 @@ export default function FriendsPanel({
             </Pressable>
           ) : null}
         </View>
+
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
           {churchMembers.length === 0 ? (
             <View style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -691,8 +481,20 @@ export default function FriendsPanel({
                 )}
               </Text>
             </View>
+          ) : filteredChurchMembers.length === 0 ? (
+            <Text
+              style={{
+                padding: 16,
+                ...fonts.sansRegular,
+                fontSize: 13.5,
+                color: mutedText,
+                textAlign: 'center',
+              }}
+            >
+              {t.friendsSearchChurchEmpty}
+            </Text>
           ) : (
-            churchMembers.map((person, index) => {
+            filteredChurchMembers.map((person, index) => {
               const role = roleLine(person);
               const badgeText =
                 person.friendStatus === 'friends'
@@ -814,7 +616,7 @@ export default function FriendsPanel({
               );
             })
           )}
-          {nextOffset !== null && (
+          {nextOffset !== null && !churchQuery && (
             <Pressable
               accessibilityRole="button"
               onPress={() => void refreshSuggestions(nextOffset)}
@@ -830,12 +632,9 @@ export default function FriendsPanel({
     );
   };
 
-  const requestsBadgeCount =
-    lists.incoming.length + sharedPlaylists.filter((p) => !p.seen).length;
-
   return (
-    <View style={{ gap: 18 }}>
-      {/* Animated iOS 26 Liquid Glass Segmented Control */}
+    <View style={{ gap: 16 }}>
+      {/* Clean 2-Tab Liquid Glass Segmented Control */}
       <LiquidGlassSegmented
         compact
         glassTrack
@@ -845,13 +644,8 @@ export default function FriendsPanel({
           {
             key: 'friends',
             label: t.friendsTabMine,
-            count: lists.friends.length,
-          },
-          {
-            key: 'requests',
-            label: t.friendsTabRequests,
-            count: requestsBadgeCount,
-            highlightBadge: requestsBadgeCount > 0,
+            count: lists.friends.length + lists.incoming.length,
+            highlightBadge: lists.incoming.length > 0,
           },
           {
             key: 'church',
@@ -861,42 +655,77 @@ export default function FriendsPanel({
         ]}
       />
 
-      {activeTab === 'requests' && (
-        <Animated.View key="tab-requests" entering={FadeIn.duration(150)} style={{ gap: 16 }}>
-          {renderPeopleSection(t.friendsRequests, lists.incoming, 'incoming')}
-          {renderSharedPlaylistsSection()}
-          {renderPeopleSection(t.friendsSent, lists.outgoing, 'outgoing')}
-          {lists.incoming.length === 0 &&
-            lists.outgoing.length === 0 &&
-            sharedPlaylists.length === 0 && (
-              <View
-                style={[
-                  styles.card,
-                  styles.emptyCard,
-                  { backgroundColor: cardBg, borderColor: cardBorder },
-                ]}
-              >
-                <AppMenuIcon ios="tray" android="inbox" color={mutedText} size={28} />
-                <Text
-                  style={{
-                    ...fonts.sansRegular,
-                    fontSize: 14,
-                    lineHeight: 20,
-                    color: mutedText,
-                    textAlign: 'center',
-                  }}
-                >
-                  {t.friendsEmptyBody}
-                </Text>
-              </View>
-            )}
-        </Animated.View>
-      )}
-
       {activeTab === 'friends' && (
         <Animated.View key="tab-friends" entering={FadeIn.duration(150)} style={{ gap: 16 }}>
+          {/* Quick-Add Action Strip */}
+          {user ? (
+            <View style={styles.inviteRow}>
+              <Pressable
+                onPress={() => void handleShareInviteLink()}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.invitePrimaryBtn,
+                  {
+                    backgroundColor: isDarkMode ? '#F5F3EF' : theme.primary,
+                    opacity: pressed ? 0.84 : 1,
+                  },
+                ]}
+              >
+                <AppMenuIcon
+                  ios="square.and.arrow.up"
+                  android="share"
+                  size={15}
+                  color={isDarkMode ? '#141211' : '#FFFFFF'}
+                />
+                <Text
+                  style={[
+                    styles.inviteBtnText,
+                    { color: isDarkMode ? '#141211' : '#FFFFFF' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {t.friendsInviteShare}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setQrModalOpen(true);
+                }}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.inviteSecondaryBtn,
+                  {
+                    backgroundColor: cardBg,
+                    borderColor: cardBorder,
+                    opacity: pressed ? 0.72 : 1,
+                  },
+                ]}
+              >
+                <AppMenuIcon
+                  ios="qrcode"
+                  android="qr-code"
+                  size={15}
+                  color={theme.primary}
+                />
+                <Text
+                  style={[styles.inviteBtnText, { color: theme.onSurface }]}
+                  numberOfLines={1}
+                >
+                  {t.friendsInviteQr}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* Pinned Incoming Requests */}
+          {renderPeopleSection(t.friendsPendingHeader, lists.incoming, 'incoming')}
+
+          {/* Friends */}
           {renderPeopleSection(t.friendsMine, lists.friends, 'friends')}
-          {lists.friends.length === 0 && (
+
+          {lists.friends.length === 0 && lists.incoming.length === 0 && (
             <View
               style={[
                 styles.card,
@@ -928,12 +757,26 @@ export default function FriendsPanel({
                       textAlign: 'center',
                     }}
                   >
-                    {t.friendsEmptyBody}
+                    {t.friendsEmptyActionHint}
                   </Text>
+                  <Pressable
+                    onPress={() => switchTab('church')}
+                    style={({ pressed }) => [
+                      styles.emptyActionBtn,
+                      { borderColor: cardBorder, opacity: pressed ? 0.7 : 1 },
+                    ]}
+                  >
+                    <Text style={{ ...fonts.sansSemiBold, fontSize: 13.5, color: theme.primary }}>
+                      {hasLinkedChurch ? t.friendsTabChurch : t.friendsChooseChurchCta}
+                    </Text>
+                  </Pressable>
                 </>
               )}
             </View>
           )}
+
+          {/* Outgoing Requests */}
+          {renderPeopleSection(t.friendsSent, lists.outgoing, 'outgoing')}
         </Animated.View>
       )}
 
@@ -1023,6 +866,13 @@ export default function FriendsPanel({
               <>
                 <View style={[styles.divider, { backgroundColor: divider, marginLeft: 14 }]} />
                 {switchRow(
+                  'churchVisibility',
+                  t.profileVisibilityUnifiedTitle,
+                  t.profileVisibilityUnifiedSub,
+                  user.showChurchLocation || user.suggestToChurchMembers || user.directoryVisibleToAll,
+                )}
+                <View style={[styles.divider, { backgroundColor: divider, marginLeft: 14 }]} />
+                {switchRow(
                   'shareFavoritesWithFriends',
                   t.friendsShareFavorites,
                   t.friendsShareFavoritesSub,
@@ -1034,20 +884,6 @@ export default function FriendsPanel({
                   t.friendsShowList,
                   t.friendsShowListSub,
                   user.showFriendsList,
-                )}
-                <View style={[styles.divider, { backgroundColor: divider, marginLeft: 14 }]} />
-                {switchRow(
-                  'suggestToChurchMembers',
-                  t.friendsSuggestMe,
-                  t.friendsSuggestMeSub,
-                  user.suggestToChurchMembers,
-                )}
-                <View style={[styles.divider, { backgroundColor: divider, marginLeft: 14 }]} />
-                {switchRow(
-                  'directoryVisibleToAll',
-                  t.friendsDirectoryAll,
-                  t.friendsDirectoryAllSub,
-                  user.directoryVisibleToAll,
                 )}
               </>
             ) : null}
@@ -1063,58 +899,18 @@ export default function FriendsPanel({
                 paddingHorizontal: 14,
               }}
             >
-              {t.friendsPrivacyNote}
+              {t.friendsPrivacySimpleNote}
             </Text>
           ) : null}
         </View>
       ) : null}
+
+      <MyProfileQrModal visible={qrModalOpen} onClose={() => setQrModalOpen(false)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  segmentTrack: {
-    flexDirection: 'row',
-    padding: 4,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  segmentThumb: {
-    position: 'absolute',
-    top: 4,
-    bottom: 4,
-    left: 4,
-    borderRadius: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.09,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
-  },
-  segmentTab: {
-    flex: 1,
-    minHeight: 40,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  segmentLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-  },
-  segmentCountPill: {
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 5,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   sectionHeader: {
     ...fonts.sansSemiBold,
     fontSize: 12,
@@ -1127,10 +923,61 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
+  inviteRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  invitePrimaryBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+  },
+  inviteSecondaryBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+  },
+  inviteBtnText: {
+    ...fonts.sansSemiBold,
+    fontSize: 13.5,
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  searchInput: {
+    ...fonts.sansRegular,
+    flex: 1,
+    fontSize: 14.5,
+  },
   emptyCard: {
     padding: 22,
     alignItems: 'center',
     gap: 8,
+  },
+  emptyActionBtn: {
+    marginTop: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   churchPrompt: {
     flexDirection: 'row',
@@ -1156,13 +1003,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   inlineActions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1182,18 +1022,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  details: {
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-    paddingTop: 2,
-    gap: 8,
-  },
-  hymnRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 7,
   },
   switchRow: {
     flexDirection: 'row',
