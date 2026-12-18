@@ -90,14 +90,14 @@ function PlatformBottomBar({ state, descriptors, navigation }: any) {
               <View style={navStyles.itemStack}>
                 {route.name === 'home' ? (
                   <HomeTabIcon
-                    selected={true}
+                    selected={selected}
                     size={28}
                     color={itemColor}
                   />
                 ) : (
                   <View style={navStyles.iconBadgeWrap}>
                     <Ionicons
-                      name={androidTabIcon(route.name, true)}
+                      name={androidTabIcon(route.name, selected)}
                       size={28}
                       color={itemColor}
                     />
@@ -115,7 +115,7 @@ function PlatformBottomBar({ state, descriptors, navigation }: any) {
                     navStyles.tabLabel,
                     {
                       color: itemColor,
-                      ...fonts.sansSemiBold,
+                      ...fonts.sansBold,
                     },
                   ]}
                   numberOfLines={1}
@@ -230,8 +230,8 @@ const navStyles = StyleSheet.create({
     lineHeight: 11,
   },
   tabLabel: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '700',
     letterSpacing: -0.1,
     lineHeight: 13.5,
     marginTop: 1,
@@ -249,7 +249,7 @@ function IOSTabs() {
   const communityBadge = user ? friendsBadge + notificationsUnread : 0;
 
   const activeColor = isDarkMode ? '#ffffff' : theme.primary;
-  const inactiveColor = isDarkMode ? '#8e8e93' : '#1c1c1e';
+  const inactiveColor = isDarkMode ? '#8e8e93' : '#5c5b52';
 
   return (
     <NativeTabs
@@ -263,12 +263,15 @@ function IOSTabs() {
       screenListeners={{
         tabPress: () => Haptics.haptic.selection(),
       }}
-      // Only set colors so UIKit keeps the authentic native iOS 26 system tab bar font & weight.
       labelStyle={{
         default: {
+          fontSize: 10.5,
+          fontWeight: '700',
           color: inactiveColor,
         },
         selected: {
+          fontSize: 10.5,
+          fontWeight: '700',
           color: activeColor,
         },
       }}
@@ -281,22 +284,21 @@ function IOSTabs() {
         // so disable automatic scroll-view content inset adjustment on iOS.
         disableAutomaticContentInsets
       >
-        {/* Home stays filled in both states like Apple Books, switching tint to Sacred Ink red when active in Light Mode. */}
         <NativeTabs.Trigger.Icon
           src={{
-            default: require('../../assets/images/ios-tabs/tab-home-filled.png'),
+            default: require('../../assets/images/ios-tabs/tab-home-outline.png'),
             selected: require('../../assets/images/ios-tabs/tab-home-filled.png'),
           }}
         />
         <NativeTabs.Trigger.Label>{t.tabHome}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
-      {/* All 5 tabs use maximized 32pt always-filled template PNGs matching Apple Books,
-          switching tint from dark ink to Sacred Ink burgundy-red in Light Mode (white in Dark Mode). */}
+      {/* iOS-only 32pt template PNGs share identical frames so UIKit lays out
+          every label at the same baseline from the very first render. */}
       <NativeTabs.Trigger name="hymns" disableTransparentOnScrollEdge>
         <NativeTabs.Trigger.Icon
           src={{
-            default: require('../../assets/images/ios-tabs/tab-hymns-filled.png'),
+            default: require('../../assets/images/ios-tabs/tab-hymns-outline.png'),
             selected: require('../../assets/images/ios-tabs/tab-hymns-filled.png'),
           }}
         />
@@ -312,7 +314,7 @@ function IOSTabs() {
       >
         <NativeTabs.Trigger.Icon
           src={{
-            default: require('../../assets/images/ios-tabs/tab-favorites-filled.png'),
+            default: require('../../assets/images/ios-tabs/tab-favorites-outline.png'),
             selected: require('../../assets/images/ios-tabs/tab-favorites-filled.png'),
           }}
         />
@@ -328,7 +330,7 @@ function IOSTabs() {
       >
         <NativeTabs.Trigger.Icon
           src={{
-            default: require('../../assets/images/ios-tabs/tab-church-filled.png'),
+            default: require('../../assets/images/ios-tabs/tab-church-outline.png'),
             selected: require('../../assets/images/ios-tabs/tab-church-filled.png'),
           }}
         />
@@ -343,7 +345,7 @@ function IOSTabs() {
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Icon
           src={{
-            default: require('../../assets/images/ios-tabs/tab-settings-filled.png'),
+            default: require('../../assets/images/ios-tabs/tab-settings-outline.png'),
             selected: require('../../assets/images/ios-tabs/tab-settings-filled.png'),
           }}
         />

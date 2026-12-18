@@ -514,21 +514,26 @@ export default function ProfileSubPagesIOS({
     t.choirSubmittedToast,
   ]);
 
-  const handleToggleVisibility = useCallback(
-    async (
-      key: 'showChurchLocation' | 'suggestToChurchMembers' | 'directoryVisibleToAll',
-      nextOn: boolean,
-    ) => {
+  const handleToggleUnifiedChurchVisibility = useCallback(
+    async (nextOn: boolean) => {
       if (!user || savingVisibilityKey) return;
       Haptics.selectionAsync().catch(() => {});
-      if (key === 'showChurchLocation') setShowPublicDraft(nextOn);
-      setSavingVisibilityKey(key);
+      setShowPublicDraft(nextOn);
+      setSavingVisibilityKey('showChurchLocation');
       setError(null);
       try {
-        await updateProfile({ [key]: nextOn });
+        await updateProfile({
+          showChurchLocation: nextOn,
+          suggestToChurchMembers: nextOn,
+          directoryVisibleToAll: nextOn,
+        });
         showSuccessToast(t.profileVisibilitySaved);
       } catch (e) {
-        if (key === 'showChurchLocation') setShowPublicDraft(user.showChurchLocation === true);
+        setShowPublicDraft(
+          user.showChurchLocation === true ||
+            user.suggestToChurchMembers === true ||
+            user.directoryVisibleToAll === true,
+        );
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         setError(communityError(e, es));
       } finally {
@@ -1476,7 +1481,7 @@ export default function ProfileSubPagesIOS({
             </Section>
           ) : null}
 
-          {/* ── Unified Church Visibility Toggles (auto-save immediately) ── */}
+          {/* ── Simplified Church Visibility Toggle (syncs profile + directory in 1 tap) ── */}
           <Section
             title={t.profileChurchVisibility}
             footer={
@@ -1486,41 +1491,28 @@ export default function ProfileSubPagesIOS({
                   padding({ bottom: hasManualLocationChanges ? 0 : bottomPad }),
                 ]}
               >
-                <Text>{t.profileOptionalOnlyShownWhenSomeoneTaps}</Text>
+                <Text>{t.friendsPrivacySimpleNote}</Text>
               </VStack>
             }
           >
             <Toggle
-              isOn={showPublicDraft}
+              isOn={
+                showPublicDraft ||
+                user.suggestToChurchMembers ||
+                user.directoryVisibleToAll
+              }
               onIsOnChange={(nextOn) =>
-                void handleToggleVisibility('showChurchLocation', nextOn)
+                void handleToggleUnifiedChurchVisibility(nextOn)
               }
               modifiers={[
                 tint(toggleTint),
                 disabled(savingChurch || savingVisibilityKey !== null),
               ]}
             >
-              <Label
-                title={t.profileShowOnMyProfile}
-                icon={renderTintedIcon('eye')}
-                modifiers={[foregroundStyle(primaryStyle)]}
-              />
-            </Toggle>
-
-            <Toggle
-              isOn={user.suggestToChurchMembers}
-              onIsOnChange={(nextOn) =>
-                void handleToggleVisibility('suggestToChurchMembers', nextOn)
-              }
-              modifiers={[
-                tint(toggleTint),
-                disabled(savingChurch || savingVisibilityKey !== null),
-              ]}
-            >
-              <Label icon={renderTintedIcon('person.2')}>
+              <Label icon={renderTintedIcon('eye')}>
                 <VStack alignment="leading" spacing={2}>
                   <Text modifiers={[font({ textStyle: 'body' })]}>
-                    {t.friendsSuggestMe}
+                    {t.profileVisibilityUnifiedTitle}
                   </Text>
                   <Text
                     modifiers={[
@@ -1528,34 +1520,7 @@ export default function ProfileSubPagesIOS({
                       foregroundStyle(secondaryStyle),
                     ]}
                   >
-                    {t.friendsSuggestMeSub}
-                  </Text>
-                </VStack>
-              </Label>
-            </Toggle>
-
-            <Toggle
-              isOn={user.directoryVisibleToAll}
-              onIsOnChange={(nextOn) =>
-                void handleToggleVisibility('directoryVisibleToAll', nextOn)
-              }
-              modifiers={[
-                tint(toggleTint),
-                disabled(savingChurch || savingVisibilityKey !== null),
-              ]}
-            >
-              <Label icon={renderTintedIcon('globe')}>
-                <VStack alignment="leading" spacing={2}>
-                  <Text modifiers={[font({ textStyle: 'body' })]}>
-                    {t.friendsDirectoryAll}
-                  </Text>
-                  <Text
-                    modifiers={[
-                      font({ textStyle: 'footnote' }),
-                      foregroundStyle(secondaryStyle),
-                    ]}
-                  >
-                    {t.friendsDirectoryAllSub}
+                    {t.profileVisibilityUnifiedSub}
                   </Text>
                 </VStack>
               </Label>

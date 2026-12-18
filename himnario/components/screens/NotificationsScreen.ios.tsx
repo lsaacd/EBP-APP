@@ -561,19 +561,9 @@ export default function NotificationsScreenIOS({
                       }
                       modifiers={[tint(toggleTint), disabled(savingSwitch !== null)]}
                     >
-                      <VStack alignment="leading" spacing={2}>
-                        <Text modifiers={[font({ textStyle: 'body' })]}>
-                          {t.notificationsPrefReplies}
-                        </Text>
-                        <Text
-                          modifiers={[
-                            font({ textStyle: 'footnote' }),
-                            foregroundStyle(secondaryStyle),
-                          ]}
-                        >
-                          {t.notificationsPrefRepliesSub}
-                        </Text>
-                      </VStack>
+                      <Text modifiers={[font({ textStyle: 'body' })]}>
+                        {t.notificationsPrefReplies}
+                      </Text>
                     </Toggle>
 
                     <Toggle
@@ -583,19 +573,9 @@ export default function NotificationsScreenIOS({
                       }
                       modifiers={[tint(toggleTint), disabled(savingSwitch !== null)]}
                     >
-                      <VStack alignment="leading" spacing={2}>
-                        <Text modifiers={[font({ textStyle: 'body' })]}>
-                          {t.notificationsPrefLikes}
-                        </Text>
-                        <Text
-                          modifiers={[
-                            font({ textStyle: 'footnote' }),
-                            foregroundStyle(secondaryStyle),
-                          ]}
-                        >
-                          {t.notificationsPrefLikesSub}
-                        </Text>
-                      </VStack>
+                      <Text modifiers={[font({ textStyle: 'body' })]}>
+                        {t.notificationsPrefLikes}
+                      </Text>
                     </Toggle>
 
                     <Toggle
@@ -603,19 +583,9 @@ export default function NotificationsScreenIOS({
                       onIsOnChange={(next) => handleSaveSwitch('notifyFriends', next)}
                       modifiers={[tint(toggleTint), disabled(savingSwitch !== null)]}
                     >
-                      <VStack alignment="leading" spacing={2}>
-                        <Text modifiers={[font({ textStyle: 'body' })]}>
-                          {t.notificationsPrefFriends}
-                        </Text>
-                        <Text
-                          modifiers={[
-                            font({ textStyle: 'footnote' }),
-                            foregroundStyle(secondaryStyle),
-                          ]}
-                        >
-                          {t.notificationsPrefFriendsSub}
-                        </Text>
-                      </VStack>
+                      <Text modifiers={[font({ textStyle: 'body' })]}>
+                        {t.notificationsPrefFriends}
+                      </Text>
                     </Toggle>
                   </Section>
                 </Form>

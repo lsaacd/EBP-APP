@@ -43,7 +43,6 @@ import { useApprovedChoirs } from '../../utils/choirsStore';
 import { useCommunityApi } from '../../utils/communityApi';
 import { MINISTRIES, choirDisplayName } from '../../data/communityRules';
 import { churchDisplayName } from '../../utils/churchName';
-import { NIGHT_3D_ANDROID_MAP_STYLE } from '../churches/MapLayersPopover';
 import * as Haptics from '../../utils/haptics';
 import TemploMayorArtwork from '../TemploMayorArtwork';
 import AppMenuIcon from '../AppMenuIcon';
@@ -234,21 +233,10 @@ export default function CommunityHub() {
     };
   }, [api]);
 
-  // Compute the ideal map viewport: focus on user's saved home church when available
-  const homeChurchId = user?.churchId ?? null;
+  // Compute the ideal map viewport: frame all verified congregations cleanly like the website
+  // (generous coastline & regional terrain view instead of zooming tightly into one street block)
   const mapRegion = useMemo<Region>(() => {
-    if (homeChurchId && previewChurches.length > 0) {
-      const home = previewChurches.find((c) => c.id === homeChurchId);
-      if (home) {
-        return {
-          latitude: home.lat,
-          longitude: home.lng,
-          latitudeDelta: 0.22,
-          longitudeDelta: 0.22,
-        };
-      }
-    }
-    if (previewChurches.length > 0) {
+    if (previewChurches.length >= 2) {
       const lats = previewChurches.map((c) => c.lat);
       const lngs = previewChurches.map((c) => c.lng);
       const minLat = Math.min(...lats);
@@ -258,12 +246,20 @@ export default function CommunityHub() {
       return {
         latitude: (minLat + maxLat) / 2,
         longitude: (minLng + maxLng) / 2,
-        latitudeDelta: Math.max(4, (maxLat - minLat) * 1.35),
-        longitudeDelta: Math.max(4, (maxLng - minLng) * 1.35),
+        latitudeDelta: Math.max(6.5, (maxLat - minLat) * 1.5),
+        longitudeDelta: Math.max(6.5, (maxLng - minLng) * 1.5),
+      };
+    }
+    if (previewChurches.length === 1) {
+      return {
+        latitude: previewChurches[0].lat,
+        longitude: previewChurches[0].lng,
+        latitudeDelta: 6.5,
+        longitudeDelta: 6.5,
       };
     }
     return DEFAULT_MAP_REGION;
-  }, [previewChurches, homeChurchId]);
+  }, [previewChurches]);
 
   useEffect(() => {
     mapRef.current?.animateToRegion(mapRegion, 350);
@@ -553,12 +549,10 @@ export default function CommunityHub() {
                 ref={mapRef}
                 style={StyleSheet.absoluteFill}
                 initialRegion={mapRegion}
-                userInterfaceStyle={isDarkMode ? 'dark' : 'light'}
-                customMapStyle={
-                  Platform.OS === 'android' && isDarkMode
-                    ? NIGHT_3D_ANDROID_MAP_STYLE
-                    : undefined
-                }
+                mapType="standard"
+                userInterfaceStyle="light"
+                showsBuildings
+                showsPointsOfInterests={false}
                 scrollEnabled={false}
                 zoomEnabled={false}
                 rotateEnabled={false}
@@ -582,7 +576,7 @@ export default function CommunityHub() {
                       <View collapsable={false}>
                         <Image
                           source={isHome ? CHURCH_PIN_SELECTED_IMG : CHURCH_PIN_IMG}
-                          style={{ width: isHome ? 34 : 26, height: isHome ? 30 : 23 }}
+                          style={{ width: isHome ? 40 : 34, height: isHome ? 36 : 30 }}
                           resizeMode="contain"
                           fadeDuration={0}
                         />
@@ -597,21 +591,14 @@ export default function CommunityHub() {
                 style={[
                   styles.mapFloatingBadge,
                   {
-                    backgroundColor: isDarkMode
-                      ? 'rgba(20,20,24,0.82)'
-                      : 'rgba(255,255,255,0.90)',
-                    borderColor: isDarkMode
-                      ? 'rgba(255,255,255,0.14)'
-                      : 'rgba(0,0,0,0.08)',
+                    backgroundColor: 'rgba(255,255,255,0.92)',
+                    borderColor: 'rgba(0,0,0,0.08)',
                   },
                 ]}
               >
                 <View style={styles.mapBadgeDot} />
                 <Text
-                  style={[
-                    styles.mapBadgeText,
-                    { color: isDarkMode ? '#FFFFFF' : '#1C1C1E' },
-                  ]}
+                  style={[styles.mapBadgeText, { color: '#1C1C1E' }]}
                   numberOfLines={1}
                 >
                   {t.churchTabMapBadge}
@@ -966,7 +953,7 @@ const styles = StyleSheet.create({
   },
   mapCanvasWrap: {
     width: '100%',
-    height: 192,
+    height: 220,
     position: 'relative',
     overflow: 'hidden',
   },

@@ -8,12 +8,14 @@ export interface Playlist {
   name: string;
   hymnIds: string[];
   createdAt: number;
+  coverUri?: string;
 }
 
 interface PlaylistsContextType {
   playlists: Playlist[];
-  createPlaylist: (name: string) => void;
+  createPlaylist: (name: string, coverUri?: string) => void;
   importPlaylist: (name: string, hymnIds: string[]) => Playlist | null;
+  restorePlaylist: (playlist: Playlist) => void;
   deletePlaylist: (id: string) => void;
   updatePlaylistName: (id: string, name: string) => void;
   addHymnToPlaylist: (playlistId: string, hymnId: string) => void;
@@ -26,6 +28,7 @@ const PlaylistsContext = createContext<PlaylistsContextType>({
   playlists: [],
   createPlaylist: () => {},
   importPlaylist: () => null,
+  restorePlaylist: () => {},
   deletePlaylist: () => {},
   updatePlaylistName: () => {},
   addHymnToPlaylist: () => {},
@@ -62,7 +65,7 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
-  const createPlaylist = useCallback((name: string) => {
+  const createPlaylist = useCallback((name: string, coverUri?: string) => {
     const cleanName = name.trim().slice(0, 100);
     if (!cleanName) return;
     const newPlaylist: Playlist = {
@@ -70,6 +73,7 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
       name: cleanName,
       hymnIds: [],
       createdAt: Date.now(),
+      ...(coverUri ? { coverUri } : {}),
     };
     commitPlaylists(prev => [...prev, newPlaylist]);
   }, [commitPlaylists]);
@@ -92,6 +96,10 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
     };
     commitPlaylists(prev => [...prev, newPlaylist]);
     return newPlaylist;
+  }, [commitPlaylists]);
+
+  const restorePlaylist = useCallback((playlist: Playlist) => {
+    commitPlaylists(prev => (prev.some(p => p.id === playlist.id) ? prev : [...prev, playlist]));
   }, [commitPlaylists]);
 
   const deletePlaylist = useCallback((id: string) => {
@@ -136,6 +144,7 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
       playlists,
       createPlaylist,
       importPlaylist,
+      restorePlaylist,
       deletePlaylist,
       updatePlaylistName,
       addHymnToPlaylist,

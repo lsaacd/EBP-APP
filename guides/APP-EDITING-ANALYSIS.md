@@ -1,5 +1,19 @@
 # App editing
 
+## December 17, 2026 — `v2.0.0` Tab Bar + 5th `Iglesia` Tab, Standard Apple Maps Layer, Simplified Default-ON Privacy/Notifications, YouTube Music Swipe-to-Delete & Apple Music Playlist/Add-Hymns Sheets (`2.1.0-sdk58-1` iOS OTA #49)
+
+- **Changes (`himnario/app/(tabs)/_layout.tsx`, `himnario/assets/images/ios-tabs/*.png`, `himnario/app/churches.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/components/screens/ProfileSubPages.ios.tsx`, `himnario/components/screens/FriendsScreen.ios.tsx`, `himnario/components/screens/NotificationsScreen.ios.tsx`, `himnario/context/AuthContext.tsx`, `himnario/context/PlaylistsContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/SwipeToDeleteRow.tsx`, `himnario/components/CreatePlaylistModal.tsx`, `himnario/components/AddHymnsPickerModal.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/PlaylistDetailScreen.tsx`):**
+  - Restored exact `v2.0.0` `outline`/`filled` 32pt PNG tab bar icons, `10.5pt` Bold font, and colors plus the 5th `Iglesia` tab with hidden zero badge.
+  - Upgraded `/churches` default layer and `CommunityHub`'s Bento Map Card to Apple Maps Standard (`mapType="standard"`, `userInterfaceStyle="light"`) framing all verified congregations cleanly like `himnarioebp.com`.
+  - Simplified `Mi iglesia` (`VISIBILIDAD` → 1 unified switch), `Amistades` (`Privacidad` → 3 switches + 1-sentence footer), and `Notificaciones` (`Preferencias` → crisp 1-line toggles), and defaulted all visibility/privacy/notification switches ON initially via once-per-user `AuthContext` init (and on first church link).
+  - Added `SwipeToDeleteRow` (YouTube Music bidirectional left/right swipe-to-delete with haptic & Undo toast across `Listas`, `Mis Favoritos`, and `PlaylistDetailScreen`).
+  - Added Apple Music top-right corner-expanding `CreatePlaylistModal` (custom photo cover + `Lista creada` toast) and native `pageSheet` `AddHymnsPickerModal` (live `Agregado`/`Quitado` pill banner inside the sheet) wired to `Mis Favoritos`'s `+` button and `PlaylistDetailScreen`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #49 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a28788-ab97-7cdd-a79d-e649e752e166`** (group `fe05053e-6719-4c2b-be94-6cf3df93aeee`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,543` files), and Metro iOS export (`2,693` modules, `144` assets). On-device TestFlight `2.1.0` verification pending owner check.
+
+---
+
 ## December 17, 2026 — Maximized Always-Filled 32pt Tab Icons, Stretchy Overscroll Church Hero, Live Web-Style Map Bento Card & Duplicate Cleanup (`2.1.0-sdk58-1` iOS OTA #48)
 
 - **Changes (`himnario/app/(tabs)/_layout.tsx`, `himnario/assets/images/ios-tabs/tab-*-filled*.png`, `himnario/components/TemploMayorArtwork.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/components/AuthSheetSwiftUI.tsx`, `himnario/components/AuthSheet.tsx`, `himnario/components/screens/MyProfileOverview.ios.tsx`, `himnario/context/LanguageContext.tsx`):**

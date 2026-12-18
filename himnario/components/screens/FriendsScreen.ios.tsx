@@ -252,17 +252,24 @@ export default function FriendsScreenIOS({
       key:
         | 'shareFavoritesWithFriends'
         | 'showFriendsList'
-        | 'suggestToChurchMembers'
-        | 'directoryVisibleToAll',
+        | 'churchVisibility',
       value: boolean,
     ) => {
       if (savingSwitch) return;
       Haptics.selectionAsync().catch(() => {});
       setSavingSwitch(key);
-      updateProfile({ [key]: value })
+      const payload =
+        key === 'churchVisibility'
+          ? {
+              showChurchLocation: value,
+              suggestToChurchMembers: value,
+              directoryVisibleToAll: value,
+            }
+          : { [key]: value };
+      updateProfile(payload)
         .then(() => {
           showSuccessToast(t.profileVisibilitySaved);
-          if (key === 'suggestToChurchMembers' || key === 'directoryVisibleToAll') {
+          if (key === 'churchVisibility') {
             void refreshSuggestions();
           }
         })
@@ -1074,8 +1081,34 @@ export default function FriendsScreenIOS({
                 >
                   <Section
                     title={t.friendsPrivacy}
-                    footer={<Text>{t.friendsPrivacyNote}</Text>}
+                    footer={<Text>{t.friendsPrivacySimpleNote}</Text>}
                   >
+                    <Toggle
+                      isOn={
+                        user.showChurchLocation ||
+                        user.suggestToChurchMembers ||
+                        user.directoryVisibleToAll
+                      }
+                      onIsOnChange={(next) =>
+                        handleSavePrivacySwitch('churchVisibility', next)
+                      }
+                      modifiers={[tint(toggleTint), disabled(savingSwitch !== null)]}
+                    >
+                      <VStack alignment="leading" spacing={2}>
+                        <Text modifiers={[font({ textStyle: 'body' })]}>
+                          {t.profileVisibilityUnifiedTitle}
+                        </Text>
+                        <Text
+                          modifiers={[
+                            font({ textStyle: 'footnote' }),
+                            foregroundStyle(secondaryStyle),
+                          ]}
+                        >
+                          {t.profileVisibilityUnifiedSub}
+                        </Text>
+                      </VStack>
+                    </Toggle>
+
                     <Toggle
                       isOn={user.shareFavoritesWithFriends}
                       onIsOnChange={(next) =>
@@ -1116,50 +1149,6 @@ export default function FriendsScreenIOS({
                           ]}
                         >
                           {t.friendsShowListSub}
-                        </Text>
-                      </VStack>
-                    </Toggle>
-
-                    <Toggle
-                      isOn={user.suggestToChurchMembers}
-                      onIsOnChange={(next) =>
-                        handleSavePrivacySwitch('suggestToChurchMembers', next)
-                      }
-                      modifiers={[tint(toggleTint), disabled(savingSwitch !== null)]}
-                    >
-                      <VStack alignment="leading" spacing={2}>
-                        <Text modifiers={[font({ textStyle: 'body' })]}>
-                          {t.friendsSuggestMe}
-                        </Text>
-                        <Text
-                          modifiers={[
-                            font({ textStyle: 'footnote' }),
-                            foregroundStyle(secondaryStyle),
-                          ]}
-                        >
-                          {t.friendsSuggestMeSub}
-                        </Text>
-                      </VStack>
-                    </Toggle>
-
-                    <Toggle
-                      isOn={user.directoryVisibleToAll}
-                      onIsOnChange={(next) =>
-                        handleSavePrivacySwitch('directoryVisibleToAll', next)
-                      }
-                      modifiers={[tint(toggleTint), disabled(savingSwitch !== null)]}
-                    >
-                      <VStack alignment="leading" spacing={2}>
-                        <Text modifiers={[font({ textStyle: 'body' })]}>
-                          {t.friendsDirectoryAll}
-                        </Text>
-                        <Text
-                          modifiers={[
-                            font({ textStyle: 'footnote' }),
-                            foregroundStyle(secondaryStyle),
-                          ]}
-                        >
-                          {t.friendsDirectoryAllSub}
                         </Text>
                       </VStack>
                     </Toggle>

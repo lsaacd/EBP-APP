@@ -335,7 +335,7 @@ export default function ChurchesScreen() {
     lng: number;
   } | null>(null);
   const [mapRegion, setMapRegion] = useState<MapViewportRegion>(DEFAULT_REGION);
-  const [mapLayer, setMapLayer] = useState<ChurchMapLayer>("satellite");
+  const [mapLayer, setMapLayer] = useState<ChurchMapLayer>("standard");
   const [layersOpen, setLayersOpen] = useState(false);
   const [is3DMode, setIs3DMode] = useState(false);
   const [mapHeading, setMapHeading] = useState(0);
@@ -1250,10 +1250,18 @@ export default function ChurchesScreen() {
           .filter(Boolean)
           .join(" · ")
           .slice(0, 80);
+        const hadNoChurch = !user?.churchId && !user?.churchName;
         await updateProfile({
           churchId: church.id,
           churchName: church.name.slice(0, 80),
           location: loc || null,
+          ...(hadNoChurch
+            ? {
+                showChurchLocation: true,
+                suggestToChurchMembers: true,
+                directoryVisibleToAll: true,
+              }
+            : {}),
         });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         Alert.alert(

@@ -62,6 +62,8 @@ import HymnRowLink from '../HymnRowLink';
 import ListSortMenu, { type ListSortOption } from '../ListSortMenu';
 import AnimatedEqualizer from '../AnimatedEqualizer';
 import TrackEllipsisMenu from '../TrackEllipsisMenu';
+import SwipeToDeleteRow from '../SwipeToDeleteRow';
+import AddHymnsPickerModal from '../AddHymnsPickerModal';
 import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
 import { buildSheetBackdropGesture, buildSheetPanGesture } from '../../utils/useSheetBackdropGesture';
 
@@ -163,73 +165,14 @@ export default function PlaylistDetailScreen() {
     [sortedPlaylistIds],
   );
 
-  const filteredPickerHymns = useMemo(() => {
-    const q = hymnSearch.trim().toLowerCase();
-    if (!q) return allLocalizedHymns;
-    return allLocalizedHymns.filter(
-      (h: any) =>
-        String(h.number).toLowerCase().includes(q) ||
-        h.title.toLowerCase().includes(q) ||
-        (h._rawTitle && String(h._rawTitle).toLowerCase().includes(q)) ||
-        (h._enTitle && String(h._enTitle).toLowerCase().includes(q)) ||
-        (h.categories && h.categories.toLowerCase().includes(q)),
-    );
-  }, [allLocalizedHymns, hymnSearch]);
-
-  // ── Glorify swipe-down gesture for Add Hymns sheet ────────────────────────
-  const pickerTravel = Math.max(420, Math.round(screenHeight * 0.78));
-  const pickerProgress = useSharedValue(1);
-  const pickerDragOrigin = useSharedValue(0);
-
   const openAddHymnsSheet = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setHymnSearch('');
-    pickerProgress.value = 1;
     setAddHymnsOpen(true);
-    requestAnimationFrame(() => {
-      pickerProgress.value = withSpring(0, { damping: 28, stiffness: 240, mass: 0.9, overshootClamping: true });
-    });
-  }, [pickerProgress]);
-
-  const finishCloseAddHymns = useCallback(() => {
-    setAddHymnsOpen(false);
-    setHymnSearch('');
   }, []);
 
   const closeAddHymnsSheet = useCallback(() => {
-    pickerProgress.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
-    setTimeout(finishCloseAddHymns, 220);
-  }, [pickerProgress, finishCloseAddHymns]);
-
-  const pickerBackdropPan = useMemo(
-    () =>
-      buildSheetBackdropGesture({
-        progress: pickerProgress,
-        dragOrigin: pickerDragOrigin,
-        travel: pickerTravel,
-        enabled: addHymnsOpen,
-        onTapClose: closeAddHymnsSheet,
-        onFinishDismiss: finishCloseAddHymns,
-      }),
-    [pickerProgress, pickerDragOrigin, pickerTravel, addHymnsOpen, closeAddHymnsSheet, finishCloseAddHymns],
-  );
-  const pickerHeaderPan = useMemo(
-    () =>
-      buildSheetPanGesture({
-        progress: pickerProgress,
-        dragOrigin: pickerDragOrigin,
-        travel: pickerTravel,
-        enabled: addHymnsOpen,
-        onFinishDismiss: finishCloseAddHymns,
-      }),
-    [pickerProgress, pickerDragOrigin, pickerTravel, addHymnsOpen, finishCloseAddHymns],
-  );
-  const pickerBackdropStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(pickerProgress.value, [0, 1], [1, 0], Extrapolation.CLAMP),
-  }));
-  const pickerSheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: pickerProgress.value * pickerTravel }],
-  }));
+    setAddHymnsOpen(false);
+  }, []);
 
   // ── Actions ───────────────────────────────────────────────────────────────
   const handlePlayPlaylist = useCallback(
@@ -568,7 +511,7 @@ export default function PlaylistDetailScreen() {
               <Link.AppleZoomTarget>
                 <View style={styles.heroArtworkTarget}>
                   <Image
-                    source={EBP_HYMN_COVER}
+                    source={playlist.coverUri ? { uri: playlist.coverUri } : EBP_HYMN_COVER}
                     style={styles.heroArtworkImg}
                     resizeMode="cover"
                   />
@@ -577,7 +520,7 @@ export default function PlaylistDetailScreen() {
             ) : (
               <View style={styles.heroArtworkTarget}>
                 <Image
-                  source={EBP_HYMN_COVER}
+                  source={playlist.coverUri ? { uri: playlist.coverUri } : EBP_HYMN_COVER}
                   style={styles.heroArtworkImg}
                   resizeMode="cover"
                 />
@@ -740,6 +683,11 @@ export default function PlaylistDetailScreen() {
                       }}
                     />
                   ) : null}
+                  <SwipeToDeleteRow
+                    rowBackgroundColor={canvasBg}
+                    accessibilityDeleteLabel={t.favoritesRemoveFromPlaylist}
+                    onDelete={() => handleRemoveHymn(idStr)}
+                  >
                   <View
                     style={[
                       {
@@ -867,6 +815,7 @@ export default function PlaylistDetailScreen() {
                       }}
                     />
                   </View>
+                  </SwipeToDeleteRow>
                 </View>
               );
             })}
@@ -899,137 +848,18 @@ export default function PlaylistDetailScreen() {
         <View style={{ height: bottomClearance }} />
       </Reanimated.ScrollView>
 
-      {/* ── Add Hymns Searchable Picker Sheet (Glorify swipe-down) ── */}
-      <Modal
+      {/* ── Native Apple PageSheet Add Hymns Picker with Live Confirmation ── */}
+      <AddHymnsPickerModal
         visible={addHymnsOpen}
-        transparent
-        animationType="none"
-        presentationStyle="overFullScreen"
-        statusBarTranslucent
-        onRequestClose={closeAddHymnsSheet}
-      >
-        <GestureHandlerRootView style={{ flex: 1 }}>
-          <View style={styles.modalBackdropWrap}>
-            <GestureDetector gesture={pickerBackdropPan}>
-              <Reanimated.View style={[styles.modalScrim, pickerBackdropStyle]}>
-                <Pressable
-                  style={StyleSheet.absoluteFill}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.close}
-                  onPress={closeAddHymnsSheet}
-                />
-              </Reanimated.View>
-            </GestureDetector>
-
-            <Reanimated.View style={[styles.pickerSheetOuter, pickerSheetStyle]}>
-              <GestureDetector gesture={pickerHeaderPan}>
-                <View style={styles.grabberHitZone}>
-                  <SheetGrabber inline interactive />
-                </View>
-              </GestureDetector>
-
-              <View
-                style={[
-                  styles.pickerSheet,
-                  {
-                    backgroundColor: theme.surfaceVariants.containerLow,
-                    height: Math.min(screenHeight * 0.78, 660),
-                    paddingBottom: Math.max(insets.bottom, 16),
-                  },
-                ]}
-              >
-                <GestureDetector gesture={pickerHeaderPan}>
-                  <View style={styles.shareSheetHeader}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={[styles.shareSheetTitle, { color: theme.onSurface }]}>
-                        {t.playlistAddHymns}
-                      </Text>
-                      <Text style={[styles.shareSheetSub, { color: theme.onSurfaceVariant }]}>
-                        {t.playlistAddHymnsSub}
-                      </Text>
-                    </View>
-                    <GlassSurface isInteractive glassEffectStyle="regular" intensity={58} style={styles.closeGlass}>
-                      <Pressable
-                        onPress={closeAddHymnsSheet}
-                        accessibilityRole="button"
-                        accessibilityLabel={t.close}
-                        style={styles.closeGlass}
-                      >
-                        <AppMenuIcon
-                          ios="xmark"
-                          android="close"
-                          color={theme.primary}
-                          size={19}
-                          containerSize={22}
-                          scale="large"
-                          weight="semibold"
-                        />
-                      </Pressable>
-                    </GlassSurface>
-                  </View>
-                </GestureDetector>
-
-                <View
-                  style={[
-                    styles.searchBar,
-                    {
-                      backgroundColor: isDarkMode ? 'rgba(255,255,255,0.07)' : '#FFFFFF',
-                      borderColor: cardBorder,
-                    },
-                  ]}
-                >
-                  <MaterialIcons name="search" size={19} color={theme.onSurfaceVariant} />
-                  <TextInput
-                    value={hymnSearch}
-                    onChangeText={setHymnSearch}
-                    placeholder={t.playlistSearchHymnsPlaceholder}
-                    placeholderTextColor={theme.onSurfaceVariant + '88'}
-                    style={[styles.searchInput, { color: theme.onSurface }]}
-                    clearButtonMode="while-editing"
-                  />
-                </View>
-
-                <FlatList
-                  data={filteredPickerHymns}
-                  keyExtractor={(item) => String(item.id)}
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                  initialNumToRender={16}
-                  maxToRenderPerBatch={24}
-                  renderItem={({ item }) => {
-                    const hId = String(item.id);
-                    const included = playlistIdSet.has(hId);
-                    return (
-                      <Pressable
-                        onPress={() => {
-                          Haptics.selectionAsync();
-                          if (included) removeHymnFromPlaylist(playlist.id, hId);
-                          else addHymnToPlaylist(playlist.id, hId);
-                        }}
-                        style={({ pressed }) => [
-                          styles.pickerRow,
-                          { borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.07)' : theme.outlineVariant + '30' },
-                          pressed && { opacity: 0.72 },
-                        ]}
-                      >
-                        <Text style={[styles.pickerNum, { color: theme.primary }]}>{item.number}</Text>
-                        <Text numberOfLines={1} style={[styles.pickerTitle, { color: theme.onSurface }]}>
-                          {item.title}
-                        </Text>
-                        <MaterialIcons
-                          name={included ? 'check-circle' : 'add-circle-outline'}
-                          size={23}
-                          color={included ? theme.primary : theme.outline}
-                        />
-                      </Pressable>
-                    );
-                  }}
-                />
-              </View>
-            </Reanimated.View>
-          </View>
-        </GestureHandlerRootView>
-      </Modal>
+        onClose={closeAddHymnsSheet}
+        title={t.playlistAddHymns}
+        subtitle={playlist.name}
+        selectedIds={playlistIdSet}
+        onToggleHymn={(hId, currentlyIncluded) => {
+          if (currentlyIncluded) removeHymnFromPlaylist(playlist.id, hId);
+          else addHymnToPlaylist(playlist.id, hId);
+        }}
+      />
 
       {/* ── Rename Playlist Modal ── */}
       <Modal

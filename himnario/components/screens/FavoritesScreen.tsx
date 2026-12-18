@@ -22,26 +22,19 @@ import {
   Platform,
   TextInput,
   Alert,
-  Modal,
   Keyboard,
-  KeyboardAvoidingView,
-  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, useRouter, useNavigation } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MenuView } from '@react-native-menu/menu';
-import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Reanimated, {
-  Easing,
   Extrapolation,
   FadeIn,
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeContext';
 import { useFavorites } from '../../context/FavoritesContext';
@@ -57,7 +50,7 @@ import {
 } from '../../data/hymnCovers';
 import { fonts } from '../../theme/theme';
 import * as Haptics from '../../utils/haptics';
-import { showUndoToast } from '../../utils/toast';
+import { showSuccessToast, showUndoToast } from '../../utils/toast';
 import TactilePressable from '../TactilePressable';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
@@ -65,12 +58,13 @@ import TabSwipeWrapper from '../TabSwipeWrapper';
 import GlassSurface, { GlassGroup } from '../GlassSurface';
 import LiquidGlassSegmented from '../LiquidGlassSegmented';
 import AppMenuIcon from '../AppMenuIcon';
-import SheetGrabber from '../SheetGrabber';
 import HymnRowLink from '../HymnRowLink';
 import AnimatedEqualizer from '../AnimatedEqualizer';
 import TrackEllipsisMenu from '../TrackEllipsisMenu';
+import SwipeToDeleteRow from '../SwipeToDeleteRow';
 import AddToPlaylistModal from '../AddToPlaylistModal';
-import { buildSheetBackdropGesture, buildSheetPanGesture } from '../../utils/useSheetBackdropGesture';
+import AddHymnsPickerModal from '../AddHymnsPickerModal';
+import CreatePlaylistModal from '../CreatePlaylistModal';
 
 const IS_IOS = Platform.OS === 'ios';
 const IS_IPAD = IS_IOS && Boolean((Platform as any).isPad);
@@ -115,10 +109,9 @@ export default function FavoritesScreen() {
   const navigation = useNavigation();
   const { theme, isDarkMode } = useTheme();
   const { favoriteIds, toggleFavorite } = useFavorites();
-  const { playlists, createPlaylist, deletePlaylist } = usePlaylists();
+  const { playlists, createPlaylist, restorePlaylist, deletePlaylist } = usePlaylists();
   const { t, language, hymnLanguage } = useLanguage();
   const insets = useSafeAreaInsets();
-  const { height: screenHeight } = useWindowDimensions();
   const ipadTopOffset = IS_IPAD ? 50 : 0;
   const { currentHymnId, isPlaying, queueLabel, setQueue, openPlayer } = useNowPlaying();
   const bottomClearance = Math.max(insets.bottom, 20) + (currentHymnId ? 160 : 104);
@@ -148,70 +141,30 @@ export default function FavoritesScreen() {
   const [playlistModalHymnId, setPlaylistModalHymnId] = useState<string | null>(null);
   const searchInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
-  // Create Playlist sheet state
+  // Create Playlist modal (Apple Music top-right corner expansion) + Add to Favorites modal
   const [createOpen, setCreateOpen] = useState(false);
-  const [newPlaylistName, setNewPlaylistName] = useState('');
-  const createTravel = Math.max(260, Math.round(screenHeight * 0.42));
-  const createProgress = useSharedValue(1);
-  const createDragOrigin = useSharedValue(0);
-
-  const finishCloseCreateSheet = useCallback(() => {
-    setCreateOpen(false);
-    setNewPlaylistName('');
-  }, []);
-
-  const closeCreateSheet = useCallback(() => {
-    createProgress.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
-    setTimeout(finishCloseCreateSheet, 220);
-  }, [createProgress, finishCloseCreateSheet]);
+  const [addFavoritesOpen, setAddFavoritesOpen] = useState(false);
+  const favoriteIdSet = useMemo(() => new Set(favoriteIds.map(String)), [favoriteIds]);
 
   const openCreateSheet = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setNewPlaylistName('');
-    createProgress.value = 1;
     setCreateOpen(true);
-    requestAnimationFrame(() => {
-      createProgress.value = withSpring(0, { damping: 28, stiffness: 250, mass: 0.9, overshootClamping: true });
-    });
-  }, [createProgress]);
+  }, []);
 
-  const createBackdropPan = useMemo(
-    () =>
-      buildSheetBackdropGesture({
-        progress: createProgress,
-        dragOrigin: createDragOrigin,
-        travel: createTravel,
-        enabled: createOpen,
-        onTapClose: closeCreateSheet,
-        onFinishDismiss: finishCloseCreateSheet,
-      }),
-    [createProgress, createDragOrigin, createTravel, createOpen, closeCreateSheet, finishCloseCreateSheet],
-  );
-  const createHeaderPan = useMemo(
-    () =>
-      buildSheetPanGesture({
-        progress: createProgress,
-        dragOrigin: createDragOrigin,
-        travel: createTravel,
-        enabled: createOpen,
-        onFinishDismiss: finishCloseCreateSheet,
-      }),
-    [createProgress, createDragOrigin, createTravel, createOpen, finishCloseCreateSheet],
-  );
-  const createBackdropStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(createProgress.value, [0, 1], [1, 0], Extrapolation.CLAMP),
-  }));
-  const createSheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: createProgress.value * createTravel }],
-  }));
+  const openAddFavoritesSheet = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setAddFavoritesOpen(true);
+  }, []);
 
-  const handleCreatePlaylist = useCallback(() => {
-    const trimmed = newPlaylistName.trim();
-    if (!trimmed) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    createPlaylist(trimmed);
-    closeCreateSheet();
-  }, [newPlaylistName, createPlaylist, closeCreateSheet]);
+  const handleCreatePlaylist = useCallback(
+    (playlistName: string, coverUri?: string) => {
+      const trimmed = playlistName.trim();
+      if (!trimmed) return;
+      createPlaylist(trimmed, coverUri);
+      showSuccessToast(t.playlistCreatedToast, trimmed);
+    },
+    [createPlaylist, t.playlistCreatedToast],
+  );
 
   const openSearchTakeover = useCallback(() => {
     Haptics.selectionAsync();
@@ -517,16 +470,29 @@ export default function FavoritesScreen() {
             {index > 0 ? (
               <View style={[styles.trackDivider, { backgroundColor: hairline }]} />
             ) : null}
-            <View
-              style={[
-                styles.trackRowOuter,
-                isCurrent && {
-                  backgroundColor: isDarkMode
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(110,22,25,0.06)',
-                },
-              ]}
+            <SwipeToDeleteRow
+              rowBackgroundColor={canvasBg}
+              accessibilityDeleteLabel={t.favoritesRemoveFromFavorites}
+              onDelete={() => {
+                toggleFavorite(idStr);
+                showUndoToast(
+                  t.removedFromFavorites,
+                  t.undoAction,
+                  () => toggleFavorite(idStr),
+                  hymn.title,
+                );
+              }}
             >
+              <View
+                style={[
+                  styles.trackRowOuter,
+                  isCurrent && {
+                    backgroundColor: isDarkMode
+                      ? 'rgba(255,255,255,0.06)'
+                      : 'rgba(110,22,25,0.06)',
+                  },
+                ]}
+              >
               {/* Left tabular number / animated equalizer (tap directly to play audio!) */}
               <Pressable
                 accessibilityRole="button"
@@ -655,6 +621,7 @@ export default function FavoritesScreen() {
                 }}
               />
             </View>
+            </SwipeToDeleteRow>
           </View>
         );
       })}
@@ -764,14 +731,16 @@ export default function FavoritesScreen() {
         const coverThumb = (
           <View style={coverThumbStyle}>
             <Image
-              source={EBP_HYMN_COVER}
+              source={playlist.coverUri ? { uri: playlist.coverUri } : EBP_HYMN_COVER}
               style={{ width: 54, height: 54 }}
               resizeMode="cover"
             />
-            <LinearGradient
-              colors={[tintWash, 'rgba(0,0,0,0.36)']}
-              style={StyleSheet.absoluteFill}
-            />
+            {!playlist.coverUri ? (
+              <LinearGradient
+                colors={[tintWash, 'rgba(0,0,0,0.36)']}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : null}
           </View>
         );
 
@@ -804,54 +773,70 @@ export default function FavoritesScreen() {
             {(!searchOpen || idx > 0) ? (
               <View style={[styles.playlistCompactDivider, { backgroundColor: hairline }]} />
             ) : null}
-            {IS_IOS ? (
-              <Link href={playlistHref as any} asChild>
-                <Link.Trigger>
-                  <Pressable
-                    onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    }}
-                    style={styles.playlistGridTrigger}
-                  >
-                    {rowInner}
-                  </Pressable>
-                </Link.Trigger>
+            <SwipeToDeleteRow
+              rowBackgroundColor={canvasBg}
+              borderRadius={10}
+              accessibilityDeleteLabel={t.deletePlaylist}
+              onDelete={() => {
+                const deletedCopy = { ...playlist, hymnIds: [...playlist.hymnIds] };
+                deletePlaylist(playlist.id);
+                showUndoToast(
+                  t.playlistDeletedToast,
+                  t.undoAction,
+                  () => restorePlaylist(deletedCopy),
+                  playlist.name,
+                );
+              }}
+            >
+              {IS_IOS ? (
+                <Link href={playlistHref as any} asChild>
+                  <Link.Trigger>
+                    <Pressable
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      }}
+                      style={styles.playlistGridTrigger}
+                    >
+                      {rowInner}
+                    </Pressable>
+                  </Link.Trigger>
 
-                <Link.Menu title={playlist.name}>
-                  <Link.MenuAction
-                    icon="play.fill"
-                    disabled={playableCount === 0}
-                    onPress={() => handlePlayPlaylistFromCard(playlist, false)}
-                  >
-                    {t.favoritesPlay}
-                  </Link.MenuAction>
-                  <Link.MenuAction
-                    icon="shuffle"
-                    disabled={playableCount === 0}
-                    onPress={() => handlePlayPlaylistFromCard(playlist, true)}
-                  >
-                    {t.favoritesShuffle}
-                  </Link.MenuAction>
-                  <Link.MenuAction
-                    icon="trash"
-                    destructive
-                    onPress={() => handleDeletePlaylistFromCard(playlist)}
-                  >
-                    {t.deletePlaylist}
-                  </Link.MenuAction>
-                </Link.Menu>
-              </Link>
-            ) : (
-              <TouchableOpacity
-                activeOpacity={0.76}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  router.push(playlistHref as any);
-                }}
-              >
-                {rowInner}
-              </TouchableOpacity>
-            )}
+                  <Link.Menu title={playlist.name}>
+                    <Link.MenuAction
+                      icon="play.fill"
+                      disabled={playableCount === 0}
+                      onPress={() => handlePlayPlaylistFromCard(playlist, false)}
+                    >
+                      {t.favoritesPlay}
+                    </Link.MenuAction>
+                    <Link.MenuAction
+                      icon="shuffle"
+                      disabled={playableCount === 0}
+                      onPress={() => handlePlayPlaylistFromCard(playlist, true)}
+                    >
+                      {t.favoritesShuffle}
+                    </Link.MenuAction>
+                    <Link.MenuAction
+                      icon="trash"
+                      destructive
+                      onPress={() => handleDeletePlaylistFromCard(playlist)}
+                    >
+                      {t.deletePlaylist}
+                    </Link.MenuAction>
+                  </Link.Menu>
+                </Link>
+              ) : (
+                <TouchableOpacity
+                  activeOpacity={0.76}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push(playlistHref as any);
+                  }}
+                >
+                  {rowInner}
+                </TouchableOpacity>
+              )}
+            </SwipeToDeleteRow>
           </View>
         );
       })}
@@ -1149,8 +1134,8 @@ export default function FavoritesScreen() {
                 >
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={t.playlistsNewTitle}
-                    onPress={openCreateSheet}
+                    accessibilityLabel={t.favoritesAddHymnsTitle}
+                    onPress={openAddFavoritesSheet}
                     style={({ pressed }) => [styles.clusterCircleHit, pressed && { opacity: 0.72 }]}
                   >
                     <AppMenuIcon
@@ -1295,123 +1280,22 @@ export default function FavoritesScreen() {
         hymnId={playlistModalHymnId || ''}
       />
 
-      {/* ── Create New Playlist Sheet ── */}
-      <Modal
+      {/* ── Add Hymns directly to Favorites (triggered from `+` in Mis Favoritos) ── */}
+      <AddHymnsPickerModal
+        visible={addFavoritesOpen}
+        onClose={() => setAddFavoritesOpen(false)}
+        title={t.favoritesAddHymnsTitle}
+        subtitle={t.myFavorites}
+        selectedIds={favoriteIdSet}
+        onToggleHymn={(hId) => toggleFavorite(hId)}
+      />
+
+      {/* ── Apple Music–Style Top-Right Expanding Create Playlist Modal ── */}
+      <CreatePlaylistModal
         visible={createOpen}
-        transparent
-        animationType="none"
-        presentationStyle="overFullScreen"
-        statusBarTranslucent
-        onRequestClose={closeCreateSheet}
-      >
-        <GestureHandlerRootView style={{ flex: 1 }}>
-          <KeyboardAvoidingView
-            behavior={IS_IOS ? 'padding' : undefined}
-            style={styles.modalBackdropWrap}
-          >
-            <GestureDetector gesture={createBackdropPan}>
-              <Reanimated.View style={[styles.modalScrim, createBackdropStyle]}>
-                <Pressable
-                  style={StyleSheet.absoluteFill}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.close}
-                  onPress={closeCreateSheet}
-                />
-              </Reanimated.View>
-            </GestureDetector>
-
-            <Reanimated.View style={[styles.createSheetOuter, createSheetStyle]}>
-              <GestureDetector gesture={createHeaderPan}>
-                <View style={styles.grabberHitZone}>
-                  <SheetGrabber inline interactive />
-                </View>
-              </GestureDetector>
-
-              <View
-                style={[
-                  styles.createSheet,
-                  {
-                    backgroundColor: theme.surfaceVariants.containerLow,
-                    paddingBottom: Math.max(insets.bottom, 22),
-                  },
-                ]}
-              >
-                <GestureDetector gesture={createHeaderPan}>
-                  <View style={styles.createSheetHeader}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={[styles.createSheetTitle, { color: theme.onSurface }]}>
-                        {t.playlistsNewTitle}
-                      </Text>
-                      <Text style={[styles.createSheetSub, { color: mutedSub }]}>
-                        {t.playlistsNewSubtitle}
-                      </Text>
-                    </View>
-                    <GlassSurface
-                      isInteractive
-                      glassEffectStyle="regular"
-                      intensity={58}
-                      style={styles.closeGlass}
-                    >
-                      <Pressable
-                        onPress={closeCreateSheet}
-                        accessibilityRole="button"
-                        accessibilityLabel={t.close}
-                        style={styles.closeGlass}
-                      >
-                        <AppMenuIcon
-                          ios="xmark"
-                          android="close"
-                          color={theme.primary}
-                          size={19}
-                          containerSize={22}
-                          scale="large"
-                          weight="semibold"
-                        />
-                      </Pressable>
-                    </GlassSurface>
-                  </View>
-                </GestureDetector>
-
-                <TextInput
-                  value={newPlaylistName}
-                  onChangeText={setNewPlaylistName}
-                  placeholder={t.playlistsNamePlaceholder}
-                  placeholderTextColor={mutedSub}
-                  maxLength={80}
-                  autoFocus
-                  returnKeyType="done"
-                  onSubmitEditing={handleCreatePlaylist}
-                  style={[
-                    styles.nameInput,
-                    {
-                      color: theme.onSurface,
-                      backgroundColor: isDarkMode ? 'rgba(255,255,255,0.07)' : '#FFFFFF',
-                      borderColor: cardBorder,
-                    },
-                  ]}
-                />
-
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  disabled={!newPlaylistName.trim()}
-                  onPress={handleCreatePlaylist}
-                  style={[
-                    styles.createConfirmBtn,
-                    {
-                      backgroundColor: playPillBg,
-                      opacity: newPlaylistName.trim() ? 1 : 0.45,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.createConfirmText, { color: playPillInk }]}>
-                    {t.playlistsCreateButton}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </Reanimated.View>
-          </KeyboardAvoidingView>
-        </GestureHandlerRootView>
-      </Modal>
+        onClose={() => setCreateOpen(false)}
+        onCreate={handleCreatePlaylist}
+      />
     </TabSwipeWrapper>
   );
 }

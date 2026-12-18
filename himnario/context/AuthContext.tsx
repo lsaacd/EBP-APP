@@ -944,6 +944,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [assertCurrent, clearSession, saveSession],
   );
 
+  // Ensure new or unconfigured accounts start with all community/church visibility
+  // switches ON by default (runs once per user ID so manual opt-outs are always respected).
+  useEffect(() => {
+    if (!user?.id || !token) return;
+    if (
+      typeof AsyncStorage?.getItem !== 'function' ||
+      typeof AsyncStorage?.setItem !== 'function'
+    ) {
+      return;
+    }
+    const key = `ebp_visibility_defaults_v1:${user.id}`;
+    let cancelled = false;
+    void AsyncStorage.getItem(key)
+      .then((done) => {
+        if (cancelled || done === '1') return;
+        const needsVisibilityEnable =
+          !user.showChurchLocation ||
+          !user.suggestToChurchMembers ||
+          !user.directoryVisibleToAll;
+        void AsyncStorage.setItem(key, '1').catch(() => {});
+        if (needsVisibilityEnable) {
+          void updateProfile({
+            showChurchLocation: true,
+            suggestToChurchMembers: true,
+            directoryVisibleToAll: true,
+            shareFavoritesWithFriends: true,
+            showFriendsList: true,
+            notifyCommentReplies: true,
+            notifyCommentLikes: true,
+            notifyFriends: true,
+          }).catch(() => {
+            // Retry on next launch if offline
+            if (typeof AsyncStorage?.removeItem === 'function') {
+              void AsyncStorage.removeItem(key).catch(() => {});
+            }
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    token,
+    updateProfile,
+    user?.directoryVisibleToAll,
+    user?.id,
+    user?.showChurchLocation,
+    user?.suggestToChurchMembers,
+  ]);
+
   const uploadAvatar = useCallback((base64: string) => mutateAvatar('POST', base64), [mutateAvatar]);
   const removeAvatar = useCallback(() => mutateAvatar('DELETE'), [mutateAvatar]);
   const restoreGoogleAvatar = useCallback(
