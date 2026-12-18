@@ -175,7 +175,7 @@ export default function CommunityHub() {
   const hasMiniPlayer = Boolean(currentHymnId) && !showFullPlayer;
   const bottomClearance = Math.max(insets.bottom, 20) + (hasMiniPlayer ? 148 : 96);
   const ipadTopOffset = IS_IPAD ? 48 : 0;
-  const heroHeight = Math.max(432, Math.round(insets.top + ipadTopOffset + 382));
+  const heroHeight = Math.max(468, Math.round(insets.top + ipadTopOffset + 416));
 
   useEffect(() => {
     if (user) {
@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
   },
   heroArtworkSpacer: {
     flex: 1,
-    minHeight: 112,
+    minHeight: 152,
   },
   searchPill: {
     height: 52,

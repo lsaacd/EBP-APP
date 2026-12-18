@@ -135,7 +135,7 @@ export default function TemploMayorArtwork({
 }: TemploMayorArtworkProps) {
   const p = isDarkMode ? DARK_PALETTE : LIGHT_PALETTE;
   const sfx = `${isDarkMode ? 'dark' : 'light'}${heroMode ? '-hero' : ''}`;
-  const viewTop = heroMode ? -148 : -60;
+  const viewTop = heroMode ? -208 : -60;
   const viewHeight = 318 - viewTop;
 
   return (

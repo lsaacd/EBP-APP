@@ -90,15 +90,15 @@ function PlatformBottomBar({ state, descriptors, navigation }: any) {
               <View style={navStyles.itemStack}>
                 {route.name === 'home' ? (
                   <HomeTabIcon
-                    selected={selected}
-                    size={28}
+                    selected={true}
+                    size={24}
                     color={itemColor}
                   />
                 ) : (
                   <View style={navStyles.iconBadgeWrap}>
                     <Ionicons
-                      name={androidTabIcon(route.name, selected)}
-                      size={26}
+                      name={androidTabIcon(route.name, true)}
+                      size={23}
                       color={itemColor}
                     />
                     {route.name === 'community' && communityBadge > 0 ? (
@@ -115,7 +115,7 @@ function PlatformBottomBar({ state, descriptors, navigation }: any) {
                     navStyles.tabLabel,
                     {
                       color: itemColor,
-                      ...fonts.sansBold,
+                      ...fonts.sansMedium,
                     },
                   ]}
                   numberOfLines={1}
@@ -230,11 +230,11 @@ const navStyles = StyleSheet.create({
     lineHeight: 11,
   },
   tabLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: 10.5,
+    fontWeight: '500',
     letterSpacing: -0.1,
-    lineHeight: 13.5,
-    marginTop: 1,
+    lineHeight: 13,
+    marginTop: 2,
     includeFontPadding: false,
     textAlign: 'center',
   },
@@ -249,7 +249,7 @@ function IOSTabs() {
   const communityBadge = user ? friendsBadge + notificationsUnread : 0;
 
   const activeColor = isDarkMode ? '#ffffff' : theme.primary;
-  const inactiveColor = isDarkMode ? '#8e8e93' : '#5c5b52';
+  const inactiveColor = isDarkMode ? '#aeaeb2' : '#1c1c1e';
 
   return (
     <NativeTabs
@@ -259,19 +259,18 @@ function IOSTabs() {
         selected: activeColor,
       }}
       minimizeBehavior="never"
-      titlePositionAdjustment={{ vertical: -2 }}
       screenListeners={{
         tabPress: () => Haptics.haptic.selection(),
       }}
       labelStyle={{
         default: {
-          fontSize: 10.5,
-          fontWeight: '700',
+          fontSize: 10,
+          fontWeight: '500',
           color: inactiveColor,
         },
         selected: {
-          fontSize: 10.5,
-          fontWeight: '700',
+          fontSize: 10,
+          fontWeight: '500',
           color: activeColor,
         },
       }}
@@ -284,24 +283,12 @@ function IOSTabs() {
         // so disable automatic scroll-view content inset adjustment on iOS.
         disableAutomaticContentInsets
       >
-        <NativeTabs.Trigger.Icon
-          src={{
-            default: require('../../assets/images/ios-tabs/tab-home-outline.png'),
-            selected: require('../../assets/images/ios-tabs/tab-home-filled.png'),
-          }}
-        />
+        <NativeTabs.Trigger.Icon sf={{ default: 'house.fill', selected: 'house.fill' }} />
         <NativeTabs.Trigger.Label>{t.tabHome}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
-      {/* iOS-only 32pt template PNGs share identical frames so UIKit lays out
-          every label at the same baseline from the very first render. */}
       <NativeTabs.Trigger name="hymns" disableTransparentOnScrollEdge>
-        <NativeTabs.Trigger.Icon
-          src={{
-            default: require('../../assets/images/ios-tabs/tab-hymns-outline.png'),
-            selected: require('../../assets/images/ios-tabs/tab-hymns-filled.png'),
-          }}
-        />
+        <NativeTabs.Trigger.Icon sf={{ default: 'book.fill', selected: 'book.fill' }} />
         <NativeTabs.Trigger.Label>{t.tabHymns}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
@@ -312,12 +299,7 @@ function IOSTabs() {
         // so disable automatic scroll-view content inset adjustment on iOS.
         disableAutomaticContentInsets
       >
-        <NativeTabs.Trigger.Icon
-          src={{
-            default: require('../../assets/images/ios-tabs/tab-favorites-outline.png'),
-            selected: require('../../assets/images/ios-tabs/tab-favorites-filled.png'),
-          }}
-        />
+        <NativeTabs.Trigger.Icon sf={{ default: 'bookmark.fill', selected: 'bookmark.fill' }} />
         <NativeTabs.Trigger.Label>{t.tabFavorites}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
@@ -329,24 +311,18 @@ function IOSTabs() {
         disableAutomaticContentInsets
       >
         <NativeTabs.Trigger.Icon
-          src={{
-            default: require('../../assets/images/ios-tabs/tab-church-outline.png'),
-            selected: require('../../assets/images/ios-tabs/tab-church-filled.png'),
-          }}
+          sf={{ default: 'building.columns.fill', selected: 'building.columns.fill' }}
         />
         <NativeTabs.Trigger.Label>{t.tabChurch}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Badge hidden={communityBadge <= 0}>
-          {communityBadge > 99 ? '99+' : String(communityBadge)}
-        </NativeTabs.Trigger.Badge>
+        {communityBadge > 0 ? (
+          <NativeTabs.Trigger.Badge>
+            {communityBadge > 99 ? '99+' : String(communityBadge)}
+          </NativeTabs.Trigger.Badge>
+        ) : null}
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="settings">
-        <NativeTabs.Trigger.Icon
-          src={{
-            default: require('../../assets/images/ios-tabs/tab-settings-outline.png'),
-            selected: require('../../assets/images/ios-tabs/tab-settings-filled.png'),
-          }}
-        />
+        <NativeTabs.Trigger.Icon sf={{ default: 'gearshape.fill', selected: 'gearshape.fill' }} />
         <NativeTabs.Trigger.Label>{t.tabSettings}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>

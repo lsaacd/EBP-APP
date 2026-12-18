@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 17, 2026 — Apple Books–Style Always-Filled SF Symbol Tab Icons, Lighter Medium Labels, Zero-Badge Fix & Hero Sky Clearance (`2.1.0-sdk58-1` iOS OTA #46)
+
+- **Changes (`himnario/app/(tabs)/_layout.tsx`, `himnario/components/TemploMayorArtwork.tsx`, `himnario/components/screens/CommunityHub.tsx`):**
+  - **Apple Books–Style Native SF Symbols & Medium Weight:** Replaced the chunky 32pt tab PNGs with native always-filled iOS SF Symbols (`house.fill`, `book.fill`, `bookmark.fill`, `building.columns.fill`, `gearshape.fill`) that stay filled in both selected and unselected states and switch color from dark ink (`#1c1c1e`) to Sacred Ink burgundy-red (`theme.primary`) when selected in Light Mode (and `#aeaeb2 → #ffffff` in Dark Mode), with Apple Books–style lighter `500` medium `10pt` labels (and matching filled Android tab icons + `500` medium labels).
+  - **Zero-Badge Fix & Motto Sky Clearance:** Conditionally rendered `<NativeTabs.Trigger.Badge>` only when `communityBadge > 0` (eliminating the stray red `0` badge), and raised `TemploMayorArtwork` `heroMode` sky headroom (`viewTop = -208`) + `CommunityHub` hero height/spacer so the Motto & `"Read identity & purpose >"` chip float cleanly in the open sky above the sanctuary crown.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #46 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a28724-0030-75a5-a1e4-cf0299bbb88e` (`https://u.expo.dev/update/01a28724-0030-75a5-a1e4-cf0299bbb88e`, group `04a11d15-7778-4dc0-b6bd-7016ffb053a8`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), and Metro iOS export (`2,680` modules, `114` assets — 30 raster tab PNGs dropped).
+
 ## December 17, 2026 — 5th Tab (`Iglesia` / `Church`) with Full-Bleed Templo Mayor SVG Fade Hero & 1-Tap Community Hub (`2.1.0-sdk58-1` iOS OTA #45)
 
 - **Changes (`himnario/app/(tabs)/_layout.tsx`, `himnario/app/(tabs)/community.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/components/TemploMayorArtwork.tsx`, `himnario/components/TabSwipeWrapper.tsx`, `himnario/app/(tabs)/home.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/assets/images/ios-tabs/tab-church-{outline,filled}{,@2x,@3x}.png`):**
