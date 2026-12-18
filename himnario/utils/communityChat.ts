@@ -10,6 +10,8 @@
  * Pure TypeScript (no React Native imports) so it can also be unit-tested in Node.
  */
 
+import { hymnSlug, rankByLikes, type LikesBySlug } from './hymnRanking';
+
 export type CommunityChatChannelId =
   | 'church-testimonios'
   | 'church-himnos'
@@ -21,81 +23,14 @@ export type CommunityTabKey = CommunityChatChannelId | 'popular';
 export interface CommunityChannelMeta {
   id: CommunityTabKey;
   isChatChannel: boolean;
-  /** Cross-free SF Symbol name */
-  iosIcon: string;
-  /** MaterialIcons fallback name */
-  androidIcon: string;
-  /** Medallion gradient colors [start, end] */
-  lightGradient: [string, string];
-  darkGradient: [string, string];
-  /** Warm prompt card wash [start, end] */
-  promptLightBg: [string, string];
-  promptDarkBg: [string, string];
-  accentLight: string;
-  accentDark: string;
 }
 
 export const COMMUNITY_CHANNELS: readonly CommunityChannelMeta[] = [
-  {
-    id: 'church-testimonios',
-    isChatChannel: true,
-    iosIcon: 'sparkles',
-    androidIcon: 'auto-awesome',
-    lightGradient: ['#7A1C21', '#B85A3A'],
-    darkGradient: ['#6E1619', '#9E482D'],
-    promptLightBg: ['#F7ECE7', '#EFE0D8'],
-    promptDarkBg: ['#2E1517', '#1E1113'],
-    accentLight: '#6E1619',
-    accentDark: '#F2C1B8',
-  },
-  {
-    id: 'church-himnos',
-    isChatChannel: true,
-    iosIcon: 'music.note.list',
-    androidIcon: 'library-music',
-    lightGradient: ['#2B4766', '#567B9C'],
-    darkGradient: ['#1E364F', '#406587'],
-    promptLightBg: ['#EBF1F6', '#E1EAF2'],
-    promptDarkBg: ['#14202C', '#101820'],
-    accentLight: '#284563',
-    accentDark: '#B9D3EB',
-  },
-  {
-    id: 'church-gratitud',
-    isChatChannel: true,
-    iosIcon: 'sun.max.fill',
-    androidIcon: 'wb-sunny',
-    lightGradient: ['#9E651E', '#D49A42'],
-    darkGradient: ['#7C4E15', '#B67D2C'],
-    promptLightBg: ['#F8F1E3', '#F1E6D2'],
-    promptDarkBg: ['#2B2010', '#1D160C'],
-    accentLight: '#8C5614',
-    accentDark: '#F2CE8E',
-  },
-  {
-    id: 'church-oracion',
-    isChatChannel: true,
-    iosIcon: 'heart.fill',
-    androidIcon: 'favorite',
-    lightGradient: ['#2B6655', '#509480'],
-    darkGradient: ['#1E4C3E', '#3A7866'],
-    promptLightBg: ['#E9F3EF', '#DFECE7'],
-    promptDarkBg: ['#122620', '#0D1B17'],
-    accentLight: '#245B4B',
-    accentDark: '#A8DEC9',
-  },
-  {
-    id: 'popular',
-    isChatChannel: false,
-    iosIcon: 'flame.fill',
-    androidIcon: 'local-fire-department',
-    lightGradient: ['#8C1D22', '#C7653B'],
-    darkGradient: ['#74171B', '#A64D2B'],
-    promptLightBg: ['#F7EBE6', '#F0DFD8'],
-    promptDarkBg: ['#2D1615', '#1E1110'],
-    accentLight: '#7D191E',
-    accentDark: '#F5C2B3',
-  },
+  { id: 'church-testimonios', isChatChannel: true },
+  { id: 'church-himnos', isChatChannel: true },
+  { id: 'church-gratitud', isChatChannel: true },
+  { id: 'church-oracion', isChatChannel: true },
+  { id: 'popular', isChatChannel: false },
 ] as const;
 
 export function isChatChannelId(value: string | null | undefined): value is CommunityChatChannelId {
@@ -153,8 +88,36 @@ export function formatBodyWithHymnTag(
   return trimmed ? `${tag} ${trimmed}` : tag;
 }
 
-/** Compact Glorify-style relative timestamp (`ahora`, `20m`, `3h`, `2d`, `14 dic`). */
+/**
+ * Type-safe ranking helper for the "Populares" tab and Iglesia card preview.
+ * Always wraps raw hymns in `{ hymn }` as required by `rankByLikes` so calling
+ * code can never crash with `Cannot read property 'id' of undefined`.
+ */
+export function rankPopularHymns<T extends { id: string | number }>(
+  hymns: readonly T[],
+  likes: LikesBySlug | null | undefined,
+  limit = 30,
+): { hymn: T; slug: string; likes: number }[] {
+  if (!Array.isArray(hymns) || hymns.length === 0 || !likes || typeof likes !== 'object') {
+    return [];
+  }
+  const wrapped = hymns
+    .filter((h): h is T => Boolean(h && h.id !== undefined && h.id !== null))
+    .map((hymn) => ({ hymn }));
+  return rankByLikes(wrapped, likes)
+    .slice(0, Math.max(0, limit))
+    .map((entry) => ({
+      hymn: entry.hymn,
+      slug: hymnSlug(entry.hymn.id),
+      likes: entry.likes,
+    }));
+}
+
+/** Compact editorial relative timestamp (`ahora`, `20m`, `3h`, `2d`, `14 dic`). */
 export function formatShortRelativeTime(createdAtMs: number, es: boolean, nowMs = Date.now()): string {
+  if (typeof createdAtMs !== 'number' || !Number.isFinite(createdAtMs) || createdAtMs <= 0) {
+    return '';
+  }
   const diffSec = Math.max(0, Math.floor((nowMs - createdAtMs) / 1000));
   if (diffSec < 60) return es ? 'ahora' : 'now';
   const mins = Math.floor(diffSec / 60);

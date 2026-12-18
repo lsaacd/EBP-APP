@@ -1,12 +1,11 @@
 /**
- * CommunityChatShowcaseCard — Live "Comunidad y Testimonios" Bento Card embedded inside
- * the Iglesia tab (`CommunityHub.tsx`).
+ * CommunityChatShowcaseCard — Calm, editorial "Comunidad y Testimonios" card embedded
+ * inside the Iglesia tab (`CommunityHub.tsx`).
  *
- * Features:
- * - 5 circular Sacred Ink channel medallions (Testimonios, Himnos, Gratitud, Oración, Populares)
- * - Featured warm prompt card with live count & Recent/Popular sort pill
- * - Real-time 2-post preview (with avatars, timestamps, and tagged hymn chips) or Top 3 Popular Hymns
- * - Glorify-inspired bottom "Comparte tu testimonio…" bar jumping directly into `/community-chat`
+ * Uses the exact same hand-crafted cross-free architectural & bookplate SVG tiles
+ * (`CommunityChannelArtwork`) and Sacred Ink editorial typography as `/community-chat`,
+ * with zero rainbow gradient circles, zero nested gradient boxes, zero nested Pressables,
+ * and type-safe Popular Hymns ranking via `rankPopularHymns`.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -18,7 +17,6 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
 import { strings, useLanguage } from '../context/LanguageContext';
@@ -33,16 +31,16 @@ import {
 import {
   COMMUNITY_CHANNELS,
   formatShortRelativeTime,
-  getCommunityChannel,
   isChatChannelId,
   parseHymnTagFromBody,
+  rankPopularHymns,
   type CommunityChatChannelId,
   type CommunityTabKey,
 } from '../utils/communityChat';
-import { rankByLikes, useTopHymns } from '../utils/topHymns';
-import { slugifyHymnId } from '../utils/hymnCommunity';
+import { useTopHymns } from '../utils/topHymns';
 import * as Haptics from '../utils/haptics';
 import AppMenuIcon from './AppMenuIcon';
+import CommunityChannelArtwork from './CommunityChannelArtwork';
 import UserAvatar from './UserAvatar';
 
 const ALL_RAW_HYMNS = [...hymnsData, ...estribillosData];
@@ -50,7 +48,7 @@ const RAW_HYMN_BY_ID = new Map<string, any>(
   ALL_RAW_HYMNS.map((h: any) => [String(h.id), h]),
 );
 
-// Lightweight in-memory preview cache so switching tabs stays instantaneous
+// Lightweight in-memory preview cache so switching channels stays instantaneous
 const previewCache = new Map<
   string,
   { comments: VerseComment[]; count: number; fetchedAt: number }
@@ -132,22 +130,22 @@ export default function CommunityChatShowcaseCard({
   const [loading, setLoading] = useState<boolean>(false);
   const fetchSeqRef = useRef(0);
 
-  const activeMeta = getCommunityChannel(activeTab);
   const activeChatId: CommunityChatChannelId | null = isChatChannelId(activeTab)
     ? activeTab
     : null;
-  const sacredAccent = isDarkMode ? '#F4C7C9' : theme.primary;
+  const sacredAccent = isDarkMode ? '#E8B4B6' : theme.primary;
+  const sacredRule = isDarkMode ? '#B85A5E' : theme.primary;
+  const avatarBg = isDarkMode ? '#272426' : '#6E1619';
 
   const { likes: topLikes, loading: topLoading } = useTopHymns(activeTab === 'popular');
 
+  // Crash-free type-safe ranking via rankPopularHymns
   const topThreeHymns = useMemo(() => {
     if (activeTab !== 'popular') return [];
-    return rankByLikes(ALL_RAW_HYMNS as any[], topLikes)
-      .slice(0, 3)
-      .map((raw) => ({
-        localized: getLocalizedHymn(raw, displayHymnLang),
-        likes: topLikes[slugifyHymnId(raw.id)] ?? 0,
-      }));
+    return rankPopularHymns(ALL_RAW_HYMNS, topLikes, 3).map(({ hymn, likes }) => ({
+      localized: getLocalizedHymn(hymn, displayHymnLang),
+      likes,
+    }));
   }, [activeTab, displayHymnLang, topLikes]);
 
   const loadPreview = useCallback(
@@ -191,13 +189,16 @@ export default function CommunityChatShowcaseCard({
     void loadPreview(activeChatId, sortMode);
   }, [activeChatId, sortMode, loadPreview]);
 
-  const openChat = (channel: CommunityTabKey, compose = false) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    const query = compose
-      ? `?channel=${encodeURIComponent(channel)}&compose=1`
-      : `?channel=${encodeURIComponent(channel)}`;
-    router.push(`/community-chat${query}` as any);
-  };
+  const openChat = useCallback(
+    (channel: CommunityTabKey, compose = false) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      router.push({
+        pathname: '/community-chat',
+        params: compose ? { channel, compose: '1' } : { channel },
+      } as any);
+    },
+    [router],
+  );
 
   return (
     <View style={styles.sectionWrap}>
@@ -209,7 +210,7 @@ export default function CommunityChatShowcaseCard({
         <Pressable
           onPress={() => openChat(activeTab, false)}
           hitSlop={8}
-          style={({ pressed }) => [styles.seeAllBtn, pressed && { opacity: 0.65 }]}
+          style={({ pressed }) => [styles.seeAllBtn, pressed && { opacity: 0.6 }]}
         >
           <Text style={[styles.seeAllText, { color: sacredAccent }]}>
             {t.churchChatSeeAll}
@@ -225,7 +226,7 @@ export default function CommunityChatShowcaseCard({
         </Pressable>
       </View>
 
-      {/* Main Bento Card */}
+      {/* Main Calm Editorial Card */}
       <View
         style={[
           styles.card,
@@ -233,7 +234,7 @@ export default function CommunityChatShowcaseCard({
           isDarkMode ? styles.shadowDark : styles.shadowLight,
         ]}
       >
-        {/* 1. Circular 5-Channel Strip */}
+        {/* 1. Hand-Crafted Bookplate SVG Channel Strip */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -242,7 +243,6 @@ export default function CommunityChatShowcaseCard({
           {COMMUNITY_CHANNELS.map((ch) => {
             const selected = activeTab === ch.id;
             const label = getChannelLabel(ch.id, t);
-            const grad = isDarkMode ? ch.darkGradient : ch.lightGradient;
             return (
               <Pressable
                 key={ch.id}
@@ -259,36 +259,30 @@ export default function CommunityChatShowcaseCard({
                 accessibilityLabel={label}
                 style={({ pressed }) => [
                   styles.channelItem,
-                  pressed && { opacity: 0.82, transform: [{ scale: 0.96 }] },
+                  pressed && { opacity: 0.78, transform: [{ scale: 0.96 }] },
                 ]}
               >
                 <View
                   style={[
-                    styles.channelRing,
-                    {
-                      borderColor: selected
-                        ? isDarkMode
-                          ? ch.accentDark
-                          : ch.accentLight
-                        : 'transparent',
-                    },
+                    styles.channelFrame,
+                    { borderColor: selected ? sacredRule : 'transparent' },
                   ]}
                 >
-                  <LinearGradient
-                    colors={grad}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.channelCircle}
+                  <View
+                    style={[
+                      styles.channelArtworkBox,
+                      {
+                        borderColor: dividerColor,
+                        opacity: selected ? 1 : 0.84,
+                      },
+                    ]}
                   >
-                    <AppMenuIcon
-                      ios={ch.iosIcon as any}
-                      android={ch.androidIcon as any}
-                      size={20}
-                      containerSize={24}
-                      weight="semibold"
-                      color="#FFFFFF"
+                    <CommunityChannelArtwork
+                      channelId={ch.id}
+                      isDarkMode={isDarkMode}
+                      size={50}
                     />
-                  </LinearGradient>
+                  </View>
                 </View>
                 <Text
                   numberOfLines={1}
@@ -305,72 +299,52 @@ export default function CommunityChatShowcaseCard({
           })}
         </ScrollView>
 
-        {/* 2. Featured Warm Prompt Banner */}
-        <Pressable
-          onPress={() => openChat(activeTab, false)}
-          style={({ pressed }) => [
-            styles.promptWrap,
-            pressed && { opacity: 0.9 },
-          ]}
-        >
-          <LinearGradient
-            colors={isDarkMode ? activeMeta.promptDarkBg : activeMeta.promptLightBg}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[
-              styles.promptCard,
-              {
-                borderColor: isDarkMode
-                  ? 'rgba(255,255,255,0.09)'
-                  : 'rgba(110,22,25,0.09)',
-              },
-            ]}
-          >
-            <View style={styles.promptTopRow}>
-              <Text
-                style={[
-                  styles.promptKicker,
-                  { color: isDarkMode ? activeMeta.accentDark : activeMeta.accentLight },
-                ]}
-              >
+        <View style={[styles.hairline, { backgroundColor: dividerColor }]} />
+
+        {/* 2. Editorial Prompt Band (Zero Nested Pressables, Zero Gradient Box) */}
+        <View style={styles.promptBand}>
+          {/* Sibling Top Meta Row: Kicker + Count on Left, Clean Sort Links on Right */}
+          <View style={styles.promptMetaBar}>
+            <View style={styles.promptKickerGroup}>
+              <Text style={[styles.promptKicker, { color: sacredAccent }]}>
                 {getChannelLabel(activeTab, t)}
               </Text>
-
               {activeChatId ? (
-                <View
-                  style={[
-                    styles.miniSortGroup,
-                    {
-                      backgroundColor: isDarkMode
-                        ? 'rgba(0,0,0,0.28)'
-                        : 'rgba(255,255,255,0.68)',
-                    },
-                  ]}
-                >
-                  {(['newest', 'top'] as const).map((mode) => {
-                    const isActive = sortMode === mode;
-                    return (
+                <>
+                  <Text style={[styles.metaDot, { color: mutedColor }]}>·</Text>
+                  <Text style={[styles.metaCount, { color: mutedColor }]}>
+                    {previewCount === 1
+                      ? t.churchChatMessagesCount_one
+                      : t.churchChatMessagesCount_other.replace('{n}', String(previewCount))}
+                  </Text>
+                </>
+              ) : null}
+            </View>
+
+            {activeChatId ? (
+              <View style={styles.sortInlineRow}>
+                {(['newest', 'top'] as const).map((mode, i) => {
+                  const isActive = sortMode === mode;
+                  return (
+                    <React.Fragment key={mode}>
+                      {i > 0 ? (
+                        <Text style={[styles.metaDot, { color: dividerColor }]}>|</Text>
+                      ) : null}
                       <Pressable
-                        key={mode}
-                        onPress={(e) => {
-                          e.stopPropagation?.();
+                        onPress={() => {
                           if (sortMode === mode) return;
                           Haptics.selectionAsync().catch(() => {});
                           setSortMode(mode);
                         }}
-                        style={[
-                          styles.miniSortBtn,
-                          isActive && {
-                            backgroundColor: isDarkMode
-                              ? 'rgba(255,255,255,0.16)'
-                              : '#FFFFFF',
-                          },
-                        ]}
+                        hitSlop={6}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: isActive }}
                       >
                         <Text
                           style={[
-                            styles.miniSortText,
+                            styles.sortInlineText,
                             { color: isActive ? textColor : mutedColor },
+                            isActive && fonts.sansSemiBold,
                           ]}
                         >
                           {mode === 'newest'
@@ -378,34 +352,29 @@ export default function CommunityChatShowcaseCard({
                             : t.churchChatSortPopular}
                         </Text>
                       </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
-            </View>
+                    </React.Fragment>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
 
+          {/* Tappable Left-Ruled Editorial Serif Prompt */}
+          <Pressable
+            onPress={() => openChat(activeTab, false)}
+            style={({ pressed }) => [
+              styles.promptQuoteHit,
+              { borderLeftColor: sacredRule },
+              pressed && { opacity: 0.72 },
+            ]}
+          >
             <Text style={[styles.promptText, { color: textColor }]} numberOfLines={3}>
               {getChannelPrompt(activeTab, t)}
             </Text>
+          </Pressable>
+        </View>
 
-            <View style={styles.promptMetaRow}>
-              <AppMenuIcon
-                ios={activeChatId ? 'bubble.left' : 'flame.fill'}
-                android={activeChatId ? 'chat-bubble-outline' : 'local-fire-department'}
-                size={13}
-                containerSize={15}
-                color={isDarkMode ? activeMeta.accentDark : activeMeta.accentLight}
-              />
-              <Text style={[styles.promptMetaCount, { color: mutedColor }]}>
-                {activeChatId
-                  ? previewCount === 1
-                    ? t.churchChatMessagesCount_one
-                    : t.churchChatMessagesCount_other.replace('{n}', String(previewCount))
-                  : t.churchChatOpenFullPrompt}
-              </Text>
-            </View>
-          </LinearGradient>
-        </Pressable>
+        <View style={[styles.hairline, { backgroundColor: dividerColor }]} />
 
         {/* 3. Live Preview Posts (or Top 3 Popular Hymns) */}
         <View style={styles.previewBody}>
@@ -417,7 +386,7 @@ export default function CommunityChatShowcaseCard({
             ) : previewPosts.length === 0 ? (
               <Pressable
                 onPress={() => openChat(activeTab, true)}
-                style={({ pressed }) => [styles.emptyPreview, pressed && { opacity: 0.72 }]}
+                style={({ pressed }) => [styles.emptyPreview, pressed && { opacity: 0.7 }]}
               >
                 <Text style={[styles.emptyPreviewText, { color: mutedColor }]}>
                   {t.churchChatEmptyBody}
@@ -425,7 +394,7 @@ export default function CommunityChatShowcaseCard({
               </Pressable>
             ) : (
               previewPosts.map((post, idx) => {
-                const parsed = parseHymnTagFromBody(post.body);
+                const parsed = parseHymnTagFromBody(post.body || '');
                 const taggedRaw = parsed.hymnId
                   ? RAW_HYMN_BY_ID.get(parsed.hymnId) ??
                     RAW_HYMN_BY_ID.get(parsed.hymnId.toUpperCase())
@@ -433,6 +402,7 @@ export default function CommunityChatShowcaseCard({
                 const taggedHymn = taggedRaw
                   ? getLocalizedHymn(taggedRaw, displayHymnLang)
                   : null;
+                const relTime = formatShortRelativeTime(post.createdAt, es);
 
                 return (
                   <Pressable
@@ -444,14 +414,14 @@ export default function CommunityChatShowcaseCard({
                         borderTopWidth: StyleSheet.hairlineWidth,
                         borderTopColor: dividerColor,
                       },
-                      pressed && { opacity: 0.75 },
+                      pressed && { opacity: 0.72 },
                     ]}
                   >
                     <UserAvatar
                       uri={post.authorAvatarUrl}
-                      initials={post.authorInitials}
-                      size={32}
-                      backgroundColor={isDarkMode ? '#2C2526' : '#6E1619'}
+                      initials={post.authorInitials || '•'}
+                      size={30}
+                      backgroundColor={avatarBg}
                       textColor="#FFFFFF"
                     />
                     <View style={styles.previewPostCol}>
@@ -460,18 +430,20 @@ export default function CommunityChatShowcaseCard({
                           numberOfLines={1}
                           style={[styles.previewAuthor, { color: textColor }]}
                         >
-                          {post.authorName}
+                          {post.authorName || ''}
                         </Text>
-                        <Text style={[styles.previewTime, { color: mutedColor }]}>
-                          {formatShortRelativeTime(post.createdAt, es)}
-                        </Text>
+                        {relTime ? (
+                          <Text style={[styles.previewTime, { color: mutedColor }]}>
+                            {relTime}
+                          </Text>
+                        ) : null}
                       </View>
                       {taggedHymn ? (
                         <Text
                           numberOfLines={1}
                           style={[styles.previewHymnBadge, { color: sacredAccent }]}
                         >
-                          {`♪ ${taggedHymn.number} · ${taggedHymn.title}`}
+                          {`#${taggedHymn.number} · ${taggedHymn.title}`}
                         </Text>
                       ) : null}
                       {parsed.cleanBody ? (
@@ -511,15 +483,10 @@ export default function CommunityChatShowcaseCard({
                     borderTopWidth: StyleSheet.hairlineWidth,
                     borderTopColor: dividerColor,
                   },
-                  pressed && { opacity: 0.75 },
+                  pressed && { opacity: 0.72 },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.popularRankNum,
-                    { color: isDarkMode ? '#F2CE8E' : '#8C5614' },
-                  ]}
-                >
+                <Text style={[styles.popularRankNum, { color: sacredAccent }]}>
                   {idx + 1}
                 </Text>
                 <Text
@@ -529,7 +496,7 @@ export default function CommunityChatShowcaseCard({
                   {`${entry.localized.number} · ${entry.localized.title}`}
                 </Text>
                 <View style={styles.popularLikesBadge}>
-                  <AppMenuIcon ios="heart.fill" android="favorite" size={11} color="#E5484D" />
+                  <AppMenuIcon ios="heart.fill" android="favorite" size={10.5} color="#D9383E" />
                   <Text style={[styles.popularLikesText, { color: mutedColor }]}>
                     {entry.likes}
                   </Text>
@@ -539,7 +506,7 @@ export default function CommunityChatShowcaseCard({
           )}
         </View>
 
-        {/* 4. Glorify-Style Floating Input Bar CTA -> Opens Full Chat Ready to Type */}
+        {/* 4. Understated Native Composer Entry Bar -> Opens Full Chat */}
         <View style={styles.composerBarWrap}>
           <Pressable
             onPress={() => openChat(activeTab, Boolean(activeChatId))}
@@ -549,28 +516,21 @@ export default function CommunityChatShowcaseCard({
               styles.composerBar,
               {
                 backgroundColor: isDarkMode
-                  ? 'rgba(255,255,255,0.07)'
-                  : 'rgba(24,20,18,0.045)',
+                  ? 'rgba(255,255,255,0.06)'
+                  : 'rgba(22,20,18,0.04)',
                 borderColor: dividerColor,
-                opacity: pressed ? 0.78 : 1,
+                opacity: pressed ? 0.75 : 1,
               },
             ]}
           >
-            <View
-              style={[
-                styles.composerPlusCircle,
-                { backgroundColor: isDarkMode ? '#FDF9F2' : theme.primary },
-              ]}
-            >
-              <AppMenuIcon
-                ios={activeChatId ? 'plus' : 'flame.fill'}
-                android={activeChatId ? 'add' : 'local-fire-department'}
-                size={14}
-                containerSize={16}
-                weight="bold"
-                color={isDarkMode ? '#141211' : '#FFFFFF'}
-              />
-            </View>
+            <AppMenuIcon
+              ios={activeChatId ? 'square.and.pencil' : 'music.note.list'}
+              android={activeChatId ? 'edit' : 'queue-music'}
+              size={15}
+              containerSize={18}
+              weight="medium"
+              color={sacredAccent}
+            />
             <Text
               numberOfLines={1}
               style={[styles.composerPlaceholderText, { color: mutedColor }]}
@@ -580,10 +540,10 @@ export default function CommunityChatShowcaseCard({
             <AppMenuIcon
               ios="arrow.right"
               android="arrow-forward"
-              size={14}
-              containerSize={16}
+              size={13.5}
+              containerSize={15}
               weight="semibold"
-              color={sacredAccent}
+              color={mutedColor}
             />
           </Pressable>
         </View>
@@ -629,107 +589,110 @@ const styles = StyleSheet.create({
   shadowLight: {
     shadowColor: '#1B1726',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.07,
+    shadowOpacity: 0.06,
     shadowRadius: 16,
-    elevation: 3,
+    elevation: 2,
   },
   shadowDark: {
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.36,
+    shadowOpacity: 0.32,
     shadowRadius: 16,
     elevation: 4,
   },
   channelStrip: {
     paddingHorizontal: 14,
     gap: 10,
-    paddingBottom: 12,
+    paddingBottom: 13,
   },
   channelItem: {
     alignItems: 'center',
-    width: 64,
+    width: 62,
     gap: 5,
   },
-  channelRing: {
+  channelFrame: {
     width: 56,
     height: 56,
-    borderRadius: 28,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 2,
-    padding: 2.5,
+    padding: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  channelCircle: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 25,
+  channelArtworkBox: {
+    width: 50,
+    height: 50,
+    borderRadius: 13,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
   channelLabel: {
     ...fonts.sansMedium,
-    fontSize: 11.5,
-    letterSpacing: -0.15,
+    fontSize: 11,
+    letterSpacing: -0.1,
     textAlign: 'center',
   },
-  promptWrap: {
-    paddingHorizontal: 14,
+  hairline: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 16,
   },
-  promptCard: {
-    borderRadius: 16,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 6,
+  promptBand: {
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    gap: 8,
   },
-  promptTopRow: {
+  promptMetaBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  promptKicker: {
-    ...fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-  miniSortGroup: {
-    flexDirection: 'row',
-    borderRadius: 999,
-    padding: 2,
-    gap: 2,
-  },
-  miniSortBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  miniSortText: {
-    ...fonts.sansSemiBold,
-    fontSize: 11,
-  },
-  promptText: {
-    ...fonts.roundedSemiBold,
-    fontSize: 15.5,
-    lineHeight: 20.5,
-    letterSpacing: -0.2,
-  },
-  promptMetaRow: {
+  promptKickerGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    marginTop: 2,
+    flexShrink: 1,
   },
-  promptMetaCount: {
+  promptKicker: {
+    ...fonts.sansBold,
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
+  },
+  metaDot: {
+    fontSize: 11.5,
+  },
+  metaCount: {
     ...fonts.sansMedium,
-    fontSize: 12,
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
+  sortInlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  sortInlineText: {
+    ...fonts.sansMedium,
+    fontSize: 11.5,
+  },
+  promptQuoteHit: {
+    borderLeftWidth: 2,
+    paddingLeft: 11,
+  },
+  promptText: {
+    ...fonts.regular,
+    fontSize: 15.5,
+    lineHeight: 21.5,
+    letterSpacing: -0.15,
+  },
   previewBody: {
-    paddingHorizontal: 14,
-    paddingTop: 6,
+    paddingHorizontal: 16,
+    paddingTop: 2,
   },
   previewLoader: {
     paddingVertical: 16,
@@ -737,7 +700,6 @@ const styles = StyleSheet.create({
   },
   emptyPreview: {
     paddingVertical: 12,
-    paddingHorizontal: 4,
   },
   emptyPreviewText: {
     ...fonts.sansRegular,
@@ -748,7 +710,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   previewPostCol: {
     flex: 1,
@@ -771,8 +733,8 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   previewHymnBadge: {
-    ...fonts.sansSemiBold,
-    fontSize: 12,
+    ...fonts.semiBold,
+    fontSize: 12.5,
   },
   previewPostText: {
     ...fonts.sansRegular,
@@ -783,24 +745,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   popularRankNum: {
-    ...fonts.roundedBold,
+    ...fonts.bold,
     fontSize: 14,
     width: 18,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
   popularPreviewTitle: {
-    ...fonts.sansMedium,
+    ...fonts.semiBold,
     fontSize: 14,
     flex: 1,
   },
   popularLikesBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
   },
   popularLikesText: {
     ...fonts.sansMedium,
@@ -809,24 +771,16 @@ const styles = StyleSheet.create({
   },
   composerBarWrap: {
     paddingHorizontal: 14,
-    paddingTop: 8,
+    paddingTop: 6,
   },
   composerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 44,
-    paddingLeft: 7,
-    paddingRight: 14,
+    paddingHorizontal: 14,
+    height: 42,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
-  },
-  composerPlusCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   composerPlaceholderText: {
     ...fonts.sansRegular,

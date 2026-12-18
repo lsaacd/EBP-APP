@@ -1,5 +1,19 @@
 # App editing
 
+## December 18, 2026 — Fixed `Populares` Chat Crash, Bespoke Editorial SVG Community Chat Redesign & Aligned Customize Text Chorus Preview (`2.1.0-sdk58-1` iOS OTA #53)
+
+- **Changes (`himnario/components/CommunityChannelArtwork.tsx`, `himnario/utils/communityChat.ts`, `himnario/app/community-chat.tsx`, `himnario/components/CommunityChatShowcaseCard.tsx`, `himnario/components/CustomizeReadingSheet.tsx`, `himnario/app/_layout.tsx`, `scripts/test-community-chat.cjs`):**
+  - Fixed fatal `Populares` tap crash by adding type-safe `rankPopularHymns()` (properly wrapping raw hymns in `{ hymn }` before `rankByLikes`), added defensive `createRequestId()` fallback, guarded `router.canGoBack()`, eliminated nested `Pressable`s inside `CommunityChatShowcaseCard`, and migrated `/community-chat` pushes to typed Expo Router params.
+  - Replaced rainbow gradient circles and colored pastel gradient boxes with 5 bespoke cross-free architectural/bookplate SVG illustrations (`CommunityChannelArtwork.tsx`, matching `TemploMayorArtwork.tsx`'s adaptive Light/Dark palette with `useId()`-unique gradient IDs) inside continuous-squircle frames.
+  - Redesigned `app/community-chat.tsx` and `CommunityChatShowcaseCard.tsx` with a serene Apple Books / Substack Notes aesthetic: centered frosted nav bar, left-ruled book-serif prompt masthead directly on paper/OLED canvas, underlined `Recientes`/`Populares` sort strip, miniature printed-hymnal-slip hymn tag cards, minimalist ghost actions, SVG empty states, and an iOS Messages–style bottom composer.
+  - Fixed `CustomizeReadingSheet.tsx` preview so **Verse Numbers → Beside** + **Chorus → Centered** centers the chorus across the full preview width identically to `app/hymn/[id].tsx`, and localized the mini-diagram chorus word.
+  - Added `scripts/test-community-chat.cjs` (5 regression tests).
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #53 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a28a5a-7d2f-7d49-a05d-0e3b6d64dcf1`** (group `6e215dc8-5cc1-4d48-b302-13766014f2e4`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 22 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,549` files), and Metro iOS export (`2,698` modules, `144` assets). On-device TestFlight `2.1.0` verification pending owner check.
+
+---
+
 ## December 18, 2026 — Church Community & Testimonies Chat, Apple Settings `Ajustes` Header, Swipe-Right `Reproducir` & Visual Verse Numbers / Chorus Cards (`2.1.0-sdk58-1` iOS OTA #52)
 
 - **Changes (`himnario/utils/communityChat.ts`, `himnario/app/community-chat.tsx`, `himnario/components/CommunityChatShowcaseCard.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/utils/notifications.ts`, `himnario/app/_layout.tsx`, `himnario/components/screens/Settings.ios.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/PlaylistDetailScreen.tsx`, `himnario/components/CustomizeReadingSheet.tsx`, `himnario/context/LanguageContext.tsx`):**

@@ -926,7 +926,15 @@ export default function CustomizeReadingSheet({
                         style={
                           blockCenteredHere
                             ? styles.previewLinesWrapCentered
-                            : styles.previewLinesWrap
+                            : [
+                                styles.previewLinesWrap,
+                                {
+                                  alignItems:
+                                    isCoroCentered || stanzaTextAlign === 'center'
+                                      ? 'center'
+                                      : 'flex-start',
+                                },
+                              ]
                         }
                       >
                         {stanza.lines.map((line, i) => (
@@ -1976,7 +1984,9 @@ export default function CustomizeReadingSheet({
                           </View>
                         ) : opt.key === 'center' ? (
                           <View style={styles.diagNumTopWrap}>
-                            <Text style={[styles.diagChorusTag, { color: coroInk }]}>CORO</Text>
+                            <Text style={[styles.diagChorusTag, { color: coroInk }]}>
+                              {t.readerChorusWord.toUpperCase()}
+                            </Text>
                             <View style={[styles.diagLine, { width: '84%', backgroundColor: coroInk, opacity: 0.72 }]} />
                             <View style={[styles.diagLine, { width: '60%', backgroundColor: coroInk, opacity: 0.5 }]} />
                           </View>
@@ -2110,12 +2120,14 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   previewStanzaBlockFull: {
-    width: '100%',
+    alignSelf: 'stretch',
     alignItems: 'center',
+    overflow: 'visible',
   },
   previewStanzaBlockCentered: {
     alignItems: 'stretch',
     maxWidth: '100%',
+    overflow: 'visible',
   },
   previewStanzaGap: {
     marginBottom: 14,
@@ -2135,7 +2147,8 @@ const styles = StyleSheet.create({
     opacity: 1,
   },
   previewLinesWrap: {
-    width: '100%',
+    alignSelf: 'stretch',
+    alignItems: 'center',
     overflow: 'visible',
   },
   previewLinesWrapCentered: {
@@ -2145,7 +2158,7 @@ const styles = StyleSheet.create({
     overflow: 'visible',
   },
   previewLineFull: {
-    width: '100%',
+    maxWidth: '100%',
   },
   previewLineCentered: {
     maxWidth: '100%',
