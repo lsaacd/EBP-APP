@@ -20,6 +20,9 @@ import { ANDROID_BOTTOM_BAR_HEIGHT } from '../../components/androidBottomLayout'
 import HomeTabIcon from '../../components/HomeTabIcon';
 import { useTheme } from '../../theme/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
+import { useFriends } from '../../utils/friendsStore';
+import { useNotifications } from '../../utils/notificationsStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const SwipeTabs = createSwipeTabsNavigator();
@@ -28,6 +31,10 @@ const Tabs = withLayoutContext<BottomTabNavigationOptions, typeof SwipeTabs.Navi
 // Android bottom bar used by the shared gesture-driven scene pager.
 function PlatformBottomBar({ state, descriptors, navigation }: any) {
   const { isDarkMode } = useTheme();
+  const { user } = useAuth();
+  const { badgeCount: friendsBadge } = useFriends();
+  const { unreadCount: notificationsUnread } = useNotifications();
+  const communityBadge = user ? friendsBadge + notificationsUnread : 0;
   const insets = useSafeAreaInsets();
   const barHeight = ANDROID_BOTTOM_BAR_HEIGHT;
   const activeColor = isDarkMode ? '#ffffff' : '#6e1619';
@@ -88,11 +95,20 @@ function PlatformBottomBar({ state, descriptors, navigation }: any) {
                     color={itemColor}
                   />
                 ) : (
-                  <Ionicons
-                    name={androidTabIcon(route.name, selected)}
-                    size={28}
-                    color={itemColor}
-                  />
+                  <View style={navStyles.iconBadgeWrap}>
+                    <Ionicons
+                      name={androidTabIcon(route.name, selected)}
+                      size={26}
+                      color={itemColor}
+                    />
+                    {route.name === 'community' && communityBadge > 0 ? (
+                      <View style={navStyles.androidBadge}>
+                        <Text style={navStyles.androidBadgeText}>
+                          {communityBadge > 99 ? '99+' : String(communityBadge)}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
                 )}
                 <Text
                   style={[
@@ -135,6 +151,7 @@ function AndroidPagerTabs() {
       <Tabs.Screen name="home" options={{ title: t.tabHome }} />
       <Tabs.Screen name="hymns" options={{ title: t.tabHymns }} />
       <Tabs.Screen name="favorites" options={{ title: t.tabFavorites }} />
+      <Tabs.Screen name="community" options={{ title: t.tabChurch }} />
       <Tabs.Screen name="settings" options={{ title: t.tabSettings }} />
     </Tabs>
   );
@@ -150,6 +167,7 @@ const TAB_ICONS: Record<
   home: ['home-outline', 'home'],
   hymns: ['book-outline', 'book'],
   favorites: ['bookmark-outline', 'bookmark'],
+  community: ['business-outline', 'business'],
   settings: ['settings-outline', 'settings'],
 };
 
@@ -188,6 +206,29 @@ const navStyles = StyleSheet.create({
     justifyContent: 'center',
     gap: 1,
   },
+  iconBadgeWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  androidBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -10,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    backgroundColor: '#D64545',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  androidBadgeText: {
+    ...fonts.sansBold,
+    fontSize: 9.5,
+    color: '#FFFFFF',
+    lineHeight: 11,
+  },
   tabLabel: {
     fontSize: 11.5,
     fontWeight: '700',
@@ -202,6 +243,10 @@ const navStyles = StyleSheet.create({
 function IOSTabs() {
   const { theme, isDarkMode } = useTheme();
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const { badgeCount: friendsBadge } = useFriends();
+  const { unreadCount: notificationsUnread } = useNotifications();
+  const communityBadge = user ? friendsBadge + notificationsUnread : 0;
 
   const activeColor = isDarkMode ? '#ffffff' : theme.primary;
   const inactiveColor = isDarkMode ? '#8e8e93' : '#5c5b52';
@@ -274,6 +319,25 @@ function IOSTabs() {
           }}
         />
         <NativeTabs.Trigger.Label>{t.tabFavorites}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger
+        name="community"
+        disableTransparentOnScrollEdge
+        // CommunityHub bleeds its Templo Mayor SVG hero behind the status bar,
+        // so disable automatic scroll-view content inset adjustment on iOS.
+        disableAutomaticContentInsets
+      >
+        <NativeTabs.Trigger.Icon
+          src={{
+            default: require('../../assets/images/ios-tabs/tab-church-outline.png'),
+            selected: require('../../assets/images/ios-tabs/tab-church-filled.png'),
+          }}
+        />
+        <NativeTabs.Trigger.Label>{t.tabChurch}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Badge hidden={communityBadge <= 0}>
+          {communityBadge > 99 ? '99+' : String(communityBadge)}
+        </NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="settings">

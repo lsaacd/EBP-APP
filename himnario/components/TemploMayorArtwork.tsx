@@ -15,6 +15,10 @@ export interface TemploMayorArtworkProps {
   isDarkMode: boolean;
   width?: number | string;
   height?: number | string;
+  /** Extends sky headroom above the sanctuary so the hero bleeds cleanly behind the status bar. */
+  heroMode?: boolean;
+  /** Optional page background color to melt the bottom steps into with zero seam. */
+  fadeToColor?: string;
 }
 
 interface ArtworkPalette {
@@ -126,21 +130,25 @@ export default function TemploMayorArtwork({
   isDarkMode,
   width = '100%',
   height = '100%',
+  heroMode = false,
+  fadeToColor,
 }: TemploMayorArtworkProps) {
   const p = isDarkMode ? DARK_PALETTE : LIGHT_PALETTE;
-  const sfx = isDarkMode ? 'dark' : 'light';
+  const sfx = `${isDarkMode ? 'dark' : 'light'}${heroMode ? '-hero' : ''}`;
+  const viewTop = heroMode ? -148 : -60;
+  const viewHeight = 318 - viewTop;
 
   return (
     <Svg
       width={width}
       height={height}
-      viewBox="0 -60 360 378"
+      viewBox={`0 ${viewTop} 360 ${viewHeight}`}
       preserveAspectRatio="xMidYMax slice"
     >
       <Defs>
         <LinearGradient id={`sky-${sfx}`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor={p.skyTop} />
-          <Stop offset="58%" stopColor={p.skyMid} />
+          <Stop offset={heroMode ? '64%' : '58%'} stopColor={p.skyMid} />
           <Stop offset="100%" stopColor={p.skyHorizon} />
         </LinearGradient>
         <RadialGradient id={`halo-${sfx}`} cx="50%" cy="58%" r="46%">
@@ -151,10 +159,18 @@ export default function TemploMayorArtwork({
           <Stop offset="0%" stopColor={p.windowGlowTop} />
           <Stop offset="100%" stopColor={p.windowGlowBot} />
         </LinearGradient>
+        {fadeToColor ? (
+          <LinearGradient id={`bottom-fade-${sfx}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor={fadeToColor} stopOpacity={0} />
+            <Stop offset="38%" stopColor={fadeToColor} stopOpacity={0.35} />
+            <Stop offset="74%" stopColor={fadeToColor} stopOpacity={0.85} />
+            <Stop offset="100%" stopColor={fadeToColor} stopOpacity={1} />
+          </LinearGradient>
+        ) : null}
       </Defs>
 
       {/* 1. Full-Bleed Atmospheric Sky Backdrop + Soft Horizon Halo */}
-      <Rect x={-20} y={-60} width={400} height={378} fill={`url(#sky-${sfx})`} />
+      <Rect x={-20} y={viewTop} width={400} height={viewHeight} fill={`url(#sky-${sfx})`} />
       <Circle cx={180} cy={142} r={155} fill={`url(#halo-${sfx})`} />
 
       {/* 2. Simplified Organic Background Tree Canopies (Edge-to-Edge) */}
@@ -313,6 +329,17 @@ export default function TemploMayorArtwork({
         fill={p.diagonalShadow}
         opacity={p.diagonalShadowOpacity}
       />
+
+      {/* 12. Optional Seamless Bottom Melt into Page Background */}
+      {fadeToColor ? (
+        <Rect
+          x={-20}
+          y={246}
+          width={400}
+          height={74}
+          fill={`url(#bottom-fade-${sfx})`}
+        />
+      ) : null}
     </Svg>
   );
 }

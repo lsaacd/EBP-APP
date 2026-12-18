@@ -19,7 +19,6 @@ import {
   Text,
   Image,
   StyleSheet,
-  Pressable,
   Platform,
   BackHandler,
 } from 'react-native';
@@ -53,7 +52,6 @@ import {
   resolveActiveHymnCover,
 } from '../../data/hymnCovers';
 import { LinearGradient } from 'expo-linear-gradient';
-import TemploMayorArtwork from '../../components/TemploMayorArtwork';
 
 const IS_IOS = Platform.OS === 'ios';
 const IS_IPAD = IS_IOS && Boolean((Platform as any).isPad);
@@ -242,86 +240,6 @@ export default function HomeScreen() {
 
       {/* ─── Daily Verse (Full-Bleed Gradient Section Band) ───────────────── */}
       <VerseCard />
-
-      {/* ─── Temario / Doctrine & Church Motto (Full-Bleed Adaptive SVG Stage) ─── */}
-      <Pressable
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          router.push('/church-identity' as any);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={`${t.doctrineCardTitle} — ${t.churchMottoText}`}
-        style={[
-          styles.mottoStageBand,
-          {
-            backgroundColor: isDarkMode ? '#1F132B' : '#D6E2F0',
-            borderTopColor: bandTopBorderColor,
-          },
-        ]}
-      >
-        {({ pressed }) => (
-          <>
-            <View style={StyleSheet.absoluteFill} pointerEvents="none">
-              <TemploMayorArtwork isDarkMode={isDarkMode} />
-            </View>
-
-            <View style={[styles.mottoStageInner, IS_IPAD && styles.tabletCenter]}>
-              <View style={styles.mottoStageHeader}>
-                <Text
-                  style={[
-                    styles.mottoEyebrowText,
-                    { color: isDarkMode ? 'rgba(244,226,204,0.90)' : '#5C3538' },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {t.homeOurChurchMotto}
-                </Text>
-                <Text
-                  style={[
-                    styles.mottoQuoteText,
-                    isDarkMode ? styles.mottoQuoteTextDark : styles.mottoQuoteTextLight,
-                  ]}
-                >
-                  {`“${t.churchMottoText}”`}
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.mottoActionPill,
-                  isDarkMode ? styles.mottoActionPillDark : styles.mottoActionPillLight,
-                  pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] },
-                ]}
-              >
-                <AppMenuIcon
-                  ios="building.columns"
-                  android="account-balance"
-                  size={15}
-                  containerSize={18}
-                  weight="semibold"
-                  color="#7A1C1C"
-                />
-                <Text
-                  style={styles.mottoActionPillText}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.8}
-                >
-                  {t.doctrineCardTitle}
-                </Text>
-                <AppMenuIcon
-                  ios="chevron.right"
-                  android="chevron-right"
-                  size={13}
-                  containerSize={16}
-                  weight="semibold"
-                  color="rgba(27,23,38,0.45)"
-                />
-              </View>
-            </View>
-          </>
-        )}
-      </Pressable>
 
       {/* ─── Himnos Recientes (Full-Bleed Gradient Section Band) ──────────── */}
       <LinearGradient
@@ -618,93 +536,12 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Doctrine & Church Motto full-bleed adaptive SVG sanctuary stage
-  mottoStageBand: {
-    width: '100%',
-    height: IS_IPAD ? 456 : 418,
-    overflow: 'hidden',
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  mottoStageInner: {
-    flex: 1,
-    width: '100%',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: IS_IPAD ? 34 : 28,
-    paddingBottom: IS_IPAD ? 28 : 24,
-    paddingHorizontal: 22,
-  },
-  mottoStageHeader: {
-    width: '100%',
-    alignItems: 'center',
-    gap: 8,
-  },
   lightCardShadow: {
     shadowColor: '#000000',
     shadowOpacity: 0.05,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
-  },
-  mottoEyebrowText: {
-    ...fonts.roundedSemiBold,
-    fontSize: IS_IPAD ? 15 : 14,
-    lineHeight: 18,
-    letterSpacing: -0.1,
-    textAlign: 'center',
-  },
-  mottoQuoteText: {
-    ...fonts.roundedBold,
-    fontSize: IS_IPAD ? 30 : 24.5,
-    lineHeight: IS_IPAD ? 37 : 30.5,
-    letterSpacing: -0.5,
-    textAlign: 'center',
-    maxWidth: IS_IPAD ? 540 : 340,
-  },
-  mottoQuoteTextLight: {
-    color: '#1B1726',
-  },
-  mottoQuoteTextDark: {
-    color: '#FFFFFF',
-    textShadowColor: 'rgba(15,8,25,0.38)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 10,
-  },
-  mottoActionPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 9,
-    width: '100%',
-    maxWidth: IS_IPAD ? 440 : 352,
-    paddingVertical: 13,
-    paddingHorizontal: 18,
-    borderRadius: 999,
-  },
-  mottoActionPillLight: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#1B1726',
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
-  },
-  mottoActionPillDark: {
-    backgroundColor: 'rgba(255,255,255,0.94)',
-    shadowColor: '#000000',
-    shadowOpacity: 0.42,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
-  },
-  mottoActionPillText: {
-    ...fonts.roundedSemiBold,
-    fontSize: 14.5,
-    lineHeight: 19,
-    letterSpacing: -0.2,
-    color: '#1B1726',
-    flex: 1,
-    textAlign: 'center',
   },
 
   // Recents

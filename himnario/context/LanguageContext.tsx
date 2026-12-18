@@ -346,7 +346,16 @@ export const strings = {
     tabHome: 'Inicio',
     tabHymns: 'Himnos',
     tabFavorites: 'Favoritos',
+    tabChurch: 'Iglesia',
     tabSettings: 'Ajustes',
+    // Church / Community 5th tab
+    churchTabSearchPlaceholder: 'Buscar tu iglesia',
+    churchTabServiceSection: 'Mi Servicio y Perfil',
+    churchTabDirectorySection: 'Nuestra Iglesia',
+    churchTabExploreMap: 'Mapa de Iglesias',
+    churchTabGuestTitle: 'Conéctate con tu congregación',
+    churchTabGuestSubtitle: 'Inicia sesión para gestionar tus amistades, notificaciones, ministerio, coro y tu iglesia local.',
+    churchTabReadIdentity: 'Leer identidad y propósito',
     // Sub-tabs within Hymns
     subTabHimnos: 'Himnos',
     subTabEstribillos: 'Estribillos',
@@ -1721,7 +1730,16 @@ export const strings = {
     tabHome: 'Home',
     tabHymns: 'Hymns',
     tabFavorites: 'Favorites',
+    tabChurch: 'Church',
     tabSettings: 'Settings',
+    // Church / Community 5th tab
+    churchTabSearchPlaceholder: 'Find your church',
+    churchTabServiceSection: 'My Service & Profile',
+    churchTabDirectorySection: 'Our Church',
+    churchTabExploreMap: 'Church Map',
+    churchTabGuestTitle: 'Connect with your congregation',
+    churchTabGuestSubtitle: 'Sign in to manage your friends, notifications, ministry, choir, and home church.',
+    churchTabReadIdentity: 'Read identity & purpose',
     // Sub-tabs within Hymns
     subTabHimnos: 'Hymns',
     subTabEstribillos: 'Choruses',

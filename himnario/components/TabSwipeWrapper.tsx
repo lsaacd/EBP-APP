@@ -5,8 +5,8 @@ import { cancelAnimation, runOnJS, useSharedValue, withSpring } from 'react-nati
 import { TabPagerContext } from './TabPagerContext';
 import { tabReleaseTarget } from '../utils/gestureMotion';
 
-export type MainTabName = 'home' | 'hymns' | 'favorites' | 'settings';
-const TAB_ORDER: MainTabName[] = ['home', 'hymns', 'favorites', 'settings'];
+export type MainTabName = 'home' | 'hymns' | 'favorites' | 'community' | 'settings';
+const TAB_ORDER: MainTabName[] = ['home', 'hymns', 'favorites', 'community', 'settings'];
 const SETTLE = { damping: 26, stiffness: 240, mass: 1, overshootClamping: true };
 
 interface TabSwipeWrapperProps {

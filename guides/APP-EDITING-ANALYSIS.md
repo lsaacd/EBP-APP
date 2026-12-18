@@ -1,5 +1,18 @@
 # App editing
 
+## December 17, 2026 — 5th `Iglesia` Tab with Full-Bleed Templo Mayor SVG Fade Hero & 1-Tap Community Hub (`2.1.0-sdk58-1` iOS OTA #45)
+
+- **Changes (`himnario/app/(tabs)/_layout.tsx`, `himnario/app/(tabs)/community.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/components/TemploMayorArtwork.tsx`, `himnario/components/TabSwipeWrapper.tsx`, `himnario/app/(tabs)/home.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/assets/images/ios-tabs/tab-church-{outline,filled}{,@2x,@3x}.png`):**
+  - Added a dedicated 5th tab (**Iglesia** / **Church**) at position 4 on both iOS 26 Liquid Glass `NativeTabs` (32pt `@1x/@2x/@3x` cross-free sanctuary columns template PNGs + native `<NativeTabs.Trigger.Badge>`) and Android `AndroidPagerTabs` (`TabSwipeWrapper` updated to 5 tabs + unread badge).
+  - Upgraded `TemploMayorArtwork` with `heroMode` (sky headroom bleeding behind the iOS status bar) and `fadeToColor` (seamless multi-stop bottom gradient melt into the Light/Dark page background).
+  - Built `CommunityHub` featuring a smooth entrance fade, 120Hz scroll-linked parallax/fade, floating blur sticky header, centered Motto (`“Verdad, honestidad, justicia, santidad y caridad”` → `/church-identity`), floating white **`Buscar tu iglesia`** pill → `/churches`, and 1-tap inset-grouped sections for **Amistades**, **Notificaciones**, **Mi iglesia**, **Ministerio**, **Coro**, **Bloqueados**, **Mapa de Iglesias**, **Nombre/Lema/Fundamento/Finalidad**, and Admin **Moderación** (with a guest sign-in prompt when signed out).
+  - Removed the duplicate Motto SVG band from `home.tsx` to keep **Inicio** focused and clean.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #45 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a2870e-6edc-749e-b6c5-0c91c329de08`** (group `814723db-8f87-4524-8e76-b51f86b9efad`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 21 `scripts/test-*.cjs` suites (`PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,540` files), and Metro iOS export (`2,690` modules, `144` assets). On-device TestFlight `2.1.0` visual check pending owner verification.
+
+---
+
 ## December 16, 2026 — Visual Stanza Layout Cards (`Centrado`/`Bloque`/`Himnario`), Hanging Margin Numbers & Chorus Options + Full Website `v63` Parity (`2.1.0-sdk58-1` iOS OTA #44 + Pages `fe396f0c`)
 
 - **Mobile Changes (`himnario/theme/ThemeContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/CustomizeReadingSheet.tsx`, `himnario/components/TextSizeSheet.tsx`, `himnario/app/hymn/[id].tsx`, `scripts/test-reader-layout-fit.cjs`):**
