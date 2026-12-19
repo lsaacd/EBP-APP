@@ -1,5 +1,16 @@
 # App editing
 
+## December 19, 2026 — Restored Community SVG Illustrations & Classic MusicPlayer Feel w/ Chat Bridged to Community Hymns (`2.1.0-sdk58-1` iOS OTA #56)
+
+- **Changes (`himnario/components/CommunityChannelArtwork.tsx`, `himnario/app/community-chat.tsx`, `himnario/components/CommunityChatShowcaseCard.tsx`, `himnario/components/MusicPlayer.tsx`, `scripts/test-community-chat.cjs`):**
+  - Restored `CommunityChannelArtwork.tsx` (the 3 cross-free sanctuary/hymnal SVG illustrations for `Testimonios`, `Himnos`, `Peticiones`) across `app/community-chat.tsx` and `CommunityChatShowcaseCard.tsx` with a crisp white/Sacred Ink active ring, keeping the cleaner de-AI'd layout (top-right `info.circle` Guidelines button, no left-accent serif quote block, single compact count + `Recientes · Populares` row, Apple-style hymn link cards, and neutral iMessage composer).
+  - Restored the classic `MusicPlayer.tsx` layout and feel (containerless evenly-spaced engagement row with `👍`, `👎`, `💬` Chat, `Projector` + `42pt` `❝ Lyrics` pill, `74×74` Play/Pause button, full-size transport controls, and classic bottom bar with `🌙` Sleep Timer) while bridging the **`💬` Chat** button directly to `/community-chat?channel=church-himnos&hymnId=<id>` (zero `VerseDiscussionSheet`).
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #56 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a29037-5eed-78f4-b325-8933638866fd`** (group `0e4ddd10-04d7-4d28-9740-66ade0991b26`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all 22 `scripts/test-*.cjs` suites (`258/258 PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,550` files), and Metro iOS export (`2,699` modules, `144` assets). On-device TestFlight `2.1.0` check pending owner verification.
+
+---
+
 ## December 19, 2026 — MusicPlayer Sleep Timer & SF Symbols, Full-Width High-Contrast Reversible Undo Snackbars, Native iOS Segmented `Comunidad` & Clean `Iglesia`/`Profile` Polish (`2.1.0-sdk58-1` iOS OTA #55)
 
 - **Changes (`himnario/components/MusicPlayer.tsx`, `himnario/components/ToastCapsule.tsx`, `himnario/utils/toast.ts`, `himnario/components/ActionToast.tsx`, `himnario/app/_layout.tsx`, `himnario/components/AddHymnsPickerModal.tsx`, `himnario/components/AddToPlaylistModal.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/PlaylistDetailScreen.tsx`, `himnario/components/HymnRowLink.tsx`, `himnario/context/PlaylistsContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/ShareSheet.tsx`, `himnario/components/AppShareSheet.tsx`, `himnario/components/CommunityModeration.tsx`, `himnario/components/CommunityProfile.tsx`, `himnario/components/screens/ProfileSubPages.ios.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/app/community-chat.tsx`, `himnario/components/CommunityChatShowcaseCard.tsx`, deleted `himnario/components/CommunityChannelArtwork.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/app/member/[id].tsx`, `scripts/test-community-chat.cjs`):**

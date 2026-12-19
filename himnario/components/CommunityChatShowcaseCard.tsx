@@ -2,9 +2,8 @@
  * CommunityChatShowcaseCard — Clean native iOS 3-channel "Comunidad y Testimonios" card
  * embedded inside the Iglesia tab (`CommunityHub.tsx`).
  *
- * Uses a crisp native iOS Segmented Control (`Testimonios` · `Himnos` · `Peticiones`),
- * quiet count/sort row, live 2-post preview, and understated composer bar (zero clip-art
- * tiles or left-bordered quote boxes).
+ * Pairs our 3 hand-crafted cross-free SVG illustrations (`CommunityChannelArtwork`) with
+ * a quiet count/sort row, live 2-post preview, and understated composer bar.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -34,6 +33,7 @@ import {
 } from '../utils/communityChat';
 import * as Haptics from '../utils/haptics';
 import AppMenuIcon from './AppMenuIcon';
+import CommunityChannelArtwork from './CommunityChannelArtwork';
 import UserAvatar from './UserAvatar';
 
 const ALL_RAW_HYMNS = [...hymnsData, ...estribillosData];
@@ -112,9 +112,8 @@ export default function CommunityChatShowcaseCard({
   const fetchSeqRef = useRef(0);
 
   const sacredAccent = isDarkMode ? '#E8B4B6' : theme.primary;
+  const activeRingColor = isDarkMode ? '#FFFFFF' : theme.primary;
   const avatarBg = isDarkMode ? '#272426' : '#6E1619';
-  const segmentTrackBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(118,118,128,0.11)';
-  const segmentActiveBg = isDarkMode ? '#2E2E32' : '#FFFFFF';
 
   const loadPreview = useCallback(
     async (channelId: CommunityChatChannelId, sort: 'newest' | 'top') => {
@@ -201,52 +200,65 @@ export default function CommunityChatShowcaseCard({
           isDarkMode ? styles.shadowDark : styles.shadowLight,
         ]}
       >
-        {/* 1. Native iOS Segmented Control */}
-        <View style={styles.segmentOuter}>
-          <View
-            accessibilityRole="tablist"
-            style={[styles.segmentTrack, { backgroundColor: segmentTrackBg }]}
-          >
-            {COMMUNITY_CHANNELS.map((ch) => {
-              const selected = activeTab === ch.id;
-              const label = getChannelLabel(ch.id, t);
-              return (
-                <Pressable
-                  key={ch.id}
-                  onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
-                    if (activeTab === ch.id) {
-                      openChat(ch.id, false);
-                    } else {
-                      setActiveTab(ch.id);
-                    }
-                  }}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={label}
-                  style={({ pressed }) => [
-                    styles.segmentBtn,
-                    selected && [
-                      { backgroundColor: segmentActiveBg },
-                      !isDarkMode && styles.segmentShadowLight,
-                    ],
-                    pressed && !selected && { opacity: 0.65 },
+        {/* 1. Balanced 3-Column Illustrated Channel Strip */}
+        <View accessibilityRole="tablist" style={styles.channelRow}>
+          {COMMUNITY_CHANNELS.map((ch) => {
+            const selected = activeTab === ch.id;
+            const label = getChannelLabel(ch.id, t);
+            return (
+              <Pressable
+                key={ch.id}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  if (activeTab === ch.id) {
+                    openChat(ch.id, false);
+                  } else {
+                    setActiveTab(ch.id);
+                  }
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                accessibilityLabel={label}
+                style={({ pressed }) => [
+                  styles.channelItem,
+                  pressed && { opacity: 0.78, transform: [{ scale: 0.96 }] },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.channelFrame,
+                    { borderColor: selected ? activeRingColor : 'transparent' },
                   ]}
                 >
-                  <Text
-                    numberOfLines={1}
+                  <View
                     style={[
-                      styles.segmentLabel,
-                      { color: selected ? textColor : mutedColor },
-                      selected && fonts.sansSemiBold,
+                      styles.channelArtworkBox,
+                      {
+                        borderColor: dividerColor,
+                        opacity: selected ? 1 : 0.78,
+                      },
                     ]}
                   >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                    <CommunityChannelArtwork
+                      channelId={ch.id}
+                      isDarkMode={isDarkMode}
+                      size={52}
+                    />
+                  </View>
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.channelLabel,
+                    { color: selected ? textColor : mutedColor },
+                    selected && fonts.sansSemiBold,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
         {/* 2. Quiet Count & Sort Bar */}
@@ -463,39 +475,43 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 4,
   },
-  segmentOuter: {
-    paddingHorizontal: 14,
-    paddingBottom: 11,
-  },
-  segmentTrack: {
+  channelRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    height: 34,
-    borderRadius: 9,
-    borderCurve: 'continuous',
-    padding: 2.5,
-    gap: 2,
+    alignItems: 'flex-start',
+    justifyContent: 'space-evenly',
+    paddingHorizontal: 14,
+    paddingBottom: 12,
   },
-  segmentBtn: {
+  channelItem: {
     flex: 1,
-    height: '100%',
-    borderRadius: 7,
+    alignItems: 'center',
+    gap: 5,
+  },
+  channelFrame: {
+    width: 59,
+    height: 59,
+    borderRadius: 17,
     borderCurve: 'continuous',
+    borderWidth: 1.75,
+    padding: 1.75,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
   },
-  segmentShadowLight: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.09,
-    shadowRadius: 2.5,
-    elevation: 1,
+  channelArtworkBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  segmentLabel: {
+  channelLabel: {
     ...fonts.sansMedium,
-    fontSize: 13,
-    letterSpacing: -0.15,
+    fontSize: 12,
+    letterSpacing: -0.1,
+    textAlign: 'center',
   },
   metaBar: {
     flexDirection: 'row',

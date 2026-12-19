@@ -108,6 +108,7 @@ test('Shared Playlists are retired across stores and screens', () => {
 test('3-channel Comunidad, Hymn bridge, Amistades QR/search, and Iglesia self-preview are wired cleanly', () => {
   const chatSrc = readRepo('himnario/app/community-chat.tsx');
   const cardSrc = readRepo('himnario/components/CommunityChatShowcaseCard.tsx');
+  const svgSrc = readRepo('himnario/components/CommunityChannelArtwork.tsx');
   const hymnSrc = readRepo('himnario/app/hymn/[id].tsx');
   const playerSrc = readRepo('himnario/components/MusicPlayer.tsx');
   const hubSrc = readRepo('himnario/components/screens/CommunityHub.tsx');
@@ -116,18 +117,23 @@ test('3-channel Comunidad, Hymn bridge, Amistades QR/search, and Iglesia self-pr
   const friendsPanelSrc = readRepo('himnario/components/FriendsPanel.tsx');
   const qrSrc = readRepo('himnario/components/MyProfileQrModal.tsx');
 
-  // 3-channel native iOS segmented control + hymnId pre-tag support, zero clip-art/AI gradients
-  assert.doesNotMatch(chatSrc, /expo-linear-gradient|useTopHymns|VerseDiscussionSheet|CommunityChannelArtwork/);
-  assert.doesNotMatch(cardSrc, /expo-linear-gradient|useTopHymns|CommunityChannelArtwork/);
+  // 3-channel SVG illustrations + clean native chat chrome + hymnId pre-tag support
+  assert.doesNotMatch(chatSrc, /expo-linear-gradient|useTopHymns|VerseDiscussionSheet/);
+  assert.doesNotMatch(cardSrc, /expo-linear-gradient|useTopHymns/);
+  assert.match(chatSrc, /CommunityChannelArtwork/);
   assert.match(chatSrc, /accessibilityRole="tablist"/);
   assert.match(chatSrc, /hymnId\?: string/);
+  assert.match(cardSrc, /CommunityChannelArtwork/);
   assert.match(cardSrc, /accessibilityRole="tablist"/);
+  assert.match(svgSrc, /useId\(/);
 
   // Per-hymn comments bridged to Comunidad -> Himnos (likes kept, empty sheet removed)
   assert.doesNotMatch(hymnSrc, /VerseDiscussionSheet/);
   assert.doesNotMatch(playerSrc, /VerseDiscussionSheet/);
   assert.match(hymnSrc, /channel: 'church-himnos'/);
   assert.match(hymnSrc, /readerCommentInCommunity/);
+  assert.match(playerSrc, /channel: 'church-himnos'/);
+  assert.match(playerSrc, /CommentIcon/);
 
   // Amistades 2 tabs + QR invite + congregation search
   assert.match(friendsIosSrc, /MyProfileQrModal/);

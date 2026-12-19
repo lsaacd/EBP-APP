@@ -1,8 +1,8 @@
 /**
  * CommunityChatScreen (`/community-chat`) — Full-screen Church Community & Testimonies.
  *
- * Clean, understated native iOS design (iMessage / Apple Forums style):
- * - Native iOS Segmented Control (`Testimonios` · `Himnos` · `Peticiones`)
+ * Clean, understated native iOS design with hand-crafted channel illustrations:
+ * - 3 balanced cross-free SVG illustration channels (`Testimonios` · `Himnos` · `Peticiones`)
  * - Compact inline count + `Recientes / Populares` sort row (maximizes thread height above keyboard)
  * - Clean Apple-style hymn link cards & airy borderless replies
  * - Authentic iOS Messages bottom composer with `+` Hymn Tagging & automatic `hymnId` pre-tagging
@@ -59,6 +59,7 @@ import { seedMemberPreview } from '../utils/memberProfileCache';
 import { showErrorToast, showInfoToast, showSuccessToast } from '../utils/toast';
 import * as Haptics from '../utils/haptics';
 import AppMenuIcon from '../components/AppMenuIcon';
+import CommunityChannelArtwork from '../components/CommunityChannelArtwork';
 import GlassSurface from '../components/GlassSurface';
 import GlassCloseButton from '../components/GlassCloseButton';
 import UserAvatar from '../components/UserAvatar';
@@ -112,20 +113,6 @@ function getComposerPlaceholder(id: CommunityChatChannelId, t: typeof strings.es
       return t.churchChatComposerHymnsPlaceholder;
     case 'church-oracion':
       return t.churchChatComposerPrayerPlaceholder;
-  }
-}
-
-function getEmptyIcon(id: CommunityChatChannelId): {
-  ios: React.ComponentProps<typeof AppMenuIcon>['ios'];
-  android: React.ComponentProps<typeof AppMenuIcon>['android'];
-} {
-  switch (id) {
-    case 'church-testimonios':
-      return { ios: 'bubble.left.and.bubble.right', android: 'forum' };
-    case 'church-himnos':
-      return { ios: 'music.note.list', android: 'library-music' };
-    case 'church-oracion':
-      return { ios: 'text.bubble', android: 'chat-bubble-outline' };
   }
 }
 
@@ -638,13 +625,12 @@ export default function CommunityChatScreen() {
   const slipBg = isDarkMode ? '#161618' : '#F3F0EA';
   const inputBg = isDarkMode ? '#141416' : '#FFFFFF';
   const neutralBtnBg = isDarkMode ? '#242426' : '#ECE8E1';
-  const segmentTrackBg = isDarkMode ? '#1C1C1E' : 'rgba(118,118,128,0.12)';
-  const segmentActiveBg = isDarkMode ? '#323236' : '#FFFFFF';
   const primaryInk = isDarkMode ? '#FFFFFF' : '#161412';
   const mutedInk = isDarkMode ? 'rgba(235,235,245,0.56)' : '#6E6760';
   const dividerColor = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(22,20,18,0.09)';
   const inputBorderColor = isDarkMode ? 'rgba(255,255,255,0.16)' : 'rgba(22,20,18,0.14)';
   const sacredAccent = isDarkMode ? '#E8B4B6' : theme.primary;
+  const activeRingColor = isDarkMode ? '#FFFFFF' : theme.primary;
   const avatarBg = isDarkMode ? '#272426' : '#6E1619';
   const headerBarHeight = insets.top + 48;
 
@@ -965,53 +951,65 @@ export default function CommunityChatScreen() {
     );
   };
 
-  // Clean Native iOS Segmented Control + Compact Thread Meta Row
+  // 3-Channel Illustrated Strip + Compact Thread Meta Row
   const listHeader = (
     <View style={[styles.headerContent, IS_IPAD && styles.tabletCenter]}>
-      {/* 1. Native iOS Segmented Control (Testimonios | Himnos | Peticiones) */}
-      <View style={styles.segmentOuter}>
-        <View
-          accessibilityRole="tablist"
-          style={[styles.segmentTrack, { backgroundColor: segmentTrackBg }]}
-        >
-          {COMMUNITY_CHANNELS.map((ch) => {
-            const selected = activeTab === ch.id;
-            const label = getChannelLabel(ch.id, t);
-            return (
-              <Pressable
-                key={ch.id}
-                onPress={() => {
-                  if (activeTab === ch.id) return;
-                  Haptics.selectionAsync().catch(() => {});
-                  setActiveTab(ch.id);
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected }}
-                accessibilityLabel={label}
-                style={({ pressed }) => [
-                  styles.segmentBtn,
-                  selected && [
-                    styles.segmentBtnActive,
-                    { backgroundColor: segmentActiveBg },
-                    !isDarkMode && styles.segmentShadowLight,
-                  ],
-                  pressed && !selected && { opacity: 0.65 },
+      {/* 1. Balanced 3-Column Illustrated Channel Strip */}
+      <View accessibilityRole="tablist" style={styles.channelRow}>
+        {COMMUNITY_CHANNELS.map((ch) => {
+          const selected = activeTab === ch.id;
+          const label = getChannelLabel(ch.id, t);
+          return (
+            <Pressable
+              key={ch.id}
+              onPress={() => {
+                if (activeTab === ch.id) return;
+                Haptics.selectionAsync().catch(() => {});
+                setActiveTab(ch.id);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              accessibilityLabel={label}
+              style={({ pressed }) => [
+                styles.channelItem,
+                pressed && { opacity: 0.78, transform: [{ scale: 0.96 }] },
+              ]}
+            >
+              <View
+                style={[
+                  styles.channelFrame,
+                  { borderColor: selected ? activeRingColor : 'transparent' },
                 ]}
               >
-                <Text
-                  numberOfLines={1}
+                <View
                   style={[
-                    styles.segmentLabel,
-                    { color: selected ? primaryInk : mutedInk },
-                    selected && fonts.sansSemiBold,
+                    styles.channelArtworkBox,
+                    {
+                      borderColor: dividerColor,
+                      opacity: selected ? 1 : 0.78,
+                    },
                   ]}
                 >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <CommunityChannelArtwork
+                    channelId={ch.id}
+                    isDarkMode={isDarkMode}
+                    size={56}
+                  />
+                </View>
+              </View>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.channelLabel,
+                  { color: selected ? primaryInk : mutedInk },
+                  selected && fonts.sansSemiBold,
+                ]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       {/* 2. Quiet 1-line Channel Topic (only when messages exist so empty state doesn't duplicate it) */}
@@ -1116,14 +1114,13 @@ export default function CommunityChatScreen() {
               </View>
             ) : comments.length === 0 ? (
               <View style={styles.stateBox}>
-                <AppMenuIcon
-                  ios={getEmptyIcon(activeTab).ios}
-                  android={getEmptyIcon(activeTab).android}
-                  size={30}
-                  containerSize={36}
-                  weight="regular"
-                  color={isDarkMode ? 'rgba(235,235,245,0.28)' : 'rgba(22,20,18,0.24)'}
-                />
+                <View style={[styles.emptyArtworkFrame, { borderColor: dividerColor }]}>
+                  <CommunityChannelArtwork
+                    channelId={activeTab}
+                    isDarkMode={isDarkMode}
+                    size={56}
+                  />
+                </View>
                 <Text style={[styles.emptyTitle, { color: primaryInk }]}>
                   {t.churchChatEmptyTitle}
                 </Text>
@@ -1679,43 +1676,46 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerContent: {
-    paddingTop: 10,
+    paddingTop: 12,
   },
-  // Native iOS Segmented Control
-  segmentOuter: {
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-  },
-  segmentTrack: {
+  // Symmetric 3-column illustrated channel strip
+  channelRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    height: 36,
-    borderRadius: 10,
-    borderCurve: 'continuous',
-    padding: 3,
-    gap: 2,
+    alignItems: 'flex-start',
+    justifyContent: 'space-evenly',
+    paddingHorizontal: 18,
+    paddingBottom: 14,
   },
-  segmentBtn: {
+  channelItem: {
     flex: 1,
-    height: '100%',
-    borderRadius: 8,
+    alignItems: 'center',
+    gap: 5,
+  },
+  channelFrame: {
+    width: 63,
+    height: 63,
+    borderRadius: 18,
     borderCurve: 'continuous',
+    borderWidth: 1.75,
+    padding: 1.75,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
   },
-  segmentBtnActive: {},
-  segmentShadowLight: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 1,
+  channelArtworkBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 15,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  segmentLabel: {
+  channelLabel: {
     ...fonts.sansMedium,
-    fontSize: 13.5,
-    letterSpacing: -0.15,
+    fontSize: 12.5,
+    letterSpacing: -0.1,
+    textAlign: 'center',
   },
   topicLine: {
     ...fonts.sansRegular,
@@ -1910,9 +1910,18 @@ const styles = StyleSheet.create({
   stateBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 40,
+    paddingVertical: 34,
     paddingHorizontal: 28,
     gap: 8,
+  },
+  emptyArtworkFrame: {
+    width: 56,
+    height: 56,
+    borderRadius: 15,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    marginBottom: 4,
   },
   emptyTitle: {
     ...fonts.sansSemiBold,
