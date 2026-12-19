@@ -47,9 +47,7 @@ import {
   shouldCollapsePlayer,
 } from '../utils/gestureMotion';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialIcons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
-import Svg, { Path } from 'react-native-svg';
 import Slider from '@react-native-community/slider';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TrackPlayer from 'react-native-track-player';
@@ -80,66 +78,6 @@ const DEFAULT_COVER = require('../assets/images/EBP_HYMN_COVER.png');
 // On iOS, omitting fontFamily (undefined) resolves to genuine Apple SF Pro with optical sizing.
 // On Android, 'sans-serif' resolves to native Roboto.
 const SYSTEM_FONT = Platform.OS === 'ios' ? undefined : 'sans-serif';
-
-/** Full-bleed 2025 YouTube-style rounded thumb icon on a unified 24×24 optical grid. */
-function ThumbIcon({
-  direction,
-  filled,
-  size = 29,
-  color,
-}: {
-  direction: 'up' | 'down';
-  filled: boolean;
-  size?: number;
-  color: string;
-}) {
-  return (
-    <Svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      style={direction === 'down' ? { transform: [{ rotate: '180deg' }] } : undefined}
-    >
-      <Path
-        d="M3.8 10.6C2.8 11 2.2 11.9 2.2 13V18.2C2.2 19.5 3.1 20.6 4.4 20.8L7.4 21.4C9 21.8 10.8 22 12.8 22H17.4C19.1 22 20.4 20.9 20.7 19.3C20.8 18.7 20.7 18.1 20.4 17.6C21.3 17.1 21.9 16.2 21.9 15.1C21.9 14.2 21.5 13.5 20.9 12.9C21.6 12.3 22 11.3 21.8 10.2C21.6 8.8 20.4 7.8 18.9 7.8H14.8C15.3 6.2 15.6 4.4 15.3 3.1C15 1.9 14.1 1.3 12.9 1.3C12.1 1.3 11.5 1.8 11.2 2.6C10.4 5 8.8 7.7 6.3 9.5C5.4 10.1 4.6 10.4 3.8 10.6Z"
-        fill={filled ? color : 'none'}
-        stroke={color}
-        strokeWidth={2.25}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-/** Full-bleed rounded projector/present icon on the exact same 24×24 grid & 2.25 stroke weight. */
-function ProjectorIcon({
-  size = 28,
-  color,
-}: {
-  size?: number;
-  color: string;
-}) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M4.8 3.6H19.2C20.6 3.6 21.8 4.8 21.8 6.2V17.8C21.8 19.2 20.6 20.4 19.2 20.4H4.8C3.4 20.4 2.2 19.2 2.2 17.8V6.2C2.2 4.8 3.4 3.6 4.8 3.6Z"
-        stroke={color}
-        strokeWidth={2.25}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M12 16V8.6M8.6 11.8L12 8.4L15.4 11.8"
-        stroke={color}
-        strokeWidth={2.25}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
 
 const CORO_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
 
@@ -271,8 +209,8 @@ const progressStyles = StyleSheet.create({
   timeText: {
     fontFamily: SYSTEM_FONT,
     fontWeight: '600',
-    fontSize: 12.5,
-    color: 'rgba(255,255,255,0.56)',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.58)',
     fontVariant: ['tabular-nums'],
   },
 });
@@ -794,8 +732,15 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 {queueLabel || 'Himnario El Buen Pastor'}
               </Text>
             </View>
-            <TouchableOpacity onPress={handleClose} style={styles.iconHit} id="music-player-close">
-              <MaterialIcons name="keyboard-arrow-down" size={32} color="rgba(255,255,255,0.68)" />
+            <TouchableOpacity onPress={handleClose} style={styles.topRightBtn} id="music-player-close" accessibilityRole="button" accessibilityLabel={t.close}>
+              <AppMenuIcon
+                ios="chevron.down"
+                android="keyboard-arrow-down"
+                size={18}
+                containerSize={20}
+                weight="semibold"
+                color="rgba(255,255,255,0.78)"
+              />
             </TouchableOpacity>
           </View>
 
@@ -843,7 +788,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 {/* No audio overlay */}
                 {!audioAvailable && (
                   <View style={styles.noAudioOverlay}>
-                    <MaterialIcons name="music-off" size={40} color="rgba(255,255,255,0.5)" />
+                    <AppMenuIcon ios="speaker.slash" android="music-off" size={34} containerSize={38} color="rgba(255,255,255,0.5)" />
                     <Text style={styles.noAudioText}>{t.audioUnavailable}</Text>
                   </View>
                 )}
@@ -877,26 +822,32 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                       borderRadius: 999,
                     }}
                   >
-                    <MaterialIcons name="download-for-offline" size={16} color="#ffffff" />
-                    <Text style={{ fontFamily: SYSTEM_FONT, fontWeight: '600', fontSize: 12, color: '#ffffff' }}>
-                      {t.offlineAudioOpenSettings}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={styles.hymnTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                  {hymn.title}
-                </Text>
-                {isSavedOffline && (
-                  <View
-                    style={styles.offlineBadge}
-                    accessibilityLabel={t.offlineAudioBadge}
-                  >
-                    <MaterialIcons name="offline-pin" size={14} color="rgba(255,255,255,0.9)" />
+                      <AppMenuIcon ios="arrow.down.circle" android="download-for-offline" size={15} containerSize={17} color="#ffffff" />
+                      <Text style={{ fontFamily: SYSTEM_FONT, fontWeight: '600', fontSize: 12, color: '#ffffff' }}>
+                        {t.offlineAudioOpenSettings}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 )}
-              </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  <Text style={styles.hymnTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                    {hymn.title}
+                  </Text>
+                  {isSavedOffline && (
+                    <View
+                      style={styles.offlineBadge}
+                      accessibilityLabel={t.offlineAudioBadge}
+                    >
+                      <AppMenuIcon
+                        ios="arrow.down.circle.fill"
+                        android="offline-pin"
+                        size={15}
+                        containerSize={17}
+                        color="rgba(255,255,255,0.68)"
+                      />
+                    </View>
+                  )}
+                </View>
               <TouchableOpacity
                 onPress={() => {
                   if (hymn.audioCredit?.url) {
@@ -914,84 +865,133 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
               </TouchableOpacity>
             </View>
 
-            {/* 2. Engagement Row: Evenly Distributed Full-Bleed YouTube-Style Icons + Sleek Letra Pill */}
+            {/* 2. Action Pill Strip (YouTube Music–inspired capsules tailored to Sacred Ink):
+                [ 👍 1 | 👎 ]   [ 🌙 / 🌙 15:00 ]   [ ❝ Lyrics ] */}
             <View style={styles.engagementRow}>
-              {/* 1. Like (containerless so radial sparks fly freely) */}
-              <Pressable
-                onPress={handleLikeTap}
-                style={({ pressed }) => [
-                  styles.containerlessBtn,
-                  pressed && { opacity: 0.72 },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={t.playerLike}
-              >
-                <View style={styles.likeIconAnchor}>
-                  <LikeSparkBurst progress={likeBurst} />
-                  <Animated.View style={likeAnimStyle}>
-                    <ThumbIcon
-                      direction="up"
-                      filled={isLiked}
-                      size={29}
-                      color="#ffffff"
-                    />
-                  </Animated.View>
-                </View>
-                {hymnSummary.likesCount > 0 && (
-                  <Text
-                    style={[
-                      styles.engagementPrimaryText,
-                      isLiked && { color: '#ffffff', fontWeight: '700' },
-                    ]}
-                  >
-                    {hymnSummary.likesCount}
-                  </Text>
-                )}
-              </Pressable>
-
-              {/* 2. Dislike (containerless) */}
-              <Pressable
-                onPress={handleDislikeTap}
-                style={({ pressed }) => [
-                  styles.containerlessBtn,
-                  pressed && { opacity: 0.72 },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={t.playerDislike}
-              >
-                <Animated.View style={dislikeAnimStyle}>
-                  <ThumbIcon
-                    direction="down"
-                    filled={isDisliked}
-                    size={28}
-                    color={isDisliked ? '#ffffff' : 'rgba(255,255,255,0.88)'}
-                  />
-                </Animated.View>
-                {isAdmin &&
-                  typeof hymnSummary.dislikesCount === 'number' &&
-                  hymnSummary.dislikesCount > 0 && (
-                    <Text style={styles.adminDislikeCount}>
-                      {hymnSummary.dislikesCount}
+              {/* 1. Joined Like / Dislike Capsule */}
+              <View style={styles.likePillGroup}>
+                <Pressable
+                  onPress={handleLikeTap}
+                  style={({ pressed }) => [
+                    styles.likeHalfBtn,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.playerLike}
+                >
+                  <View style={styles.likeIconAnchor}>
+                    <LikeSparkBurst progress={likeBurst} compact />
+                    <Animated.View style={likeAnimStyle}>
+                      <AppMenuIcon
+                        ios={isLiked ? 'hand.thumbsup.fill' : 'hand.thumbsup'}
+                        android={isLiked ? 'thumb-up' : 'thumb-up-off-alt'}
+                        size={16.5}
+                        containerSize={19}
+                        weight="medium"
+                        color="#ffffff"
+                      />
+                    </Animated.View>
+                  </View>
+                  {hymnSummary.likesCount > 0 && (
+                    <Text
+                      style={[
+                        styles.engagementPrimaryText,
+                        isLiked && { color: '#ffffff', fontWeight: '700' },
+                      ]}
+                    >
+                      {hymnSummary.likesCount}
                     </Text>
                   )}
-              </Pressable>
+                </Pressable>
 
-              {/* 3. Projector (containerless, unified 2.25 rounded stroke) */}
-              <Pressable
-                onPress={handleProjectorTap}
-                style={({ pressed }) => [
-                  styles.containerlessBtn,
-                  pressed && { opacity: 0.72 },
+                <View style={styles.likePillDivider} />
+
+                <Pressable
+                  onPress={handleDislikeTap}
+                  style={({ pressed }) => [
+                    styles.dislikeHalfBtn,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.playerDislike}
+                >
+                  <Animated.View style={dislikeAnimStyle}>
+                    <AppMenuIcon
+                      ios={isDisliked ? 'hand.thumbsdown.fill' : 'hand.thumbsdown'}
+                      android={isDisliked ? 'thumb-down' : 'thumb-down-off-alt'}
+                      size={16.5}
+                      containerSize={19}
+                      weight="medium"
+                      color={isDisliked ? '#ffffff' : 'rgba(255,255,255,0.82)'}
+                    />
+                  </Animated.View>
+                  {isAdmin &&
+                    typeof hymnSummary.dislikesCount === 'number' &&
+                    hymnSummary.dislikesCount > 0 && (
+                      <Text style={styles.adminDislikeCount}>
+                        {hymnSummary.dislikesCount}
+                      </Text>
+                    )}
+                </Pressable>
+              </View>
+
+              {/* 2. Sleep Timer ("Night") Capsule — moved up into the primary action row */}
+              <MenuView
+                title={t.sleepTimerTitle}
+                themeVariant="dark"
+                shouldOpenOnLongPress={false}
+                actions={[
+                  {
+                    id: 'off',
+                    title: t.sleepTimerOff,
+                    state: sleepTimer.mode === 'off' ? 'on' : 'off',
+                    image: Platform.select({ ios: 'xmark.circle', default: undefined }),
+                    imageColor: '#ffffff',
+                  },
+                  ...[15, 30, 60].map((mins) => ({
+                    id: String(mins),
+                    title: t.sleepTimerMinutes.replace('{n}', String(mins)),
+                    state: 'off' as const,
+                    image: Platform.select({ ios: 'moon.fill', default: undefined }),
+                    imageColor: '#ffffff',
+                  })),
+                  {
+                    id: 'end',
+                    title: t.sleepTimerEndOfHymn,
+                    state: sleepTimer.mode === 'endOfHymn' ? 'on' : 'off',
+                    image: Platform.select({ ios: 'flag.checkered', default: undefined }),
+                    imageColor: '#ffffff',
+                  },
                 ]}
-                accessibilityRole="button"
-                accessibilityLabel={t.projectHymn}
+                onPressAction={({ nativeEvent }) => {
+                  handleSleepTimerAction(nativeEvent.event);
+                }}
               >
-                <Animated.View style={projectorAnimStyle}>
-                  <ProjectorIcon size={27} color="rgba(255,255,255,0.94)" />
-                </Animated.View>
-              </Pressable>
+                <View
+                  style={[
+                    styles.sleepPill,
+                    Boolean(sleepRemainingLabel) && styles.sleepPillActive,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.sleepTimerTitle}
+                >
+                  <AppMenuIcon
+                    ios={sleepRemainingLabel ? 'moon.fill' : 'moon'}
+                    android="bedtime"
+                    size={sleepRemainingLabel ? 14 : 16}
+                    containerSize={sleepRemainingLabel ? 16 : 18}
+                    weight="medium"
+                    color={sleepRemainingLabel ? '#ffffff' : 'rgba(255,255,255,0.88)'}
+                  />
+                  {sleepRemainingLabel ? (
+                    <Text style={styles.sleepBadgeText} numberOfLines={1}>
+                      {sleepRemainingLabel}
+                    </Text>
+                  ) : null}
+                </View>
+              </MenuView>
 
-              {/* 5. Single Sleek Sacred Ink Lyrics Pill on Right */}
+              {/* 3. Right-Aligned Sacred Ink Lyrics Capsule */}
               <Pressable
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -1016,7 +1016,14 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 accessibilityLabel={t.playerLyrics}
               >
                 <Animated.View style={lyricsAnimStyle}>
-                  <MaterialIcons name="format-quote" size={22} color="#ffffff" />
+                  <AppMenuIcon
+                    ios="quote.bubble"
+                    android="format-quote"
+                    size={15.5}
+                    containerSize={17}
+                    weight="semibold"
+                    color="#ffffff"
+                  />
                 </Animated.View>
                 <Text style={styles.lyricsCapsuleText} numberOfLines={1}>
                   {t.playerLyrics}
@@ -1032,7 +1039,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
               isLoading={isLoading}
             />
 
-            {/* 4. Playback Controls (5-button row) */}
+            {/* 4. Playback Controls (5-button row — unified SF Symbols, Spotify/Apple Music scale) */}
             <View style={styles.controls}>
               {/* Shuffle */}
               <TouchableOpacity
@@ -1043,11 +1050,15 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 }}
                 id="music-player-shuffle"
               >
-                <MaterialIcons
-                  name="shuffle"
-                  size={27}
-                  color={isShuffled ? '#ffffff' : 'rgba(255,255,255,0.48)'}
+                <AppMenuIcon
+                  ios="shuffle"
+                  android="shuffle"
+                  size={18.5}
+                  containerSize={21}
+                  weight="semibold"
+                  color={isShuffled ? '#ffffff' : 'rgba(255,255,255,0.46)'}
                 />
+                <View style={[styles.controlActiveDot, isShuffled && styles.controlActiveDotOn]} />
               </TouchableOpacity>
 
               {/* Skip Previous */}
@@ -1057,9 +1068,12 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 disabled={!prevHymn}
                 id="music-player-prev"
               >
-                <MaterialIcons
-                  name="skip-previous"
-                  size={44}
+                <AppMenuIcon
+                  ios="backward.end.fill"
+                  android="skip-previous"
+                  size={25}
+                  containerSize={28}
+                  weight="medium"
                   color={prevHymn ? 'rgba(255,255,255,0.94)' : 'rgba(255,255,255,0.22)'}
                 />
               </TouchableOpacity>
@@ -1075,13 +1089,18 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 id="music-player-playpause"
               >
                 {showBufferSpinner ? (
-                  <ActivityIndicator size={32} color="#000" />
+                  <ActivityIndicator size={28} color="#000" />
                 ) : (
-                  <MaterialIcons
-                    name={isPlaying ? 'pause' : 'play-arrow'}
-                    size={46}
-                    color="#000000"
-                  />
+                  <View style={!isPlaying ? { marginLeft: 2.5 } : undefined}>
+                    <AppMenuIcon
+                      ios={isPlaying ? 'pause.fill' : 'play.fill'}
+                      android={isPlaying ? 'pause' : 'play-arrow'}
+                      size={27}
+                      containerSize={30}
+                      weight="medium"
+                      color="#000000"
+                    />
+                  </View>
                 )}
               </TouchableOpacity>
 
@@ -1092,9 +1111,12 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 style={styles.controlBtn}
                 id="music-player-next"
               >
-                <MaterialIcons
-                  name="skip-next"
-                  size={44}
+                <AppMenuIcon
+                  ios="forward.end.fill"
+                  android="skip-next"
+                  size={25}
+                  containerSize={28}
+                  weight="medium"
                   color={nextHymn ? 'rgba(255,255,255,0.94)' : 'rgba(255,255,255,0.22)'}
                 />
               </TouchableOpacity>
@@ -1108,20 +1130,24 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 }}
                 id="music-player-repeat"
               >
-                <MaterialIcons
-                  name={repeatMode === 'one' ? 'repeat-one' : 'repeat'}
-                  size={27}
-                  color={repeatMode !== 'off' ? '#ffffff' : 'rgba(255,255,255,0.48)'}
+                <AppMenuIcon
+                  ios={repeatMode === 'one' ? 'repeat.1' : 'repeat'}
+                  android={repeatMode === 'one' ? 'repeat-one' : 'repeat'}
+                  size={18.5}
+                  containerSize={21}
+                  weight="semibold"
+                  color={repeatMode !== 'off' ? '#ffffff' : 'rgba(255,255,255,0.46)'}
                 />
+                <View style={[styles.controlActiveDot, repeatMode !== 'off' && styles.controlActiveDotOn]} />
               </TouchableOpacity>
             </View>
 
-            {/* 5. Restored Bottom Action Bar — Crisp, Non-Wobbly Tap Animations */}
+            {/* 5. Bottom Utility Bar — 5 refined, uniformly-scaled SF Symbols (Spotify/Apple Music calm) */}
             <View style={styles.bottomBar}>
-              {/* Add to Playlist */}
+              {/* 1. Add to Playlist */}
               <TouchableOpacity
                 style={styles.bottomAction}
-                activeOpacity={0.75}
+                activeOpacity={0.7}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   cancelAnimation(playlistScale);
@@ -1136,29 +1162,39 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 accessibilityLabel={t.playerSaveToPlaylist}
               >
                 <Animated.View style={playlistAnimStyle}>
-                  <MaterialIcons name="playlist-add" size={32} color="rgba(255,255,255,0.9)" />
+                  <AppMenuIcon
+                    ios="text.badge.plus"
+                    android="playlist-add"
+                    size={19.5}
+                    containerSize={22}
+                    weight="medium"
+                    color="rgba(255,255,255,0.82)"
+                  />
                 </Animated.View>
               </TouchableOpacity>
 
-              {/* Favorite / Bookmark — Crisp, Simple Dark Red Pop (No Wobble) */}
+              {/* 2. Favorite / Bookmark */}
               <TouchableOpacity
                 style={styles.bottomAction}
-                activeOpacity={0.75}
+                activeOpacity={0.7}
                 onPress={handleFavoriteTap}
                 id="music-player-favorite"
                 accessibilityRole="button"
                 accessibilityLabel={t.playerFavorite}
               >
                 <Animated.View style={favAnimStyle}>
-                  <MaterialIcons
-                    name={favActive ? 'bookmark' : 'bookmark-border'}
-                    size={31}
-                    color={favActive ? '#b91c1c' : 'rgba(255,255,255,0.9)'}
+                  <AppMenuIcon
+                    ios={favActive ? 'bookmark.fill' : 'bookmark'}
+                    android={favActive ? 'bookmark' : 'bookmark-border'}
+                    size={19}
+                    containerSize={21}
+                    weight="medium"
+                    color={favActive ? '#E5484D' : 'rgba(255,255,255,0.82)'}
                   />
                 </Animated.View>
               </TouchableOpacity>
 
-              {/* Playback Speed (Native Liquid Glass Menu on iOS / Native PopupMenu on Android) */}
+              {/* 3. Playback Speed */}
               <MenuView
                 title={t.playerPlaybackSpeed}
                 themeVariant="dark"
@@ -1202,73 +1238,30 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 </View>
               </MenuView>
 
-              {/* Sleep Timer — Oyelo-style session-only `moon` / `moon.fill` native menu */}
-              <MenuView
-                title={t.sleepTimerTitle}
-                themeVariant="dark"
-                shouldOpenOnLongPress={false}
-                actions={[
-                  {
-                    id: 'off',
-                    title: t.sleepTimerOff,
-                    state: sleepTimer.mode === 'off' ? 'on' : 'off',
-                    image: Platform.select({ ios: 'xmark.circle', default: undefined }),
-                    imageColor: '#ffffff',
-                  },
-                  ...[15, 30, 60].map((mins) => ({
-                    id: String(mins),
-                    title: t.sleepTimerMinutes.replace('{n}', String(mins)),
-                    state: 'off' as const,
-                    image: Platform.select({ ios: 'moon.fill', default: undefined }),
-                    imageColor: '#ffffff',
-                  })),
-                  {
-                    id: 'end',
-                    title: t.sleepTimerEndOfHymn,
-                    state: sleepTimer.mode === 'endOfHymn' ? 'on' : 'off',
-                    image: Platform.select({ ios: 'flag.checkered', default: undefined }),
-                    imageColor: '#ffffff',
-                  },
-                ]}
-                onPressAction={({ nativeEvent }) => {
-                  handleSleepTimerAction(nativeEvent.event);
-                }}
-              >
-                <View
-                  style={styles.sleepActionWrap}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.sleepTimerTitle}
-                >
-                  {sleepRemainingLabel ? (
-                    <View style={styles.sleepBadgeActive}>
-                      <AppMenuIcon
-                        ios="moon.fill"
-                        android="bedtime"
-                        size={12}
-                        containerSize={13}
-                        color="#ffffff"
-                      />
-                      <Text style={styles.sleepBadgeText} numberOfLines={1}>
-                        {sleepRemainingLabel}
-                      </Text>
-                    </View>
-                  ) : (
-                    <AppMenuIcon
-                      ios="moon"
-                      android="bedtime"
-                      size={24}
-                      containerSize={26}
-                      weight="medium"
-                      color="rgba(255,255,255,0.9)"
-                    />
-                  )}
-                </View>
-              </MenuView>
-
-              {/* Share */}
+              {/* 4. Projector (clean `tv` icon in bottom bar, distinct from Share) */}
               <TouchableOpacity
                 style={styles.bottomAction}
-                activeOpacity={0.75}
+                activeOpacity={0.7}
+                onPress={handleProjectorTap}
+                accessibilityRole="button"
+                accessibilityLabel={t.projectHymn}
+              >
+                <Animated.View style={projectorAnimStyle}>
+                  <AppMenuIcon
+                    ios="tv"
+                    android="present-to-all"
+                    size={19.5}
+                    containerSize={22}
+                    weight="medium"
+                    color="rgba(255,255,255,0.82)"
+                  />
+                </Animated.View>
+              </TouchableOpacity>
+
+              {/* 5. Share */}
+              <TouchableOpacity
+                style={styles.bottomAction}
+                activeOpacity={0.7}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   cancelAnimation(shareScale);
@@ -1289,10 +1282,13 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 accessibilityLabel={t.shareModalTitle}
               >
                 <Animated.View style={shareAnimStyle}>
-                  <MaterialIcons
-                    name={Platform.OS === 'ios' ? 'ios-share' : 'share'}
-                    size={28}
-                    color="rgba(255,255,255,0.9)"
+                  <AppMenuIcon
+                    ios="square.and.arrow.up"
+                    android="share"
+                    size={19.5}
+                    containerSize={22}
+                    weight="medium"
+                    color="rgba(255,255,255,0.82)"
                   />
                 </Animated.View>
               </TouchableOpacity>
@@ -1356,7 +1352,13 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     paddingBottom: 14,
   },
-  iconHit: { padding: 8 },
+  topRightBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   topLabel: {
     fontFamily: SYSTEM_FONT,
     fontWeight: '700',
@@ -1463,12 +1465,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   offlineBadge: {
-    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 999,
+    justifyContent: 'center',
+    paddingTop: 1,
   },
   creditLine: {
     fontFamily: SYSTEM_FONT,
@@ -1478,67 +1477,110 @@ const styles = StyleSheet.create({
     letterSpacing: -0.15,
   },
 
-  // Evenly Distributed Containerless Engagement Row + Single Sleek Sacred Ink Letra Pill
+  // YouTube Music–inspired Sleek Capsule Strip tailored to Sacred Ink
   engagementRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
     marginVertical: 6,
     overflow: 'visible',
   },
-  containerlessBtn: {
+  likePillGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.12)',
+    overflow: 'visible',
+  },
+  likeHalfBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 42,
-    height: 46,
-    paddingHorizontal: 4,
+    height: 36,
+    paddingLeft: 13,
+    paddingRight: 11,
     gap: 6,
     overflow: 'visible',
+  },
+  likePillDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 16,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  dislikeHalfBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 36,
+    paddingLeft: 11,
+    paddingRight: 13,
+    gap: 5,
   },
   likeIconAnchor: {
-    width: 32,
-    height: 32,
+    width: 20,
+    height: 20,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'visible',
   },
-  lyricsCapsule: {
+  sleepPill: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 42,
-    borderRadius: 21,
-    paddingHorizontal: 18,
-    gap: 6,
-    backgroundColor: 'rgba(123, 29, 32, 0.58)',
+    height: 36,
+    minWidth: 42,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.10)',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  sleepPillActive: {
+    backgroundColor: 'rgba(185, 28, 28, 0.84)',
+    borderColor: 'rgba(255,255,255,0.26)',
+    paddingHorizontal: 11,
+  },
+  lyricsCapsule: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 36,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    gap: 6,
+    backgroundColor: 'rgba(123, 29, 32, 0.68)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
   },
   lyricsCapsuleText: {
     fontFamily: SYSTEM_FONT,
     fontWeight: '600',
-    fontSize: 14.5,
+    fontSize: 13.5,
     color: '#ffffff',
-    letterSpacing: -0.2,
+    letterSpacing: -0.15,
   },
   engagementPrimaryText: {
     fontFamily: SYSTEM_FONT,
     fontWeight: '600',
-    fontSize: 14.5,
-    color: 'rgba(255,255,255,0.95)',
-    letterSpacing: -0.2,
+    fontSize: 13.5,
+    color: 'rgba(255,255,255,0.92)',
+    letterSpacing: -0.15,
     fontVariant: ['tabular-nums'],
   },
   adminDislikeCount: {
     fontFamily: SYSTEM_FONT,
     fontWeight: '700',
-    fontSize: 13.5,
+    fontSize: 12.5,
     color: '#fca5a5',
     fontVariant: ['tabular-nums'],
   },
 
-  // Controls — 5-button row
+  // Controls — 5-button row (Spotify / Apple Music optical proportions)
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1547,15 +1589,32 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   controlBtn: {
-    padding: 8,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   controlBtnSmall: {
-    padding: 10,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingTop: 5,
+  },
+  controlActiveDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'transparent',
+  },
+  controlActiveDotOn: {
+    backgroundColor: '#ffffff',
   },
   playBtn: {
-    width: 74,
-    height: 74,
-    borderRadius: 37,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1563,77 +1622,56 @@ const styles = StyleSheet.create({
       ios: {
         shadowColor: '#000000',
         shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.45,
+        shadowOpacity: 0.42,
         shadowRadius: 14,
       },
       android: { elevation: 12 },
     }),
   },
 
-  // Restored Bottom Action Bar — 4 evenly spaced larger animated icons
+  // Bottom Utility Bar — 5 refined, uniformly-scaled icons
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingHorizontal: 8,
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
     paddingTop: 2,
   },
   bottomAction: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sleepActionWrap: {
-    minWidth: 52,
-    height: 52,
-    borderRadius: 26,
-    paddingHorizontal: 2,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
   speedBadge: {
-    minWidth: 40,
-    height: 30,
-    paddingHorizontal: 8,
-    borderRadius: 15,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.68)',
+    minWidth: 36,
+    height: 25,
+    paddingHorizontal: 7,
+    borderRadius: 12.5,
+    borderWidth: 1.25,
+    borderColor: 'rgba(255,255,255,0.58)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   speedBadgeActive: {
-    backgroundColor: 'rgba(185, 28, 28, 0.88)',
-    borderColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: 'rgba(185, 28, 28, 0.86)',
+    borderColor: 'rgba(255,255,255,0.28)',
   },
   speedBadgeText: {
     fontFamily: SYSTEM_FONT,
     fontWeight: '700',
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.92)',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.88)',
     letterSpacing: -0.2,
     fontVariant: ['tabular-nums'],
   },
-  sleepBadgeActive: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    gap: 5,
-    height: 30,
-    paddingHorizontal: 10,
-    borderRadius: 15,
-    backgroundColor: 'rgba(185, 28, 28, 0.88)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
   sleepBadgeText: {
     fontFamily: SYSTEM_FONT,
-    fontWeight: '700',
-    fontSize: 12,
+    fontWeight: '600',
+    fontSize: 12.5,
     color: '#ffffff',
-    letterSpacing: -0.2,
+    letterSpacing: -0.15,
     fontVariant: ['tabular-nums'],
   },
 

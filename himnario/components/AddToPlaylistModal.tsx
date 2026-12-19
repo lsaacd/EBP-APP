@@ -1,5 +1,5 @@
 import SheetGrabber from './SheetGrabber';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Modal,
   View,
@@ -13,25 +13,46 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
+  FadeInDown,
+  FadeOutDown,
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import { usePlaylists } from '../context/PlaylistsContext';
+import { usePlaylists, type Playlist } from '../context/PlaylistsContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from '../utils/haptics';
 import GlassCloseButton from './GlassCloseButton';
+import ToastCapsule from './ToastCapsule';
 import {
   SHEET_OPEN_SPRING,
   buildSheetPanGesture,
   dismissSheetFromJS,
 } from '../utils/useSheetBackdropGesture';
+
+const SNACKBAR_DURATION_MS = 4600;
+
+type PlaylistModalFeedback =
+  | {
+      id: number;
+      kind: 'hymn';
+      playlistId: string;
+      playlistName: string;
+      added: boolean;
+    }
+  | {
+      id: number;
+      kind: 'playlist';
+      playlist: Playlist;
+      exists: boolean;
+    };
 
 interface AddToPlaylistModalProps {
   visible: boolean;
@@ -40,12 +61,24 @@ interface AddToPlaylistModalProps {
 }
 
 export default function AddToPlaylistModal({ visible, onClose, hymnId }: AddToPlaylistModalProps) {
+  const insets = useSafeAreaInsets();
   const { theme, isDarkMode } = useTheme();
   const { t } = useLanguage();
-  const { playlists, createPlaylist, addHymnToPlaylist, removeHymnFromPlaylist, isHymnInPlaylist } = usePlaylists();
+  const {
+    playlists,
+    createPlaylist,
+    restorePlaylist,
+    deletePlaylist,
+    addHymnToPlaylist,
+    removeHymnFromPlaylist,
+    isHymnInPlaylist,
+  } = usePlaylists();
   
   const [isCreating, setIsCreating] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [feedback, setFeedback] = useState<PlaylistModalFeedback | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackSeqRef = useRef(0);
   const { height: windowHeight } = useWindowDimensions();
   const travel = Math.max(460, windowHeight * 0.7);
   const progress = useSharedValue(1);
@@ -66,10 +99,38 @@ export default function AddToPlaylistModal({ visible, onClose, hymnId }: AddToPl
     } else {
       setIsCreating(false);
       setNewPlaylistName('');
+      setFeedback(null);
+      if (feedbackTimerRef.current) {
+        clearTimeout(feedbackTimerRef.current);
+        feedbackTimerRef.current = null;
+      }
       progress.value = 1;
     }
     return () => cancelAnimation(progress);
   }, [progress, visible]);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
+
+  const showModalFeedback = useCallback(
+    (
+      next:
+        | Omit<Extract<PlaylistModalFeedback, { kind: 'hymn' }>, 'id'>
+        | Omit<Extract<PlaylistModalFeedback, { kind: 'playlist' }>, 'id'>,
+    ) => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      feedbackSeqRef.current += 1;
+      setFeedback({ ...next, id: feedbackSeqRef.current } as PlaylistModalFeedback);
+      feedbackTimerRef.current = setTimeout(() => {
+        setFeedback(null);
+        feedbackTimerRef.current = null;
+      }, SNACKBAR_DURATION_MS);
+    },
+    [],
+  );
 
   const backdropPan = buildSheetPanGesture({
     progress,
@@ -99,20 +160,73 @@ export default function AddToPlaylistModal({ visible, onClose, hymnId }: AddToPl
     const clean = newPlaylistName.trim().slice(0, 100);
     if (clean) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      createPlaylist(clean);
+      const created = createPlaylist(clean);
       setNewPlaylistName('');
       setIsCreating(false);
+      if (created) {
+        showModalFeedback({
+          kind: 'playlist',
+          playlist: created,
+          exists: true,
+        });
+      }
     }
   };
 
-  const handleToggleHymn = (playlistId: string) => {
+  const handleToggleHymn = (playlistId: string, playlistName: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (isHymnInPlaylist(playlistId, hymnId)) {
+    const wasInList = isHymnInPlaylist(playlistId, hymnId);
+    if (wasInList) {
       removeHymnFromPlaylist(playlistId, hymnId);
     } else {
       addHymnToPlaylist(playlistId, hymnId);
     }
+    showModalFeedback({
+      kind: 'hymn',
+      playlistId,
+      playlistName,
+      added: !wasInList,
+    });
   };
+
+  const handleUndoFeedback = useCallback(() => {
+    if (!feedback) return;
+    Haptics.haptic.tap();
+    if (feedback.kind === 'hymn') {
+      const currentlyIn = isHymnInPlaylist(feedback.playlistId, hymnId);
+      if (feedback.added && currentlyIn) {
+        removeHymnFromPlaylist(feedback.playlistId, hymnId);
+      } else if (!feedback.added && !currentlyIn) {
+        addHymnToPlaylist(feedback.playlistId, hymnId);
+      }
+      showModalFeedback({
+        kind: 'hymn',
+        playlistId: feedback.playlistId,
+        playlistName: feedback.playlistName,
+        added: !feedback.added,
+      });
+    } else {
+      if (feedback.exists) {
+        deletePlaylist(feedback.playlist.id);
+      } else {
+        restorePlaylist(feedback.playlist);
+      }
+      showModalFeedback({
+        kind: 'playlist',
+        playlist: feedback.playlist,
+        exists: !feedback.exists,
+      });
+    }
+  }, [
+    addHymnToPlaylist,
+    deletePlaylist,
+    feedback,
+    hymnId,
+    isHymnInPlaylist,
+    removeHymnFromPlaylist,
+    restorePlaylist,
+    showModalFeedback,
+  ]);
 
   return (
     <Modal
@@ -224,7 +338,7 @@ export default function AddToPlaylistModal({ visible, onClose, hymnId }: AddToPl
                     <TouchableOpacity 
                       key={playlist.id} 
                       style={styles.playlistRow}
-                      onPress={() => handleToggleHymn(playlist.id)}
+                      onPress={() => handleToggleHymn(playlist.id, playlist.name)}
                     >
                       <MaterialIcons 
                         name={isAdded ? "check-box" : "check-box-outline-blank"} 
@@ -252,6 +366,52 @@ export default function AddToPlaylistModal({ visible, onClose, hymnId }: AddToPl
             </>
           )}
           </Animated.View>
+
+          {feedback ? (
+            <Animated.View
+              key={feedback.id}
+              entering={FadeInDown.duration(180)}
+              exiting={FadeOutDown.duration(180)}
+              pointerEvents="box-none"
+              style={[
+                styles.snackbarWrap,
+                { bottom: Math.max(insets.bottom, 16) + 10 },
+              ]}
+            >
+              <ToastCapsule
+                variant={
+                  feedback.kind === 'hymn'
+                    ? feedback.added
+                      ? 'success'
+                      : 'undo'
+                    : feedback.exists
+                      ? 'success'
+                      : 'undo'
+                }
+                message={
+                  feedback.kind === 'hymn'
+                    ? feedback.added
+                      ? t.addedToPlaylist
+                      : t.removedFromPlaylist
+                    : feedback.exists
+                      ? t.playlistCreatedToast
+                      : t.playlistDeletedToast
+                }
+                description={
+                  feedback.kind === 'hymn'
+                    ? feedback.playlistName
+                    : feedback.playlist.name
+                }
+                durationMs={SNACKBAR_DURATION_MS}
+                toastKey={feedback.id}
+                horizontalInset={14}
+                action={{
+                  label: t.undoAction,
+                  onPress: handleUndoFeedback,
+                }}
+              />
+            </Animated.View>
+          ) : null}
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
     </Modal>
@@ -363,5 +523,12 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     paddingVertical: 14,
+  },
+  snackbarWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 80,
   },
 });

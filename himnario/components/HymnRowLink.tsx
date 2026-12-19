@@ -184,9 +184,26 @@ function HymnRowLinkInner({
                 t.undoAction,
                 () => toggleFavorite(idStr),
                 hymn.title,
+                {
+                  variant: 'undo',
+                  reversedMessage: t.addedToFavorites,
+                  reversedVariant: 'success',
+                  onRedo: () => toggleFavorite(idStr),
+                },
               );
             } else {
-              Haptics.haptic.impact();
+              showUndoToast(
+                t.addedToFavorites,
+                t.undoAction,
+                () => toggleFavorite(idStr),
+                hymn.title,
+                {
+                  variant: 'success',
+                  reversedMessage: t.removedFromFavorites,
+                  reversedVariant: 'undo',
+                  onRedo: () => toggleFavorite(idStr),
+                },
+              );
             }
           }}
         >
@@ -202,11 +219,34 @@ function HymnRowLinkInner({
                   key={pl.id}
                   isOn={inList}
                   onPress={() => {
-                    Haptics.selectionAsync();
                     if (inList) {
                       removeHymnFromPlaylist(pl.id, idStr);
+                      showUndoToast(
+                        t.removedFromPlaylist,
+                        t.undoAction,
+                        () => addHymnToPlaylist(pl.id, idStr),
+                        pl.name,
+                        {
+                          variant: 'undo',
+                          reversedMessage: t.addedToPlaylist,
+                          reversedVariant: 'success',
+                          onRedo: () => removeHymnFromPlaylist(pl.id, idStr),
+                        },
+                      );
                     } else {
                       addHymnToPlaylist(pl.id, idStr);
+                      showUndoToast(
+                        t.addedToPlaylist,
+                        t.undoAction,
+                        () => removeHymnFromPlaylist(pl.id, idStr),
+                        pl.name,
+                        {
+                          variant: 'success',
+                          reversedMessage: t.removedFromPlaylist,
+                          reversedVariant: 'undo',
+                          onRedo: () => addHymnToPlaylist(pl.id, idStr),
+                        },
+                      );
                     }
                   }}
                 >
@@ -237,6 +277,12 @@ function HymnRowLinkInner({
                 t.undoAction,
                 () => addHymnToPlaylist(playlistIdToRemoveFrom, idStr),
                 hymn.title,
+                {
+                  variant: 'undo',
+                  reversedMessage: t.addedToPlaylist,
+                  reversedVariant: 'success',
+                  onRedo: () => removeHymnFromPlaylist(playlistIdToRemoveFrom, idStr),
+                },
               );
             }}
           >

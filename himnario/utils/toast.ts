@@ -1,25 +1,36 @@
 /**
- * toast — Single-slot bottom Liquid Glass snackbar notifications over `sonner-native`.
+ * toast — Single-slot bottom full-width snackbar notifications over `sonner-native`.
  *
  * - Always reuses one fixed toast ID so rapid taps update cleanly in place (zero stacking).
  * - Anchored cleanly above the bottom tab bar (or MiniPlayer when active).
- * - Undo snackbars run 4.2 s with a live countdown hairline and bold pill Undo CTA.
+ * - Undo snackbars run 4.6 s with a live countdown hairline and bold Undo CTA.
+ * - Reversible Undo snackbars flip cleanly in place so users can both remove (undo)
+ *   AND fetch an item right back without losing context.
  * - Safe no-op on non-UI/test environments and pairs subtle semantic haptics.
  */
 import React from 'react';
 import { Platform } from 'react-native';
 import { toast } from 'sonner-native';
-import ToastCapsule from '../components/ToastCapsule';
+import ToastCapsule, { type ToastCapsuleVariant } from '../components/ToastCapsule';
 import * as Haptics from './haptics';
 
 const SINGLE_TOAST_ID = 'ebp-status-capsule';
 let toastSequence = 0;
 
+export interface UndoToastOptions {
+  /** Visual variant for the current snackbar ('undo' default for removals, 'success' for additions). */
+  variant?: Extract<ToastCapsuleVariant, 'undo' | 'success'>;
+  /** If provided alongside `onRedo`, tapping Undo flips the snackbar so the user can fetch it back! */
+  reversedMessage?: string;
+  reversedVariant?: Extract<ToastCapsuleVariant, 'undo' | 'success'>;
+  onRedo?: () => void;
+}
+
 export function showSuccessToast(message: string, description?: string) {
   if (Platform.OS !== 'web') {
     Haptics.haptic.success();
   }
-  const duration = 2200;
+  const duration = 2600;
   try {
     toast.custom(
       React.createElement(ToastCapsule, {
@@ -40,7 +51,7 @@ export function showInfoToast(message: string, description?: string) {
   if (Platform.OS !== 'web') {
     Haptics.haptic.selection();
   }
-  const duration = 2200;
+  const duration = 2600;
   try {
     toast.custom(
       React.createElement(ToastCapsule, {
@@ -61,7 +72,7 @@ export function showErrorToast(message: string, description?: string) {
   if (Platform.OS !== 'web') {
     Haptics.haptic.error();
   }
-  const duration = 3000;
+  const duration = 3400;
   try {
     toast.custom(
       React.createElement(ToastCapsule, {
@@ -83,29 +94,68 @@ export function showUndoToast(
   undoLabel: string,
   onUndo: () => void,
   description?: string,
+  options?: UndoToastOptions,
 ) {
-  Haptics.haptic.impact();
-  const duration = 4200;
-  try {
-    toast.custom(
-      React.createElement(ToastCapsule, {
-        variant: 'undo',
-        message,
-        description,
-        durationMs: duration,
-        toastKey: ++toastSequence,
-        action: {
-          label: undoLabel,
-          onPress: () => {
-            Haptics.haptic.tap();
-            onUndo();
-            toast.dismiss(SINGLE_TOAST_ID);
-          },
-        },
-      }),
-      { id: SINGLE_TOAST_ID, duration },
-    );
-  } catch {
-    // Ignore if Toaster is not mounted
+  if (Platform.OS !== 'web') {
+    if (options?.variant === 'success') {
+      Haptics.haptic.success();
+    } else {
+      Haptics.haptic.impact();
+    }
   }
+  const variant = options?.variant ?? 'undo';
+  const duration = 4600;
+  const present = (
+    currentVariant: Extract<ToastCapsuleVariant, 'undo' | 'success'>,
+    currentMessage: string,
+    actionFn: () => void,
+    oppositeVariant?: Extract<ToastCapsuleVariant, 'undo' | 'success'>,
+    oppositeMessage?: string,
+    oppositeFn?: () => void,
+  ) => {
+    try {
+      toast.custom(
+        React.createElement(ToastCapsule, {
+          variant: currentVariant,
+          message: currentMessage,
+          description,
+          durationMs: duration,
+          toastKey: ++toastSequence,
+          action: {
+            label: undoLabel,
+            onPress: () => {
+              if (Platform.OS !== 'web') {
+                Haptics.haptic.tap();
+              }
+              actionFn();
+              if (oppositeMessage && oppositeFn) {
+                present(
+                  oppositeVariant ?? (currentVariant === 'undo' ? 'success' : 'undo'),
+                  oppositeMessage,
+                  oppositeFn,
+                  currentVariant,
+                  currentMessage,
+                  actionFn,
+                );
+              } else {
+                toast.dismiss(SINGLE_TOAST_ID);
+              }
+            },
+          },
+        }),
+        { id: SINGLE_TOAST_ID, duration },
+      );
+    } catch {
+      // Ignore if Toaster is not mounted
+    }
+  };
+
+  present(
+    variant,
+    message,
+    onUndo,
+    options?.reversedVariant,
+    options?.reversedMessage,
+    options?.onRedo,
+  );
 }

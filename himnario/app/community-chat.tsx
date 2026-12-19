@@ -1,11 +1,11 @@
 /**
  * CommunityChatScreen (`/community-chat`) — Full-screen Church Community & Testimonies.
  *
- * Calm, typographic, Apple-editorial design in Himnario El Buen Pastor's Sacred Ink language:
- * - 3 balanced, symmetric cross-free architectural/bookplate SVG channels (`Testimonios`, `Himnos`, `Peticiones`)
- * - Editorial serif prompt masthead with a 2.5pt Sacred Ink left rule (zero heavy gradient boxes)
- * - Airy borderless thread stream with printed-hymnal-slip hymn tags & threaded replies
- * - Crisp iOS Messages–style bottom composer with `+` Hymn Tagging & automatic `hymnId` pre-tagging
+ * Clean, understated native iOS design (iMessage / Apple Forums style):
+ * - Native iOS Segmented Control (`Testimonios` · `Himnos` · `Peticiones`)
+ * - Compact inline count + `Recientes / Populares` sort row (maximizes thread height above keyboard)
+ * - Clean Apple-style hymn link cards & airy borderless replies
+ * - Authentic iOS Messages bottom composer with `+` Hymn Tagging & automatic `hymnId` pre-tagging
  *   when opened from a hymn's "Comentar en Comunidad" action.
  *
  * Powered 100% by existing live Cloudflare Worker endpoints with zero backend schema changes.
@@ -59,7 +59,6 @@ import { seedMemberPreview } from '../utils/memberProfileCache';
 import { showErrorToast, showInfoToast, showSuccessToast } from '../utils/toast';
 import * as Haptics from '../utils/haptics';
 import AppMenuIcon from '../components/AppMenuIcon';
-import CommunityChannelArtwork from '../components/CommunityChannelArtwork';
 import GlassSurface from '../components/GlassSurface';
 import GlassCloseButton from '../components/GlassCloseButton';
 import UserAvatar from '../components/UserAvatar';
@@ -113,6 +112,20 @@ function getComposerPlaceholder(id: CommunityChatChannelId, t: typeof strings.es
       return t.churchChatComposerHymnsPlaceholder;
     case 'church-oracion':
       return t.churchChatComposerPrayerPlaceholder;
+  }
+}
+
+function getEmptyIcon(id: CommunityChatChannelId): {
+  ios: React.ComponentProps<typeof AppMenuIcon>['ios'];
+  android: React.ComponentProps<typeof AppMenuIcon>['android'];
+} {
+  switch (id) {
+    case 'church-testimonios':
+      return { ios: 'bubble.left.and.bubble.right', android: 'forum' };
+    case 'church-himnos':
+      return { ios: 'music.note.list', android: 'library-music' };
+    case 'church-oracion':
+      return { ios: 'text.bubble', android: 'chat-bubble-outline' };
   }
 }
 
@@ -619,18 +632,21 @@ export default function CommunityChatScreen() {
     }
   }, [router]);
 
-  // Unified editorial surface tokens (Warm Archival Paper Light / Pure OLED Dark)
+  // Native iOS surface tokens (Pure OLED Dark / Warm Paper Light)
   const canvasBg = isDarkMode ? '#000000' : '#FAF8F5';
   const surfaceBg = isDarkMode ? '#141416' : '#FFFFFF';
-  const slipBg = isDarkMode ? '#161619' : '#F3EFE8';
-  const inputBg = isDarkMode ? '#1C1C1E' : '#F1EDE6';
-  const primaryInk = isDarkMode ? '#F5F3EF' : '#161412';
+  const slipBg = isDarkMode ? '#161618' : '#F3F0EA';
+  const inputBg = isDarkMode ? '#141416' : '#FFFFFF';
+  const neutralBtnBg = isDarkMode ? '#242426' : '#ECE8E1';
+  const segmentTrackBg = isDarkMode ? '#1C1C1E' : 'rgba(118,118,128,0.12)';
+  const segmentActiveBg = isDarkMode ? '#323236' : '#FFFFFF';
+  const primaryInk = isDarkMode ? '#FFFFFF' : '#161412';
   const mutedInk = isDarkMode ? 'rgba(235,235,245,0.56)' : '#6E6760';
   const dividerColor = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(22,20,18,0.09)';
+  const inputBorderColor = isDarkMode ? 'rgba(255,255,255,0.16)' : 'rgba(22,20,18,0.14)';
   const sacredAccent = isDarkMode ? '#E8B4B6' : theme.primary;
-  const sacredRule = isDarkMode ? '#B85A5E' : theme.primary;
   const avatarBg = isDarkMode ? '#272426' : '#6E1619';
-  const headerBarHeight = insets.top + 50;
+  const headerBarHeight = insets.top + 48;
 
   const words = wordCount(draftBody);
   const canSend =
@@ -641,7 +657,7 @@ export default function CommunityChatScreen() {
     [resolveHymnInfo, taggedHymnId],
   );
 
-  // Render post or reply body + miniature printed-hymnal-slip tag
+  // Render post or reply body + clean Apple-style attached hymn card
   const renderCommentBody = (rawBody: string, isReply = false) => {
     const parsed = parseHymnTagFromBody(rawBody || '');
     const tagged = resolveHymnInfo(parsed.hymnId);
@@ -655,24 +671,42 @@ export default function CommunityChatScreen() {
               router.push(`/hymn/${encodeURIComponent(String(tagged.id))}` as any);
             }}
             style={({ pressed }) => [
-              styles.hymnSlip,
+              styles.hymnLinkCard,
               {
                 backgroundColor: slipBg,
                 borderColor: dividerColor,
-                borderLeftColor: sacredRule,
                 opacity: pressed ? 0.78 : 1,
               },
             ]}
           >
-            <View style={styles.hymnSlipBody}>
-              <Text style={[styles.hymnSlipNum, { color: sacredAccent }]}>
-                {`#${tagged.number}`}
-              </Text>
+            <View
+              style={[
+                styles.hymnLinkIconBox,
+                {
+                  backgroundColor: isDarkMode
+                    ? 'rgba(255,255,255,0.08)'
+                    : 'rgba(110,22,25,0.08)',
+                },
+              ]}
+            >
+              <AppMenuIcon
+                ios="music.note"
+                android="music-note"
+                size={13.5}
+                containerSize={16}
+                weight="semibold"
+                color={isDarkMode ? '#E5E5EA' : theme.primary}
+              />
+            </View>
+            <View style={styles.hymnLinkTextCol}>
               <Text
                 numberOfLines={1}
-                style={[styles.hymnSlipTitle, { color: primaryInk }]}
+                style={[styles.hymnLinkTitle, { color: primaryInk }]}
               >
                 {tagged.title}
+              </Text>
+              <Text style={[styles.hymnLinkNum, { color: mutedInk }]}>
+                {`#${tagged.number}`}
               </Text>
             </View>
             <AppMenuIcon
@@ -931,134 +965,103 @@ export default function CommunityChatScreen() {
     );
   };
 
-  // Top 3-Channel Symmetric Row + Editorial Serif Masthead + Sort Bar
+  // Clean Native iOS Segmented Control + Compact Thread Meta Row
   const listHeader = (
     <View style={[styles.headerContent, IS_IPAD && styles.tabletCenter]}>
-      {/* 1. Balanced 3-Column Bookplate SVG Channel Strip (Zero Horizontal Scroll) */}
-      <View style={styles.channelRow}>
-        {COMMUNITY_CHANNELS.map((ch) => {
-          const selected = activeTab === ch.id;
-          const label = getChannelLabel(ch.id, t);
-          return (
-            <Pressable
-              key={ch.id}
-              onPress={() => {
-                if (activeTab === ch.id) return;
-                Haptics.selectionAsync().catch(() => {});
-                setActiveTab(ch.id);
-              }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              accessibilityLabel={label}
-              style={({ pressed }) => [
-                styles.channelItem,
-                pressed && { opacity: 0.78, transform: [{ scale: 0.96 }] },
-              ]}
-            >
-              <View
-                style={[
-                  styles.channelFrame,
-                  { borderColor: selected ? sacredRule : 'transparent' },
+      {/* 1. Native iOS Segmented Control (Testimonios | Himnos | Peticiones) */}
+      <View style={styles.segmentOuter}>
+        <View
+          accessibilityRole="tablist"
+          style={[styles.segmentTrack, { backgroundColor: segmentTrackBg }]}
+        >
+          {COMMUNITY_CHANNELS.map((ch) => {
+            const selected = activeTab === ch.id;
+            const label = getChannelLabel(ch.id, t);
+            return (
+              <Pressable
+                key={ch.id}
+                onPress={() => {
+                  if (activeTab === ch.id) return;
+                  Haptics.selectionAsync().catch(() => {});
+                  setActiveTab(ch.id);
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                accessibilityLabel={label}
+                style={({ pressed }) => [
+                  styles.segmentBtn,
+                  selected && [
+                    styles.segmentBtnActive,
+                    { backgroundColor: segmentActiveBg },
+                    !isDarkMode && styles.segmentShadowLight,
+                  ],
+                  pressed && !selected && { opacity: 0.65 },
                 ]}
               >
-                <View
+                <Text
+                  numberOfLines={1}
                   style={[
-                    styles.channelArtworkBox,
-                    {
-                      borderColor: dividerColor,
-                      opacity: selected ? 1 : 0.84,
-                    },
+                    styles.segmentLabel,
+                    { color: selected ? primaryInk : mutedInk },
+                    selected && fonts.sansSemiBold,
                   ]}
                 >
-                  <CommunityChannelArtwork
-                    channelId={ch.id}
-                    isDarkMode={isDarkMode}
-                    size={62}
-                  />
-                </View>
-              </View>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.channelLabel,
-                  { color: selected ? primaryInk : mutedInk },
-                  selected && fonts.sansSemiBold,
-                ]}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {/* 2. Serene Editorial Prompt Masthead (Left Sacred Ink Rule, Zero Gradient Box) */}
-      <View style={styles.mastheadWrap}>
-        <View style={[styles.mastheadRuleBlock, { borderLeftColor: sacredRule }]}>
-          <View style={styles.mastheadKickerRow}>
-            <Text style={[styles.mastheadKicker, { color: sacredAccent }]}>
-              {getChannelLabel(activeTab, t)}
-            </Text>
-            <Text style={[styles.mastheadDot, { color: mutedInk }]}>·</Text>
-            <Text style={[styles.mastheadCount, { color: mutedInk }]}>
-              {commentsCount === 1
-                ? t.churchChatMessagesCount_one
-                : t.churchChatMessagesCount_other.replace('{n}', String(commentsCount))}
-            </Text>
-            <View style={{ flex: 1 }} />
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync().catch(() => {});
-                void Linking.openURL('https://himnarioebp.com/terms.html#community').catch(() => {});
-              }}
-              hitSlop={8}
-            >
-              <Text style={[styles.guidelinesLink, { color: mutedInk }]}>
-                {t.churchChatGuidelines}
-              </Text>
-            </Pressable>
-          </View>
-
-          <Text style={[styles.mastheadPrompt, { color: primaryInk }]}>
-            {getChannelPrompt(activeTab, t)}
-          </Text>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
-      {/* 3. Clean Editorial Sort Strip (Recientes / Populares) */}
-      <View style={[styles.sortBar, { borderBottomColor: dividerColor }]}>
-        {(['newest', 'top'] as const).map((mode) => {
-          const active = sortMode === mode;
-          return (
-            <Pressable
-              key={mode}
-              onPress={() => {
-                if (sortMode === mode) return;
-                Haptics.selectionAsync().catch(() => {});
-                setSortMode(mode);
-              }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              style={styles.sortTabBtn}
-            >
-              <Text
-                style={[
-                  styles.sortTabText,
-                  { color: active ? primaryInk : mutedInk },
-                  active && fonts.sansSemiBold,
-                ]}
-              >
-                {mode === 'newest' ? t.churchChatSortRecent : t.churchChatSortPopular}
-              </Text>
-              <View
-                style={[
-                  styles.sortTabIndicator,
-                  { backgroundColor: active ? sacredRule : 'transparent' },
-                ]}
-              />
-            </Pressable>
-          );
-        })}
+      {/* 2. Quiet 1-line Channel Topic (only when messages exist so empty state doesn't duplicate it) */}
+      {comments.length > 0 ? (
+        <Text style={[styles.topicLine, { color: mutedInk }]}>
+          {getChannelPrompt(activeTab, t)}
+        </Text>
+      ) : null}
+
+      {/* 3. Compact Meta & Sort Row (0 messages · Recent | Popular) */}
+      <View style={[styles.metaSortRow, { borderBottomColor: dividerColor }]}>
+        <Text style={[styles.metaCountText, { color: mutedInk }]}>
+          {commentsCount === 1
+            ? t.churchChatMessagesCount_one
+            : t.churchChatMessagesCount_other.replace('{n}', String(commentsCount))}
+        </Text>
+
+        <View style={styles.sortInlineGroup}>
+          {(['newest', 'top'] as const).map((mode, idx) => {
+            const active = sortMode === mode;
+            return (
+              <React.Fragment key={mode}>
+                {idx > 0 ? (
+                  <Text style={[styles.sortSep, { color: dividerColor }]}>·</Text>
+                ) : null}
+                <Pressable
+                  onPress={() => {
+                    if (sortMode === mode) return;
+                    Haptics.selectionAsync().catch(() => {});
+                    setSortMode(mode);
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  style={({ pressed }) => [pressed && { opacity: 0.6 }]}
+                >
+                  <Text
+                    style={[
+                      styles.sortInlineLabel,
+                      { color: active ? primaryInk : mutedInk },
+                      active && fonts.sansSemiBold,
+                    ]}
+                  >
+                    {mode === 'newest' ? t.churchChatSortRecent : t.churchChatSortPopular}
+                  </Text>
+                </Pressable>
+              </React.Fragment>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -1113,42 +1116,39 @@ export default function CommunityChatScreen() {
               </View>
             ) : comments.length === 0 ? (
               <View style={styles.stateBox}>
-                <View style={[styles.emptyArtworkFrame, { borderColor: dividerColor }]}>
-                  <CommunityChannelArtwork
-                    channelId={activeTab}
-                    isDarkMode={isDarkMode}
-                    size={68}
-                  />
-                </View>
+                <AppMenuIcon
+                  ios={getEmptyIcon(activeTab).ios}
+                  android={getEmptyIcon(activeTab).android}
+                  size={30}
+                  containerSize={36}
+                  weight="regular"
+                  color={isDarkMode ? 'rgba(235,235,245,0.28)' : 'rgba(22,20,18,0.24)'}
+                />
                 <Text style={[styles.emptyTitle, { color: primaryInk }]}>
                   {t.churchChatEmptyTitle}
                 </Text>
                 <Text style={[styles.emptyBody, { color: mutedInk }]}>
-                  {t.churchChatEmptyBody}
+                  {getChannelPrompt(activeTab, t)}
                 </Text>
-                <Pressable
-                  onPress={() => {
-                    if (!user) {
-                      openAuthSheet();
-                    } else {
-                      inputRef.current?.focus();
-                    }
-                  }}
-                  style={({ pressed }) => [
-                    styles.retryPill,
-                    { backgroundColor: isDarkMode ? '#F5F3EF' : theme.primary },
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.retryPillText,
-                      { color: isDarkMode ? '#141211' : theme.onPrimary },
+                {!user ? (
+                  <Pressable
+                    onPress={() => openAuthSheet()}
+                    style={({ pressed }) => [
+                      styles.retryPill,
+                      { backgroundColor: isDarkMode ? '#F5F3EF' : theme.primary },
+                      pressed && { opacity: 0.85 },
                     ]}
                   >
-                    {user ? t.churchChatStartWriting : t.authSignIn}
-                  </Text>
-                </Pressable>
+                    <Text
+                      style={[
+                        styles.retryPillText,
+                        { color: isDarkMode ? '#141211' : theme.onPrimary },
+                      ]}
+                    >
+                      {t.authSignIn}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : (
               <>
@@ -1236,15 +1236,28 @@ export default function CommunityChatScreen() {
                     { backgroundColor: slipBg, borderColor: dividerColor },
                   ]}
                 >
-                  <AppMenuIcon ios="music.note" android="music-note" size={11.5} color={sacredAccent} />
+                  <AppMenuIcon
+                    ios="music.note"
+                    android="music-note"
+                    size={12}
+                    containerSize={14}
+                    weight="semibold"
+                    color={mutedInk}
+                  />
                   <Text
-                    style={[styles.composerContextText, { color: sacredAccent }]}
+                    style={[styles.composerContextText, { color: primaryInk }]}
                     numberOfLines={1}
                   >
-                    {`${taggedHymnInfo.number} · ${taggedHymnInfo.title}`}
+                    {`#${taggedHymnInfo.number} · ${taggedHymnInfo.title}`}
                   </Text>
                   <Pressable onPress={() => setTaggedHymnId(null)} hitSlop={8}>
-                    <AppMenuIcon ios="xmark" android="close" size={11.5} color={mutedInk} />
+                    <AppMenuIcon
+                      ios="xmark.circle.fill"
+                      android="cancel"
+                      size={14}
+                      containerSize={16}
+                      color={mutedInk}
+                    />
                   </Pressable>
                 </View>
               ) : null}
@@ -1282,19 +1295,18 @@ export default function CommunityChatScreen() {
                 style={({ pressed }) => [
                   styles.plusBtn,
                   {
-                    backgroundColor: taggedHymnId ? sacredRule : inputBg,
-                    borderColor: taggedHymnId ? 'transparent' : dividerColor,
-                    opacity: pressed ? 0.7 : 1,
+                    backgroundColor: neutralBtnBg,
+                    opacity: pressed ? 0.65 : 1,
                   },
                 ]}
               >
                 <AppMenuIcon
                   ios={taggedHymnId ? 'music.note' : 'plus'}
                   android={taggedHymnId ? 'music-note' : 'add'}
-                  size={16}
+                  size={16.5}
                   containerSize={20}
-                  weight="semibold"
-                  color={taggedHymnId ? '#FFFFFF' : primaryInk}
+                  weight="medium"
+                  color={primaryInk}
                 />
               </Pressable>
             ) : null}
@@ -1304,7 +1316,7 @@ export default function CommunityChatScreen() {
                 styles.composerInputShell,
                 {
                   backgroundColor: inputBg,
-                  borderColor: dividerColor,
+                  borderColor: inputBorderColor,
                 },
               ]}
             >
@@ -1434,7 +1446,36 @@ export default function CommunityChatScreen() {
             {t.churchChatTitle}
           </Text>
 
-          <View style={styles.topBarSpacer} />
+          <GlassSurface
+            glassEffectStyle="regular"
+            isInteractive
+            intensity={64}
+            style={[
+              styles.backCircle,
+              !IS_IOS && {
+                backgroundColor: isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(22,20,18,0.06)',
+              },
+            ]}
+          >
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                void Linking.openURL('https://himnarioebp.com/terms.html#community').catch(() => {});
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t.churchChatGuidelines}
+              style={({ pressed }) => [styles.backHit, pressed && { opacity: 0.65 }]}
+            >
+              <AppMenuIcon
+                ios="info.circle"
+                android="info-outline"
+                size={18}
+                containerSize={21}
+                weight="medium"
+                color={primaryInk}
+              />
+            </Pressable>
+          </GlassSurface>
         </View>
       </View>
 
@@ -1612,7 +1653,7 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
   },
   topBarInner: {
-    height: 50,
+    height: 48,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1637,117 +1678,78 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     flex: 1,
   },
-  topBarSpacer: {
-    width: 36,
-  },
   headerContent: {
-    paddingTop: 14,
+    paddingTop: 10,
   },
-  // Symmetric 3-column channel row (zero scroll, balanced across all widths)
-  channelRow: {
+  // Native iOS Segmented Control
+  segmentOuter: {
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+  },
+  segmentTrack: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-evenly',
-    paddingHorizontal: 18,
-    paddingBottom: 16,
+    alignItems: 'center',
+    height: 36,
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    padding: 3,
+    gap: 2,
   },
-  channelItem: {
+  segmentBtn: {
     flex: 1,
-    alignItems: 'center',
-    gap: 6,
-  },
-  channelFrame: {
-    width: 70,
-    height: 70,
-    borderRadius: 20,
+    height: '100%',
+    borderRadius: 8,
     borderCurve: 'continuous',
-    borderWidth: 2,
-    padding: 2,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 6,
   },
-  channelArtworkBox: {
-    width: 62,
-    height: 62,
-    borderRadius: 16,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
+  segmentBtnActive: {},
+  segmentShadowLight: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 1,
   },
-  channelLabel: {
+  segmentLabel: {
     ...fonts.sansMedium,
-    fontSize: 12.5,
-    letterSpacing: -0.1,
-    textAlign: 'center',
+    fontSize: 13.5,
+    letterSpacing: -0.15,
   },
-  // Editorial serif masthead
-  mastheadWrap: {
+  topicLine: {
+    ...fonts.sansRegular,
+    fontSize: 13.5,
+    lineHeight: 19,
     paddingHorizontal: 18,
-    paddingTop: 4,
-    paddingBottom: 16,
+    paddingBottom: 8,
   },
-  mastheadRuleBlock: {
-    borderLeftWidth: 2.5,
-    paddingLeft: 14,
-    gap: 6,
-  },
-  mastheadKickerRow: {
+  metaSortRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  mastheadKicker: {
-    ...fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 1.0,
-    textTransform: 'uppercase',
-  },
-  mastheadDot: {
-    fontSize: 12,
-  },
-  mastheadCount: {
-    ...fonts.sansMedium,
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
-  },
-  guidelinesLink: {
-    ...fonts.sansMedium,
-    fontSize: 12,
-    textDecorationLine: 'underline',
-  },
-  mastheadPrompt: {
-    ...fonts.regular,
-    fontSize: 18.5,
-    lineHeight: 25.5,
-    letterSpacing: -0.2,
-  },
-  // Underlined editorial sort bar
-  sortBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 18,
-    gap: 22,
+    paddingTop: 2,
+    paddingBottom: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  sortTabBtn: {
-    paddingTop: 4,
-    paddingBottom: 10,
-    position: 'relative',
+  metaCountText: {
+    ...fonts.sansRegular,
+    fontSize: 12.5,
+    fontVariant: ['tabular-nums'],
   },
-  sortTabText: {
+  sortInlineGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sortSep: {
+    fontSize: 13,
+  },
+  sortInlineLabel: {
     ...fonts.sansMedium,
-    fontSize: 14,
+    fontSize: 13,
     letterSpacing: -0.1,
-  },
-  sortTabIndicator: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 2,
-    borderRadius: 1,
   },
   // Feed
   feedContainer: {
@@ -1804,34 +1806,38 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 2,
   },
-  hymnSlip: {
+  hymnLinkCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 10,
-    paddingVertical: 9,
-    paddingLeft: 12,
-    paddingRight: 10,
-    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 12,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
-    borderLeftWidth: 3,
   },
-  hymnSlipBody: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 7,
+  hymnLinkIconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  hymnLinkTextCol: {
     flex: 1,
+    gap: 1,
   },
-  hymnSlipNum: {
-    ...fonts.bold,
-    fontSize: 13.5,
-    fontVariant: ['tabular-nums'],
-  },
-  hymnSlipTitle: {
-    ...fonts.semiBold,
+  hymnLinkTitle: {
+    ...fonts.sansSemiBold,
     fontSize: 14,
-    flex: 1,
+    letterSpacing: -0.15,
+  },
+  hymnLinkNum: {
+    ...fonts.sansRegular,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
   postBodyText: {
     ...fonts.sansRegular,
@@ -1904,30 +1910,23 @@ const styles = StyleSheet.create({
   stateBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 48,
-    paddingHorizontal: 24,
-    gap: 10,
-  },
-  emptyArtworkFrame: {
-    width: 68,
-    height: 68,
-    borderRadius: 18,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-    marginBottom: 4,
+    paddingVertical: 40,
+    paddingHorizontal: 28,
+    gap: 8,
   },
   emptyTitle: {
-    ...fonts.semiBold,
-    fontSize: 19,
+    ...fonts.sansSemiBold,
+    fontSize: 16,
+    letterSpacing: -0.2,
     textAlign: 'center',
+    marginTop: 2,
   },
   emptyBody: {
     ...fonts.sansRegular,
-    fontSize: 14.5,
-    lineHeight: 20.5,
+    fontSize: 14,
+    lineHeight: 20,
     textAlign: 'center',
-    maxWidth: 300,
+    maxWidth: 295,
   },
   retryPill: {
     marginTop: 6,
@@ -1972,14 +1971,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
-    maxWidth: '90%',
+    maxWidth: '92%',
   },
   composerContextText: {
     ...fonts.sansMedium,
-    fontSize: 12.5,
+    fontSize: 13,
+    letterSpacing: -0.1,
     flexShrink: 1,
   },
   wordCountText: {
@@ -1993,13 +1994,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   plusBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
+    marginBottom: 3,
   },
   composerInputShell: {
     flex: 1,
@@ -2008,15 +2008,15 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingLeft: 14,
     paddingRight: 5,
-    paddingVertical: 5,
-    borderRadius: 22,
+    paddingVertical: 4,
+    borderRadius: 20,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
   },
   composerInput: {
     ...fonts.sansRegular,
     flex: 1,
-    fontSize: 15,
+    fontSize: 15.5,
     lineHeight: 20,
     maxHeight: 96,
     paddingVertical: 6,
@@ -2028,14 +2028,15 @@ const styles = StyleSheet.create({
   },
   composerGuestText: {
     ...fonts.sansRegular,
-    fontSize: 15,
+    fontSize: 15.5,
   },
   sendBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 1,
   },
   // Hymn tag picker modal
   modalRoot: {

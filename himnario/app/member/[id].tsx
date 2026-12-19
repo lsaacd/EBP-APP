@@ -110,7 +110,7 @@ export default function MemberProfileScreen() {
 
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { theme, isDarkMode } = useTheme();
+  const { isDarkMode } = useTheme();
   const { language, hymnLanguage, t } = useLanguage();
   const { user, openAuthSheet } = useAuth();
   const { favoriteIds: myFavoriteIds } = useFavorites();
@@ -815,33 +815,6 @@ export default function MemberProfileScreen() {
     user,
   ]);
 
-  const openFallbackPreviewMenu = useCallback(() => {
-    Haptics.selectionAsync();
-    Alert.alert(t.profilePreviewBannerHint, undefined, [
-      {
-        text: `${previewAs === 'friend' ? '✓ ' : ''}${t.profilePreviewAsFriend}`,
-        onPress: () => setPreviewAs('friend'),
-      },
-      {
-        text: `${previewAs === 'public' ? '✓ ' : ''}${t.profilePreviewAsPublic}`,
-        onPress: () => setPreviewAs('public'),
-      },
-      {
-        text: t.profilePrivacyShortcut,
-        onPress: () => router.push('/my-profile/friends' as any),
-      },
-      { text: t.cancel, style: 'cancel' },
-    ]);
-  }, [
-    previewAs,
-    router,
-    t.cancel,
-    t.profilePreviewAsFriend,
-    t.profilePreviewAsPublic,
-    t.profilePreviewBannerHint,
-    t.profilePrivacyShortcut,
-  ]);
-
   const openOtherMember = useCallback(
     (person: ChurchMemberProfile) => {
       Haptics.selectionAsync();
@@ -1173,135 +1146,89 @@ export default function MemberProfileScreen() {
           </View>
         ) : (
           <>
-            {/* ── Prominent, Unmistakable Self-Preview Audience Switcher ── */}
+            {/* ── Compact Borderless Native iOS Self-Preview Segmented Switcher ── */}
             {isSelf && user ? (
-              <View
-                style={[
-                  styles.selfPreviewBanner,
-                  {
-                    backgroundColor: isDarkMode ? '#18181B' : '#FFFFFF',
-                    borderColor: isDarkMode
-                      ? 'rgba(232,180,182,0.28)'
-                      : 'rgba(110,22,25,0.22)',
-                  },
-                ]}
-              >
-                <View style={styles.selfPreviewTopRow}>
-                  <View style={styles.selfPreviewEyebrowWrap}>
-                    <AppMenuIcon
-                      ios="eye.fill"
-                      android="visibility"
-                      color={isDarkMode ? '#E8B4B6' : theme.primary}
-                      size={13}
-                      containerSize={15}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.selfPreviewEyebrow,
-                        { color: isDarkMode ? '#E8B4B6' : theme.primary },
-                      ]}
+              <View style={styles.previewControlWrap}>
+                {swiftUI?.ui.Picker ? (() => {
+                  const { Host, Picker: SwiftPicker, Text: SwiftText } = swiftUI.ui;
+                  const { pickerStyle, tag } = swiftUI.modifiers;
+                  return (
+                    <Host
+                      style={styles.nativeSegmentedHost}
+                      colorScheme={isDarkMode ? 'dark' : 'light'}
+                      seedColor={primaryInk}
                     >
-                      {t.profilePreviewEyebrow}
-                    </Text>
-                  </View>
-
-                  <Pressable
-                    accessibilityRole="button"
-                    hitSlop={8}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      router.push('/my-profile/friends' as any);
-                    }}
-                    style={({ pressed }) => [
-                      styles.selfPreviewPrivacyBtn,
-                      pressed && { opacity: 0.65 },
+                      <SwiftPicker
+                        label={t.profilePreviewAsFriend}
+                        selection={previewAs}
+                        onSelectionChange={(next) => {
+                          if (
+                            (next === 'friend' || next === 'public') &&
+                            next !== previewAs
+                          ) {
+                            Haptics.selectionAsync();
+                            setPreviewAs(next);
+                          }
+                        }}
+                        modifiers={[pickerStyle('segmented')]}
+                      >
+                        <SwiftText modifiers={[tag('friend')]}>
+                          {t.profilePreviewAsFriend}
+                        </SwiftText>
+                        <SwiftText modifiers={[tag('public')]}>
+                          {t.profilePreviewAsPublic}
+                        </SwiftText>
+                      </SwiftPicker>
+                    </Host>
+                  );
+                })() : (
+                  <View
+                    accessibilityRole="tablist"
+                    style={[
+                      styles.fallbackSegmentTrack,
+                      {
+                        backgroundColor: isDarkMode
+                          ? 'rgba(255,255,255,0.10)'
+                          : 'rgba(120,120,128,0.12)',
+                      },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.selfPreviewPrivacyText,
-                        { color: isDarkMode ? '#E8B4B6' : theme.primary },
-                      ]}
-                    >
-                      {t.profilePrivacyShortcut}
-                    </Text>
-                    <AppMenuIcon
-                      ios="chevron.right"
-                      android="chevron-right"
-                      color={isDarkMode ? '#E8B4B6' : theme.primary}
-                      size={10.5}
-                      containerSize={12}
-                      weight="semibold"
-                    />
-                  </Pressable>
-                </View>
-
-                <View
-                  style={[
-                    styles.selfPreviewSegmentTrack,
-                    {
-                      backgroundColor: isDarkMode
-                        ? 'rgba(255,255,255,0.08)'
-                        : 'rgba(22,20,18,0.06)',
-                    },
-                  ]}
-                >
-                  {(['friend', 'public'] as const).map((mode) => {
-                    const active = previewAs === mode;
-                    return (
-                      <Pressable
-                        key={mode}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: active }}
-                        onPress={() => {
-                          if (previewAs === mode) return;
-                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                          setPreviewAs(mode);
-                        }}
-                        style={({ pressed }) => [
-                          styles.selfPreviewSegmentBtn,
-                          active && [
-                            styles.selfPreviewSegmentActive,
-                            { backgroundColor: accentBtnBg },
-                          ],
-                          pressed && !active && { opacity: 0.72 },
-                        ]}
-                      >
-                        <AppMenuIcon
-                          ios={mode === 'friend' ? 'person.2.fill' : 'globe'}
-                          android={mode === 'friend' ? 'people' : 'public'}
-                          color={active ? accentBtnText : mutedText}
-                          size={14}
-                          containerSize={16}
-                          weight={active ? 'semibold' : 'medium'}
-                        />
-                        <Text
-                          numberOfLines={1}
+                    {(['friend', 'public'] as const).map((mode) => {
+                      const active = previewAs === mode;
+                      return (
+                        <Pressable
+                          key={mode}
+                          accessibilityRole="tab"
+                          accessibilityState={{ selected: active }}
+                          onPress={() => {
+                            if (previewAs === mode) return;
+                            Haptics.selectionAsync();
+                            setPreviewAs(mode);
+                          }}
                           style={[
-                            styles.selfPreviewSegmentText,
-                            { color: active ? accentBtnText : mutedText },
-                            active && fonts.sansBold,
+                            styles.fallbackSegmentPill,
+                            active && {
+                              backgroundColor: isDarkMode ? '#2C2C2E' : '#FFFFFF',
+                            },
                           ]}
                         >
-                          {mode === 'friend'
-                            ? t.profilePreviewAsFriend
-                            : t.profilePreviewAsPublic}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <Text style={[styles.selfPreviewSummary, { color: mutedText }]}>
-                  {previewAs === 'friend'
-                    ? user.shareFavoritesWithFriends !== false
-                      ? t.profilePreviewFriendSummaryAll
-                      : t.profilePreviewFriendSummaryNoFavs
-                    : user.showChurchLocation || user.directoryVisibleToAll
-                      ? t.profilePreviewPublicSummary
-                      : t.profilePreviewPublicHiddenChurch}
-                </Text>
+                          <Text
+                            numberOfLines={1}
+                            style={{
+                              ...fonts.sansSemiBold,
+                              fontSize: 13.5,
+                              color: active ? primaryInk : mutedText,
+                            }}
+                          >
+                            {mode === 'friend'
+                              ? t.profilePreviewAsFriend
+                              : t.profilePreviewAsPublic}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
               </View>
             ) : null}
 
@@ -2327,78 +2254,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  selfPreviewBanner: {
-    marginHorizontal: 18,
-    marginTop: 2,
+  previewControlWrap: {
+    width: '100%',
+    maxWidth: 288,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
     marginBottom: 14,
-    borderRadius: 18,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 10,
-  },
-  selfPreviewTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  selfPreviewEyebrowWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-  },
-  selfPreviewEyebrow: {
-    ...fonts.sansBold,
-    fontSize: 10.5,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    flexShrink: 1,
-  },
-  selfPreviewPrivacyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  selfPreviewPrivacyText: {
-    ...fonts.sansSemiBold,
-    fontSize: 12,
-  },
-  selfPreviewSegmentTrack: {
-    flexDirection: 'row',
-    borderRadius: 12,
-    borderCurve: 'continuous',
-    padding: 3,
-    gap: 3,
-  },
-  selfPreviewSegmentBtn: {
-    flex: 1,
-    height: 36,
-    borderRadius: 9.5,
-    borderCurve: 'continuous',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-  },
-  selfPreviewSegmentActive: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  selfPreviewSegmentText: {
-    ...fonts.sansMedium,
-    fontSize: 13.5,
-  },
-  selfPreviewSummary: {
-    ...fonts.sansRegular,
-    fontSize: 12.5,
-    lineHeight: 17.5,
   },
   identityBlock: {
     paddingHorizontal: 24,

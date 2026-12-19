@@ -108,7 +108,6 @@ test('Shared Playlists are retired across stores and screens', () => {
 test('3-channel Comunidad, Hymn bridge, Amistades QR/search, and Iglesia self-preview are wired cleanly', () => {
   const chatSrc = readRepo('himnario/app/community-chat.tsx');
   const cardSrc = readRepo('himnario/components/CommunityChatShowcaseCard.tsx');
-  const svgSrc = readRepo('himnario/components/CommunityChannelArtwork.tsx');
   const hymnSrc = readRepo('himnario/app/hymn/[id].tsx');
   const playerSrc = readRepo('himnario/components/MusicPlayer.tsx');
   const hubSrc = readRepo('himnario/components/screens/CommunityHub.tsx');
@@ -117,13 +116,12 @@ test('3-channel Comunidad, Hymn bridge, Amistades QR/search, and Iglesia self-pr
   const friendsPanelSrc = readRepo('himnario/components/FriendsPanel.tsx');
   const qrSrc = readRepo('himnario/components/MyProfileQrModal.tsx');
 
-  // 3-channel editorial SVGs + hymnId pre-tag support, zero AI gradients
-  assert.doesNotMatch(chatSrc, /expo-linear-gradient|useTopHymns|VerseDiscussionSheet/);
-  assert.doesNotMatch(cardSrc, /expo-linear-gradient|useTopHymns/);
-  assert.match(chatSrc, /CommunityChannelArtwork/);
+  // 3-channel native iOS segmented control + hymnId pre-tag support, zero clip-art/AI gradients
+  assert.doesNotMatch(chatSrc, /expo-linear-gradient|useTopHymns|VerseDiscussionSheet|CommunityChannelArtwork/);
+  assert.doesNotMatch(cardSrc, /expo-linear-gradient|useTopHymns|CommunityChannelArtwork/);
+  assert.match(chatSrc, /accessibilityRole="tablist"/);
   assert.match(chatSrc, /hymnId\?: string/);
-  assert.match(cardSrc, /CommunityChannelArtwork/);
-  assert.match(svgSrc, /useId\(/);
+  assert.match(cardSrc, /accessibilityRole="tablist"/);
 
   // Per-hymn comments bridged to Comunidad -> Himnos (likes kept, empty sheet removed)
   assert.doesNotMatch(hymnSrc, /VerseDiscussionSheet/);
@@ -139,10 +137,13 @@ test('3-channel Comunidad, Hymn bridge, Amistades QR/search, and Iglesia self-pr
   assert.match(friendsPanelSrc, /friendsSearchChurchPlaceholder/);
   assert.match(qrSrc, /buildQrPath/);
 
-  // Iglesia "Cómo te ven otros" card + prominent segmented Como amistad switcher
+  // Iglesia clean Apple Maps card + "Cómo te ven otros" card + native segmented self-preview
   assert.match(hubSrc, /churchTabHowOthersSeeYou/);
   assert.match(hubSrc, /openSelfPreview\('friend'\)/);
   assert.match(hubSrc, /openSelfPreview\('public'\)/);
-  assert.match(memberSrc, /selfPreviewSegmentTrack/);
-  assert.match(memberSrc, /profilePreviewEyebrow/);
+  assert.doesNotMatch(hubSrc, /churchTabMapBadge|mapLiveDot|mapCountChip|mapOpenPill/);
+  assert.match(memberSrc, /previewControlWrap/);
+  assert.match(memberSrc, /profilePreviewAsFriend/);
+  assert.match(memberSrc, /profilePreviewAsPublic/);
+  assert.doesNotMatch(memberSrc, /selfPreviewBanner|profilePreviewEyebrow/);
 });

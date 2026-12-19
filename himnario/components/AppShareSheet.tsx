@@ -384,19 +384,30 @@ export function AppShareContent({
         </View>
       )}
 
-      {/* Status Toast when copied */}
+      {/* Status Banner when copied */}
       {statusMessage && (
         <View
           style={[
             styles.statusBanner,
             {
-              backgroundColor: theme.primary + '18',
-              borderColor: theme.primary + '38',
+              backgroundColor: isDarkMode ? '#F5F1EA' : '#1C191A',
+              borderColor: isDarkMode
+                ? 'rgba(255,255,255,0.72)'
+                : 'rgba(255,255,255,0.14)',
             },
           ]}
         >
-          <MaterialIcons name="check-circle" size={16} color={theme.primary} />
-          <Text style={[styles.statusText, { color: theme.primary }]}>
+          <MaterialIcons
+            name="check-circle"
+            size={20}
+            color={isDarkMode ? '#1D8A4E' : '#4ADE80'}
+          />
+          <Text
+            style={[
+              styles.statusText,
+              { color: isDarkMode ? '#171312' : '#FFFFFF' },
+            ]}
+          >
             {statusMessage}
           </Text>
         </View>
@@ -744,15 +755,18 @@ const styles = StyleSheet.create({
   statusBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    gap: 10,
+    minHeight: 48,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
   },
   statusText: {
     ...fonts.sansSemiBold,
-    fontSize: 13,
+    fontSize: 15,
+    flex: 1,
   },
   optionsList: {
     gap: 8,

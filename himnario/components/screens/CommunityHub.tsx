@@ -5,7 +5,7 @@
  * - Stretchy full-bleed Templo Mayor SVG hero extending seamlessly behind the status bar
  *   (zero overscroll gap/spinner, 120Hz parallax, generous sky headroom above the crown,
  *   centered motto + "Read identity & purpose" chip, melting softly into the page surface).
- * - Web-inspired live Apple Maps Bento Card showing verified church pins & user's home
+ * - Live muted Apple Maps card showing verified church pins & user's home
  *   church -> 1-tap open into `/churches`.
  * - 1-tap inset-grouped hub for Comunidad (Amistades, Notificaciones with live badges),
  *   Mi Servicio y Perfil (Mi iglesia, Ministerio, Coro, Bloqueados), and Admin Moderation.
@@ -47,7 +47,6 @@ import { churchDisplayName } from '../../utils/churchName';
 import * as Haptics from '../../utils/haptics';
 import TemploMayorArtwork from '../TemploMayorArtwork';
 import AppMenuIcon from '../AppMenuIcon';
-import GlassSurface from '../GlassSurface';
 import CommunityChatShowcaseCard from '../CommunityChatShowcaseCard';
 import UserAvatar from '../UserAvatar';
 import TabSwipeWrapper from '../TabSwipeWrapper';
@@ -237,8 +236,7 @@ export default function CommunityHub() {
     };
   }, [api]);
 
-  // Compute balanced regional framing with generous margins so pins sit in the
-  // optical center clear of both top-right glass badge and bottom card melt gradient.
+  // Compute balanced regional framing so pins sit centered above the bottom fade.
   const mapRegion = useMemo<Region>(() => {
     if (previewChurches.length >= 2) {
       const lats = previewChurches.map((c) => c.lat);
@@ -370,12 +368,15 @@ export default function CommunityHub() {
   const cardBorder = isDarkMode
     ? 'rgba(255,255,255,0.10)'
     : 'rgba(0,0,0,0.06)';
-  const mapCtaBg = isDarkMode ? '#FDF9F2' : theme.primary;
-  const mapCtaInk = isDarkMode ? '#141211' : theme.onPrimary;
   const mapCountLabel =
     previewChurches.length === 1
       ? t.churchTabMapCount_one
       : t.churchTabMapCount_other.replace('{n}', String(previewChurches.length));
+  const chevronColor = isDarkMode
+    ? 'rgba(235,235,245,0.34)'
+    : 'rgba(60,60,67,0.34)';
+  const pressedRowBg = isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+  const actionTintColor = isDarkMode ? '#FFFFFF' : theme.primary;
   const textColor = isDarkMode ? '#FFFFFF' : '#111111';
   const mutedColor = isDarkMode ? 'rgba(235,235,245,0.62)' : '#6E6E73';
   const sectionLabelColor = isDarkMode ? 'rgba(235,235,245,0.58)' : '#6E6E73';
@@ -589,19 +590,23 @@ export default function CommunityHub() {
 
         {/* ─── Content Below the Seamless Hero Melt ─── */}
         <View style={[styles.sectionsWrap, IS_IPAD && styles.tabletCenter]}>
-          {/* 1. Apple Maps Muted Bento Card (Verified Congregations -> /churches) */}
+          {/* 1. Apple Maps Card (Verified Congregations -> /churches) */}
           <Pressable
             onPress={openChurchesMap}
             accessibilityRole="button"
-            accessibilityLabel={t.churchTabSearchPlaceholder}
+            accessibilityLabel={
+              user?.churchName
+                ? `${t.churchTabExploreMap}, ${churchDisplayName(user.churchName)}`
+                : t.churchTabExploreMap
+            }
             style={({ pressed }) => [
-              styles.mapBentoCard,
+              styles.mapCard,
               {
                 backgroundColor: cardBg,
                 borderColor: cardBorder,
               },
               isDarkMode ? styles.cardShadowDark : styles.cardShadowLight,
-              pressed && { opacity: 0.94, transform: [{ scale: 0.988 }] },
+              pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] },
             ]}
           >
             <View style={styles.mapCanvasWrap} pointerEvents="none">
@@ -611,7 +616,7 @@ export default function CommunityHub() {
                 initialRegion={mapRegion}
                 mapType={IS_IOS ? 'mutedStandard' : 'standard'}
                 userInterfaceStyle={isDarkMode ? 'dark' : 'light'}
-                mapPadding={{ top: 14, right: 14, bottom: 26, left: 14 }}
+                mapPadding={{ top: 14, right: 14, bottom: 20, left: 14 }}
                 showsBuildings
                 showsPointsOfInterests={false}
                 scrollEnabled={false}
@@ -647,97 +652,50 @@ export default function CommunityHub() {
                 })}
               </MapView>
 
-              {/* Soft bottom melt from muted map directly into card footer (Apple Weather / Place Card polish) */}
+              {/* Soft bottom melt from muted map into card footer */}
               <LinearGradient
                 colors={[cardBgTransparent, cardBg]}
                 locations={[0, 1]}
                 style={styles.mapBottomFade}
                 pointerEvents="none"
               />
-
-              {/* Compact top-right live count glass chip (clear of coastline & pins) */}
-              {previewChurches.length > 0 ? (
-                <GlassSurface
-                  glassEffectStyle="regular"
-                  intensity={70}
-                  tonalColor={
-                    isDarkMode ? 'rgba(28,28,32,0.84)' : 'rgba(255,255,255,0.88)'
-                  }
-                  style={[
-                    styles.mapCountChip,
-                    {
-                      borderColor: isDarkMode
-                        ? 'rgba(255,255,255,0.16)'
-                        : 'rgba(0,0,0,0.08)',
-                      backgroundColor: IS_IOS
-                        ? undefined
-                        : isDarkMode
-                          ? 'rgba(28,28,32,0.88)'
-                          : 'rgba(255,255,255,0.92)',
-                    },
-                  ]}
-                >
-                  <View style={styles.mapLiveDot} />
-                  <Text
-                    style={[
-                      styles.mapCountText,
-                      { color: isDarkMode ? '#FFFFFF' : '#1C1C1E' },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {mapCountLabel}
-                  </Text>
-                </GlassSurface>
-              ) : null}
             </View>
 
-            {/* Seamless Bento Footer */}
-            <View style={styles.mapBentoFoot}>
+            {/* Clean Native iOS Footer */}
+            <View style={styles.mapFoot}>
               <View style={styles.mapFootTextCol}>
-                <View style={styles.mapFootEyebrowRow}>
-                  <View
-                    style={[
-                      styles.mapEyebrowDot,
-                      { backgroundColor: isDarkMode ? '#F4C7C9' : theme.primary },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.mapFootEyebrow,
-                      { color: isDarkMode ? '#F4C7C9' : theme.primary },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {t.churchTabMapBadge}
-                  </Text>
-                </View>
                 <Text
                   style={[styles.mapFootTitle, { color: textColor }]}
                   numberOfLines={1}
                 >
-                  {t.churchTabSearchPlaceholder}
+                  {t.churchTabExploreMap}
                 </Text>
                 <Text
                   style={[styles.mapFootSub, { color: mutedColor }]}
                   numberOfLines={1}
                 >
                   {user?.churchName
-                    ? `${t.churchTabYourChurchPrefix} · ${churchDisplayName(user.churchName)}`
+                    ? churchDisplayName(user.churchName)
                     : t.churchTabMapSubtitle}
                 </Text>
               </View>
 
-              <View style={[styles.mapOpenPill, { backgroundColor: mapCtaBg }]}>
-                <Text style={[styles.mapOpenPillText, { color: mapCtaInk }]}>
-                  {t.churchTabExplore}
-                </Text>
+              <View style={styles.mapFootTrailing}>
+                {previewChurches.length > 0 ? (
+                  <Text
+                    style={[styles.mapFootCount, { color: mutedColor }]}
+                    numberOfLines={1}
+                  >
+                    {mapCountLabel}
+                  </Text>
+                ) : null}
                 <AppMenuIcon
-                  ios="arrow.up.right"
-                  android="north-east"
-                  size={12}
-                  containerSize={14}
-                  weight="bold"
-                  color={mapCtaInk}
+                  ios="chevron.right"
+                  android="chevron-right"
+                  size={13}
+                  containerSize={16}
+                  weight="semibold"
+                  color={chevronColor}
                 />
               </View>
             </View>
@@ -801,17 +759,13 @@ export default function CommunityHub() {
                   accessibilityLabel={t.profileViewAsAction}
                   style={({ pressed }) => [
                     styles.profilePreviewTop,
-                    pressed && {
-                      backgroundColor: isDarkMode
-                        ? 'rgba(255,255,255,0.05)'
-                        : 'rgba(110,22,25,0.04)',
-                    },
+                    pressed && { backgroundColor: pressedRowBg },
                   ]}
                 >
                   <UserAvatar
                     uri={user.avatarUrl}
                     initials={userInitials}
-                    size={46}
+                    size={44}
                     fontSize={16}
                     backgroundColor={isDarkMode ? '#2A2527' : theme.primary}
                     textColor="#FFFFFF"
@@ -830,7 +784,7 @@ export default function CommunityHub() {
                           android="verified"
                           size={14}
                           containerSize={16}
-                          color={isDarkMode ? '#E8B4B6' : theme.primary}
+                          color={isDarkMode ? '#FFFFFF' : theme.primary}
                         />
                       ) : null}
                     </View>
@@ -847,65 +801,56 @@ export default function CommunityHub() {
                     size={13}
                     containerSize={16}
                     weight="semibold"
-                    color={isDarkMode ? 'rgba(235,235,245,0.34)' : 'rgba(60,60,67,0.34)'}
+                    color={chevronColor}
                   />
                 </Pressable>
 
-                <View style={[styles.profilePreviewDivider, { backgroundColor: dividerColor }]} />
-
-                <View style={styles.profilePreviewBtnRow}>
+                <View
+                  style={[
+                    styles.profilePreviewSplitRow,
+                    { borderTopColor: dividerColor },
+                  ]}
+                >
                   <Pressable
                     onPress={() => openSelfPreview('friend')}
                     accessibilityRole="button"
                     style={({ pressed }) => [
-                      styles.previewFriendBtn,
-                      {
-                        backgroundColor: mapCtaBg,
-                        opacity: pressed ? 0.84 : 1,
-                      },
+                      styles.profilePreviewSplitCell,
+                      pressed && { backgroundColor: pressedRowBg },
                     ]}
                   >
-                    <AppMenuIcon
-                      ios="person.2.fill"
-                      android="people"
-                      size={14}
-                      containerSize={16}
-                      weight="semibold"
-                      color={mapCtaInk}
-                    />
                     <Text
                       numberOfLines={1}
-                      style={[styles.previewActionText, { color: mapCtaInk }]}
+                      style={[
+                        styles.profilePreviewSplitText,
+                        { color: actionTintColor },
+                      ]}
                     >
                       {t.profilePreviewAsFriend}
                     </Text>
                   </Pressable>
 
+                  <View
+                    style={[
+                      styles.profilePreviewSplitDivider,
+                      { backgroundColor: dividerColor },
+                    ]}
+                  />
+
                   <Pressable
                     onPress={() => openSelfPreview('public')}
                     accessibilityRole="button"
                     style={({ pressed }) => [
-                      styles.previewPublicBtn,
-                      {
-                        backgroundColor: isDarkMode
-                          ? 'rgba(255,255,255,0.07)'
-                          : 'rgba(22,20,18,0.045)',
-                        borderColor: dividerColor,
-                        opacity: pressed ? 0.72 : 1,
-                      },
+                      styles.profilePreviewSplitCell,
+                      pressed && { backgroundColor: pressedRowBg },
                     ]}
                   >
-                    <AppMenuIcon
-                      ios="globe"
-                      android="public"
-                      size={14}
-                      containerSize={16}
-                      weight="medium"
-                      color={textColor}
-                    />
                     <Text
                       numberOfLines={1}
-                      style={[styles.previewActionText, { color: textColor }]}
+                      style={[
+                        styles.profilePreviewSplitText,
+                        { color: actionTintColor },
+                      ]}
                     >
                       {t.profilePreviewAsPublic}
                     </Text>
@@ -1167,9 +1112,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginTop: -6,
   },
-  // Apple Maps Muted Bento Card
-  mapBentoCard: {
-    borderRadius: 24,
+  // Apple Maps Card
+  mapCard: {
+    borderRadius: 22,
     borderCurve: 'continuous',
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
@@ -1190,7 +1135,7 @@ const styles = StyleSheet.create({
   },
   mapCanvasWrap: {
     width: '100%',
-    height: 214,
+    height: 208,
     position: 'relative',
     overflow: 'hidden',
   },
@@ -1199,84 +1144,39 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 44,
+    height: 36,
   },
-  mapCountChip: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  mapLiveDot: {
-    width: 6.5,
-    height: 6.5,
-    borderRadius: 3.25,
-    backgroundColor: '#30A46C',
-  },
-  mapCountText: {
-    ...fonts.sansSemiBold,
-    fontSize: 11.5,
-    letterSpacing: -0.1,
-    fontVariant: ['tabular-nums'],
-  },
-  mapBentoFoot: {
+  mapFoot: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 16,
-    paddingTop: 2,
-    paddingBottom: 15,
+    paddingTop: 10,
+    paddingBottom: 14,
   },
   mapFootTextCol: {
     flex: 1,
     gap: 2,
   },
-  mapFootEyebrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginBottom: 1,
-  },
-  mapEyebrowDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  mapFootEyebrow: {
-    ...fonts.sansSemiBold,
-    fontSize: 11,
-    letterSpacing: 0.35,
-    textTransform: 'uppercase',
-  },
   mapFootTitle: {
-    ...fonts.roundedBold,
-    fontSize: 18,
-    letterSpacing: -0.3,
+    ...fonts.sansSemiBold,
+    fontSize: 17,
+    letterSpacing: -0.25,
   },
   mapFootSub: {
     ...fonts.sansRegular,
-    fontSize: 13.5,
+    fontSize: 14,
   },
-  mapOpenPill: {
+  mapFootTrailing: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    height: 36,
-    paddingHorizontal: 14,
-    borderRadius: 999,
+    gap: 6,
     flexShrink: 0,
   },
-  mapOpenPillText: {
-    ...fonts.sansSemiBold,
-    fontSize: 13.5,
-    letterSpacing: -0.1,
+  mapFootCount: {
+    ...fonts.sansRegular,
+    fontSize: 14.5,
+    fontVariant: ['tabular-nums'],
   },
   sectionHeader: {
     ...fonts.sansSemiBold,
@@ -1289,11 +1189,12 @@ const styles = StyleSheet.create({
   },
   cardGroup: {
     borderRadius: 16,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
   },
   profilePreviewCard: {
-    borderRadius: 18,
+    borderRadius: 16,
     borderCurve: 'continuous',
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
@@ -1303,11 +1204,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 15,
-    paddingVertical: 14,
+    paddingVertical: 13,
   },
   profilePreviewMeta: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
   profilePreviewNameRow: {
     flexDirection: 'row',
@@ -1322,44 +1223,29 @@ const styles = StyleSheet.create({
   },
   profilePreviewSub: {
     ...fonts.sansRegular,
-    fontSize: 12.5,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 17.5,
   },
-  profilePreviewDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: 15,
-  },
-  profilePreviewBtnRow: {
+  profilePreviewSplitRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    alignItems: 'stretch',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    height: 44,
   },
-  previewFriendBtn: {
+  profilePreviewSplitCell: {
     flex: 1,
-    height: 38,
-    borderRadius: 999,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
     paddingHorizontal: 12,
   },
-  previewPublicBtn: {
-    flex: 1,
-    height: 38,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
+  profilePreviewSplitDivider: {
+    width: StyleSheet.hairlineWidth,
+    marginVertical: 8,
   },
-  previewActionText: {
-    ...fonts.sansSemiBold,
-    fontSize: 13.5,
+  profilePreviewSplitText: {
+    ...fonts.sansMedium,
+    fontSize: 14.5,
+    letterSpacing: -0.1,
   },
   row: {
     minHeight: 52,

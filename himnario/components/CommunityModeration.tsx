@@ -606,24 +606,25 @@ export default function CommunityModeration({
                   style={[
                     styles.modToastBanner,
                     {
-                      backgroundColor: isDarkMode
-                        ? "rgba(46, 158, 86, 0.22)"
-                        : "rgba(46, 158, 86, 0.12)",
-                      borderColor: "rgba(46, 158, 86, 0.35)",
+                      backgroundColor: isDarkMode ? "#F5F1EA" : "#1C191A",
+                      borderColor: isDarkMode
+                        ? "rgba(255,255,255,0.72)"
+                        : "rgba(255,255,255,0.14)",
                     },
                   ]}
                 >
                   <AppMenuIcon
                     ios="checkmark.circle.fill"
                     android="check-circle"
-                    color="#2E9E56"
-                    size={17}
+                    color={isDarkMode ? "#1D8A4E" : "#4ADE80"}
+                    size={20}
                   />
                   <Text
                     style={{
-                      color: theme.onSurface,
+                      color: isDarkMode ? "#171312" : "#FFFFFF",
                       ...fonts.sansSemiBold,
-                      fontSize: 13.5,
+                      fontSize: 15,
+                      flex: 1,
                     }}
                   >
                     {modToast}
@@ -1430,12 +1431,13 @@ const styles = StyleSheet.create({
   modToastBanner: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 15,
     borderCurve: "continuous",
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

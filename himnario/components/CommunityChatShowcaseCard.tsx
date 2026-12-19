@@ -1,10 +1,10 @@
 /**
- * CommunityChatShowcaseCard — Calm, editorial 3-channel "Comunidad y Testimonios" card
+ * CommunityChatShowcaseCard — Clean native iOS 3-channel "Comunidad y Testimonios" card
  * embedded inside the Iglesia tab (`CommunityHub.tsx`).
  *
- * Balanced 3-column layout (`Testimonios` · `Himnos` · `Peticiones`) with hand-crafted
- * cross-free architectural/bookplate SVG tiles (`CommunityChannelArtwork`), zero horizontal
- * scroll, zero nested Pressables, and live 2-post preview.
+ * Uses a crisp native iOS Segmented Control (`Testimonios` · `Himnos` · `Peticiones`),
+ * quiet count/sort row, live 2-post preview, and understated composer bar (zero clip-art
+ * tiles or left-bordered quote boxes).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -34,7 +34,6 @@ import {
 } from '../utils/communityChat';
 import * as Haptics from '../utils/haptics';
 import AppMenuIcon from './AppMenuIcon';
-import CommunityChannelArtwork from './CommunityChannelArtwork';
 import UserAvatar from './UserAvatar';
 
 const ALL_RAW_HYMNS = [...hymnsData, ...estribillosData];
@@ -113,8 +112,9 @@ export default function CommunityChatShowcaseCard({
   const fetchSeqRef = useRef(0);
 
   const sacredAccent = isDarkMode ? '#E8B4B6' : theme.primary;
-  const sacredRule = isDarkMode ? '#B85A5E' : theme.primary;
   const avatarBg = isDarkMode ? '#272426' : '#6E1619';
+  const segmentTrackBg = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(118,118,128,0.11)';
+  const segmentActiveBg = isDarkMode ? '#2E2E32' : '#FFFFFF';
 
   const loadPreview = useCallback(
     async (channelId: CommunityChatChannelId, sort: 'newest' | 'top') => {
@@ -193,7 +193,7 @@ export default function CommunityChatShowcaseCard({
         </Pressable>
       </View>
 
-      {/* Main Calm Editorial Card */}
+      {/* Native Grouped Card */}
       <View
         style={[
           styles.card,
@@ -201,149 +201,111 @@ export default function CommunityChatShowcaseCard({
           isDarkMode ? styles.shadowDark : styles.shadowLight,
         ]}
       >
-        {/* 1. Balanced 3-Column Bookplate SVG Channel Strip (Zero Scroll) */}
-        <View style={styles.channelRow}>
-          {COMMUNITY_CHANNELS.map((ch) => {
-            const selected = activeTab === ch.id;
-            const label = getChannelLabel(ch.id, t);
-            return (
-              <Pressable
-                key={ch.id}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  if (activeTab === ch.id) {
-                    openChat(ch.id, false);
-                  } else {
-                    setActiveTab(ch.id);
-                  }
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected }}
-                accessibilityLabel={label}
-                style={({ pressed }) => [
-                  styles.channelItem,
-                  pressed && { opacity: 0.78, transform: [{ scale: 0.96 }] },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.channelFrame,
-                    { borderColor: selected ? sacredRule : 'transparent' },
+        {/* 1. Native iOS Segmented Control */}
+        <View style={styles.segmentOuter}>
+          <View
+            accessibilityRole="tablist"
+            style={[styles.segmentTrack, { backgroundColor: segmentTrackBg }]}
+          >
+            {COMMUNITY_CHANNELS.map((ch) => {
+              const selected = activeTab === ch.id;
+              const label = getChannelLabel(ch.id, t);
+              return (
+                <Pressable
+                  key={ch.id}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    if (activeTab === ch.id) {
+                      openChat(ch.id, false);
+                    } else {
+                      setActiveTab(ch.id);
+                    }
+                  }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={label}
+                  style={({ pressed }) => [
+                    styles.segmentBtn,
+                    selected && [
+                      { backgroundColor: segmentActiveBg },
+                      !isDarkMode && styles.segmentShadowLight,
+                    ],
+                    pressed && !selected && { opacity: 0.65 },
                   ]}
                 >
-                  <View
+                  <Text
+                    numberOfLines={1}
                     style={[
-                      styles.channelArtworkBox,
-                      {
-                        borderColor: dividerColor,
-                        opacity: selected ? 1 : 0.84,
-                      },
+                      styles.segmentLabel,
+                      { color: selected ? textColor : mutedColor },
+                      selected && fonts.sansSemiBold,
                     ]}
                   >
-                    <CommunityChannelArtwork
-                      channelId={ch.id}
-                      isDarkMode={isDarkMode}
-                      size={54}
-                    />
-                  </View>
-                </View>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.channelLabel,
-                    { color: selected ? textColor : mutedColor },
-                    selected && fonts.sansSemiBold,
-                  ]}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={[styles.hairline, { backgroundColor: dividerColor }]} />
-
-        {/* 2. Editorial Prompt Band (Zero Nested Pressables, Zero Gradient Box) */}
-        <View style={styles.promptBand}>
-          <View style={styles.promptMetaBar}>
-            <View style={styles.promptKickerGroup}>
-              <Text style={[styles.promptKicker, { color: sacredAccent }]}>
-                {getChannelLabel(activeTab, t)}
-              </Text>
-              <Text style={[styles.metaDot, { color: mutedColor }]}>·</Text>
-              <Text style={[styles.metaCount, { color: mutedColor }]}>
-                {previewCount === 1
-                  ? t.churchChatMessagesCount_one
-                  : t.churchChatMessagesCount_other.replace('{n}', String(previewCount))}
-              </Text>
-            </View>
-
-            <View style={styles.sortInlineRow}>
-              {(['newest', 'top'] as const).map((mode, i) => {
-                const isActive = sortMode === mode;
-                return (
-                  <React.Fragment key={mode}>
-                    {i > 0 ? (
-                      <Text style={[styles.metaDot, { color: dividerColor }]}>|</Text>
-                    ) : null}
-                    <Pressable
-                      onPress={() => {
-                        if (sortMode === mode) return;
-                        Haptics.selectionAsync().catch(() => {});
-                        setSortMode(mode);
-                      }}
-                      hitSlop={6}
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: isActive }}
-                    >
-                      <Text
-                        style={[
-                          styles.sortInlineText,
-                          { color: isActive ? textColor : mutedColor },
-                          isActive && fonts.sansSemiBold,
-                        ]}
-                      >
-                        {mode === 'newest'
-                          ? t.churchChatSortRecent
-                          : t.churchChatSortPopular}
-                      </Text>
-                    </Pressable>
-                  </React.Fragment>
-                );
-              })}
-            </View>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
-
-          <Pressable
-            onPress={() => openChat(activeTab, false)}
-            style={({ pressed }) => [
-              styles.promptQuoteHit,
-              { borderLeftColor: sacredRule },
-              pressed && { opacity: 0.72 },
-            ]}
-          >
-            <Text style={[styles.promptText, { color: textColor }]} numberOfLines={3}>
-              {getChannelPrompt(activeTab, t)}
-            </Text>
-          </Pressable>
         </View>
 
-        <View style={[styles.hairline, { backgroundColor: dividerColor }]} />
+        {/* 2. Quiet Count & Sort Bar */}
+        <View style={[styles.metaBar, { borderBottomColor: dividerColor }]}>
+          <Text style={[styles.metaCount, { color: mutedColor }]}>
+            {previewCount === 1
+              ? t.churchChatMessagesCount_one
+              : t.churchChatMessagesCount_other.replace('{n}', String(previewCount))}
+          </Text>
 
-        {/* 3. Live 2-Post Preview */}
+          <View style={styles.sortInlineRow}>
+            {(['newest', 'top'] as const).map((mode, i) => {
+              const isActive = sortMode === mode;
+              return (
+                <React.Fragment key={mode}>
+                  {i > 0 ? (
+                    <Text style={[styles.metaDot, { color: dividerColor }]}>·</Text>
+                  ) : null}
+                  <Pressable
+                    onPress={() => {
+                      if (sortMode === mode) return;
+                      Haptics.selectionAsync().catch(() => {});
+                      setSortMode(mode);
+                    }}
+                    hitSlop={6}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: isActive }}
+                  >
+                    <Text
+                      style={[
+                        styles.sortInlineText,
+                        { color: isActive ? textColor : mutedColor },
+                        isActive && fonts.sansSemiBold,
+                      ]}
+                    >
+                      {mode === 'newest'
+                        ? t.churchChatSortRecent
+                        : t.churchChatSortPopular}
+                    </Text>
+                  </Pressable>
+                </React.Fragment>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* 3. Live 2-Post Preview (or calm 1-2 line prompt when empty) */}
         <View style={styles.previewBody}>
           {loading && previewPosts.length === 0 ? (
             <View style={styles.previewLoader}>
-              <ActivityIndicator size="small" color={sacredAccent} />
+              <ActivityIndicator size="small" color={mutedColor} />
             </View>
           ) : previewPosts.length === 0 ? (
             <Pressable
               onPress={() => openChat(activeTab, true)}
               style={({ pressed }) => [styles.emptyPreview, pressed && { opacity: 0.7 }]}
             >
-              <Text style={[styles.emptyPreviewText, { color: mutedColor }]}>
-                {t.churchChatEmptyBody}
+              <Text style={[styles.emptyPreviewText, { color: mutedColor }]} numberOfLines={3}>
+                {getChannelPrompt(activeTab, t)}
               </Text>
             </Pressable>
           ) : (
@@ -395,7 +357,7 @@ export default function CommunityChatShowcaseCard({
                     {taggedHymn ? (
                       <Text
                         numberOfLines={1}
-                        style={[styles.previewHymnBadge, { color: sacredAccent }]}
+                        style={[styles.previewHymnBadge, { color: textColor }]}
                       >
                         {`#${taggedHymn.number} · ${taggedHymn.title}`}
                       </Text>
@@ -432,14 +394,6 @@ export default function CommunityChatShowcaseCard({
               },
             ]}
           >
-            <AppMenuIcon
-              ios="square.and.pencil"
-              android="edit"
-              size={15}
-              containerSize={18}
-              weight="medium"
-              color={sacredAccent}
-            />
             <Text
               numberOfLines={1}
               style={[styles.composerPlaceholderText, { color: mutedColor }]}
@@ -447,12 +401,12 @@ export default function CommunityChatShowcaseCard({
               {getComposerPlaceholder(activeTab, t)}
             </Text>
             <AppMenuIcon
-              ios="arrow.right"
-              android="arrow-forward"
-              size={13.5}
-              containerSize={15}
-              weight="semibold"
-              color={mutedColor}
+              ios="arrow.up.circle.fill"
+              android="arrow-circle-up"
+              size={20}
+              containerSize={22}
+              weight="medium"
+              color={isDarkMode ? 'rgba(235,235,245,0.34)' : 'rgba(22,20,18,0.28)'}
             />
           </Pressable>
         </View>
@@ -488,11 +442,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   card: {
-    borderRadius: 24,
+    borderRadius: 22,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    paddingTop: 15,
+    paddingTop: 14,
     paddingBottom: 14,
   },
   shadowLight: {
@@ -509,78 +463,55 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 4,
   },
-  channelRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-evenly',
+  segmentOuter: {
     paddingHorizontal: 14,
-    paddingBottom: 14,
+    paddingBottom: 11,
   },
-  channelItem: {
+  segmentTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 34,
+    borderRadius: 9,
+    borderCurve: 'continuous',
+    padding: 2.5,
+    gap: 2,
+  },
+  segmentBtn: {
     flex: 1,
-    alignItems: 'center',
-    gap: 6,
-  },
-  channelFrame: {
-    width: 61,
-    height: 61,
-    borderRadius: 17,
+    height: '100%',
+    borderRadius: 7,
     borderCurve: 'continuous',
-    borderWidth: 2,
-    padding: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 6,
   },
-  channelArtworkBox: {
-    width: 54,
-    height: 54,
-    borderRadius: 14,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
+  segmentShadowLight: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.09,
+    shadowRadius: 2.5,
+    elevation: 1,
   },
-  channelLabel: {
+  segmentLabel: {
     ...fonts.sansMedium,
-    fontSize: 12,
-    letterSpacing: -0.1,
-    textAlign: 'center',
+    fontSize: 13,
+    letterSpacing: -0.15,
   },
-  hairline: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: 16,
-  },
-  promptBand: {
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    gap: 8,
-  },
-  promptMetaBar: {
+  metaBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-  },
-  promptKickerGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    flexShrink: 1,
-  },
-  promptKicker: {
-    ...fonts.sansBold,
-    fontSize: 10.5,
-    letterSpacing: 0.9,
-    textTransform: 'uppercase',
-  },
-  metaDot: {
-    fontSize: 11.5,
+    paddingHorizontal: 16,
+    paddingBottom: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   metaCount: {
-    ...fonts.sansMedium,
-    fontSize: 11.5,
+    ...fonts.sansRegular,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
+  },
+  metaDot: {
+    fontSize: 12,
   },
   sortInlineRow: {
     flexDirection: 'row',
@@ -589,17 +520,7 @@ const styles = StyleSheet.create({
   },
   sortInlineText: {
     ...fonts.sansMedium,
-    fontSize: 11.5,
-  },
-  promptQuoteHit: {
-    borderLeftWidth: 2,
-    paddingLeft: 11,
-  },
-  promptText: {
-    ...fonts.regular,
-    fontSize: 15.5,
-    lineHeight: 21.5,
-    letterSpacing: -0.15,
+    fontSize: 12.5,
   },
   previewBody: {
     paddingHorizontal: 16,
@@ -614,8 +535,8 @@ const styles = StyleSheet.create({
   },
   emptyPreviewText: {
     ...fonts.sansRegular,
-    fontSize: 13.5,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
   },
   previewPostRow: {
     flexDirection: 'row',
@@ -644,7 +565,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   previewHymnBadge: {
-    ...fonts.semiBold,
+    ...fonts.sansSemiBold,
     fontSize: 12.5,
   },
   previewPostText: {
@@ -660,8 +581,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: 14,
-    height: 42,
+    paddingLeft: 14,
+    paddingRight: 10,
+    height: 40,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },

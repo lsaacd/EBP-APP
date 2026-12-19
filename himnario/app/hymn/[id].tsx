@@ -85,7 +85,7 @@ import { hasHymnAudio } from '../../data/audioRegistry';
 import { offlineAudio } from '../../audio/offline-audio';
 import { openFeedbackSheet } from '../../utils/feedback';
 import { useHymnCommunity } from '../../utils/hymnCommunity';
-import { showSuccessToast } from '../../utils/toast';
+import { showErrorToast, showSuccessToast } from '../../utils/toast';
 import { renderWordSpacedLine } from '../../utils/wordSpacing';
 import { evaluateExternalRouteId } from '../../utils/hymnRouteSync';
 import {
@@ -476,7 +476,7 @@ export default function HymnDetail() {
       showSuccessToast(t.readerSyncedToast);
     } catch {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      showSuccessToast(t.readerSyncErrorToast);
+      showErrorToast(t.readerSyncErrorToast);
     }
   }, [
     isSyncing,

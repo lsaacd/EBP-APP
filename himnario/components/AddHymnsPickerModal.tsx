@@ -7,8 +7,8 @@
  *   grabber artifact over artwork behind the modal).
  * - Clean sans-serif rows with tabular hymn numbers, audio waveform micro-badge, and
  *   tactile `+` / filled burgundy `✓` buttons.
- * - Live floating confirmation pill inside the modal (`Agregado: "..."` / `Quitado: "..."`)
- *   so users immediately see clear feedback every time they add or remove a hymn.
+ * - Full-width high-contrast bottom snackbar inside the modal (`Agregado` / `Quitado`)
+ *   with a live `Deshacer` / `Undo` action that both removes and fetches hymns back.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -32,8 +32,10 @@ import { hasHymnAudio } from '../data/audioRegistry';
 import * as Haptics from '../utils/haptics';
 import GlassSurface from './GlassSurface';
 import AppMenuIcon from './AppMenuIcon';
+import ToastCapsule from './ToastCapsule';
 
 const IS_IOS = Platform.OS === 'ios';
+const SNACKBAR_DURATION_MS = 4600;
 
 function fold(str: string): string {
   return str
@@ -53,6 +55,7 @@ export interface AddHymnsPickerModalProps {
 
 interface FeedbackState {
   id: number;
+  hymnId: string;
   added: boolean;
   title: string;
 }
@@ -73,6 +76,7 @@ export default function AddHymnsPickerModal({
   const [query, setQuery] = useState('');
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackSeqRef = useRef(0);
 
   useEffect(() => {
     if (!visible) {
@@ -107,6 +111,24 @@ export default function AddHymnsPickerModal({
     );
   }, [allLocalizedHymns, query]);
 
+  const showFeedbackSnackbar = useCallback(
+    (hymnId: string, added: boolean, hymnTitle: string) => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      feedbackSeqRef.current += 1;
+      setFeedback({
+        id: feedbackSeqRef.current,
+        hymnId,
+        added,
+        title: hymnTitle,
+      });
+      feedbackTimerRef.current = setTimeout(() => {
+        setFeedback(null);
+        feedbackTimerRef.current = null;
+      }, SNACKBAR_DURATION_MS);
+    },
+    [],
+  );
+
   const handleRowPress = useCallback(
     (hymnId: string, hymnTitle: string) => {
       const included = selectedIds.has(hymnId);
@@ -116,20 +138,26 @@ export default function AddHymnsPickerModal({
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       }
       onToggleHymn(hymnId, included);
-
-      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
-      setFeedback({
-        id: Date.now(),
-        added: !included,
-        title: hymnTitle,
-      });
-      feedbackTimerRef.current = setTimeout(() => {
-        setFeedback(null);
-        feedbackTimerRef.current = null;
-      }, 2100);
+      showFeedbackSnackbar(hymnId, !included, hymnTitle);
     },
-    [onToggleHymn, selectedIds],
+    [onToggleHymn, selectedIds, showFeedbackSnackbar],
   );
+
+  const handleUndoFeedback = useCallback(() => {
+    if (!feedback) return;
+    const { hymnId, added, title: hymnTitle } = feedback;
+    const isCurrentlyIncluded = selectedIds.has(hymnId);
+    Haptics.haptic.tap();
+
+    // Idempotent reversal: if we just added it, remove it; if we just removed it, fetch it back.
+    if (added && isCurrentlyIncluded) {
+      onToggleHymn(hymnId, true);
+    } else if (!added && !isCurrentlyIncluded) {
+      onToggleHymn(hymnId, false);
+    }
+    // Flip snackbar state in place so the user can also fetch it back (or remove again).
+    showFeedbackSnackbar(hymnId, !added, hymnTitle);
+  }, [feedback, onToggleHymn, selectedIds, showFeedbackSnackbar]);
 
   const sheetBg = isDarkMode ? '#121214' : '#FAF7F2';
   const primaryInk = isDarkMode ? '#FFFFFF' : '#18181B';
@@ -254,7 +282,7 @@ export default function AddHymnsPickerModal({
           maxToRenderPerBatch={24}
           contentContainerStyle={{
             paddingHorizontal: 18,
-            paddingBottom: Math.max(insets.bottom, 24) + 74,
+            paddingBottom: Math.max(insets.bottom, 24) + 96,
           }}
           renderItem={({ item, index }) => {
             const hId = String(item.id);
@@ -354,38 +382,30 @@ export default function AddHymnsPickerModal({
           }}
         />
 
-        {/* Floating Live Confirmation Capsule inside the sheet */}
+        {/* Full-Width High-Contrast Undo Snackbar inside the modal */}
         {feedback ? (
           <Reanimated.View
             key={feedback.id}
             entering={FadeInDown.duration(180)}
             exiting={FadeOutDown.duration(180)}
-            pointerEvents="none"
+            pointerEvents="box-none"
             style={[
-              styles.feedbackPillWrap,
+              styles.feedbackWrap,
               { bottom: Math.max(insets.bottom, 16) + 8 },
             ]}
           >
-            <View
-              style={[
-                styles.feedbackPill,
-                {
-                  backgroundColor: isDarkMode ? '#242428' : '#1C1C1E',
-                },
-              ]}
-            >
-              <AppMenuIcon
-                ios={feedback.added ? 'checkmark.circle.fill' : 'minus.circle.fill'}
-                android={feedback.added ? 'check-circle' : 'remove-circle'}
-                size={18}
-                containerSize={22}
-                weight="semibold"
-                color={feedback.added ? '#34C759' : '#FF6961'}
-              />
-              <Text style={styles.feedbackText} numberOfLines={1}>
-                {`${feedback.added ? t.hymnAddedBanner : t.hymnRemovedBanner}: ${feedback.title}`}
-              </Text>
-            </View>
+            <ToastCapsule
+              variant={feedback.added ? 'success' : 'undo'}
+              message={feedback.added ? t.hymnAddedBanner : t.hymnRemovedBanner}
+              description={feedback.title}
+              durationMs={SNACKBAR_DURATION_MS}
+              toastKey={feedback.id}
+              horizontalInset={14}
+              action={{
+                label: t.undoAction,
+                onPress: handleUndoFeedback,
+              }}
+            />
           </Reanimated.View>
         ) : null}
       </View>
@@ -486,30 +506,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  feedbackPillWrap: {
+  feedbackWrap: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: 0,
+    right: 0,
     alignItems: 'center',
-  },
-  feedbackPill: {
-    maxWidth: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderRadius: 999,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.24,
-    shadowRadius: 16,
-    elevation: 6,
-  },
-  feedbackText: {
-    ...fonts.sansSemiBold,
-    fontSize: 14,
-    color: '#FFFFFF',
-    flexShrink: 1,
+    zIndex: 50,
   },
 });

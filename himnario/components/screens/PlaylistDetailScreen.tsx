@@ -79,6 +79,7 @@ export default function PlaylistDetailScreen() {
   const {
     playlists,
     deletePlaylist,
+    restorePlaylist,
     updatePlaylistName,
     addHymnToPlaylist,
     removeHymnFromPlaylist,
@@ -183,9 +184,22 @@ export default function PlaylistDetailScreen() {
         text: t.delete,
         style: 'destructive',
         onPress: () => {
-          if (id) {
+          if (id && playlist) {
+            const deletedCopy = { ...playlist, hymnIds: [...playlist.hymnIds] };
             deletePlaylist(String(id));
             router.back();
+            showUndoToast(
+              t.playlistDeletedToast,
+              t.undoAction,
+              () => restorePlaylist(deletedCopy),
+              deletedCopy.name,
+              {
+                variant: 'undo',
+                reversedMessage: t.playlistRestoredToast,
+                reversedVariant: 'success',
+                onRedo: () => deletePlaylist(deletedCopy.id),
+              },
+            );
           }
         },
       },
@@ -216,6 +230,14 @@ export default function PlaylistDetailScreen() {
         addHymnToPlaylist(pid, hymnId);
       },
       hymnTitle,
+      {
+        variant: 'undo',
+        reversedMessage: t.addedToPlaylist,
+        reversedVariant: 'success',
+        onRedo: () => {
+          removeHymnFromPlaylist(pid, hymnId);
+        },
+      },
     );
   };
 

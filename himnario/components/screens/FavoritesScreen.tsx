@@ -50,7 +50,7 @@ import {
 } from '../../data/hymnCovers';
 import { fonts } from '../../theme/theme';
 import * as Haptics from '../../utils/haptics';
-import { showInfoToast, showSuccessToast, showUndoToast } from '../../utils/toast';
+import { showInfoToast, showUndoToast } from '../../utils/toast';
 import TactilePressable from '../TactilePressable';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
@@ -161,10 +161,29 @@ export default function FavoritesScreen() {
     (playlistName: string, coverUri?: string) => {
       const trimmed = playlistName.trim();
       if (!trimmed) return;
-      createPlaylist(trimmed, coverUri);
-      showSuccessToast(t.playlistCreatedToast, trimmed);
+      const created = createPlaylist(trimmed, coverUri);
+      if (!created) return;
+      showUndoToast(
+        t.playlistCreatedToast,
+        t.undoAction,
+        () => deletePlaylist(created.id),
+        trimmed,
+        {
+          variant: 'success',
+          reversedMessage: t.playlistDeletedToast,
+          reversedVariant: 'undo',
+          onRedo: () => restorePlaylist(created),
+        },
+      );
     },
-    [createPlaylist, t.playlistCreatedToast],
+    [
+      createPlaylist,
+      deletePlaylist,
+      restorePlaylist,
+      t.playlistCreatedToast,
+      t.playlistDeletedToast,
+      t.undoAction,
+    ],
   );
 
   const openSearchTakeover = useCallback(() => {
@@ -493,6 +512,12 @@ export default function FavoritesScreen() {
                   t.undoAction,
                   () => toggleFavorite(idStr),
                   hymn.title,
+                  {
+                    variant: 'undo',
+                    reversedMessage: t.addedToFavorites,
+                    reversedVariant: 'success',
+                    onRedo: () => toggleFavorite(idStr),
+                  },
                 );
               }}
             >
@@ -630,6 +655,12 @@ export default function FavoritesScreen() {
                     t.undoAction,
                     () => toggleFavorite(idStr),
                     hymn.title,
+                    {
+                      variant: 'undo',
+                      reversedMessage: t.addedToFavorites,
+                      reversedVariant: 'success',
+                      onRedo: () => toggleFavorite(idStr),
+                    },
                   );
                 }}
               />
@@ -666,13 +697,35 @@ export default function FavoritesScreen() {
           text: t.delete,
           style: 'destructive',
           onPress: () => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            const deletedCopy = { ...playlistItem, hymnIds: [...playlistItem.hymnIds] };
             deletePlaylist(playlistItem.id);
+            showUndoToast(
+              t.playlistDeletedToast,
+              t.undoAction,
+              () => restorePlaylist(deletedCopy),
+              playlistItem.name,
+              {
+                variant: 'undo',
+                reversedMessage: t.playlistRestoredToast,
+                reversedVariant: 'success',
+                onRedo: () => deletePlaylist(deletedCopy.id),
+              },
+            );
           },
         },
       ]);
     },
-    [deletePlaylist, t.cancel, t.delete, t.deletePlaylistConfirm, t.deletePlaylistTitle],
+    [
+      deletePlaylist,
+      restorePlaylist,
+      t.cancel,
+      t.delete,
+      t.deletePlaylistConfirm,
+      t.deletePlaylistTitle,
+      t.playlistDeletedToast,
+      t.playlistRestoredToast,
+      t.undoAction,
+    ],
   );
 
   const renderPlaylistsGrid = () => (
@@ -821,6 +874,12 @@ export default function FavoritesScreen() {
                   t.undoAction,
                   () => restorePlaylist(deletedCopy),
                   playlist.name,
+                  {
+                    variant: 'undo',
+                    reversedMessage: t.playlistRestoredToast,
+                    reversedVariant: 'success',
+                    onRedo: () => deletePlaylist(deletedCopy.id),
+                  },
                 );
               }}
             >

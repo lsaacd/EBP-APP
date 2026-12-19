@@ -25,7 +25,7 @@ import { useApprovedChoirs } from '../../utils/choirsStore';
 import { churchDisplayName } from '../../utils/churchName';
 import { communityError, useCommunityApi } from '../../utils/communityApi';
 import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
-import { showSuccessToast } from '../../utils/toast';
+import { showInfoToast, showSuccessToast } from '../../utils/toast';
 
 export type NativeProfileSubPage =
   | 'ministry'
@@ -180,6 +180,11 @@ export default function ProfileSubPagesIOS({
     (title: string, subtitle?: string, tone: 'success' | 'warning' = 'success') => {
       if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
       setInfoBanner({ title, subtitle, tone });
+      if (tone === 'warning') {
+        showInfoToast(title, subtitle);
+      } else {
+        showSuccessToast(title, subtitle);
+      }
       bannerTimerRef.current = setTimeout(() => {
         setInfoBanner(null);
         bannerTimerRef.current = null;

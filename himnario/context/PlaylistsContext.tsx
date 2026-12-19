@@ -14,7 +14,7 @@ export interface Playlist {
 
 interface PlaylistsContextType {
   playlists: Playlist[];
-  createPlaylist: (name: string, coverUri?: string) => void;
+  createPlaylist: (name: string, coverUri?: string) => Playlist | null;
   importPlaylist: (name: string, hymnIds: string[]) => Playlist | null;
   restorePlaylist: (playlist: Playlist) => void;
   deletePlaylist: (id: string) => void;
@@ -27,7 +27,7 @@ interface PlaylistsContextType {
 
 const PlaylistsContext = createContext<PlaylistsContextType>({
   playlists: [],
-  createPlaylist: () => {},
+  createPlaylist: () => null,
   importPlaylist: () => null,
   restorePlaylist: () => {},
   deletePlaylist: () => {},
@@ -67,9 +67,9 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
-  const createPlaylist = useCallback((name: string, coverUri?: string) => {
+  const createPlaylist = useCallback((name: string, coverUri?: string): Playlist | null => {
     const cleanName = name.trim().slice(0, 100);
-    if (!cleanName) return;
+    if (!cleanName) return null;
     const newPlaylist: Playlist = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
       name: cleanName,
@@ -78,6 +78,7 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
       ...(coverUri ? { coverUri } : {}),
     };
     commitPlaylists(prev => [...prev, newPlaylist]);
+    return newPlaylist;
   }, [commitPlaylists]);
 
   const importPlaylist = useCallback((name: string, hymnIds: string[]): Playlist | null => {

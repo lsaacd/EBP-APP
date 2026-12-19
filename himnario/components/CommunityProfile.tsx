@@ -479,25 +479,25 @@ export default function CommunityProfile({
             style={[
               styles.inlineToastPill,
               {
-                backgroundColor: isDarkMode
-                  ? "rgba(46, 158, 86, 0.22)"
-                  : "rgba(46, 158, 86, 0.12)",
-                borderColor: "rgba(46, 158, 86, 0.35)",
+                backgroundColor: isDarkMode ? "#F5F1EA" : "#1C191A",
+                borderColor: isDarkMode
+                  ? "rgba(255,255,255,0.72)"
+                  : "rgba(255,255,255,0.14)",
               },
             ]}
           >
             <AppMenuIcon
               ios="checkmark.circle.fill"
               android="check-circle"
-              color="#2E9E56"
-              size={18}
+              color={isDarkMode ? "#1D8A4E" : "#4ADE80"}
+              size={20}
             />
             <View style={{ flex: 1 }}>
               <Text
                 style={{
-                  color: theme.onSurface,
+                  color: isDarkMode ? "#171312" : "#FFFFFF",
                   ...fonts.sansSemiBold,
-                  fontSize: 13.5,
+                  fontSize: 15,
                 }}
               >
                 {choirToast.title}
@@ -505,9 +505,9 @@ export default function CommunityProfile({
               {!!choirToast.subtitle && (
                 <Text
                   style={{
-                    color: mutedText,
+                    color: isDarkMode ? "#5E544D" : "rgba(255,255,255,0.74)",
                     ...fonts.sansRegular,
-                    fontSize: 12,
+                    fontSize: 13.5,
                   }}
                 >
                   {choirToast.subtitle}
@@ -2115,11 +2115,13 @@ const styles = StyleSheet.create({
   inlineToastPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 1,
+    gap: 12,
+    minHeight: 54,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 15,
+    borderCurve: "continuous",
+    borderWidth: StyleSheet.hairlineWidth,
   },
   suggestChoirCard: {
     flexDirection: "row",
