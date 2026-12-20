@@ -1,5 +1,18 @@
 # App editing
 
+## December 19, 2026 — Snackbar Colors & Natural Copy, Native Inset-Grouped `VerseCard` Sheet, Liquid Glass Hymnal Cover Picker & `Índice` `Todos` Pill (`2.1.0-sdk58-1` iOS OTA #57)
+
+- **Changes (`himnario/components/ToastCapsule.tsx`, `himnario/components/AddHymnsPickerModal.tsx`, `himnario/components/HymnRowLink.tsx`, `himnario/components/ShareSheet.tsx`, `himnario/components/AppShareSheet.tsx`, `himnario/components/CommunityModeration.tsx`, `himnario/components/CommunityProfile.tsx`, `himnario/components/VerseCard.tsx`, `himnario/components/HymnCoverPopover.tsx`, `himnario/components/screens/FavoritesScreen.tsx`, `himnario/components/screens/PlaylistDetailScreen.tsx`, `himnario/context/FavoritesContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/app/(tabs)/hymns.tsx`):**
+  - Polished snackbar surfaces & colors across `ToastCapsule` and inline sheets (`#1C1C1E` charcoal + white `#6E1619` Undo pill in Light Mode; `#F8F5F0` warm white + solid Sacred Ink `#6E1619` Undo pill in Dark Mode), replaced `"Quitado"` with natural Spanish (`"Eliminado de Favoritos"` / `"Eliminado de la lista"`, explicit `"Restaurado"` toasts, and destination-specific add banners), and added idempotent `addFavorite`/`removeFavorite` in `FavoritesContext.tsx`.
+  - Redesigned all 3 pages of `VerseCard.tsx`'s customization sheet into clean native iOS inset-grouped cards, fixed header title collision & bottom scroll clipping, rebuilt offline storage cards into clean 2-row cards with full-width actions, placed `Usar fondo predeterminado (tema)` cleanly at the top of the backgrounds list, and switched 3D emblem cover thumbnails (`is3D`) to transparent `contain` rendering.
+  - Added floating iOS 26 Liquid Glass `HymnCoverPopover.tsx` wired to tapping the hero hymnal cover in `FavoritesScreen.tsx`, letting users preview and 1-tap switch between the bundled leather cover and all 4 Cloudflare R2 cloud covers (`expo-image` disk cache, offline/cloud status, 3D `contain` hero rendering).
+  - Added **`Todos`** (`All`) as the first and default category pill in `Índice` (`himnario/app/(tabs)/hymns.tsx`, `LanguageContext.tsx`), merging all hymns, estribillos, and coritos alphabetically with `E`-prefixed chorus numbers (`E1`, `E27`), balanced 4-pill spacing, and a vertically centered `ÍNDICE ALFABÉTICO GENERAL` header.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #57 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a29168-cff4-73da-b4ff-4df1dd9c9bd1`** (group `7640638a-86b8-4453-8a53-150c0aeff140`, commit `c5a3f25`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors across all touched files; `0` warnings on `HymnCoverPopover.tsx`), all 22 `scripts/test-*.cjs` suites (`258/258 PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,551` files), and Metro iOS export (`2,700` modules, `144` assets). On-device TestFlight `2.1.0` check pending owner verification.
+
+---
+
 ## December 19, 2026 — Restored Community SVG Illustrations & Classic MusicPlayer Feel w/ Chat Bridged to Community Hymns (`2.1.0-sdk58-1` iOS OTA #56)
 
 - **Changes (`himnario/components/CommunityChannelArtwork.tsx`, `himnario/app/community-chat.tsx`, `himnario/components/CommunityChatShowcaseCard.tsx`, `himnario/components/MusicPlayer.tsx`, `scripts/test-community-chat.cjs`):**
