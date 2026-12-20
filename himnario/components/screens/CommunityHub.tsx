@@ -190,6 +190,7 @@ export default function CommunityHub() {
   const es = language !== 'en';
   const scrollViewRef = useRef<any>(null);
   const mapRef = useRef<MapView | null>(null);
+  const carouselTouchActiveRef = useRef(false);
   const scrollY = useSharedValue(0);
   const [previewChurches, setPreviewChurches] = useState<PreviewChurch[]>(
     cachedPreviewChurches ?? [],
@@ -709,6 +710,9 @@ export default function CommunityHub() {
             mutedColor={mutedColor}
             sectionLabelColor={sectionLabelColor}
             dividerColor={dividerColor}
+            onCarouselTouchChange={(active) => {
+              carouselTouchActiveRef.current = active;
+            }}
           />
 
           {/* 3. Comunidad & Mi Servicio y Perfil (or Guest Sign-In Card) */}
@@ -1019,7 +1023,14 @@ export default function CommunityHub() {
     </View>
   );
 
-  return <TabSwipeWrapper currentTab="community">{content}</TabSwipeWrapper>;
+  return (
+    <TabSwipeWrapper
+      currentTab="community"
+      shouldIgnoreTouch={() => carouselTouchActiveRef.current}
+    >
+      {content}
+    </TabSwipeWrapper>
+  );
 }
 
 const styles = StyleSheet.create({

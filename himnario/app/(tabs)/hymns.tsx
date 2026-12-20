@@ -236,6 +236,9 @@ export default function HymnListScreen() {
   const indiceListRef = useRef<any>(null);
   const searchBarRef = useRef<HymnSearchBarHandle>(null);
   const chipsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const indiceChipsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const indiceChipLayoutsRef = useRef<Record<string, { x: number; width: number }>>({});
+  const indiceChipsViewportWidthRef = useRef(0);
   const sliderTrackRef = useRef<React.ComponentRef<typeof View>>(null);
   const sidebarTrackRef = useRef<React.ComponentRef<typeof View>>(null);
   const { currentHymnId, miniPlayerHeight, showFullPlayer, openPlayer } = useNowPlaying();
@@ -742,9 +745,9 @@ export default function HymnListScreen() {
   }, [t, indiceSection, localizedEstribillosData, localizedHymnsData]);
 
   // Fixed index row geometry makes distant letter jumps exact without measurement retries.
-  // Account for the scrolling 52px ListHeaderComponent (`indiceToggleWrap`: 8 + 38 + 6).
+  // The full-width [Todos | Himnos | Estribillos | Coritos] bar sits above `indiceBody`, so rows start at y=0.
   const indexLayouts = useMemo(() => {
-    let offset = 52;
+    let offset = 0;
     return indiceData.map(item => {
       const length = (item.type === 'main_header' ? 96 : item.type === 'header' ? 54 : 44) * fontScale;
       const layout = { length, offset };
@@ -885,6 +888,7 @@ export default function HymnListScreen() {
     setScrollFraction(0);
     latestScrubFraction.current = 0;
     chipsScrollRef.current?.scrollTo({ x: 0, y: 0, animated: false });
+    indiceChipsScrollRef.current?.scrollTo({ x: 0, y: 0, animated: false });
     if (flatListRef.current) {
       flatListRef.current.scrollToOffset({ offset: 0, animated: false });
     }
@@ -1239,9 +1243,9 @@ export default function HymnListScreen() {
     );
   };
 
-  // Start below the 52pt [Todos | Himnos | Estribillos | Coritos] pill strip and extend
-  // cleanly down to right above the floating bottom tab bar (or active MiniPlayer).
-  const scrubberTopClearance = 54;
+  // `indiceBody` starts directly below the full-width [Todos | Himnos | Estribillos | Coritos] pill strip,
+  // so only a small top breathing gap is needed above the A–Z glass capsule.
+  const scrubberTopClearance = 8;
   const scrubberBottomClearance =
     bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 14 : 10);
   const scrubberAvailableHeight =
@@ -1270,12 +1274,24 @@ export default function HymnListScreen() {
     const himnosLabel = t.subTabHimnos || t.tabHymns;
 
     const indiceToggleHeader = (
-      <View style={styles.indiceToggleWrap}>
+      <View
+        style={styles.indiceToggleWrap}
+        onLayout={(e) => {
+          indiceChipsViewportWidthRef.current = e.nativeEvent.layout.width;
+        }}
+      >
         <ScrollView
+          ref={indiceChipsScrollRef}
           horizontal
-          showsHorizontalScrollIndicator={false}
+          scrollEnabled
+          bounces
           alwaysBounceHorizontal
+          directionalLockEnabled
+          nestedScrollEnabled
+          decelerationRate="fast"
+          showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          style={styles.indiceToggleScroll}
           contentContainerStyle={styles.indiceTogglePill}
         >
           {(
@@ -1292,11 +1308,21 @@ export default function HymnListScreen() {
                 key={opt.key}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
+                onLayout={(e) => {
+                  const { x, width } = e.nativeEvent.layout;
+                  indiceChipLayoutsRef.current[opt.key] = { x, width };
+                }}
                 style={({ pressed }) => [
                   styles.indiceToggleBtnWrap,
                   pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] },
                 ]}
                 onPress={() => {
+                  const layout = indiceChipLayoutsRef.current[opt.key];
+                  const viewportW = indiceChipsViewportWidthRef.current;
+                  if (layout && viewportW > 0 && indiceChipsScrollRef.current) {
+                    const targetX = Math.max(0, layout.x - (viewportW - layout.width) / 2);
+                    indiceChipsScrollRef.current.scrollTo({ x: targetX, animated: true });
+                  }
                   if (indiceSection === opt.key) return;
                   Haptics.selectionAsync().catch(() => {});
                   setIndiceSection(opt.key);
@@ -1327,7 +1353,6 @@ export default function HymnListScreen() {
                   </View>
                 ) : Platform.OS === 'ios' ? (
                   <GlassSurface
-                    isInteractive
                     glassEffectStyle="regular"
                     intensity={56}
                     tonalColor={
@@ -1384,6 +1409,7 @@ export default function HymnListScreen() {
 
     return (
       <View style={styles.flex1}>
+        {indiceToggleHeader}
         <View
           style={styles.indiceBody}
           onLayout={(e) => {
@@ -1413,14 +1439,13 @@ export default function HymnListScreen() {
                 const fallbackHeight = 44 * fontScale;
                 return {
                   length: fallbackHeight,
-                  offset: 52 + index * fallbackHeight,
+                  offset: index * fallbackHeight,
                   index,
                 };
               }}
               initialNumToRender={18}
               maxToRenderPerBatch={14}
               windowSize={3}
-              ListHeaderComponent={indiceToggleHeader}
               renderItem={({ item }) => {
                 if (item.type === 'main_header') {
                   return (
@@ -1620,7 +1645,7 @@ export default function HymnListScreen() {
     <TabSwipeWrapper
       currentTab="hymns"
       style={[styles.root, { backgroundColor: theme.background }]}
-      shouldIgnoreTouch={(_pageX, pageY) => pageY < insets.top + 195}
+      shouldIgnoreTouch={(_pageX, pageY) => pageY < insets.top + ipadTopOffset + 210}
     >
       <LinearGradient
         colors={[
@@ -1911,14 +1936,20 @@ const styles = StyleSheet.create({
 
   // ── Índice & Glass A-Z Scroller (Workstream F) ─────────────
   indiceToggleWrap: {
+    width: '100%',
+    flexGrow: 0,
+    flexShrink: 0,
     paddingTop: 8,
     paddingBottom: 6,
   },
+  indiceToggleScroll: {
+    width: '100%',
+    flexGrow: 0,
+  },
   indiceTogglePill: {
     flexDirection: 'row',
-    gap: 7,
-    paddingLeft: 16,
-    paddingRight: 16,
+    gap: 8,
+    paddingHorizontal: 16,
     alignItems: 'center',
   },
   indiceToggleBtnWrap: {
@@ -1929,7 +1960,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 18,
   },
   indiceToggleText: {
     fontFamily: SYSTEM_FONT,

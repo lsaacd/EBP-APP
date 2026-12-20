@@ -1,9 +1,23 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+/**
+ * MemberProfileScreen — Clean, easy-to-navigate user profile screen.
+ *
+ * Layout modeled for clarity and calm devotional hierarchy:
+ * - Full-bleed adaptive misty-horizon editorial banner (cross-free SVG) with floating
+ *   circular Liquid Glass `<` Back and `···` More controls
+ * - Left-aligned overlapping circular avatar with verified Obispo seal / self edit badge
+ * - Left-aligned crisp Name, compact role badge, and single scannable church/location line
+ * - Single primary full-width action pill (`Edit Profile` / `Add Friend` / `Friends ✓` / `Accept`)
+ *   paired with a circular Share button opening the native iOS/Android Share Sheet
+ * - Optional compact native iOS SwiftUI `Como amistad | Como público` self-preview bar (`isSelf`)
+ * - Unified tappable stats card (`Favorites` · `Friends` · `Church`)
+ * - Full-width editorial underline tab bar (`Favorites N` · `Friends N` · `Church`)
+ * - Calm list views + soft circular-icon empty states + inline filter only for long lists (> 6)
+ */
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
-  Keyboard,
   Linking,
   Modal,
   Platform,
@@ -18,6 +32,14 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, {
+  Defs,
+  LinearGradient as SvgLinearGradient,
+  Path,
+  RadialGradient,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -76,6 +98,7 @@ type EmbeddedChurch = {
 };
 
 const ADMIN_EMAIL = 'isaacduran167@gmail.com';
+const INLINE_SEARCH_THRESHOLD = 6;
 
 function formatProfileLocation(raw: string | null | undefined, es: boolean): string | null {
   const cleaned = (raw ?? '').trim();
@@ -102,6 +125,65 @@ function formatProfileLocation(raw: string | null | undefined, es: boolean): str
   return cleaned;
 }
 
+/** Calm, cross-free misty hillside editorial cover banner harmonized for Light & Dark Mode. */
+function ProfileCoverBanner({ isDarkMode, height }: { isDarkMode: boolean; height: number }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const skyTop = isDarkMode ? '#1F1B24' : '#B9B1A7';
+  const skyMid = isDarkMode ? '#29212B' : '#D5CCC1';
+  const skyBot = isDarkMode ? '#18141A' : '#E7E0D5';
+  const hillBack = isDarkMode ? '#2D2531' : '#C1B7AA';
+  const hillMid = isDarkMode ? '#231C27' : '#A99F91';
+  const hillFront = isDarkMode ? '#1A151D' : '#948B7E';
+  const warmGlow = isDarkMode ? '#D9A76A' : '#FFF7E8';
+
+  return (
+    <View style={[styles.coverBanner, { height }]}>
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox="0 0 400 180"
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <Defs>
+          <SvgLinearGradient id={`sky-${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor={skyTop} />
+            <Stop offset="55%" stopColor={skyMid} />
+            <Stop offset="100%" stopColor={skyBot} />
+          </SvgLinearGradient>
+          <RadialGradient id={`sun-${uid}`} cx="72%" cy="32%" r="58%">
+            <Stop offset="0%" stopColor={warmGlow} stopOpacity={isDarkMode ? 0.2 : 0.45} />
+            <Stop offset="100%" stopColor={skyMid} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x={0} y={0} width={400} height={180} fill={`url(#sky-${uid})`} />
+        <Rect x={0} y={0} width={400} height={180} fill={`url(#sun-${uid})`} />
+        <Path
+          d="M 0 124 Q 95 88 205 112 T 400 96 L 400 180 L 0 180 Z"
+          fill={hillBack}
+          opacity={0.7}
+        />
+        <Path
+          d="M 0 142 Q 130 112 245 134 T 400 122 L 400 180 L 0 180 Z"
+          fill={hillMid}
+          opacity={0.78}
+        />
+        <Path
+          d="M 0 158 Q 115 138 240 154 T 400 146 L 400 180 L 0 180 Z"
+          fill={hillFront}
+          opacity={0.85}
+        />
+      </Svg>
+      {/* Subtle top vignette for crisp status-bar & floating button legibility */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(0,0,0,0.34)', 'rgba(0,0,0,0.08)', 'rgba(0,0,0,0)']}
+        locations={[0, 0.55, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+    </View>
+  );
+}
+
 export default function MemberProfileScreen() {
   const params = useLocalSearchParams<{ id?: string; preview?: string }>();
   const memberId = typeof params.id === 'string' ? params.id.trim() : '';
@@ -110,7 +192,7 @@ export default function MemberProfileScreen() {
 
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { isDarkMode } = useTheme();
+  const { theme, isDarkMode } = useTheme();
   const { language, hymnLanguage, t } = useLanguage();
   const { user, openAuthSheet } = useAuth();
   const { favoriteIds: myFavoriteIds } = useFavorites();
@@ -133,9 +215,6 @@ export default function MemberProfileScreen() {
   const isSelf = Boolean(user && memberId && user.id === memberId);
 
   const [previewAs, setPreviewAs] = useState<PreviewAudience>(initialPreview);
-  useEffect(() => {
-    setPreviewAs(params.preview === 'public' ? 'public' : 'friend');
-  }, [params.preview]);
   const [profile, setProfile] = useState<CachedMemberProfile | null>(() =>
     memberId ? buildInitialMemberProfile(user?.id, memberId) : null,
   );
@@ -145,19 +224,17 @@ export default function MemberProfileScreen() {
   const [activeTab, setActiveTab] = useState<ProfileTab>('favorites');
   const [didSetInitialTab, setDidSetInitialTab] = useState(false);
 
-  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const searchInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-
   const [friendBusy, setFriendBusy] = useState(false);
   const [adminBusy, setAdminBusy] = useState(false);
   const [avatarLightboxOpen, setAvatarLightboxOpen] = useState(false);
-
   const [embeddedChurch, setEmbeddedChurch] = useState<EmbeddedChurch | null>(null);
 
   const fetchSeqRef = useRef(0);
   const profileRef = useRef<CachedMemberProfile | null>(profile);
-  profileRef.current = profile;
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
 
@@ -325,7 +402,6 @@ export default function MemberProfileScreen() {
   useEffect(() => {
     setPreviewAs(initialPreview);
     setDidSetInitialTab(false);
-    setSearchOpen(false);
     setSearchQuery('');
     const initial = memberId ? buildInitialMemberProfile(user?.id, memberId) : null;
     setProfile(initial);
@@ -334,7 +410,7 @@ export default function MemberProfileScreen() {
     void loadMemberData(false);
   }, [initialPreview, isSelf, loadMemberData, memberId, user?.id]);
 
-  // Build effective profile respecting live privacy toggles in "View As" self-preview mode
+  // Effective profile respecting live privacy toggles in self-preview mode
   const effective = useMemo(() => {
     if (isSelf && user) {
       const showChurchByPrivacy =
@@ -358,8 +434,7 @@ export default function MemberProfileScreen() {
         churchName: showChurchByPrivacy ? user.churchName : null,
         location: showChurchByPrivacy ? user.location : null,
         friendStatus: (previewAs === 'friend' ? 'friends' : 'none') as FriendStatus,
-        friendCount:
-          profile?.friendCount ?? myFriendsLists.friends.length,
+        friendCount: profile?.friendCount ?? myFriendsLists.friends.length,
         friendsVisible: showFriendsByPrivacy,
         friends: showFriendsByPrivacy
           ? profile?.friends.length
@@ -399,14 +474,12 @@ export default function MemberProfileScreen() {
     };
   }, [isSelf, myFavoriteIds, myFriendsLists.friends, previewAs, profile, user]);
 
-  // Set default tab once profile resolves (Favorites first when visible, else Friends)
   useEffect(() => {
     if (!effective || didSetInitialTab) return;
     setActiveTab(effective.favoritesShared ? 'favorites' : 'friends');
     setDidSetInitialTab(true);
   }, [didSetInitialTab, effective]);
 
-  // Load verified church snapshot for the Church tab when a churchId is visible
   const targetChurchId = effective?.churchId ?? null;
   useEffect(() => {
     if (!targetChurchId) {
@@ -491,7 +564,6 @@ export default function MemberProfileScreen() {
     ? choirDisplayName(effective.choir, es, choirsBySlug)
     : null;
 
-  // Ensure activeTab stays valid if switching View As toggles hides Church tab
   useEffect(() => {
     if (activeTab === 'church' && !hasChurchTab) {
       setActiveTab(effective?.favoritesShared ? 'favorites' : 'friends');
@@ -733,7 +805,7 @@ export default function MemberProfileScreen() {
     ],
   );
 
-  const openFallbackMoreMenu = useCallback(() => {
+  const openMoreMenu = useCallback(() => {
     if (!effective) return;
     Haptics.selectionAsync();
     const buttons: {
@@ -842,35 +914,22 @@ export default function MemberProfileScreen() {
     [memberId, router, user],
   );
 
-  // Clean iOS 26 monochrome system palette (calm, minimal red — red reserved for destructive actions)
+  // Calm Sacred Ink × Apple System Light/Dark Tokens
   const bg = isDarkMode ? '#000000' : '#FFFFFF';
-  const primaryInk = isDarkMode ? '#FFFFFF' : '#000000';
-  const mutedText = isDarkMode ? 'rgba(235,235,245,0.60)' : 'rgba(60,60,67,0.60)';
+  const surfaceBg = isDarkMode ? '#141416' : '#FAF8F5';
+  const cardBg = isDarkMode ? '#161618' : '#FFFFFF';
+  const primaryInk = isDarkMode ? '#FFFFFF' : '#141210';
+  const mutedText = isDarkMode ? 'rgba(235,235,245,0.60)' : '#6C6660';
   const subtleChevron = isDarkMode ? 'rgba(235,235,245,0.34)' : 'rgba(60,60,67,0.32)';
-  const hairline = isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(60,60,67,0.12)';
-  const chipBg = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(120,120,128,0.10)';
-  const secondaryFill = isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(120,120,128,0.12)';
-  const avatarFallbackBg = isDarkMode ? '#3A3A3C' : '#636366';
-  const accentBtnBg = isDarkMode ? '#FFFFFF' : '#1C1C1E';
-  const accentBtnText = isDarkMode ? '#000000' : '#FFFFFF';
-  const verifiedTint = isDarkMode ? '#FFFFFF' : '#1C1C1E';
-  const secondaryBtnBorder = isDarkMode
-    ? 'rgba(255,255,255,0.16)'
-    : 'rgba(60,60,67,0.14)';
-
-  const friendCountText = effective
-    ? (effective.friendCount === 1
-        ? t.profileFriendsCount_one
-        : t.profileFriendsCount_other
-      ).replace('{n}', String(effective.friendCount))
-    : '';
-  const favoritesCountText =
-    effective?.favoritesShared
-      ? (knownFavorites.length === 1
-          ? t.profileFavoritesCount_one
-          : t.profileFavoritesCount_other
-        ).replace('{n}', String(knownFavorites.length))
-      : '';
+  const hairline = isDarkMode ? 'rgba(255,255,255,0.11)' : 'rgba(28,24,20,0.09)';
+  const softFill = isDarkMode ? 'rgba(255,255,255,0.10)' : '#F1ECE6';
+  const softAccentFill = isDarkMode ? 'rgba(255,255,255,0.09)' : 'rgba(110,22,25,0.08)';
+  const accentColor = isDarkMode ? '#FFFFFF' : theme.primary;
+  const primaryBtnBg = isDarkMode ? '#FFFFFF' : theme.primary;
+  const primaryBtnInk = isDarkMode ? '#111111' : '#FFFFFF';
+  const avatarFallbackBg = isDarkMode ? '#3A3A3C' : '#6E1619';
+  const bannerCapBg = isDarkMode ? '#1F1B24' : '#B9B1A7';
+  const bannerHeight = insets.top + 114;
 
   const cleanLocation = useMemo(
     () => formatProfileLocation(effective?.location, es),
@@ -888,197 +947,116 @@ export default function MemberProfileScreen() {
       : `${t.churchNextService}: ${es ? next.dayShortEs : next.dayShortEn} ${next.startClock}`;
   }, [churchScheduleRows, es, t.churchNextService, t.churchToday]);
 
-  const tabItems: { key: ProfileTab; label: string }[] = [
-    { key: 'favorites', label: t.profileTabFavorites },
-    { key: 'friends', label: t.profileTabFriends },
+  // Single concise role pill above name (e.g. Obispo / Ministro / Coro Filadelfia)
+  const roleBadgeText = ministryLabel || choirLabel || null;
+  // Clean 1–2 line subtitle combining secondary details cleanly without chip clutter
+  const subtitleParts = [
+    ministryLabel && choirLabel ? choirLabel : null,
+    churchLabel || cleanLocation || null,
+    sinceLabel || null,
+  ].filter(Boolean);
+  const subtitleText = subtitleParts.join(' · ');
+
+  const tabItems: { key: ProfileTab; label: string; count?: number | null }[] = [
+    {
+      key: 'favorites',
+      label: t.profileTabFavorites,
+      count: effective?.favoritesShared ? knownFavorites.length : null,
+    },
+    {
+      key: 'friends',
+      label: t.profileTabFriends,
+      count: effective?.friendsVisible ? effective.friendCount : null,
+    },
     ...(hasChurchTab ? [{ key: 'church' as const, label: t.profileTabChurch }] : []),
   ];
 
-  const floatingHeaderOffset = insets.top + 60;
+  const showInlineFilter =
+    (activeTab === 'favorites' &&
+      effective?.favoritesShared &&
+      (knownFavorites.length > INLINE_SEARCH_THRESHOLD || searchQuery.length > 0)) ||
+    (activeTab === 'friends' &&
+      Boolean(user) &&
+      effective?.friendsVisible &&
+      ((effective?.friends.length ?? 0) > INLINE_SEARCH_THRESHOLD ||
+        searchQuery.length > 0));
+
+  const switchTab = (next: ProfileTab) => {
+    if (next === activeTab) return;
+    Haptics.selectionAsync();
+    setSearchQuery('');
+    setActiveTab(next);
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: bg }]}>
-      {/* ── Soft top fade scrim so content melts smoothly under floating Liquid Glass controls ── */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={
-          isDarkMode
-            ? ['rgba(0,0,0,0.94)', 'rgba(0,0,0,0.72)', 'rgba(0,0,0,0)']
-            : ['rgba(255,255,255,0.96)', 'rgba(255,255,255,0.78)', 'rgba(255,255,255,0)']
-        }
-        locations={[0, 0.58, 1]}
-        style={[styles.topScrim, { height: insets.top + 66 }]}
-      />
-
-      {/* ── Floating iOS 26 Liquid Glass Top Bar (Oyelo-style: < on left, 2–3 icons on right) ── */}
+      {/* ── Minimal Floating Top Controls over Cover Banner: `<` Left · `···` Right ── */}
       <View
         pointerEvents="box-none"
-        style={[
-          styles.topBar,
-          {
-            paddingTop: insets.top + 8,
-          },
-        ]}
+        style={[styles.topBar, { paddingTop: insets.top + 8 }]}
       >
-        {searchOpen ? (
-          <View style={styles.searchTakeoverRow}>
-            <GlassSurface
-              isInteractive
-              glassEffectStyle="regular"
-              intensity={64}
-              style={[
-                styles.inlineSearchGlass,
-                !isIOS && {
-                  backgroundColor: secondaryFill,
-                  overflow: 'hidden',
-                },
-              ]}
+        <GlassSurface
+          isInteractive
+          forceDark
+          glassEffectStyle="regular"
+          intensity={56}
+          style={[
+            styles.topCircleGlass,
+            !isIOS && {
+              backgroundColor: 'rgba(20,20,22,0.48)',
+              overflow: 'hidden',
+            },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.homeMenuBack}
+            onPress={handleBackToMain}
+            style={({ pressed }) => [styles.topCircleHit, pressed && { opacity: 0.68 }]}
+          >
+            <AppMenuIcon
+              ios="chevron.left"
+              android="arrow-back"
+              color="#FFFFFF"
+              size={20}
+              containerSize={24}
+              weight="semibold"
+            />
+          </Pressable>
+        </GlassSurface>
+
+        {effective ? (
+          <GlassSurface
+            isInteractive
+            forceDark
+            glassEffectStyle="regular"
+            intensity={56}
+            style={[
+              styles.topCircleGlass,
+              !isIOS && {
+                backgroundColor: 'rgba(20,20,22,0.48)',
+                overflow: 'hidden',
+              },
+            ]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.churchMoreActions}
+              onPress={openMoreMenu}
+              style={({ pressed }) => [styles.topCircleHit, pressed && { opacity: 0.68 }]}
             >
-              <View style={styles.inlineSearchRow}>
-                <AppMenuIcon
-                  ios="magnifyingglass"
-                  android="search"
-                  color={mutedText}
-                  size={17}
-                  containerSize={20}
-                />
-                <TextInput
-                  ref={searchInputRef}
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  placeholder={t.profileSearchPlaceholder}
-                  placeholderTextColor={mutedText}
-                  autoFocus
-                  returnKeyType="search"
-                  clearButtonMode="while-editing"
-                  style={[styles.inlineSearchInput, { color: primaryInk }]}
-                />
-                {searchQuery.length > 0 && !isIOS && (
-                  <Pressable
-                    hitSlop={8}
-                    onPress={() => setSearchQuery('')}
-                    accessibilityLabel={t.churchClear}
-                  >
-                    <AppMenuIcon
-                      ios="xmark.circle.fill"
-                      android="cancel"
-                      color={mutedText}
-                      size={17}
-                    />
-                  </Pressable>
-                )}
-              </View>
-            </GlassSurface>
-            <GlassSurface
-              isInteractive
-              glassEffectStyle="regular"
-              intensity={64}
-              style={[
-                styles.topCircleGlass,
-                !isIOS && { backgroundColor: secondaryFill, overflow: 'hidden' },
-              ]}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t.cancel}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  Keyboard.dismiss();
-                  setSearchQuery('');
-                  setSearchOpen(false);
-                }}
-                style={({ pressed }) => [styles.topCircleHit, pressed && { opacity: 0.65 }]}
-              >
-                <AppMenuIcon
-                  ios="xmark"
-                  android="close"
-                  color={primaryInk}
-                  size={19}
-                  containerSize={22}
-                  weight="semibold"
-                />
-              </Pressable>
-            </GlassSurface>
-          </View>
+              <AppMenuIcon
+                ios="ellipsis"
+                android="more-horiz"
+                color="#FFFFFF"
+                size={20}
+                containerSize={24}
+                weight="semibold"
+              />
+            </Pressable>
+          </GlassSurface>
         ) : (
-          <>
-            <GlassSurface
-              isInteractive
-              glassEffectStyle="regular"
-              intensity={64}
-              style={[
-                styles.topCircleGlass,
-                !isIOS && { backgroundColor: secondaryFill, overflow: 'hidden' },
-              ]}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t.homeMenuBack}
-                onPress={handleBackToMain}
-                style={({ pressed }) => [styles.topCircleHit, pressed && { opacity: 0.65 }]}
-              >
-                <AppMenuIcon
-                  ios="chevron.left"
-                  android="arrow-back"
-                  color={primaryInk}
-                  size={21}
-                  containerSize={25}
-                  weight="semibold"
-                />
-              </Pressable>
-            </GlassSurface>
-
-            <GlassSurface
-              isInteractive
-              glassEffectStyle="regular"
-              intensity={64}
-              style={[
-                styles.topCapsuleGlass,
-                !isIOS && { backgroundColor: secondaryFill, overflow: 'hidden' },
-              ]}
-            >
-              <View style={styles.topIconCluster}>
-                {/* 1. Search */}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t.profileSearchPlaceholder}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setSearchOpen(true);
-                  }}
-                  style={({ pressed }) => [styles.topIconBtn, pressed && { opacity: 0.6 }]}
-                >
-                  <AppMenuIcon
-                    ios="magnifyingglass"
-                    android="search"
-                    color={primaryInk}
-                    size={19}
-                    containerSize={22}
-                    weight="semibold"
-                  />
-                </Pressable>
-
-                {/* 2. More Menu (reliable Pressable menu; duplicate Eye removed since "Como amistad" pill toggles directly) */}
-                {effective ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t.churchMoreActions}
-                    onPress={openFallbackMoreMenu}
-                    style={({ pressed }) => [styles.topIconBtn, pressed && { opacity: 0.6 }]}
-                  >
-                    <AppMenuIcon
-                      ios="ellipsis"
-                      android="more-horiz"
-                      color={primaryInk}
-                      size={20}
-                      containerSize={24}
-                      weight="semibold"
-                    />
-                  </Pressable>
-                ) : null}
-              </View>
-            </GlassSurface>
-          </>
+          <View style={styles.topCircleGlass} />
         )}
       </View>
 
@@ -1089,38 +1067,23 @@ export default function MemberProfileScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void loadMemberData(true)}
-            tintColor={mutedText}
-            progressViewOffset={floatingHeaderOffset}
+            tintColor="#FFFFFF"
+            progressViewOffset={insets.top + 12}
           />
         }
         contentContainerStyle={{
-          paddingTop: floatingHeaderOffset + 4,
-          paddingBottom: Math.max(insets.bottom, 28) + (currentHymnId ? 84 : 20),
+          flexGrow: 1,
+          paddingBottom: Math.max(insets.bottom, 28) + (currentHymnId ? 84 : 24),
         }}
       >
-        {offlineMode && effective ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void loadMemberData(true)}
-            style={[
-              styles.offlineBanner,
-              {
-                backgroundColor: isDarkMode
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(120,120,128,0.08)',
-                borderColor: hairline,
-              },
-            ]}
-          >
-            <AppMenuIcon ios="wifi.slash" android="wifi-off" color={mutedText} size={15} />
-            <Text style={{ flex: 1, ...fonts.sansMedium, fontSize: 13, color: mutedText }}>
-              {t.memberOfflineSaved}
-            </Text>
-            <Text style={{ ...fonts.sansSemiBold, fontSize: 13, color: primaryInk }}>
-              {t.memberOfflineRetry}
-            </Text>
-          </Pressable>
-        ) : null}
+        {/* Overscroll sky cap so rubber-band pull-down above banner is seamless */}
+        <View
+          pointerEvents="none"
+          style={[styles.overscrollCap, { backgroundColor: bannerCapBg }]}
+        />
+
+        {/* 1. Full-Bleed Misty Horizon Editorial Banner */}
+        <ProfileCoverBanner isDarkMode={isDarkMode} height={bannerHeight} />
 
         {!effective ? (
           <View style={styles.emptyWrap}>
@@ -1128,16 +1091,18 @@ export default function MemberProfileScreen() {
               <ActivityIndicator color={mutedText} />
             ) : (
               <>
-                <AppMenuIcon ios="wifi.slash" android="wifi-off" color={mutedText} size={28} />
-                <Text style={[styles.emptyText, { color: mutedText }]}>
+                <View style={[styles.emptyIconCircle, { backgroundColor: softAccentFill }]}>
+                  <AppMenuIcon ios="wifi.slash" android="wifi-off" color={accentColor} size={26} />
+                </View>
+                <Text style={[styles.emptyTitle, { color: primaryInk }]}>
                   {t.memberOfflineNotCached}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => void loadMemberData(false)}
-                  style={[styles.retryPill, { backgroundColor: accentBtnBg }]}
+                  style={[styles.emptyCtaPill, { backgroundColor: primaryBtnBg }]}
                 >
-                  <Text style={{ ...fonts.sansSemiBold, fontSize: 14, color: accentBtnText }}>
+                  <Text style={{ ...fonts.sansSemiBold, fontSize: 14, color: primaryBtnInk }}>
                     {t.memberOfflineRetry}
                   </Text>
                 </Pressable>
@@ -1146,281 +1111,121 @@ export default function MemberProfileScreen() {
           </View>
         ) : (
           <>
-            {/* ── Compact Borderless Native iOS Self-Preview Segmented Switcher ── */}
-            {isSelf && user ? (
-              <View style={styles.previewControlWrap}>
-                {swiftUI?.ui.Picker ? (() => {
-                  const { Host, Picker: SwiftPicker, Text: SwiftText } = swiftUI.ui;
-                  const { pickerStyle, tag } = swiftUI.modifiers;
-                  return (
-                    <Host
-                      style={styles.nativeSegmentedHost}
-                      colorScheme={isDarkMode ? 'dark' : 'light'}
-                      seedColor={primaryInk}
-                    >
-                      <SwiftPicker
-                        label={t.profilePreviewAsFriend}
-                        selection={previewAs}
-                        onSelectionChange={(next) => {
-                          if (
-                            (next === 'friend' || next === 'public') &&
-                            next !== previewAs
-                          ) {
-                            Haptics.selectionAsync();
-                            setPreviewAs(next);
-                          }
-                        }}
-                        modifiers={[pickerStyle('segmented')]}
-                      >
-                        <SwiftText modifiers={[tag('friend')]}>
-                          {t.profilePreviewAsFriend}
-                        </SwiftText>
-                        <SwiftText modifiers={[tag('public')]}>
-                          {t.profilePreviewAsPublic}
-                        </SwiftText>
-                      </SwiftPicker>
-                    </Host>
-                  );
-                })() : (
-                  <View
-                    accessibilityRole="tablist"
-                    style={[
-                      styles.fallbackSegmentTrack,
-                      {
-                        backgroundColor: isDarkMode
-                          ? 'rgba(255,255,255,0.10)'
-                          : 'rgba(120,120,128,0.12)',
-                      },
-                    ]}
-                  >
-                    {(['friend', 'public'] as const).map((mode) => {
-                      const active = previewAs === mode;
-                      return (
-                        <Pressable
-                          key={mode}
-                          accessibilityRole="tab"
-                          accessibilityState={{ selected: active }}
-                          onPress={() => {
-                            if (previewAs === mode) return;
-                            Haptics.selectionAsync();
-                            setPreviewAs(mode);
-                          }}
-                          style={[
-                            styles.fallbackSegmentPill,
-                            active && {
-                              backgroundColor: isDarkMode ? '#2C2C2E' : '#FFFFFF',
-                            },
-                          ]}
-                        >
-                          <Text
-                            numberOfLines={1}
-                            style={{
-                              ...fonts.sansSemiBold,
-                              fontSize: 13.5,
-                              color: active ? primaryInk : mutedText,
-                            }}
-                          >
-                            {mode === 'friend'
-                              ? t.profilePreviewAsFriend
-                              : t.profilePreviewAsPublic}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
-            ) : null}
-
-            {/* ── Oyelo-Consistent Centered iOS 26 Editorial Hero ── */}
-            <View style={styles.identityBlock}>
-
-              {/* Centered Avatar */}
-              <Pressable
-                accessibilityRole="button"
-                disabled={!effective.avatarUrl}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setAvatarLightboxOpen(true);
-                }}
-                style={[
-                  styles.avatarWrap,
-                  {
-                    borderColor: hairline,
-                  },
-                ]}
-              >
-                <UserAvatar
-                  uri={effective.avatarUrl}
-                  initials={effective.initials}
-                  size={84}
-                  fontSize={28}
-                  backgroundColor={avatarFallbackBg}
-                  textColor="#FFFFFF"
-                />
-                {effective.badgeVerified ? (
-                  <View
-                    style={[
-                      styles.verifiedSealOverlay,
-                      { backgroundColor: bg },
-                    ]}
-                  >
-                    <AppMenuIcon
-                      ios="checkmark.seal.fill"
-                      android="verified"
-                      color={verifiedTint}
-                      size={19}
-                    />
-                  </View>
-                ) : null}
-              </Pressable>
-
-              {/* Oyelo Eyebrow + Centered Tight-Leading Bold Name */}
-              <View style={styles.mastheadTextBlock}>
-                {sinceLabel ? (
-                  <Text style={[styles.eyebrowLine, { color: mutedText }]}>
-                    {sinceLabel}
-                  </Text>
-                ) : null}
-                <Text style={[styles.displayName, { color: primaryInk }]}>
-                  {effective.name}
-                </Text>
-                {cleanLocation ? (
-                  <Text style={[styles.subtitleLine, { color: mutedText }]}>
-                    {cleanLocation}
-                  </Text>
-                ) : null}
-              </View>
-
-              {/* Centered Soft Neutral Capsule Pills (Oyelo metadataChips rhythm) */}
-              <View style={styles.pillsRow}>
-                {ministryLabel ? (
-                  <View style={[styles.metaPill, { backgroundColor: chipBg }]}>
-                    <AppMenuIcon
-                      ios={effective.badgeVerified ? 'checkmark.seal.fill' : 'person.fill'}
-                      android={effective.badgeVerified ? 'verified' : 'person'}
-                      color={effective.badgeVerified ? verifiedTint : mutedText}
-                      size={13}
-                    />
-                    <Text style={[styles.metaPillText, { color: primaryInk }]}>
-                      {ministryLabel}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {choirLabel ? (
-                  <View style={[styles.metaPill, { backgroundColor: chipBg }]}>
-                    <AppMenuIcon
-                      ios="music.note"
-                      android="music-note"
-                      color={mutedText}
-                      size={13}
-                    />
-                    <Text style={[styles.metaPillText, { color: primaryInk }]}>
-                      {choirLabel}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {churchLabel ? (
-                  <Pressable
-                    disabled={!effective.churchId}
-                    onPress={handleOpenChurchOnMap}
-                    style={({ pressed }) => [
-                      styles.metaPill,
-                      {
-                        backgroundColor: chipBg,
-                        opacity: pressed ? 0.68 : 1,
-                      },
-                    ]}
-                  >
-                    <AppMenuIcon
-                      ios="building.columns"
-                      android="account-balance"
-                      color={mutedText}
-                      size={13}
-                    />
-                    <Text style={[styles.metaPillText, { color: primaryInk }]}>
-                      {churchLabel}
-                    </Text>
-                  </Pressable>
-                ) : null}
-
-                {!isSelf && effective.friendStatus === 'friends' ? (
-                  <View style={[styles.metaPill, { backgroundColor: chipBg }]}>
-                    <AppMenuIcon
-                      ios="checkmark"
-                      android="check"
-                      color={mutedText}
-                      size={12.5}
-                      weight="bold"
-                    />
-                    <Text style={[styles.metaPillText, { color: primaryInk }]}>
-                      {t.friendsAreFriends}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {!ministryLabel && !choirLabel && !churchLabel ? (
-                  <View style={[styles.metaPill, { backgroundColor: chipBg }]}>
-                    <AppMenuIcon
-                      ios="person.fill"
-                      android="person"
-                      color={mutedText}
-                      size={13}
-                    />
-                    <Text style={[styles.metaPillText, { color: mutedText }]}>
-                      {t.profileCommunityMember}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-
-              {/* Centered Social Proof Line */}
-              {[friendCountText, favoritesCountText].some(Boolean) ? (
+            {/* 2. Left-Aligned Overlapping Avatar + Clean Identity Masthead */}
+            <View style={styles.profileHeaderSection}>
+              <View style={styles.avatarRow}>
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel={isSelf ? t.profileEditButton : effective.name}
+                  disabled={!effective.avatarUrl && !isSelf}
                   onPress={() => {
                     Haptics.selectionAsync();
-                    setActiveTab('friends');
+                    if (isSelf && !effective.avatarUrl) {
+                      router.push('/my-profile/account-edit' as any);
+                    } else if (effective.avatarUrl) {
+                      setAvatarLightboxOpen(true);
+                    }
                   }}
-                  style={styles.socialProofRow}
+                  style={[
+                    styles.avatarRing,
+                    {
+                      backgroundColor: bg,
+                      borderColor: bg,
+                    },
+                    !isDarkMode && styles.avatarShadowLight,
+                  ]}
                 >
-                  {effective.friends.length > 0 ? (
-                    <View style={styles.miniAvatarStack}>
-                      {effective.friends.slice(0, 3).map((fr, idx) => (
-                        <View
-                          key={fr.id}
-                          style={[
-                            styles.miniAvatarRing,
-                            idx > 0 && { marginLeft: -7 },
-                            { borderColor: bg, zIndex: 3 - idx },
-                          ]}
-                        >
-                          <UserAvatar
-                            uri={fr.avatarUrl}
-                            initials={fr.initials}
-                            size={20}
-                            fontSize={8.5}
-                            backgroundColor={avatarFallbackBg}
-                            textColor="#FFFFFF"
-                          />
-                        </View>
-                      ))}
+                  <UserAvatar
+                    uri={effective.avatarUrl}
+                    initials={effective.initials}
+                    size={82}
+                    fontSize={27}
+                    backgroundColor={avatarFallbackBg}
+                    textColor="#FFFFFF"
+                  />
+                  {effective.badgeVerified ? (
+                    <View
+                      style={[
+                        styles.avatarBadge,
+                        { backgroundColor: bg },
+                      ]}
+                    >
+                      <AppMenuIcon
+                        ios="checkmark.seal.fill"
+                        android="verified"
+                        color={isDarkMode ? '#FFFFFF' : theme.primary}
+                        size={20}
+                      />
                     </View>
+                  ) : isSelf ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t.profileEditButton}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        router.push('/my-profile/account-edit' as any);
+                      }}
+                      style={[
+                        styles.avatarEditBadge,
+                        { backgroundColor: softFill, borderColor: bg },
+                      ]}
+                    >
+                      <AppMenuIcon
+                        ios="camera.fill"
+                        android="photo-camera"
+                        color={primaryInk}
+                        size={13}
+                      />
+                    </Pressable>
                   ) : null}
-                  <Text
-                    style={[
-                      styles.socialProofText,
-                      { color: mutedText, fontVariant: ['tabular-nums'] },
-                    ]}
-                  >
-                    {[friendCountText, favoritesCountText].filter(Boolean).join(' · ')}
+                </Pressable>
+              </View>
+
+              {offlineMode ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void loadMemberData(true)}
+                  style={[
+                    styles.offlineBanner,
+                    { backgroundColor: surfaceBg, borderColor: hairline },
+                  ]}
+                >
+                  <AppMenuIcon ios="wifi.slash" android="wifi-off" color={mutedText} size={14} />
+                  <Text style={{ flex: 1, ...fonts.sansMedium, fontSize: 12.5, color: mutedText }}>
+                    {t.memberOfflineSaved}
+                  </Text>
+                  <Text style={{ ...fonts.sansSemiBold, fontSize: 12.5, color: primaryInk }}>
+                    {t.memberOfflineRetry}
                   </Text>
                 </Pressable>
               ) : null}
 
-              {/* ── Oyelo Primary Action Capsule + Circular Liquid Glass Action Button ── */}
+              {/* Optional single calm role pill (mirrors "Verified Voice") */}
+              {roleBadgeText ? (
+                <View style={[styles.roleBadge, { backgroundColor: softAccentFill }]}>
+                  <Text style={[styles.roleBadgeText, { color: accentColor }]}>
+                    {roleBadgeText}
+                  </Text>
+                </View>
+              ) : null}
+
+              <Text style={[styles.displayName, { color: primaryInk }]}>
+                {effective.name}
+              </Text>
+
+              {subtitleText ? (
+                <Pressable
+                  disabled={!effective.churchId}
+                  onPress={handleOpenChurchOnMap}
+                  style={({ pressed }) => [pressed && effective.churchId ? { opacity: 0.7 } : null]}
+                >
+                  <Text style={[styles.subtitleText, { color: mutedText }]}>
+                    {subtitleText}
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              {/* 3. Primary Full-Width Action Pill + Circular Share Button */}
               <View style={styles.actionRow}>
                 {isSelf ? (
                   <Pressable
@@ -1430,18 +1235,14 @@ export default function MemberProfileScreen() {
                       router.push('/my-profile/account-edit' as any);
                     }}
                     style={({ pressed }) => [
-                      styles.primaryCapsuleBtn,
-                      { backgroundColor: accentBtnBg, opacity: pressed ? 0.84 : 1 },
+                      styles.primaryPillBtn,
+                      {
+                        backgroundColor: softFill,
+                        opacity: pressed ? 0.78 : 1,
+                      },
                     ]}
                   >
-                    <AppMenuIcon
-                      ios="pencil"
-                      android="edit"
-                      color={accentBtnText}
-                      size={15}
-                      weight="semibold"
-                    />
-                    <Text style={[styles.primaryCapsuleText, { color: accentBtnText }]}>
+                    <Text style={[styles.primaryPillText, { color: primaryInk }]}>
                       {t.profileEditButton}
                     </Text>
                   </Pressable>
@@ -1453,12 +1254,10 @@ export default function MemberProfileScreen() {
                       confirmRemoveFriend(t.friendsRemoveTitle, t.friendsRemove)
                     }
                     style={({ pressed }) => [
-                      styles.primaryCapsuleBtn,
+                      styles.primaryPillBtn,
                       {
-                        backgroundColor: secondaryFill,
-                        borderWidth: StyleSheet.hairlineWidth,
-                        borderColor: secondaryBtnBorder,
-                        opacity: pressed ? 0.76 : 1,
+                        backgroundColor: softFill,
+                        opacity: pressed ? 0.78 : 1,
                       },
                     ]}
                   >
@@ -1475,7 +1274,7 @@ export default function MemberProfileScreen() {
                         />
                         <Text
                           numberOfLines={1}
-                          style={[styles.primaryCapsuleText, { color: primaryInk }]}
+                          style={[styles.primaryPillText, { color: primaryInk }]}
                         >
                           {t.friendsAreFriends}
                         </Text>
@@ -1493,12 +1292,10 @@ export default function MemberProfileScreen() {
                       )
                     }
                     style={({ pressed }) => [
-                      styles.primaryCapsuleBtn,
+                      styles.primaryPillBtn,
                       {
-                        backgroundColor: secondaryFill,
-                        borderWidth: StyleSheet.hairlineWidth,
-                        borderColor: secondaryBtnBorder,
-                        opacity: pressed ? 0.76 : 1,
+                        backgroundColor: softFill,
+                        opacity: pressed ? 0.78 : 1,
                       },
                     ]}
                   >
@@ -1507,66 +1304,90 @@ export default function MemberProfileScreen() {
                     ) : (
                       <Text
                         numberOfLines={1}
-                        style={[styles.primaryCapsuleText, { color: primaryInk }]}
+                        style={[styles.primaryPillText, { color: primaryInk }]}
                       >
                         {t.friendsRequestSent}
                       </Text>
                     )}
                   </Pressable>
                 ) : effective.friendStatus === 'incoming' ? (
-                  <Pressable
-                    disabled={friendBusy}
-                    accessibilityRole="button"
-                    onPress={() => void handleFriendAction('accept')}
-                    style={({ pressed }) => [
-                      styles.primaryCapsuleBtn,
-                      { backgroundColor: accentBtnBg, opacity: pressed ? 0.85 : 1 },
-                    ]}
-                  >
-                    {friendBusy ? (
-                      <ActivityIndicator size="small" color={accentBtnText} />
-                    ) : (
-                      <>
-                        <AppMenuIcon
-                          ios="checkmark"
-                          android="check"
-                          color={accentBtnText}
-                          size={15}
-                          weight="bold"
-                        />
-                        <Text
-                          numberOfLines={1}
-                          style={[styles.primaryCapsuleText, { color: accentBtnText }]}
-                        >
-                          {t.friendsAccept}
-                        </Text>
-                      </>
-                    )}
-                  </Pressable>
+                  <>
+                    <Pressable
+                      disabled={friendBusy}
+                      accessibilityRole="button"
+                      onPress={() => void handleFriendAction('accept')}
+                      style={({ pressed }) => [
+                        styles.primaryPillBtn,
+                        { backgroundColor: primaryBtnBg, opacity: pressed ? 0.85 : 1 },
+                      ]}
+                    >
+                      {friendBusy ? (
+                        <ActivityIndicator size="small" color={primaryBtnInk} />
+                      ) : (
+                        <>
+                          <AppMenuIcon
+                            ios="checkmark"
+                            android="check"
+                            color={primaryBtnInk}
+                            size={14}
+                            weight="bold"
+                          />
+                          <Text
+                            numberOfLines={1}
+                            style={[styles.primaryPillText, { color: primaryBtnInk }]}
+                          >
+                            {t.friendsAccept}
+                          </Text>
+                        </>
+                      )}
+                    </Pressable>
+                    <Pressable
+                      disabled={friendBusy}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.friendsDecline}
+                      onPress={() => void handleFriendAction('remove')}
+                      style={({ pressed }) => [
+                        styles.circleOutlineBtn,
+                        {
+                          borderColor: hairline,
+                          backgroundColor: cardBg,
+                          opacity: pressed ? 0.68 : 1,
+                        },
+                      ]}
+                    >
+                      <AppMenuIcon
+                        ios="xmark"
+                        android="close"
+                        color={primaryInk}
+                        size={17}
+                        weight="semibold"
+                      />
+                    </Pressable>
+                  </>
                 ) : (
                   <Pressable
                     disabled={friendBusy}
                     accessibilityRole="button"
                     onPress={() => void handleFriendAction('request')}
                     style={({ pressed }) => [
-                      styles.primaryCapsuleBtn,
-                      { backgroundColor: accentBtnBg, opacity: pressed ? 0.85 : 1 },
+                      styles.primaryPillBtn,
+                      { backgroundColor: primaryBtnBg, opacity: pressed ? 0.86 : 1 },
                     ]}
                   >
                     {friendBusy ? (
-                      <ActivityIndicator size="small" color={accentBtnText} />
+                      <ActivityIndicator size="small" color={primaryBtnInk} />
                     ) : (
                       <>
                         <AppMenuIcon
                           ios="person.badge.plus"
                           android="person-add"
-                          color={accentBtnText}
+                          color={primaryBtnInk}
                           size={16}
                           weight="semibold"
                         />
                         <Text
                           numberOfLines={1}
-                          style={[styles.primaryCapsuleText, { color: accentBtnText }]}
+                          style={[styles.primaryPillText, { color: primaryBtnInk }]}
                         >
                           {t.friendsAdd}
                         </Text>
@@ -1575,364 +1396,379 @@ export default function MemberProfileScreen() {
                   </Pressable>
                 )}
 
-                {/* Companion Circular Liquid Glass Button (Decline on incoming, Share otherwise) */}
-                {!isSelf && effective.friendStatus === 'incoming' ? (
-                  <GlassSurface
-                    isInteractive
-                    glassEffectStyle="regular"
-                    intensity={64}
-                    style={[
-                      styles.actionCircleGlass,
-                      !isIOS && {
-                        backgroundColor: secondaryFill,
-                        borderWidth: StyleSheet.hairlineWidth,
-                        borderColor: secondaryBtnBorder,
-                        overflow: 'hidden',
-                      },
-                    ]}
-                  >
-                    <Pressable
-                      disabled={friendBusy}
-                      accessibilityRole="button"
-                      accessibilityLabel={t.friendsDecline}
-                      onPress={() => void handleFriendAction('remove')}
-                      style={({ pressed }) => [
-                        styles.actionCircleHit,
-                        pressed && { opacity: 0.65 },
-                      ]}
-                    >
-                      <AppMenuIcon
-                        ios="xmark"
-                        android="close"
-                        color={primaryInk}
-                        size={18}
-                        weight="semibold"
-                      />
-                    </Pressable>
-                  </GlassSurface>
-                ) : (
-                  <GlassSurface
-                    isInteractive
-                    glassEffectStyle="regular"
-                    intensity={64}
-                    style={[
-                      styles.actionCircleGlass,
-                      !isIOS && {
-                        backgroundColor: secondaryFill,
-                        borderWidth: StyleSheet.hairlineWidth,
-                        borderColor: secondaryBtnBorder,
-                        overflow: 'hidden',
-                      },
-                    ]}
-                  >
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={t.profileShareProfile}
-                      onPress={() => void handleShareProfile()}
-                      style={({ pressed }) => [
-                        styles.actionCircleHit,
-                        pressed && { opacity: 0.65 },
-                      ]}
-                    >
-                      <AppMenuIcon
-                        ios="square.and.arrow.up"
-                        android="share"
-                        color={primaryInk}
-                        size={19}
-                        containerSize={23}
-                        scale="large"
-                        weight="medium"
-                      />
-                    </Pressable>
-                  </GlassSurface>
-                )}
-              </View>
-            </View>
-
-            {/* ── Native iOS 26 SwiftUI Segmented Control (Consistent across Favorites & Churches) ── */}
-            <View style={styles.segmentedWrap}>
-              {swiftUI?.ui.Picker ? (() => {
-                const { Host, Picker: SwiftPicker, Text: SwiftText } = swiftUI.ui;
-                const { pickerStyle, tag } = swiftUI.modifiers;
-                return (
-                  <Host
-                    style={styles.nativeSegmentedHost}
-                    colorScheme={isDarkMode ? 'dark' : 'light'}
-                    seedColor={primaryInk}
-                  >
-                    <SwiftPicker
-                      label={t.profileTabFavorites}
-                      selection={activeTab}
-                      onSelectionChange={(next) => {
-                        if (
-                          (next === 'favorites' || next === 'friends' || next === 'church') &&
-                          next !== activeTab
-                        ) {
-                          Haptics.selectionAsync();
-                          setActiveTab(next);
-                        }
-                      }}
-                      modifiers={[pickerStyle('segmented')]}
-                    >
-                      {tabItems.map((tabItem) => (
-                        <SwiftText key={tabItem.key} modifiers={[tag(tabItem.key)]}>
-                          {tabItem.label}
-                        </SwiftText>
-                      ))}
-                    </SwiftPicker>
-                  </Host>
-                );
-              })() : (
-                <View
-                  style={[
-                    styles.fallbackSegmentTrack,
+                {/* Companion Circular Share Button (Native Share Sheet) */}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t.profileShareProfile}
+                  onPress={() => void handleShareProfile()}
+                  style={({ pressed }) => [
+                    styles.circleOutlineBtn,
                     {
-                      backgroundColor: isDarkMode
-                        ? 'rgba(255,255,255,0.10)'
-                        : 'rgba(120,120,128,0.12)',
+                      borderColor: hairline,
+                      backgroundColor: cardBg,
+                      opacity: pressed ? 0.68 : 1,
                     },
                   ]}
                 >
-                  {tabItems.map((tabItem) => {
-                    const active = activeTab === tabItem.key;
+                  <AppMenuIcon
+                    ios="square.and.arrow.up"
+                    android="share"
+                    color={primaryInk}
+                    size={18}
+                    containerSize={22}
+                    weight="medium"
+                  />
+                </Pressable>
+              </View>
+
+              {/* 4. Compact Self-Preview Switcher (ONLY when previewing own profile) */}
+              {isSelf && user ? (
+                <View style={styles.previewControlWrap}>
+                  {swiftUI?.ui.Picker ? (() => {
+                    const { Host, Picker: SwiftPicker, Text: SwiftText } = swiftUI.ui;
+                    const { pickerStyle, tag } = swiftUI.modifiers;
                     return (
-                      <Pressable
-                        key={tabItem.key}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: active }}
-                        onPress={() => {
-                          Haptics.selectionAsync();
-                          setActiveTab(tabItem.key);
-                        }}
-                        style={[
-                          styles.fallbackSegmentPill,
-                          active && {
-                            backgroundColor: isDarkMode ? '#2C2C2E' : '#FFFFFF',
-                          },
-                        ]}
+                      <Host
+                        style={styles.nativeSegmentedHost}
+                        colorScheme={isDarkMode ? 'dark' : 'light'}
+                        seedColor={accentColor}
                       >
-                        <Text
-                          style={{
-                            ...fonts.sansSemiBold,
-                            fontSize: 13.5,
-                            color: active ? primaryInk : mutedText,
+                        <SwiftPicker
+                          label={t.profilePreviewAsFriend}
+                          selection={previewAs}
+                          onSelectionChange={(next) => {
+                            if (
+                              (next === 'friend' || next === 'public') &&
+                              next !== previewAs
+                            ) {
+                              Haptics.selectionAsync();
+                              setPreviewAs(next);
+                            }
                           }}
+                          modifiers={[pickerStyle('segmented')]}
                         >
-                          {tabItem.label}
-                        </Text>
-                      </Pressable>
+                          <SwiftText modifiers={[tag('friend')]}>
+                            {t.profilePreviewAsFriend}
+                          </SwiftText>
+                          <SwiftText modifiers={[tag('public')]}>
+                            {t.profilePreviewAsPublic}
+                          </SwiftText>
+                        </SwiftPicker>
+                      </Host>
                     );
-                  })}
+                  })() : (
+                    <View
+                      accessibilityRole="tablist"
+                      style={[
+                        styles.fallbackSegmentTrack,
+                        { backgroundColor: softFill },
+                      ]}
+                    >
+                      {(['friend', 'public'] as const).map((mode) => {
+                        const active = previewAs === mode;
+                        return (
+                          <Pressable
+                            key={mode}
+                            accessibilityRole="tab"
+                            accessibilityState={{ selected: active }}
+                            onPress={() => {
+                              if (previewAs === mode) return;
+                              Haptics.selectionAsync();
+                              setPreviewAs(mode);
+                            }}
+                            style={[
+                              styles.fallbackSegmentPill,
+                              active && {
+                                backgroundColor: isDarkMode ? '#2C2C2E' : '#FFFFFF',
+                              },
+                            ]}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                ...fonts.sansSemiBold,
+                                fontSize: 13,
+                                color: active ? primaryInk : mutedText,
+                              }}
+                            >
+                              {mode === 'friend'
+                                ? t.profilePreviewAsFriend
+                                : t.profilePreviewAsPublic}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  )}
                 </View>
-              )}
+              ) : null}
+
+              {/* 5. Clean Unified Stats Card (Tap any column to jump directly to its tab) */}
+              <View
+                style={[
+                  styles.statsCard,
+                  { backgroundColor: cardBg, borderColor: hairline },
+                  !isDarkMode && styles.statsShadowLight,
+                ]}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => switchTab('favorites')}
+                  style={({ pressed }) => [styles.statCol, pressed && { opacity: 0.65 }]}
+                >
+                  {effective.favoritesShared ? (
+                    <Text style={[styles.statValue, { color: primaryInk }]}>
+                      {knownFavorites.length}
+                    </Text>
+                  ) : (
+                    <View style={styles.statIconWrap}>
+                      <AppMenuIcon
+                        ios="lock.fill"
+                        android="lock"
+                        size={15}
+                        color={mutedText}
+                      />
+                    </View>
+                  )}
+                  <Text style={[styles.statLabel, { color: mutedText }]} numberOfLines={1}>
+                    {t.profileTabFavorites}
+                  </Text>
+                </Pressable>
+
+                <View style={[styles.statDivider, { backgroundColor: hairline }]} />
+
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => switchTab('friends')}
+                  style={({ pressed }) => [styles.statCol, pressed && { opacity: 0.65 }]}
+                >
+                  {effective.friendsVisible ? (
+                    <Text style={[styles.statValue, { color: primaryInk }]}>
+                      {effective.friendCount}
+                    </Text>
+                  ) : (
+                    <View style={styles.statIconWrap}>
+                      <AppMenuIcon
+                        ios="lock.fill"
+                        android="lock"
+                        size={15}
+                        color={mutedText}
+                      />
+                    </View>
+                  )}
+                  <Text style={[styles.statLabel, { color: mutedText }]} numberOfLines={1}>
+                    {t.profileTabFriends}
+                  </Text>
+                </Pressable>
+
+                {hasChurchTab ? (
+                  <>
+                    <View style={[styles.statDivider, { backgroundColor: hairline }]} />
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => switchTab('church')}
+                      style={({ pressed }) => [styles.statCol, pressed && { opacity: 0.65 }]}
+                    >
+                      <Text
+                        style={[styles.statChurchValue, { color: primaryInk }]}
+                        numberOfLines={1}
+                      >
+                        {churchLabel || '—'}
+                      </Text>
+                      <Text style={[styles.statLabel, { color: mutedText }]} numberOfLines={1}>
+                        {t.profileTabChurch}
+                      </Text>
+                    </Pressable>
+                  </>
+                ) : null}
+              </View>
             </View>
 
-            {/* ── Tab 1: Favorites (Borderless Full-Width Hairline List) ── */}
+            {/* 6. Full-Width Editorial Underline Tab Bar (`Favorites N` · `Friends N` · `Church`) */}
+            <View
+              accessibilityRole="tablist"
+              style={[styles.underlineTabBar, { borderBottomColor: hairline }]}
+            >
+              {tabItems.map((tabItem) => {
+                const active = activeTab === tabItem.key;
+                return (
+                  <Pressable
+                    key={tabItem.key}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => switchTab(tabItem.key)}
+                    style={styles.underlineTabItem}
+                  >
+                    <View style={styles.underlineTabLabelRow}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.underlineTabText,
+                          active ? fonts.sansSemiBold : fonts.sansMedium,
+                          { color: active ? primaryInk : mutedText },
+                        ]}
+                      >
+                        {tabItem.label}
+                      </Text>
+                      {typeof tabItem.count === 'number' && tabItem.count > 0 ? (
+                        <Text
+                          style={[
+                            styles.underlineTabCount,
+                            { color: active ? accentColor : mutedText },
+                          ]}
+                        >
+                          {tabItem.count}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <View
+                      style={[
+                        styles.underlineIndicator,
+                        { backgroundColor: active ? accentColor : 'transparent' },
+                      ]}
+                    />
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Optional Quiet Inline Filter (only appears for long lists > 6 items) */}
+            {showInlineFilter ? (
+              <View style={styles.inlineFilterWrap}>
+                <View
+                  style={[
+                    styles.inlineFilterBox,
+                    { backgroundColor: surfaceBg, borderColor: hairline },
+                  ]}
+                >
+                  <AppMenuIcon
+                    ios="magnifyingglass"
+                    android="search"
+                    color={mutedText}
+                    size={15}
+                  />
+                  <TextInput
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    placeholder={t.profileSearchPlaceholder}
+                    placeholderTextColor={mutedText}
+                    returnKeyType="search"
+                    clearButtonMode="while-editing"
+                    style={[styles.inlineFilterInput, { color: primaryInk }]}
+                  />
+                  {searchQuery.length > 0 && !isIOS ? (
+                    <Pressable
+                      hitSlop={8}
+                      onPress={() => setSearchQuery('')}
+                      accessibilityLabel={t.churchClear}
+                    >
+                      <AppMenuIcon
+                        ios="xmark.circle.fill"
+                        android="cancel"
+                        color={mutedText}
+                        size={16}
+                      />
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
+
+            {/* ── Tab 1: Favorites ── */}
             {activeTab === 'favorites' ? (
               <Animated.View key="tab-favorites" entering={FadeIn.duration(150)}>
                 {!effective.favoritesShared ? (
                   <View style={styles.emptyWrap}>
-                    <AppMenuIcon
-                      ios={effective.friendStatus === 'friends' ? 'lock.fill' : 'heart'}
-                      android={effective.friendStatus === 'friends' ? 'lock' : 'favorite-border'}
-                      color={mutedText}
-                      size={24}
-                    />
-                    <Text style={[styles.emptyText, { color: mutedText }]}>
+                    <View style={[styles.emptyIconCircle, { backgroundColor: softAccentFill }]}>
+                      <AppMenuIcon
+                        ios={effective.friendStatus === 'friends' ? 'lock.fill' : 'bookmark'}
+                        android={effective.friendStatus === 'friends' ? 'lock' : 'bookmark-border'}
+                        color={accentColor}
+                        size={26}
+                      />
+                    </View>
+                    <Text style={[styles.emptyBody, { color: mutedText }]}>
                       {isSelf
                         ? t.profileFavoritesLockedHint
                         : effective.friendStatus === 'friends'
                           ? t.friendsFavoritesHidden
                           : t.memberFavoritesFriendsOnly}
                     </Text>
+                    {!isSelf && effective.friendStatus === 'none' ? (
+                      <Pressable
+                        disabled={friendBusy}
+                        accessibilityRole="button"
+                        onPress={() => void handleFriendAction('request')}
+                        style={({ pressed }) => [
+                          styles.emptyCtaPill,
+                          { backgroundColor: primaryBtnBg, opacity: pressed ? 0.85 : 1 },
+                        ]}
+                      >
+                        <Text style={{ ...fonts.sansSemiBold, fontSize: 14, color: primaryBtnInk }}>
+                          {t.friendsAdd}
+                        </Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                 ) : filteredFavorites.length === 0 ? (
                   <View style={styles.emptyWrap}>
-                    <AppMenuIcon
-                      ios="bookmark"
-                      android="bookmark-border"
-                      color={mutedText}
-                      size={24}
-                    />
-                    <Text style={[styles.emptyText, { color: mutedText }]}>
-                      {normalizedQuery
-                        ? t.hymnsNoResultsFound
-                        : t.friendsFavoritesEmpty}
-                    </Text>
-                  </View>
-                ) : (
-                  filteredFavorites.map((hymn, idx) => (
-                    <View key={hymn.id}>
-                      {idx > 0 ? (
-                        <View
-                          style={[styles.hymnDivider, { backgroundColor: hairline }]}
-                        />
-                      ) : null}
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => {
-                          Haptics.selectionAsync();
-                          router.push(`/hymn/${encodeURIComponent(hymn.id)}` as any);
-                        }}
-                        style={({ pressed }) => [
-                          styles.hymnRow,
-                          pressed && {
-                            backgroundColor: isDarkMode
-                              ? 'rgba(255,255,255,0.05)'
-                              : 'rgba(120,120,128,0.08)',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.hymnNumber,
-                            {
-                              color: mutedText,
-                              fontVariant: ['tabular-nums'],
-                            },
-                          ]}
-                        >
-                          {hymn.number}
-                        </Text>
-                        <View style={{ flex: 1, gap: 2 }}>
-                          <Text
-                            numberOfLines={1}
-                            style={[styles.hymnTitle, { color: primaryInk }]}
-                          >
-                            {hymn.title}
-                          </Text>
-                          {hymn.category ? (
-                            <Text
-                              numberOfLines={1}
-                              style={[styles.hymnCategory, { color: mutedText }]}
-                            >
-                              {hymn.category}
-                            </Text>
-                          ) : null}
-                        </View>
-                        <AppMenuIcon
-                          ios="chevron.right"
-                          android="chevron-right"
-                          color={subtleChevron}
-                          size={12.5}
-                          weight="semibold"
-                        />
-                      </Pressable>
+                    <View style={[styles.emptyIconCircle, { backgroundColor: softAccentFill }]}>
+                      <AppMenuIcon
+                        ios="bookmark"
+                        android="bookmark-border"
+                        color={accentColor}
+                        size={26}
+                      />
                     </View>
-                  ))
-                )}
-              </Animated.View>
-            ) : null}
-
-            {/* ── Tab 2: Friends (Borderless Full-Width Hairline List) ── */}
-            {activeTab === 'friends' ? (
-              <Animated.View key="tab-friends" entering={FadeIn.duration(150)}>
-                {!user ? (
-                  <View style={styles.emptyWrap}>
-                    <AppMenuIcon ios="person.2" android="group" color={mutedText} size={24} />
-                    <Text style={[styles.emptyText, { color: mutedText }]}>
-                      {t.memberSignInForFriends}
+                    <Text style={[styles.emptyBody, { color: mutedText }]}>
+                      {normalizedQuery ? t.hymnsNoResultsFound : t.friendsFavoritesEmpty}
                     </Text>
-                  </View>
-                ) : !effective.friendsVisible ? (
-                  <View style={styles.emptyWrap}>
-                    <AppMenuIcon ios="lock.fill" android="lock" color={mutedText} size={22} />
-                    <Text style={[styles.emptyText, { color: mutedText }]}>
-                      {isSelf ? t.profileFriendsHiddenHint : t.memberFriendsPrivate}
-                    </Text>
-                  </View>
-                ) : filteredFriends.length === 0 ? (
-                  <View style={styles.emptyWrap}>
-                    {loading ? (
-                      <ActivityIndicator color={mutedText} />
-                    ) : (
-                      <>
-                        <AppMenuIcon ios="person.2" android="group" color={mutedText} size={24} />
-                        <Text style={[styles.emptyText, { color: mutedText }]}>
-                          {normalizedQuery
-                            ? t.hymnsNoResultsFound
-                            : t.memberFriendsEmpty}
-                        </Text>
-                      </>
-                    )}
                   </View>
                 ) : (
-                  filteredFriends.map((person, idx) => {
-                    const pRole = [
-                      person.ministry
-                        ? (MINISTRIES as Record<string, [string, string]>)[person.ministry]?.[
-                            es ? 0 : 1
-                          ]
-                        : null,
-                      person.choir
-                        ? choirDisplayName(person.choir, es, choirsBySlug)
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ');
-                    const pChurch = person.churchName
-                      ? churchDisplayName(person.churchName)
-                      : '';
-                    const sub = [pRole, pChurch].filter(Boolean).join(' · ');
-                    return (
-                      <View key={person.id}>
+                  <View style={styles.listWrap}>
+                    {filteredFavorites.map((hymn, idx) => (
+                      <View key={hymn.id}>
                         {idx > 0 ? (
                           <View
-                            style={[styles.memberDivider, { backgroundColor: hairline }]}
+                            style={[styles.hymnDivider, { backgroundColor: hairline }]}
                           />
                         ) : null}
                         <Pressable
                           accessibilityRole="button"
-                          onPress={() => openOtherMember(person)}
+                          onPress={() => {
+                            Haptics.selectionAsync();
+                            router.push(`/hymn/${encodeURIComponent(hymn.id)}` as any);
+                          }}
                           style={({ pressed }) => [
-                            styles.memberRow,
+                            styles.hymnRow,
                             pressed && {
                               backgroundColor: isDarkMode
                                 ? 'rgba(255,255,255,0.05)'
-                                : 'rgba(120,120,128,0.08)',
+                                : 'rgba(120,120,128,0.06)',
                             },
                           ]}
                         >
-                          <UserAvatar
-                            uri={person.avatarUrl}
-                            initials={person.initials}
-                            size={42}
-                            fontSize={14}
-                            backgroundColor={avatarFallbackBg}
-                            textColor="#FFFFFF"
-                          />
+                          <Text
+                            style={[
+                              styles.hymnNumber,
+                              { color: mutedText, fontVariant: ['tabular-nums'] },
+                            ]}
+                          >
+                            {hymn.number}
+                          </Text>
                           <View style={{ flex: 1, gap: 2 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                            <Text
+                              numberOfLines={1}
+                              style={[styles.hymnTitle, { color: primaryInk }]}
+                            >
+                              {hymn.title}
+                            </Text>
+                            {hymn.category ? (
                               <Text
                                 numberOfLines={1}
-                                style={{
-                                  ...fonts.sansSemiBold,
-                                  fontSize: 15.5,
-                                  color: primaryInk,
-                                  flexShrink: 1,
-                                }}
+                                style={[styles.hymnCategory, { color: mutedText }]}
                               >
-                                {person.name}
-                              </Text>
-                              {person.badgeVerified && person.ministry === 'obispo' ? (
-                                <AppMenuIcon
-                                  ios="checkmark.seal.fill"
-                                  android="verified"
-                                  color={verifiedTint}
-                                  size={14}
-                                />
-                              ) : null}
-                            </View>
-                            {sub ? (
-                              <Text
-                                numberOfLines={1}
-                                style={{
-                                  ...fonts.sansRegular,
-                                  fontSize: 13,
-                                  color: mutedText,
-                                }}
-                              >
-                                {sub}
+                                {hymn.category}
                               </Text>
                             ) : null}
                           </View>
@@ -1945,165 +1781,309 @@ export default function MemberProfileScreen() {
                           />
                         </Pressable>
                       </View>
-                    );
-                  })
+                    ))}
+                  </View>
                 )}
               </Animated.View>
             ) : null}
 
-            {/* ── Tab 3: Church Snapshot ── */}
+            {/* ── Tab 2: Friends ── */}
+            {activeTab === 'friends' ? (
+              <Animated.View key="tab-friends" entering={FadeIn.duration(150)}>
+                {!user ? (
+                  <View style={styles.emptyWrap}>
+                    <View style={[styles.emptyIconCircle, { backgroundColor: softAccentFill }]}>
+                      <AppMenuIcon ios="person.2" android="group" color={accentColor} size={26} />
+                    </View>
+                    <Text style={[styles.emptyBody, { color: mutedText }]}>
+                      {t.memberSignInForFriends}
+                    </Text>
+                  </View>
+                ) : !effective.friendsVisible ? (
+                  <View style={styles.emptyWrap}>
+                    <View style={[styles.emptyIconCircle, { backgroundColor: softAccentFill }]}>
+                      <AppMenuIcon ios="lock.fill" android="lock" color={accentColor} size={24} />
+                    </View>
+                    <Text style={[styles.emptyBody, { color: mutedText }]}>
+                      {isSelf ? t.profileFriendsHiddenHint : t.memberFriendsPrivate}
+                    </Text>
+                  </View>
+                ) : filteredFriends.length === 0 ? (
+                  <View style={styles.emptyWrap}>
+                    {loading ? (
+                      <ActivityIndicator color={mutedText} />
+                    ) : (
+                      <>
+                        <View style={[styles.emptyIconCircle, { backgroundColor: softAccentFill }]}>
+                          <AppMenuIcon
+                            ios="person.2"
+                            android="group"
+                            color={accentColor}
+                            size={26}
+                          />
+                        </View>
+                        <Text style={[styles.emptyBody, { color: mutedText }]}>
+                          {normalizedQuery ? t.hymnsNoResultsFound : t.memberFriendsEmpty}
+                        </Text>
+                      </>
+                    )}
+                  </View>
+                ) : (
+                  <View style={styles.listWrap}>
+                    {filteredFriends.map((person, idx) => {
+                      const pRole = [
+                        person.ministry
+                          ? (MINISTRIES as Record<string, [string, string]>)[person.ministry]?.[
+                              es ? 0 : 1
+                            ]
+                          : null,
+                        person.choir
+                          ? choirDisplayName(person.choir, es, choirsBySlug)
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ');
+                      const pChurch = person.churchName
+                        ? churchDisplayName(person.churchName)
+                        : '';
+                      const sub = [pRole, pChurch].filter(Boolean).join(' · ');
+                      return (
+                        <View key={person.id}>
+                          {idx > 0 ? (
+                            <View
+                              style={[styles.memberDivider, { backgroundColor: hairline }]}
+                            />
+                          ) : null}
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => openOtherMember(person)}
+                            style={({ pressed }) => [
+                              styles.memberRow,
+                              pressed && {
+                                backgroundColor: isDarkMode
+                                  ? 'rgba(255,255,255,0.05)'
+                                  : 'rgba(120,120,128,0.06)',
+                              },
+                            ]}
+                          >
+                            <UserAvatar
+                              uri={person.avatarUrl}
+                              initials={person.initials}
+                              size={42}
+                              fontSize={14}
+                              backgroundColor={avatarFallbackBg}
+                              textColor="#FFFFFF"
+                            />
+                            <View style={{ flex: 1, gap: 2 }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                <Text
+                                  numberOfLines={1}
+                                  style={{
+                                    ...fonts.sansSemiBold,
+                                    fontSize: 15.5,
+                                    color: primaryInk,
+                                    flexShrink: 1,
+                                  }}
+                                >
+                                  {person.name}
+                                </Text>
+                                {person.badgeVerified && person.ministry === 'obispo' ? (
+                                  <AppMenuIcon
+                                    ios="checkmark.seal.fill"
+                                    android="verified"
+                                    color={accentColor}
+                                    size={14}
+                                  />
+                                ) : null}
+                              </View>
+                              {sub ? (
+                                <Text
+                                  numberOfLines={1}
+                                  style={{
+                                    ...fonts.sansRegular,
+                                    fontSize: 13,
+                                    color: mutedText,
+                                  }}
+                                >
+                                  {sub}
+                                </Text>
+                              ) : null}
+                            </View>
+                            <AppMenuIcon
+                              ios="chevron.right"
+                              android="chevron-right"
+                              color={subtleChevron}
+                              size={12.5}
+                              weight="semibold"
+                            />
+                          </Pressable>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </Animated.View>
+            ) : null}
+
+            {/* ── Tab 3: Church ── */}
             {activeTab === 'church' && hasChurchTab ? (
               <Animated.View
                 key="tab-church"
                 entering={FadeIn.duration(150)}
                 style={styles.churchTabWrap}
               >
-                <View style={styles.churchHeaderRow}>
-                  <View
-                    style={[
-                      styles.churchBadgeCircle,
-                      {
-                        backgroundColor: chipBg,
-                      },
-                    ]}
-                  >
-                    <AppMenuIcon
-                      ios="building.columns.fill"
-                      android="account-balance"
-                      color={primaryInk}
-                      size={19}
-                    />
-                  </View>
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={[styles.churchNameText, { color: primaryInk }]}>
-                        {embeddedChurch
-                          ? churchDisplayName(embeddedChurch.name, embeddedChurch.city)
-                          : churchLabel}
-                      </Text>
+                <View
+                  style={[
+                    styles.churchCard,
+                    { backgroundColor: cardBg, borderColor: hairline },
+                    !isDarkMode && styles.statsShadowLight,
+                  ]}
+                >
+                  <View style={styles.churchHeaderRow}>
+                    <View
+                      style={[
+                        styles.churchBadgeCircle,
+                        { backgroundColor: softAccentFill },
+                      ]}
+                    >
+                      <AppMenuIcon
+                        ios="building.columns.fill"
+                        android="account-balance"
+                        color={accentColor}
+                        size={19}
+                      />
+                    </View>
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={[styles.churchNameText, { color: primaryInk }]}>
+                          {embeddedChurch
+                            ? churchDisplayName(embeddedChurch.name, embeddedChurch.city)
+                            : churchLabel}
+                        </Text>
+                        {embeddedChurch ? (
+                          <AppMenuIcon
+                            ios="checkmark.seal.fill"
+                            android="verified"
+                            color={accentColor}
+                            size={15}
+                          />
+                        ) : null}
+                      </View>
                       {embeddedChurch ? (
-                        <AppMenuIcon
-                          ios="checkmark.seal.fill"
-                          android="verified"
-                          color={verifiedTint}
-                          size={15}
-                        />
+                        <Text style={{ ...fonts.sansRegular, fontSize: 13.5, color: mutedText }}>
+                          {`${embeddedChurch.address}, ${embeddedChurch.city}${embeddedChurch.state ? `, ${embeddedChurch.state}` : ''} ${embeddedChurch.postalCode || ''}`.trim()}
+                        </Text>
+                      ) : effective.location ? (
+                        <Text style={{ ...fonts.sansRegular, fontSize: 13.5, color: mutedText }}>
+                          {effective.location}
+                        </Text>
                       ) : null}
-                    </View>
-                    {embeddedChurch ? (
-                      <Text style={{ ...fonts.sansRegular, fontSize: 13.5, color: mutedText }}>
-                        {`${embeddedChurch.address}, ${embeddedChurch.city}${embeddedChurch.state ? `, ${embeddedChurch.state}` : ''} ${embeddedChurch.postalCode || ''}`.trim()}
-                      </Text>
-                    ) : effective.location ? (
-                      <Text style={{ ...fonts.sansRegular, fontSize: 13.5, color: mutedText }}>
-                        {effective.location}
-                      </Text>
-                    ) : null}
-                    {embeddedChurch?.pastorName ? (
-                      <Text
-                        style={{
-                          ...fonts.sansMedium,
-                          fontSize: 13.5,
-                          color: primaryInk,
-                          marginTop: 2,
-                        }}
-                      >
-                        {servantDisplayName(embeddedChurch.pastorName)}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-
-                {churchScheduleRows.length > 0 ? (
-                  <View style={[styles.churchScheduleBox, { borderColor: hairline }]}>
-                    <View style={styles.churchScheduleHeader}>
-                      <Text style={[styles.churchScheduleEyebrow, { color: mutedText }]}>
-                        {t.churchServiceTimes.toUpperCase()}
-                      </Text>
-                      {nextChurchService ? (
-                        <View
-                          style={[
-                            styles.nextServiceBadge,
-                            { backgroundColor: chipBg },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              ...fonts.sansSemiBold,
-                              fontSize: 11.5,
-                              color: primaryInk,
-                            }}
-                          >
-                            {nextChurchService}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    {churchScheduleRows.map((row, idx) => (
-                      <View
-                        key={`${row.day}-${idx}`}
-                        style={[
-                          styles.churchScheduleRow,
-                          idx > 0 && {
-                            borderTopWidth: StyleSheet.hairlineWidth,
-                            borderTopColor: hairline,
-                          },
-                        ]}
-                      >
-                        <View style={{ flex: 1 }}>
-                          <Text
-                            style={{
-                              ...fonts.sansMedium,
-                              fontSize: 14.5,
-                              color: primaryInk,
-                            }}
-                          >
-                            {row.day}
-                          </Text>
-                          {row.note ? (
-                            <Text
-                              style={{
-                                ...fonts.sansRegular,
-                                fontSize: 12.5,
-                                color: mutedText,
-                              }}
-                            >
-                              {row.note}
-                            </Text>
-                          ) : null}
-                        </View>
+                      {embeddedChurch?.pastorName ? (
                         <Text
                           style={{
                             ...fonts.sansMedium,
-                            fontSize: 14,
+                            fontSize: 13.5,
                             color: primaryInk,
-                            fontVariant: ['tabular-nums'],
+                            marginTop: 2,
                           }}
                         >
-                          {row.time}
+                          {servantDisplayName(embeddedChurch.pastorName)}
                         </Text>
-                      </View>
-                    ))}
+                      ) : null}
+                    </View>
                   </View>
-                ) : null}
+
+                  {churchScheduleRows.length > 0 ? (
+                    <View style={[styles.churchScheduleBox, { borderTopColor: hairline }]}>
+                      <View style={styles.churchScheduleHeader}>
+                        <Text style={[styles.churchScheduleEyebrow, { color: mutedText }]}>
+                          {t.churchServiceTimes.toUpperCase()}
+                        </Text>
+                        {nextChurchService ? (
+                          <View
+                            style={[
+                              styles.nextServiceBadge,
+                              { backgroundColor: softAccentFill },
+                            ]}
+                          >
+                            <Text
+                              style={{
+                                ...fonts.sansSemiBold,
+                                fontSize: 11.5,
+                                color: accentColor,
+                              }}
+                            >
+                              {nextChurchService}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      {churchScheduleRows.map((row, idx) => (
+                        <View
+                          key={`${row.day}-${idx}`}
+                          style={[
+                            styles.churchScheduleRow,
+                            idx > 0 && {
+                              borderTopWidth: StyleSheet.hairlineWidth,
+                              borderTopColor: hairline,
+                            },
+                          ]}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={{
+                                ...fonts.sansMedium,
+                                fontSize: 14.5,
+                                color: primaryInk,
+                              }}
+                            >
+                              {row.day}
+                            </Text>
+                            {row.note ? (
+                              <Text
+                                style={{
+                                  ...fonts.sansRegular,
+                                  fontSize: 12.5,
+                                  color: mutedText,
+                                }}
+                              >
+                                {row.note}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <Text
+                            style={{
+                              ...fonts.sansMedium,
+                              fontSize: 14,
+                              color: primaryInk,
+                              fontVariant: ['tabular-nums'],
+                            }}
+                          >
+                            {row.time}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
 
                 {effective.churchId ? (
-                  <View style={styles.actionRow}>
+                  <View style={styles.churchActionRow}>
                     <Pressable
                       accessibilityRole="button"
                       onPress={handleOpenChurchOnMap}
                       style={({ pressed }) => [
-                        styles.primaryCapsuleBtn,
-                        { backgroundColor: accentBtnBg, opacity: pressed ? 0.85 : 1 },
+                        styles.primaryPillBtn,
+                        { backgroundColor: primaryBtnBg, opacity: pressed ? 0.85 : 1 },
                       ]}
                     >
                       <AppMenuIcon
                         ios="map.fill"
                         android="map"
-                        color={accentBtnText}
+                        color={primaryBtnInk}
                         size={15}
                       />
-                      <Text style={[styles.primaryCapsuleText, { color: accentBtnText }]}>
+                      <Text style={[styles.primaryPillText, { color: primaryBtnInk }]}>
                         {t.profileOpenOnMap}
                       </Text>
                     </Pressable>
@@ -2112,10 +2092,9 @@ export default function MemberProfileScreen() {
                         accessibilityRole="button"
                         onPress={handleOpenDirections}
                         style={({ pressed }) => [
-                          styles.secondaryCapsuleBtn,
+                          styles.secondaryPillBtn,
                           {
-                            backgroundColor: secondaryFill,
-                            borderColor: secondaryBtnBorder,
+                            backgroundColor: softFill,
                             opacity: pressed ? 0.72 : 1,
                           },
                         ]}
@@ -2126,7 +2105,7 @@ export default function MemberProfileScreen() {
                           color={primaryInk}
                           size={15}
                         />
-                        <Text style={[styles.primaryCapsuleText, { color: primaryInk }]}>
+                        <Text style={[styles.primaryPillText, { color: primaryInk }]}>
                           {t.churchDirections}
                         </Text>
                       </Pressable>
@@ -2168,12 +2147,16 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  topScrim: {
+  overscrollCap: {
     position: 'absolute',
-    top: 0,
+    top: -400,
     left: 0,
     right: 0,
-    zIndex: 15,
+    height: 404,
+  },
+  coverBanner: {
+    width: '100%',
+    overflow: 'hidden',
   },
   topBar: {
     position: 'absolute',
@@ -2186,94 +2169,42 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingBottom: 8,
-    minHeight: 54,
   },
   topCircleGlass: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
   },
   topCircleHit: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topCapsuleGlass: {
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
-  },
-  topIconCluster: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 5,
-    gap: 2,
-  },
-  topIconBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  searchTakeoverRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  profileHeaderSection: {
+    paddingHorizontal: 20,
+    paddingBottom: 16,
   },
-  inlineSearchGlass: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
-  },
-  inlineSearchRow: {
-    flex: 1,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  inlineSearchInput: {
-    flex: 1,
-    ...fonts.sansRegular,
-    fontSize: 15.5,
-    paddingVertical: 0,
-  },
-  offlineBanner: {
-    marginHorizontal: 20,
+  avatarRow: {
+    marginTop: -43,
     marginBottom: 10,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'flex-end',
   },
-  previewControlWrap: {
-    width: '100%',
-    maxWidth: 288,
-    alignSelf: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 14,
-  },
-  identityBlock: {
-    paddingHorizontal: 24,
-    paddingTop: 4,
-    paddingBottom: 18,
-    alignItems: 'center',
-    gap: 12,
-  },
-  avatarWrap: {
+  avatarRing: {
     position: 'relative',
-    borderRadius: 43,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 45,
+    borderWidth: 3.5,
   },
-  verifiedSealOverlay: {
+  avatarShadowLight: {
+    shadowColor: '#1B1726',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  avatarBadge: {
     position: 'absolute',
     right: -2,
     bottom: -2,
@@ -2283,73 +2214,58 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mastheadTextBlock: {
+  avatarEditBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
+    justifyContent: 'center',
   },
-  eyebrowLine: {
-    ...fonts.sansRegular,
-    fontSize: 13.5,
-    textAlign: 'center',
+  offlineBanner: {
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  roleBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 11,
+    paddingVertical: 4.5,
+    borderRadius: 999,
+    marginBottom: 8,
+  },
+  roleBadgeText: {
+    ...fonts.sansSemiBold,
+    fontSize: 12,
+    letterSpacing: 0.1,
   },
   displayName: {
     ...fonts.sansBold,
-    fontSize: 30,
-    letterSpacing: -0.7,
-    lineHeight: 34,
-    textAlign: 'center',
+    fontSize: 27,
+    letterSpacing: -0.6,
+    lineHeight: 31,
   },
-  subtitleLine: {
+  subtitleText: {
     ...fonts.sansRegular,
     fontSize: 14,
-    lineHeight: 19,
-    textAlign: 'center',
-  },
-  pillsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  metaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  metaPillText: {
-    ...fonts.sansMedium,
-    fontSize: 13.5,
-  },
-  socialProofRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  miniAvatarStack: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  miniAvatarRing: {
-    borderRadius: 12,
-    borderWidth: 1.5,
-  },
-  socialProofText: {
-    ...fonts.sansRegular,
-    fontSize: 13.5,
+    lineHeight: 20,
+    marginTop: 4,
   },
   actionRow: {
-    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 4,
+    marginTop: 16,
   },
-  primaryCapsuleBtn: {
+  primaryPillBtn: {
     flex: 1,
     height: 44,
     borderRadius: 22,
@@ -2359,37 +2275,32 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingHorizontal: 18,
   },
-  secondaryCapsuleBtn: {
+  secondaryPillBtn: {
     flex: 1,
     height: 44,
     borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
     paddingHorizontal: 16,
   },
-  primaryCapsuleText: {
+  primaryPillText: {
     ...fonts.sansSemiBold,
     fontSize: 15,
     letterSpacing: -0.15,
   },
-  actionCircleGlass: {
+  circleOutlineBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
-  },
-  actionCircleHit: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentedWrap: {
-    paddingHorizontal: 20,
-    paddingBottom: 10,
+  previewControlWrap: {
+    width: '100%',
+    marginTop: 14,
   },
   nativeSegmentedHost: {
     width: '100%',
@@ -2408,21 +2319,136 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyWrap: {
-    paddingVertical: 44,
-    paddingHorizontal: 28,
+  statsCard: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    marginTop: 16,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 14,
   },
-  emptyText: {
+  statsShadowLight: {
+    shadowColor: '#1B1726',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  statCol: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+    gap: 2,
+  },
+  statValue: {
+    ...fonts.sansBold,
+    fontSize: 18,
+    letterSpacing: -0.3,
+    fontVariant: ['tabular-nums'],
+  },
+  statChurchValue: {
+    ...fonts.sansSemiBold,
+    fontSize: 14.5,
+    letterSpacing: -0.2,
+    lineHeight: 22,
+  },
+  statIconWrap: {
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statLabel: {
+    ...fonts.sansRegular,
+    fontSize: 12,
+  },
+  statDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 28,
+  },
+  underlineTabBar: {
+    flexDirection: 'row',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+  },
+  underlineTabItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingTop: 10,
+  },
+  underlineTabLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingBottom: 10,
+  },
+  underlineTabText: {
+    fontSize: 14.5,
+    letterSpacing: -0.15,
+  },
+  underlineTabCount: {
+    ...fonts.sansSemiBold,
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+  },
+  underlineIndicator: {
+    height: 2.5,
+    width: '68%',
+    borderRadius: 2,
+  },
+  inlineFilterWrap: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 4,
+  },
+  inlineFilterBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+  },
+  inlineFilterInput: {
+    flex: 1,
     ...fonts.sansRegular,
     fontSize: 14.5,
-    lineHeight: 20,
+    paddingVertical: 0,
+  },
+  listWrap: {
+    paddingTop: 6,
+  },
+  emptyWrap: {
+    paddingVertical: 48,
+    paddingHorizontal: 32,
+    alignItems: 'center',
+    gap: 12,
+  },
+  emptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  emptyTitle: {
+    ...fonts.sansSemiBold,
+    fontSize: 17,
+    letterSpacing: -0.25,
     textAlign: 'center',
   },
-  retryPill: {
-    paddingHorizontal: 18,
-    paddingVertical: 9,
+  emptyBody: {
+    ...fonts.sansRegular,
+    fontSize: 14.5,
+    lineHeight: 21,
+    textAlign: 'center',
+  },
+  emptyCtaPill: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
     borderRadius: 999,
     marginTop: 4,
   },
@@ -2453,10 +2479,6 @@ const styles = StyleSheet.create({
     marginLeft: 66,
     marginRight: 20,
   },
-  fullDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: 20,
-  },
   memberRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2471,8 +2493,15 @@ const styles = StyleSheet.create({
   },
   churchTabWrap: {
     paddingHorizontal: 20,
-    paddingTop: 18,
-    gap: 16,
+    paddingTop: 16,
+    gap: 14,
+  },
+  churchCard: {
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+    gap: 14,
   },
   churchHeaderRow: {
     flexDirection: 'row',
@@ -2491,10 +2520,8 @@ const styles = StyleSheet.create({
     fontSize: 19,
   },
   churchScheduleBox: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
     gap: 4,
   },
   churchScheduleHeader: {
@@ -2520,38 +2547,10 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 12,
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    paddingHorizontal: 22,
-  },
-  shareSheetContainer: {
-    width: '100%',
-  },
-  shareSheetCard: {
-    borderRadius: 24,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 18,
-    gap: 10,
-  },
-  shareSheetHeader: {
+  churchActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 10,
-  },
-  shareSheetTitle: {
-    ...fonts.sansSemiBold,
-    fontSize: 16.5,
-    flex: 1,
-  },
-  sharePlaylistRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
   },
   lightboxBackdrop: {
     flex: 1,
