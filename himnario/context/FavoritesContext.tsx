@@ -6,6 +6,8 @@ const STORAGE_KEY = '@himnario_favorites';
 interface FavoritesContextType {
   favoriteIds: string[];
   isFavorite: (id: string) => boolean;
+  addFavorite: (id: string) => void;
+  removeFavorite: (id: string) => void;
   toggleFavorite: (id: string) => void;
   setAllFavorites: (ids: string[]) => void;
 }
@@ -13,6 +15,8 @@ interface FavoritesContextType {
 const FavoritesContext = createContext<FavoritesContextType>({
   favoriteIds: [],
   isFavorite: () => false,
+  addFavorite: () => {},
+  removeFavorite: () => {},
   toggleFavorite: () => {},
   setAllFavorites: () => {},
 });
@@ -38,6 +42,26 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {});
   }, []);
 
+  const addFavorite = useCallback((id: string) => {
+    mutatedBeforeHydrateRef.current = true;
+    const prev = favoritesRef.current;
+    if (prev.includes(id)) return;
+    const next = [...prev, id];
+    favoritesRef.current = next;
+    setFavoriteIds(next);
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+  }, []);
+
+  const removeFavorite = useCallback((id: string) => {
+    mutatedBeforeHydrateRef.current = true;
+    const prev = favoritesRef.current;
+    if (!prev.includes(id)) return;
+    const next = prev.filter((x) => x !== id);
+    favoritesRef.current = next;
+    setFavoriteIds(next);
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+  }, []);
+
   const toggleFavorite = useCallback((id: string) => {
     mutatedBeforeHydrateRef.current = true;
     const prev = favoritesRef.current;
@@ -58,7 +82,9 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
   const isFavorite = useCallback((id: string) => favoriteIds.includes(id), [favoriteIds]);
 
   return (
-    <FavoritesContext.Provider value={{ favoriteIds, isFavorite, toggleFavorite, setAllFavorites }}>
+    <FavoritesContext.Provider
+      value={{ favoriteIds, isFavorite, addFavorite, removeFavorite, toggleFavorite, setAllFavorites }}
+    >
       {children}
     </FavoritesContext.Provider>
   );

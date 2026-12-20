@@ -84,7 +84,7 @@ function HymnRowLinkInner({
 }: HymnRowLinkProps) {
   const router = useRouter();
   const { t } = useLanguage();
-  const { isFavorite, toggleFavorite } = useFavorites();
+  const { isFavorite, addFavorite, removeFavorite } = useFavorites();
   const { playlists, addHymnToPlaylist, removeHymnFromPlaylist } = usePlaylists();
   const { openPlayer } = useNowPlaying();
 
@@ -177,31 +177,32 @@ function HymnRowLinkInner({
           icon={saved ? 'bookmark.slash' : 'bookmark'}
           onPress={() => {
             const wasSaved = saved;
-            toggleFavorite(idStr);
             if (wasSaved) {
+              removeFavorite(idStr);
               showUndoToast(
                 t.removedFromFavorites,
                 t.undoAction,
-                () => toggleFavorite(idStr),
+                () => addFavorite(idStr),
                 hymn.title,
                 {
                   variant: 'undo',
-                  reversedMessage: t.addedToFavorites,
+                  reversedMessage: t.restoredToFavorites,
                   reversedVariant: 'success',
-                  onRedo: () => toggleFavorite(idStr),
+                  onRedo: () => removeFavorite(idStr),
                 },
               );
             } else {
+              addFavorite(idStr);
               showUndoToast(
                 t.addedToFavorites,
                 t.undoAction,
-                () => toggleFavorite(idStr),
+                () => removeFavorite(idStr),
                 hymn.title,
                 {
                   variant: 'success',
                   reversedMessage: t.removedFromFavorites,
                   reversedVariant: 'undo',
-                  onRedo: () => toggleFavorite(idStr),
+                  onRedo: () => addFavorite(idStr),
                 },
               );
             }
@@ -279,7 +280,7 @@ function HymnRowLinkInner({
                 hymn.title,
                 {
                   variant: 'undo',
-                  reversedMessage: t.addedToPlaylist,
+                  reversedMessage: t.restoredToPlaylist,
                   reversedVariant: 'success',
                   onRedo: () => removeHymnFromPlaylist(playlistIdToRemoveFrom, idStr),
                 },

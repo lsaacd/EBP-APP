@@ -81,50 +81,47 @@ export default function ToastCapsule({
     width: `${Math.max(0, Math.min(100, progress.value * 100))}%`,
   }));
 
-  // Inverted high-contrast palette (Warm Ivory on Dark Mode, Deep Espresso on Light Mode)
-  const cardBg = isDarkMode ? '#F5F1EA' : '#1C191A';
+  // Inverted high-contrast palette (Warm White + Sacred Ink on Dark Mode;
+  // Apple Charcoal + Pure White/Sacred Ink CTA on Light Mode — zero muddy pink)
+  const cardBg = isDarkMode ? '#F8F5F0' : '#1C1C1E';
   const cardBorder = isDarkMode
-    ? 'rgba(255,255,255,0.72)'
-    : 'rgba(255,255,255,0.14)';
-  const primaryInk = isDarkMode ? '#171312' : '#FFFFFF';
-  const secondaryInk = isDarkMode ? '#5E544D' : 'rgba(255,255,255,0.74)';
+    ? 'rgba(255,255,255,0.82)'
+    : 'rgba(255,255,255,0.10)';
+  const primaryInk = isDarkMode ? '#141212' : '#FFFFFF';
+  const secondaryInk = isDarkMode ? '#5A5550' : 'rgba(235,235,245,0.72)';
 
-  const actionInk = isDarkMode ? '#7D191D' : '#FAD1D3';
-  const actionBg = isDarkMode
-    ? 'rgba(125,25,29,0.09)'
-    : 'rgba(250,209,211,0.14)';
-  const actionPressedBg = isDarkMode
-    ? 'rgba(125,25,29,0.18)'
-    : 'rgba(250,209,211,0.25)';
+  const actionInk = isDarkMode ? '#FFFFFF' : '#6E1619';
+  const actionBg = isDarkMode ? '#6E1619' : '#FFFFFF';
+  const actionPressedBg = isDarkMode ? '#551013' : '#EDE6DC';
 
   const progressTrackColor = isDarkMode
-    ? 'rgba(125,25,29,0.12)'
+    ? 'rgba(110,22,25,0.12)'
     : 'rgba(255,255,255,0.14)';
-  const progressFillColor = isDarkMode ? '#7D191D' : '#F4B8BA';
+  const progressFillColor = isDarkMode ? '#6E1619' : 'rgba(255,255,255,0.86)';
 
   const defaultIconSpec =
     variant === 'error'
       ? {
           ios: 'exclamationmark.circle.fill' as const,
           android: 'error' as const,
-          color: isDarkMode ? '#C62828' : '#FB7185',
+          color: isDarkMode ? '#D70015' : '#FF453A',
         }
       : variant === 'undo'
         ? {
             ios: 'minus.circle.fill' as const,
             android: 'remove-circle' as const,
-            color: isDarkMode ? '#B8282E' : '#F87171',
+            color: isDarkMode ? '#D70015' : '#FF453A',
           }
         : variant === 'info'
           ? {
               ios: 'info.circle.fill' as const,
               android: 'info' as const,
-              color: isDarkMode ? '#7D191D' : '#F4B8BA',
+              color: isDarkMode ? '#6E1619' : '#FFFFFF',
             }
           : {
               ios: 'checkmark.circle.fill' as const,
               android: 'check-circle' as const,
-              color: isDarkMode ? '#1D8A4E' : '#4ADE80',
+              color: isDarkMode ? '#248A3D' : '#30D158',
             };
 
   const resolvedIcon = {
@@ -284,7 +281,7 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     minHeight: 38,
-    paddingHorizontal: 14,
+    paddingHorizontal: 15,
     borderRadius: 10,
     borderCurve: 'continuous',
     alignItems: 'center',

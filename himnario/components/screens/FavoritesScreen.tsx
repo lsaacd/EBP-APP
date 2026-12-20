@@ -27,6 +27,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, useRouter, useNavigation } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image as ExpoImage } from 'expo-image';
 import { MenuView } from '@react-native-menu/menu';
 import Reanimated, {
   Extrapolation,
@@ -65,6 +66,7 @@ import SwipeToDeleteRow from '../SwipeToDeleteRow';
 import AddToPlaylistModal from '../AddToPlaylistModal';
 import AddHymnsPickerModal from '../AddHymnsPickerModal';
 import CreatePlaylistModal from '../CreatePlaylistModal';
+import HymnCoverPopover from '../HymnCoverPopover';
 
 const IS_IOS = Platform.OS === 'ios';
 const IS_IPAD = IS_IOS && Boolean((Platform as any).isPad);
@@ -108,7 +110,7 @@ export default function FavoritesScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const { theme, isDarkMode } = useTheme();
-  const { favoriteIds, toggleFavorite } = useFavorites();
+  const { favoriteIds, addFavorite, removeFavorite } = useFavorites();
   const { playlists, createPlaylist, restorePlaylist, deletePlaylist } = usePlaylists();
   const { t, language, hymnLanguage } = useLanguage();
   const insets = useSafeAreaInsets();
@@ -145,6 +147,7 @@ export default function FavoritesScreen() {
   // Create Playlist modal (Apple Music top-right corner expansion) + Add to Favorites modal
   const [createOpen, setCreateOpen] = useState(false);
   const [addFavoritesOpen, setAddFavoritesOpen] = useState(false);
+  const [coverPopoverOpen, setCoverPopoverOpen] = useState(false);
   const favoriteIdSet = useMemo(() => new Set(favoriteIds.map(String)), [favoriteIds]);
 
   const openCreateSheet = useCallback(() => {
@@ -506,17 +509,17 @@ export default function FavoritesScreen() {
                   : undefined
               }
               onDelete={() => {
-                toggleFavorite(idStr);
+                removeFavorite(idStr);
                 showUndoToast(
                   t.removedFromFavorites,
                   t.undoAction,
-                  () => toggleFavorite(idStr),
+                  () => addFavorite(idStr),
                   hymn.title,
                   {
                     variant: 'undo',
-                    reversedMessage: t.addedToFavorites,
+                    reversedMessage: t.restoredToFavorites,
                     reversedVariant: 'success',
-                    onRedo: () => toggleFavorite(idStr),
+                    onRedo: () => removeFavorite(idStr),
                   },
                 );
               }}
@@ -649,17 +652,17 @@ export default function FavoritesScreen() {
                 }
                 onAddToPlaylist={() => setPlaylistModalHymnId(idStr)}
                 onRemove={() => {
-                  toggleFavorite(idStr);
+                  removeFavorite(idStr);
                   showUndoToast(
                     t.removedFromFavorites,
                     t.undoAction,
-                    () => toggleFavorite(idStr),
+                    () => addFavorite(idStr),
                     hymn.title,
                     {
                       variant: 'undo',
-                      reversedMessage: t.addedToFavorites,
+                      reversedMessage: t.restoredToFavorites,
                       reversedVariant: 'success',
-                      onRedo: () => toggleFavorite(idStr),
+                      onRedo: () => removeFavorite(idStr),
                     },
                   );
                 }}
@@ -1118,16 +1121,34 @@ export default function FavoritesScreen() {
             {/* Compact Apple Music 156×156 Parallax Hero Artwork + Editorial Metadata */}
             <View style={styles.heroStage}>
               <Reanimated.View
-                style={[styles.heroCoverShadow, heroArtworkAnimStyle]}
+                style={[
+                  styles.heroCoverShadow,
+                  activeCover.preset.is3D && styles.heroCoverShadow3D,
+                  heroArtworkAnimStyle,
+                ]}
               >
-                <View style={styles.heroCoverClip}>
-                  <Image
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t.verseCardHymnalCover}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setCoverPopoverOpen(true);
+                  }}
+                  style={({ pressed }) => [
+                    styles.heroCoverClip,
+                    activeCover.preset.is3D && styles.heroCoverClip3D,
+                    pressed && styles.heroCoverPressed,
+                  ]}
+                >
+                  <ExpoImage
                     source={activeCover.source}
                     style={styles.heroCoverImg}
-                    resizeMode="cover"
+                    contentFit={activeCover.preset.is3D ? 'contain' : 'cover'}
+                    cachePolicy="disk"
+                    transition={160}
                     onError={() => setFailedCoverId(activeCover.preset.id)}
                   />
-                </View>
+                </Pressable>
               </Reanimated.View>
 
               <Text style={[styles.heroTitle, { color: primaryInk }]}>
@@ -1382,7 +1403,10 @@ export default function FavoritesScreen() {
         title={t.favoritesAddHymnsTitle}
         subtitle={t.myFavorites}
         selectedIds={favoriteIdSet}
-        onToggleHymn={(hId) => toggleFavorite(hId)}
+        onToggleHymn={(hId, currentlyIncluded) => {
+          if (currentlyIncluded) removeFavorite(hId);
+          else addFavorite(hId);
+        }}
       />
 
       {/* ── Apple Music–Style Top-Right Expanding Create Playlist Modal ── */}
@@ -1390,6 +1414,13 @@ export default function FavoritesScreen() {
         visible={createOpen}
         onClose={() => setCreateOpen(false)}
         onCreate={handleCreatePlaylist}
+      />
+
+      {/* ── iOS 26 Liquid Glass Hymnal Cover Switcher Pop-up ── */}
+      <HymnCoverPopover
+        visible={coverPopoverOpen}
+        onClose={() => setCoverPopoverOpen(false)}
+        onSelected={() => setFailedCoverId(null)}
       />
     </TabSwipeWrapper>
   );
@@ -1485,12 +1516,26 @@ const styles = StyleSheet.create({
     elevation: 12,
     marginBottom: 14,
   },
+  heroCoverShadow3D: {
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    elevation: 0,
+  },
   heroCoverClip: {
     width: 156,
     height: 156,
     borderRadius: 16,
     borderCurve: 'continuous',
     overflow: 'hidden',
+  },
+  heroCoverClip3D: {
+    borderRadius: 0,
+    overflow: 'visible',
+    backgroundColor: 'transparent',
+  },
+  heroCoverPressed: {
+    transform: [{ scale: 0.965 }],
+    opacity: 0.9,
   },
   heroCoverImg: {
     width: '100%',

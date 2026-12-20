@@ -232,7 +232,7 @@ export default function PlaylistDetailScreen() {
       hymnTitle,
       {
         variant: 'undo',
-        reversedMessage: t.addedToPlaylist,
+        reversedMessage: t.restoredToPlaylist,
         reversedVariant: 'success',
         onRedo: () => {
           removeHymnFromPlaylist(pid, hymnId);

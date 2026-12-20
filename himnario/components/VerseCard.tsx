@@ -102,6 +102,7 @@ import {
   type VerseSummary,
 } from "../utils/communityApi";
 import AppMenuIcon from "./AppMenuIcon";
+import GlassCloseButton from "./GlassCloseButton";
 import GlassSurface from "./GlassSurface";
 import { useNavigation } from "expo-router";
 import VerseDiscussionSheet from "./VerseDiscussionSheet";
@@ -1397,817 +1398,1071 @@ export default function VerseCard() {
             style={[
               styles.modalSheet,
               {
-                backgroundColor: theme.surfaceVariants.containerLow,
-                paddingBottom: Math.max(insets.bottom, 16),
+                backgroundColor: isDarkMode ? "#141416" : "#F4F1EC",
               },
               pickerSheetAnimStyle,
             ]}
           >
-            <GestureDetector gesture={pickerPan}>
-              <View style={styles.modalHeader}>
-                <View style={styles.modalHandle} />
-              <View style={styles.modalTitleRow}>
-                {pickerPage !== "hub" ? (
-                  <GlassSurface
-                    isInteractive
-                    glassEffectStyle="regular"
-                    intensity={56}
-                    style={styles.closeHit}
-                  >
-                    <Pressable
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        setPickerPage("hub");
-                      }}
-                      style={styles.closeHit}
-                      accessibilityLabel={t.homeMenuBack}
-                    >
-                      <AppMenuIcon
-                        ios="chevron.left"
-                        android="arrow-back"
-                        color={theme.onSurface}
-                        size={18}
-                        weight="semibold"
-                      />
-                    </Pressable>
-                  </GlassSurface>
-                ) : null}
-                <Text
-                  style={[
-                    styles.modalTitle,
-                    { color: theme.onSurface, flex: 1 },
-                    pickerPage !== "hub" && { textAlign: "center" },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {pickerPage === "backgrounds"
-                    ? t.verseCardVerseBackgrounds
-                    : pickerPage === "covers"
-                      ? t.verseCardHymnalCover
-                      : t.verseCardVerseBackgroundText}
-                </Text>
-                <GlassSurface
-                  isInteractive
-                  glassEffectStyle="regular"
-                  intensity={56}
-                  style={styles.closeHit}
-                >
-                  <Pressable
-                    onPress={closePickerAnimated}
-                    style={styles.closeHit}
-                    accessibilityLabel={t.close}
-                  >
-                    <AppMenuIcon
-                      ios="xmark"
-                      android="close"
-                      color={theme.onSurface}
-                      size={17}
-                      weight="semibold"
-                    />
-                  </Pressable>
-                </GlassSurface>
-              </View>
-            </View>
-            </GestureDetector>
+            {(() => {
+              const sheetCardBg = isDarkMode ? "#1F1F22" : "#FFFFFF";
+              const sheetHairline = isDarkMode
+                ? "rgba(255,255,255,0.10)"
+                : "rgba(22,20,18,0.09)";
+              const sheetPrimaryInk = isDarkMode ? "#FFFFFF" : "#161412";
+              const sheetMutedInk = isDarkMode
+                ? "rgba(235,235,245,0.58)"
+                : "#6E6760";
+              const sheetPressedBg = isDarkMode
+                ? "rgba(255,255,255,0.06)"
+                : "rgba(22,20,18,0.04)";
+              const sheetNeutralFill = isDarkMode
+                ? "rgba(255,255,255,0.11)"
+                : "rgba(118,118,128,0.12)";
+              const sheetAccent = isDarkMode ? "#F0B6B8" : theme.primary;
+              const sheetSelectedTint = isDarkMode
+                ? "rgba(240,182,184,0.09)"
+                : "rgba(110,22,25,0.045)";
 
-            <ScrollView
-              key={pickerPage}
-              contentContainerStyle={styles.modalBody}
-              showsVerticalScrollIndicator={false}
-            >
-              {pickerPage === "hub" && (
+              return (
                 <>
-              {/* 1. Text Color Toggle (Auto + White/Black circles) */}
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
-              >
-                <View style={{ gap: 2 }}>
-                  <Text
-                    style={[
-                      styles.sectionHeading,
-                      { color: theme.onSurfaceVariant },
-                    ]}
-                  >
-                    {t.verseCardTextColor2}
-                  </Text>
-                  <Text
-                    style={{
-                      color: theme.onSurfaceVariant,
-                      fontSize: 12,
-                      ...fonts.sansRegular,
-                    }}
-                  >
-                    {t.verseCardPickWhiteOrBlackText}
-                  </Text>
-                </View>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: textColorMode === "auto" }}
-                    onPress={() => updateTextColorMode("auto")}
-                    style={{
-                      paddingHorizontal: 12,
-                      height: 36,
-                      borderRadius: 18,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor:
-                        textColorMode === "auto"
-                          ? theme.primary
-                          : theme.surfaceVariants.containerHighest,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color:
-                          textColorMode === "auto"
-                            ? theme.onPrimary
-                            : theme.onSurface,
-                        ...fonts.sansSemiBold,
-                        fontSize: 13,
-                      }}
-                    >
-                      Auto
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityLabel={t.verseCardWhiteText}
-                    accessibilityState={{ checked: textColorMode === "light" }}
-                    onPress={() => updateTextColorMode("light")}
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 18,
-                      backgroundColor: "#FFFFFF",
-                      borderWidth: textColorMode === "light" ? 3 : 1,
-                      borderColor:
-                        textColorMode === "light"
-                          ? theme.primary
-                          : "rgba(128,128,128,0.45)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  />
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityLabel={t.verseCardBlackText}
-                    accessibilityState={{ checked: textColorMode === "dark" }}
-                    onPress={() => updateTextColorMode("dark")}
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 18,
-                      backgroundColor: "#141413",
-                      borderWidth: textColorMode === "dark" ? 3 : 1,
-                      borderColor:
-                        textColorMode === "dark"
-                          ? theme.primary
-                          : "rgba(255,255,255,0.35)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  />
-                </View>
-              </View>
-
-              {/* 2. Structured Tappable Hub Cards for Verse Background & Hymnal Cover */}
-              <Text
-                style={[
-                  styles.sectionHeading,
-                  { color: theme.onSurfaceVariant, marginTop: 6 },
-                ]}
-              >
-                {t.verseCardCustomization}
-              </Text>
-
-              {/* Tappable Verse Background Card */}
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setPickerPage("backgrounds");
-                }}
-                style={({ pressed }) => [
-                  styles.presetRow,
-                  {
-                    backgroundColor: theme.surfaceVariants.container,
-                    borderColor: theme.outlineVariant,
-                    borderWidth: StyleSheet.hairlineWidth,
-                    paddingVertical: 12,
-                    paddingHorizontal: 12,
-                    opacity: pressed ? 0.86 : 1,
-                  },
-                ]}
-              >
-                <View style={styles.swatch}>
-                  <LinearGradient
-                    colors={cardBgColors}
-                    style={StyleSheet.absoluteFill}
-                  />
-                  {!isDefaultClassic && bgSource && (
-                    <Image
-                      source={bgSource}
-                      contentFit="cover"
-                      cachePolicy="disk"
-                      style={StyleSheet.absoluteFill}
-                    />
-                  )}
-                </View>
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text
-                    style={[
-                      styles.presetName,
-                      { color: theme.onSurface, fontSize: 16 },
-                    ]}
-                  >
-                    {t.verseCardVerseBackground}
-                  </Text>
-                  <Text
-                    style={{
-                      color: theme.onSurfaceVariant,
-                      fontSize: 13,
-                      ...fonts.sansRegular,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {isDefaultClassic
-                      ? t.verseCardDefaultTheme
-                      : background.label[language]}{" "}
-                    ·{" "}
-                    {es
-                      ? `${offlineBg.savedIds.size}/${cloudPresets.length} sin conexión`
-                      : `${offlineBg.savedIds.size}/${cloudPresets.length} offline`}
-                  </Text>
-                </View>
-                <AppMenuIcon
-                  ios="chevron.right"
-                  android="chevron-right"
-                  color={theme.onSurfaceVariant}
-                  size={16}
-                  weight="semibold"
-                />
-              </Pressable>
-
-              {/* Tappable Hymnal Cover Card */}
-              {(() => {
-                const activeCover =
-                  HYMN_COVERS.find((c) => c.id === coverState.selectedId) ||
-                  HYMN_COVERS[0];
-                const activeCoverSrc = activeCover.bundledSource
-                  ? activeCover.bundledSource
-                  : coverState.localUris[activeCover.id]
-                    ? { uri: coverState.localUris[activeCover.id] }
-                    : { uri: activeCover.remoteUrl! };
-                return (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      setPickerPage("covers");
-                    }}
-                    style={({ pressed }) => [
-                      styles.presetRow,
-                      {
-                        backgroundColor: theme.surfaceVariants.container,
-                        borderColor: theme.outlineVariant,
-                        borderWidth: StyleSheet.hairlineWidth,
-                        paddingVertical: 12,
-                        paddingHorizontal: 12,
-                        opacity: pressed ? 0.86 : 1,
-                      },
-                    ]}
-                  >
+                  <GestureDetector gesture={pickerPan}>
                     <View
                       style={[
-                        styles.swatch,
-                        {
-                          width: 44,
-                          height: 58,
-                          backgroundColor: "#2b0912",
-                        },
+                        styles.modalHeader,
+                        { borderBottomColor: sheetHairline },
                       ]}
                     >
-                      <Image
-                        source={activeCoverSrc}
-                        contentFit="cover"
-                        cachePolicy="disk"
-                        style={StyleSheet.absoluteFill}
-                      />
-                    </View>
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <Text
-                        style={[
-                          styles.presetName,
-                          { color: theme.onSurface, fontSize: 16 },
-                        ]}
-                      >
-                        {t.verseCardHymnalCover}
-                      </Text>
-                      <Text
-                        style={{
-                          color: theme.onSurfaceVariant,
-                          fontSize: 13,
-                          ...fonts.sansRegular,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {activeCover.label[language]} ·{" "}
-                        {es
-                          ? `${coverState.savedIds.size}/${cloudCovers.length} sin conexión`
-                          : `${coverState.savedIds.size}/${cloudCovers.length} offline`}
-                      </Text>
-                    </View>
-                    <AppMenuIcon
-                      ios="chevron.right"
-                      android="chevron-right"
-                      color={theme.onSurfaceVariant}
-                      size={16}
-                      weight="semibold"
-                    />
-                  </Pressable>
-                );
-              })()}
-                </>
-              )}
-
-              {pickerPage === "backgrounds" && (
-                <>
-              {customBg !== null && (
-                <Pressable
-                  onPress={() => selectBackground(null)}
-                  style={{
-                    alignSelf: "flex-start",
-                    paddingHorizontal: 12,
-                    paddingVertical: 7,
-                    borderRadius: 14,
-                    backgroundColor: theme.surfaceVariants.containerHighest,
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: theme.onSurface,
-                      ...fonts.sansSemiBold,
-                      fontSize: 13,
-                    }}
-                  >
-                    {t.verseCardUseDefaultBackgroundTheme}
-                  </Text>
-                </Pressable>
-              )}
-
-              {/* 3. Offline Download All Card */}
-              <View
-                style={[
-                  styles.downloadCard,
-                  {
-                    backgroundColor: theme.surfaceVariants.container,
-                    borderColor: theme.outlineVariant,
-                  },
-                ]}
-              >
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text
-                    style={[styles.downloadTitle, { color: theme.onSurface }]}
-                  >
-                    {t.verseCardOfflineBackgrounds}
-                  </Text>
-                  <Text
-                    style={{
-                      color: theme.onSurfaceVariant,
-                      fontSize: 13,
-                    }}
-                  >
-                    {es
-                      ? `${offlineBg.savedIds.size} de ${cloudPresets.length} guardados · ${formatMb(offlineBg.bytes)}`
-                      : `${offlineBg.savedIds.size} of ${cloudPresets.length} saved · ${formatMb(offlineBg.bytes)}`}
-                  </Text>
-                </View>
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  {!allCloudSaved && (
-                    <Pressable
-                      disabled={offlineBg.downloadingAll}
-                      onPress={() => void downloadAllVerseBackgrounds()}
-                      style={[
-                        styles.smallActionBtn,
-                        { backgroundColor: theme.primary },
-                      ]}
-                    >
-                      {offlineBg.downloadingAll ? (
-                        <ActivityIndicator size="small" color={theme.onPrimary} />
-                      ) : (
-                        <Text
-                          style={{
-                            color: theme.onPrimary,
-                            ...fonts.sansSemiBold,
-                            fontSize: 13,
-                          }}
-                        >
-                          {t.verseCardDownloadAll}
-                        </Text>
-                      )}
-                    </Pressable>
-                  )}
-                  {offlineBg.savedIds.size > 0 && (
-                    <Pressable
-                      disabled={offlineBg.downloadingAll}
-                      onPress={() => void clearAllOfflineVerseBackgrounds()}
-                      style={[
-                        styles.smallActionBtn,
-                        {
-                          backgroundColor:
-                            theme.surfaceVariants.containerHighest,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: theme.onSurface,
-                          ...fonts.sansSemiBold,
-                          fontSize: 13,
-                        }}
-                      >
-                        {t.verseCardClear}
-                      </Text>
-                    </Pressable>
-                  )}
-                </View>
-              </View>
-
-              {/* 4. Individual Backgrounds List (Pin + Favorite + Download) */}
-              <Text
-                style={[
-                  styles.sectionHeading,
-                  { color: theme.onSurfaceVariant },
-                ]}
-              >
-                {t.verseCardChooseOrDownload}
-              </Text>
-              {VERSE_BACKGROUNDS.map((item) => {
-                const isSelected = customBg === item.id;
-                const isFav = favoriteIds.includes(item.id);
-                const isSaved = offlineBg.savedIds.has(item.id);
-                const isDownloading = offlineBg.downloadingIds.has(item.id);
-                return (
-                  <View
-                    key={item.id}
-                    style={[
-                      styles.presetRow,
-                      {
-                        backgroundColor: theme.surfaceVariants.container,
-                        borderColor: isSelected
-                          ? theme.primary
-                          : theme.outlineVariant,
-                        borderWidth: isSelected ? 2 : StyleSheet.hairlineWidth,
-                      },
-                    ]}
-                  >
-                    <Pressable
-                      style={styles.presetMainHit}
-                      onPress={() => selectBackground(item.id)}
-                    >
-                      <View style={styles.swatch}>
-                        <LinearGradient
-                          colors={item.fallbackColors}
-                          style={StyleSheet.absoluteFill}
-                        />
-                        {item.remoteUrl && (
-                          <Image
-                            source={resolveVerseBackgroundSource(
-                              item,
-                              offlineBg,
-                            )}
-                            contentFit="cover"
-                            cachePolicy="disk"
-                            style={StyleSheet.absoluteFill}
-                          />
-                        )}
-                      </View>
-                      <View style={{ flex: 1 }}>
+                      <View style={styles.modalTitleRow}>
+                        {pickerPage !== "hub" ? (
+                          <GlassSurface
+                            isInteractive
+                            glassEffectStyle="regular"
+                            intensity={56}
+                            style={[
+                              styles.navCircleBtn,
+                              Platform.OS !== "ios" && {
+                                backgroundColor: sheetNeutralFill,
+                              },
+                            ]}
+                          >
+                            <Pressable
+                              onPress={() => {
+                                Haptics.selectionAsync();
+                                setPickerPage("hub");
+                              }}
+                              style={styles.navCircleBtn}
+                              accessibilityRole="button"
+                              accessibilityLabel={t.homeMenuBack}
+                            >
+                              <AppMenuIcon
+                                ios="chevron.left"
+                                android="arrow-back"
+                                color={sheetPrimaryInk}
+                                size={17}
+                                weight="semibold"
+                              />
+                            </Pressable>
+                          </GlassSurface>
+                        ) : null}
                         <Text
                           style={[
-                            styles.presetName,
-                            { color: theme.onSurface },
+                            styles.modalTitle,
+                            { color: sheetPrimaryInk },
+                            pickerPage !== "hub" && { textAlign: "center" },
                           ]}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.85}
                         >
-                          {item.label[language]}
+                          {pickerPage === "backgrounds"
+                            ? t.verseCardVerseBackgrounds
+                            : pickerPage === "covers"
+                              ? t.verseCardHymnalCover
+                              : t.verseCardVerseBackgroundText}
                         </Text>
-                        <Text
-                          style={{
-                            color: theme.onSurfaceVariant,
-                            fontSize: 12,
-                          }}
-                        >
-                          {item.remoteUrl
-                            ? isSaved
-                              ? t.verseCardSavedOnPhone
-                              : `${t.verseCardCloud} · ${formatMb(item.approxBytes || 0)}`
-                            : t.verseCardBuiltInOffline}
-                        </Text>
-                      </View>
-                    </Pressable>
-
-                    {/* Favorite button */}
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        t.verseCardFavoriteBackground
-                      }
-                      onPress={() => toggleFavoriteBg(item.id)}
-                      style={styles.iconActionHit}
-                    >
-                      <AppMenuIcon
-                        ios={isFav ? "heart.fill" : "heart"}
-                        android={isFav ? "favorite" : "favorite-border"}
-                        color={isFav ? theme.primary : theme.onSurfaceVariant}
-                        size={20}
-                      />
-                    </Pressable>
-
-                    {/* Download / Remove button for cloud PNGs */}
-                    {item.remoteUrl && (
-                      <Pressable
-                        accessibilityRole="button"
-                        disabled={isDownloading}
-                        accessibilityLabel={
-                          isSaved
-                            ? t.verseCardRemoveDownload
-                            : t.verseCardDownloadBackground
-                        }
-                        onPress={() => {
-                          Haptics.selectionAsync();
-                          if (isSaved) {
-                            void removeOfflineVerseBackground(item.id);
-                          } else {
-                            void downloadVerseBackground(item.id);
-                          }
-                        }}
-                        style={styles.iconActionHit}
-                      >
-                        {isDownloading ? (
-                          <ActivityIndicator
-                            size="small"
-                            color={theme.primary}
-                          />
-                        ) : (
-                          <AppMenuIcon
-                            ios={
-                              isSaved
-                                ? "checkmark.icloud.fill"
-                                : "icloud.and.arrow.down"
-                            }
-                            android={
-                              isSaved ? "offline-pin" : "cloud-download"
-                            }
-                            color={
-                              isSaved ? theme.primary : theme.onSurfaceVariant
-                            }
-                            size={21}
-                          />
-                        )}
-                      </Pressable>
-                    )}
-                  </View>
-                );
-              })}
-                </>
-              )}
-
-              {pickerPage === "covers" && (
-                <>
-              {/* 5. Hymn Cover Section (Cloud + Offline Downloads + Favorites) */}
-              <View
-                style={[
-                  styles.downloadCard,
-                  {
-                    backgroundColor: theme.surfaceVariants.container,
-                    borderColor: theme.outlineVariant,
-                  },
-                ]}
-              >
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text
-                    style={[styles.downloadTitle, { color: theme.onSurface }]}
-                  >
-                    {t.verseCardOfflineCovers}
-                  </Text>
-                  <Text
-                    style={{
-                      color: theme.onSurfaceVariant,
-                      fontSize: 13,
-                    }}
-                  >
-                    {es
-                      ? `${coverState.savedIds.size} de ${cloudCovers.length} guardadas · ${formatMb(coverState.bytes)}`
-                      : `${coverState.savedIds.size} of ${cloudCovers.length} saved · ${formatMb(coverState.bytes)}`}
-                  </Text>
-                </View>
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  {!allCoversSaved && (
-                    <Pressable
-                      disabled={coverState.downloadingAll}
-                      onPress={() => void downloadAllHymnCovers()}
-                      style={[
-                        styles.smallActionBtn,
-                        { backgroundColor: theme.primary },
-                      ]}
-                    >
-                      {coverState.downloadingAll ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={theme.onPrimary}
+                        <GlassCloseButton
+                          onPress={closePickerAnimated}
+                          accessibilityLabel={t.close}
+                          size={34}
                         />
-                      ) : (
-                        <Text
-                          style={{
-                            color: theme.onPrimary,
-                            ...fonts.sansSemiBold,
-                            fontSize: 13,
-                          }}
-                        >
-                          {t.verseCardDownloadAll}
-                        </Text>
-                      )}
-                    </Pressable>
-                  )}
-                  {coverState.savedIds.size > 0 && (
-                    <Pressable
-                      disabled={coverState.downloadingAll}
-                      onPress={() => void clearAllOfflineHymnCovers()}
-                      style={[
-                        styles.smallActionBtn,
-                        {
-                          backgroundColor:
-                            theme.surfaceVariants.containerHighest,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: theme.onSurface,
-                          ...fonts.sansSemiBold,
-                          fontSize: 13,
-                        }}
-                      >
-                        {t.verseCardClear}
-                      </Text>
-                    </Pressable>
-                  )}
-                </View>
-              </View>
+                      </View>
+                    </View>
+                  </GestureDetector>
 
-              <Text
-                style={[
-                  styles.sectionHeading,
-                  { color: theme.onSurfaceVariant },
-                ]}
-              >
-                {t.verseCardChooseOrDownloadCover}
-              </Text>
-              {HYMN_COVERS.map((item) => {
-                const isSelected = coverState.selectedId === item.id;
-                const isFav = coverState.favoriteIds.includes(item.id);
-                const isSaved = coverState.savedIds.has(item.id);
-                const isDownloading = coverState.downloadingIds.has(item.id);
-                const previewSrc = item.bundledSource
-                  ? item.bundledSource
-                  : coverState.localUris[item.id]
-                    ? { uri: coverState.localUris[item.id] }
-                    : { uri: item.remoteUrl! };
-                return (
-                  <View
-                    key={item.id}
-                    style={[
-                      styles.presetRow,
-                      {
-                        backgroundColor: theme.surfaceVariants.container,
-                        borderColor: isSelected
-                          ? theme.primary
-                          : theme.outlineVariant,
-                        borderWidth: isSelected ? 2 : StyleSheet.hairlineWidth,
-                      },
+                  <ScrollView
+                    key={pickerPage}
+                    style={styles.modalScroll}
+                    contentContainerStyle={[
+                      styles.modalBody,
+                      { paddingBottom: Math.max(insets.bottom, 20) + 18 },
                     ]}
+                    showsVerticalScrollIndicator={false}
                   >
-                    <Pressable
-                      style={styles.presetMainHit}
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        selectHymnCover(item.id);
-                      }}
-                    >
-                      <View
-                        style={[
-                          styles.swatch,
-                          {
-                            width: 44,
-                            height: 62,
-                            borderRadius: 6,
-                            backgroundColor: "transparent",
-                          },
-                        ]}
-                      >
-                        <Image
-                          source={previewSrc}
-                          contentFit="contain"
-                          cachePolicy="disk"
-                          style={StyleSheet.absoluteFill}
-                        />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text
+                    {pickerPage === "hub" && (
+                      <>
+                        {/* 1. Text Color Inset-Grouped Card */}
+                        <View style={styles.sheetSection}>
+                          <Text
+                            style={[
+                              styles.sectionHeading,
+                              { color: sheetMutedInk },
+                            ]}
+                          >
+                            {t.verseCardTextColor2}
+                          </Text>
+                          <View
+                            style={[
+                              styles.groupedCard,
+                              {
+                                backgroundColor: sheetCardBg,
+                                borderColor: sheetHairline,
+                              },
+                            ]}
+                          >
+                            <View style={styles.textColorRow}>
+                              <View style={styles.textColorLabelCol}>
+                                <Text
+                                  style={[
+                                    styles.rowTitle,
+                                    { color: sheetPrimaryInk },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {t.verseCardTextColor}
+                                </Text>
+                                <Text
+                                  style={[
+                                    styles.rowSub,
+                                    { color: sheetMutedInk },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {t.verseCardPickWhiteOrBlackText}
+                                </Text>
+                              </View>
+
+                              <View style={styles.colorSwatchesRow}>
+                                <Pressable
+                                  accessibilityRole="radio"
+                                  accessibilityState={{
+                                    checked: textColorMode === "auto",
+                                  }}
+                                  onPress={() => updateTextColorMode("auto")}
+                                  style={({ pressed }) => [
+                                    styles.autoColorPill,
+                                    {
+                                      backgroundColor:
+                                        textColorMode === "auto"
+                                          ? theme.primary
+                                          : sheetNeutralFill,
+                                      opacity: pressed ? 0.78 : 1,
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.autoColorPillText,
+                                      {
+                                        color:
+                                          textColorMode === "auto"
+                                            ? "#FFFFFF"
+                                            : sheetPrimaryInk,
+                                      },
+                                    ]}
+                                  >
+                                    Auto
+                                  </Text>
+                                </Pressable>
+
+                                <Pressable
+                                  accessibilityRole="radio"
+                                  accessibilityLabel={t.verseCardWhiteText}
+                                  accessibilityState={{
+                                    checked: textColorMode === "light",
+                                  }}
+                                  onPress={() => updateTextColorMode("light")}
+                                  style={({ pressed }) => [
+                                    styles.colorDotBtn,
+                                    {
+                                      backgroundColor: "#FFFFFF",
+                                      borderWidth:
+                                        textColorMode === "light" ? 2.5 : 1,
+                                      borderColor:
+                                        textColorMode === "light"
+                                          ? theme.primary
+                                          : "rgba(128,128,128,0.38)",
+                                      opacity: pressed ? 0.78 : 1,
+                                    },
+                                  ]}
+                                >
+                                  {textColorMode === "light" ? (
+                                    <AppMenuIcon
+                                      ios="checkmark"
+                                      android="check"
+                                      size={13}
+                                      weight="bold"
+                                      color={theme.primary}
+                                    />
+                                  ) : null}
+                                </Pressable>
+
+                                <Pressable
+                                  accessibilityRole="radio"
+                                  accessibilityLabel={t.verseCardBlackText}
+                                  accessibilityState={{
+                                    checked: textColorMode === "dark",
+                                  }}
+                                  onPress={() => updateTextColorMode("dark")}
+                                  style={({ pressed }) => [
+                                    styles.colorDotBtn,
+                                    {
+                                      backgroundColor: "#141413",
+                                      borderWidth:
+                                        textColorMode === "dark" ? 2.5 : 1,
+                                      borderColor:
+                                        textColorMode === "dark"
+                                          ? sheetAccent
+                                          : "rgba(255,255,255,0.28)",
+                                      opacity: pressed ? 0.78 : 1,
+                                    },
+                                  ]}
+                                >
+                                  {textColorMode === "dark" ? (
+                                    <AppMenuIcon
+                                      ios="checkmark"
+                                      android="check"
+                                      size={13}
+                                      weight="bold"
+                                      color="#FFFFFF"
+                                    />
+                                  ) : null}
+                                </Pressable>
+                              </View>
+                            </View>
+                          </View>
+                        </View>
+
+                        {/* 2. Unified Inset-Grouped Card for Verse Background & Hymnal Cover */}
+                        <View style={styles.sheetSection}>
+                          <Text
+                            style={[
+                              styles.sectionHeading,
+                              { color: sheetMutedInk },
+                            ]}
+                          >
+                            {t.verseCardCustomization}
+                          </Text>
+
+                          <View
+                            style={[
+                              styles.groupedCard,
+                              {
+                                backgroundColor: sheetCardBg,
+                                borderColor: sheetHairline,
+                              },
+                            ]}
+                          >
+                            {/* Row 1: Verse Background */}
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => {
+                                Haptics.selectionAsync();
+                                setPickerPage("backgrounds");
+                              }}
+                              style={({ pressed }) => [
+                                styles.hubRow,
+                                pressed && { backgroundColor: sheetPressedBg },
+                              ]}
+                            >
+                              <View style={styles.hubThumbSlot}>
+                                <View style={styles.hubBgSwatch}>
+                                  <LinearGradient
+                                    colors={cardBgColors}
+                                    style={StyleSheet.absoluteFill}
+                                  />
+                                  {!isDefaultClassic && bgSource && (
+                                    <Image
+                                      source={bgSource}
+                                      contentFit="cover"
+                                      cachePolicy="disk"
+                                      style={StyleSheet.absoluteFill}
+                                    />
+                                  )}
+                                </View>
+                              </View>
+                              <View style={styles.rowTextCol}>
+                                <Text
+                                  style={[
+                                    styles.rowTitle,
+                                    { color: sheetPrimaryInk },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {t.verseCardVerseBackground}
+                                </Text>
+                                <Text
+                                  style={[
+                                    styles.rowSub,
+                                    { color: sheetMutedInk },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {isDefaultClassic
+                                    ? t.verseCardDefaultTheme
+                                    : background.label[language]}
+                                </Text>
+                              </View>
+                              <AppMenuIcon
+                                ios="chevron.right"
+                                android="chevron-right"
+                                color={sheetMutedInk}
+                                size={13}
+                                containerSize={16}
+                                weight="semibold"
+                              />
+                            </Pressable>
+
+                            <View
+                              style={[
+                                styles.hubDivider,
+                                { backgroundColor: sheetHairline },
+                              ]}
+                            />
+
+                            {/* Row 2: Hymnal Cover */}
+                            {(() => {
+                              const activeCover =
+                                HYMN_COVERS.find(
+                                  (c) => c.id === coverState.selectedId,
+                                ) || HYMN_COVERS[0];
+                              const activeCoverSrc = activeCover.bundledSource
+                                ? activeCover.bundledSource
+                                : coverState.localUris[activeCover.id]
+                                  ? { uri: coverState.localUris[activeCover.id] }
+                                  : { uri: activeCover.remoteUrl! };
+                              return (
+                                <Pressable
+                                  accessibilityRole="button"
+                                  onPress={() => {
+                                    Haptics.selectionAsync();
+                                    setPickerPage("covers");
+                                  }}
+                                  style={({ pressed }) => [
+                                    styles.hubRow,
+                                    pressed && {
+                                      backgroundColor: sheetPressedBg,
+                                    },
+                                  ]}
+                                >
+                                  <View style={styles.hubThumbSlot}>
+                                    <View
+                                      style={[
+                                        styles.hubCoverSwatch,
+                                        activeCover.is3D && {
+                                          backgroundColor: "transparent",
+                                          overflow: "visible",
+                                        },
+                                      ]}
+                                    >
+                                      <Image
+                                        source={activeCoverSrc}
+                                        contentFit={
+                                          activeCover.is3D ? "contain" : "cover"
+                                        }
+                                        cachePolicy="disk"
+                                        style={StyleSheet.absoluteFill}
+                                      />
+                                    </View>
+                                  </View>
+                                  <View style={styles.rowTextCol}>
+                                    <Text
+                                      style={[
+                                        styles.rowTitle,
+                                        { color: sheetPrimaryInk },
+                                      ]}
+                                      numberOfLines={1}
+                                    >
+                                      {t.verseCardHymnalCover}
+                                    </Text>
+                                    <Text
+                                      style={[
+                                        styles.rowSub,
+                                        { color: sheetMutedInk },
+                                      ]}
+                                      numberOfLines={1}
+                                    >
+                                      {activeCover.label[language]}
+                                    </Text>
+                                  </View>
+                                  <AppMenuIcon
+                                    ios="chevron.right"
+                                    android="chevron-right"
+                                    color={sheetMutedInk}
+                                    size={13}
+                                    containerSize={16}
+                                    weight="semibold"
+                                  />
+                                </Pressable>
+                              );
+                            })()}
+                          </View>
+                        </View>
+                      </>
+                    )}
+
+                    {pickerPage === "backgrounds" && (
+                      <>
+                        {/* 1. Clean 2-Row Offline Storage Card (Zero Squished Wrapping) */}
+                        <View
                           style={[
-                            styles.presetName,
-                            { color: theme.onSurface },
+                            styles.groupedCard,
+                            styles.offlineCard,
+                            {
+                              backgroundColor: sheetCardBg,
+                              borderColor: sheetHairline,
+                            },
                           ]}
                         >
-                          {item.label[language]}
-                        </Text>
-                        <Text
-                          style={{
-                            color: theme.onSurfaceVariant,
-                            fontSize: 12,
-                          }}
-                        >
-                          {item.remoteUrl
-                            ? isSaved
-                              ? t.verseCardSavedOnPhone2
-                              : `${t.verseCardCloud} · ${formatMb(item.approxBytes || 0)}`
-                            : t.verseCardBuiltInOffline2}
-                        </Text>
-                      </View>
-                    </Pressable>
+                          <View style={styles.offlineHeaderRow}>
+                            <Text
+                              style={[
+                                styles.rowTitle,
+                                { color: sheetPrimaryInk },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {t.verseCardOfflineBackgrounds}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.offlineMetaText,
+                                { color: sheetMutedInk },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {`${offlineBg.savedIds.size}/${cloudPresets.length} · ${formatMb(offlineBg.bytes)}`}
+                            </Text>
+                          </View>
 
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        t.verseCardFavoriteCover
-                      }
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        toggleFavoriteHymnCover(item.id);
-                      }}
-                      style={styles.iconActionHit}
-                    >
-                      <AppMenuIcon
-                        ios={isFav ? "heart.fill" : "heart"}
-                        android={isFav ? "favorite" : "favorite-border"}
-                        color={isFav ? theme.primary : theme.onSurfaceVariant}
-                        size={20}
-                      />
-                    </Pressable>
+                          {!allCloudSaved || offlineBg.savedIds.size > 0 ? (
+                            <View style={styles.offlineActionsRow}>
+                              {!allCloudSaved ? (
+                                <Pressable
+                                  disabled={offlineBg.downloadingAll}
+                                  onPress={() =>
+                                    void downloadAllVerseBackgrounds()
+                                  }
+                                  style={({ pressed }) => [
+                                    styles.offlinePrimaryBtn,
+                                    {
+                                      backgroundColor: theme.primary,
+                                      opacity: pressed ? 0.84 : 1,
+                                    },
+                                  ]}
+                                >
+                                  {offlineBg.downloadingAll ? (
+                                    <ActivityIndicator
+                                      size="small"
+                                      color="#FFFFFF"
+                                    />
+                                  ) : (
+                                    <Text style={styles.offlinePrimaryBtnText}>
+                                      {t.verseCardDownloadAll}
+                                    </Text>
+                                  )}
+                                </Pressable>
+                              ) : null}
+                              {offlineBg.savedIds.size > 0 ? (
+                                <Pressable
+                                  disabled={offlineBg.downloadingAll}
+                                  onPress={() =>
+                                    void clearAllOfflineVerseBackgrounds()
+                                  }
+                                  style={({ pressed }) => [
+                                    styles.offlineSecondaryBtn,
+                                    allCloudSaved && { flex: 1 },
+                                    {
+                                      backgroundColor: sheetNeutralFill,
+                                      opacity: pressed ? 0.72 : 1,
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.offlineSecondaryBtnText,
+                                      { color: sheetPrimaryInk },
+                                    ]}
+                                  >
+                                    {t.verseCardClear}
+                                  </Text>
+                                </Pressable>
+                              ) : null}
+                            </View>
+                          ) : null}
+                        </View>
 
-                    {item.remoteUrl && (
-                      <Pressable
-                        accessibilityRole="button"
-                        disabled={isDownloading}
-                        accessibilityLabel={
-                          isSaved
-                            ? t.verseCardRemoveDownload
-                            : t.verseCardDownloadCover
-                        }
-                        onPress={() => {
-                          Haptics.selectionAsync();
-                          if (isSaved) {
-                            void removeOfflineHymnCover(item.id);
-                          } else {
-                            void downloadHymnCover(item.id);
-                          }
-                        }}
-                        style={styles.iconActionHit}
-                      >
-                        {isDownloading ? (
-                          <ActivityIndicator
-                            size="small"
-                            color={theme.primary}
-                          />
-                        ) : (
-                          <AppMenuIcon
-                            ios={
-                              isSaved
-                                ? "checkmark.icloud.fill"
-                                : "icloud.and.arrow.down"
-                            }
-                            android={
-                              isSaved ? "offline-pin" : "cloud-download"
-                            }
-                            color={
-                              isSaved ? theme.primary : theme.onSurfaceVariant
-                            }
-                            size={21}
-                          />
-                        )}
-                      </Pressable>
+                        {/* 2. Unified Inset-Grouped Backgrounds List (Includes Default Theme cleanly) */}
+                        <View style={styles.sheetSection}>
+                          <Text
+                            style={[
+                              styles.sectionHeading,
+                              { color: sheetMutedInk },
+                            ]}
+                          >
+                            {t.verseCardChooseOrDownload}
+                          </Text>
+
+                          <View
+                            style={[
+                              styles.groupedCard,
+                              {
+                                backgroundColor: sheetCardBg,
+                                borderColor: sheetHairline,
+                              },
+                            ]}
+                          >
+                            {/* Built-in Default Theme Row */}
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityState={{
+                                selected: customBg === null,
+                              }}
+                              onPress={() => selectBackground(null)}
+                              style={({ pressed }) => [
+                                styles.listRow,
+                                customBg === null && {
+                                  backgroundColor: sheetSelectedTint,
+                                },
+                                pressed && { backgroundColor: sheetPressedBg },
+                              ]}
+                            >
+                              <View style={styles.presetMainHit}>
+                                <View
+                                  style={[
+                                    styles.swatch,
+                                    {
+                                      borderWidth: customBg === null ? 2 : 1,
+                                      borderColor:
+                                        customBg === null
+                                          ? sheetAccent
+                                          : sheetHairline,
+                                    },
+                                  ]}
+                                >
+                                  <LinearGradient
+                                    colors={
+                                      isDarkMode
+                                        ? ["#181818", "#0E0E0E"]
+                                        : ["#FAF6EE", "#EFE7DA"]
+                                    }
+                                    style={StyleSheet.absoluteFill}
+                                  />
+                                </View>
+                                <View style={styles.rowTextCol}>
+                                  <Text
+                                    style={[
+                                      styles.rowTitle,
+                                      { color: sheetPrimaryInk },
+                                    ]}
+                                    numberOfLines={1}
+                                  >
+                                    {t.verseCardDefaultTheme}
+                                  </Text>
+                                  <Text
+                                    style={[
+                                      styles.rowSub,
+                                      { color: sheetMutedInk },
+                                    ]}
+                                    numberOfLines={1}
+                                  >
+                                    {t.verseCardAutomaticByBackground}
+                                  </Text>
+                                </View>
+                              </View>
+                              {customBg === null ? (
+                                <View style={styles.selectedCheckSlot}>
+                                  <AppMenuIcon
+                                    ios="checkmark"
+                                    android="check"
+                                    color={sheetAccent}
+                                    size={15}
+                                    weight="bold"
+                                  />
+                                </View>
+                              ) : null}
+                            </Pressable>
+
+                            {VERSE_BACKGROUNDS.map((item) => {
+                              const isSelected = customBg === item.id;
+                              const isFav = favoriteIds.includes(item.id);
+                              const isSaved = offlineBg.savedIds.has(item.id);
+                              const isDownloading = offlineBg.downloadingIds.has(
+                                item.id,
+                              );
+                              return (
+                                <View
+                                  key={item.id}
+                                  style={[
+                                    styles.listRow,
+                                    {
+                                      borderTopWidth: StyleSheet.hairlineWidth,
+                                      borderTopColor: sheetHairline,
+                                    },
+                                    isSelected && {
+                                      backgroundColor: sheetSelectedTint,
+                                    },
+                                  ]}
+                                >
+                                  <Pressable
+                                    style={styles.presetMainHit}
+                                    onPress={() => selectBackground(item.id)}
+                                  >
+                                    <View
+                                      style={[
+                                        styles.swatch,
+                                        {
+                                          borderWidth: isSelected ? 2 : 1,
+                                          borderColor: isSelected
+                                            ? sheetAccent
+                                            : sheetHairline,
+                                        },
+                                      ]}
+                                    >
+                                      <LinearGradient
+                                        colors={item.fallbackColors}
+                                        style={StyleSheet.absoluteFill}
+                                      />
+                                      {item.remoteUrl && (
+                                        <Image
+                                          source={resolveVerseBackgroundSource(
+                                            item,
+                                            offlineBg,
+                                          )}
+                                          contentFit="cover"
+                                          cachePolicy="disk"
+                                          style={StyleSheet.absoluteFill}
+                                        />
+                                      )}
+                                    </View>
+                                    <View style={styles.rowTextCol}>
+                                      <Text
+                                        style={[
+                                          styles.rowTitle,
+                                          { color: sheetPrimaryInk },
+                                        ]}
+                                        numberOfLines={1}
+                                      >
+                                        {item.label[language]}
+                                      </Text>
+                                      <Text
+                                        style={[
+                                          styles.rowSub,
+                                          { color: sheetMutedInk },
+                                        ]}
+                                        numberOfLines={1}
+                                      >
+                                        {item.remoteUrl
+                                          ? isSaved
+                                            ? t.verseCardSavedOnPhone
+                                            : `${t.verseCardCloud} · ${formatMb(item.approxBytes || 0)}`
+                                          : t.verseCardBuiltInOffline}
+                                      </Text>
+                                    </View>
+                                  </Pressable>
+
+                                  <View style={styles.rowActionsWrap}>
+                                    {isSelected ? (
+                                      <AppMenuIcon
+                                        ios="checkmark"
+                                        android="check"
+                                        color={sheetAccent}
+                                        size={14}
+                                        containerSize={18}
+                                        weight="bold"
+                                      />
+                                    ) : null}
+
+                                    <Pressable
+                                      accessibilityRole="button"
+                                      accessibilityLabel={
+                                        t.verseCardFavoriteBackground
+                                      }
+                                      onPress={() => toggleFavoriteBg(item.id)}
+                                      style={({ pressed }) => [
+                                        styles.iconActionHit,
+                                        pressed && { opacity: 0.6 },
+                                      ]}
+                                    >
+                                      <AppMenuIcon
+                                        ios={isFav ? "heart.fill" : "heart"}
+                                        android={
+                                          isFav ? "favorite" : "favorite-border"
+                                        }
+                                        color={
+                                          isFav ? sheetAccent : sheetMutedInk
+                                        }
+                                        size={18.5}
+                                      />
+                                    </Pressable>
+
+                                    {item.remoteUrl ? (
+                                      <Pressable
+                                        accessibilityRole="button"
+                                        disabled={isDownloading}
+                                        accessibilityLabel={
+                                          isSaved
+                                            ? t.verseCardRemoveDownload
+                                            : t.verseCardDownloadBackground
+                                        }
+                                        onPress={() => {
+                                          Haptics.selectionAsync();
+                                          if (isSaved) {
+                                            void removeOfflineVerseBackground(
+                                              item.id,
+                                            );
+                                          } else {
+                                            void downloadVerseBackground(
+                                              item.id,
+                                            );
+                                          }
+                                        }}
+                                        style={({ pressed }) => [
+                                          styles.iconActionHit,
+                                          pressed && { opacity: 0.6 },
+                                        ]}
+                                      >
+                                        {isDownloading ? (
+                                          <ActivityIndicator
+                                            size="small"
+                                            color={sheetAccent}
+                                          />
+                                        ) : (
+                                          <AppMenuIcon
+                                            ios={
+                                              isSaved
+                                                ? "checkmark.icloud.fill"
+                                                : "icloud.and.arrow.down"
+                                            }
+                                            android={
+                                              isSaved
+                                                ? "offline-pin"
+                                                : "cloud-download"
+                                            }
+                                            color={
+                                              isSaved
+                                                ? sheetAccent
+                                                : sheetMutedInk
+                                            }
+                                            size={19.5}
+                                          />
+                                        )}
+                                      </Pressable>
+                                    ) : null}
+                                  </View>
+                                </View>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      </>
                     )}
-                  </View>
-                );
-              })}
+
+                    {pickerPage === "covers" && (
+                      <>
+                        {/* 1. Clean 2-Row Offline Covers Storage Card */}
+                        <View
+                          style={[
+                            styles.groupedCard,
+                            styles.offlineCard,
+                            {
+                              backgroundColor: sheetCardBg,
+                              borderColor: sheetHairline,
+                            },
+                          ]}
+                        >
+                          <View style={styles.offlineHeaderRow}>
+                            <Text
+                              style={[
+                                styles.rowTitle,
+                                { color: sheetPrimaryInk },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {t.verseCardOfflineCovers}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.offlineMetaText,
+                                { color: sheetMutedInk },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {`${coverState.savedIds.size}/${cloudCovers.length} · ${formatMb(coverState.bytes)}`}
+                            </Text>
+                          </View>
+
+                          {!allCoversSaved || coverState.savedIds.size > 0 ? (
+                            <View style={styles.offlineActionsRow}>
+                              {!allCoversSaved ? (
+                                <Pressable
+                                  disabled={coverState.downloadingAll}
+                                  onPress={() => void downloadAllHymnCovers()}
+                                  style={({ pressed }) => [
+                                    styles.offlinePrimaryBtn,
+                                    {
+                                      backgroundColor: theme.primary,
+                                      opacity: pressed ? 0.84 : 1,
+                                    },
+                                  ]}
+                                >
+                                  {coverState.downloadingAll ? (
+                                    <ActivityIndicator
+                                      size="small"
+                                      color="#FFFFFF"
+                                    />
+                                  ) : (
+                                    <Text style={styles.offlinePrimaryBtnText}>
+                                      {t.verseCardDownloadAll}
+                                    </Text>
+                                  )}
+                                </Pressable>
+                              ) : null}
+                              {coverState.savedIds.size > 0 ? (
+                                <Pressable
+                                  disabled={coverState.downloadingAll}
+                                  onPress={() =>
+                                    void clearAllOfflineHymnCovers()
+                                  }
+                                  style={({ pressed }) => [
+                                    styles.offlineSecondaryBtn,
+                                    allCoversSaved && { flex: 1 },
+                                    {
+                                      backgroundColor: sheetNeutralFill,
+                                      opacity: pressed ? 0.72 : 1,
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.offlineSecondaryBtnText,
+                                      { color: sheetPrimaryInk },
+                                    ]}
+                                  >
+                                    {t.verseCardClear}
+                                  </Text>
+                                </Pressable>
+                              ) : null}
+                            </View>
+                          ) : null}
+                        </View>
+
+                        {/* 2. Unified Inset-Grouped Hymnal Covers List */}
+                        <View style={styles.sheetSection}>
+                          <Text
+                            style={[
+                              styles.sectionHeading,
+                              { color: sheetMutedInk },
+                            ]}
+                          >
+                            {t.verseCardChooseOrDownloadCover}
+                          </Text>
+
+                          <View
+                            style={[
+                              styles.groupedCard,
+                              {
+                                backgroundColor: sheetCardBg,
+                                borderColor: sheetHairline,
+                              },
+                            ]}
+                          >
+                            {HYMN_COVERS.map((item, idx) => {
+                              const isSelected =
+                                coverState.selectedId === item.id;
+                              const isFav = coverState.favoriteIds.includes(
+                                item.id,
+                              );
+                              const isSaved = coverState.savedIds.has(item.id);
+                              const isDownloading =
+                                coverState.downloadingIds.has(item.id);
+                              const previewSrc = item.bundledSource
+                                ? item.bundledSource
+                                : coverState.localUris[item.id]
+                                  ? { uri: coverState.localUris[item.id] }
+                                  : { uri: item.remoteUrl! };
+                              return (
+                                <View
+                                  key={item.id}
+                                  style={[
+                                    styles.listRow,
+                                    idx > 0 && {
+                                      borderTopWidth: StyleSheet.hairlineWidth,
+                                      borderTopColor: sheetHairline,
+                                    },
+                                    isSelected && {
+                                      backgroundColor: sheetSelectedTint,
+                                    },
+                                  ]}
+                                >
+                                  <Pressable
+                                    style={styles.presetMainHit}
+                                    onPress={() => {
+                                      Haptics.selectionAsync();
+                                      selectHymnCover(item.id);
+                                    }}
+                                  >
+                                    <View
+                                      style={[
+                                        styles.coverSwatch,
+                                        item.is3D
+                                          ? {
+                                              backgroundColor: "transparent",
+                                              overflow: "visible",
+                                            }
+                                          : {
+                                              borderWidth: isSelected ? 2 : 1,
+                                              borderColor: isSelected
+                                                ? sheetAccent
+                                                : sheetHairline,
+                                            },
+                                      ]}
+                                    >
+                                      <Image
+                                        source={previewSrc}
+                                        contentFit={
+                                          item.is3D ? "contain" : "cover"
+                                        }
+                                        cachePolicy="disk"
+                                        style={StyleSheet.absoluteFill}
+                                      />
+                                    </View>
+                                    <View style={styles.rowTextCol}>
+                                      <Text
+                                        style={[
+                                          styles.rowTitle,
+                                          { color: sheetPrimaryInk },
+                                        ]}
+                                        numberOfLines={1}
+                                      >
+                                        {item.label[language]}
+                                      </Text>
+                                      <Text
+                                        style={[
+                                          styles.rowSub,
+                                          { color: sheetMutedInk },
+                                        ]}
+                                        numberOfLines={1}
+                                      >
+                                        {item.remoteUrl
+                                          ? isSaved
+                                            ? t.verseCardSavedOnPhone2
+                                            : `${t.verseCardCloud} · ${formatMb(item.approxBytes || 0)}`
+                                          : t.verseCardBuiltInOffline2}
+                                      </Text>
+                                    </View>
+                                  </Pressable>
+
+                                  <View style={styles.rowActionsWrap}>
+                                    {isSelected ? (
+                                      <AppMenuIcon
+                                        ios="checkmark"
+                                        android="check"
+                                        color={sheetAccent}
+                                        size={14}
+                                        containerSize={18}
+                                        weight="bold"
+                                      />
+                                    ) : null}
+
+                                    <Pressable
+                                      accessibilityRole="button"
+                                      accessibilityLabel={
+                                        t.verseCardFavoriteCover
+                                      }
+                                      onPress={() => {
+                                        Haptics.selectionAsync();
+                                        toggleFavoriteHymnCover(item.id);
+                                      }}
+                                      style={({ pressed }) => [
+                                        styles.iconActionHit,
+                                        pressed && { opacity: 0.6 },
+                                      ]}
+                                    >
+                                      <AppMenuIcon
+                                        ios={isFav ? "heart.fill" : "heart"}
+                                        android={
+                                          isFav ? "favorite" : "favorite-border"
+                                        }
+                                        color={
+                                          isFav ? sheetAccent : sheetMutedInk
+                                        }
+                                        size={18.5}
+                                      />
+                                    </Pressable>
+
+                                    {item.remoteUrl ? (
+                                      <Pressable
+                                        accessibilityRole="button"
+                                        disabled={isDownloading}
+                                        accessibilityLabel={
+                                          isSaved
+                                            ? t.verseCardRemoveDownload
+                                            : t.verseCardDownloadCover
+                                        }
+                                        onPress={() => {
+                                          Haptics.selectionAsync();
+                                          if (isSaved) {
+                                            void removeOfflineHymnCover(
+                                              item.id,
+                                            );
+                                          } else {
+                                            void downloadHymnCover(item.id);
+                                          }
+                                        }}
+                                        style={({ pressed }) => [
+                                          styles.iconActionHit,
+                                          pressed && { opacity: 0.6 },
+                                        ]}
+                                      >
+                                        {isDownloading ? (
+                                          <ActivityIndicator
+                                            size="small"
+                                            color={sheetAccent}
+                                          />
+                                        ) : (
+                                          <AppMenuIcon
+                                            ios={
+                                              isSaved
+                                                ? "checkmark.icloud.fill"
+                                                : "icloud.and.arrow.down"
+                                            }
+                                            android={
+                                              isSaved
+                                                ? "offline-pin"
+                                                : "cloud-download"
+                                            }
+                                            color={
+                                              isSaved
+                                                ? sheetAccent
+                                                : sheetMutedInk
+                                            }
+                                            size={19.5}
+                                          />
+                                        )}
+                                      </Pressable>
+                                    ) : null}
+                                  </View>
+                                </View>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      </>
+                    )}
+                  </ScrollView>
                 </>
-              )}
-            </ScrollView>
+              );
+            })()}
           </Animated.View>
         </GestureHandlerRootView>
       </Modal>
@@ -2511,15 +2766,11 @@ const styles = StyleSheet.create({
   },
   count: { ...fonts.sansSemiBold, fontSize: 12 },
 
-  // Style & Background Picker Modal
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "flex-end",
-  },
+  // Style & Background Picker Modal (Native iOS Inset-Grouped Sheet)
   modalSheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
+    borderCurve: "continuous",
     maxHeight: "88%",
     width: "100%",
     maxWidth: 820,
@@ -2527,90 +2778,194 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   modalHeader: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 14,
-  },
-  modalHandle: {
-    width: 38,
-    height: 5,
-    borderRadius: 3,
-    alignSelf: "center",
-    marginVertical: 10,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   modalTitleRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 12,
   },
-  modalTitle: {
-    ...fonts.bold,
-    fontSize: 22,
-    flex: 1,
-  },
-  closeHit: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  navCircleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  modalTitle: {
+    ...fonts.sansSemiBold,
+    fontSize: 17.5,
+    letterSpacing: -0.3,
+    flex: 1,
+  },
+  modalScroll: {
+    flexGrow: 0,
   },
   modalBody: {
-    padding: 20,
-    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    gap: 18,
+  },
+  sheetSection: {
+    gap: 7,
   },
   sectionHeading: {
     ...fonts.sansSemiBold,
     fontSize: 12,
-    letterSpacing: 1.4,
-    marginTop: 4,
+    letterSpacing: 0.6,
+    paddingLeft: 14,
   },
-  segmentedRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
+  groupedCard: {
+    borderRadius: 16,
+    borderCurve: "continuous",
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
   },
-  segmentBtn: {
-    flex: 1,
-    minWidth: 96,
-    minHeight: 42,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  segmentBtnText: {
-    ...fonts.sansSemiBold,
-    fontSize: 13,
-  },
-  downloadCard: {
+  textColorRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: 10,
+    gap: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
   },
-  downloadTitle: {
-    ...fonts.sansSemiBold,
-    fontSize: 15,
+  textColorLabelCol: {
+    flex: 1,
+    gap: 2,
   },
-  smallActionBtn: {
-    minHeight: 38,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+  colorSwatchesRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
+  },
+  autoColorPill: {
+    height: 32,
+    paddingHorizontal: 13,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },
-  presetRow: {
+  autoColorPillText: {
+    ...fonts.sansSemiBold,
+    fontSize: 13,
+    letterSpacing: -0.1,
+  },
+  colorDotBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  hubRow: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 10,
-    borderRadius: 14,
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 64,
+  },
+  hubThumbSlot: {
+    width: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  hubBgSwatch: {
+    width: 48,
+    height: 36,
+    borderRadius: 8,
+    borderCurve: "continuous",
+    overflow: "hidden",
+  },
+  hubCoverSwatch: {
+    width: 34,
+    height: 46,
+    borderRadius: 6,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    backgroundColor: "#2b0912",
+  },
+  hubDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 74,
+  },
+  rowTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  rowTitle: {
+    ...fonts.sansSemiBold,
+    fontSize: 15.5,
+    letterSpacing: -0.2,
+  },
+  rowSub: {
+    ...fonts.sansRegular,
+    fontSize: 13,
+    lineHeight: 17,
+  },
+  offlineCard: {
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    gap: 11,
+  },
+  offlineHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  offlineMetaText: {
+    ...fonts.sansRegular,
+    fontSize: 13,
+    fontVariant: ["tabular-nums"],
+    flexShrink: 0,
+  },
+  offlineActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
+  },
+  offlinePrimaryBtn: {
+    flex: 1,
+    height: 38,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  offlinePrimaryBtnText: {
+    ...fonts.sansSemiBold,
+    fontSize: 14,
+    color: "#FFFFFF",
+    letterSpacing: -0.1,
+  },
+  offlineSecondaryBtn: {
+    height: 38,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  offlineSecondaryBtnText: {
+    ...fonts.sansSemiBold,
+    fontSize: 14,
+    letterSpacing: -0.1,
+  },
+  listRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingLeft: 14,
+    paddingRight: 10,
+    paddingVertical: 10,
+    gap: 6,
   },
   presetMainHit: {
     flex: 1,
@@ -2619,18 +2974,37 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   swatch: {
-    width: 56,
-    height: 44,
-    borderRadius: 10,
+    width: 50,
+    height: 38,
+    borderRadius: 8,
+    borderCurve: "continuous",
     overflow: "hidden",
+    flexShrink: 0,
   },
-  presetName: {
-    ...fonts.sansSemiBold,
-    fontSize: 15,
+  coverSwatch: {
+    width: 36,
+    height: 48,
+    borderRadius: 6,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    backgroundColor: "#2b0912",
+    flexShrink: 0,
+  },
+  rowActionsWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    flexShrink: 0,
+  },
+  selectedCheckSlot: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
   },
   iconActionHit: {
-    minWidth: 40,
-    minHeight: 40,
+    width: 36,
+    height: 36,
     alignItems: "center",
     justifyContent: "center",
   },

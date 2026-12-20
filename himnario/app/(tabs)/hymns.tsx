@@ -91,6 +91,7 @@ const IndiceHymnRow = React.memo(function IndiceHymnRow({
   hymn,
   rowHeight,
   isSaved,
+  showChorusPrefix,
   textColor,
   primaryColor,
   dotColor,
@@ -98,10 +99,15 @@ const IndiceHymnRow = React.memo(function IndiceHymnRow({
   hymn: any;
   rowHeight: number;
   isSaved: boolean;
+  showChorusPrefix?: boolean;
   textColor: string;
   primaryColor: string;
   dotColor: string;
 }) {
+  const numberLabel =
+    showChorusPrefix && String(hymn.id).startsWith('E')
+      ? `E${hymn.number}`
+      : hymn.number;
   return (
     <View style={styles.indiceRowOuter}>
       <HymnRowLink
@@ -137,7 +143,7 @@ const IndiceHymnRow = React.memo(function IndiceHymnRow({
           ]}
         />
         <Text style={[styles.indiceItemNumber, { color: textColor }]}>
-          {hymn.number}
+          {numberLabel}
         </Text>
       </HymnRowLink>
     </View>
@@ -210,7 +216,7 @@ export default function HymnListScreen() {
   const params = useLocalSearchParams<{ tab?: string; t?: string; focusSearch?: string }>();
 
   const [draggingLetter, setDraggingLetter] = useState<string | null>(null);
-  const [indiceSection, setIndiceSection] = useState<'himnos' | 'estribillos' | 'coritos'>('himnos');
+  const [indiceSection, setIndiceSection] = useState<'todos' | 'himnos' | 'estribillos' | 'coritos'>('todos');
   const [indiceBodyHeight, setIndiceBodyHeight] = useState(0);
   const [hymnSort, setHymnSort] = useState<'number' | 'az' | 'audio'>('number');
 
@@ -689,17 +695,19 @@ export default function HymnListScreen() {
     localizedEstribillosData,
   ]);
 
-  // ── Índice Logic (switches between Himnos, Estribillos 1–26, and Coritos 27+) ──
+  // ── Índice Logic (switches between Todos, Himnos, Estribillos 1–26, and Coritos 27+) ──
   const indiceData = useMemo(() => {
     const sourceList =
-      indiceSection === 'estribillos'
-        ? localizedEstribillosData.filter((h: any) => {
-            const num = Number(h.number);
-            return num >= 1 && num <= 26;
-          })
-        : indiceSection === 'coritos'
-          ? localizedEstribillosData.filter((h: any) => Number(h.number) > 26)
-          : localizedHymnsData;
+      indiceSection === 'todos'
+        ? [...localizedHymnsData, ...localizedEstribillosData]
+        : indiceSection === 'estribillos'
+          ? localizedEstribillosData.filter((h: any) => {
+              const num = Number(h.number);
+              return num >= 1 && num <= 26;
+            })
+          : indiceSection === 'coritos'
+            ? localizedEstribillosData.filter((h: any) => Number(h.number) > 26)
+            : localizedHymnsData;
     const sorted = [...sourceList].sort((a, b) =>
       normalizeSearch(a.title).localeCompare(normalizeSearch(b.title))
     );
@@ -708,11 +716,13 @@ export default function HymnListScreen() {
     grouped.push({
       type: 'main_header',
       title:
-        indiceSection === 'estribillos'
-          ? t.indiceEstribillosTitle || 'ÍNDICE ALFABÉTICO DE ESTRIBILLOS'
-          : indiceSection === 'coritos'
-            ? t.indiceCoritosTitle || 'ÍNDICE ALFABÉTICO DE CORITOS'
-            : t.indiceHimnosTitle || 'ÍNDICE ALFABÉTICO DE HIMNOS',
+        indiceSection === 'todos'
+          ? t.indiceTodosTitle || 'ÍNDICE ALFABÉTICO GENERAL'
+          : indiceSection === 'estribillos'
+            ? t.indiceEstribillosTitle || 'ÍNDICE ALFABÉTICO DE ESTRIBILLOS'
+            : indiceSection === 'coritos'
+              ? t.indiceCoritosTitle || 'ÍNDICE ALFABÉTICO DE CORITOS'
+              : t.indiceHimnosTitle || 'ÍNDICE ALFABÉTICO DE HIMNOS',
       marginTop: 4,
     });
 
@@ -1229,7 +1239,7 @@ export default function HymnListScreen() {
     );
   };
 
-  // Start below the 52pt [Himnos | Estribillos | Coritos] pill strip and extend
+  // Start below the 52pt [Todos | Himnos | Estribillos | Coritos] pill strip and extend
   // cleanly down to right above the floating bottom tab bar (or active MiniPlayer).
   const scrubberTopClearance = 54;
   const scrubberBottomClearance =
@@ -1254,6 +1264,7 @@ export default function HymnListScreen() {
   }, [activeSubTab, indiceSection, measureSidebarTrack, scrubberBottomClearance, scrubberCapsuleHeight]);
 
   const renderIndice = () => {
+    const todosLabel = t.filterAll;
     const estribillosLabel = t.hymnsChoruses;
     const coritosLabel = t.hymnsCoritos;
     const himnosLabel = t.subTabHimnos || t.tabHymns;
@@ -1269,6 +1280,7 @@ export default function HymnListScreen() {
         >
           {(
             [
+              { key: 'todos', label: todosLabel },
               { key: 'himnos', label: himnosLabel },
               { key: 'estribillos', label: estribillosLabel },
               { key: 'coritos', label: coritosLabel },
@@ -1278,6 +1290,8 @@ export default function HymnListScreen() {
             return (
               <Pressable
                 key={opt.key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 style={({ pressed }) => [
                   styles.indiceToggleBtnWrap,
                   pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] },
@@ -1410,14 +1424,21 @@ export default function HymnListScreen() {
               renderItem={({ item }) => {
                 if (item.type === 'main_header') {
                   return (
-                    <Text
-                      style={[
-                        styles.indiceMainHeader,
-                        { color: theme.onSurface, height: 96 * fontScale, marginTop: 0, marginBottom: 0, textAlignVertical: 'center' },
-                      ]}
+                    <View
+                      style={{
+                        height: 96 * fontScale,
+                        justifyContent: 'center',
+                      }}
                     >
-                      {item.title}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.indiceMainHeader,
+                          { color: theme.onSurface, marginTop: 0, marginBottom: 0 },
+                        ]}
+                      >
+                        {item.title}
+                      </Text>
+                    </View>
                   );
                 }
                 if (item.type === 'header') {
@@ -1440,6 +1461,7 @@ export default function HymnListScreen() {
                     hymn={item.hymn}
                     rowHeight={44 * fontScale}
                     isSaved={isSaved}
+                    showChorusPrefix={indiceSection === 'todos'}
                     textColor={theme.onSurface}
                     primaryColor={theme.primary}
                     dotColor={isDarkMode ? 'rgba(255,255,255,0.22)' : '#cbb8b2'}
@@ -1894,7 +1916,7 @@ const styles = StyleSheet.create({
   },
   indiceTogglePill: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 7,
     paddingLeft: 16,
     paddingRight: 16,
     alignItems: 'center',
@@ -1907,7 +1929,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
   },
   indiceToggleText: {
     fontFamily: SYSTEM_FONT,

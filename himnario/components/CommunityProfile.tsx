@@ -479,23 +479,23 @@ export default function CommunityProfile({
             style={[
               styles.inlineToastPill,
               {
-                backgroundColor: isDarkMode ? "#F5F1EA" : "#1C191A",
+                backgroundColor: isDarkMode ? "#F8F5F0" : "#1C1C1E",
                 borderColor: isDarkMode
-                  ? "rgba(255,255,255,0.72)"
-                  : "rgba(255,255,255,0.14)",
+                  ? "rgba(255,255,255,0.82)"
+                  : "rgba(255,255,255,0.10)",
               },
             ]}
           >
             <AppMenuIcon
               ios="checkmark.circle.fill"
               android="check-circle"
-              color={isDarkMode ? "#1D8A4E" : "#4ADE80"}
+              color={isDarkMode ? "#248A3D" : "#30D158"}
               size={20}
             />
             <View style={{ flex: 1 }}>
               <Text
                 style={{
-                  color: isDarkMode ? "#171312" : "#FFFFFF",
+                  color: isDarkMode ? "#141212" : "#FFFFFF",
                   ...fonts.sansSemiBold,
                   fontSize: 15,
                 }}
@@ -505,7 +505,7 @@ export default function CommunityProfile({
               {!!choirToast.subtitle && (
                 <Text
                   style={{
-                    color: isDarkMode ? "#5E544D" : "rgba(255,255,255,0.74)",
+                    color: isDarkMode ? "#5A5550" : "rgba(235,235,245,0.72)",
                     ...fonts.sansRegular,
                     fontSize: 13.5,
                   }}

@@ -390,22 +390,22 @@ export function AppShareContent({
           style={[
             styles.statusBanner,
             {
-              backgroundColor: isDarkMode ? '#F5F1EA' : '#1C191A',
+              backgroundColor: isDarkMode ? '#F8F5F0' : '#1C1C1E',
               borderColor: isDarkMode
-                ? 'rgba(255,255,255,0.72)'
-                : 'rgba(255,255,255,0.14)',
+                ? 'rgba(255,255,255,0.82)'
+                : 'rgba(255,255,255,0.10)',
             },
           ]}
         >
           <MaterialIcons
             name="check-circle"
             size={20}
-            color={isDarkMode ? '#1D8A4E' : '#4ADE80'}
+            color={isDarkMode ? '#248A3D' : '#30D158'}
           />
           <Text
             style={[
               styles.statusText,
-              { color: isDarkMode ? '#171312' : '#FFFFFF' },
+              { color: isDarkMode ? '#141212' : '#FFFFFF' },
             ]}
           >
             {statusMessage}

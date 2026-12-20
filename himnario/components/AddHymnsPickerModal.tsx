@@ -396,7 +396,16 @@ export default function AddHymnsPickerModal({
           >
             <ToastCapsule
               variant={feedback.added ? 'success' : 'undo'}
-              message={feedback.added ? t.hymnAddedBanner : t.hymnRemovedBanner}
+              message={
+                subtitle
+                  ? (feedback.added ? t.addedToTarget : t.removedFromTarget).replace(
+                      '{target}',
+                      subtitle,
+                    )
+                  : feedback.added
+                    ? t.hymnAddedBanner
+                    : t.hymnRemovedBanner
+              }
               description={feedback.title}
               durationMs={SNACKBAR_DURATION_MS}
               toastKey={feedback.id}
