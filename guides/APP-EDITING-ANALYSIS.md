@@ -1,5 +1,17 @@
 # App editing
 
+## December 22, 2026 — Concise Instagram-Style Profile & Friends List, Unified Edit Profile, Clean My Church & Single-Card Iglesia Hub (`2.1.0-sdk58-1` iOS OTA #60)
+
+- **Changes (`himnario/app/member/[id].tsx`, `himnario/components/screens/FriendsScreen.tsx`, `himnario/components/screens/FriendsScreen.ios.tsx`, `himnario/app/my-profile.tsx`, `himnario/components/screens/ProfileSubPages.ios.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/context/LanguageContext.tsx`):**
+  - Simplified `app/member/[id].tsx` by removing the permanent `[ Como amistad | Como público ]` segmented bar, floating role pill, and `"Miembro desde…"` date noise; added a floating Notification bell (with live unread badge) on own profile, switched self actions to an equal 2-button `[ Editar perfil ]` + `[ Compartir perfil ]` bar, wired tapping `Amistades` in the 3-column stats card straight to `/my-profile/friends`, and narrowed own profile tabs to just `Favoritos` and `Iglesia`.
+  - Rebuilt `FriendsScreen.tsx` (re-exported by `FriendsScreen.ios.tsx`) and `my-profile.tsx` into a clean flat Instagram-style Friends screen with a top-right `+👤` Invite/QR button (replacing the shield button and giant Invite/QR pills), full-width underline tabs (`N Amistades` | `N Mi iglesia`), single pill search bar filtering both tabs, pinned expandable `Solicitudes de amistad` row, and flat edge-to-edge rows (`Ver` / `Agregar` + `×`).
+  - Consolidated Photo, Name, `Mi iglesia`, `Ministerio`, `Coro`, 3 concise 1-line `Privacidad` switches, and `Bloqueados` inside `Editar perfil` (`ProfileSubPages.ios.tsx` & `my-profile.tsx`); simplified `Mi iglesia` by removing `"United States · "`, verbose helper paragraphs, and duplicate `VISIBILIDAD` controls; and collapsed `Iglesia` (`CommunityHub.tsx`) from 7 rows to 1 single `MI PERFIL` card plus a top-right Notification bell.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #60 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a29f79-daa9-7a03-8599-dca300b46828`** (group `8b8fd119-04e4-4551-8097-0050b1cef5e9`, commit `e07ae87`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors across all 7 touched files; `0` warnings on `FriendsScreen.tsx` & `FriendsScreen.ios.tsx`), and Metro iOS export (`2,700` modules, `144` assets). On-device TestFlight `2.1.0` check pending owner verification.
+
+---
+
 ## December 22, 2026 — Music-Free Title-Only Community SVGs, Reddish Sacred Ink Templo Mayor Sky, Unified Profile + Amistades Card & Member Swipe-Back Stack Fix (`2.1.0-sdk58-1` iOS OTA #59)
 
 - **Changes (`himnario/components/CommunityChannelArtwork.tsx`, `himnario/components/CommunityChatShowcaseCard.tsx`, `himnario/components/TemploMayorArtwork.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/app/member/[id].tsx`, `scripts/test-community-chat.cjs`):**

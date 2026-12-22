@@ -93,19 +93,19 @@ test('formatShortRelativeTime handles normal and malformed timestamps safely', (
 test('Shared Playlists are retired across stores and screens', () => {
   const friendsStoreSrc = readRepo('himnario/utils/friendsStore.ts');
   const playlistDetailSrc = readRepo('himnario/components/screens/PlaylistDetailScreen.tsx');
-  const friendsIosSrc = readRepo('himnario/components/screens/FriendsScreen.ios.tsx');
+  const friendsScreenSrc = readRepo('himnario/components/screens/FriendsScreen.tsx');
   const friendsPanelSrc = readRepo('himnario/components/FriendsPanel.tsx');
   const memberSrc = readRepo('himnario/app/member/[id].tsx');
 
   assert.doesNotMatch(friendsStoreSrc, /\/playlists\/shared/);
   assert.doesNotMatch(friendsStoreSrc, /sendPlaylist/);
   assert.doesNotMatch(playlistDetailSrc, /sendPlaylist|friendsSharePlaylist/);
-  assert.doesNotMatch(friendsIosSrc, /sharedPlaylists|friendsSharedPlaylists/);
+  assert.doesNotMatch(friendsScreenSrc, /sharedPlaylists|friendsSharedPlaylists/);
   assert.doesNotMatch(friendsPanelSrc, /sharedPlaylists|friendsSharedPlaylists/);
   assert.doesNotMatch(memberSrc, /sendPlaylist|profileSharePlaylist/);
 });
 
-test('3-channel Comunidad, Hymn bridge, Amistades QR/search, and Iglesia self-preview are wired cleanly', () => {
+test('3-channel Comunidad, Hymn bridge, Amistades QR/search, and simplified Iglesia/Profile are wired cleanly', () => {
   const chatSrc = readRepo('himnario/app/community-chat.tsx');
   const cardSrc = readRepo('himnario/components/CommunityChatShowcaseCard.tsx');
   const svgSrc = readRepo('himnario/components/CommunityChannelArtwork.tsx');
@@ -113,7 +113,7 @@ test('3-channel Comunidad, Hymn bridge, Amistades QR/search, and Iglesia self-pr
   const playerSrc = readRepo('himnario/components/MusicPlayer.tsx');
   const hubSrc = readRepo('himnario/components/screens/CommunityHub.tsx');
   const memberSrc = readRepo('himnario/app/member/[id].tsx');
-  const friendsIosSrc = readRepo('himnario/components/screens/FriendsScreen.ios.tsx');
+  const friendsScreenSrc = readRepo('himnario/components/screens/FriendsScreen.tsx');
   const friendsPanelSrc = readRepo('himnario/components/FriendsPanel.tsx');
   const qrSrc = readRepo('himnario/components/MyProfileQrModal.tsx');
 
@@ -135,21 +135,20 @@ test('3-channel Comunidad, Hymn bridge, Amistades QR/search, and Iglesia self-pr
   assert.match(playerSrc, /channel: 'church-himnos'/);
   assert.match(playerSrc, /CommentIcon/);
 
-  // Amistades 2 tabs + QR invite + congregation search
-  assert.match(friendsIosSrc, /MyProfileQrModal/);
-  assert.match(friendsIosSrc, /profileShareUrl/);
-  assert.match(friendsIosSrc, /friendsSearchChurchPlaceholder/);
+  // Amistades 2 underline tabs + QR invite + live search across both tabs
+  assert.match(friendsScreenSrc, /MyProfileQrModal/);
+  assert.match(friendsScreenSrc, /profileShareUrl/);
+  assert.match(friendsScreenSrc, /friendsSearchPlaceholder/);
   assert.match(friendsPanelSrc, /MyProfileQrModal/);
   assert.match(friendsPanelSrc, /friendsSearchChurchPlaceholder/);
   assert.match(qrSrc, /buildQrPath/);
 
-  // Iglesia clean Apple Maps card + unified Profile/Amistades card + native segmented self-preview
-  assert.match(hubSrc, /openSelfPreview\('friend'\)/);
-  assert.match(hubSrc, /t\.friendsTitle/);
+  // Iglesia clean Apple Maps card + single Profile card + simplified Profile
+  assert.match(hubSrc, /openSelfProfile/);
   assert.match(hubSrc, /t\.notificationsTitle/);
   assert.doesNotMatch(hubSrc, /churchTabMapBadge|mapLiveDot|mapCountChip|mapOpenPill|profilePreviewSplitRow/);
-  assert.match(memberSrc, /previewControlWrap/);
-  assert.match(memberSrc, /profilePreviewAsFriend/);
-  assert.match(memberSrc, /profilePreviewAsPublic/);
-  assert.doesNotMatch(memberSrc, /selfPreviewBanner|profilePreviewEyebrow/);
+  assert.match(memberSrc, /equalActionBtn/);
+  assert.match(memberSrc, /profileShareProfile/);
+  assert.match(memberSrc, /\/my-profile\/friends/);
+  assert.doesNotMatch(memberSrc, /selfPreviewBanner|profilePreviewEyebrow|previewControlWrap/);
 });

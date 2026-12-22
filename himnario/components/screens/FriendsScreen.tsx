@@ -105,8 +105,12 @@ export default function FriendsScreen({
     }
   }, [refreshUser, suggestions.churchId, user]);
 
+  const friendsList = useMemo(() => (Array.isArray(lists?.friends) ? lists.friends : []), [lists?.friends]);
+  const incomingList = useMemo(() => (Array.isArray(lists?.incoming) ? lists.incoming : []), [lists?.incoming]);
+  const outgoingList = useMemo(() => (Array.isArray(lists?.outgoing) ? lists.outgoing : []), [lists?.outgoing]);
+
   useEffect(() => {
-    for (const friend of lists.friends) {
+    for (const friend of friendsList) {
       seedMemberPreview({
         id: friend.id,
         name: friend.name,
@@ -122,7 +126,7 @@ export default function FriendsScreen({
         friendStatus: 'friends',
       });
     }
-  }, [lists.friends]);
+  }, [friendsList]);
 
   const handleShareInviteLink = useCallback(async () => {
     if (!user) return;
@@ -282,10 +286,13 @@ export default function FriendsScreen({
   );
   const directoryMatchesChurch = !user?.churchId || user.churchId === suggestions.churchId;
   const churchMembers = useMemo(
-    () => (directoryMatchesChurch ? suggestions.churchMembers : []),
-    [directoryMatchesChurch, suggestions.churchMembers],
+    () =>
+      directoryMatchesChurch && Array.isArray(suggestions?.churchMembers)
+        ? suggestions.churchMembers
+        : [],
+    [directoryMatchesChurch, suggestions?.churchMembers],
   );
-  const nextOffset = directoryMatchesChurch ? suggestions.churchMembersNextOffset : null;
+  const nextOffset = directoryMatchesChurch ? suggestions?.churchMembersNextOffset ?? null : null;
 
   const q = useMemo(() => normalizeFold(searchQuery), [searchQuery]);
 
@@ -293,22 +300,22 @@ export default function FriendsScreen({
     (person: FriendProfile) => {
       if (!q) return true;
       const church = person.churchName ? churchDisplayName(person.churchName) : '';
-      return normalizeFold(`${person.name} ${roleLine(person)} ${church}`).includes(q);
+      return normalizeFold(`${person.name || ''} ${roleLine(person)} ${church}`).includes(q);
     },
     [q, roleLine],
   );
 
   const filteredFriends = useMemo(
-    () => lists.friends.filter(matchesQuery),
-    [lists.friends, matchesQuery],
+    () => friendsList.filter(matchesQuery),
+    [friendsList, matchesQuery],
   );
   const filteredIncoming = useMemo(
-    () => lists.incoming.filter(matchesQuery),
-    [lists.incoming, matchesQuery],
+    () => incomingList.filter(matchesQuery),
+    [incomingList, matchesQuery],
   );
   const filteredOutgoing = useMemo(
-    () => lists.outgoing.filter(matchesQuery),
-    [lists.outgoing, matchesQuery],
+    () => outgoingList.filter(matchesQuery),
+    [outgoingList, matchesQuery],
   );
   const filteredChurchMembers = useMemo(
     () => churchMembers.filter(matchesQuery),
@@ -334,8 +341,8 @@ export default function FriendsScreen({
   const bottomPad = Math.max(insets.bottom, 24) + (hasMiniPlayer ? 88 : 20);
 
   const friendsTabLabel =
-    lists.friends.length > 0
-      ? `${lists.friends.length} ${t.friendsTabMine}`
+    friendsList.length > 0
+      ? `${friendsList.length} ${t.friendsTabMine}`
       : t.friendsTabMine;
   const churchTabLabel =
     churchMembers.length > 0
@@ -343,12 +350,12 @@ export default function FriendsScreen({
       : t.friendsTabChurch;
 
   const incomingPreviewSub =
-    lists.incoming.length === 1
-      ? lists.incoming[0].name
-      : lists.incoming.length > 1
+    incomingList.length === 1
+      ? incomingList[0].name || ''
+      : incomingList.length > 1
         ? t.friendsRequestsPlusOthers
-            .replace('{name}', lists.incoming[0].name)
-            .replace('{n}', String(lists.incoming.length - 1))
+            .replace('{name}', incomingList[0].name || '')
+            .replace('{n}', String(incomingList.length - 1))
         : '';
 
   const renderPersonRow = (
@@ -362,41 +369,42 @@ export default function FriendsScreen({
     const isActing = actingUserId === person.id;
 
     return (
-      <Pressable
-        key={`${mode}-${person.id}`}
-        accessibilityRole="button"
-        onPress={() => openMemberPage(person, status)}
-        style={({ pressed }) => [styles.personRow, pressed && { backgroundColor: pressedRowBg }]}
-      >
-        <UserAvatar
-          uri={person.avatarUrl}
-          initials={person.initials}
-          size={46}
-          fontSize={16}
-          backgroundColor={avatarBg}
-          textColor="#FFFFFF"
-        />
+      <View key={`${mode}-${person.id}`} style={styles.personRow}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => openMemberPage(person, status)}
+          style={({ pressed }) => [styles.personTapArea, pressed && { opacity: 0.72 }]}
+        >
+          <UserAvatar
+            uri={person.avatarUrl}
+            initials={person.initials || '—'}
+            size={46}
+            fontSize={16}
+            backgroundColor={avatarBg}
+            textColor="#FFFFFF"
+          />
 
-        <View style={styles.personMeta}>
-          <View style={styles.personNameRow}>
-            <Text numberOfLines={1} style={[styles.personName, { color: primaryInk }]}>
-              {person.name}
-            </Text>
-            {person.badgeVerified && person.ministry === 'obispo' ? (
-              <AppMenuIcon
-                ios="checkmark.seal.fill"
-                android="verified"
-                color={accentColor}
-                size={14}
-              />
+          <View style={styles.personMeta}>
+            <View style={styles.personNameRow}>
+              <Text numberOfLines={1} style={[styles.personName, { color: primaryInk }]}>
+                {person.name}
+              </Text>
+              {person.badgeVerified && person.ministry === 'obispo' ? (
+                <AppMenuIcon
+                  ios="checkmark.seal.fill"
+                  android="verified"
+                  color={accentColor}
+                  size={14}
+                />
+              ) : null}
+            </View>
+            {subtitle ? (
+              <Text numberOfLines={1} style={[styles.personSub, { color: mutedText }]}>
+                {subtitle}
+              </Text>
             ) : null}
           </View>
-          {subtitle ? (
-            <Text numberOfLines={1} style={[styles.personSub, { color: mutedText }]}>
-              {subtitle}
-            </Text>
-          ) : null}
-        </View>
+        </Pressable>
 
         {/* Right-side compact Instagram-style controls */}
         <View style={styles.rowActions}>
@@ -553,7 +561,7 @@ export default function FriendsScreen({
             </View>
           )}
         </View>
-      </Pressable>
+      </View>
     );
   };
 
@@ -658,7 +666,7 @@ export default function FriendsScreen({
         {activeTab === 'friends' ? (
           <Animated.View key="friends-list" entering={FadeIn.duration(140)}>
             {/* Pinned Instagram-Style Incoming Friend Requests Row */}
-            {lists.incoming.length > 0 && !q ? (
+            {incomingList.length > 0 && !q ? (
               <View style={[styles.requestsWrap, { borderBottomColor: hairline }]}>
                 <Pressable
                   accessibilityRole="button"
@@ -672,8 +680,8 @@ export default function FriendsScreen({
                   ]}
                 >
                   <UserAvatar
-                    uri={lists.incoming[0].avatarUrl}
-                    initials={lists.incoming[0].initials}
+                    uri={incomingList[0].avatarUrl}
+                    initials={incomingList[0].initials || '—'}
                     size={44}
                     fontSize={15}
                     backgroundColor={avatarBg}
@@ -720,7 +728,7 @@ export default function FriendsScreen({
                   renderPersonRow(person, 'friends', 'friends'),
                 )}
               </View>
-            ) : lists.incoming.length === 0 && lists.outgoing.length === 0 ? (
+            ) : incomingList.length === 0 && outgoingList.length === 0 ? (
               <View style={styles.emptyWrap}>
                 {loading ? (
                   <ActivityIndicator color={mutedText} />
@@ -932,9 +940,15 @@ const styles = StyleSheet.create({
   personRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 9,
+  },
+  personTapArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   personMeta: {
     flex: 1,

@@ -319,66 +319,75 @@ export default function MyProfileScreen() {
   }
 
   if (section === 'friends') {
+    const friendsNode = (
+      <FriendsScreen
+        inviteTrigger={friendsInviteTrigger}
+        onOpenChurchesMap={() => {
+          router.push(
+            (user.churchId
+              ? `/churches?id=${encodeURIComponent(user.churchId)}`
+              : '/churches') as any,
+          );
+        }}
+        onOpenMember={(memberId) => {
+          router.push(`/member/${encodeURIComponent(memberId)}` as any);
+        }}
+      />
+    );
+    if (isIOS) {
+      return (
+        <>
+          {screenHeaderConfig}
+          {friendsNode}
+        </>
+      );
+    }
     return (
       <View style={[styles.root, { backgroundColor: isDarkMode ? '#000000' : '#FFFFFF' }]}>
         {screenHeaderConfig}
-        {!isIOS && (
-          <View
+        <View
+          style={[
+            styles.topBar,
+            {
+              paddingTop: insets.top + 6,
+              borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+            },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.homeMenuBack}
+            onPress={handleBack}
             style={[
-              styles.topBar,
-              {
-                paddingTop: insets.top + 6,
-                borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
-              },
+              styles.navCircle,
+              styles.navCircleAndroid,
+              styles.navCircleHit,
+              { backgroundColor: theme.surfaceVariants.containerHigh },
             ]}
           >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t.homeMenuBack}
-              onPress={handleBack}
-              style={[
-                styles.navCircle,
-                styles.navCircleAndroid,
-                styles.navCircleHit,
-                { backgroundColor: theme.surfaceVariants.containerHigh },
-              ]}
-            >
-              <AppMenuIcon ios="chevron.left" android="arrow-back" color={theme.primary} size={22} />
-            </Pressable>
-            <Text numberOfLines={1} style={[styles.topTitle, { color: theme.onSurface }]}>
-              {sectionTitleMap[section]}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t.friendsAdd}
-              onPress={() => {
-                Haptics.selectionAsync();
-                setFriendsInviteTrigger((c) => c + 1);
-              }}
-              style={[
-                styles.navCircle,
-                styles.navCircleAndroid,
-                styles.navCircleHit,
-                { backgroundColor: theme.surfaceVariants.containerHigh },
-              ]}
-            >
-              <AppMenuIcon ios="person.badge.plus" android="person-add" color={theme.primary} size={20} />
-            </Pressable>
-          </View>
-        )}
-        <FriendsScreen
-          inviteTrigger={friendsInviteTrigger}
-          onOpenChurchesMap={() => {
-            router.push(
-              (user.churchId
-                ? `/churches?id=${encodeURIComponent(user.churchId)}`
-                : '/churches') as any,
-            );
-          }}
-          onOpenMember={(memberId) => {
-            router.push(`/member/${encodeURIComponent(memberId)}` as any);
-          }}
-        />
+            <AppMenuIcon ios="chevron.left" android="arrow-back" color={theme.primary} size={22} />
+          </Pressable>
+          <Text numberOfLines={1} style={[styles.topTitle, { color: theme.onSurface }]}>
+            {sectionTitleMap[section]}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.friendsAdd}
+            onPress={() => {
+              Haptics.selectionAsync();
+              setFriendsInviteTrigger((c) => c + 1);
+            }}
+            style={[
+              styles.navCircle,
+              styles.navCircleAndroid,
+              styles.navCircleHit,
+              { backgroundColor: theme.surfaceVariants.containerHigh },
+            ]}
+          >
+            <AppMenuIcon ios="person.badge.plus" android="person-add" color={theme.primary} size={20} />
+          </Pressable>
+        </View>
+        {friendsNode}
       </View>
     );
   }
