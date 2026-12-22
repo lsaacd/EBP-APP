@@ -1,5 +1,17 @@
 # App editing
 
+## December 22, 2026 — Fix `FriendsScreen` iOS Crash (Remove Circular `.ios.tsx` Self-Re-Export, Remove Nested Pressables & Add Permanent CI Guard) (`2.1.0-sdk58-1` iOS OTA #61)
+
+- **Changes (`himnario/components/screens/FriendsScreen.ios.tsx` [deleted], `himnario/components/screens/FriendsScreen.tsx`, `himnario/app/my-profile.tsx`, `himnario/app/member/[id].tsx`, `scripts/test-platform-self-imports.cjs`, `scripts/test-community-chat.cjs`):**
+  - Deleted `FriendsScreen.ios.tsx` so Metro on iOS no longer resolves `'./FriendsScreen'` back to itself (`undefined` export causing an instant Hermes crash when opening **Amistades**).
+  - Hardened `FriendsScreen.tsx` & `my-profile.tsx` by removing nested `<Pressable>` elements in friend rows, adding defensive array/null guards across friend/request/church lists, returning a clean `<>` fragment on iOS so UIKit binds scroll-under blur directly to `ScrollView`, and pruning unused styles from `app/member/[id].tsx`.
+  - Added permanent CI guard `scripts/test-platform-self-imports.cjs` (scanning all `*.ios.*` / `*.android.*` files for circular runtime self-imports) and synced `scripts/test-community-chat.cjs`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #61 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a29f82-6b35-7d43-9dd9-213a9f15ba26`** (group `94277aae-ca1c-4135-a0a7-3eb40eb78cfc`, commits `e804fa8` + `db15ff3`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors), all **23/23** `node --test scripts/test-*.cjs` suites + `test-web-search.js` (`761/761`), and Metro iOS export (`2,700` modules, `8.5 MB` HBC bundle, `144` assets).
+
+---
+
 ## December 22, 2026 — Concise Instagram-Style Profile & Friends List, Unified Edit Profile, Clean My Church & Single-Card Iglesia Hub (`2.1.0-sdk58-1` iOS OTA #60)
 
 - **Changes (`himnario/app/member/[id].tsx`, `himnario/components/screens/FriendsScreen.tsx`, `himnario/components/screens/FriendsScreen.ios.tsx`, `himnario/app/my-profile.tsx`, `himnario/components/screens/ProfileSubPages.ios.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/context/LanguageContext.tsx`):**

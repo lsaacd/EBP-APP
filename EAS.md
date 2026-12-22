@@ -1,5 +1,16 @@
 # Native builds and updates
 
+## December 22, 2026 — Fix `FriendsScreen` iOS Crash (Remove Circular `.ios.tsx` Self-Re-Export, Remove Nested Pressables & Add Permanent CI Self-Import Guard) (`2.1.0-sdk58-1` iOS OTA #61)
+
+- **Changes (`himnario/components/screens/FriendsScreen.ios.tsx` [deleted], `himnario/components/screens/FriendsScreen.tsx`, `himnario/app/my-profile.tsx`, `himnario/app/member/[id].tsx`, `scripts/test-platform-self-imports.cjs`, `scripts/test-community-chat.cjs`):**
+  - **Root-Cause iOS Crash Fix:** Deleted `FriendsScreen.ios.tsx` (which re-exported `'./FriendsScreen'`, causing Metro on iOS to resolve back to itself as `undefined` and crash Hermes when opening **Amistades**). Both iOS and Android now resolve unambiguously to `FriendsScreen.tsx`.
+  - **Runtime Hardening (`FriendsScreen.tsx`, `app/my-profile.tsx`, `app/member/[id].tsx`):** Replaced nested `<Pressable>` elements in friend rows with a sibling `<Pressable>` tap area + right-side action controls, added defensive array/null guards across friend/request/church lists, returned a clean `<>` fragment on iOS so UIKit binds soft scroll-under blur directly to `ScrollView`, and removed unused dead styles in `app/member/[id].tsx`.
+  - **Permanent CI Guard (`scripts/test-platform-self-imports.cjs`, `scripts/test-community-chat.cjs`):** Added an automated regression test scanning every `*.ios.*` and `*.android.*` module in `himnario/` to prevent runtime circular platform self-imports from ever shipping again, and updated `test-community-chat.cjs` to match the simplified Profile, Friends, and Iglesia screens.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #61 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a29f82-6b35-7d43-9dd9-213a9f15ba26` (`https://u.expo.dev/update/01a29f82-6b35-7d43-9dd9-213a9f15ba26`, group `94277aae-ca1c-4135-a0a7-3eb40eb78cfc`, commits `e804fa8` + `db15ff3`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors), all **23/23** `node --test scripts/test-*.cjs` suites + `test-web-search.js` (`761/761`), and Metro iOS export (`2,700` modules, `8.5 MB` HBC bundle, `144` assets).
+
 ## December 22, 2026 — Concise Instagram-Style Profile & Friends List, Unified Edit Profile, Clean My Church & Single-Card Iglesia Hub (`2.1.0-sdk58-1` iOS OTA #60)
 
 - **Changes (`himnario/app/member/[id].tsx`, `himnario/components/screens/FriendsScreen.tsx`, `himnario/components/screens/FriendsScreen.ios.tsx`, `himnario/app/my-profile.tsx`, `himnario/components/screens/ProfileSubPages.ios.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/context/LanguageContext.tsx`):**
