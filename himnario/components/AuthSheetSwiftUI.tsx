@@ -73,6 +73,9 @@ export interface AuthSheetSwiftUIProps {
   onSignInWithGoogle?: () => void;
   onClose: () => void;
   onOpenMyProfile: () => void;
+  onOpenAccountEdit?: () => void;
+  onOpenNotifications: () => void;
+  onOpenFriends: () => void;
   onSyncNow: () => void;
   onOpenChurches: () => void;
   onOpenScanQr: () => void;
@@ -127,6 +130,9 @@ function AuthSheetSwiftUIContent({
   onSignInWithGoogle,
   onClose,
   onOpenMyProfile,
+  onOpenAccountEdit,
+  onOpenNotifications,
+  onOpenFriends,
   onSyncNow,
   onOpenChurches,
   onOpenScanQr,
@@ -308,7 +314,6 @@ function AuthSheetSwiftUIContent({
 
   const isSignedOut = !user;
   const isBusy = submitting || isLoading || Boolean(emailAction);
-  const unreadTotal = friendsBadge + notificationsUnread;
 
   const authHeaderTitle = user
     ? t.authAccountTitle
@@ -508,24 +513,72 @@ function AuthSheetSwiftUIContent({
                       </Text>
                     </VStack>
                     <Spacer />
-                    {unreadTotal > 0 ? (
+                    {chevron}
+                  </HStack>
+                </Button>
+
+                {/* 1-Tap Notifications row right below profile card (zero buried menus) */}
+                <Button
+                  modifiers={[foregroundStyle(primaryStyle), listRowBackground(cardRowBg)]}
+                  onPress={onOpenNotifications}
+                >
+                  <HStack
+                    alignment="center"
+                    spacing={10}
+                    modifiers={[contentShape(shapes.rectangle())]}
+                  >
+                    <Label
+                      title={t.notificationsTitle}
+                      icon={renderTintedIcon(notificationsUnread > 0 ? 'bell.badge' : 'bell')}
+                    />
+                    <Spacer />
+                    {notificationsUnread > 0 ? (
                       <Text
                         modifiers={[
-                          font({ textStyle: 'footnote', weight: 'semibold' }),
+                          font({ textStyle: 'subheadline', weight: 'bold' }),
                           foregroundStyle('#D64545'),
                         ]}
                       >
-                        {String(unreadTotal)}
+                        {String(notificationsUnread > 99 ? '99+' : notificationsUnread)}
                       </Text>
                     ) : null}
                     {chevron}
                   </HStack>
                 </Button>
 
+                {/* 1-Tap Friend Requests shortcut whenever pending requests exist */}
+                {friendsBadge > 0 ? (
+                  <Button
+                    modifiers={[foregroundStyle(primaryStyle), listRowBackground(cardRowBg)]}
+                    onPress={onOpenFriends}
+                  >
+                    <HStack
+                      alignment="center"
+                      spacing={10}
+                      modifiers={[contentShape(shapes.rectangle())]}
+                    >
+                      <Label
+                        title={t.friendsRequestsRowTitle}
+                        icon={renderTintedIcon('person.2')}
+                      />
+                      <Spacer />
+                      <Text
+                        modifiers={[
+                          font({ textStyle: 'subheadline', weight: 'bold' }),
+                          foregroundStyle('#D64545'),
+                        ]}
+                      >
+                        {String(friendsBadge > 99 ? '99+' : friendsBadge)}
+                      </Text>
+                      {chevron}
+                    </HStack>
+                  </Button>
+                ) : null}
+
                 {!user.emailVerified ? (
                   <Button
                     modifiers={[foregroundStyle(primaryStyle), listRowBackground(cardRowBg)]}
-                    onPress={onOpenMyProfile}
+                    onPress={onOpenAccountEdit ?? onOpenMyProfile}
                   >
                     <HStack
                       alignment="center"

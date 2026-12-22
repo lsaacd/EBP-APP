@@ -301,9 +301,31 @@ export default function MyProfileOverviewIOS({
             </HStack>
           </Button>
 
-          {navRow(t.profileViewAsAction, 'eye', null, () => {
-            router.push(`/member/${encodeURIComponent(user.id)}?preview=friend` as any);
+          {navRow(t.myProfileTitle, 'person.crop.circle', null, () => {
+            router.push(`/member/${encodeURIComponent(user.id)}` as any);
           })}
+
+          {navRow(
+            t.notificationsTitle,
+            notificationsUnread > 0 ? 'bell.badge' : 'bell',
+            notificationsUnread > 0 ? String(notificationsUnread) : null,
+            () => onOpenSection('notifications'),
+            notificationsUnread > 0,
+            notificationsUnread,
+          )}
+
+          {navRow(
+            t.friendsTitle,
+            'person.2',
+            friendsBadge > 0
+              ? String(friendsBadge)
+              : friendsLists.friends.length > 0
+                ? String(friendsLists.friends.length)
+                : null,
+            () => onOpenSection('friends'),
+            friendsBadge > 0,
+            friendsBadge > 0 ? friendsBadge : friendsLists.friends.length,
+          )}
 
           {!user.emailVerified
             ? navRow(

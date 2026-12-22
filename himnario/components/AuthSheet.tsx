@@ -140,11 +140,11 @@ export function AuthSheet({
   const { playlists } = usePlaylists();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
   const { lists: friendsLists, badgeCount: friendsBadge, refreshIfStale: refreshFriendsIfStale } = useFriends();
-  const { unreadCount: notificationsUnread } = useNotifications();
+  const { unreadCount: notificationsUnread, refreshIfStale: refreshNotificationsIfStale } = useNotifications();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const pendingPostCloseRef = useRef<'settings' | 'churches' | 'scan-qr' | 'share-app' | 'share-app-page' | 'help-page' | 'reopen-auth' | 'hymn' | 'member' | 'my-profile' | 'home' | null>(null);
+  const pendingPostCloseRef = useRef<'settings' | 'churches' | 'scan-qr' | 'share-app' | 'share-app-page' | 'help-page' | 'reopen-auth' | 'hymn' | 'member' | 'my-profile' | 'my-profile-edit' | 'notifications' | 'friends' | 'home' | null>(null);
   const postCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingHymnIdRef = useRef<string | null>(null);
   const pendingMemberIdRef = useRef<string | null>(null);
@@ -152,8 +152,11 @@ export function AuthSheet({
   const visible = propVisible !== undefined ? propVisible : authSheetVisible;
   const signedInUserId = user?.id;
   useEffect(() => {
-    if (visible && signedInUserId) void refreshFriendsIfStale();
-  }, [visible, signedInUserId, refreshFriendsIfStale]);
+    if (visible && signedInUserId) {
+      void refreshFriendsIfStale();
+      void refreshNotificationsIfStale();
+    }
+  }, [visible, signedInUserId, refreshFriendsIfStale, refreshNotificationsIfStale]);
   const onClose = propOnClose || closeAuthSheet;
   const isIOS = Platform.OS === 'ios';
   const isNativeSheet = presentationMode === 'native-sheet';
@@ -297,6 +300,7 @@ export function AuthSheet({
   const dismissingNativeRef = useRef(false);
   const sawVisibleInNativeRef = useRef(false);
   const userChurchIdRef = useRef(user?.churchId ?? null);
+  const userIdRef = useRef(user?.id ?? null);
   const currentPathnameRef = useRef(currentPathname);
   const onChurchesScreenRef = useRef(onChurchesScreen);
   const onOpenShareAppRef = useRef(onOpenShareApp);
@@ -306,13 +310,14 @@ export function AuthSheet({
 
   useEffect(() => {
     userChurchIdRef.current = user?.churchId ?? null;
+    userIdRef.current = user?.id ?? null;
     currentPathnameRef.current = currentPathname;
     onChurchesScreenRef.current = onChurchesScreen;
     onOpenShareAppRef.current = onOpenShareApp;
     onCloseRef.current = onClose;
     openAuthSheetRef.current = openAuthSheet;
     routerRef.current = router;
-  }, [currentPathname, onChurchesScreen, onClose, onOpenShareApp, openAuthSheet, router, user?.churchId]);
+  }, [currentPathname, onChurchesScreen, onClose, onOpenShareApp, openAuthSheet, router, user?.churchId, user?.id]);
 
   useEffect(() => {
     return () => {
@@ -367,7 +372,14 @@ export function AuthSheet({
       pendingMemberIdRef.current = null;
       nav.push(`/member/${encodeURIComponent(memberId)}` as any);
     } else if (nextAction === 'my-profile') {
-      nav.push('/my-profile' as any);
+      const uid = userIdRef.current;
+      nav.push((uid ? `/member/${encodeURIComponent(uid)}` : '/my-profile') as any);
+    } else if (nextAction === 'my-profile-edit') {
+      nav.push('/my-profile/account-edit' as any);
+    } else if (nextAction === 'notifications') {
+      nav.push('/my-profile/notifications' as any);
+    } else if (nextAction === 'friends') {
+      nav.push('/my-profile/friends' as any);
     } else if (nextAction === 'home') {
       if (nav.canDismiss()) {
         nav.dismissTo('/(tabs)/home');
@@ -1308,30 +1320,26 @@ export function AuthSheet({
     if (!user) return null;
     return (
       <>
-        {/* Apple Books Compact Contained Account Pill — opens full-screen /my-profile */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${user.displayName || user.email}, ${t.myProfileTitle}`}
-          onPress={() => {
-            pendingPostCloseRef.current = 'my-profile';
-            animateClose();
-          }}
-          style={({ pressed }) => [
-            styles.group,
-            groupRadiusStyle,
-            {
-              backgroundColor: cardBg,
-              borderColor: cardBorder,
-              paddingHorizontal: 16,
-              paddingVertical: 14,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 14,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <View style={{ position: 'relative' }}>
+        {/* Compact Account Card — opens full-screen Profile directly */}
+        <View style={[styles.group, groupRadiusStyle, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${user.displayName || user.email}, ${t.myProfileTitle}`}
+            onPress={() => {
+              pendingPostCloseRef.current = 'my-profile';
+              animateClose();
+            }}
+            style={({ pressed }) => [
+              {
+                paddingHorizontal: 16,
+                paddingVertical: 14,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 14,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
             <UserAvatar
               uri={user.avatarUrl}
               initials={initials}
@@ -1342,58 +1350,111 @@ export function AuthSheet({
               borderColor={isDarkMode ? 'rgba(255,255,255,0.22)' : theme.primary + '38'}
               borderWidth={StyleSheet.hairlineWidth}
             />
-            {(friendsBadge > 0 || notificationsUnread > 0) && (
-              <View
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text
+                numberOfLines={1}
                 style={{
-                  position: 'absolute',
-                  top: 0,
-                  right: 0,
-                  width: 11,
-                  height: 11,
-                  borderRadius: 5.5,
-                  backgroundColor: '#D64545',
-                  borderWidth: 2,
-                  borderColor: cardBg,
+                  ...fonts.sansMedium,
+                  fontSize: 17,
+                  color: theme.onSurface,
                 }}
-              />
-            )}
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text
-              numberOfLines={1}
-              style={{
-                ...fonts.sansMedium,
-                fontSize: 17,
-                color: theme.onSurface,
-              }}
-            >
-              {user.displayName || user.email.split('@')[0]}
+              >
+                {user.displayName || user.email.split('@')[0]}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{
+                  ...fonts.sansRegular,
+                  fontSize: 13.5,
+                  color: mutedText,
+                }}
+              >
+                {user.email}
+              </Text>
+            </View>
+            <AppMenuIcon
+              ios="chevron.right"
+              android="chevron-right"
+              color={mutedText}
+              size={14}
+              weight="semibold"
+            />
+          </Pressable>
+
+          <View style={{ height: StyleSheet.hairlineWidth, marginLeft: 53, backgroundColor: dividerColor }} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.notificationsTitle}
+            onPress={() => {
+              Haptics.selectionAsync();
+              pendingPostCloseRef.current = 'notifications';
+              animateClose();
+            }}
+            style={({ pressed }) => [
+              styles.actionRow,
+              pressed && { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : theme.primary + '0D' },
+            ]}
+          >
+            <AppMenuIcon
+              ios={notificationsUnread > 0 ? 'bell.badge' : 'bell'}
+              android={notificationsUnread > 0 ? 'notifications-active' : 'notifications-none'}
+              color={iconTint}
+              size={21}
+              containerSize={24}
+              weight="medium"
+            />
+            <Text numberOfLines={1} style={[styles.actionRowTitle, { color: theme.onSurface, flex: 1 }]}>
+              {t.notificationsTitle}
             </Text>
-            <Text
-              numberOfLines={1}
-              style={{
-                ...fonts.sansRegular,
-                fontSize: 13.5,
-                color: mutedText,
-              }}
-            >
-              {user.email}
-            </Text>
-          </View>
-          <AppMenuIcon
-            ios="chevron.right"
-            android="chevron-right"
-            color={mutedText}
-            size={14}
-            weight="semibold"
-          />
-        </Pressable>
+            {notificationsUnread > 0 ? (
+              <Text style={{ ...fonts.sansBold, fontSize: 14, color: '#D64545', fontVariant: ['tabular-nums'] }}>
+                {notificationsUnread > 99 ? '99+' : String(notificationsUnread)}
+              </Text>
+            ) : null}
+            <AppMenuIcon ios="chevron.right" android="chevron-right" color={mutedText} size={13} weight="semibold" />
+          </Pressable>
+
+          {friendsBadge > 0 ? (
+            <>
+              <View style={{ height: StyleSheet.hairlineWidth, marginLeft: 53, backgroundColor: dividerColor }} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.friendsRequestsRowTitle}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  pendingPostCloseRef.current = 'friends';
+                  animateClose();
+                }}
+                style={({ pressed }) => [
+                  styles.actionRow,
+                  pressed && { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.06)' : theme.primary + '0D' },
+                ]}
+              >
+                <AppMenuIcon
+                  ios="person.2"
+                  android="people-outline"
+                  color={iconTint}
+                  size={21}
+                  containerSize={24}
+                  weight="medium"
+                />
+                <Text numberOfLines={1} style={[styles.actionRowTitle, { color: theme.onSurface, flex: 1 }]}>
+                  {t.friendsRequestsRowTitle}
+                </Text>
+                <Text style={{ ...fonts.sansBold, fontSize: 14, color: '#D64545', fontVariant: ['tabular-nums'] }}>
+                  {friendsBadge > 99 ? '99+' : String(friendsBadge)}
+                </Text>
+                <AppMenuIcon ios="chevron.right" android="chevron-right" color={mutedText} size={13} weight="semibold" />
+              </Pressable>
+            </>
+          ) : null}
+        </View>
 
         {!user.emailVerified && (
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              pendingPostCloseRef.current = 'my-profile';
+              pendingPostCloseRef.current = 'my-profile-edit';
               animateClose();
             }}
             style={[
@@ -2359,6 +2420,18 @@ export function AuthSheet({
           pendingPostCloseRef.current = 'my-profile';
           animateClose();
         }}
+        onOpenAccountEdit={() => {
+          pendingPostCloseRef.current = 'my-profile-edit';
+          animateClose();
+        }}
+        onOpenNotifications={() => {
+          pendingPostCloseRef.current = 'notifications';
+          animateClose();
+        }}
+        onOpenFriends={() => {
+          pendingPostCloseRef.current = 'friends';
+          animateClose();
+        }}
         onSyncNow={() => {
           Haptics.selectionAsync();
           setErrorMessage(null);
@@ -2480,6 +2553,18 @@ export function AuthSheet({
           onClose={animateClose}
           onOpenMyProfile={() => {
             pendingPostCloseRef.current = 'my-profile';
+            animateClose();
+          }}
+          onOpenAccountEdit={() => {
+            pendingPostCloseRef.current = 'my-profile-edit';
+            animateClose();
+          }}
+          onOpenNotifications={() => {
+            pendingPostCloseRef.current = 'notifications';
+            animateClose();
+          }}
+          onOpenFriends={() => {
+            pendingPostCloseRef.current = 'friends';
             animateClose();
           }}
           onSyncNow={() => {

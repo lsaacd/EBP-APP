@@ -402,8 +402,12 @@ export default function MyProfileScreen() {
           onNavigate={(dest) => {
             if (dest.kind === 'friends') {
               openSection('friends');
+            } else if (dest.kind === 'community') {
+              router.push({ pathname: '/community-chat', params: { channel: dest.channelId } } as any);
             } else if (dest.kind === 'hymn') {
               router.push(`/hymn/${encodeURIComponent(dest.hymnId)}` as any);
+            } else if (dest.kind === 'home') {
+              router.navigate('/(tabs)/home' as any);
             }
           }}
         />
