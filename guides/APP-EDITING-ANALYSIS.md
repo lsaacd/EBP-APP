@@ -1,5 +1,17 @@
 # App editing
 
+## December 22, 2026 — Music-Free Title-Only Community SVGs, Reddish Sacred Ink Templo Mayor Sky, Unified Profile + Amistades Card & Member Swipe-Back Stack Fix (`2.1.0-sdk58-1` iOS OTA #59)
+
+- **Changes (`himnario/components/CommunityChannelArtwork.tsx`, `himnario/components/CommunityChatShowcaseCard.tsx`, `himnario/components/TemploMayorArtwork.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/app/member/[id].tsx`, `scripts/test-community-chat.cjs`):**
+  - Removed all music note symbols and staff curves from the **Himnos** open-book SVG (`variant="banner"` and `variant="icon"` in `CommunityChannelArtwork.tsx`), warmed **Testimonios** dark mode toward charcoal-burgundy, and stripped the `COMUNIDAD` eyebrow and card subtitles from `CommunityChatShowcaseCard.tsx` leaving clean editorial titles (`Testimonios`, `Himnos`, `Peticiones`) and top-right badges.
+  - Replaced the purple-ish dark sky and cool blue light sky in `TemploMayorArtwork.tsx` (and matching `skyTopColor` in `CommunityHub.tsx` + `ProfileCoverBanner` in `app/member/[id].tsx`) with warm Sacred Ink reddish-burgundy palettes (`#260B0E → #431318 → #702429` Dark / `#EAD8D5 → #F2E5E1 → #F8ECE4` Light).
+  - Combined the separate `CÓMO TE VEN OTROS` card and `Amistades` / `Notificaciones` card on **Iglesia** (`CommunityHub.tsx`) into one concise `COMUNIDAD` card (Profile row + `Amistades` + `Notificaciones`), added a 1-tap `Agregar amistad` shortcut inside own profile's `Amistades` tab (`app/member/[id].tsx`), removed `Privacidad` from the `···` menu, and switched `openOtherMember` from `router.replace()` to `router.push()` so swipe-back returns cleanly to the previous member's profile.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #59 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a29f45-90e8-79e6-b147-8250bc415d01`** (group `9a0f88d7-feee-4c78-b3fb-82e818f816b1`, commit `2703bdd`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors across all touched files; `0` warnings on `CommunityChannelArtwork.tsx`, `CommunityChatShowcaseCard.tsx`, `TemploMayorArtwork.tsx`, `CommunityHub.tsx`), all 22 `scripts/test-*.cjs` suites (`258/258 PASS`), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,551` files), and Metro iOS export (`2,700` modules, `144` assets). On-device TestFlight `2.1.0` check pending owner verification.
+
+---
+
 ## December 19, 2026 — Full-Width Scrollable `Índice` Pills, Swipeable Editorial Community SVG Carousel & Reworked Member Profile (`2.1.0-sdk58-1` iOS OTA #58)
 
 - **Changes (`himnario/app/(tabs)/hymns.tsx`, `himnario/components/CommunityChannelArtwork.tsx`, `himnario/components/CommunityChatShowcaseCard.tsx`, `himnario/components/screens/CommunityHub.tsx`, `himnario/app/member/[id].tsx`, `himnario/context/LanguageContext.tsx`):**
