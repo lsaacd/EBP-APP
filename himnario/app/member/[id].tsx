@@ -128,13 +128,13 @@ function formatProfileLocation(raw: string | null | undefined, es: boolean): str
 /** Calm, cross-free misty hillside editorial cover banner harmonized for Light & Dark Mode. */
 function ProfileCoverBanner({ isDarkMode, height }: { isDarkMode: boolean; height: number }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const skyTop = isDarkMode ? '#1F1B24' : '#B9B1A7';
-  const skyMid = isDarkMode ? '#29212B' : '#D5CCC1';
-  const skyBot = isDarkMode ? '#18141A' : '#E7E0D5';
-  const hillBack = isDarkMode ? '#2D2531' : '#C1B7AA';
-  const hillMid = isDarkMode ? '#231C27' : '#A99F91';
-  const hillFront = isDarkMode ? '#1A151D' : '#948B7E';
-  const warmGlow = isDarkMode ? '#D9A76A' : '#FFF7E8';
+  const skyTop = isDarkMode ? '#240E11' : '#C9B9B5';
+  const skyMid = isDarkMode ? '#341317' : '#DFD2CC';
+  const skyBot = isDarkMode ? '#17090B' : '#EFE6DF';
+  const hillBack = isDarkMode ? '#3E171C' : '#C5B3AD';
+  const hillMid = isDarkMode ? '#2B1014' : '#AF9B95';
+  const hillFront = isDarkMode ? '#1C0A0D' : '#96827C';
+  const warmGlow = isDarkMode ? '#D99B6A' : '#FFF7EE';
 
   return (
     <View style={[styles.coverBanner, { height }]}>
@@ -819,12 +819,6 @@ export default function MemberProfileScreen() {
         onPress: handleOpenChurchOnMap,
       });
     }
-    if (isSelf) {
-      buttons.push({
-        text: t.profilePrivacyShortcut,
-        onPress: () => router.push('/my-profile/friends' as any),
-      });
-    }
     if (!isSelf && effective.friendStatus === 'friends') {
       buttons.push({
         text: t.friendsRemove,
@@ -872,7 +866,6 @@ export default function MemberProfileScreen() {
     handleOpenChurchOnMap,
     isAdmin,
     isSelf,
-    router,
     t.cancel,
     t.friendsRemove,
     t.friendsRemoveTitle,
@@ -882,7 +875,6 @@ export default function MemberProfileScreen() {
     t.profileAdminSuspend,
     t.profileAdminVerifyObispo,
     t.profileCopyProfileLink,
-    t.profilePrivacyShortcut,
     t.profileViewChurch,
     user,
   ]);
@@ -891,10 +883,6 @@ export default function MemberProfileScreen() {
     (person: ChurchMemberProfile) => {
       Haptics.selectionAsync();
       if (person.id === memberId) return;
-      if (user && person.id === user.id) {
-        router.dismissTo('/my-profile' as any);
-        return;
-      }
       seedMemberPreview({
         id: person.id,
         name: person.name,
@@ -909,9 +897,9 @@ export default function MemberProfileScreen() {
         location: person.location,
         friendStatus: person.friendStatus,
       });
-      router.replace(`/member/${encodeURIComponent(person.id)}` as any);
+      router.push(`/member/${encodeURIComponent(person.id)}` as any);
     },
-    [memberId, router, user],
+    [memberId, router],
   );
 
   // Calm Sacred Ink × Apple System Light/Dark Tokens
@@ -928,7 +916,7 @@ export default function MemberProfileScreen() {
   const primaryBtnBg = isDarkMode ? '#FFFFFF' : theme.primary;
   const primaryBtnInk = isDarkMode ? '#111111' : '#FFFFFF';
   const avatarFallbackBg = isDarkMode ? '#3A3A3C' : '#6E1619';
-  const bannerCapBg = isDarkMode ? '#1F1B24' : '#B9B1A7';
+  const bannerCapBg = isDarkMode ? '#240E11' : '#C9B9B5';
   const bannerHeight = insets.top + 114;
 
   const cleanLocation = useMemo(
@@ -1790,6 +1778,62 @@ export default function MemberProfileScreen() {
             {/* ── Tab 2: Friends ── */}
             {activeTab === 'friends' ? (
               <Animated.View key="tab-friends" entering={FadeIn.duration(150)}>
+                {isSelf && user ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      router.push('/my-profile/friends' as any);
+                    }}
+                    style={({ pressed }) => [
+                      styles.manageFriendsRow,
+                      {
+                        backgroundColor: surfaceBg,
+                        borderColor: hairline,
+                        opacity: pressed ? 0.76 : 1,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.manageFriendsIcon,
+                        { backgroundColor: softAccentFill },
+                      ]}
+                    >
+                      <AppMenuIcon
+                        ios="person.badge.plus"
+                        android="person-add"
+                        color={accentColor}
+                        size={16}
+                      />
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.manageFriendsText, { color: primaryInk }]}
+                    >
+                      {t.friendsAdd}
+                    </Text>
+                    {myFriendsLists.incoming.length > 0 ? (
+                      <View
+                        style={[
+                          styles.pendingPill,
+                          { backgroundColor: theme.primary },
+                        ]}
+                      >
+                        <Text style={styles.pendingPillText}>
+                          {myFriendsLists.incoming.length}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <AppMenuIcon
+                      ios="chevron.right"
+                      android="chevron-right"
+                      color={subtleChevron}
+                      size={12.5}
+                      weight="semibold"
+                    />
+                  </Pressable>
+                ) : null}
                 {!user ? (
                   <View style={styles.emptyWrap}>
                     <View style={[styles.emptyIconCircle, { backgroundColor: softAccentFill }]}>
@@ -2419,6 +2463,46 @@ const styles = StyleSheet.create({
   },
   listWrap: {
     paddingTop: 6,
+  },
+  manageFriendsRow: {
+    marginHorizontal: 20,
+    marginTop: 14,
+    marginBottom: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  manageFriendsIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  manageFriendsText: {
+    flex: 1,
+    ...fonts.sansSemiBold,
+    fontSize: 14.5,
+    letterSpacing: -0.15,
+  },
+  pendingPill: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pendingPillText: {
+    ...fonts.sansBold,
+    fontSize: 11.5,
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
   },
   emptyWrap: {
     paddingVertical: 48,

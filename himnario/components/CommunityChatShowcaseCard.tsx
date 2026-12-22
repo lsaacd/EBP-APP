@@ -53,17 +53,6 @@ function getChannelLabel(id: CommunityChatChannelId, t: typeof strings.es): stri
   }
 }
 
-function getChannelTagline(id: CommunityChatChannelId, t: typeof strings.es): string {
-  switch (id) {
-    case 'church-testimonios':
-      return t.churchChatCardSubTestimonios;
-    case 'church-himnos':
-      return t.churchChatCardSubHimnos;
-    case 'church-oracion':
-      return t.churchChatCardSubOracion;
-  }
-}
-
 export interface CommunityChatShowcaseCardProps {
   cardBg: string;
   cardBorder: string;
@@ -220,7 +209,6 @@ export default function CommunityChatShowcaseCard({
         >
           {COMMUNITY_CHANNELS.map((ch, idx) => {
             const label = getChannelLabel(ch.id, t);
-            const tagline = getChannelTagline(ch.id, t);
             const count = counts[ch.id] ?? 0;
             const badgeText =
               count > 0
@@ -232,12 +220,6 @@ export default function CommunityChatShowcaseCard({
             const isLightAlabasterCard =
               ch.id === 'church-testimonios' && !isDarkMode;
             const titleColor = isLightAlabasterCard ? '#2B1415' : '#FDF9F2';
-            const eyebrowColor = isLightAlabasterCard
-              ? 'rgba(74,20,23,0.72)'
-              : 'rgba(253,249,242,0.74)';
-            const subtitleColor = isLightAlabasterCard
-              ? 'rgba(56,34,36,0.78)'
-              : 'rgba(253,249,242,0.82)';
             const badgeBg = isLightAlabasterCard
               ? 'rgba(255,255,255,0.88)'
               : isDarkMode
@@ -256,7 +238,7 @@ export default function CommunityChatShowcaseCard({
                 onPress={() => openChat(ch.id)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: activeIndex === idx }}
-                accessibilityLabel={`${label} — ${tagline}`}
+                accessibilityLabel={label}
                 style={({ pressed }) => [
                   styles.cardShadowWrap,
                   { width: cardWidth, height: cardHeight },
@@ -288,27 +270,15 @@ export default function CommunityChatShowcaseCard({
                     </View>
                   </View>
 
-                  {/* Editorial Serif Title & Concise Tagline */}
+                  {/* Clean Editorial Serif Title Only */}
                   <View style={styles.textBlock} pointerEvents="none">
-                    <Text
-                      style={[styles.cardEyebrow, { color: eyebrowColor }]}
-                      numberOfLines={1}
-                    >
-                      {t.churchChatTitle}
-                    </Text>
                     <Text
                       style={[styles.cardTitle, { color: titleColor }]}
                       numberOfLines={1}
                       adjustsFontSizeToFit
-                      minimumFontScale={0.82}
+                      minimumFontScale={0.78}
                     >
                       {label}
-                    </Text>
-                    <Text
-                      style={[styles.cardSubtitle, { color: subtitleColor }]}
-                      numberOfLines={2}
-                    >
-                      {tagline}
                     </Text>
                   </View>
                 </View>
@@ -413,25 +383,13 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   textBlock: {
-    maxWidth: '64%',
-    gap: 2,
-  },
-  cardEyebrow: {
-    ...fonts.sansSemiBold,
-    fontSize: 10.5,
-    letterSpacing: 1.0,
-    textTransform: 'uppercase',
+    maxWidth: '62%',
+    paddingBottom: 2,
   },
   cardTitle: {
     ...fonts.bold,
-    fontSize: 27,
-    lineHeight: 31,
-    letterSpacing: -0.6,
-  },
-  cardSubtitle: {
-    ...fonts.sansMedium,
-    fontSize: 13,
-    lineHeight: 17.5,
-    marginTop: 2,
+    fontSize: 29,
+    lineHeight: 33,
+    letterSpacing: -0.65,
   },
 });

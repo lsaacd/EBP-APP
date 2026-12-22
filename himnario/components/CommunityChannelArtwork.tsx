@@ -53,11 +53,11 @@ export default function CommunityChannelArtwork({
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const sfx = `${channelId}-${variant}-${isDarkMode ? 'd' : 'l'}-${uid}`;
 
-  // Shared Templo Mayor architectural palette (light parchment vs. warm dark sanctuary)
-  const paperTop = isDarkMode ? '#221E24' : '#F4EFE7';
-  const paperBot = isDarkMode ? '#18151A' : '#E9E0D3';
-  const stone = isDarkMode ? '#4A424D' : '#C9BCA9';
-  const stoneDeep = isDarkMode ? '#332C36' : '#A69682';
+  // Shared Templo Mayor architectural palette (light parchment vs. warm dark burgundy-charcoal)
+  const paperTop = isDarkMode ? '#261A1D' : '#F4EFE7';
+  const paperBot = isDarkMode ? '#181113' : '#E9E0D3';
+  const stone = isDarkMode ? '#4F3F42' : '#C9BCA9';
+  const stoneDeep = isDarkMode ? '#372B2E' : '#A69682';
   const ivory = isDarkMode ? '#EDE5DA' : '#FCF9F4';
   const warmGlowTop = isDarkMode ? '#E9B972' : '#F0C786';
   const warmGlowBot = isDarkMode ? '#C77A44' : '#D99652';
@@ -67,17 +67,17 @@ export default function CommunityChannelArtwork({
   // ── Full-Bleed Landscape Editorial Banner Variant (280×176) ───────────────
   if (variant === 'banner') {
     if (channelId === 'church-testimonios') {
-      // Serene alabaster/sunlit stone (Light) or velvety twilight sanctuary (Dark)
+      // Serene alabaster/sunlit stone (Light) or warm burgundy-charcoal sanctuary (Dark)
       // with soft morning light rays, subtle botanical leaf shadows, and right-anchored
       // Templo Mayor arched sanctuary portico glowing warmly.
-      const bgStart = isDarkMode ? '#27202B' : '#F3EEE6';
-      const bgEnd = isDarkMode ? '#151118' : '#E3D9CA';
+      const bgStart = isDarkMode ? '#2B191D' : '#F3EEE6';
+      const bgEnd = isDarkMode ? '#160D0F' : '#E3D9CA';
       const rayColor = isDarkMode ? '#F0C786' : '#FFFFFF';
-      const leafShadow = isDarkMode ? '#0A070D' : '#B7A792';
-      const facadeFill = isDarkMode ? '#362D3B' : '#FAF6EF';
-      const facadeTrim = isDarkMode ? '#52455A' : '#CFC2AF';
-      const archFrame = isDarkMode ? '#241D28' : '#B5A590';
-      const stepFill = isDarkMode ? '#2B2330' : '#EFE7DA';
+      const leafShadow = isDarkMode ? '#0C0506' : '#B7A792';
+      const facadeFill = isDarkMode ? '#3B272B' : '#FAF6EF';
+      const facadeTrim = isDarkMode ? '#594045' : '#CFC2AF';
+      const archFrame = isDarkMode ? '#26171A' : '#B5A590';
+      const stepFill = isDarkMode ? '#2F1D21' : '#EFE7DA';
 
       return (
         <Svg
@@ -214,14 +214,7 @@ export default function CommunityChannelArtwork({
             <Path d="M 188 184 Q 214 140 258 122 Q 244 162 188 184 Z" />
           </G>
 
-          {/* Whisper-thin sweeping musical staff arcs across canvas */}
-          <G fill="none" stroke={motifInk} strokeWidth={1} opacity={0.12}>
-            <Path d="M -10 128 Q 92 98 190 122 T 296 102" />
-            <Path d="M -10 136 Q 92 106 190 130 T 296 110" />
-            <Path d="M -10 144 Q 92 114 190 138 T 296 118" />
-          </G>
-
-          {/* Right-anchored Open Leather-Bound Hymnal Illustration */}
+          {/* Right-anchored Open Leather-Bound Hymnal Illustration (clean printed pages, no music symbols) */}
           <G transform="translate(154, 42)">
             {/* Soft ground shadow */}
             <Ellipse cx={58} cy={104} rx={52} ry={10} fill="#180304" opacity={0.42} />
@@ -248,36 +241,25 @@ export default function CommunityChannelArtwork({
             {/* Page spine fold */}
             <Rect x={56.8} y={32} width={2.4} height={59} fill="#C5B5A2" opacity={0.8} />
 
-            {/* Left page stanza lines */}
-            <Rect x={19} y={39} width={27} height={3} rx={1.5} fill="#8C7B6B" opacity={0.55} />
+            {/* Left page printed hymn title & stanza lines */}
+            <Rect x={19} y={39} width={27} height={3} rx={1.5} fill="#8C7B6B" opacity={0.58} />
             <Rect x={19} y={47} width={23} height={2.6} rx={1.3} fill="#8C7B6B" opacity={0.42} />
             <Rect x={19} y={54} width={26} height={2.6} rx={1.3} fill="#8C7B6B" opacity={0.42} />
             <Rect x={19} y={61} width={20} height={2.6} rx={1.3} fill="#8C7B6B" opacity={0.36} />
             <Rect x={19} y={71} width={24} height={2.6} rx={1.3} fill="#8C7B6B" opacity={0.34} />
 
-            {/* Right page staff + beamed Sacred Ink eighth-notes */}
-            <Rect x={67} y={39} width={28} height={2.2} rx={1.1} fill="#8C7B6B" opacity={0.32} />
-            <Rect x={67} y={46} width={28} height={2.2} rx={1.1} fill="#8C7B6B" opacity={0.32} />
-            <G>
-              <Circle cx={75} cy={70} r={4.6} fill="#6E1619" />
-              <Rect x={78.5} y={49} width={2.8} height={21} fill="#6E1619" />
-              <Circle cx={90} cy={66} r={4.6} fill="#6E1619" />
-              <Rect x={93.5} y={46} width={2.8} height={20} fill="#6E1619" />
-              <Polygon points="78.5,49 96.3,45.5 96.3,50.5 78.5,54" fill="#6E1619" />
-            </G>
+            {/* Right page printed hymn heading & symmetric verse lines */}
+            <Rect x={68} y={39} width={26} height={3} rx={1.5} fill="#6E1619" opacity={0.62} />
+            <Rect x={68} y={47} width={27} height={2.6} rx={1.3} fill="#8C7B6B" opacity={0.42} />
+            <Rect x={68} y={54} width={22} height={2.6} rx={1.3} fill="#8C7B6B" opacity={0.42} />
+            <Rect x={68} y={61} width={25} height={2.6} rx={1.3} fill="#8C7B6B" opacity={0.38} />
+            <Rect x={68} y={71} width={21} height={2.6} rx={1.3} fill="#8C7B6B" opacity={0.34} />
 
             {/* Silk gold bookmark ribbon */}
             <Polygon
               points="49,89 56.5,91 56.5,112 52.8,106.5 49,112"
               fill={goldAccent}
             />
-
-            {/* Floating subtle gold music note above pages */}
-            <G opacity={0.75}>
-              <Circle cx={88} cy={14} r={3.6} fill={goldAccent} />
-              <Rect x={90.8} y={-2} width={2.2} height={16} fill={goldAccent} />
-              <Path d="M 93 -2 Q 101 0 100 7 Q 97 3 93 3 Z" fill={goldAccent} />
-            </G>
           </G>
         </Svg>
       );
@@ -362,7 +344,7 @@ export default function CommunityChannelArtwork({
       <Svg width={size} height={size} viewBox="0 0 64 64">
         <Defs>
           <LinearGradient id={`bg-${sfx}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={isDarkMode ? '#281F26' : '#ECE7DE'} />
+            <Stop offset="0%" stopColor={isDarkMode ? '#2B181C' : '#ECE7DE'} />
             <Stop offset="100%" stopColor={paperBot} />
           </LinearGradient>
           <LinearGradient id={`glow-${sfx}`} x1="0" y1="0" x2="0" y2="1">
@@ -418,15 +400,10 @@ export default function CommunityChannelArtwork({
         <Rect x={15} y={29.5} width={10} height={1.8} rx={0.9} fill={stoneDeep} opacity={0.5} />
         <Rect x={15} y={33.5} width={11.5} height={1.8} rx={0.9} fill={stoneDeep} opacity={0.5} />
         <Rect x={15} y={37.5} width={8.5} height={1.8} rx={0.9} fill={stoneDeep} opacity={0.42} />
-        <Rect x={37} y={25.5} width={11} height={1.5} rx={0.75} fill={stoneDeep} opacity={0.4} />
-        <Rect x={37} y={29} width={11} height={1.5} rx={0.75} fill={stoneDeep} opacity={0.4} />
-        <G>
-          <Circle cx={40.5} cy={38.5} r={2.3} fill={burgundy} />
-          <Rect x={42.2} y={28.5} width={1.5} height={10} fill={burgundy} />
-          <Circle cx={47} cy={36.8} r={2.3} fill={burgundy} />
-          <Rect x={48.7} y={27} width={1.5} height={9.8} fill={burgundy} />
-          <Polygon points="42.2,28.5 50.2,26.8 50.2,29 42.2,30.7" fill={burgundy} />
-        </G>
+        <Rect x={37} y={25.5} width={11} height={1.8} rx={0.9} fill={burgundy} opacity={0.68} />
+        <Rect x={37} y={29.5} width={12} height={1.8} rx={0.9} fill={stoneDeep} opacity={0.5} />
+        <Rect x={37} y={33.5} width={9.5} height={1.8} rx={0.9} fill={stoneDeep} opacity={0.5} />
+        <Rect x={37} y={37.5} width={11} height={1.8} rx={0.9} fill={stoneDeep} opacity={0.42} />
         <Polygon points="28,46.5 31.2,47 31.2,55.5 29.6,53.2 28,55.5" fill={burgundy} />
       </Svg>
     );

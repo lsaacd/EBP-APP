@@ -143,11 +143,11 @@ test('3-channel Comunidad, Hymn bridge, Amistades QR/search, and Iglesia self-pr
   assert.match(friendsPanelSrc, /friendsSearchChurchPlaceholder/);
   assert.match(qrSrc, /buildQrPath/);
 
-  // Iglesia clean Apple Maps card + "Cómo te ven otros" card + native segmented self-preview
-  assert.match(hubSrc, /churchTabHowOthersSeeYou/);
+  // Iglesia clean Apple Maps card + unified Profile/Amistades card + native segmented self-preview
   assert.match(hubSrc, /openSelfPreview\('friend'\)/);
-  assert.match(hubSrc, /openSelfPreview\('public'\)/);
-  assert.doesNotMatch(hubSrc, /churchTabMapBadge|mapLiveDot|mapCountChip|mapOpenPill/);
+  assert.match(hubSrc, /t\.friendsTitle/);
+  assert.match(hubSrc, /t\.notificationsTitle/);
+  assert.doesNotMatch(hubSrc, /churchTabMapBadge|mapLiveDot|mapCountChip|mapOpenPill|profilePreviewSplitRow/);
   assert.match(memberSrc, /previewControlWrap/);
   assert.match(memberSrc, /profilePreviewAsFriend/);
   assert.match(memberSrc, /profilePreviewAsPublic/);

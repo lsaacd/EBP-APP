@@ -362,7 +362,7 @@ export default function CommunityHub() {
   }));
 
   // Surface tokens — pageBg MUST match TemploMayorArtwork fadeToColor for zero seam
-  const skyTopColor = isDarkMode ? '#1F132B' : '#D6E2F0';
+  const skyTopColor = isDarkMode ? '#260B0E' : '#EAD8D5';
   const pageBg = isDarkMode ? '#000000' : IS_IOS ? '#F2F2F7' : '#FAF7F2';
   const cardBg = isDarkMode ? '#1C1C1E' : '#FFFFFF';
   const cardBgTransparent = isDarkMode ? 'rgba(28,28,30,0)' : 'rgba(255,255,255,0)';
@@ -377,7 +377,6 @@ export default function CommunityHub() {
     ? 'rgba(235,235,245,0.34)'
     : 'rgba(60,60,67,0.34)';
   const pressedRowBg = isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
-  const actionTintColor = isDarkMode ? '#FFFFFF' : theme.primary;
   const textColor = isDarkMode ? '#FFFFFF' : '#111111';
   const mutedColor = isDarkMode ? 'rgba(235,235,245,0.62)' : '#6E6E73';
   const sectionLabelColor = isDarkMode ? 'rgba(235,235,245,0.58)' : '#6E6E73';
@@ -715,7 +714,7 @@ export default function CommunityHub() {
             }}
           />
 
-          {/* 3. Comunidad & Mi Servicio y Perfil (or Guest Sign-In Card) */}
+          {/* 3. Unified Profile + Amistades + Notificaciones Card (or Guest Sign-In Card) */}
           {user ? (
             <>
               <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>
@@ -724,36 +723,6 @@ export default function CommunityHub() {
               <View
                 style={[
                   styles.cardGroup,
-                  { backgroundColor: cardBg, borderColor: cardBorder },
-                ]}
-              >
-                <HubRow
-                  title={t.friendsTitle}
-                  iosIcon="person.2"
-                  androidIcon="people-outline"
-                  detail={friendsRowDetail}
-                  badgeCount={friendsBadge}
-                  onPress={() => openProfileSection('friends')}
-                  isFirst
-                  {...sharedRowProps}
-                />
-                <HubRow
-                  title={t.notificationsTitle}
-                  iosIcon="bell"
-                  androidIcon="notifications-outline"
-                  badgeCount={notificationsUnread}
-                  onPress={() => openProfileSection('notifications')}
-                  {...sharedRowProps}
-                />
-              </View>
-
-              {/* Live "Cómo te ven otros" Identity Preview Card */}
-              <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>
-                {t.churchTabHowOthersSeeYou}
-              </Text>
-              <View
-                style={[
-                  styles.profilePreviewCard,
                   { backgroundColor: cardBg, borderColor: cardBorder },
                 ]}
               >
@@ -793,7 +762,7 @@ export default function CommunityHub() {
                       ) : null}
                     </View>
                     <Text
-                      numberOfLines={2}
+                      numberOfLines={1}
                       style={[styles.profilePreviewSub, { color: mutedColor }]}
                     >
                       {liveVisibilityLine}
@@ -809,57 +778,23 @@ export default function CommunityHub() {
                   />
                 </Pressable>
 
-                <View
-                  style={[
-                    styles.profilePreviewSplitRow,
-                    { borderTopColor: dividerColor },
-                  ]}
-                >
-                  <Pressable
-                    onPress={() => openSelfPreview('friend')}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      styles.profilePreviewSplitCell,
-                      pressed && { backgroundColor: pressedRowBg },
-                    ]}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.profilePreviewSplitText,
-                        { color: actionTintColor },
-                      ]}
-                    >
-                      {t.profilePreviewAsFriend}
-                    </Text>
-                  </Pressable>
-
-                  <View
-                    style={[
-                      styles.profilePreviewSplitDivider,
-                      { backgroundColor: dividerColor },
-                    ]}
-                  />
-
-                  <Pressable
-                    onPress={() => openSelfPreview('public')}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      styles.profilePreviewSplitCell,
-                      pressed && { backgroundColor: pressedRowBg },
-                    ]}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.profilePreviewSplitText,
-                        { color: actionTintColor },
-                      ]}
-                    >
-                      {t.profilePreviewAsPublic}
-                    </Text>
-                  </Pressable>
-                </View>
+                <HubRow
+                  title={t.friendsTitle}
+                  iosIcon="person.2"
+                  androidIcon="people-outline"
+                  detail={friendsRowDetail}
+                  badgeCount={friendsBadge}
+                  onPress={() => openProfileSection('friends')}
+                  {...sharedRowProps}
+                />
+                <HubRow
+                  title={t.notificationsTitle}
+                  iosIcon="bell"
+                  androidIcon="notifications-outline"
+                  badgeCount={notificationsUnread}
+                  onPress={() => openProfileSection('notifications')}
+                  {...sharedRowProps}
+                />
               </View>
 
               <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>
@@ -1204,12 +1139,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
   },
-  profilePreviewCard: {
-    borderRadius: 16,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-  },
   profilePreviewTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1236,27 +1165,6 @@ const styles = StyleSheet.create({
     ...fonts.sansRegular,
     fontSize: 13,
     lineHeight: 17.5,
-  },
-  profilePreviewSplitRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    height: 44,
-  },
-  profilePreviewSplitCell: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  profilePreviewSplitDivider: {
-    width: StyleSheet.hairlineWidth,
-    marginVertical: 8,
-  },
-  profilePreviewSplitText: {
-    ...fonts.sansMedium,
-    fontSize: 14.5,
-    letterSpacing: -0.1,
   },
   row: {
     minHeight: 52,
