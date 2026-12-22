@@ -388,8 +388,13 @@ export default function FriendsPanel({
   );
   const directoryMatchesChurch = !user?.churchId || user.churchId === suggestions.churchId;
   const churchMembers = useMemo(
-    () => (directoryMatchesChurch ? suggestions.churchMembers : []),
-    [directoryMatchesChurch, suggestions.churchMembers],
+    () =>
+      directoryMatchesChurch
+        ? suggestions.churchMembers.filter(
+            (person) => person.id !== user?.id && person.friendStatus !== 'self',
+          )
+        : [],
+    [directoryMatchesChurch, suggestions.churchMembers, user?.id],
   );
   const filteredChurchMembers = useMemo(() => {
     const q = normalizeFold(churchQuery);

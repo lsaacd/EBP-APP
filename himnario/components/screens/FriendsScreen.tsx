@@ -288,9 +288,11 @@ export default function FriendsScreen({
   const churchMembers = useMemo(
     () =>
       directoryMatchesChurch && Array.isArray(suggestions?.churchMembers)
-        ? suggestions.churchMembers
+        ? suggestions.churchMembers.filter(
+            (person) => person.id !== user?.id && person.friendStatus !== 'self',
+          )
         : [],
-    [directoryMatchesChurch, suggestions?.churchMembers],
+    [directoryMatchesChurch, suggestions?.churchMembers, user?.id],
   );
   const nextOffset = directoryMatchesChurch ? suggestions?.churchMembersNextOffset ?? null : null;
 
@@ -546,20 +548,19 @@ export default function FriendsScreen({
                 </Text>
               )}
             </Pressable>
-          ) : (
+          ) : status === 'friends' ? (
             <View style={[styles.secondaryActionPill, { backgroundColor: softBtnBg }]}>
-              <Text
-                style={[
-                  styles.actionPillText,
-                  { color: status === 'friends' ? primaryInk : mutedText },
-                ]}
-              >
-                {status === 'friends'
-                  ? t.churchMembersBadgeFriend
-                  : t.churchMembersBadgePending}
+              <Text style={[styles.actionPillText, { color: primaryInk }]}>
+                {t.churchMembersBadgeFriend}
               </Text>
             </View>
-          )}
+          ) : status === 'outgoing' ? (
+            <View style={[styles.secondaryActionPill, { backgroundColor: softBtnBg }]}>
+              <Text style={[styles.actionPillText, { color: mutedText }]}>
+                {t.churchMembersBadgePending}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
     );
