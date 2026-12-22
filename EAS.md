@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 22, 2026 — Exclude Signed-In User from `My church` Friends Tab & Scope `Pending` Badge Strictly to Outgoing Requests (`2.1.0-sdk58-1` iOS OTA #63)
+
+- **Changes (`himnario/components/screens/FriendsScreen.tsx`, `himnario/components/FriendsPanel.tsx`):**
+  - Filtered out the signed-in user (`person.id !== user?.id && person.friendStatus !== 'self'`) from `churchMembers` in both `FriendsScreen.tsx` and `FriendsPanel.tsx` so your own account no longer appears in your **My church** tab or count.
+  - Scoped the `Pending` pill in `FriendsScreen.tsx` strictly to `status === 'outgoing'` (instead of falling through from `'self'`).
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #63 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a29fb1-45a6-79fc-a18e-38544ca18ea0` (`https://u.expo.dev/update/01a29fb1-45a6-79fc-a18e-38544ca18ea0`, group `e0c2b9cc-a286-4a61-8d37-4c1e4e17469e`, commit `d24c1be`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors), and Metro iOS export (`2,700` modules, `8.5 MB` HBC bundle, `144` assets).
+
 ## December 22, 2026 — 1-Tap Notifications & Friend Requests in Account Sheet, Direct Profile Tap & Complete Notification Routing (`2.1.0-sdk58-1` iOS OTA #62)
 
 - **Changes (`himnario/components/AuthSheetSwiftUI.tsx`, `himnario/components/AuthSheet.tsx`, `himnario/components/screens/MyProfileOverview.ios.tsx`, `himnario/app/my-profile.tsx`):**
