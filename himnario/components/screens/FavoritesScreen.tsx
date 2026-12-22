@@ -32,6 +32,8 @@ import { MenuView } from '@react-native-menu/menu';
 import Reanimated, {
   Extrapolation,
   FadeIn,
+  FadeInDown,
+  FadeOutDown,
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -59,7 +61,6 @@ import TabSwipeWrapper from '../TabSwipeWrapper';
 import GlassSurface, { GlassGroup } from '../GlassSurface';
 import LiquidGlassSegmented from '../LiquidGlassSegmented';
 import AppMenuIcon from '../AppMenuIcon';
-import HymnRowLink from '../HymnRowLink';
 import AnimatedEqualizer from '../AnimatedEqualizer';
 import TrackEllipsisMenu from '../TrackEllipsisMenu';
 import SwipeToDeleteRow from '../SwipeToDeleteRow';
@@ -110,13 +111,19 @@ export default function FavoritesScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const { theme, isDarkMode } = useTheme();
-  const { favoriteIds, addFavorite, removeFavorite } = useFavorites();
-  const { playlists, createPlaylist, restorePlaylist, deletePlaylist } = usePlaylists();
+  const { favoriteIds, addFavorite, removeFavorite, removeFavorites, setAllFavorites } = useFavorites();
+  const {
+    playlists,
+    createPlaylist,
+    restorePlaylist,
+    deletePlaylist,
+    addHymnsToPlaylist,
+    removeHymnsFromPlaylist,
+  } = usePlaylists();
   const { t, language, hymnLanguage } = useLanguage();
   const insets = useSafeAreaInsets();
   const ipadTopOffset = IS_IPAD ? 50 : 0;
   const { currentHymnId, isPlaying, queueLabel, setQueue, openPlayer } = useNowPlaying();
-  const bottomClearance = Math.max(insets.bottom, 20) + (currentHymnId ? 160 : 104);
   const swiftUI = IS_IOS ? getExpoSwiftUI() : null;
 
   const coverState = useSyncExternalStore(
@@ -148,10 +155,70 @@ export default function FavoritesScreen() {
   const [createOpen, setCreateOpen] = useState(false);
   const [addFavoritesOpen, setAddFavoritesOpen] = useState(false);
   const [coverPopoverOpen, setCoverPopoverOpen] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [pendingPlaylistHymnIds, setPendingPlaylistHymnIds] = useState<string[] | null>(null);
+  const lastNavAtRef = useRef(0);
   const favoriteIdSet = useMemo(() => new Set(favoriteIds.map(String)), [favoriteIds]);
+
+  const isSelecting = selectionMode && activeTab === 'favorites' && favoriteIds.length > 0;
+  const effectiveSelectedIds = useMemo(
+    () => selectedIds.filter((id) => favoriteIdSet.has(id)),
+    [selectedIds, favoriteIdSet],
+  );
+  const selectedSet = useMemo(() => new Set(effectiveSelectedIds), [effectiveSelectedIds]);
+  const selectedCount = effectiveSelectedIds.length;
+  const bottomClearance =
+    Math.max(insets.bottom, 20) + (currentHymnId ? 160 : 104) + (isSelecting ? 84 : 0);
+  const baseBottomClear = IS_IOS
+    ? IS_IPAD
+      ? Math.max(insets.bottom, 22)
+      : 49 + insets.bottom
+    : insets.bottom + 64;
+  const selectionBarBottom = baseBottomClear + (currentHymnId ? 74 : 14);
+
+  const openHymnRow = useCallback(
+    (idStr: string) => {
+      const now = Date.now();
+      if (now - lastNavAtRef.current < 420) return;
+      lastNavAtRef.current = now;
+      Haptics.selectionAsync();
+      router.push({
+        pathname: '/hymn/[id]',
+        params: { id: idStr, source: 'favorites', sort: favSort },
+      });
+    },
+    [favSort, router],
+  );
+
+  const enterSelectionWith = (hymnId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setSelectionMode(true);
+    setSelectedIds([hymnId]);
+  };
+
+  const enterSelectionEmpty = () => {
+    Haptics.selectionAsync();
+    setSelectionMode(true);
+    setSelectedIds([]);
+  };
+
+  const toggleSelectedId = (hymnId: string) => {
+    Haptics.selectionAsync();
+    setSelectedIds((prev) =>
+      prev.includes(hymnId) ? prev.filter((id) => id !== hymnId) : [...prev, hymnId],
+    );
+  };
+
+  const exitSelectionMode = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectionMode(false);
+    setSelectedIds([]);
+  };
 
   const openCreateSheet = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setPendingPlaylistHymnIds(null);
     setCreateOpen(true);
   }, []);
 
@@ -164,13 +231,25 @@ export default function FavoritesScreen() {
     (playlistName: string, coverUri?: string) => {
       const trimmed = playlistName.trim();
       if (!trimmed) return;
-      const created = createPlaylist(trimmed, coverUri);
+      const initialIds = pendingPlaylistHymnIds ?? undefined;
+      const created = createPlaylist(trimmed, coverUri, initialIds);
       if (!created) return;
+      if (initialIds && initialIds.length > 0) {
+        setPendingPlaylistHymnIds(null);
+        setSelectionMode(false);
+        setSelectedIds([]);
+      }
+      const subtitleText =
+        created.hymnIds.length > 0
+          ? `${trimmed} · ${created.hymnIds.length} ${
+              created.hymnIds.length === 1 ? t.songCount_one : t.songCount_other
+            }`
+          : trimmed;
       showUndoToast(
         t.playlistCreatedToast,
         t.undoAction,
         () => deletePlaylist(created.id),
-        trimmed,
+        subtitleText,
         {
           variant: 'success',
           reversedMessage: t.playlistDeletedToast,
@@ -182,9 +261,12 @@ export default function FavoritesScreen() {
     [
       createPlaylist,
       deletePlaylist,
+      pendingPlaylistHymnIds,
       restorePlaylist,
       t.playlistCreatedToast,
       t.playlistDeletedToast,
+      t.songCount_one,
+      t.songCount_other,
       t.undoAction,
     ],
   );
@@ -267,6 +349,98 @@ export default function FavoritesScreen() {
     () => sortedFavoriteQueueIds.filter(hasHymnAudio),
     [sortedFavoriteQueueIds],
   );
+
+  const orderedSelectedIds = useMemo(() => {
+    const ordered = sortedFavoriteQueueIds.filter((id) => selectedSet.has(id));
+    return ordered.length > 0 ? ordered : effectiveSelectedIds;
+  }, [sortedFavoriteQueueIds, selectedSet, effectiveSelectedIds]);
+
+  const visibleFavoriteIds = useMemo(
+    () => favoriteHymns.map((hymn) => String(hymn.id)),
+    [favoriteHymns],
+  );
+
+  const allVisibleSelected =
+    visibleFavoriteIds.length > 0 && visibleFavoriteIds.every((id) => selectedSet.has(id));
+
+  const toggleSelectAllVisible = () => {
+    Haptics.selectionAsync();
+    if (allVisibleSelected) {
+      const visibleSet = new Set(visibleFavoriteIds);
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleFavoriteIds])));
+    }
+  };
+
+  const handleBulkDelete = () => {
+    if (orderedSelectedIds.length === 0) return;
+    const prevAll = [...favoriteIds];
+    const toDelete = [...orderedSelectedIds];
+    const count = toDelete.length;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    removeFavorites(toDelete);
+    setSelectionMode(false);
+    setSelectedIds([]);
+    const removedMsg =
+      count === 1
+        ? t.favoritesBulkRemoved_one
+        : t.favoritesBulkRemoved_other.replace('{n}', String(count));
+    const restoredMsg =
+      count === 1
+        ? t.favoritesBulkRestored_one
+        : t.favoritesBulkRestored_other.replace('{n}', String(count));
+    showUndoToast(
+      removedMsg,
+      t.undoAction,
+      () => setAllFavorites(prevAll),
+      undefined,
+      {
+        variant: 'undo',
+        reversedMessage: restoredMsg,
+        reversedVariant: 'success',
+        onRedo: () => removeFavorites(toDelete),
+      },
+    );
+  };
+
+  const handleBulkCreatePlaylist = () => {
+    if (orderedSelectedIds.length === 0) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setPendingPlaylistHymnIds([...orderedSelectedIds]);
+    setCreateOpen(true);
+  };
+
+  const handleBulkAddToExistingPlaylist = (playlistId: string) => {
+    const target = playlists.find((p) => p.id === playlistId);
+    if (!target || orderedSelectedIds.length === 0) return;
+    const added = addHymnsToPlaylist(target.id, orderedSelectedIds);
+    if (added.length === 0) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      showInfoToast(t.favoritesBulkAlreadyInPlaylist.replace('{name}', target.name));
+      return;
+    }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setSelectionMode(false);
+    setSelectedIds([]);
+    const addedMsg = (
+      added.length === 1
+        ? t.favoritesBulkAddedToPlaylist_one
+        : t.favoritesBulkAddedToPlaylist_other.replace('{n}', String(added.length))
+    ).replace('{name}', target.name);
+    showUndoToast(
+      addedMsg,
+      t.undoAction,
+      () => removeHymnsFromPlaylist(target.id, added),
+      undefined,
+      {
+        variant: 'success',
+        reversedMessage: t.removedFromPlaylist,
+        reversedVariant: 'undo',
+        onRedo: () => addHymnsToPlaylist(target.id, added),
+      },
+    );
+  };
 
   const sortedPlaylists = useMemo(() => {
     const list = [...playlists];
@@ -427,6 +601,13 @@ export default function FavoritesScreen() {
             />
           }
         >
+          {activeTab === 'favorites' && favoriteIds.length > 0 ? (
+            <SwiftButton
+              label={t.favoritesSelectMode}
+              systemImage="checkmark.circle"
+              onPress={enterSelectionEmpty}
+            />
+          ) : null}
           {items.map((opt) => (
             <SwiftButton
               key={opt.id}
@@ -449,6 +630,15 @@ export default function FavoritesScreen() {
       actions={
         activeTab === 'favorites'
           ? [
+              ...(favoriteIds.length > 0
+                ? [
+                    {
+                      id: '__select__',
+                      title: t.favoritesSelectMode,
+                      image: IS_IOS ? 'checkmark.circle' : undefined,
+                    },
+                  ]
+                : []),
               { id: 'recent', title: t.favoritesSortRecent, state: favSort === 'recent' ? 'on' : 'off' },
               { id: 'number', title: t.favoritesSortNumber, state: favSort === 'number' ? 'on' : 'off' },
               { id: 'alpha', title: t.favoritesSortAZ, state: favSort === 'alpha' ? 'on' : 'off' },
@@ -460,6 +650,10 @@ export default function FavoritesScreen() {
             ]
       }
       onPressAction={({ nativeEvent }) => {
+        if (nativeEvent.event === '__select__') {
+          enterSelectionEmpty();
+          return;
+        }
         Haptics.selectionAsync();
         if (activeTab === 'favorites') setFavSort(nativeEvent.event as FavSort);
         else setPlaylistSort(nativeEvent.event as PlaylistSort);
@@ -479,14 +673,30 @@ export default function FavoritesScreen() {
   );
 
   // ── Open Borderless Apple Music Tracklist Rows ────────────────────────────
+  const selectedRowBg = isDarkMode
+    ? 'rgba(244, 199, 201, 0.12)'
+    : 'rgba(110, 22, 25, 0.08)';
+  const selectedCountLabel =
+    selectedCount === 1
+      ? t.favoritesSelectedCount_one
+      : t.favoritesSelectedCount_other.replace('{n}', String(selectedCount));
+  const pendingPlaylistSubtitle =
+    pendingPlaylistHymnIds && pendingPlaylistHymnIds.length > 0
+      ? pendingPlaylistHymnIds.length === 1
+        ? t.favoritesSelectedCount_one
+        : t.favoritesSelectedCount_other.replace('{n}', String(pendingPlaylistHymnIds.length))
+      : null;
+
   const renderFavoritesRows = () => (
     <View style={styles.tracklistWrap}>
       {favoriteHymns.map((hymn, index) => {
         const idStr = String(hymn.id);
         const isCurrent = currentHymnId === idStr;
+        const isSelected = selectedSet.has(idStr);
         const canPlay = hasHymnAudio(idStr);
         const rawCat = hymn.categories ? translateCategories(hymn.categories, language) : '';
         const cleanCat = toCleanTitleCase(rawCat);
+        const selectingSubText = cleanCat ? `${hymn.number} · ${cleanCat}` : String(hymn.number);
 
         return (
           <View key={idStr}>
@@ -494,6 +704,7 @@ export default function FavoritesScreen() {
               <View style={[styles.trackDivider, { backgroundColor: hairline }]} />
             ) : null}
             <SwipeToDeleteRow
+              disabled={isSelecting}
               rowBackgroundColor={canvasBg}
               accessibilityDeleteLabel={t.favoritesRemoveFromFavorites}
               deleteShortLabel={t.swipeRemove}
@@ -524,150 +735,233 @@ export default function FavoritesScreen() {
                 );
               }}
             >
-              <View
-                style={[
-                  styles.trackRowOuter,
-                  isCurrent && {
-                    backgroundColor: isDarkMode
-                      ? 'rgba(255,255,255,0.06)'
-                      : 'rgba(110,22,25,0.06)',
-                  },
-                ]}
-              >
-              {/* Left tabular number / animated equalizer (tap directly to play audio!) */}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={canPlay ? t.favoritesPlayNow : String(hymn.number)}
-                onPress={() => {
-                  if (canPlay) {
-                    handlePlaySingleFavorite(idStr);
-                  } else {
-                    Haptics.selectionAsync();
-                    router.push({
-                      pathname: '/hymn/[id]',
-                      params: { id: idStr, source: 'favorites', sort: favSort },
-                    });
-                  }
-                }}
-                style={({ pressed }) => [styles.trackNumCol, pressed && { opacity: 0.6 }]}
-              >
-                {isCurrent ? (
-                  <AnimatedEqualizer
-                    playing={isPlaying}
-                    color={accentColor}
-                    size={16}
-                  />
-                ) : (
-                  <Text
-                    style={[
-                      styles.trackNumText,
-                      { color: mutedSub, fontVariant: ['tabular-nums'] },
-                    ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.75}
-                  >
-                    {hymn.number}
-                  </Text>
-                )}
-              </Pressable>
-
-              {/* Middle: full-width crisp sans-serif title + clean Title-case category & audio badge */}
-              <View style={{ flex: 1 }}>
-                <HymnRowLink
-                  hymn={hymn}
-                  href={{
-                    pathname: '/hymn/[id]',
-                    params: { id: idStr, source: 'favorites', sort: favSort },
-                  }}
-                  queueIds={favoriteHymns.map((item) => String(item.id))}
-                  queueLabel={t.myFavorites}
-                  style={styles.trackMainHit}
-                  activeOpacity={0.72}
+              {isSelecting ? (
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isSelected }}
+                  accessibilityLabel={`${hymn.number} ${hymn.title}`}
+                  onPress={() => toggleSelectedId(idStr)}
+                  style={({ pressed }) => [
+                    styles.trackRowOuter,
+                    styles.trackRowSelecting,
+                    isSelected && { backgroundColor: selectedRowBg },
+                    pressed && { opacity: 0.78 },
+                  ]}
                 >
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={styles.trackNumCol}>
+                    <View
+                      style={[
+                        styles.selectCheckbox,
+                        isSelected
+                          ? {
+                              backgroundColor: playPillBg,
+                              borderColor: playPillBg,
+                            }
+                          : {
+                              backgroundColor: 'transparent',
+                              borderColor: isDarkMode
+                                ? 'rgba(235,235,245,0.34)'
+                                : 'rgba(60,60,67,0.32)',
+                            },
+                      ]}
+                    >
+                      {isSelected ? (
+                        <AppMenuIcon
+                          ios="checkmark"
+                          android="check"
+                          size={12}
+                          containerSize={16}
+                          weight="bold"
+                          color={playPillInk}
+                        />
+                      ) : null}
+                    </View>
+                  </View>
+
+                  <View style={styles.trackSelectTextCol}>
                     <Text
                       numberOfLines={1}
                       style={[
                         styles.trackTitle,
                         {
-                          color: isCurrent ? accentColor : primaryInk,
-                          ...(isCurrent ? fonts.sansSemiBold : fonts.sansMedium),
+                          color: isSelected ? primaryInk : isCurrent ? accentColor : primaryInk,
+                          ...(isSelected || isCurrent ? fonts.sansSemiBold : fonts.sansMedium),
                         },
                       ]}
                     >
                       {hymn.title}
                     </Text>
-                    {cleanCat || canPlay ? (
-                      <View style={styles.trackSubRow}>
-                        {cleanCat ? (
-                          <Text
-                            numberOfLines={1}
-                            style={[styles.trackSubText, { color: mutedSub }]}
-                          >
-                            {cleanCat}
-                          </Text>
-                        ) : null}
-                        {canPlay ? (
-                          <View
-                            style={[
-                              styles.audioMicroBadge,
-                              {
-                                backgroundColor: isDarkMode
-                                  ? 'rgba(255,255,255,0.10)'
-                                  : 'rgba(110,22,25,0.08)',
-                              },
-                            ]}
-                          >
-                            <AppMenuIcon
-                              ios="waveform"
-                              android="graphic-eq"
-                              size={10}
-                              color={accentColor}
-                              weight="semibold"
-                            />
-                          </View>
-                        ) : null}
-                      </View>
-                    ) : null}
+                    <View style={styles.trackSubRow}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.trackSubText,
+                          { color: mutedSub, fontVariant: ['tabular-nums'] },
+                        ]}
+                      >
+                        {selectingSubText}
+                      </Text>
+                      {canPlay ? (
+                        <View
+                          style={[
+                            styles.audioMicroBadge,
+                            {
+                              backgroundColor: isDarkMode
+                                ? 'rgba(255,255,255,0.10)'
+                                : 'rgba(110,22,25,0.08)',
+                            },
+                          ]}
+                        >
+                          <AppMenuIcon
+                            ios="waveform"
+                            android="graphic-eq"
+                            size={10}
+                            color={accentColor}
+                            weight="semibold"
+                          />
+                        </View>
+                      ) : null}
+                    </View>
                   </View>
-                </HymnRowLink>
-              </View>
-
-              {/* Trailing single Apple Music `···` native menu */}
-              <TrackEllipsisMenu
-                hymnId={idStr}
-                hymnNumber={hymn.number}
-                hymnTitle={hymn.title}
-                canPlay={canPlay}
-                removeLabel={t.favoritesRemoveFromFavorites}
-                removeIcon="bookmark.slash"
-                iconColor={mutedSub}
-                onPlay={() => handlePlaySingleFavorite(idStr)}
-                onOpenLyrics={() =>
-                  router.push({
-                    pathname: '/hymn/[id]',
-                    params: { id: idStr, source: 'favorites', sort: favSort },
-                  })
-                }
-                onAddToPlaylist={() => setPlaylistModalHymnId(idStr)}
-                onRemove={() => {
-                  removeFavorite(idStr);
-                  showUndoToast(
-                    t.removedFromFavorites,
-                    t.undoAction,
-                    () => addFavorite(idStr),
-                    hymn.title,
-                    {
-                      variant: 'undo',
-                      reversedMessage: t.restoredToFavorites,
-                      reversedVariant: 'success',
-                      onRedo: () => removeFavorite(idStr),
+                </Pressable>
+              ) : (
+                <View
+                  style={[
+                    styles.trackRowOuter,
+                    isCurrent && {
+                      backgroundColor: isDarkMode
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(110,22,25,0.06)',
                     },
-                  );
-                }}
-              />
-            </View>
+                  ]}
+                >
+                  {/* Left tabular number / animated equalizer (tap to play, hold to multi-select) */}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={canPlay ? t.favoritesPlayNow : String(hymn.number)}
+                    delayLongPress={260}
+                    onLongPress={() => enterSelectionWith(idStr)}
+                    onPress={() => {
+                      if (canPlay) {
+                        handlePlaySingleFavorite(idStr);
+                      } else {
+                        openHymnRow(idStr);
+                      }
+                    }}
+                    style={({ pressed }) => [styles.trackNumCol, pressed && { opacity: 0.6 }]}
+                  >
+                    {isCurrent ? (
+                      <AnimatedEqualizer
+                        playing={isPlaying}
+                        color={accentColor}
+                        size={16}
+                      />
+                    ) : (
+                      <Text
+                        style={[
+                          styles.trackNumText,
+                          { color: mutedSub, fontVariant: ['tabular-nums'] },
+                        ]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
+                      >
+                        {hymn.number}
+                      </Text>
+                    )}
+                  </Pressable>
+
+                  {/* Middle: full-width title + category & audio badge (tap to read, hold to multi-select) */}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${hymn.number} ${hymn.title}`}
+                    delayLongPress={260}
+                    onLongPress={() => enterSelectionWith(idStr)}
+                    onPress={() => openHymnRow(idStr)}
+                    style={({ pressed }) => [
+                      styles.trackMainHit,
+                      { flex: 1 },
+                      pressed && { opacity: 0.68 },
+                    ]}
+                  >
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.trackTitle,
+                          {
+                            color: isCurrent ? accentColor : primaryInk,
+                            ...(isCurrent ? fonts.sansSemiBold : fonts.sansMedium),
+                          },
+                        ]}
+                      >
+                        {hymn.title}
+                      </Text>
+                      {cleanCat || canPlay ? (
+                        <View style={styles.trackSubRow}>
+                          {cleanCat ? (
+                            <Text
+                              numberOfLines={1}
+                              style={[styles.trackSubText, { color: mutedSub }]}
+                            >
+                              {cleanCat}
+                            </Text>
+                          ) : null}
+                          {canPlay ? (
+                            <View
+                              style={[
+                                styles.audioMicroBadge,
+                                {
+                                  backgroundColor: isDarkMode
+                                    ? 'rgba(255,255,255,0.10)'
+                                    : 'rgba(110,22,25,0.08)',
+                                },
+                              ]}
+                            >
+                              <AppMenuIcon
+                                ios="waveform"
+                                android="graphic-eq"
+                                size={10}
+                                color={accentColor}
+                                weight="semibold"
+                              />
+                            </View>
+                          ) : null}
+                        </View>
+                      ) : null}
+                    </View>
+                  </Pressable>
+
+                  {/* Trailing single Apple Music `···` native menu */}
+                  <TrackEllipsisMenu
+                    hymnId={idStr}
+                    hymnNumber={hymn.number}
+                    hymnTitle={hymn.title}
+                    canPlay={canPlay}
+                    removeLabel={t.favoritesRemoveFromFavorites}
+                    removeIcon="bookmark.slash"
+                    iconColor={mutedSub}
+                    onPlay={() => handlePlaySingleFavorite(idStr)}
+                    onOpenLyrics={() => openHymnRow(idStr)}
+                    onAddToPlaylist={() => setPlaylistModalHymnId(idStr)}
+                    onRemove={() => {
+                      removeFavorite(idStr);
+                      showUndoToast(
+                        t.removedFromFavorites,
+                        t.undoAction,
+                        () => addFavorite(idStr),
+                        hymn.title,
+                        {
+                          variant: 'undo',
+                          reversedMessage: t.restoredToFavorites,
+                          reversedVariant: 'success',
+                          onRedo: () => removeFavorite(idStr),
+                        },
+                      );
+                    }}
+                  />
+                </View>
+              )}
             </SwipeToDeleteRow>
           </View>
         );
@@ -1034,13 +1328,51 @@ export default function FavoritesScreen() {
         <View style={{ marginBottom: 14 }}>
           <LiquidGlassSegmented
             value={activeTab}
-            onChange={(next) => setActiveTab(next)}
+            onChange={(next) => {
+              if (next !== 'favorites' && selectionMode) {
+                setSelectionMode(false);
+                setSelectedIds([]);
+              }
+              setActiveTab(next);
+            }}
             items={[
               { key: 'favorites', label: t.myFavorites, count: favoriteIds.length },
               { key: 'playlists', label: t.playlistsTabShort, count: playlists.length },
             ]}
           />
         </View>
+
+        {isSelecting ? (
+          <View style={[styles.searchSelectionStrip, { borderColor: hairline }]}>
+            <Pressable
+              onPress={exitSelectionMode}
+              hitSlop={8}
+              style={({ pressed }) => [pressed && { opacity: 0.65 }]}
+            >
+              <Text style={[styles.searchSelectionAction, { color: accentColor }]}>
+                {t.done}
+              </Text>
+            </Pressable>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.searchSelectionCount,
+                { color: primaryInk, fontVariant: ['tabular-nums'] },
+              ]}
+            >
+              {selectedCountLabel}
+            </Text>
+            <Pressable
+              onPress={toggleSelectAllVisible}
+              hitSlop={8}
+              style={({ pressed }) => [pressed && { opacity: 0.65 }]}
+            >
+              <Text style={[styles.searchSelectionAction, { color: accentColor }]}>
+                {allVisibleSelected ? t.favoritesDeselectAll : t.favoritesSelectAll}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
 
       {searchQuery.trim().length === 0 ? (
@@ -1083,7 +1415,13 @@ export default function FavoritesScreen() {
       <View style={[styles.sectionPad, { marginBottom: 18 }]}>
         <LiquidGlassSegmented
           value={activeTab}
-          onChange={(next) => setActiveTab(next)}
+          onChange={(next) => {
+            if (next !== 'favorites' && selectionMode) {
+              setSelectionMode(false);
+              setSelectedIds([]);
+            }
+            setActiveTab(next);
+          }}
           items={[
             { key: 'favorites', label: t.myFavorites, count: favoriteIds.length },
             { key: 'playlists', label: t.playlistsTabShort, count: playlists.length },
@@ -1185,7 +1523,10 @@ export default function FavoritesScreen() {
               </View>
 
               {/* Signature Apple Music 3-Button Action Cluster: [Shuffle]  [▶ Play]  [+] */}
-              <View style={styles.appleActionCluster}>
+              <View
+                pointerEvents={isSelecting ? 'none' : 'auto'}
+                style={[styles.appleActionCluster, isSelecting && { opacity: 0.35 }]}
+              >
                 <GlassSurface
                   isInteractive
                   glassEffectStyle="regular"
@@ -1283,6 +1624,9 @@ export default function FavoritesScreen() {
               <Text style={[styles.editorialFooterText, { color: mutedSub }]}>
                 {t.favoritesSortedBy.replace('{label}', currentSortLabel)}
               </Text>
+              <Text style={[styles.editorialFooterHint, { color: mutedSub }]}>
+                {t.favoritesHoldToSelectHint}
+              </Text>
             </View>
           </>
         )
@@ -1347,26 +1691,88 @@ export default function FavoritesScreen() {
             pointerEvents="box-none"
             style={[styles.stickyTopBar, { paddingTop: insets.top + ipadTopOffset + 6 }]}
           >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              style={[styles.stickyLeftTitle, { color: primaryInk }]}
-            >
-              {activeTab === 'favorites' ? t.myFavorites : t.playlistsTabShort}
-            </Text>
-            <GlassSurface
-              isInteractive
-              glassEffectStyle="regular"
-              intensity={64}
-              style={[styles.actionsCapsule, !IS_IOS && styles.androidCircleClip]}
-            >
-              <View style={styles.actionsCapsuleInner}>
-                {searchTriggerNode}
-                {activeTab === 'playlists' ? createTriggerNode : null}
-                {sortMenuNode}
-              </View>
-            </GlassSurface>
+            {isSelecting ? (
+              <>
+                <GlassSurface
+                  isInteractive
+                  glassEffectStyle="regular"
+                  intensity={64}
+                  style={[styles.selectionTopPill, !IS_IOS && styles.androidCircleClip]}
+                >
+                  <Pressable
+                    onPress={exitSelectionMode}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.done}
+                    style={({ pressed }) => [
+                      styles.selectionTopPillHit,
+                      pressed && { opacity: 0.68 },
+                    ]}
+                  >
+                    <Text style={[styles.selectionTopPillText, { color: primaryInk }]}>
+                      {t.done}
+                    </Text>
+                  </Pressable>
+                </GlassSurface>
+
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
+                  style={[
+                    styles.selectionCenterCount,
+                    { color: primaryInk, fontVariant: ['tabular-nums'] },
+                  ]}
+                >
+                  {selectedCountLabel}
+                </Text>
+
+                <GlassSurface
+                  isInteractive
+                  glassEffectStyle="regular"
+                  intensity={64}
+                  style={[styles.selectionTopPill, !IS_IOS && styles.androidCircleClip]}
+                >
+                  <Pressable
+                    onPress={toggleSelectAllVisible}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      allVisibleSelected ? t.favoritesDeselectAll : t.favoritesSelectAll
+                    }
+                    style={({ pressed }) => [
+                      styles.selectionTopPillHit,
+                      pressed && { opacity: 0.68 },
+                    ]}
+                  >
+                    <Text style={[styles.selectionTopPillText, { color: accentColor }]}>
+                      {allVisibleSelected ? t.favoritesDeselectAll : t.favoritesSelectAll}
+                    </Text>
+                  </Pressable>
+                </GlassSurface>
+              </>
+            ) : (
+              <>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  style={[styles.stickyLeftTitle, { color: primaryInk }]}
+                >
+                  {activeTab === 'favorites' ? t.myFavorites : t.playlistsTabShort}
+                </Text>
+                <GlassSurface
+                  isInteractive
+                  glassEffectStyle="regular"
+                  intensity={64}
+                  style={[styles.actionsCapsule, !IS_IOS && styles.androidCircleClip]}
+                >
+                  <View style={styles.actionsCapsuleInner}>
+                    {searchTriggerNode}
+                    {activeTab === 'playlists' ? createTriggerNode : null}
+                    {sortMenuNode}
+                  </View>
+                </GlassSurface>
+              </>
+            )}
           </View>
         </>
       ) : null}
@@ -1388,6 +1794,183 @@ export default function FavoritesScreen() {
       >
         {scrollContent}
       </Reanimated.ScrollView>
+
+      {/* ── Floating iOS 26 Liquid Glass Bulk Selection Action Dock ── */}
+      {isSelecting ? (
+        <Reanimated.View
+          entering={FadeInDown.duration(180)}
+          exiting={FadeOutDown.duration(140)}
+          pointerEvents="box-none"
+          style={[styles.selectionDockPositioner, { bottom: selectionBarBottom }]}
+        >
+          <GlassSurface
+            isInteractive
+            glassEffectStyle="regular"
+            intensity={82}
+            style={[
+              styles.selectionDock,
+              !IS_IOS && {
+                backgroundColor: cardSurface,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: cardBorder,
+                overflow: 'hidden',
+              },
+            ]}
+          >
+            <View style={styles.selectionDockInner}>
+              {/* Primary CTA: Create new playlist from selected favorites */}
+              <Pressable
+                disabled={selectedCount === 0}
+                onPress={handleBulkCreatePlaylist}
+                accessibilityRole="button"
+                accessibilityLabel={t.favoritesBulkCreatePlaylist}
+                style={({ pressed }) => [
+                  styles.selectionPrimaryBtn,
+                  { backgroundColor: playPillBg },
+                  selectedCount === 0 && { opacity: 0.38 },
+                  pressed && selectedCount > 0 && { opacity: 0.82 },
+                ]}
+              >
+                <AppMenuIcon
+                  ios="text.badge.plus"
+                  android="playlist-add"
+                  size={16}
+                  containerSize={18}
+                  weight="semibold"
+                  color={playPillInk}
+                />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  style={[styles.selectionBtnText, { color: playPillInk }]}
+                >
+                  {t.favoritesBulkCreatePlaylist}
+                </Text>
+              </Pressable>
+
+              {/* Secondary CTA: Add selected favorites to an existing playlist */}
+              {playlists.length > 0 ? (
+                selectedCount > 0 ? (
+                  <MenuView
+                    themeVariant={isDarkMode ? 'dark' : 'light'}
+                    shouldOpenOnLongPress={false}
+                    title={t.favoritesBulkAddToPlaylist}
+                    actions={playlists.map((pl) => ({
+                      id: pl.id,
+                      title: pl.name,
+                      subtitle: `${pl.hymnIds.length} ${
+                        pl.hymnIds.length === 1 ? t.songCount_one : t.songCount_other
+                      }`,
+                      image: IS_IOS ? 'music.note.list' : undefined,
+                    }))}
+                    onPressAction={({ nativeEvent }) => {
+                      handleBulkAddToExistingPlaylist(nativeEvent.event);
+                    }}
+                  >
+                    <View
+                      accessibilityRole="button"
+                      accessibilityLabel={t.favoritesBulkAddToPlaylist}
+                      style={[
+                        styles.selectionSecondaryBtn,
+                        {
+                          backgroundColor: isDarkMode
+                            ? 'rgba(255,255,255,0.10)'
+                            : 'rgba(26,22,20,0.07)',
+                        },
+                      ]}
+                    >
+                      <AppMenuIcon
+                        ios="music.note.list"
+                        android="queue-music"
+                        size={15}
+                        containerSize={17}
+                        weight="semibold"
+                        color={primaryInk}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
+                        style={[styles.selectionBtnText, { color: primaryInk }]}
+                      >
+                        {t.favoritesBulkAddToPlaylist}
+                      </Text>
+                    </View>
+                  </MenuView>
+                ) : (
+                  <View
+                    style={[
+                      styles.selectionSecondaryBtn,
+                      {
+                        backgroundColor: isDarkMode
+                          ? 'rgba(255,255,255,0.10)'
+                          : 'rgba(26,22,20,0.07)',
+                        opacity: 0.38,
+                      },
+                    ]}
+                  >
+                    <AppMenuIcon
+                      ios="music.note.list"
+                      android="queue-music"
+                      size={15}
+                      containerSize={17}
+                      weight="semibold"
+                      color={primaryInk}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      style={[styles.selectionBtnText, { color: primaryInk }]}
+                    >
+                      {t.favoritesBulkAddToPlaylist}
+                    </Text>
+                  </View>
+                )
+              ) : null}
+
+              {/* Destructive CTA: Bulk delete selected favorites (reversible via Undo toast) */}
+              <Pressable
+                disabled={selectedCount === 0}
+                onPress={handleBulkDelete}
+                accessibilityRole="button"
+                accessibilityLabel={t.delete}
+                style={({ pressed }) => [
+                  styles.selectionDeleteBtn,
+                  {
+                    backgroundColor: isDarkMode
+                      ? 'rgba(255, 69, 58, 0.18)'
+                      : 'rgba(198, 40, 40, 0.11)',
+                  },
+                  selectedCount === 0 && { opacity: 0.38 },
+                  pressed && selectedCount > 0 && { opacity: 0.78 },
+                ]}
+              >
+                <AppMenuIcon
+                  ios="trash"
+                  android="delete-outline"
+                  size={15}
+                  containerSize={17}
+                  weight="semibold"
+                  color={isDarkMode ? '#FF6961' : '#C62828'}
+                />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  style={[
+                    styles.selectionBtnText,
+                    { color: isDarkMode ? '#FF6961' : '#C62828' },
+                  ]}
+                >
+                  {t.delete}
+                </Text>
+              </Pressable>
+            </View>
+          </GlassSurface>
+        </Reanimated.View>
+      ) : null}
 
       {/* ── Add to Playlist Modal (triggered from any track's `···` menu) ── */}
       <AddToPlaylistModal
@@ -1414,6 +1997,7 @@ export default function FavoritesScreen() {
         visible={createOpen}
         onClose={() => setCreateOpen(false)}
         onCreate={handleCreatePlaylist}
+        subtitle={pendingPlaylistSubtitle}
       />
 
       {/* ── iOS 26 Liquid Glass Hymnal Cover Switcher Pop-up ── */}
@@ -1682,6 +2266,130 @@ const styles = StyleSheet.create({
     ...fonts.sansRegular,
     fontSize: 13,
     lineHeight: 18,
+  },
+  editorialFooterHint: {
+    ...fonts.sansRegular,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 4,
+    opacity: 0.85,
+  },
+  trackRowSelecting: {
+    paddingRight: 18,
+  },
+  selectCheckbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.75,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trackSelectTextCol: {
+    flex: 1,
+    paddingVertical: 10,
+    gap: 2,
+  },
+  selectionTopPill: {
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+  },
+  selectionTopPillHit: {
+    height: 40,
+    paddingHorizontal: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectionTopPillText: {
+    ...fonts.sansSemiBold,
+    fontSize: 15,
+    letterSpacing: -0.2,
+  },
+  selectionCenterCount: {
+    flex: 1,
+    textAlign: 'center',
+    ...fonts.sansSemiBold,
+    fontSize: 15.5,
+    letterSpacing: -0.2,
+  },
+  searchSelectionStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    marginBottom: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  searchSelectionAction: {
+    ...fonts.sansSemiBold,
+    fontSize: 14.5,
+  },
+  searchSelectionCount: {
+    flex: 1,
+    textAlign: 'center',
+    ...fonts.sansSemiBold,
+    fontSize: 14,
+  },
+  selectionDockPositioner: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    zIndex: 40,
+    alignItems: 'center',
+  },
+  selectionDock: {
+    width: '100%',
+    maxWidth: 520,
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    shadowColor: '#000000',
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
+  },
+  selectionDockInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  selectionPrimaryBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    gap: 6,
+  },
+  selectionSecondaryBtn: {
+    height: 44,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 13,
+    gap: 6,
+  },
+  selectionDeleteBtn: {
+    height: 44,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 13,
+    gap: 5,
+  },
+  selectionBtnText: {
+    ...fonts.sansSemiBold,
+    fontSize: 13.5,
+    letterSpacing: -0.15,
   },
   playlistsHeaderRow: {
     flexDirection: 'row',

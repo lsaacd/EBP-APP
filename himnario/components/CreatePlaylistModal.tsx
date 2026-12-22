@@ -50,12 +50,15 @@ export interface CreatePlaylistModalProps {
   visible: boolean;
   onClose: () => void;
   onCreate: (name: string, coverUri?: string) => void;
+  /** Optional pill badge shown under the title field (e.g. "5 selected" when creating from Favorites multi-select). */
+  subtitle?: string | null;
 }
 
 export default function CreatePlaylistModal({
   visible,
   onClose,
   onCreate,
+  subtitle,
 }: CreatePlaylistModalProps) {
   const insets = useSafeAreaInsets();
   const { theme, isDarkMode } = useTheme();
@@ -360,6 +363,39 @@ export default function CreatePlaylistModal({
                   style={[styles.titleInput, { color: primaryInk }]}
                 />
               </View>
+
+              {subtitle ? (
+                <View
+                  style={[
+                    styles.subtitlePill,
+                    {
+                      backgroundColor: isDarkMode
+                        ? 'rgba(255,255,255,0.09)'
+                        : 'rgba(110,22,25,0.08)',
+                    },
+                  ]}
+                >
+                  <AppMenuIcon
+                    ios="music.note.list"
+                    android="queue-music"
+                    size={13}
+                    weight="semibold"
+                    color={isDarkMode ? '#F4C7C9' : theme.primary}
+                  />
+                  <Text
+                    style={[
+                      styles.subtitlePillText,
+                      {
+                        color: isDarkMode ? '#F4C7C9' : theme.primary,
+                        fontVariant: ['tabular-nums'],
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {subtitle}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           </Reanimated.View>
         </KeyboardAvoidingView>
@@ -451,5 +487,19 @@ const styles = StyleSheet.create({
     fontSize: 22,
     letterSpacing: -0.3,
     paddingVertical: 4,
+  },
+  subtitlePill: {
+    marginTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  subtitlePillText: {
+    ...fonts.sansSemiBold,
+    fontSize: 13,
+    letterSpacing: -0.1,
   },
 });

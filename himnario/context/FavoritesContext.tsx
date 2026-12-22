@@ -7,7 +7,9 @@ interface FavoritesContextType {
   favoriteIds: string[];
   isFavorite: (id: string) => boolean;
   addFavorite: (id: string) => void;
+  addFavorites: (ids: string[]) => void;
   removeFavorite: (id: string) => void;
+  removeFavorites: (ids: string[]) => void;
   toggleFavorite: (id: string) => void;
   setAllFavorites: (ids: string[]) => void;
 }
@@ -16,7 +18,9 @@ const FavoritesContext = createContext<FavoritesContextType>({
   favoriteIds: [],
   isFavorite: () => false,
   addFavorite: () => {},
+  addFavorites: () => {},
   removeFavorite: () => {},
+  removeFavorites: () => {},
   toggleFavorite: () => {},
   setAllFavorites: () => {},
 });
@@ -52,11 +56,36 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
+  const addFavorites = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    mutatedBeforeHydrateRef.current = true;
+    const prev = favoritesRef.current;
+    const prevSet = new Set(prev);
+    const toAppend = ids.map(String).filter((id) => id && !prevSet.has(id));
+    if (!toAppend.length) return;
+    const next = [...prev, ...Array.from(new Set(toAppend))];
+    favoritesRef.current = next;
+    setFavoriteIds(next);
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+  }, []);
+
   const removeFavorite = useCallback((id: string) => {
     mutatedBeforeHydrateRef.current = true;
     const prev = favoritesRef.current;
     if (!prev.includes(id)) return;
     const next = prev.filter((x) => x !== id);
+    favoritesRef.current = next;
+    setFavoriteIds(next);
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+  }, []);
+
+  const removeFavorites = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    mutatedBeforeHydrateRef.current = true;
+    const removeSet = new Set(ids.map(String));
+    const prev = favoritesRef.current;
+    const next = prev.filter((x) => !removeSet.has(x));
+    if (next.length === prev.length) return;
     favoritesRef.current = next;
     setFavoriteIds(next);
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
@@ -83,7 +112,16 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <FavoritesContext.Provider
-      value={{ favoriteIds, isFavorite, addFavorite, removeFavorite, toggleFavorite, setAllFavorites }}
+      value={{
+        favoriteIds,
+        isFavorite,
+        addFavorite,
+        addFavorites,
+        removeFavorite,
+        removeFavorites,
+        toggleFavorite,
+        setAllFavorites,
+      }}
     >
       {children}
     </FavoritesContext.Provider>

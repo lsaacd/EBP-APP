@@ -14,13 +14,15 @@ export interface Playlist {
 
 interface PlaylistsContextType {
   playlists: Playlist[];
-  createPlaylist: (name: string, coverUri?: string) => Playlist | null;
+  createPlaylist: (name: string, coverUri?: string, initialHymnIds?: string[]) => Playlist | null;
   importPlaylist: (name: string, hymnIds: string[]) => Playlist | null;
   restorePlaylist: (playlist: Playlist) => void;
   deletePlaylist: (id: string) => void;
   updatePlaylistName: (id: string, name: string) => void;
   addHymnToPlaylist: (playlistId: string, hymnId: string) => void;
+  addHymnsToPlaylist: (playlistId: string, hymnIds: string[]) => string[];
   removeHymnFromPlaylist: (playlistId: string, hymnId: string) => void;
+  removeHymnsFromPlaylist: (playlistId: string, hymnIds: string[]) => void;
   isHymnInPlaylist: (playlistId: string, hymnId: string) => boolean;
   setAllPlaylists: (next: Playlist[]) => void;
 }
@@ -33,7 +35,9 @@ const PlaylistsContext = createContext<PlaylistsContextType>({
   deletePlaylist: () => {},
   updatePlaylistName: () => {},
   addHymnToPlaylist: () => {},
+  addHymnsToPlaylist: () => [],
   removeHymnFromPlaylist: () => {},
+  removeHymnsFromPlaylist: () => {},
   isHymnInPlaylist: () => false,
   setAllPlaylists: () => {},
 });
@@ -67,19 +71,29 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
-  const createPlaylist = useCallback((name: string, coverUri?: string): Playlist | null => {
-    const cleanName = name.trim().slice(0, 100);
-    if (!cleanName) return null;
-    const newPlaylist: Playlist = {
-      id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
-      name: cleanName,
-      hymnIds: [],
-      createdAt: Date.now(),
-      ...(coverUri ? { coverUri } : {}),
-    };
-    commitPlaylists(prev => [...prev, newPlaylist]);
-    return newPlaylist;
-  }, [commitPlaylists]);
+  const createPlaylist = useCallback(
+    (name: string, coverUri?: string, initialHymnIds?: string[]): Playlist | null => {
+      const cleanName = name.trim().slice(0, 100);
+      if (!cleanName) return null;
+      const uniqueIds = Array.from(
+        new Set(
+          (Array.isArray(initialHymnIds) ? initialHymnIds : [])
+            .map((id) => String(id).trim())
+            .filter(Boolean),
+        ),
+      ).slice(0, 200);
+      const newPlaylist: Playlist = {
+        id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
+        name: cleanName,
+        hymnIds: uniqueIds,
+        createdAt: Date.now(),
+        ...(coverUri ? { coverUri } : {}),
+      };
+      commitPlaylists(prev => [...prev, newPlaylist]);
+      return newPlaylist;
+    },
+    [commitPlaylists],
+  );
 
   const importPlaylist = useCallback((name: string, hymnIds: string[]): Playlist | null => {
     const cleanName = name.trim().slice(0, 100);
@@ -124,6 +138,25 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
     }));
   }, [commitPlaylists]);
 
+  const addHymnsToPlaylist = useCallback(
+    (playlistId: string, hymnIds: string[]): string[] => {
+      const target = playlistsRef.current.find((p) => p.id === playlistId);
+      if (!target || !hymnIds.length) return [];
+      const existing = new Set(target.hymnIds);
+      const added = Array.from(new Set(hymnIds.map(String))).filter(
+        (id) => id && !existing.has(id),
+      );
+      if (!added.length) return [];
+      commitPlaylists((prev) =>
+        prev.map((p) =>
+          p.id === playlistId ? { ...p, hymnIds: [...p.hymnIds, ...added] } : p,
+        ),
+      );
+      return added;
+    },
+    [commitPlaylists],
+  );
+
   const removeHymnFromPlaylist = useCallback((playlistId: string, hymnId: string) => {
     commitPlaylists(prev => prev.map(p => {
       if (p.id === playlistId) {
@@ -132,6 +165,21 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
       return p;
     }));
   }, [commitPlaylists]);
+
+  const removeHymnsFromPlaylist = useCallback(
+    (playlistId: string, hymnIds: string[]) => {
+      if (!hymnIds.length) return;
+      const removeSet = new Set(hymnIds.map(String));
+      commitPlaylists((prev) =>
+        prev.map((p) =>
+          p.id === playlistId
+            ? { ...p, hymnIds: p.hymnIds.filter((id) => !removeSet.has(id)) }
+            : p,
+        ),
+      );
+    },
+    [commitPlaylists],
+  );
 
   const isHymnInPlaylist = useCallback((playlistId: string, hymnId: string) => {
     const playlist = playlists.find(p => p.id === playlistId);
@@ -151,7 +199,9 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
       deletePlaylist,
       updatePlaylistName,
       addHymnToPlaylist,
+      addHymnsToPlaylist,
       removeHymnFromPlaylist,
+      removeHymnsFromPlaylist,
       isHymnInPlaylist,
       setAllPlaylists,
     }}>
