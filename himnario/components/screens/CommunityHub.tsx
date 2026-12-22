@@ -40,9 +40,7 @@ import { useAuth, computeUserInitials } from '../../context/AuthContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { useFriends } from '../../utils/friendsStore';
 import { useNotifications } from '../../utils/notificationsStore';
-import { useApprovedChoirs } from '../../utils/choirsStore';
 import { useCommunityApi } from '../../utils/communityApi';
-import { MINISTRIES, choirDisplayName } from '../../data/communityRules';
 import { churchDisplayName } from '../../utils/churchName';
 import * as Haptics from '../../utils/haptics';
 import TemploMayorArtwork from '../TemploMayorArtwork';
@@ -172,7 +170,7 @@ export default function CommunityHub() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { theme, isDarkMode } = useTheme();
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
   const { user, openAuthSheet } = useAuth();
   const { currentHymnId, showFullPlayer } = useNowPlaying();
   const {
@@ -184,10 +182,8 @@ export default function CommunityHub() {
     unreadCount: notificationsUnread,
     refreshIfStale: refreshNotifications,
   } = useNotifications();
-  const { bySlug: choirsBySlug } = useApprovedChoirs();
   const api = useCommunityApi();
 
-  const es = language !== 'en';
   const scrollViewRef = useRef<any>(null);
   const mapRef = useRef<MapView | null>(null);
   const carouselTouchActiveRef = useRef(false);
@@ -384,16 +380,6 @@ export default function CommunityHub() {
     ? 'rgba(255,255,255,0.09)'
     : 'rgba(60,60,67,0.12)';
 
-  const ministryLabel =
-    (user?.ministry &&
-      (MINISTRIES as Record<string, [string, string]>)[user.ministry]?.[es ? 0 : 1]) ||
-    t.accountNotSet;
-  const choirLabel =
-    (user?.choir && choirDisplayName(user.choir, es, choirsBySlug)) ||
-    t.accountNotSet;
-  const churchLabel =
-    (user?.churchName ? churchDisplayName(user.churchName) : '') ||
-    t.accountNotSet;
   const isAdmin =
     Boolean(user) &&
     user!.role === 'admin' &&
@@ -417,12 +403,12 @@ export default function CommunityHub() {
     router.push(`/my-profile/${section}` as any);
   };
 
-  const openSelfPreview = (mode: 'friend' | 'public') => {
+  const openSelfProfile = () => {
     if (!user) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     router.push({
       pathname: '/member/[id]',
-      params: { id: user.id, preview: mode },
+      params: { id: user.id },
     } as any);
   };
 
@@ -430,27 +416,20 @@ export default function CommunityHub() {
   const userInitials = user
     ? user.initials || computeUserInitials(user.displayName, user.email)
     : '';
-  const hasDirectoryVisibility = Boolean(
-    user &&
-      (user.showChurchLocation ||
-        user.suggestToChurchMembers ||
-        user.directoryVisibleToAll),
-  );
-  const visibilityPart = !hasDirectoryVisibility
-    ? t.churchTabProfileHiddenDirectory
-    : user?.churchName
-      ? t.churchTabProfileVisibleIn.replace('{church}', churchDisplayName(user.churchName))
-      : t.churchTabProfileVisibleGeneral;
-  const favoritesPart = user?.shareFavoritesWithFriends
-    ? t.churchTabProfileFavoritesOn
-    : t.churchTabProfileFavoritesOff;
-  const liveVisibilityLine = `${visibilityPart} · ${favoritesPart}`;
-  const friendsRowDetail =
+  const friendsSummary =
     friendsLists.incoming.length > 0
       ? friendsLists.incoming.length === 1
         ? t.friendsPendingSubtitle_one
         : t.friendsPendingSubtitle_other.replace('{n}', String(friendsLists.incoming.length))
-      : String(friendsLists.friends.length);
+      : friendsLists.friends.length === 1
+        ? t.profileFriendsCount_one.replace('{n}', '1')
+        : t.profileFriendsCount_other.replace('{n}', String(friendsLists.friends.length));
+  const profileCompactSubtitle = [
+    user?.churchName ? churchDisplayName(user.churchName) : null,
+    friendsSummary,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const sharedRowProps = {
     isDarkMode,
@@ -519,6 +498,44 @@ export default function CommunityHub() {
               >
                 {t.tabChurch}
               </Text>
+              {user ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t.notificationsTitle}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    openProfileSection('notifications');
+                  }}
+                  style={({ pressed }) => [
+                    styles.heroBellBtn,
+                    {
+                      backgroundColor: isDarkMode
+                        ? 'rgba(255,255,255,0.14)'
+                        : 'rgba(255,255,255,0.72)',
+                      borderColor: isDarkMode
+                        ? 'rgba(255,255,255,0.20)'
+                        : 'rgba(92,53,56,0.12)',
+                      opacity: pressed ? 0.72 : 1,
+                    },
+                  ]}
+                >
+                  <AppMenuIcon
+                    ios="bell"
+                    android="notifications-none"
+                    size={19}
+                    containerSize={22}
+                    weight="semibold"
+                    color={isDarkMode ? '#FFFFFF' : '#5C3538'}
+                  />
+                  {notificationsUnread > 0 ? (
+                    <View style={styles.heroBellBadge}>
+                      <Text style={styles.heroBellBadgeText}>
+                        {notificationsUnread > 9 ? '9+' : String(notificationsUnread)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              ) : null}
             </View>
 
             <Pressable
@@ -714,11 +731,11 @@ export default function CommunityHub() {
             }}
           />
 
-          {/* 3. Unified Profile + Amistades + Notificaciones Card (or Guest Sign-In Card) */}
+          {/* 3. Single Concise Profile Entry Card (Profile, Friends & Edit Profile live cleanly inside) */}
           {user ? (
             <>
               <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>
-                {t.communitySectionTitle}
+                {t.myProfileTitle}
               </Text>
               <View
                 style={[
@@ -727,9 +744,9 @@ export default function CommunityHub() {
                 ]}
               >
                 <Pressable
-                  onPress={() => openSelfPreview('friend')}
+                  onPress={openSelfProfile}
                   accessibilityRole="button"
-                  accessibilityLabel={t.profileViewAsAction}
+                  accessibilityLabel={t.myProfileTitle}
                   style={({ pressed }) => [
                     styles.profilePreviewTop,
                     pressed && { backgroundColor: pressedRowBg },
@@ -738,7 +755,7 @@ export default function CommunityHub() {
                   <UserAvatar
                     uri={user.avatarUrl}
                     initials={userInitials}
-                    size={44}
+                    size={46}
                     fontSize={16}
                     backgroundColor={isDarkMode ? '#2A2527' : theme.primary}
                     textColor="#FFFFFF"
@@ -765,9 +782,16 @@ export default function CommunityHub() {
                       numberOfLines={1}
                       style={[styles.profilePreviewSub, { color: mutedColor }]}
                     >
-                      {liveVisibilityLine}
+                      {profileCompactSubtitle}
                     </Text>
                   </View>
+                  {friendsBadge > 0 ? (
+                    <View style={styles.rowBadge}>
+                      <Text style={styles.rowBadgeText}>
+                        {friendsBadge > 99 ? '99+' : String(friendsBadge)}
+                      </Text>
+                    </View>
+                  ) : null}
                   <AppMenuIcon
                     ios="chevron.right"
                     android="chevron-right"
@@ -777,67 +801,6 @@ export default function CommunityHub() {
                     color={chevronColor}
                   />
                 </Pressable>
-
-                <HubRow
-                  title={t.friendsTitle}
-                  iosIcon="person.2"
-                  androidIcon="people-outline"
-                  detail={friendsRowDetail}
-                  badgeCount={friendsBadge}
-                  onPress={() => openProfileSection('friends')}
-                  {...sharedRowProps}
-                />
-                <HubRow
-                  title={t.notificationsTitle}
-                  iosIcon="bell"
-                  androidIcon="notifications-outline"
-                  badgeCount={notificationsUnread}
-                  onPress={() => openProfileSection('notifications')}
-                  {...sharedRowProps}
-                />
-              </View>
-
-              <Text style={[styles.sectionHeader, { color: sectionLabelColor }]}>
-                {t.churchTabServiceSection}
-              </Text>
-              <View
-                style={[
-                  styles.cardGroup,
-                  { backgroundColor: cardBg, borderColor: cardBorder },
-                ]}
-              >
-                <HubRow
-                  title={t.profileMyChurch}
-                  iosIcon="building.columns"
-                  androidIcon="account-balance"
-                  detail={churchLabel}
-                  onPress={() => openProfileSection('church-location')}
-                  isFirst
-                  {...sharedRowProps}
-                />
-                <HubRow
-                  title={t.profileMinistry}
-                  iosIcon="person.text.rectangle"
-                  androidIcon="badge"
-                  detail={ministryLabel}
-                  onPress={() => openProfileSection('ministry')}
-                  {...sharedRowProps}
-                />
-                <HubRow
-                  title={t.profileChoir}
-                  iosIcon="music.note.list"
-                  androidIcon="queue-music"
-                  detail={choirLabel}
-                  onPress={() => openProfileSection('choir')}
-                  {...sharedRowProps}
-                />
-                <HubRow
-                  title={t.profileBlocked}
-                  iosIcon="hand.raised"
-                  androidIcon="block"
-                  onPress={() => openProfileSection('blocks')}
-                  {...sharedRowProps}
-                />
               </View>
             </>
           ) : (
@@ -1001,6 +964,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
+  },
+  heroBellBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroBellBadge: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    backgroundColor: '#D64545',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroBellBadgeText: {
+    ...fonts.sansBold,
+    fontSize: 10,
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
   },
   heroScreenTitle: {
     ...fonts.roundedBold,

@@ -1,17 +1,12 @@
 /**
- * MemberProfileScreen — Clean, easy-to-navigate user profile screen.
+ * MemberProfileScreen — Clean, concise user profile modeled on calm devotional & Instagram clarity.
  *
- * Layout modeled for clarity and calm devotional hierarchy:
- * - Full-bleed adaptive misty-horizon editorial banner (cross-free SVG) with floating
- *   circular Liquid Glass `<` Back and `···` More controls
- * - Left-aligned overlapping circular avatar with verified Obispo seal / self edit badge
- * - Left-aligned crisp Name, compact role badge, and single scannable church/location line
- * - Single primary full-width action pill (`Edit Profile` / `Add Friend` / `Friends ✓` / `Accept`)
- *   paired with a circular Share button opening the native iOS/Android Share Sheet
- * - Optional compact native iOS SwiftUI `Como amistad | Como público` self-preview bar (`isSelf`)
- * - Unified tappable stats card (`Favorites` · `Friends` · `Church`)
- * - Full-width editorial underline tab bar (`Favorites N` · `Friends N` · `Church`)
- * - Calm list views + soft circular-icon empty states + inline filter only for long lists (> 6)
+ * - Full-bleed warm Sacred Ink misty-horizon banner with floating Liquid Glass `<` Back,
+ *   Notification bell (self), and `···` More buttons
+ * - Left-aligned overlapping avatar, bold Name, and 1-line role · church subtitle
+ * - Equal 2-button action bar (`Edit Profile` · `Share Profile`) for self, or primary friend CTA + Share
+ * - Tappable 3-column stats card (`Favorites` · `Friends` → Friends list · `Church`)
+ * - Clean underline content tabs (`Favorites` · `Church` for self; `Favorites` · `Friends` · `Church` for others)
  */
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
@@ -51,13 +46,14 @@ import { useNowPlaying } from '../../context/NowPlayingContext';
 import { fonts } from '../../theme/theme';
 import { useCommunityApi, communityError } from '../../utils/communityApi';
 import {
-  memberSinceLabel,
   parseFriendFavorites,
   parseFriendStatus,
   type ChurchMemberProfile,
   type FriendStatus,
 } from '../../utils/friends';
 import { useFriends } from '../../utils/friendsStore';
+import { useNotifications } from '../../utils/notificationsStore';
+import { useAvatarPicker } from '../../utils/useAvatarPicker';
 import {
   buildInitialMemberProfile,
   loadCachedMemberProfile,
@@ -72,7 +68,6 @@ import { churchDisplayName, servantDisplayName } from '../../utils/churchName';
 import { getNextServiceSummary, parseServiceTimes } from '../../utils/churchSchedule';
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../../data/alabanzasEnglish';
-import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
 import { profileShareUrl as buildProfileShareUrl } from '../../utils/deepLinks';
 import { showSuccessToast } from '../../utils/toast';
 import AppMenuIcon from '../../components/AppMenuIcon';
@@ -81,7 +76,6 @@ import UserAvatar from '../../components/UserAvatar';
 import * as Haptics from '../../utils/haptics';
 
 type ProfileTab = 'favorites' | 'friends' | 'church';
-type PreviewAudience = 'friend' | 'public';
 
 type EmbeddedChurch = {
   id: string;
@@ -185,10 +179,8 @@ function ProfileCoverBanner({ isDarkMode, height }: { isDarkMode: boolean; heigh
 }
 
 export default function MemberProfileScreen() {
-  const params = useLocalSearchParams<{ id?: string; preview?: string }>();
+  const params = useLocalSearchParams<{ id?: string }>();
   const memberId = typeof params.id === 'string' ? params.id.trim() : '';
-  const initialPreview: PreviewAudience =
-    params.preview === 'public' ? 'public' : 'friend';
 
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -205,16 +197,16 @@ export default function MemberProfileScreen() {
     accept: acceptFriendRequest,
     remove: removeFriendLink,
   } = useFriends();
+  const { unreadCount: notificationsUnread } = useNotifications();
+  const { updatingAvatar, openAvatarMenu } = useAvatarPicker();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
 
   const es = language !== 'en';
   const isIOS = Platform.OS === 'ios';
-  const swiftUI = isIOS ? getExpoSwiftUI() : null;
   const isAdmin =
     user?.role === 'admin' && user.email.toLowerCase() === ADMIN_EMAIL;
   const isSelf = Boolean(user && memberId && user.id === memberId);
 
-  const [previewAs, setPreviewAs] = useState<PreviewAudience>(initialPreview);
   const [profile, setProfile] = useState<CachedMemberProfile | null>(() =>
     memberId ? buildInitialMemberProfile(user?.id, memberId) : null,
   );
@@ -400,7 +392,6 @@ export default function MemberProfileScreen() {
   );
 
   useEffect(() => {
-    setPreviewAs(initialPreview);
     setDidSetInitialTab(false);
     setSearchQuery('');
     const initial = memberId ? buildInitialMemberProfile(user?.id, memberId) : null;
@@ -408,16 +399,10 @@ export default function MemberProfileScreen() {
     setLoading(!initial && !isSelf);
     setOfflineMode(false);
     void loadMemberData(false);
-  }, [initialPreview, isSelf, loadMemberData, memberId, user?.id]);
+  }, [isSelf, loadMemberData, memberId, user?.id]);
 
-  // Effective profile respecting live privacy toggles in self-preview mode
   const effective = useMemo(() => {
     if (isSelf && user) {
-      const showChurchByPrivacy =
-        previewAs === 'friend' || user.showChurchLocation === true;
-      const showFavsByPrivacy =
-        previewAs === 'friend' && user.shareFavoritesWithFriends !== false;
-      const showFriendsByPrivacy = user.showFriendsList !== false;
       const myFriendsAsMembers: ChurchMemberProfile[] = myFriendsLists.friends.map(
         (f) => ({ ...f, friendStatus: 'friends' as const }),
       );
@@ -430,19 +415,15 @@ export default function MemberProfileScreen() {
         choir: user.choir,
         badgeVerified: user.badgeVerified && user.ministry === 'obispo',
         memberSince: profile?.memberSince ?? null,
-        churchId: showChurchByPrivacy ? user.churchId : null,
-        churchName: showChurchByPrivacy ? user.churchName : null,
-        location: showChurchByPrivacy ? user.location : null,
-        friendStatus: (previewAs === 'friend' ? 'friends' : 'none') as FriendStatus,
-        friendCount: profile?.friendCount ?? myFriendsLists.friends.length,
-        friendsVisible: showFriendsByPrivacy,
-        friends: showFriendsByPrivacy
-          ? profile?.friends.length
-            ? profile.friends
-            : myFriendsAsMembers
-          : [],
-        favoritesShared: showFavsByPrivacy,
-        favorites: showFavsByPrivacy ? myFavoriteIds : [],
+        churchId: user.churchId,
+        churchName: user.churchName,
+        location: user.location,
+        friendStatus: 'friends' as FriendStatus,
+        friendCount: myFriendsLists.friends.length || (profile?.friendCount ?? 0),
+        friendsVisible: true,
+        friends: myFriendsAsMembers.length > 0 ? myFriendsAsMembers : (profile?.friends ?? []),
+        favoritesShared: true,
+        favorites: myFavoriteIds,
       };
     }
     if (!profile) return null;
@@ -472,13 +453,13 @@ export default function MemberProfileScreen() {
           ? profile.favorites
           : [],
     };
-  }, [isSelf, myFavoriteIds, myFriendsLists.friends, previewAs, profile, user]);
+  }, [isSelf, myFavoriteIds, myFriendsLists.friends, profile, user]);
 
   useEffect(() => {
     if (!effective || didSetInitialTab) return;
-    setActiveTab(effective.favoritesShared ? 'favorites' : 'friends');
+    setActiveTab(isSelf || effective.favoritesShared ? 'favorites' : 'friends');
     setDidSetInitialTab(true);
-  }, [didSetInitialTab, effective]);
+  }, [didSetInitialTab, effective, isSelf]);
 
   const targetChurchId = effective?.churchId ?? null;
   useEffect(() => {
@@ -551,9 +532,7 @@ export default function MemberProfileScreen() {
     ? churchDisplayName(effective.churchName)
     : '';
   const hasChurchTab = Boolean(churchLabel || effective?.churchId);
-  const sinceLabel = effective?.memberSince
-    ? memberSinceLabel(effective.memberSince, es)
-    : '';
+  const showChurchTab = isSelf || hasChurchTab;
   const ministryLabel =
     effective?.ministry
       ? (MINISTRIES as Record<string, [string, string]>)[effective.ministry]?.[
@@ -565,10 +544,13 @@ export default function MemberProfileScreen() {
     : null;
 
   useEffect(() => {
-    if (activeTab === 'church' && !hasChurchTab) {
+    if (activeTab === 'church' && !showChurchTab) {
       setActiveTab(effective?.favoritesShared ? 'favorites' : 'friends');
     }
-  }, [activeTab, effective?.favoritesShared, hasChurchTab]);
+    if (activeTab === 'friends' && isSelf) {
+      setActiveTab('favorites');
+    }
+  }, [activeTab, effective?.favoritesShared, isSelf, showChurchTab]);
 
   const profileShareUrl = buildProfileShareUrl(effective?.id || memberId);
 
@@ -935,29 +917,25 @@ export default function MemberProfileScreen() {
       : `${t.churchNextService}: ${es ? next.dayShortEs : next.dayShortEn} ${next.startClock}`;
   }, [churchScheduleRows, es, t.churchNextService, t.churchToday]);
 
-  // Single concise role pill above name (e.g. Obispo / Ministro / Coro Filadelfia)
-  const roleBadgeText = ministryLabel || choirLabel || null;
-  // Clean 1–2 line subtitle combining secondary details cleanly without chip clutter
+  // Single clean 1-line subtitle directly under the display name (no stacked pills or date noise)
   const subtitleParts = [
-    ministryLabel && choirLabel ? choirLabel : null,
+    ministryLabel,
+    choirLabel,
     churchLabel || cleanLocation || null,
-    sinceLabel || null,
   ].filter(Boolean);
   const subtitleText = subtitleParts.join(' · ');
 
-  const tabItems: { key: ProfileTab; label: string; count?: number | null }[] = [
-    {
-      key: 'favorites',
-      label: t.profileTabFavorites,
-      count: effective?.favoritesShared ? knownFavorites.length : null,
-    },
-    {
-      key: 'friends',
-      label: t.profileTabFriends,
-      count: effective?.friendsVisible ? effective.friendCount : null,
-    },
-    ...(hasChurchTab ? [{ key: 'church' as const, label: t.profileTabChurch }] : []),
-  ];
+  // Own profile keeps only Favorites | Church tabs (Friends opens directly from the stats card like Instagram)
+  const tabItems: { key: ProfileTab; label: string }[] = isSelf
+    ? [
+        { key: 'favorites', label: t.profileTabFavorites },
+        { key: 'church', label: t.profileTabChurch },
+      ]
+    : [
+        { key: 'favorites', label: t.profileTabFavorites },
+        { key: 'friends', label: t.profileTabFriends },
+        ...(hasChurchTab ? [{ key: 'church' as const, label: t.profileTabChurch }] : []),
+      ];
 
   const showInlineFilter =
     (activeTab === 'favorites' &&
@@ -1014,35 +992,79 @@ export default function MemberProfileScreen() {
         </GlassSurface>
 
         {effective ? (
-          <GlassSurface
-            isInteractive
-            forceDark
-            glassEffectStyle="regular"
-            intensity={56}
-            style={[
-              styles.topCircleGlass,
-              !isIOS && {
-                backgroundColor: 'rgba(20,20,22,0.48)',
-                overflow: 'hidden',
-              },
-            ]}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t.churchMoreActions}
-              onPress={openMoreMenu}
-              style={({ pressed }) => [styles.topCircleHit, pressed && { opacity: 0.68 }]}
+          <View style={styles.topRightRow}>
+            {isSelf ? (
+              <GlassSurface
+                isInteractive
+                forceDark
+                glassEffectStyle="regular"
+                intensity={56}
+                style={[
+                  styles.topCircleGlass,
+                  !isIOS && {
+                    backgroundColor: 'rgba(20,20,22,0.48)',
+                    overflow: 'hidden',
+                  },
+                ]}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t.notificationsTitle}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    router.push('/my-profile/notifications' as any);
+                  }}
+                  style={({ pressed }) => [styles.topCircleHit, pressed && { opacity: 0.68 }]}
+                >
+                  <AppMenuIcon
+                    ios="bell"
+                    android="notifications-none"
+                    color="#FFFFFF"
+                    size={19}
+                    containerSize={24}
+                    weight="semibold"
+                  />
+                  {notificationsUnread > 0 ? (
+                    <View style={styles.topBellBadge}>
+                      <Text style={styles.topBellBadgeText}>
+                        {notificationsUnread > 9 ? '9+' : String(notificationsUnread)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              </GlassSurface>
+            ) : null}
+
+            <GlassSurface
+              isInteractive
+              forceDark
+              glassEffectStyle="regular"
+              intensity={56}
+              style={[
+                styles.topCircleGlass,
+                !isIOS && {
+                  backgroundColor: 'rgba(20,20,22,0.48)',
+                  overflow: 'hidden',
+                },
+              ]}
             >
-              <AppMenuIcon
-                ios="ellipsis"
-                android="more-horiz"
-                color="#FFFFFF"
-                size={20}
-                containerSize={24}
-                weight="semibold"
-              />
-            </Pressable>
-          </GlassSurface>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.churchMoreActions}
+                onPress={openMoreMenu}
+                style={({ pressed }) => [styles.topCircleHit, pressed && { opacity: 0.68 }]}
+              >
+                <AppMenuIcon
+                  ios="ellipsis"
+                  android="more-horiz"
+                  color="#FFFFFF"
+                  size={20}
+                  containerSize={24}
+                  weight="semibold"
+                />
+              </Pressable>
+            </GlassSurface>
+          </View>
         ) : (
           <View style={styles.topCircleGlass} />
         )}
@@ -1109,7 +1131,7 @@ export default function MemberProfileScreen() {
                   onPress={() => {
                     Haptics.selectionAsync();
                     if (isSelf && !effective.avatarUrl) {
-                      router.push('/my-profile/account-edit' as any);
+                      openAvatarMenu();
                     } else if (effective.avatarUrl) {
                       setAvatarLightboxOpen(true);
                     }
@@ -1148,14 +1170,15 @@ export default function MemberProfileScreen() {
                   ) : isSelf ? (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={t.profileEditButton}
+                      accessibilityLabel={t.avatarChangeAction}
+                      disabled={updatingAvatar}
                       onPress={() => {
                         Haptics.selectionAsync();
-                        router.push('/my-profile/account-edit' as any);
+                        openAvatarMenu();
                       }}
                       style={[
                         styles.avatarEditBadge,
-                        { backgroundColor: softFill, borderColor: bg },
+                        { backgroundColor: softFill, borderColor: bg, opacity: updatingAvatar ? 0.6 : 1 },
                       ]}
                     >
                       <AppMenuIcon
@@ -1188,15 +1211,6 @@ export default function MemberProfileScreen() {
                 </Pressable>
               ) : null}
 
-              {/* Optional single calm role pill (mirrors "Verified Voice") */}
-              {roleBadgeText ? (
-                <View style={[styles.roleBadge, { backgroundColor: softAccentFill }]}>
-                  <Text style={[styles.roleBadgeText, { color: accentColor }]}>
-                    {roleBadgeText}
-                  </Text>
-                </View>
-              ) : null}
-
               <Text style={[styles.displayName, { color: primaryInk }]}>
                 {effective.name}
               </Text>
@@ -1207,33 +1221,56 @@ export default function MemberProfileScreen() {
                   onPress={handleOpenChurchOnMap}
                   style={({ pressed }) => [pressed && effective.churchId ? { opacity: 0.7 } : null]}
                 >
-                  <Text style={[styles.subtitleText, { color: mutedText }]}>
+                  <Text style={[styles.subtitleText, { color: mutedText }]} numberOfLines={2}>
                     {subtitleText}
                   </Text>
                 </Pressable>
               ) : null}
 
-              {/* 3. Primary Full-Width Action Pill + Circular Share Button */}
+              {/* 3. Clean Action Bar (Equal 2-button Instagram row for self, CTA + Share for others) */}
               <View style={styles.actionRow}>
                 {isSelf ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      router.push('/my-profile/account-edit' as any);
-                    }}
-                    style={({ pressed }) => [
-                      styles.primaryPillBtn,
-                      {
-                        backgroundColor: softFill,
-                        opacity: pressed ? 0.78 : 1,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.primaryPillText, { color: primaryInk }]}>
-                      {t.profileEditButton}
-                    </Text>
-                  </Pressable>
+                  <>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        router.push('/my-profile/account-edit' as any);
+                      }}
+                      style={({ pressed }) => [
+                        styles.equalActionBtn,
+                        {
+                          backgroundColor: softFill,
+                          opacity: pressed ? 0.76 : 1,
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.equalActionText, { color: primaryInk }]}
+                      >
+                        {t.profileEditButton}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => void handleShareProfile()}
+                      style={({ pressed }) => [
+                        styles.equalActionBtn,
+                        {
+                          backgroundColor: softFill,
+                          opacity: pressed ? 0.76 : 1,
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.equalActionText, { color: primaryInk }]}
+                      >
+                        {t.profileShareProfile}
+                      </Text>
+                    </Pressable>
+                  </>
                 ) : effective.friendStatus === 'friends' ? (
                   <Pressable
                     disabled={friendBusy}
@@ -1384,114 +1421,34 @@ export default function MemberProfileScreen() {
                   </Pressable>
                 )}
 
-                {/* Companion Circular Share Button (Native Share Sheet) */}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t.profileShareProfile}
-                  onPress={() => void handleShareProfile()}
-                  style={({ pressed }) => [
-                    styles.circleOutlineBtn,
-                    {
-                      borderColor: hairline,
-                      backgroundColor: cardBg,
-                      opacity: pressed ? 0.68 : 1,
-                    },
-                  ]}
-                >
-                  <AppMenuIcon
-                    ios="square.and.arrow.up"
-                    android="share"
-                    color={primaryInk}
-                    size={18}
-                    containerSize={22}
-                    weight="medium"
-                  />
-                </Pressable>
+                {/* Companion Circular Share Button (Only for other members; self uses 2-button bar) */}
+                {!isSelf ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t.profileShareProfile}
+                    onPress={() => void handleShareProfile()}
+                    style={({ pressed }) => [
+                      styles.circleOutlineBtn,
+                      {
+                        borderColor: hairline,
+                        backgroundColor: cardBg,
+                        opacity: pressed ? 0.68 : 1,
+                      },
+                    ]}
+                  >
+                    <AppMenuIcon
+                      ios="square.and.arrow.up"
+                      android="share"
+                      color={primaryInk}
+                      size={18}
+                      containerSize={22}
+                      weight="medium"
+                    />
+                  </Pressable>
+                ) : null}
               </View>
 
-              {/* 4. Compact Self-Preview Switcher (ONLY when previewing own profile) */}
-              {isSelf && user ? (
-                <View style={styles.previewControlWrap}>
-                  {swiftUI?.ui.Picker ? (() => {
-                    const { Host, Picker: SwiftPicker, Text: SwiftText } = swiftUI.ui;
-                    const { pickerStyle, tag } = swiftUI.modifiers;
-                    return (
-                      <Host
-                        style={styles.nativeSegmentedHost}
-                        colorScheme={isDarkMode ? 'dark' : 'light'}
-                        seedColor={accentColor}
-                      >
-                        <SwiftPicker
-                          label={t.profilePreviewAsFriend}
-                          selection={previewAs}
-                          onSelectionChange={(next) => {
-                            if (
-                              (next === 'friend' || next === 'public') &&
-                              next !== previewAs
-                            ) {
-                              Haptics.selectionAsync();
-                              setPreviewAs(next);
-                            }
-                          }}
-                          modifiers={[pickerStyle('segmented')]}
-                        >
-                          <SwiftText modifiers={[tag('friend')]}>
-                            {t.profilePreviewAsFriend}
-                          </SwiftText>
-                          <SwiftText modifiers={[tag('public')]}>
-                            {t.profilePreviewAsPublic}
-                          </SwiftText>
-                        </SwiftPicker>
-                      </Host>
-                    );
-                  })() : (
-                    <View
-                      accessibilityRole="tablist"
-                      style={[
-                        styles.fallbackSegmentTrack,
-                        { backgroundColor: softFill },
-                      ]}
-                    >
-                      {(['friend', 'public'] as const).map((mode) => {
-                        const active = previewAs === mode;
-                        return (
-                          <Pressable
-                            key={mode}
-                            accessibilityRole="tab"
-                            accessibilityState={{ selected: active }}
-                            onPress={() => {
-                              if (previewAs === mode) return;
-                              Haptics.selectionAsync();
-                              setPreviewAs(mode);
-                            }}
-                            style={[
-                              styles.fallbackSegmentPill,
-                              active && {
-                                backgroundColor: isDarkMode ? '#2C2C2E' : '#FFFFFF',
-                              },
-                            ]}
-                          >
-                            <Text
-                              numberOfLines={1}
-                              style={{
-                                ...fonts.sansSemiBold,
-                                fontSize: 13,
-                                color: active ? primaryInk : mutedText,
-                              }}
-                            >
-                              {mode === 'friend'
-                                ? t.profilePreviewAsFriend
-                                : t.profilePreviewAsPublic}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  )}
-                </View>
-              ) : null}
-
-              {/* 5. Clean Unified Stats Card (Tap any column to jump directly to its tab) */}
+              {/* 4. Clean Unified Stats Card (Tap Friends on own profile -> opens Friends list) */}
               <View
                 style={[
                   styles.statsCard,
@@ -1527,13 +1484,25 @@ export default function MemberProfileScreen() {
 
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => switchTab('friends')}
+                  onPress={() => {
+                    if (isSelf) {
+                      Haptics.selectionAsync();
+                      router.push('/my-profile/friends' as any);
+                    } else {
+                      switchTab('friends');
+                    }
+                  }}
                   style={({ pressed }) => [styles.statCol, pressed && { opacity: 0.65 }]}
                 >
                   {effective.friendsVisible ? (
-                    <Text style={[styles.statValue, { color: primaryInk }]}>
-                      {effective.friendCount}
-                    </Text>
+                    <View style={styles.statValueRow}>
+                      <Text style={[styles.statValue, { color: primaryInk }]}>
+                        {effective.friendCount}
+                      </Text>
+                      {isSelf && myFriendsLists.incoming.length > 0 ? (
+                        <View style={styles.statAlertDot} />
+                      ) : null}
+                    </View>
                   ) : (
                     <View style={styles.statIconWrap}>
                       <AppMenuIcon
@@ -1549,7 +1518,7 @@ export default function MemberProfileScreen() {
                   </Text>
                 </Pressable>
 
-                {hasChurchTab ? (
+                {showChurchTab ? (
                   <>
                     <View style={[styles.statDivider, { backgroundColor: hairline }]} />
                     <Pressable
@@ -1572,7 +1541,7 @@ export default function MemberProfileScreen() {
               </View>
             </View>
 
-            {/* 6. Full-Width Editorial Underline Tab Bar (`Favorites N` · `Friends N` · `Church`) */}
+            {/* 5. Full-Width Editorial Underline Tab Bar */}
             <View
               accessibilityRole="tablist"
               style={[styles.underlineTabBar, { borderBottomColor: hairline }]}
@@ -1598,16 +1567,6 @@ export default function MemberProfileScreen() {
                       >
                         {tabItem.label}
                       </Text>
-                      {typeof tabItem.count === 'number' && tabItem.count > 0 ? (
-                        <Text
-                          style={[
-                            styles.underlineTabCount,
-                            { color: active ? accentColor : mutedText },
-                          ]}
-                        >
-                          {tabItem.count}
-                        </Text>
-                      ) : null}
                     </View>
                     <View
                       style={[
@@ -1775,65 +1734,9 @@ export default function MemberProfileScreen() {
               </Animated.View>
             ) : null}
 
-            {/* ── Tab 2: Friends ── */}
-            {activeTab === 'friends' ? (
+            {/* ── Tab 2: Friends (Other members only; own Friends opens via stats card) ── */}
+            {activeTab === 'friends' && !isSelf ? (
               <Animated.View key="tab-friends" entering={FadeIn.duration(150)}>
-                {isSelf && user ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      router.push('/my-profile/friends' as any);
-                    }}
-                    style={({ pressed }) => [
-                      styles.manageFriendsRow,
-                      {
-                        backgroundColor: surfaceBg,
-                        borderColor: hairline,
-                        opacity: pressed ? 0.76 : 1,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.manageFriendsIcon,
-                        { backgroundColor: softAccentFill },
-                      ]}
-                    >
-                      <AppMenuIcon
-                        ios="person.badge.plus"
-                        android="person-add"
-                        color={accentColor}
-                        size={16}
-                      />
-                    </View>
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.manageFriendsText, { color: primaryInk }]}
-                    >
-                      {t.friendsAdd}
-                    </Text>
-                    {myFriendsLists.incoming.length > 0 ? (
-                      <View
-                        style={[
-                          styles.pendingPill,
-                          { backgroundColor: theme.primary },
-                        ]}
-                      >
-                        <Text style={styles.pendingPillText}>
-                          {myFriendsLists.incoming.length}
-                        </Text>
-                      </View>
-                    ) : null}
-                    <AppMenuIcon
-                      ios="chevron.right"
-                      android="chevron-right"
-                      color={subtleChevron}
-                      size={12.5}
-                      weight="semibold"
-                    />
-                  </Pressable>
-                ) : null}
                 {!user ? (
                   <View style={styles.emptyWrap}>
                     <View style={[styles.emptyIconCircle, { backgroundColor: softAccentFill }]}>
@@ -1970,12 +1873,43 @@ export default function MemberProfileScreen() {
             ) : null}
 
             {/* ── Tab 3: Church ── */}
-            {activeTab === 'church' && hasChurchTab ? (
+            {activeTab === 'church' && showChurchTab ? (
               <Animated.View
                 key="tab-church"
                 entering={FadeIn.duration(150)}
                 style={styles.churchTabWrap}
               >
+                {!hasChurchTab ? (
+                  <View style={styles.emptyWrap}>
+                    <View style={[styles.emptyIconCircle, { backgroundColor: softAccentFill }]}>
+                      <AppMenuIcon
+                        ios="building.columns"
+                        android="account-balance"
+                        color={accentColor}
+                        size={26}
+                      />
+                    </View>
+                    <Text style={[styles.emptyBody, { color: mutedText }]}>
+                      {t.friendsNoChurchBody}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        router.push('/my-profile/church-location' as any);
+                      }}
+                      style={({ pressed }) => [
+                        styles.emptyCtaPill,
+                        { backgroundColor: primaryBtnBg, opacity: pressed ? 0.85 : 1 },
+                      ]}
+                    >
+                      <Text style={{ ...fonts.sansSemiBold, fontSize: 14, color: primaryBtnInk }}>
+                        {t.friendsChooseChurchCta}
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                <>
                 <View
                   style={[
                     styles.churchCard,
@@ -2156,6 +2090,8 @@ export default function MemberProfileScreen() {
                     ) : null}
                   </View>
                 ) : null}
+                </>
+                )}
               </Animated.View>
             ) : null}
           </>
@@ -2214,6 +2150,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 8,
   },
+  topRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   topCircleGlass: {
     width: 40,
     height: 40,
@@ -2225,6 +2166,24 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  topBellBadge: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    backgroundColor: '#D64545',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topBellBadgeText: {
+    ...fonts.sansBold,
+    fontSize: 10,
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
   },
   profileHeaderSection: {
     paddingHorizontal: 20,
@@ -2307,7 +2266,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 16,
+    marginTop: 14,
+  },
+  equalActionBtn: {
+    flex: 1,
+    height: 40,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  equalActionText: {
+    ...fonts.sansSemiBold,
+    fontSize: 14.5,
+    letterSpacing: -0.15,
   },
   primaryPillBtn: {
     flex: 1,
@@ -2385,6 +2359,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 8,
     gap: 2,
+  },
+  statValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  statAlertDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#D64545',
   },
   statValue: {
     ...fonts.sansBold,

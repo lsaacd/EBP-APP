@@ -98,11 +98,10 @@ export default function MyProfileScreen() {
   const [emailAction, setEmailAction] = useState<'verification' | 'refresh' | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [friendsPrivacyOpen, setFriendsPrivacyOpen] = useState(false);
+  const [friendsInviteTrigger, setFriendsInviteTrigger] = useState(0);
   const [notifPrefsOpen, setNotifPrefsOpen] = useState(false);
 
   useEffect(() => {
-    setFriendsPrivacyOpen(false);
     setNotifPrefsOpen(false);
   }, [section]);
 
@@ -215,7 +214,7 @@ export default function MyProfileScreen() {
 
   const sectionTitleMap: Record<ProfileSection, string> = {
     overview: t.myProfileTitle,
-    'account-edit': t.accountProfileDetails,
+    'account-edit': t.profileEditButton,
     ministry: t.profileMinistry,
     choir: t.profileChoir,
     'church-location': t.profileMyChurch,
@@ -243,14 +242,14 @@ export default function MyProfileScreen() {
         headerLargeTitle: false,
         headerLargeTitleEnabled: false,
         headerRight:
-          isIOS && hasSwiftUI && section === 'friends'
+          section === 'friends'
             ? () => (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={t.friendsPrivacyTitle}
+                    accessibilityLabel={t.friendsAdd}
                     onPress={() => {
                       Haptics.selectionAsync();
-                      setFriendsPrivacyOpen(true);
+                      setFriendsInviteTrigger((c) => c + 1);
                     }}
                     style={({ pressed }) => [
                       {
@@ -263,8 +262,8 @@ export default function MyProfileScreen() {
                     ]}
                   >
                     <AppMenuIcon
-                      ios="shield"
-                      android="shield"
+                      ios="person.badge.plus"
+                      android="person-add"
                       color={headerAccent}
                       size={20}
                       containerSize={22}
@@ -319,13 +318,56 @@ export default function MyProfileScreen() {
     );
   }
 
-  if (hasSwiftUI && section === 'friends') {
+  if (section === 'friends') {
     return (
-      <>
+      <View style={[styles.root, { backgroundColor: isDarkMode ? '#000000' : '#FFFFFF' }]}>
         {screenHeaderConfig}
+        {!isIOS && (
+          <View
+            style={[
+              styles.topBar,
+              {
+                paddingTop: insets.top + 6,
+                borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+              },
+            ]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.homeMenuBack}
+              onPress={handleBack}
+              style={[
+                styles.navCircle,
+                styles.navCircleAndroid,
+                styles.navCircleHit,
+                { backgroundColor: theme.surfaceVariants.containerHigh },
+              ]}
+            >
+              <AppMenuIcon ios="chevron.left" android="arrow-back" color={theme.primary} size={22} />
+            </Pressable>
+            <Text numberOfLines={1} style={[styles.topTitle, { color: theme.onSurface }]}>
+              {sectionTitleMap[section]}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.friendsAdd}
+              onPress={() => {
+                Haptics.selectionAsync();
+                setFriendsInviteTrigger((c) => c + 1);
+              }}
+              style={[
+                styles.navCircle,
+                styles.navCircleAndroid,
+                styles.navCircleHit,
+                { backgroundColor: theme.surfaceVariants.containerHigh },
+              ]}
+            >
+              <AppMenuIcon ios="person.badge.plus" android="person-add" color={theme.primary} size={20} />
+            </Pressable>
+          </View>
+        )}
         <FriendsScreen
-          privacySheetOpen={friendsPrivacyOpen}
-          onPrivacySheetOpenChange={setFriendsPrivacyOpen}
+          inviteTrigger={friendsInviteTrigger}
           onOpenChurchesMap={() => {
             router.push(
               (user.churchId
@@ -333,14 +375,11 @@ export default function MyProfileScreen() {
                 : '/churches') as any,
             );
           }}
-          onOpenHymn={(hymnId) => {
-            router.push(`/hymn/${encodeURIComponent(hymnId)}` as any);
-          }}
           onOpenMember={(memberId) => {
             router.push(`/member/${encodeURIComponent(memberId)}` as any);
           }}
         />
-      </>
+      </View>
     );
   }
 
@@ -389,6 +428,7 @@ export default function MyProfileScreen() {
         <ProfileSubPages
           section={section as NativeProfileSubPage}
           onBack={handleBack}
+          onOpenSection={(next) => openSection(next)}
           onOpenChurchesMap={() => {
             router.push(
               (user.churchId
@@ -708,6 +748,54 @@ export default function MyProfileScreen() {
                   </Pressable>
                 )}
               </View>
+            </View>
+
+            {/* Profile Details Quick Navigation (My Church, Ministry, Choir, Blocked) */}
+            <View style={[styles.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+              {(
+                [
+                  { key: 'church-location' as const, label: t.profileMyChurch, value: churchLabel || t.accountNotSet },
+                  {
+                    key: 'ministry' as const,
+                    label: t.profileMinistry,
+                    value:
+                      (user.ministry &&
+                        (MINISTRIES as Record<string, [string, string]>)[user.ministry]?.[es ? 0 : 1]) ||
+                      t.accountNotSet,
+                  },
+                  {
+                    key: 'choir' as const,
+                    label: t.profileChoir,
+                    value: (user.choir && choirDisplayName(user.choir, es, choirsBySlug)) || t.accountNotSet,
+                  },
+                  { key: 'blocks' as const, label: t.profileBlocked, value: '' },
+                ]
+              ).map((item, idx) => (
+                <React.Fragment key={item.key}>
+                  {idx > 0 ? (
+                    <View style={{ height: StyleSheet.hairlineWidth, marginLeft: 16, backgroundColor: divider }} />
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      openSection(item.key);
+                    }}
+                    style={({ pressed }) => [styles.detailRow, pressed && { opacity: 0.72 }]}
+                  >
+                    <Text style={{ ...fonts.sansMedium, fontSize: 15.5, color: theme.onSurface }}>
+                      {item.label}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={{ flex: 1, textAlign: 'right', ...fonts.sansRegular, fontSize: 14, color: mutedText }}
+                    >
+                      {item.value}
+                    </Text>
+                    <AppMenuIcon ios="chevron.right" android="chevron-right" color={mutedText} size={13} />
+                  </Pressable>
+                </React.Fragment>
+              ))}
             </View>
 
             {/* Verification & Cloud Status */}

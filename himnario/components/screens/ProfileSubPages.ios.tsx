@@ -17,10 +17,8 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useAuth, computeUserInitials } from '../../context/AuthContext';
 import { useAvatarPicker } from '../../utils/useAvatarPicker';
 import UserAvatar from '../UserAvatar';
-import { useFavorites } from '../../context/FavoritesContext';
-import { usePlaylists } from '../../context/PlaylistsContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
-import { MINISTRIES, CHOIRS } from '../../data/communityRules';
+import { MINISTRIES, CHOIRS, choirDisplayName } from '../../data/communityRules';
 import { useApprovedChoirs } from '../../utils/choirsStore';
 import { churchDisplayName } from '../../utils/churchName';
 import { communityError, useCommunityApi } from '../../utils/communityApi';
@@ -37,6 +35,7 @@ export type NativeProfileSubPage =
 export interface ProfileSubPagesProps {
   section: NativeProfileSubPage;
   onBack: () => void;
+  onOpenSection?: (section: NativeProfileSubPage) => void;
   onOpenChurchesMap: () => void;
   onConfirmDeleteAccount: () => void;
 }
@@ -78,9 +77,26 @@ function parseStoredLocation(loc: string | null | undefined): {
   return { countryId: 'none', region: raw };
 }
 
+function cleanCitySubtitle(loc: string | null | undefined): string {
+  const raw = (loc || '').trim();
+  if (!raw) return '';
+  const parts = raw
+    .split('·')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length > 1) {
+    const first = parts[0].toLowerCase();
+    if (first === 'united states' || first === 'estados unidos' || first === 'usa' || first === 'us') {
+      return parts.slice(1).join(' · ');
+    }
+  }
+  return raw;
+}
+
 export default function ProfileSubPagesIOS({
   section,
   onBack,
+  onOpenSection,
   onOpenChurchesMap,
   onConfirmDeleteAccount,
 }: ProfileSubPagesProps) {
@@ -94,8 +110,6 @@ export default function ProfileSubPagesIOS({
     requestEmailVerification,
     refreshUser,
   } = useAuth();
-  const { favoriteIds } = useFavorites();
-  const { playlists } = usePlaylists();
   const { currentHymnId, showFullPlayer } = useNowPlaying();
   const {
     choirs: approvedChoirs,
@@ -103,7 +117,7 @@ export default function ProfileSubPagesIOS({
     refresh: refreshApprovedChoirs,
   } = useApprovedChoirs();
   const api = useCommunityApi();
-  const { updatingAvatar, openAvatarMenu, runRemove, runRestoreGoogle } = useAvatarPicker();
+  const { updatingAvatar, openAvatarMenu } = useAvatarPicker();
 
   const es = language !== 'en';
   const isAdminUser =
@@ -519,26 +533,27 @@ export default function ProfileSubPagesIOS({
     t.choirSubmittedToast,
   ]);
 
-  const handleToggleUnifiedChurchVisibility = useCallback(
-    async (nextOn: boolean) => {
+  const handleToggleAccountPrivacy = useCallback(
+    async (
+      key: 'churchVisibility' | 'shareFavoritesWithFriends' | 'showFriendsList',
+      nextOn: boolean,
+    ) => {
       if (!user || savingVisibilityKey) return;
       Haptics.selectionAsync().catch(() => {});
-      setShowPublicDraft(nextOn);
-      setSavingVisibilityKey('showChurchLocation');
+      setSavingVisibilityKey(key);
       setError(null);
       try {
-        await updateProfile({
-          showChurchLocation: nextOn,
-          suggestToChurchMembers: nextOn,
-          directoryVisibleToAll: nextOn,
-        });
+        const payload =
+          key === 'churchVisibility'
+            ? {
+                showChurchLocation: nextOn,
+                suggestToChurchMembers: nextOn,
+                directoryVisibleToAll: nextOn,
+              }
+            : { [key]: nextOn };
+        await updateProfile(payload);
         showSuccessToast(t.profileVisibilitySaved);
       } catch (e) {
-        setShowPublicDraft(
-          user.showChurchLocation === true ||
-            user.suggestToChurchMembers === true ||
-            user.directoryVisibleToAll === true,
-        );
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         setError(communityError(e, es));
       } finally {
@@ -750,17 +765,6 @@ export default function ProfileSubPagesIOS({
       size={size}
       modifiers={[
         foregroundStyle({ type: 'color', color: symbolTint }),
-        frame({ width: 22, alignment: 'center' }),
-      ]}
-    />
-  );
-
-  const renderDestructiveIcon = (systemImage: SFSymbol, size = 17) => (
-    <SwiftUIImage
-      systemName={systemImage}
-      size={size}
-      modifiers={[
-        foregroundStyle({ type: 'color', color: '#FF3B30' }),
         frame({ width: 22, alignment: 'center' }),
       ]}
     />
@@ -1390,6 +1394,8 @@ export default function ProfileSubPagesIOS({
       </>
     );
 
+    const cleanCity = cleanCitySubtitle(user.location);
+
     return (
       <Host style={{ flex: 1 }} colorScheme={scheme} seedColor={symbolTint}>
         <Form
@@ -1400,10 +1406,16 @@ export default function ProfileSubPagesIOS({
             scrollEdgeEffectStyle('soft', 'all'),
           ]}
         >
-          {/* ── Verified Church Directory Map Card ── */}
+          {/* ── Concise Church Picker Card (Zero boilerplate paragraphs) ── */}
           <Section
-            title={t.profileVerifiedDirectory}
             modifiers={[listSectionMargins({ edges: 'top', length: 6 })]}
+            footer={
+              !hasManualLocationChanges ? (
+                <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
+                  <Text> </Text>
+                </VStack>
+              ) : undefined
+            }
           >
             <Button
               modifiers={[foregroundStyle(primaryStyle)]}
@@ -1439,7 +1451,7 @@ export default function ProfileSubPagesIOS({
                         />
                       ) : null}
                     </HStack>
-                    {hasLinkedVerifiedChurch && user.location ? (
+                    {hasLinkedVerifiedChurch && cleanCity ? (
                       <Text
                         modifiers={[
                           font({ textStyle: 'footnote' }),
@@ -1448,19 +1460,9 @@ export default function ProfileSubPagesIOS({
                           truncationMode('tail'),
                         ]}
                       >
-                        {user.location}
+                        {cleanCity}
                       </Text>
                     ) : null}
-                    <Text
-                      modifiers={[
-                        font({ textStyle: 'footnote' }),
-                        foregroundStyle(secondaryStyle),
-                      ]}
-                    >
-                      {hasLinkedVerifiedChurch
-                        ? t.profileOfficialLinkedChurchTapToView
-                        : t.profileTapAVerifiedChurchOnThe}
-                    </Text>
                   </VStack>
                 </Label>
                 <Spacer />
@@ -1470,7 +1472,7 @@ export default function ProfileSubPagesIOS({
 
             {hasLinkedVerifiedChurch ? (
               <DisclosureGroup
-                label={t.profileEditManualLocation}
+                label={t.profileManualLocationShort}
                 isExpanded={manualLocationExpanded}
                 onIsExpandedChange={setManualLocationExpanded}
               >
@@ -1481,56 +1483,10 @@ export default function ProfileSubPagesIOS({
 
           {/* ── Unlinked fallback: direct Country + City + Local Church entry ── */}
           {!hasLinkedVerifiedChurch ? (
-            <Section title={t.profileChurchLocation}>
+            <Section title={t.profileManualLocationShort}>
               {manualLocationFields}
             </Section>
           ) : null}
-
-          {/* ── Simplified Church Visibility Toggle (syncs profile + directory in 1 tap) ── */}
-          <Section
-            title={t.profileChurchVisibility}
-            footer={
-              <VStack
-                alignment="leading"
-                modifiers={[
-                  padding({ bottom: hasManualLocationChanges ? 0 : bottomPad }),
-                ]}
-              >
-                <Text>{t.friendsPrivacySimpleNote}</Text>
-              </VStack>
-            }
-          >
-            <Toggle
-              isOn={
-                showPublicDraft ||
-                user.suggestToChurchMembers ||
-                user.directoryVisibleToAll
-              }
-              onIsOnChange={(nextOn) =>
-                void handleToggleUnifiedChurchVisibility(nextOn)
-              }
-              modifiers={[
-                tint(toggleTint),
-                disabled(savingChurch || savingVisibilityKey !== null),
-              ]}
-            >
-              <Label icon={renderTintedIcon('eye')}>
-                <VStack alignment="leading" spacing={2}>
-                  <Text modifiers={[font({ textStyle: 'body' })]}>
-                    {t.profileVisibilityUnifiedTitle}
-                  </Text>
-                  <Text
-                    modifiers={[
-                      font({ textStyle: 'footnote' }),
-                      foregroundStyle(secondaryStyle),
-                    ]}
-                  >
-                    {t.profileVisibilityUnifiedSub}
-                  </Text>
-                </VStack>
-              </Label>
-            </Toggle>
-          </Section>
 
           {renderErrorSection()}
 
@@ -1579,18 +1535,27 @@ export default function ProfileSubPagesIOS({
     );
   }
 
-  // ── 4. ACCOUNT DETAILS / EDIT PROFILE SUB-PAGE ────────────────────────────
+  // ── 4. UNIFIED EDIT PROFILE SUB-PAGE ──────────────────────────────────────
   if (section === 'account-edit') {
     const nameChanged =
       nameDraft.trim().length > 0 &&
       nameDraft.trim() !== (user.displayName || '').trim();
-    const playlistWord =
-      playlists.length === 1 ? t.playlistsCount_one : t.playlistsCount_other;
-    const statsSummary = `${favoriteIds.length} ${t.tabFavorites.toLowerCase()} · ${playlists.length} ${playlistWord}`;
     const avatarInitials =
       user.initials || computeUserInitials(user.displayName, user.email);
     const avatarBg = isDarkMode ? '#F3EEE8' : '#6e1619';
     const avatarText = isDarkMode ? '#1A1A1A' : '#FFFFFF';
+    const churchRowValue = user.churchName
+      ? churchDisplayName(user.churchName)
+      : t.accountNotSet;
+    const ministryRowValue =
+      (user.ministry &&
+        (MINISTRIES as Record<string, [string, string]>)[user.ministry]?.[es ? 0 : 1]) ||
+      t.accountNotSet;
+    const choirRowValue =
+      (user.choir && choirDisplayName(user.choir, es, choirsBySlug)) || t.accountNotSet;
+    const churchVisibilityOn = Boolean(
+      user.showChurchLocation || user.suggestToChurchMembers || user.directoryVisibleToAll,
+    );
 
     return (
       <Host style={{ flex: 1 }} colorScheme={scheme} seedColor={symbolTint}>
@@ -1604,17 +1569,15 @@ export default function ProfileSubPagesIOS({
         >
           {renderStatusBanner()}
 
-          <Section
-            modifiers={[listSectionMargins({ edges: 'top', length: 6 })]}
-            footer={<Text>{t.avatarHint}</Text>}
-          >
+          {/* Compact Photo + Name */}
+          <Section modifiers={[listSectionMargins({ edges: 'top', length: 6 })]}>
             {typeof RNHostView === 'function' ? (
               <HStack alignment="center">
                 <Spacer />
                 <VStack
                   alignment="center"
-                  spacing={10}
-                  modifiers={[padding({ vertical: 10 })]}
+                  spacing={8}
+                  modifiers={[padding({ vertical: 8 })]}
                 >
                   <Button
                     modifiers={[buttonStyle('plain'), disabled(updatingAvatar)]}
@@ -1640,33 +1603,26 @@ export default function ProfileSubPagesIOS({
                       </RNHostView>
                     </ZStack>
                   </Button>
+                  <Button
+                    modifiers={[buttonStyle('plain'), disabled(updatingAvatar)]}
+                    onPress={openAvatarMenu}
+                  >
+                    <Text
+                      modifiers={[
+                        font({ textStyle: 'subheadline', weight: 'semibold' }),
+                        foregroundStyle({ type: 'color', color: symbolTint }),
+                      ]}
+                    >
+                      {updatingAvatar ? t.avatarUpdating : t.avatarChangeAction}
+                    </Text>
+                  </Button>
                 </VStack>
                 <Spacer />
               </HStack>
-            ) : null}
-
-            <Button
-              modifiers={[foregroundStyle(primaryStyle), disabled(updatingAvatar)]}
-              onPress={openAvatarMenu}
-            >
-              <HStack
-                alignment="center"
-                spacing={10}
-                modifiers={[contentShape(shapes.rectangle())]}
-              >
-                <Label
-                  title={updatingAvatar ? t.avatarUpdating : t.avatarChangeAction}
-                  icon={renderTintedIcon('camera')}
-                />
-                <Spacer />
-                {updatingAvatar ? <ProgressView /> : chevron}
-              </HStack>
-            </Button>
-
-            {user.hasGoogleAvatar ? (
+            ) : (
               <Button
                 modifiers={[foregroundStyle(primaryStyle), disabled(updatingAvatar)]}
-                onPress={() => void runRestoreGoogle()}
+                onPress={openAvatarMenu}
               >
                 <HStack
                   alignment="center"
@@ -1674,30 +1630,15 @@ export default function ProfileSubPagesIOS({
                   modifiers={[contentShape(shapes.rectangle())]}
                 >
                   <Label
-                    title={t.avatarRestoreGoogle}
-                    icon={renderTintedIcon('arrow.counterclockwise')}
+                    title={updatingAvatar ? t.avatarUpdating : t.avatarChangeAction}
+                    icon={renderTintedIcon('camera')}
                   />
                   <Spacer />
-                  {updatingAvatar ? <ProgressView /> : null}
+                  {updatingAvatar ? <ProgressView /> : chevron}
                 </HStack>
               </Button>
-            ) : null}
+            )}
 
-            {user.avatarUrl ? (
-              <Button
-                role="destructive"
-                modifiers={[disabled(updatingAvatar)]}
-                onPress={() => void runRemove()}
-              >
-                <Label
-                  title={t.avatarRemovePhoto}
-                  icon={renderDestructiveIcon('trash')}
-                />
-              </Button>
-            ) : null}
-          </Section>
-
-          <Section title={t.authNameLabel}>
             <HStack alignment="center" spacing={10}>
               {renderLeadingFieldIcon('person')}
               <TextField
@@ -1743,8 +1684,156 @@ export default function ProfileSubPagesIOS({
             ) : null}
           </Section>
 
+          {/* Consolidated Profile Details (My Church · Ministry · Choir) */}
+          {onOpenSection ? (
+            <Section>
+              <Button
+                modifiers={[foregroundStyle(primaryStyle)]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  onOpenSection('church-location');
+                }}
+              >
+                <HStack alignment="center" spacing={10} modifiers={[contentShape(shapes.rectangle())]}>
+                  <Label title={t.profileMyChurch} icon={renderTintedIcon('building.columns')} />
+                  <Spacer />
+                  <Text
+                    modifiers={[
+                      font({ textStyle: 'subheadline' }),
+                      foregroundStyle(secondaryStyle),
+                      lineLimit(1),
+                      truncationMode('tail'),
+                    ]}
+                  >
+                    {churchRowValue}
+                  </Text>
+                  {chevron}
+                </HStack>
+              </Button>
+
+              <Button
+                modifiers={[foregroundStyle(primaryStyle)]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  onOpenSection('ministry');
+                }}
+              >
+                <HStack alignment="center" spacing={10} modifiers={[contentShape(shapes.rectangle())]}>
+                  <Label title={t.profileMinistry} icon={renderTintedIcon('person.text.rectangle')} />
+                  <Spacer />
+                  <Text
+                    modifiers={[
+                      font({ textStyle: 'subheadline' }),
+                      foregroundStyle(secondaryStyle),
+                      lineLimit(1),
+                      truncationMode('tail'),
+                    ]}
+                  >
+                    {ministryRowValue}
+                  </Text>
+                  {chevron}
+                </HStack>
+              </Button>
+
+              <Button
+                modifiers={[foregroundStyle(primaryStyle)]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  onOpenSection('choir');
+                }}
+              >
+                <HStack alignment="center" spacing={10} modifiers={[contentShape(shapes.rectangle())]}>
+                  <Label title={t.profileChoir} icon={renderTintedIcon('music.note.list')} />
+                  <Spacer />
+                  <Text
+                    modifiers={[
+                      font({ textStyle: 'subheadline' }),
+                      foregroundStyle(secondaryStyle),
+                      lineLimit(1),
+                      truncationMode('tail'),
+                    ]}
+                  >
+                    {choirRowValue}
+                  </Text>
+                  {chevron}
+                </HStack>
+              </Button>
+            </Section>
+          ) : null}
+
+          {/* Concise Privacy Switches + Blocked Users */}
+          <Section
+            title={t.friendsPrivacyTitle}
+            footer={
+              user.emailVerified ? (
+                <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
+                  <Text> </Text>
+                </VStack>
+              ) : undefined
+            }
+          >
+            <Toggle
+              isOn={churchVisibilityOn}
+              onIsOnChange={(nextOn) =>
+                void handleToggleAccountPrivacy('churchVisibility', nextOn)
+              }
+              modifiers={[tint(toggleTint), disabled(savingVisibilityKey !== null)]}
+            >
+              <Text modifiers={[font({ textStyle: 'body' })]}>
+                {t.profileVisibilityUnifiedTitle}
+              </Text>
+            </Toggle>
+
+            <Toggle
+              isOn={user.shareFavoritesWithFriends}
+              onIsOnChange={(nextOn) =>
+                void handleToggleAccountPrivacy('shareFavoritesWithFriends', nextOn)
+              }
+              modifiers={[tint(toggleTint), disabled(savingVisibilityKey !== null)]}
+            >
+              <Text modifiers={[font({ textStyle: 'body' })]}>
+                {t.friendsShareFavorites}
+              </Text>
+            </Toggle>
+
+            <Toggle
+              isOn={user.showFriendsList}
+              onIsOnChange={(nextOn) =>
+                void handleToggleAccountPrivacy('showFriendsList', nextOn)
+              }
+              modifiers={[tint(toggleTint), disabled(savingVisibilityKey !== null)]}
+            >
+              <Text modifiers={[font({ textStyle: 'body' })]}>
+                {t.friendsShowList}
+              </Text>
+            </Toggle>
+
+            {onOpenSection ? (
+              <Button
+                modifiers={[foregroundStyle(primaryStyle)]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  onOpenSection('blocks');
+                }}
+              >
+                <HStack alignment="center" spacing={10} modifiers={[contentShape(shapes.rectangle())]}>
+                  <Label title={t.profileBlocked} icon={renderTintedIcon('hand.raised')} />
+                  <Spacer />
+                  {chevron}
+                </HStack>
+              </Button>
+            ) : null}
+          </Section>
+
           {!user.emailVerified ? (
-            <Section title={t.accountStatus}>
+            <Section
+              title={t.accountStatus}
+              footer={
+                <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
+                  <Text> </Text>
+                </VStack>
+              }
+            >
               <Button
                 modifiers={[foregroundStyle(primaryStyle), disabled(Boolean(emailAction))]}
                 onPress={() => void handleEmailVerification('verification')}
