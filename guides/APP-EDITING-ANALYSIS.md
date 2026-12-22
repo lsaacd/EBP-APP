@@ -1,5 +1,16 @@
 # App editing
 
+## December 22, 2026 — 1-Tap Notifications & Friend Requests in Account Sheet, Direct Profile Tap & Complete Notification Routing (`2.1.0-sdk58-1` iOS OTA #62)
+
+- **Changes (`himnario/components/AuthSheetSwiftUI.tsx`, `himnario/components/AuthSheet.tsx`, `himnario/components/screens/MyProfileOverview.ios.tsx`, `himnario/app/my-profile.tsx`):**
+  - Added a direct **`Notificaciones`** row (with live red count & `bell.badge`) and conditional **`Solicitudes de amistad`** row (whenever pending friend requests exist) immediately below the account card in `Cuenta` (`AuthSheetSwiftUI.tsx` & `AuthSheet.tsx`), wired tapping your name card straight to `/member/[id]`, and refreshed notifications on sheet open.
+  - Replaced `"Ver cómo me ven otros"` in `MyProfileOverview.ios.tsx` with **`Mi perfil`** + live-badged **`Notificaciones`** and **`Amistades`** rows so there is no dead end when navigating from **Ajustes**, and completed `community` and `home` notification tap routing in `app/my-profile.tsx`.
+- **Published:**
+  - `2.1.0-sdk58-1` iOS OTA #62 (TestFlight Build #51, branch `production`, platform `ios`; `2.0.0-sdk58-1` untouched): **`01a29fac-778c-725a-a336-38d5297f6950`** (group `d1255f9a-3963-4ccb-bfe9-dc2fbe60345c`, commit `306282b`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors), all **23/23** `node --test scripts/test-*.cjs` suites, and Metro iOS export (`2,700` modules, `8.5 MB` HBC bundle, `144` assets).
+
+---
+
 ## December 22, 2026 — Fix `FriendsScreen` iOS Crash (Remove Circular `.ios.tsx` Self-Re-Export, Remove Nested Pressables & Add Permanent CI Guard) (`2.1.0-sdk58-1` iOS OTA #61)
 
 - **Changes (`himnario/components/screens/FriendsScreen.ios.tsx` [deleted], `himnario/components/screens/FriendsScreen.tsx`, `himnario/app/my-profile.tsx`, `himnario/app/member/[id].tsx`, `scripts/test-platform-self-imports.cjs`, `scripts/test-community-chat.cjs`):**

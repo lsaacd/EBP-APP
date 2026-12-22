@@ -1,5 +1,16 @@
 # Native builds and updates
 
+## December 22, 2026 — 1-Tap Notifications & Friend Requests in Account Sheet, Direct Profile Tap & Complete Notification Routing (`2.1.0-sdk58-1` iOS OTA #62)
+
+- **Changes (`himnario/components/AuthSheetSwiftUI.tsx`, `himnario/components/AuthSheet.tsx`, `himnario/components/screens/MyProfileOverview.ios.tsx`, `himnario/app/my-profile.tsx`):**
+  - **1-Tap Notifications & Friend Requests in `Cuenta` (`AuthSheetSwiftUI.tsx`, `AuthSheet.tsx`):** Placed a live **`Notificaciones`** row (with red unread count & `bell.badge`) and conditional **`Solicitudes de amistad`** row (when pending requests > 0) directly beneath the signed-in account row at half-sheet height; tapping your name card now opens your Profile directly (`/member/[id]`) instead of the intermediate account screen; automatically refreshes notifications when `Cuenta` opens.
+  - **No Dead-End `Mi perfil` Overview (`MyProfileOverview.ios.tsx`):** Replaced `"Ver cómo me ven otros"` with **`Mi perfil`** (direct link to `/member/[id]`) and added live-badged 1-tap **`Notificaciones`** and **`Amistades`** rows for users entering via **Ajustes**.
+  - **Complete Notification Tap Routing (`app/my-profile.tsx`):** Wired `community` (`/community-chat?channel=...`) and `home` destinations inside `NotificationsScreen`'s `onNavigate` handler alongside `friends` and `hymn`.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #62 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a29fac-778c-725a-a336-38d5297f6950` (`https://u.expo.dev/update/01a29fac-778c-725a-a336-38d5297f6950`, group `d1255f9a-3963-4ccb-bfe9-dc2fbe60345c`, commit `306282b`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors), all **23/23** `node --test scripts/test-*.cjs` suites, and Metro iOS export (`2,700` modules, `8.5 MB` HBC bundle, `144` assets).
+
 ## December 22, 2026 — Fix `FriendsScreen` iOS Crash (Remove Circular `.ios.tsx` Self-Re-Export, Remove Nested Pressables & Add Permanent CI Self-Import Guard) (`2.1.0-sdk58-1` iOS OTA #61)
 
 - **Changes (`himnario/components/screens/FriendsScreen.ios.tsx` [deleted], `himnario/components/screens/FriendsScreen.tsx`, `himnario/app/my-profile.tsx`, `himnario/app/member/[id].tsx`, `scripts/test-platform-self-imports.cjs`, `scripts/test-community-chat.cjs`):**
