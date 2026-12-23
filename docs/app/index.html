@@ -144,12 +144,15 @@
                             <img class="badge-dark" src="../images/branding/app-store-badge-white.svg" alt="App Store">
                         </span>
                     </a>
-                    <a class="google-play-badge-link" href="https://play.google.com/apps/testing/com.elbuenpastor.himnario" target="_blank" rel="noopener noreferrer">
-                        <span class="store-badge-art">
-                            <img class="badge-light" src="../images/branding/google-play-badge-black.svg" alt="Google Play">
-                            <img class="badge-dark" src="../images/branding/google-play-badge-white.svg" alt="Google Play">
-                        </span>
-                    </a>
+                    <div class="google-play-wrapper">
+                        <a class="google-play-badge-link" href="https://play.google.com/apps/testing/com.aistudio.himnario.ebpzqk" target="_blank" rel="noopener noreferrer">
+                            <span class="store-badge-art">
+                                <img class="badge-light" src="../images/branding/google-play-badge-black.svg" alt="Google Play">
+                                <img class="badge-dark" src="../images/branding/google-play-badge-white.svg" alt="Google Play">
+                            </span>
+                        </a>
+                        <a id="android-group-link" class="android-guide-link" style="text-decoration:none" href="https://groups.google.com/g/verificadores-himnario-ebp" target="_blank" rel="noopener noreferrer">Paso 1: Grupo de evaluadores ↗</a>
+                    </div>
                 </div>
 
                 <div class="app-share-qr">
@@ -228,7 +231,7 @@
       const isAndroid = /android/i.test(ua);
       const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       const iosUrl = 'https://apps.apple.com/app/id6794435414';
-      const androidUrl = 'https://play.google.com/apps/testing/com.elbuenpastor.himnario';
+      const androidUrl = 'https://play.google.com/apps/testing/com.aistudio.himnario.ebpzqk';
       const goParam = new URLSearchParams(location.search).get('go');
       // Smart Instant Router: when scanned via QR (?go=1) on iPhone/iPad, jump straight to App Store!
       if (goParam === '1' && isIOS) {
@@ -252,6 +255,8 @@
         document.getElementById('qr-desc').textContent = en ? 'Available on iOS, iPadOS, Android & Web.' : 'Disponible en iOS, iPadOS, Android y Web.';
         document.getElementById('link-web').textContent = en ? 'Web hymnal →' : 'Himnario web →';
         document.getElementById('link-ch').textContent = en ? 'Churches →' : 'Iglesias →';
+        const grpLink = document.getElementById('android-group-link');
+        if (grpLink) grpLink.textContent = en ? 'Step 1: Join testers group ↗' : 'Paso 1: Grupo de evaluadores ↗';
         const cta = document.getElementById('smart-cta');
         if (isAndroid) { cta.href = androidUrl; cta.textContent = en ? 'Download on Google Play' : 'Descargar en Google Play'; }
         else if (isIOS) { cta.href = iosUrl; cta.textContent = en ? 'Download on App Store' : 'Descargar en App Store'; }

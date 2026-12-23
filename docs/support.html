@@ -131,8 +131,12 @@
 
                 <div class="sup-desk-actions">
                     <div class="sup-mail-row">
-                        <a id="sup-mail-btn" class="ch-btn-primary" href="mailto:isaacduran167@gmail.com?subject=Soporte%20%E2%80%94%20Himnario%20El%20Buen%20Pastor">Escribir a soporte ↗</a>
+                        <a id="sup-mail-btn" class="ch-btn-primary" href="mailto:isaacduran167@gmail.com?subject=Soporte%20%E2%80%94%20Himnario%20El%20Buen%20Pastor">Soporte iOS y Web ↗</a>
                         <button type="button" id="sup-copy-mail" class="sup-copy-btn">Copiar correo</button>
+                    </div>
+                    <div class="sup-mail-row">
+                        <a id="sup-android-mail-btn" class="ch-btn-secondary" style="flex:1;min-width:170px" href="mailto:diosvivoebp@gmail.com?subject=Soporte%20Android%20%E2%80%94%20Himnario%20El%20Buen%20Pastor">Soporte Android (Dios Vivo EBP) ↗</a>
+                        <button type="button" id="sup-copy-android-mail" class="sup-copy-btn">Copiar correo</button>
                     </div>
                     <a id="sup-fb-btn" class="ch-btn-secondary" href="/feedback">Reportar letra o fallo →</a>
                 </div>
@@ -168,7 +172,7 @@
                     <div class="tester-step-body">
                         <h3 id="and-s1-t">Únete al grupo de evaluadores</h3>
                         <p id="and-s1-p">Inicia sesión con el mismo correo de Google que usas en Play Store y pulsa «Unirse al grupo».</p>
-                        <a id="and-s1-btn" class="tester-step-btn tester-step-btn-primary" href="https://groups.google.com/g/himnario-app-testers" target="_blank" rel="noopener noreferrer">Unirse al grupo ↗</a>
+                        <a id="and-s1-btn" class="tester-step-btn tester-step-btn-primary" href="https://groups.google.com/g/verificadores-himnario-ebp" target="_blank" rel="noopener noreferrer">Unirse al grupo ↗</a>
                     </div>
                 </div>
                 <div class="tester-step-card">
@@ -176,9 +180,12 @@
                     <div class="tester-step-body">
                         <h3 id="and-s2-t">Descárgala en Google Play</h3>
                         <p id="and-s2-p">Una vez dentro del grupo, abre el enlace de Google Play y pulsa «Instalar».</p>
-                        <a id="and-s2-btn" class="tester-step-btn tester-step-btn-secondary" href="https://play.google.com/apps/testing/com.elbuenpastor.himnario" target="_blank" rel="noopener noreferrer">Abrir Google Play ↗</a>
+                        <a id="and-s2-btn" class="tester-step-btn tester-step-btn-secondary" href="https://play.google.com/apps/testing/com.aistudio.himnario.ebpzqk" target="_blank" rel="noopener noreferrer">Abrir Google Play ↗</a>
                     </div>
                 </div>
+            </div>
+            <div class="tester-dialog-note">
+                <div id="and-contact-note">Soporte de Android (Dios Vivo EBP): <a href="mailto:diosvivoebp@gmail.com" style="color:var(--accent);font-weight:600">diosvivoebp@gmail.com</a></div>
             </div>
         </div>
     </dialog>
@@ -210,13 +217,16 @@
     <script>
     (() => {
       const SUPPORT_EMAIL = 'isaacduran167@gmail.com';
+      const ANDROID_SUPPORT_EMAIL = 'diosvivoebp@gmail.com';
       const COPY = {
         es: {
           h1: 'Soporte',
           lead: '¿Dudas con la sincronización de favoritos en la nube, tu cuenta web, la app móvil o el directorio de iglesias? Estamos para ayudarte.',
-          mail: 'Escribir a soporte ↗',
+          mail: 'Soporte iOS y Web ↗',
+          androidMail: 'Soporte Android (Dios Vivo EBP) ↗',
           copyMail: 'Copiar correo',
           copiedMail: '¡Copiado!',
+          andContactPrefix: 'Soporte de Android (Dios Vivo EBP): ',
           fb: 'Reportar letra o fallo →',
           mLogin: 'Mi cuenta y sincronización en la nube',
           mAnd: 'Instalar en Android (2 pasos)',
@@ -231,7 +241,7 @@
             ['¿Cómo cambio mi contraseña o elimino mi cuenta desde la web?', 'Para cambiar tu contraseña en la web, entra a ', { text: 'Iniciar sesión →', href: '/login' }, ' y pulsa «Restablecer contraseña» para recibir un enlace seguro por correo. La eliminación permanente de cuenta y datos sincronizados se realiza desde Ajustes → Cuenta → «Eliminar cuenta» dentro de la aplicación móvil; si ya no tienes acceso a la app, escríbenos desde tu correo registrado a ', { text: 'isaacduran167@gmail.com', href: 'mailto:isaacduran167@gmail.com?subject=Eliminaci%C3%B3n%20de%20cuenta%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, ' o revisa nuestra ', { text: 'Política de privacidad →', href: '/privacy' }, '.'],
             ['¿Cómo descargo grabaciones para escucharlas sin conexión?', 'Abre cualquier alabanza con audio en la aplicación móvil y toca el botón de descarga junto al reproductor, o usa «Descargar todo» en Ajustes para escuchar sin señal. En la web las grabaciones se reproducen en línea al instante.'],
             ['¿Cómo sincronizo mis favoritos entre iPhone, iPad, Android y la web?', 'Inicia sesión con la misma cuenta (Apple, Google o correo) en la app (versión 2.0) y en ', { text: 'himnarioebp.com/login →', href: '/login' }, '. Tus favoritos, listas, ministerio, coro e iglesia se respaldan y mantienen al día automáticamente.'],
-            ['¿Cómo instalo la aplicación en Android?', 'Android está en prueba cerrada oficial de Google Play. Sigue los 2 pasos desde el enlace «Instalar en Android» o únete directo al ', { text: 'grupo oficial de evaluadores ↗', href: 'https://groups.google.com/g/himnario-app-testers', ext: true }, ' y descárgala en Google Play.'],
+            ['¿Cómo instalo la aplicación en Android?', 'Android está en prueba cerrada oficial de Google Play en colaboración con Dios Vivo EBP. Sigue los 2 pasos desde el enlace «Instalar en Android» o únete directo al ', { text: 'grupo oficial de evaluadores ↗', href: 'https://groups.google.com/g/verificadores-himnario-ebp', ext: true }, ' y descárgala en ', { text: 'Google Play ↗', href: 'https://play.google.com/apps/testing/com.aistudio.himnario.ebpzqk', ext: true }, '. Para soporte sobre la versión de Android, escribe a ', { text: 'diosvivoebp@gmail.com', href: 'mailto:diosvivoebp@gmail.com?subject=Soporte%20Android%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, '.'],
             ['¿Cómo sugiero o actualizo una iglesia en el mapa?', 'Puedes sugerir una nueva congregación o proponer correcciones de horarios, dirección o fotos desde ', { text: 'el mapa de Iglesias →', href: '/churches/' }, ' o desde la pestaña de Iglesias dentro de la app móvil. Todas se revisan antes de publicarse.'],
             ['¿Cómo reporto un error en una letra o envío una grabación?', 'Usa nuestro formulario en ', { text: 'Comentarios y colaboración →', href: '/feedback' }, ' o toca «Reportar un error» al final de cualquier alabanza en el lector web.'],
           ],
@@ -239,9 +249,11 @@
         en: {
           h1: 'Support',
           lead: 'Questions about syncing favorites to the cloud, your web account, the mobile app, or our verified church directory? We are glad to help.',
-          mail: 'Email support ↗',
+          mail: 'iOS & Web support ↗',
+          androidMail: 'Android support (Dios Vivo EBP) ↗',
           copyMail: 'Copy email',
           copiedMail: 'Copied!',
+          andContactPrefix: 'Android support (Dios Vivo EBP): ',
           fb: 'Report lyrics or issue →',
           mLogin: 'My account & cloud sync',
           mAnd: 'Install on Android (2 steps)',
@@ -256,7 +268,7 @@
             ['How do I change my password or delete my account from the web?', 'To change your password from the web, open ', { text: 'Sign in →', href: '/login' }, ' and select “Reset password” to receive a secure reset link by email. Permanent account deletion is handled inside the mobile app under Settings → Account → “Delete Account”; if you cannot access the app, email us from your registered address at ', { text: 'isaacduran167@gmail.com', href: 'mailto:isaacduran167@gmail.com?subject=Account%20Deletion%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, ' or review full details in our ', { text: 'Privacy Policy →', href: '/privacy' }, '.'],
             ['How do I download recordings for offline playback?', 'Open any hymn with audio in the mobile app and tap the download button next to the player, or use “Download all” in Settings to listen without signal. On the web, recordings stream on demand.'],
             ['How do I sync favorites across iPhone, iPad, Android, and Web?', 'Sign in with the same account (Apple, Google, or email) in the mobile app (version 2.0) and at ', { text: 'himnarioebp.com/login →', href: '/login' }, '. Your favorites, playlists, ministry, choir, and church stay backed up and synced automatically.'],
-            ['How do I install the app on Android?', 'Android is in official Google Play closed testing. Follow the 2-step guide via "Install on Android" or join the ', { text: 'official testers Google Group ↗', href: 'https://groups.google.com/g/himnario-app-testers', ext: true }, ' and install from Google Play.'],
+            ['How do I install the app on Android?', 'Android is in official Google Play closed testing in collaboration with Dios Vivo EBP. Follow the 2-step guide via "Install on Android" or join the ', { text: 'official testers Google Group ↗', href: 'https://groups.google.com/g/verificadores-himnario-ebp', ext: true }, ' and install from ', { text: 'Google Play ↗', href: 'https://play.google.com/apps/testing/com.aistudio.himnario.ebpzqk', ext: true }, '. For Android app support, email ', { text: 'diosvivoebp@gmail.com', href: 'mailto:diosvivoebp@gmail.com?subject=Android%20Support%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, '.'],
             ['How do I suggest or update a church on the map?', 'You can submit a congregation or propose updates to hours, address, or photos directly on the ', { text: 'Churches map →', href: '/churches/' }, ' or from the Churches tab in the mobile app. All submissions are verified before publishing.'],
             ['How do I report a lyrics typo or share a recording?', 'Use our native form on ', { text: 'Feedback & reports →', href: '/feedback' }, ' or tap "Report an error" at the bottom of any hymn in the web reader.'],
           ],
@@ -282,6 +294,17 @@
         }
       });
 
+      const copyAndroidBtn = document.getElementById('sup-copy-android-mail');
+      copyAndroidBtn?.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(ANDROID_SUPPORT_EMAIL);
+          copyAndroidBtn.textContent = COPY[lang].copiedMail;
+          setTimeout(() => { copyAndroidBtn.textContent = COPY[lang].copyMail; }, 1800);
+        } catch {
+          window.location.href = `mailto:${ANDROID_SUPPORT_EMAIL}`;
+        }
+      });
+
       function render() {
         const d = COPY[lang];
         document.documentElement.lang = lang;
@@ -289,6 +312,19 @@
         document.getElementById('sup-lead').textContent = d.lead;
         document.getElementById('sup-mail-btn').textContent = d.mail;
         if (copyBtn) copyBtn.textContent = d.copyMail;
+        const andMailBtn = document.getElementById('sup-android-mail-btn');
+        if (andMailBtn) andMailBtn.textContent = d.androidMail;
+        if (copyAndroidBtn) copyAndroidBtn.textContent = d.copyMail;
+        const andNote = document.getElementById('and-contact-note');
+        if (andNote) {
+          andNote.textContent = d.andContactPrefix;
+          const a = document.createElement('a');
+          a.href = `mailto:${ANDROID_SUPPORT_EMAIL}`;
+          a.textContent = ANDROID_SUPPORT_EMAIL;
+          a.style.color = 'var(--accent)';
+          a.style.fontWeight = '600';
+          andNote.append(a);
+        }
         document.getElementById('sup-fb-btn').textContent = d.fb;
         const mLoginEl = document.getElementById('m-login');
         if (mLoginEl) mLoginEl.textContent = d.mLogin;
