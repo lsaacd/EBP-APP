@@ -94,7 +94,10 @@ function profile(body, user) {
     fail(400, "invalid_name");
   const ministry = body.ministry === undefined ? user.ministry : body.ministry;
   const choir = body.choir === undefined ? user.choir : body.choir;
-  if (ministry != null && !Object.hasOwn(MINISTRIES, ministry))
+  if (
+    ministry != null &&
+    (typeof ministry !== "string" || !/^[a-z0-9_-]{2,40}$/.test(ministry))
+  )
     fail(400, "invalid_ministry");
   if (
     choir != null &&
@@ -466,7 +469,7 @@ export async function handleCommunity(
   { path, authenticate, serializeUser, json, fetchAvatar },
 ) {
   if (
-    !/^\/(verses|verse-comments|users|mod|choirs|churches|hymns|friends|playlists|notifications)(\/|$)/.test(
+    !/^\/(verses|verse-comments|users|mod|choirs|ministries|churches|hymns|friends|playlists|notifications)(\/|$)/.test(
       path,
     ) &&
     ![
@@ -577,6 +580,14 @@ export async function handleCommunity(
     await quota(env, `profile:${user.id}`, 20, 60000);
     const body = await bodyOf(request);
     const p = profile(body, user);
+    if (p.ministry != null && !Object.hasOwn(MINISTRIES, p.ministry)) {
+      const approvedMinistry = await env.DB.prepare(
+        "SELECT slug FROM ministries WHERE slug=?1 AND status='approved'",
+      )
+        .bind(p.ministry)
+        .first();
+      if (!approvedMinistry) fail(400, "invalid_ministry");
+    }
     if (p.choir != null && p.choir !== "otro") {
       const approvedChoir = await env.DB.prepare(
         "SELECT slug FROM choirs WHERE slug=?1 AND status='approved'",
@@ -2360,6 +2371,220 @@ export async function handleCommunity(
       .bind(slug)
       .run();
     await env.DB.prepare("UPDATE users SET choir=NULL WHERE choir=?1")
+      .bind(slug)
+      .run();
+    return json({ ok: true });
+  }
+
+  // ── Dynamic Ministries Directory (1:1 mirror of Choirs) ──
+  const RESERVED_MINISTRY_SLUGS = new Set(["obispo", "none", "null", "admin", "otro", "other"]);
+  const parseMinistryInput = (rawName) => {
+    if (typeof rawName !== "string") fail(400, "invalid_ministry");
+    const cleaned = rawName.replace(/\s+/g, " ").trim();
+    if (
+      cleaned.length < 2 ||
+      cleaned.length > 60 ||
+      /[<>\u0000-\u001f]/u.test(cleaned)
+    ) {
+      fail(400, "invalid_ministry");
+    }
+    const slug = cleaned
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 40);
+    if (
+      !slug ||
+      slug.length < 2 ||
+      RESERVED_MINISTRY_SLUGS.has(slug) ||
+      Object.hasOwn(MINISTRIES, slug)
+    ) {
+      fail(400, "invalid_ministry");
+    }
+    return { slug, nameEs: cleaned, nameEn: cleaned };
+  };
+  const serializeMinistry = (r) => ({
+    slug: r.slug,
+    nameEs: r.name_es,
+    nameEn: r.name_en,
+    groupKey: r.group_key || "custom",
+    status: r.status || "approved",
+    builtIn: Object.hasOwn(MINISTRIES, r.slug),
+    submittedByName: r.submitted_by_name || null,
+    createdAt: Number(r.created_at || 0),
+    approvedAt: r.approved_at != null ? Number(r.approved_at) : null,
+  });
+
+  if (path === "/ministries" && method === "GET") {
+    const rows = await all(
+      `SELECT slug, name_es, name_en, group_key, status, created_at, approved_at
+       FROM ministries
+       WHERE status='approved'
+       ORDER BY CASE group_key WHEN 'pastoral' THEN 0 WHEN 'local' THEN 1 WHEN 'membership' THEN 2 ELSE 3 END, created_at ASC, name_es COLLATE NOCASE ASC`,
+    );
+    return json(
+      {
+        ministries: rows.map((r) => ({
+          slug: r.slug,
+          nameEs: r.name_es,
+          nameEn: r.name_en,
+          groupKey: r.group_key || "custom",
+        })),
+      },
+      200,
+      { "Cache-Control": "public, max-age=120" },
+    );
+  }
+  if (path === "/ministries/submit" && method === "POST") {
+    if (!user) fail(401, "unauthorized");
+    if (!admin && user.email_verified_at == null) {
+      fail(403, "email_verification_required");
+    }
+    if (user.suspended_at != null) fail(403, "account_suspended");
+    await quota(env, `ministry-submit-user:${user.id}`, admin ? 30 : 3, 86400000);
+    await quota(env, `ministry-submit-ip:${ip}`, 10, 3600000);
+    const b = await bodyOf(request);
+    const parsed = parseMinistryInput(b.name);
+    const existing = await env.DB.prepare(
+      "SELECT slug, status FROM ministries WHERE slug=?1",
+    )
+      .bind(parsed.slug)
+      .first();
+    if (existing && (existing.status === "approved" || existing.status === "pending")) {
+      fail(409, "ministry_exists");
+    }
+    const nextStatus = admin ? "approved" : "pending";
+    const approvedAt = admin ? now : null;
+    if (existing) {
+      await env.DB.prepare(
+        "UPDATE ministries SET name_es=?2,name_en=?3,group_key='custom',status=?4,submitted_by=?5,created_at=?6,approved_at=?7 WHERE slug=?1",
+      )
+        .bind(
+          parsed.slug,
+          parsed.nameEs,
+          parsed.nameEn,
+          nextStatus,
+          user.id,
+          now,
+          approvedAt,
+        )
+        .run();
+    } else {
+      await env.DB.prepare(
+        "INSERT INTO ministries(slug,name_es,name_en,group_key,status,submitted_by,created_at,approved_at) VALUES(?1,?2,?3,'custom',?4,?5,?6,?7)",
+      )
+        .bind(
+          parsed.slug,
+          parsed.nameEs,
+          parsed.nameEn,
+          nextStatus,
+          user.id,
+          now,
+          approvedAt,
+        )
+        .run();
+    }
+    return json({
+      ok: true,
+      status: nextStatus,
+      ministry: {
+        slug: parsed.slug,
+        nameEs: parsed.nameEs,
+        nameEn: parsed.nameEn,
+        groupKey: "custom",
+        status: nextStatus,
+      },
+    });
+  }
+  if (path === "/mod/ministries" && method === "GET") {
+    const rows = await all(
+      `SELECT m.slug, m.name_es, m.name_en, m.group_key, m.status, m.created_at, m.approved_at, u.name AS submitted_by_name
+       FROM ministries m
+       LEFT JOIN users u ON u.id = m.submitted_by
+       WHERE m.status IN ('pending', 'approved')
+       ORDER BY CASE m.status WHEN 'pending' THEN 0 ELSE 1 END, m.created_at DESC`,
+    );
+    return json({ ministries: rows.map(serializeMinistry) });
+  }
+  const modMinistryAct = path.match(/^\/mod\/ministries\/([a-z0-9_-]{2,40})\/(approve|reject)$/);
+  if (modMinistryAct && method === "POST") {
+    const slug = modMinistryAct[1];
+    const act = modMinistryAct[2];
+    const existing = await env.DB.prepare(
+      "SELECT slug, name_es, name_en, group_key, status FROM ministries WHERE slug=?1",
+    )
+      .bind(slug)
+      .first();
+    if (!existing) fail(404, "not_found");
+    if (act === "approve") {
+      await env.DB.prepare(
+        "UPDATE ministries SET status='approved',approved_at=COALESCE(approved_at,?2) WHERE slug=?1",
+      )
+        .bind(slug, now)
+        .run();
+      return json({
+        ok: true,
+        ministry: {
+          slug,
+          nameEs: existing.name_es,
+          nameEn: existing.name_en,
+          groupKey: existing.group_key || "custom",
+          status: "approved",
+        },
+      });
+    }
+    if (Object.hasOwn(MINISTRIES, slug)) fail(400, "invalid_ministry");
+    await env.DB.prepare("UPDATE ministries SET status='rejected' WHERE slug=?1")
+      .bind(slug)
+      .run();
+    await env.DB.prepare("UPDATE users SET ministry=NULL WHERE ministry=?1")
+      .bind(slug)
+      .run();
+    return json({ ok: true });
+  }
+  const modMinistryItem = path.match(/^\/mod\/ministries\/([a-z0-9_-]{2,40})$/);
+  if (modMinistryItem && method === "PUT") {
+    const slug = modMinistryItem[1];
+    const existing = await env.DB.prepare(
+      "SELECT slug, group_key FROM ministries WHERE slug=?1 AND status='approved'",
+    )
+      .bind(slug)
+      .first();
+    if (!existing) fail(404, "not_found");
+    const body = await bodyOf(request);
+    if (!body || Object.keys(body).some((key) => !["nameEs", "nameEn"].includes(key)))
+      fail(400, "invalid_ministry");
+    const cleanName = (value) => {
+      if (typeof value !== "string") fail(400, "invalid_ministry");
+      const clean = value.replace(/\s+/g, " ").trim();
+      if (clean.length < 2 || clean.length > 60 || /[<>\u0000-\u001f]/u.test(clean))
+        fail(400, "invalid_ministry");
+      return clean;
+    };
+    const nameEs = cleanName(body.nameEs);
+    const nameEn = cleanName(body.nameEn);
+    await quota(env, `ministry-edit:${user.id}`, 30, 3600000);
+    await env.DB.prepare("UPDATE ministries SET name_es=?2,name_en=?3 WHERE slug=?1")
+      .bind(slug, nameEs, nameEn)
+      .run();
+    return json({
+      ok: true,
+      ministry: { slug, nameEs, nameEn, groupKey: existing.group_key || "custom", status: "approved" },
+    });
+  }
+  if (modMinistryItem && method === "DELETE") {
+    const slug = modMinistryItem[1];
+    if (Object.hasOwn(MINISTRIES, slug)) fail(400, "invalid_ministry");
+    const existing = await env.DB.prepare(
+      "SELECT slug FROM ministries WHERE slug=?1",
+    )
+      .bind(slug)
+      .first();
+    if (!existing) fail(404, "not_found");
+    await env.DB.prepare("DELETE FROM ministries WHERE slug=?1").bind(slug).run();
+    await env.DB.prepare("UPDATE users SET ministry=NULL WHERE ministry=?1")
       .bind(slug)
       .run();
     return json({ ok: true });

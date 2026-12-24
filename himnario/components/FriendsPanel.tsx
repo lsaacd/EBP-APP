@@ -23,8 +23,9 @@ import { useTheme } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { fonts } from '../theme/theme';
-import { MINISTRIES, choirDisplayName } from '../data/communityRules';
+import { choirDisplayName, ministryDisplayName } from '../data/communityRules';
 import { useApprovedChoirs } from '../utils/choirsStore';
+import { useApprovedMinistries } from '../utils/ministriesStore';
 import * as Haptics from '../utils/haptics';
 import { communityError } from '../utils/communityApi';
 import { churchDisplayName } from '../utils/churchName';
@@ -137,15 +138,16 @@ export default function FriendsPanel({
   const divider = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(60,60,67,0.12)';
 
   const { bySlug: choirsBySlug } = useApprovedChoirs();
+  const { bySlug: ministriesBySlug } = useApprovedMinistries();
   const roleLine = useCallback(
     (person: FriendProfile) =>
       [
-        person.ministry ? (MINISTRIES as Table)[person.ministry]?.[es ? 0 : 1] : null,
+        person.ministry ? ministryDisplayName(person.ministry, es, ministriesBySlug) : null,
         person.choir ? choirDisplayName(person.choir, es, choirsBySlug) : null,
       ]
         .filter(Boolean)
         .join(' · '),
-    [choirsBySlug, es],
+    [choirsBySlug, es, ministriesBySlug],
   );
 
   const openMemberPage = (person: FriendProfile, status: FriendStatus) => {

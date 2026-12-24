@@ -32,8 +32,9 @@ import { useFavorites } from '../context/FavoritesContext';
 import { usePlaylists } from '../context/PlaylistsContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
 import { fonts } from '../theme/theme';
-import { MINISTRIES, choirDisplayName } from '../data/communityRules';
+import { choirDisplayName, ministryDisplayName } from '../data/communityRules';
 import { useApprovedChoirs } from '../utils/choirsStore';
+import { useApprovedMinistries } from '../utils/ministriesStore';
 import { churchDisplayName } from '../utils/churchName';
 import { useFriends } from '../utils/friendsStore';
 import { useNotifications } from '../utils/notificationsStore';
@@ -86,6 +87,7 @@ export default function MyProfileScreen() {
   const { playlists } = usePlaylists();
   const { currentHymnId } = useNowPlaying();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
+  const { bySlug: ministriesBySlug } = useApprovedMinistries();
   const { lists: friendsLists, refreshIfStale: refreshFriendsIfStale } = useFriends();
   const { refreshIfStale: refreshNotificationsIfStale } = useNotifications();
   const { updatingAvatar, openAvatarMenu } = useAvatarPicker();
@@ -205,7 +207,7 @@ export default function MyProfileScreen() {
 
   const initials = user.initials || computeUserInitials(user.displayName, user.email);
   const roleParts = [
-    user.ministry ? (MINISTRIES as Record<string, [string, string]>)[user.ministry]?.[es ? 0 : 1] : null,
+    user.ministry ? ministryDisplayName(user.ministry, es, ministriesBySlug) : null,
     user.choir ? choirDisplayName(user.choir, es, choirsBySlug) : null,
   ].filter(Boolean);
   const churchLabel = user.churchName ? churchDisplayName(user.churchName) : '';
@@ -773,7 +775,7 @@ export default function MyProfileScreen() {
                     label: t.profileMinistry,
                     value:
                       (user.ministry &&
-                        (MINISTRIES as Record<string, [string, string]>)[user.ministry]?.[es ? 0 : 1]) ||
+                        ministryDisplayName(user.ministry, es, ministriesBySlug)) ||
                       t.accountNotSet,
                   },
                   {

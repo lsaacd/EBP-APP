@@ -57,8 +57,9 @@ import OfflineAudioCard from './OfflineAudioCard';
 import AboutHymnalContent from './AboutHymnalContent';
 import { APPLE_AVATAR_GRADIENT } from './HomeHeaderActions';
 import { AppShareContent, SMART_APP_URL } from './AppShareSheet';
-import { MINISTRIES, choirDisplayName } from '../data/communityRules';
+import { choirDisplayName, ministryDisplayName } from '../data/communityRules';
 import { useApprovedChoirs } from '../utils/choirsStore';
+import { useApprovedMinistries } from '../utils/ministriesStore';
 import { useFriends } from '../utils/friendsStore';
 import { useNotifications } from '../utils/notificationsStore';
 import {
@@ -139,6 +140,7 @@ export function AuthSheet({
   const { favoriteIds } = useFavorites();
   const { playlists } = usePlaylists();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
+  const { bySlug: ministriesBySlug } = useApprovedMinistries();
   const { lists: friendsLists, badgeCount: friendsBadge, refreshIfStale: refreshFriendsIfStale } = useFriends();
   const { unreadCount: notificationsUnread, refreshIfStale: refreshNotificationsIfStale } = useNotifications();
   const router = useRouter();
@@ -1033,8 +1035,7 @@ export function AuthSheet({
   const renderProfileDetailsSubPage = () => {
     if (!user) return null;
     const ministryLabel =
-      (user.ministry &&
-        (MINISTRIES as Record<string, [string, string]>)[user.ministry]?.[es ? 0 : 1]) ||
+      (user.ministry && ministryDisplayName(user.ministry, es, ministriesBySlug)) ||
       (t.accountNotSet);
     const choirLabel =
       (user.choir && choirDisplayName(user.choir, es, choirsBySlug)) ||

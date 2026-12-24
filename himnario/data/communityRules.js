@@ -17,6 +17,24 @@ export const MINISTRIES = {
   hermano: ["Hermano en Cristo", "Brother in Christ"],
   hermana: ["Hermana en Cristo", "Sister in Christ"],
 };
+export function ministryDisplayName(slug, es = true, dynamicBySlug = null) {
+  if (!slug || typeof slug !== "string") return "";
+  if (dynamicBySlug && Object.prototype.hasOwnProperty.call(dynamicBySlug, slug)) {
+    const entry = dynamicBySlug[slug];
+    if (Array.isArray(entry)) return entry[es ? 0 : 1] || entry[0] || "";
+    if (entry && typeof entry === "object") {
+      return (es ? entry.nameEs : entry.nameEn) || entry.nameEs || entry.nameEn || "";
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(MINISTRIES, slug)) {
+    return MINISTRIES[slug][es ? 0 : 1];
+  }
+  return slug
+    .split(/[_-]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
 export const CHOIRS = {
   esmirna: ["Coro Esmirna", "Esmirna Choir"],
   maranatha: ["Coro Maranatha", "Maranatha Choir"],

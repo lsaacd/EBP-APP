@@ -70,8 +70,9 @@ import FriendButton from "../components/FriendButton";
 import { mergeChurchMembers, parseChurchMembers, parseChurchMembersOffset, type ChurchMemberProfile } from "../utils/friends";
 import { seedMemberPreview } from "../utils/memberProfileCache";
 import UserAvatar from "../components/UserAvatar";
-import { MINISTRIES, choirDisplayName } from "../data/communityRules";
+import { choirDisplayName, ministryDisplayName } from "../data/communityRules";
 import { useApprovedChoirs } from "../utils/choirsStore";
+import { useApprovedMinistries } from "../utils/ministriesStore";
 import { getNextServiceSummary, parseServiceTimes } from "../utils/churchSchedule";
 import {
   abbreviateCityName,
@@ -350,6 +351,7 @@ export default function ChurchesScreen() {
     null,
   );
   const { bySlug: choirsBySlug } = useApprovedChoirs();
+  const { bySlug: ministriesBySlug } = useApprovedMinistries();
   const [churchMembersOpen, setChurchMembersOpen] = useState(false);
   const [churchMembers, setChurchMembers] = useState<ChurchMemberProfile[]>([]);
   const [churchMembersTotal, setChurchMembersTotal] = useState<number | null>(null);
@@ -4132,7 +4134,7 @@ export default function ChurchesScreen() {
                           churchMembers.map((member) => {
                             const role = [
                               member.ministry
-                                ? (MINISTRIES as Record<string, [string, string]>)[member.ministry]?.[es ? 0 : 1]
+                                ? ministryDisplayName(member.ministry, es, ministriesBySlug)
                                 : null,
                               member.choir
                                 ? choirDisplayName(member.choir, es, choirsBySlug)

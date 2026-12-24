@@ -45,7 +45,8 @@ import { useFriends } from '../../utils/friendsStore';
 import { useNotifications } from '../../utils/notificationsStore';
 import { useCommunityApi } from '../../utils/communityApi';
 import { useApprovedChoirs } from '../../utils/choirsStore';
-import { MINISTRIES, choirDisplayName } from '../../data/communityRules';
+import { choirDisplayName, ministryDisplayName } from '../../data/communityRules';
+import { useApprovedMinistries } from '../../utils/ministriesStore';
 import { churchDisplayName } from '../../utils/churchName';
 import * as Haptics from '../../utils/haptics';
 import { useAccessibilityPrefs } from '../../utils/useAccessibilityPrefs';
@@ -180,6 +181,7 @@ export default function CommunityHub() {
   const { user, openAuthSheet } = useAuth();
   const { currentHymnId, showFullPlayer } = useNowPlaying();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
+  const { bySlug: ministriesBySlug } = useApprovedMinistries();
   const { reduceMotion } = useAccessibilityPrefs();
   const es = language !== 'en';
   const {
@@ -513,8 +515,7 @@ export default function CommunityHub() {
     .filter(Boolean)
     .join(' · ');
   const ministryDetail = user
-    ? (user.ministry &&
-        (MINISTRIES as Record<string, [string, string]>)[user.ministry]?.[es ? 0 : 1]) ||
+    ? (user.ministry && ministryDisplayName(user.ministry, es, ministriesBySlug)) ||
       t.accountNotSet
     : null;
   const choirDetail = user

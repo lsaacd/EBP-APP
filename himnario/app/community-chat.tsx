@@ -38,8 +38,9 @@ import { strings, useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { hymnsData, estribillosData } from '../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../data/alabanzasEnglish';
-import { MINISTRIES, choirDisplayName, normalizeComment, wordCount } from '../data/communityRules';
+import { choirDisplayName, ministryDisplayName, normalizeComment, wordCount } from '../data/communityRules';
 import { useApprovedChoirs } from '../utils/choirsStore';
+import { useApprovedMinistries } from '../utils/ministriesStore';
 import {
   communityError,
   useCommunityApi,
@@ -124,6 +125,7 @@ export default function CommunityChatScreen() {
   const { language, hymnLanguage, t } = useLanguage();
   const { user, openAuthSheet, acceptUgcTerms } = useAuth();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
+  const { bySlug: ministriesBySlug } = useApprovedMinistries();
   const api = useCommunityApi();
 
   const es = language !== 'en';
@@ -707,10 +709,9 @@ export default function CommunityChatScreen() {
     const replies = Array.isArray(item.replies) ? item.replies : [];
     const showAllReplies = Boolean(expandedReplies[item.id]);
     const visibleReplies = showAllReplies ? replies : replies.slice(0, 2);
-    const ministryLabel =
-      item.ministry && (MINISTRIES as Record<string, [string, string]>)[item.ministry]
-        ? (MINISTRIES as Record<string, [string, string]>)[item.ministry][es ? 0 : 1]
-        : null;
+    const ministryLabel = item.ministry
+      ? ministryDisplayName(item.ministry, es, ministriesBySlug)
+      : null;
     const choirLabel = item.choir ? choirDisplayName(item.choir, es, choirsBySlug) : null;
     const roleChip = ministryLabel || choirLabel;
     const relTime = formatShortRelativeTime(item.createdAt, es);

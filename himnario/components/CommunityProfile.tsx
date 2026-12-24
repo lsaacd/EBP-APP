@@ -15,8 +15,9 @@ import * as Haptics from "../utils/haptics";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../theme/ThemeContext";
 import { useLanguage } from "../context/LanguageContext";
-import { MINISTRIES, CHOIRS, choirDisplayName } from "../data/communityRules";
+import { MINISTRIES, CHOIRS, choirDisplayName, ministryDisplayName } from "../data/communityRules";
 import { useApprovedChoirs } from "../utils/choirsStore";
+import { useApprovedMinistries } from "../utils/ministriesStore";
 import FriendsPanel from "./FriendsPanel";
 import NotificationsPanel from "./NotificationsPanel";
 import { useFriends } from "../utils/friendsStore";
@@ -89,9 +90,14 @@ export default function CommunityProfile({
   const { lists: friendLists, badgeCount: friendsBadge, refresh: refreshFriends } = useFriends();
   const { unreadCount: notificationsUnread, refresh: refreshNotifications } = useNotifications();
   const { choirs: approvedChoirs, bySlug: choirsBySlug, refresh: refreshApprovedChoirs } = useApprovedChoirs();
+  const { ministries: approvedMinistries, bySlug: ministriesBySlug, refresh: refreshApprovedMinistries } = useApprovedMinistries();
   const isAdminUser =
     user?.role === "admin" &&
     user.email.toLowerCase() === "isaacduran167@gmail.com";
+  const [ministryFormOpen, setMinistryFormOpen] = useState(false);
+  const [ministryNameDraft, setMinistryNameDraft] = useState("");
+  const [ministrySubmitError, setMinistrySubmitError] = useState("");
+  const [ministrySubmitting, setMinistrySubmitting] = useState(false);
   const [choirModalOpen, setChoirModalOpen] = useState(false);
   const [choirNameDraft, setChoirNameDraft] = useState("");
   const [choirSubmitError, setChoirSubmitError] = useState("");
@@ -168,6 +174,61 @@ export default function CommunityProfile({
     resetChoirForm();
     setChoirModalOpen(true);
   }, [isAdminUser, resetChoirForm, t.choirVerifyEmailNote, t.churchVerifyYourEmail, user]);
+
+  const handleOpenMinistryForm = useCallback(() => {
+    Haptics.selectionAsync();
+    if (!user) return;
+    if (!isAdminUser && !user.emailVerified) {
+      Alert.alert(t.churchVerifyYourEmail, t.ministryVerifyEmailNote);
+      return;
+    }
+    setMinistryNameDraft("");
+    setMinistrySubmitError("");
+    setMinistryFormOpen(true);
+  }, [isAdminUser, t.churchVerifyYourEmail, t.ministryVerifyEmailNote, user]);
+
+  const handleSubmitMinistry = useCallback(async () => {
+    if (ministrySubmitting) return;
+    const cleanName = ministryNameDraft.trim();
+    if (cleanName.length < 2) {
+      setMinistrySubmitError(communityError(new Error("invalid_ministry"), es));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+    setMinistrySubmitting(true);
+    setMinistrySubmitError("");
+    try {
+      const res = await api<{
+        ok: boolean;
+        status: "approved" | "pending";
+        ministry: { slug: string; nameEs: string; nameEn: string };
+      }>("/ministries/submit", "POST", { name: cleanName });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const displayName = es ? res.ministry.nameEs : res.ministry.nameEn;
+      setMinistryNameDraft("");
+      setMinistryFormOpen(false);
+      if (res.status === "approved") {
+        await refreshApprovedMinistries();
+        showChoirToast(t.ministryPublishedToast, displayName);
+      } else {
+        showChoirToast(t.ministrySubmittedToast, displayName);
+      }
+    } catch (e) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setMinistrySubmitError(communityError(e, es));
+    } finally {
+      setMinistrySubmitting(false);
+    }
+  }, [
+    api,
+    es,
+    ministryNameDraft,
+    ministrySubmitting,
+    refreshApprovedMinistries,
+    showChoirToast,
+    t.ministryPublishedToast,
+    t.ministrySubmittedToast,
+  ]);
 
   const handleSubmitChoir = useCallback(async () => {
     if (choirSubmitting) return;
@@ -447,6 +508,12 @@ export default function CommunityProfile({
               key: k,
               label: pair[es ? 0 : 1],
             })),
+            ...approvedMinistries
+              .filter((m) => !Object.prototype.hasOwnProperty.call(MINISTRIES, m.slug))
+              .map((m) => ({
+                key: m.slug,
+                label: es ? m.nameEs : m.nameEn,
+              })),
           ]
         : [
             { key: null, label: t.profilePreferNotToShow },
@@ -459,7 +526,7 @@ export default function CommunityProfile({
 
     return (
       <View style={{ gap: 12 }}>
-        {choirToast && field === "choir" && (
+        {choirToast && (field === "choir" || field === "ministry") && (
           <View
             style={[
               styles.inlineToastPill,
@@ -829,6 +896,180 @@ export default function CommunityProfile({
             );
           })}
         </View>
+
+        {field === "ministry" && !ministryFormOpen && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleOpenMinistryForm}
+            style={({ pressed }) => [
+              styles.suggestChoirCard,
+              {
+                backgroundColor: cardBg,
+                borderColor: cardBorder,
+                opacity: pressed ? 0.86 : 1,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.suggestChoirIconWell,
+                {
+                  backgroundColor: isDarkMode
+                    ? "rgba(255,255,255,0.10)"
+                    : theme.primary + "14",
+                },
+              ]}
+            >
+              <AppMenuIcon
+                ios="plus.circle.fill"
+                android="add-circle"
+                color={theme.primary}
+                size={20}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text
+                style={{
+                  color: theme.onSurface,
+                  ...fonts.sansSemiBold,
+                  fontSize: 15,
+                }}
+              >
+                {isAdminUser ? t.ministryAdminAddTitle : t.ministrySuggestTitle}
+              </Text>
+              <Text
+                style={{
+                  color: mutedText,
+                  ...fonts.sansRegular,
+                  fontSize: 12.5,
+                  lineHeight: 17,
+                }}
+              >
+                {isAdminUser ? t.ministryAdminAddSubtitle : t.ministrySuggestSubtitle}
+              </Text>
+            </View>
+            <AppMenuIcon
+              ios="chevron.right"
+              android="chevron-right"
+              color={mutedText}
+              size={14}
+              weight="semibold"
+            />
+          </Pressable>
+        )}
+
+        {field === "ministry" && ministryFormOpen && (
+          <View
+            style={[
+              styles.choirInlineCard,
+              {
+                backgroundColor: isDarkMode
+                  ? "#1A1A1D"
+                  : theme.surfaceVariants.containerLow,
+                borderColor: cardBorder,
+              },
+            ]}
+          >
+            <View style={styles.choirModalHeader}>
+              <Text
+                numberOfLines={1}
+                style={[styles.choirInlineTitle, { color: theme.onSurface }]}
+              >
+                {isAdminUser ? t.ministryAdminAddTitle : t.ministrySuggestTitle}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  setMinistryFormOpen(false);
+                  setMinistrySubmitError("");
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t.close}
+                hitSlop={10}
+                style={[
+                  styles.choirCloseBtn,
+                  {
+                    backgroundColor: isDarkMode
+                      ? "rgba(255,255,255,0.10)"
+                      : "rgba(0,0,0,0.06)",
+                  },
+                ]}
+              >
+                <AppMenuIcon
+                  ios="xmark"
+                  android="close"
+                  color={theme.onSurface}
+                  size={14}
+                  weight="semibold"
+                />
+              </Pressable>
+            </View>
+
+            <View
+              style={[
+                styles.cardGroup,
+                {
+                  backgroundColor: cardBg,
+                  borderColor: cardBorder,
+                },
+              ]}
+            >
+              <AnimatedField
+                grouped
+                isLast
+                label={isAdminUser ? t.ministryAdminAddTitle : t.ministrySuggestTitle}
+                value={ministryNameDraft}
+                onChangeText={setMinistryNameDraft}
+                placeholder={t.ministryNamePlaceholder}
+                maxLength={60}
+                autoCapitalize="words"
+                editable={!ministrySubmitting}
+                returnKeyType="done"
+                onSubmitEditing={() => void handleSubmitMinistry()}
+              />
+            </View>
+
+            {!!ministrySubmitError && (
+              <Text
+                accessibilityRole="alert"
+                style={{
+                  color: "#D64545",
+                  ...fonts.sansSemiBold,
+                  fontSize: 13,
+                  textAlign: "center",
+                }}
+              >
+                {ministrySubmitError}
+              </Text>
+            )}
+
+            <Pressable
+              accessibilityRole="button"
+              disabled={ministrySubmitting}
+              onPress={() => void handleSubmitMinistry()}
+              style={({ pressed }) => [
+                styles.choirSubmitBtn,
+                {
+                  backgroundColor: theme.primary,
+                  opacity: ministrySubmitting ? 0.6 : pressed ? 0.88 : 1,
+                },
+              ]}
+            >
+              {ministrySubmitting ? (
+                <ActivityIndicator size="small" color={theme.onPrimary} />
+              ) : (
+                <Text
+                  style={{
+                    color: theme.onPrimary,
+                    ...fonts.sansBold,
+                    fontSize: 15.5,
+                  }}
+                >
+                  {isAdminUser ? t.ministryPublishBtn : t.ministrySubmitBtn}
+                </Text>
+              )}
+            </Pressable>
+          </View>
+        )}
 
         {field === "choir" && !choirModalOpen && (
           <Pressable
@@ -1552,10 +1793,7 @@ export default function CommunityProfile({
   }
 
   const ministryText =
-    (user.ministry &&
-      (MINISTRIES as Record<string, [string, string]>)[user.ministry]?.[
-        es ? 0 : 1
-      ]) ||
+    (user.ministry && ministryDisplayName(user.ministry, es, ministriesBySlug)) ||
     (t.profileNone2);
   const choirText =
     (user.choir && choirDisplayName(user.choir, es, choirsBySlug)) ||

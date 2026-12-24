@@ -162,6 +162,14 @@ export function communityError(error: unknown, es: boolean) {
       "Ingresa un nombre de coro válido (2–60 caracteres).",
       "Enter a valid choir name (2–60 characters).",
     ],
+    ministry_exists: [
+      "Ese ministerio ya existe o está pendiente de aprobación.",
+      "That ministry already exists or is awaiting approval.",
+    ],
+    invalid_ministry: [
+      "Ingresa un nombre de ministerio válido (2–60 caracteres).",
+      "Enter a valid ministry name (2–60 characters).",
+    ],
     invalid_playlist: [
       "La lista no es válida o tiene demasiadas alabanzas.",
       "This playlist is invalid or has too many hymns.",

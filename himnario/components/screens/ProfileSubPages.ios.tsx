@@ -18,8 +18,9 @@ import { useAuth, computeUserInitials } from '../../context/AuthContext';
 import { useAvatarPicker } from '../../utils/useAvatarPicker';
 import UserAvatar from '../UserAvatar';
 import { useNowPlaying } from '../../context/NowPlayingContext';
-import { MINISTRIES, CHOIRS, choirDisplayName } from '../../data/communityRules';
+import { MINISTRIES, CHOIRS, choirDisplayName, ministryDisplayName } from '../../data/communityRules';
 import { useApprovedChoirs } from '../../utils/choirsStore';
+import { useApprovedMinistries } from '../../utils/ministriesStore';
 import { churchDisplayName } from '../../utils/churchName';
 import { communityError, useCommunityApi } from '../../utils/communityApi';
 import { getExpoSwiftUI } from '../../utils/expoSwiftUI';
@@ -116,6 +117,11 @@ export default function ProfileSubPagesIOS({
     bySlug: choirsBySlug,
     refresh: refreshApprovedChoirs,
   } = useApprovedChoirs();
+  const {
+    ministries: approvedMinistries,
+    bySlug: ministriesBySlug,
+    refresh: refreshApprovedMinistries,
+  } = useApprovedMinistries();
   const api = useCommunityApi();
   const { updatingAvatar, openAvatarMenu } = useAvatarPicker();
 
@@ -155,6 +161,14 @@ export default function ProfileSubPagesIOS({
   const editChoirEsRef = useRef<TextFieldRef>(null);
   const editChoirEnRef = useRef<TextFieldRef>(null);
   const addChoirNameRef = useRef<TextFieldRef>(null);
+
+  // ── Ministry Suggest/Add Form state (single-box, mirrors Choir) ──
+  const [ministryFormOpen, setMinistryFormOpen] = useState(false);
+  const [ministryNameDraft, setMinistryNameDraft] = useState('');
+  const [ministrySubmitting, setMinistrySubmitting] = useState(false);
+  const [ministrySubmitError, setMinistrySubmitError] = useState<string | null>(null);
+  const [deletingMinistrySlug, setDeletingMinistrySlug] = useState<string | null>(null);
+  const addMinistryNameRef = useRef<TextFieldRef>(null);
 
   // ── Church & Location state ──
   const [churchDraft, setChurchDraft] = useState(user?.churchName || '');
@@ -286,10 +300,10 @@ export default function ProfileSubPagesIOS({
     }
   }, [loadBlocks, section, user]);
 
-  // Group ministries into their 3 native SwiftUI sections
+  // Group ministries into their 3 canonical sections + any approved custom ministries
   const ministryGroups = useMemo(() => {
-    const groups: { title: string; items: { key: string; label: string }[] }[] = [];
-    let current: { title: string; items: { key: string; label: string }[] } | null = null;
+    const groups: { title: string; items: { key: string; label: string; custom?: boolean }[] }[] = [];
+    let current: { title: string; items: { key: string; label: string; custom?: boolean }[] } | null = null;
     for (const [k, pair] of Object.entries(MINISTRIES)) {
       if (k === 'obispo') {
         current = { title: t.profilePastoralMinistry, items: [] };
@@ -306,8 +320,26 @@ export default function ProfileSubPagesIOS({
       }
       current.items.push({ key: k, label: pair[es ? 0 : 1] });
     }
+    const customItems = approvedMinistries
+      .filter((m) => !Object.prototype.hasOwnProperty.call(MINISTRIES, m.slug))
+      .map((m) => ({
+        key: m.slug,
+        label: es ? m.nameEs : m.nameEn,
+        custom: true,
+      }));
+    if (customItems.length > 0) {
+      groups.push({ title: t.ministryOtherGroupTitle, items: customItems });
+    }
     return groups;
-  }, [es, t.profileLocalServiceTeaching, t.profileMembership, t.profileMinistry, t.profilePastoralMinistry]);
+  }, [
+    approvedMinistries,
+    es,
+    t.ministryOtherGroupTitle,
+    t.profileLocalServiceTeaching,
+    t.profileMembership,
+    t.profileMinistry,
+    t.profilePastoralMinistry,
+  ]);
 
   const handleSaveSelection = useCallback(
     async (field: 'ministry' | 'choir', value: string | null) => {
@@ -475,6 +507,115 @@ export default function ProfileSubPagesIOS({
     setChoirSubmitError(null);
     setChoirFormOpen(true);
   }, [isAdminUser, t.choirVerifyEmailNote, t.churchVerifyYourEmail, user]);
+
+  const handleOpenMinistryForm = useCallback(() => {
+    Haptics.selectionAsync().catch(() => {});
+    if (!user) return;
+    if (!isAdminUser && !user.emailVerified) {
+      Alert.alert(t.churchVerifyYourEmail, t.ministryVerifyEmailNote);
+      return;
+    }
+    setMinistryNameDraft('');
+    setMinistrySubmitError(null);
+    setMinistryFormOpen(true);
+  }, [isAdminUser, t.churchVerifyYourEmail, t.ministryVerifyEmailNote, user]);
+
+  const handleSubmitMinistry = useCallback(async () => {
+    if (ministrySubmitting) return;
+    const cleanName = ministryNameDraft.trim();
+    if (cleanName.length < 2) {
+      setMinistrySubmitError(communityError(new Error('invalid_ministry'), es));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+    setMinistrySubmitting(true);
+    setMinistrySubmitError(null);
+    try {
+      const res = await api<{
+        ok: boolean;
+        status: 'approved' | 'pending';
+        ministry: { slug: string; nameEs: string; nameEn: string };
+      }>('/ministries/submit', 'POST', { name: cleanName });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const displayName = es ? res.ministry.nameEs : res.ministry.nameEn;
+      setMinistryNameDraft('');
+      setMinistryFormOpen(false);
+      if (res.status === 'approved') {
+        await refreshApprovedMinistries();
+        flashBanner(t.ministryPublishedToast, displayName);
+      } else {
+        flashBanner(t.ministrySubmittedToast, displayName);
+      }
+    } catch (e) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setMinistrySubmitError(communityError(e, es));
+    } finally {
+      setMinistrySubmitting(false);
+    }
+  }, [
+    api,
+    es,
+    flashBanner,
+    ministryNameDraft,
+    ministrySubmitting,
+    refreshApprovedMinistries,
+    t.ministryPublishedToast,
+    t.ministrySubmittedToast,
+  ]);
+
+  const handleDeleteMinistry = useCallback(
+    (slug: string, label: string) => {
+      if (!isAdminUser || deletingMinistrySlug) return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      Alert.alert(
+        t.ministryRemoveTitle,
+        t.ministryRemoveBody.replace('{name}', label),
+        [
+          { text: t.cancel, style: 'cancel' },
+          {
+            text: t.ministryRemoveAction,
+            style: 'destructive',
+            onPress: () => {
+              void (async () => {
+                setDeletingMinistrySlug(slug);
+                setError(null);
+                try {
+                  await api(`/mod/ministries/${encodeURIComponent(slug)}`, 'DELETE');
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  await refreshApprovedMinistries();
+                  if (user?.ministry === slug) {
+                    setOptimistic((prev) => ({ ...prev, ministry: null }));
+                    await refreshUser();
+                  }
+                  flashBanner(t.ministryRemovedToast, label);
+                } catch (e) {
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                  setError(communityError(e, es));
+                } finally {
+                  setDeletingMinistrySlug(null);
+                }
+              })();
+            },
+          },
+        ],
+      );
+    },
+    [
+      api,
+      deletingMinistrySlug,
+      es,
+      flashBanner,
+      isAdminUser,
+      refreshApprovedMinistries,
+      refreshUser,
+      t.cancel,
+      t.ministryRemoveAction,
+      t.ministryRemoveBody,
+      t.ministryRemoveTitle,
+      t.ministryRemovedToast,
+      user?.ministry,
+    ],
+  );
 
   const handleSubmitChoir = useCallback(async () => {
     if (choirSubmitting) return;
@@ -820,8 +961,65 @@ export default function ProfileSubPagesIOS({
     const activeMinistry =
       'ministry' in optimistic ? (optimistic.ministry ?? null) : user.ministry || null;
 
-    const renderMinistryRow = (key: string | null, label: string) => {
+    const renderMinistryRow = (key: string | null, label: string, isCustom = false) => {
       const checked = activeMinistry === key;
+      if (isAdminUser && isCustom && key) {
+        const isDeletingThis = deletingMinistrySlug === key;
+        return (
+          <HStack key={key} alignment="center" spacing={10}>
+            <Button
+              modifiers={[
+                buttonStyle('borderless'),
+                foregroundStyle(primaryStyle),
+                disabled(Boolean(deletingMinistrySlug)),
+              ]}
+              onPress={() => void handleSaveSelection('ministry', key)}
+            >
+              <HStack
+                alignment="center"
+                spacing={8}
+                modifiers={[contentShape(shapes.rectangle())]}
+              >
+                <Text
+                  modifiers={[
+                    font({ textStyle: 'body', weight: checked ? 'semibold' : 'regular' }),
+                    lineLimit(1),
+                    truncationMode('tail'),
+                  ]}
+                >
+                  {label}
+                </Text>
+                {checked ? (
+                  <SwiftUIImage
+                    systemName="checkmark"
+                    size={14}
+                    modifiers={[foregroundStyle({ type: 'color', color: symbolTint })]}
+                  />
+                ) : null}
+                <Spacer />
+              </HStack>
+            </Button>
+            <Button
+              modifiers={[
+                buttonStyle('borderless'),
+                disabled(Boolean(deletingMinistrySlug)),
+                accessibilityLabel(`${t.ministryRemoveAction} ${label}`),
+              ]}
+              onPress={() => handleDeleteMinistry(key, label)}
+            >
+              {isDeletingThis ? (
+                <ProgressView />
+              ) : (
+                <SwiftUIImage
+                  systemName="trash"
+                  size={15}
+                  modifiers={[foregroundStyle({ type: 'color', color: '#D64545' })]}
+                />
+              )}
+            </Button>
+          </HStack>
+        );
+      }
       return (
         <Button
           key={key || 'none'}
@@ -859,9 +1057,12 @@ export default function ProfileSubPagesIOS({
           modifiers={[
             tint(symbolTint),
             listSectionSpacing('compact'),
+            scrollDismissesKeyboard('interactively'),
             scrollEdgeEffectStyle('soft', 'all'),
           ]}
         >
+          {renderStatusBanner()}
+
           <Section
             modifiers={[listSectionMargins({ edges: 'top', length: 6 })]}
             footer={<Text>{t.profileChooseYourMinistryOrMembershipTo}</Text>}
@@ -869,21 +1070,120 @@ export default function ProfileSubPagesIOS({
             {renderMinistryRow(null, t.profilePreferNotToShow)}
           </Section>
 
-          {ministryGroups.map((group, idx) => (
-            <Section
-              key={group.title}
-              title={group.title}
-              footer={
-                idx === ministryGroups.length - 1 ? (
-                  <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
-                    <Text> </Text>
-                  </VStack>
-                ) : undefined
-              }
-            >
-              {group.items.map((item) => renderMinistryRow(item.key, item.label))}
+          {ministryGroups.map((group) => (
+            <Section key={group.title} title={group.title}>
+              {group.items.map((item) => renderMinistryRow(item.key, item.label, item.custom))}
             </Section>
           ))}
+
+          {/* ── Add Ministry (Admin) / Suggest Ministry (Member) — single-box form ── */}
+          {!ministryFormOpen ? (
+            <Section
+              footer={
+                <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
+                  <Text> </Text>
+                </VStack>
+              }
+            >
+              <Button
+                modifiers={[foregroundStyle(primaryStyle)]}
+                onPress={handleOpenMinistryForm}
+              >
+                <HStack
+                  alignment="center"
+                  spacing={10}
+                  modifiers={[contentShape(shapes.rectangle())]}
+                >
+                  <Label icon={renderTintedIcon('plus.circle.fill', 20)}>
+                    <VStack alignment="leading" spacing={2}>
+                      <Text modifiers={[font({ textStyle: 'body', weight: 'semibold' })]}>
+                        {isAdminUser ? t.ministryAdminAddTitle : t.ministrySuggestTitle}
+                      </Text>
+                      <Text
+                        modifiers={[
+                          font({ textStyle: 'footnote' }),
+                          foregroundStyle(secondaryStyle),
+                        ]}
+                      >
+                        {isAdminUser ? t.ministryAdminAddSubtitle : t.ministrySuggestSubtitle}
+                      </Text>
+                    </VStack>
+                  </Label>
+                  <Spacer />
+                  {chevron}
+                </HStack>
+              </Button>
+            </Section>
+          ) : (
+            <Section
+              title={isAdminUser ? t.ministryAdminAddTitle : t.ministrySuggestTitle}
+              footer={
+                <VStack alignment="leading" modifiers={[padding({ bottom: bottomPad })]}>
+                  {ministrySubmitError ? (
+                    <Text modifiers={[foregroundStyle('#D64545')]}>
+                      {ministrySubmitError}
+                    </Text>
+                  ) : (
+                    <Text>
+                      {isAdminUser ? t.ministryAdminAddSubtitle : t.ministrySuggestSubtitle}
+                    </Text>
+                  )}
+                </VStack>
+              }
+            >
+              <TextField
+                ref={addMinistryNameRef}
+                placeholder={t.ministryNamePlaceholder}
+                onTextChange={setMinistryNameDraft}
+                modifiers={[
+                  textInputAutocapitalization('words'),
+                  submitLabel('done'),
+                  disabled(ministrySubmitting),
+                ]}
+              />
+              <HStack alignment="center" spacing={12}>
+                <Button
+                  modifiers={[
+                    buttonStyle('borderedProminent'),
+                    buttonBorderShape('capsule'),
+                    tint(prominentFill),
+                    disabled(ministrySubmitting),
+                  ]}
+                  onPress={() => void handleSubmitMinistry()}
+                >
+                  <HStack alignment="center" spacing={6}>
+                    <Spacer />
+                    {ministrySubmitting ? (
+                      <ProgressView />
+                    ) : (
+                      <Text
+                        modifiers={[
+                          font({ textStyle: 'subheadline', weight: 'semibold' }),
+                          foregroundStyle({ type: 'color', color: prominentInk }),
+                        ]}
+                      >
+                        {isAdminUser ? t.ministryPublishBtn : t.ministrySubmitBtn}
+                      </Text>
+                    )}
+                    <Spacer />
+                  </HStack>
+                </Button>
+                <Button
+                  modifiers={[
+                    buttonStyle('bordered'),
+                    buttonBorderShape('capsule'),
+                    disabled(ministrySubmitting),
+                  ]}
+                  onPress={() => {
+                    setMinistryFormOpen(false);
+                    setMinistrySubmitError(null);
+                  }}
+                >
+                  <Text modifiers={[font({ textStyle: 'subheadline' })]}>{t.cancel}</Text>
+                </Button>
+              </HStack>
+            </Section>
+          )}
 
           {renderErrorSection()}
         </Form>
@@ -1505,8 +1805,7 @@ export default function ProfileSubPagesIOS({
       ? churchDisplayName(user.churchName)
       : t.accountNotSet;
     const ministryRowValue =
-      (user.ministry &&
-        (MINISTRIES as Record<string, [string, string]>)[user.ministry]?.[es ? 0 : 1]) ||
+      (user.ministry && ministryDisplayName(user.ministry, es, ministriesBySlug)) ||
       t.accountNotSet;
     const choirRowValue =
       (user.choir && choirDisplayName(user.choir, es, choirsBySlug)) || t.accountNotSet;
