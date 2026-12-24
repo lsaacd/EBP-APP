@@ -26,12 +26,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, {
+  Easing,
   Extrapolation,
   FadeIn,
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeContext';
 import { fonts } from '../../theme/theme';
@@ -45,6 +48,7 @@ import { useApprovedChoirs } from '../../utils/choirsStore';
 import { MINISTRIES, choirDisplayName } from '../../data/communityRules';
 import { churchDisplayName } from '../../utils/churchName';
 import * as Haptics from '../../utils/haptics';
+import { useAccessibilityPrefs } from '../../utils/useAccessibilityPrefs';
 import TemploMayorArtwork from '../TemploMayorArtwork';
 import AppMenuIcon from '../AppMenuIcon';
 import CommunityChatShowcaseCard from '../CommunityChatShowcaseCard';
@@ -176,6 +180,7 @@ export default function CommunityHub() {
   const { user, openAuthSheet } = useAuth();
   const { currentHymnId, showFullPlayer } = useNowPlaying();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
+  const { reduceMotion } = useAccessibilityPrefs();
   const es = language !== 'en';
   const {
     lists: friendsLists,
@@ -191,7 +196,11 @@ export default function CommunityHub() {
   const scrollViewRef = useRef<any>(null);
   const mapRef = useRef<MapView | null>(null);
   const carouselTouchActiveRef = useRef(false);
+  const identityNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isOpeningIdentityRef = useRef(false);
   const scrollY = useSharedValue(0);
+  const heroPress = useSharedValue(0);
+  const heroPortal = useSharedValue(0);
   const [previewChurches, setPreviewChurches] = useState<PreviewChurch[]>(
     cachedPreviewChurches ?? [],
   );
@@ -203,14 +212,37 @@ export default function CommunityHub() {
   const heroHeight = Math.max(516, Math.round(insets.top + ipadTopOffset + 456));
 
   // Silently keep community badges fresh when focusing this tab (no jarring pull-to-refresh gap)
+  // and calmly zoom the sanctuary hero back to rest after returning from /church-identity.
   useFocusEffect(
     useCallback(() => {
+      if (isOpeningIdentityRef.current) {
+        isOpeningIdentityRef.current = false;
+        if (identityNavTimerRef.current) {
+          clearTimeout(identityNavTimerRef.current);
+          identityNavTimerRef.current = null;
+        }
+        heroPress.value = 0;
+        if (reduceMotion) {
+          heroPortal.value = 0;
+        } else {
+          heroPortal.value = withSpring(0, { damping: 18, stiffness: 170, mass: 0.9 });
+        }
+      }
       if (user) {
         void refreshFriends();
         void refreshNotifications();
       }
-    }, [user, refreshFriends, refreshNotifications]),
+    }, [user, refreshFriends, refreshNotifications, heroPress, heroPortal, reduceMotion]),
   );
+
+  useEffect(() => {
+    return () => {
+      if (identityNavTimerRef.current) {
+        clearTimeout(identityNavTimerRef.current);
+        identityNavTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Load verified churches once for the live Map Bento Card
   useEffect(() => {
@@ -301,13 +333,23 @@ export default function CommunityHub() {
   });
 
   // Seamless stretchy overscroll (like Hallow) + gentle parallax on scroll down
+  // + interactive tap zoom-out (press) -> zoom-in (portal) effect.
   const artworkAnimStyle = useAnimatedStyle(() => {
     const y = scrollY.value;
+    const pressScale = interpolate(heroPress.value, [0, 1], [1, 0.945], Extrapolation.CLAMP);
+    const portalScale = interpolate(heroPortal.value, [0, 1], [1, 1.09], Extrapolation.CLAMP);
+    const interactiveShiftY =
+      interpolate(heroPress.value, [0, 1], [0, 6], Extrapolation.CLAMP) +
+      interpolate(heroPortal.value, [0, 1], [0, -10], Extrapolation.CLAMP);
+
     if (y < 0) {
       const stretch = 1 + Math.min(-y, 260) / heroHeight;
       return {
         opacity: 1,
-        transform: [{ translateY: y * 0.5 }, { scale: stretch }],
+        transform: [
+          { translateY: y * 0.5 + interactiveShiftY },
+          { scale: stretch * pressScale * portalScale },
+        ],
       };
     }
     const translateY = interpolate(
@@ -324,7 +366,10 @@ export default function CommunityHub() {
     );
     return {
       opacity,
-      transform: [{ translateY }, { scale: 1 }],
+      transform: [
+        { translateY: translateY + interactiveShiftY },
+        { scale: pressScale * portalScale },
+      ],
     };
   });
 
@@ -337,6 +382,16 @@ export default function CommunityHub() {
       },
     ],
   }));
+
+  const mottoTapAnimStyle = useAnimatedStyle(() => {
+    const pressScale = interpolate(heroPress.value, [0, 1], [1, 0.965], Extrapolation.CLAMP);
+    const portalScale = interpolate(heroPortal.value, [0, 1], [1, 1.04], Extrapolation.CLAMP);
+    const portalOpacity = interpolate(heroPortal.value, [0, 1], [1, 0.65], Extrapolation.CLAMP);
+    return {
+      opacity: portalOpacity,
+      transform: [{ scale: pressScale * portalScale }],
+    };
+  });
 
   // Floating sticky header fades in cleanly as the hero text clears
   const stickyHeaderAnimStyle = useAnimatedStyle(() => ({
@@ -398,9 +453,32 @@ export default function CommunityHub() {
     );
   };
 
+  const handleHeroPressIn = () => {
+    if (isOpeningIdentityRef.current || reduceMotion) return;
+    heroPress.value = withSpring(1, { damping: 20, stiffness: 300, mass: 0.65 });
+  };
+
+  const handleHeroPressOut = () => {
+    if (isOpeningIdentityRef.current || reduceMotion) return;
+    heroPress.value = withSpring(0, { damping: 18, stiffness: 220, mass: 0.8 });
+  };
+
   const openChurchIdentity = () => {
+    if (isOpeningIdentityRef.current) return;
+    isOpeningIdentityRef.current = true;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    router.push('/church-identity' as any);
+
+    if (reduceMotion) {
+      router.push('/church-identity' as any);
+      return;
+    }
+
+    heroPress.value = withTiming(0, { duration: 110, easing: Easing.out(Easing.cubic) });
+    heroPortal.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+    identityNavTimerRef.current = setTimeout(() => {
+      identityNavTimerRef.current = null;
+      router.push('/church-identity' as any);
+    }, 125);
   };
 
   const openProfileSection = (section: string) => {
@@ -469,7 +547,7 @@ export default function CommunityHub() {
           style={[styles.overscrollSkyCap, { backgroundColor: skyTopColor }]}
         />
 
-        {/* ─── Full-Bleed Stretchy Templo Mayor Hero (bleeds behind status bar + melts cleanly into pageBg) ─── */}
+        {/* ─── Full-Bleed Interactive Templo Mayor Hero (entire stage tappable w/ zoom-out → zoom-in) ─── */}
         <View
           style={[
             styles.heroStage,
@@ -479,29 +557,123 @@ export default function CommunityHub() {
             },
           ]}
         >
-          <Reanimated.View
-            entering={FadeIn.duration(420)}
-            style={[StyleSheet.absoluteFill, artworkAnimStyle]}
-            pointerEvents="none"
+          {/* Full-hero tappable layer (building, glowing windows, open Bible, steps, sky & motto) */}
+          <Pressable
+            onPressIn={handleHeroPressIn}
+            onPressOut={handleHeroPressOut}
+            onPress={openChurchIdentity}
+            accessibilityRole="button"
+            accessibilityLabel={`${t.doctrineCardTitle} — ${t.churchMottoText}`}
+            style={styles.heroTapSurface}
           >
-            <TemploMayorArtwork
-              isDarkMode={isDarkMode}
-              heroMode
-              fadeToColor={pageBg}
-            />
-          </Reanimated.View>
+            <View style={styles.heroArtClip} pointerEvents="none">
+              <Reanimated.View
+                entering={FadeIn.duration(420)}
+                style={[StyleSheet.absoluteFill, artworkAnimStyle]}
+              >
+                <TemploMayorArtwork
+                  isDarkMode={isDarkMode}
+                  heroMode
+                  fadeToColor={pageBg}
+                />
+              </Reanimated.View>
 
-          {/* Hero Foreground: Top Title + Sky Motto positioned strictly above the Templo Mayor roof */}
+              {/* Stationary bottom seam veil keeps steps melted cleanly into pageBg during zoom */}
+              <LinearGradient
+                colors={
+                  isDarkMode
+                    ? ['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)', '#000000']
+                    : IS_IOS
+                      ? ['rgba(242,242,247,0)', 'rgba(242,242,247,0.45)', '#F2F2F7']
+                      : ['rgba(250,247,242,0)', 'rgba(250,247,242,0.45)', '#FAF7F2']
+                }
+                locations={[0, 0.56, 1]}
+                style={styles.heroBottomSeamFade}
+              />
+            </View>
+
+            {/* Centered Motto & Identity Pill positioned strictly above the Templo Mayor roof */}
+            <Reanimated.View
+              pointerEvents="none"
+              style={[
+                styles.heroMottoOverlay,
+                IS_IPAD && styles.tabletCenter,
+                { paddingTop: insets.top + ipadTopOffset + 56 },
+                heroOverlayAnimStyle,
+              ]}
+            >
+              <Reanimated.View style={[styles.mottoBlock, mottoTapAnimStyle]}>
+                <Text
+                  style={[
+                    styles.mottoEyebrow,
+                    {
+                      color: isDarkMode
+                        ? 'rgba(244,226,204,0.92)'
+                        : '#5C3538',
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {t.homeOurChurchMotto}
+                </Text>
+
+                <Text
+                  style={[
+                    styles.mottoHeadline,
+                    isDarkMode ? styles.heroTextDark : styles.heroTextLight,
+                  ]}
+                >
+                  {`“${t.churchMottoText}”`}
+                </Text>
+
+                <View
+                  style={[
+                    styles.mottoChip,
+                    {
+                      backgroundColor: isDarkMode
+                        ? 'rgba(255,255,255,0.14)'
+                        : 'rgba(255,255,255,0.74)',
+                      borderColor: isDarkMode
+                        ? 'rgba(255,255,255,0.22)'
+                        : 'rgba(92,53,56,0.14)',
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.mottoChipText,
+                      { color: isDarkMode ? '#FFFFFF' : '#5C3538' },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {t.churchTabReadIdentity}
+                  </Text>
+                  <AppMenuIcon
+                    ios="chevron.right"
+                    android="chevron-right"
+                    size={11}
+                    containerSize={14}
+                    weight="semibold"
+                    color={isDarkMode ? 'rgba(255,255,255,0.82)' : '#5C3538'}
+                  />
+                </View>
+              </Reanimated.View>
+            </Reanimated.View>
+          </Pressable>
+
+          {/* Sibling Top Header (Title + Notification Bell) — zero nested Pressables */}
           <Reanimated.View
+            pointerEvents="box-none"
             style={[
-              styles.heroOverlay,
+              styles.heroHeaderOverlay,
               IS_IPAD && styles.tabletCenter,
               { paddingTop: insets.top + ipadTopOffset + 6 },
               heroOverlayAnimStyle,
             ]}
           >
-            <View style={styles.heroTopBar}>
+            <View style={styles.heroTopBar} pointerEvents="box-none">
               <Text
+                pointerEvents="none"
                 style={[
                   styles.heroScreenTitle,
                   isDarkMode ? styles.heroTextDark : styles.heroTextLight,
@@ -549,71 +721,6 @@ export default function CommunityHub() {
                 </Pressable>
               ) : null}
             </View>
-
-            <Pressable
-              onPress={openChurchIdentity}
-              accessibilityRole="button"
-              accessibilityLabel={`${t.doctrineCardTitle} — ${t.churchMottoText}`}
-              style={({ pressed }) => [
-                styles.mottoBlock,
-                pressed && { opacity: 0.82 },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.mottoEyebrow,
-                  {
-                    color: isDarkMode
-                      ? 'rgba(244,226,204,0.92)'
-                      : '#5C3538',
-                  },
-                ]}
-                numberOfLines={1}
-              >
-                {t.homeOurChurchMotto}
-              </Text>
-
-              <Text
-                style={[
-                  styles.mottoHeadline,
-                  isDarkMode ? styles.heroTextDark : styles.heroTextLight,
-                ]}
-              >
-                {`“${t.churchMottoText}”`}
-              </Text>
-
-              <View
-                style={[
-                  styles.mottoChip,
-                  {
-                    backgroundColor: isDarkMode
-                      ? 'rgba(255,255,255,0.14)'
-                      : 'rgba(255,255,255,0.74)',
-                    borderColor: isDarkMode
-                      ? 'rgba(255,255,255,0.22)'
-                      : 'rgba(92,53,56,0.14)',
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.mottoChipText,
-                    { color: isDarkMode ? '#FFFFFF' : '#5C3538' },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {t.churchTabReadIdentity}
-                </Text>
-                <AppMenuIcon
-                  ios="chevron.right"
-                  android="chevron-right"
-                  size={11}
-                  containerSize={14}
-                  weight="semibold"
-                  color={isDarkMode ? 'rgba(255,255,255,0.82)' : '#5C3538'}
-                />
-              </View>
-            </Pressable>
           </Reanimated.View>
         </View>
 
@@ -1007,7 +1114,29 @@ const styles = StyleSheet.create({
     overflow: 'visible',
     position: 'relative',
   },
-  heroOverlay: {
+  heroTapSurface: {
+    ...StyleSheet.absoluteFill,
+  },
+  heroArtClip: {
+    ...StyleSheet.absoluteFill,
+    overflow: 'hidden',
+  },
+  heroBottomSeamFade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 68,
+  },
+  heroMottoOverlay: {
+    paddingHorizontal: 20,
+    alignItems: 'stretch',
+  },
+  heroHeaderOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     paddingHorizontal: 20,
     alignItems: 'stretch',
   },
