@@ -470,3 +470,22 @@ test('Comunidad web page clears the fixed navbar and prevents horizontal overflo
   assert.match(css, /@media\s*\(max-width:\s*720px\)\s*\{[\s\S]*?var\(--site-header-height/);
   assert.match(html, /\/css\/community-web\.css\?v=20261224-v66/);
 });
+
+test('Community hymn tag chip close button centers cleanly and picker reads HYMNS_DB.hymns', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'docs/css/hymn-comments.css'), 'utf8');
+  const drawerJs = fs.readFileSync(path.join(ROOT, 'docs/js/hymn-comments.js'), 'utf8');
+  const pageJs = fs.readFileSync(path.join(ROOT, 'docs/js/community-web.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'docs/index.html'), 'utf8');
+  const comHtml = fs.readFileSync(path.join(ROOT, 'docs/comunidad/index.html'), 'utf8');
+
+  assert.match(css, /\.hc-tag-rm\s*\{[\s\S]*?padding:\s*0;[\s\S]*?align-items:\s*center;[\s\S]*?justify-content:\s*center;/);
+  assert.match(css, /\.hc-picker-search:focus[\s\S]*?outline:\s*none;/);
+  assert.match(drawerJs, /window\.HYMNS_DB\?\.hymns/);
+  assert.match(pageJs, /window\.HYMNS_DB\?\.hymns/);
+  assert.match(drawerJs, /hc-tag-rm[\s\S]*?<svg viewBox="0 0 12 12"/);
+  assert.match(pageJs, /hc-tag-rm[\s\S]*?<svg viewBox="0 0 12 12"/);
+  assert.match(indexHtml, /\/css\/hymn-comments\.css\?v=20261224-v67/);
+  assert.match(indexHtml, /\/js\/hymn-comments\.js\?v=20261224-v67/);
+  assert.match(comHtml, /\/css\/hymn-comments\.css\?v=20261224-v67/);
+  assert.match(comHtml, /\/js\/community-web\.js\?v=20261224-v67/);
+});

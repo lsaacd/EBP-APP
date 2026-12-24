@@ -592,7 +592,7 @@ body.dark .hc-tag-toggle {
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  padding: 4px 6px 4px 10px;
+  padding: 4px 5px 4px 10px;
   border-radius: 999px;
   background: rgba(110, 22, 25, 0.10);
   border: 1px solid rgba(110, 22, 25, 0.22);
@@ -615,18 +615,26 @@ body.dark .hc-tag-chip {
 .hc-tag-rm {
   width: 20px;
   height: 20px;
+  padding: 0;
+  margin: 0;
   border: 0;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.08);
   color: inherit;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+  box-sizing: border-box;
+  transition: background-color 0.15s ease;
 }
+.hc-tag-rm:hover { background: rgba(110, 22, 25, 0.16); }
+.hc-tag-rm svg { display: block; width: 10px; height: 10px; }
 body.dark .hc-tag-rm { background: rgba(255, 255, 255, 0.14); }
+body.dark .hc-tag-rm:hover { background: rgba(255, 255, 255, 0.24); }
 .hc-tag-picker {
   padding: 8px;
   border-radius: 14px;
@@ -641,13 +649,33 @@ body.dark .hc-tag-picker { background: #141112; border-color: rgba(252, 249, 242
 .hc-picker-search {
   width: 100%;
   box-sizing: border-box;
-  height: 34px;
-  padding: 0 10px;
+  height: 36px;
+  padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--ink);
-  font: 400 13px/1 var(--font-sans);
+  font: 400 13px/1.2 var(--font-sans);
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.hc-picker-search:focus,
+.hc-picker-search:focus-visible {
+  outline: none;
+  border-color: var(--ebp-burgundy, #6e1619);
+  box-shadow: 0 0 0 3px rgba(110, 22, 25, 0.12);
+}
+body.dark .hc-picker-search {
+  background: #0e0c0d;
+  border-color: rgba(252, 249, 242, 0.16);
+  color: #fcf9f2;
+}
+body.dark .hc-picker-search:focus,
+body.dark .hc-picker-search:focus-visible {
+  border-color: #f4c7c9;
+  box-shadow: 0 0 0 3px rgba(244, 199, 201, 0.16);
 }
 .hc-picker-results {
   max-height: 150px;

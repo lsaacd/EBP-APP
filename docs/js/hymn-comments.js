@@ -218,9 +218,15 @@
   }
 
   let hymnMapCache = null;
+  function getHymnsList() {
+    if (Array.isArray(window.HYMNS_DB?.hymns)) return window.HYMNS_DB.hymns;
+    if (Array.isArray(window.HYMNS_DATA)) return window.HYMNS_DATA;
+    return [];
+  }
+
   function getHymnLookup() {
     if (hymnMapCache && hymnMapCache.size > 0) return hymnMapCache;
-    const list = Array.isArray(window.HYMNS_DATA) ? window.HYMNS_DATA : [];
+    const list = getHymnsList();
     const map = new Map();
     for (const h of list) {
       if (h && h.id != null) map.set(String(h.id).trim(), h);
@@ -447,9 +453,10 @@
     if (hymn?.title) {
       chip.append(el('span', 'hc-tag-title', hymn.title));
     }
-    const rm = el('button', 'hc-tag-rm', '×');
+    const rm = el('button', 'hc-tag-rm');
     rm.type = 'button';
     rm.setAttribute('aria-label', d.tagRemoveAria);
+    rm.innerHTML = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5 9.5 9.5M9.5 2.5 2.5 9.5"/></svg>';
     rm.addEventListener('click', () => {
       taggedHymnId = null;
       renderTaggedChip();
@@ -463,16 +470,27 @@
   function renderTagPickerResults(query) {
     if (!tagResultsEl) return;
     tagResultsEl.innerHTML = '';
-    const list = Array.isArray(window.HYMNS_DATA) ? window.HYMNS_DATA : [];
-    const q = String(query || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const list = getHymnsList();
+    const qRaw = String(query || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const q = qRaw.replace(/^#/, '');
     const filtered = !q
       ? list.slice(0, 12)
-      : list.filter(h => {
-          const idLow = String(h.id || '').toLowerCase();
-          const numLow = String(h.number || '').toLowerCase();
-          const titleLow = String(h.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-          return idLow === q || numLow === q || idLow.startsWith(q) || titleLow.includes(q);
-        }).slice(0, 14);
+      : list
+          .map(h => {
+            const idLow = String(h.id || '').toLowerCase();
+            const numLow = String(h.number || '').toLowerCase();
+            const titleLow = String(h.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            let rank = 99;
+            if (idLow === q) rank = 0;
+            else if (numLow === q) rank = 1;
+            else if (idLow.startsWith(q) || numLow.startsWith(q)) rank = 2;
+            else if (titleLow.includes(q)) rank = 3;
+            return { h, rank };
+          })
+          .filter(x => x.rank < 99)
+          .sort((a, b) => a.rank - b.rank)
+          .slice(0, 14)
+          .map(x => x.h);
     if (!filtered.length) {
       tagResultsEl.appendChild(el('p', 'hc-picker-empty', getLang() === 'en' ? 'No matching hymns' : 'Sin coincidencias'));
       return;
