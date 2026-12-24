@@ -4,12 +4,17 @@
    ========================================================================= */
 .cw-main {
   max-width: 960px;
+  width: 100%;
+  min-width: 0;
   margin: 0 auto;
-  padding: 28px 20px 72px;
+  padding: calc(var(--site-header-height, 92px) + 32px) 24px 72px;
+  overflow-x: clip;
 }
 
 .cw-hero {
   margin-bottom: 24px;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .cw-hero .eyebrow {
   margin: 0 0 8px;
@@ -20,8 +25,9 @@
 }
 .cw-hero h1 {
   margin: 0 0 10px;
-  font: 700 clamp(30px, 4.4vw, 42px)/1.12 var(--font-serif, 'Newsreader', Georgia, serif);
+  font: 700 clamp(28px, 6.2vw, 42px)/1.12 var(--font-serif, 'Newsreader', Georgia, serif);
   letter-spacing: -0.02em;
+  text-wrap: balance;
   color: var(--ink);
 }
 .cw-lead {
@@ -36,6 +42,8 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
   margin-bottom: 24px;
 }
 .cw-ch-card {
@@ -122,6 +130,8 @@ body.dark .cw-ch-card.is-light-art .cw-ch-title { color: #fcf9f2; }
   border: 1px solid var(--line);
   border-radius: 26px;
   padding: 22px 24px 26px;
+  min-width: 0;
+  max-width: 100%;
   box-shadow: 0 8px 28px rgba(20, 14, 14, 0.05);
 }
 body.dark .cw-board {
@@ -205,21 +215,29 @@ body.dark .cw-count-pill {
 }
 .cw-composer[hidden] { display: none !important; }
 
+@media (max-width: 1023px) {
+  .cw-main {
+    padding-top: calc(var(--site-header-height, 76px) + 22px);
+  }
+}
+
 @media (max-width: 720px) {
-  .cw-main { padding: 18px 14px 56px; }
+  .cw-main {
+    padding: calc(var(--site-header-height, 76px) + 20px) 16px 64px;
+  }
   .cw-channels {
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     gap: 12px;
-    padding-bottom: 4px;
+    padding: 2px 2px 6px;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
   .cw-channels::-webkit-scrollbar { display: none; }
   .cw-ch-card {
-    flex: 0 0 78%;
-    height: 142px;
+    flex: 0 0 min(80%, 300px);
+    height: 152px;
     scroll-snap-align: start;
   }
   .cw-board { padding: 16px 14px 20px; border-radius: 22px; }

@@ -460,3 +460,13 @@ test('Admin trusted devices enforce admin-only guard, 5-device cap, 90-day bind,
   assert.equal(afterOthers.data.devices.length, 1);
   assert.equal(afterOthers.data.devices[0].id, trustPhone.data.device.id);
 });
+
+test('Comunidad web page clears the fixed navbar and prevents horizontal overflow on mobile', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'docs/css/community-web.css'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'docs/comunidad/index.html'), 'utf8');
+  assert.match(css, /\.cw-main\s*\{[\s\S]*?padding:\s*calc\(var\(--site-header-height/);
+  assert.match(css, /\.cw-main\s*\{[\s\S]*?overflow-x:\s*clip/);
+  assert.match(css, /@media\s*\(max-width:\s*1023px\)\s*\{[\s\S]*?var\(--site-header-height/);
+  assert.match(css, /@media\s*\(max-width:\s*720px\)\s*\{[\s\S]*?var\(--site-header-height/);
+  assert.match(html, /\/css\/community-web\.css\?v=20261224-v66/);
+});
