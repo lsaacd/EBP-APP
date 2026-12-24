@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 24, 2026 — `AddHymnsPickerModal` Keyboard Clearance & `E` Prefix for Estribillos, and Scrolling `Índice` Pill Bar (`2.1.0-sdk58-1` iOS OTA #71)
+
+- **Changes:**
+  - **`AddHymnsPickerModal` Keyboard & `E` Prefix (`himnario/components/AddHymnsPickerModal.tsx`, commit `5f85d07`):** Enabled `automaticallyAdjustKeyboardInsets={IS_IOS}` + `keyboardDismissMode="on-drag"` + Android bottom padding and lifted the `Agregado` / `Eliminado` Undo snackbar right above the open keyboard. Added `E`-prefixed estribillo numbers (`E1`, `E55`, `E124`) with `46pt` column width / `66pt` title-aligned divider inset and `h.id` search matching so `"E55"` finds estribillo 55.
+  - **Scrolling `Índice` Pill Bar (`himnario/app/(tabs)/hymns.tsx`, commit `8a2b328`):** Moved `[Todos | Himnos | Estribillos | Coritos]` into a full-width `indiceFloatingBar` overlay inside `indiceBody` (`overflow: 'hidden'`) linked to `indiceScrollY`, translating up (`0 → -52pt`) and fading out as you scroll down (matching `Himnos` and `Estribillos`) while keeping `Coritos` unclipped above the `A–Z` rail at `y = 0`.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #71 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2a879-8ada-7cdf-861e-fc54d89d9407` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/0be0c4e0-28f0-4419-9af7-54a5d8658453`, group `0be0c4e0-28f0-4419-9af7-54a5d8658453`, commit `5f85d07`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors on both files), `test-platform-self-imports.cjs` (`13/13`), and Metro iOS export (`2,702` modules, `8.5 MB` HBC bundle, `144` assets).
+
 ## December 24, 2026 — Simplified `AddHymnsPickerModal` Sheet Following Oyelo & Kujun (`2.1.0-sdk58-1` iOS OTA #70)
 
 - **Changes (`himnario/components/AddHymnsPickerModal.tsx`, `-65` net lines, commit `922d210`):**
