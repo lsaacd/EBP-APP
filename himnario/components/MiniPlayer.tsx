@@ -571,16 +571,18 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
       statusBarTranslucent
       onRequestClose={() => setMenuVisible(false)}
     >
-      <Pressable
-        style={styles.menuBackdrop}
-        onPress={() => setMenuVisible(false)}
-      >
+      <View style={styles.menuBackdrop}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={() => setMenuVisible(false)}
+          accessibilityLabel={t.close}
+        />
         <View
+          pointerEvents="box-none"
           style={[
             styles.menuAnchor,
             { bottom: menuBottomOffset },
           ]}
-          onStartShouldSetResponder={() => true}
         >
           <GlassSurface
             intensity={82}
@@ -699,7 +701,7 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
             </Pressable>
           </GlassSurface>
         </View>
-      </Pressable>
+      </View>
     </Modal>
     </>
   );
