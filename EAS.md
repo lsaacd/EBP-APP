@@ -1,5 +1,18 @@
 # Native builds and updates
 
+## December 24, 2026 — Symbol-Free Community Hymn Tag Row, Ministry & Choir Rows on Church Tab (`2.1.0-sdk58-1` iOS OTA #66) & Desktop Web Mini-Diagrams (`v65`)
+
+- **Changes (`himnario/app/community-chat.tsx`, `himnario/components/screens/CommunityHub.tsx`, `docs/js/customize-reading.js`, `docs/css/reading-player.css`, `docs/index.html`):**
+  - **Symbol-Free Editorial Hymn Tag Row (`community-chat.tsx`):** Removed the music note icon (`♪`) and tinted squircle box from tagged hymn cards inside Community chat messages, replacing them with a crisp hairline-bordered row (`3   In the Third Heaven   ›`, or `E12` for choruses). Also removed `music.note` from the composer's tagged-hymn chip and kept the composer's `+` button as a plain `+`.
+  - **Ministry & Choir Discovery on Church Tab (`CommunityHub.tsx`):** Added **Ministry** (`person.text.rectangle` / `badge`) and **Choir** (`person.3` / `groups`) rows directly inside the `MY PROFILE` card for signed-in users (with live current values and 1-tap navigation to `/my-profile/ministry` and `/my-profile/choir`) and right beneath the guest sign-in card for new/signed-out users.
+  - **Desktop Web Mini-Diagrams (`docs/js/customize-reading.js`, `docs/css/reading-player.css`, `docs/index.html`):** Replaced the plain segmented text pickers for **Números de estrofa** (`Arriba` | `Al margen`) and **Estilo de coro** (`Igual` | `Centrado` | `Al margen`) in Desktop Web **Personalizar lectura** with the matching iOS visual mini-diagram cards (`?v=20261224-v65`).
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #66 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2a76c-875d-73fd-aafd-ae02d7176da9` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/22788ed7-cce6-45f7-8448-47faa9a00a45`, group `22788ed7-cce6-45f7-8448-47faa9a00a45`, commit `5859c72`)
+  - **Cloudflare Pages `v65` (`ebp-himnario`, `-SkipAudioUpload`):**
+    - **Deploy ID:** `534caf8d` (`https://534caf8d.ebp-himnario.pages.dev`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), `test-community-chat.cjs` + `test-platform-self-imports.cjs` (`6/6`), `test-web-hymn-comments.cjs` + `test-seo.cjs` (`7/7`), Metro iOS export (`2,700` modules, `8.5 MB` HBC bundle, `144` assets), and live HTTP 200 verification on `himnarioebp.com`.
+
 ## December 22, 2026 — Exclude Signed-In User from `My church` Friends Tab & Scope `Pending` Badge Strictly to Outgoing Requests (`2.1.0-sdk58-1` iOS OTA #63)
 
 - **Changes (`himnario/components/screens/FriendsScreen.tsx`, `himnario/components/FriendsPanel.tsx`):**
