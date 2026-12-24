@@ -140,9 +140,9 @@ function CommentIcon({
   );
 }
 
-/** Full-bleed rounded projector/present icon on the exact same 24×24 grid & 2.25 stroke weight. */
+/** Unmistakable AirPlay / sanctuary-screen projection icon (distinct from Share). */
 function ProjectorIcon({
-  size = 28,
+  size = 24,
   color,
 }: {
   size?: number;
@@ -151,18 +151,15 @@ function ProjectorIcon({
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
-        d="M4.8 3.6H19.2C20.6 3.6 21.8 4.8 21.8 6.2V17.8C21.8 19.2 20.6 20.4 19.2 20.4H4.8C3.4 20.4 2.2 19.2 2.2 17.8V6.2C2.2 4.8 3.4 3.6 4.8 3.6Z"
+        d="M5.6 17.5H4.4C3.07 17.5 2 16.43 2 15.1V6.4C2 5.07 3.07 4 4.4 4H19.6C20.93 4 22 5.07 22 6.4V15.1C22 16.43 20.93 17.5 19.6 17.5H18.4"
         stroke={color}
-        strokeWidth={2.25}
+        strokeWidth={2.05}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <Path
-        d="M12 16V8.6M8.6 11.8L12 8.4L15.4 11.8"
-        stroke={color}
-        strokeWidth={2.25}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M12 13.5L7.6 19.6H16.4L12 13.5Z"
+        fill={color}
       />
     </Svg>
   );
@@ -980,7 +977,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                     <ThumbIcon
                       direction="up"
                       filled={isLiked}
-                      size={29}
+                      size={25}
                       color="#ffffff"
                     />
                   </Animated.View>
@@ -1011,7 +1008,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                   <ThumbIcon
                     direction="down"
                     filled={isDisliked}
-                    size={28}
+                    size={24}
                     color={isDisliked ? '#ffffff' : 'rgba(255,255,255,0.88)'}
                   />
                 </Animated.View>
@@ -1035,7 +1032,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 accessibilityLabel={t.readerCommentInCommunity}
               >
                 <Animated.View style={commentAnimStyle}>
-                  <CommentIcon size={27} color="rgba(255,255,255,0.94)" />
+                  <CommentIcon size={24} color="rgba(255,255,255,0.92)" />
                 </Animated.View>
               </Pressable>
 
@@ -1050,7 +1047,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 accessibilityLabel={t.projectHymn}
               >
                 <Animated.View style={projectorAnimStyle}>
-                  <ProjectorIcon size={27} color="rgba(255,255,255,0.94)" />
+                  <ProjectorIcon size={24} color="rgba(255,255,255,0.92)" />
                 </Animated.View>
               </Pressable>
 
@@ -1079,7 +1076,14 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 accessibilityLabel={t.playerLyrics}
               >
                 <Animated.View style={lyricsAnimStyle}>
-                  <MaterialIcons name="format-quote" size={22} color="#ffffff" />
+                  <AppMenuIcon
+                    ios="quote.bubble"
+                    android="lyrics"
+                    size={16}
+                    containerSize={18}
+                    weight="semibold"
+                    color="#ffffff"
+                  />
                 </Animated.View>
                 <Text style={styles.lyricsCapsuleText} numberOfLines={1}>
                   {t.playerLyrics}
@@ -1546,6 +1550,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 2,
     marginVertical: 6,
     overflow: 'visible',
   },
@@ -1553,15 +1558,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 42,
-    height: 46,
+    minWidth: 40,
+    height: 44,
     paddingHorizontal: 4,
-    gap: 6,
+    gap: 5,
     overflow: 'visible',
   },
   likeIconAnchor: {
-    width: 32,
-    height: 32,
+    width: 28,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'visible',
@@ -1570,11 +1575,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 42,
-    borderRadius: 21,
-    paddingHorizontal: 18,
-    gap: 6,
-    backgroundColor: 'rgba(123, 29, 32, 0.58)',
+    height: 38,
+    borderRadius: 19,
+    paddingHorizontal: 15,
+    gap: 7,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255, 255, 255, 0.24)',
   },
