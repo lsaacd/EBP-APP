@@ -145,8 +145,6 @@ export default function ProfileSubPagesIOS({
   // ── Choir Admin Edit & Suggest/Add Form state ──
   const [choirFormOpen, setChoirFormOpen] = useState(false);
   const [choirNameDraft, setChoirNameDraft] = useState('');
-  const [choirNameEnDraft, setChoirNameEnDraft] = useState('');
-  const [choirContextDraft, setChoirContextDraft] = useState('');
   const [choirSubmitting, setChoirSubmitting] = useState(false);
   const [choirSubmitError, setChoirSubmitError] = useState<string | null>(null);
   const [deletingChoirSlug, setDeletingChoirSlug] = useState<string | null>(null);
@@ -157,8 +155,6 @@ export default function ProfileSubPagesIOS({
   const editChoirEsRef = useRef<TextFieldRef>(null);
   const editChoirEnRef = useRef<TextFieldRef>(null);
   const addChoirNameRef = useRef<TextFieldRef>(null);
-  const addChoirNameEnRef = useRef<TextFieldRef>(null);
-  const addChoirContextRef = useRef<TextFieldRef>(null);
 
   // ── Church & Location state ──
   const [churchDraft, setChurchDraft] = useState(user?.churchName || '');
@@ -476,8 +472,6 @@ export default function ProfileSubPagesIOS({
       return;
     }
     setChoirNameDraft('');
-    setChoirNameEnDraft('');
-    setChoirContextDraft('');
     setChoirSubmitError(null);
     setChoirFormOpen(true);
   }, [isAdminUser, t.choirVerifyEmailNote, t.churchVerifyYourEmail, user]);
@@ -499,14 +493,10 @@ export default function ProfileSubPagesIOS({
         choir: { slug: string; nameEs: string; nameEn: string };
       }>('/choirs/submit', 'POST', {
         name: cleanName,
-        nameEn: choirNameEnDraft.trim() || undefined,
-        churchContext: choirContextDraft.trim() || undefined,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const displayName = es ? res.choir.nameEs : res.choir.nameEn;
       setChoirNameDraft('');
-      setChoirNameEnDraft('');
-      setChoirContextDraft('');
       setChoirFormOpen(false);
       if (res.status === 'approved') {
         await refreshApprovedChoirs();
@@ -522,9 +512,7 @@ export default function ProfileSubPagesIOS({
     }
   }, [
     api,
-    choirContextDraft,
     choirNameDraft,
-    choirNameEnDraft,
     choirSubmitting,
     es,
     flashBanner,
@@ -1238,47 +1226,16 @@ export default function ProfileSubPagesIOS({
                 </VStack>
               }
             >
-              <HStack alignment="center" spacing={10}>
-                {renderLeadingFieldIcon('music.note')}
-                <TextField
-                  ref={addChoirNameRef}
-                  placeholder={t.choirNamePlaceholder}
-                  onTextChange={setChoirNameDraft}
-                  modifiers={[
-                    textInputAutocapitalization('words'),
-                    submitLabel('next'),
-                    disabled(choirSubmitting),
-                  ]}
-                />
-              </HStack>
-              {isAdminUser ? (
-                <HStack alignment="center" spacing={10}>
-                  {renderLeadingFieldIcon('globe')}
-                  <TextField
-                    ref={addChoirNameEnRef}
-                    placeholder={t.choirNameEnPlaceholder}
-                    onTextChange={setChoirNameEnDraft}
-                    modifiers={[
-                      textInputAutocapitalization('words'),
-                      submitLabel('next'),
-                      disabled(choirSubmitting),
-                    ]}
-                  />
-                </HStack>
-              ) : null}
-              <HStack alignment="center" spacing={10}>
-                {renderLeadingFieldIcon('building.columns')}
-                <TextField
-                  ref={addChoirContextRef}
-                  placeholder={t.choirChurchContextPlaceholder}
-                  onTextChange={setChoirContextDraft}
-                  modifiers={[
-                    textInputAutocapitalization('words'),
-                    submitLabel('done'),
-                    disabled(choirSubmitting),
-                  ]}
-                />
-              </HStack>
+              <TextField
+                ref={addChoirNameRef}
+                placeholder={t.choirNamePlaceholder}
+                onTextChange={setChoirNameDraft}
+                modifiers={[
+                  textInputAutocapitalization('words'),
+                  submitLabel('done'),
+                  disabled(choirSubmitting),
+                ]}
+              />
               <HStack alignment="center" spacing={12}>
                 <Button
                   modifiers={[

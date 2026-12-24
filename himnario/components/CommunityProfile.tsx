@@ -94,8 +94,6 @@ export default function CommunityProfile({
     user.email.toLowerCase() === "isaacduran167@gmail.com";
   const [choirModalOpen, setChoirModalOpen] = useState(false);
   const [choirNameDraft, setChoirNameDraft] = useState("");
-  const [choirNameEnDraft, setChoirNameEnDraft] = useState("");
-  const [choirContextDraft, setChoirContextDraft] = useState("");
   const [choirSubmitError, setChoirSubmitError] = useState("");
   const [choirSubmitting, setChoirSubmitting] = useState(false);
   const [deletingChoirSlug, setDeletingChoirSlug] = useState<string | null>(null);
@@ -105,8 +103,6 @@ export default function CommunityProfile({
   const [savingChoirEdit, setSavingChoirEdit] = useState(false);
   const [choirToast, setChoirToast] = useState<ActionToastMessage | null>(null);
   const choirToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const choirNameEnRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const choirContextRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const showChoirToast = useCallback(
     (title: string, subtitle?: string) => {
@@ -128,17 +124,12 @@ export default function CommunityProfile({
 
   const resetChoirForm = useCallback(() => {
     setChoirNameDraft("");
-    setChoirNameEnDraft("");
-    setChoirContextDraft("");
     setChoirSubmitError("");
   }, []);
 
   const requestCloseChoirModal = useCallback(() => {
     if (choirSubmitting) return;
-    const dirty =
-      choirNameDraft.trim().length > 0 ||
-      choirNameEnDraft.trim().length > 0 ||
-      choirContextDraft.trim().length > 0;
+    const dirty = choirNameDraft.trim().length > 0;
     if (!dirty) {
       Keyboard.dismiss();
       setChoirModalOpen(false);
@@ -158,9 +149,7 @@ export default function CommunityProfile({
       },
     ]);
   }, [
-    choirContextDraft,
     choirNameDraft,
-    choirNameEnDraft,
     choirSubmitting,
     resetChoirForm,
     t.choirDiscardDraftBody,
@@ -197,8 +186,6 @@ export default function CommunityProfile({
         choir: { slug: string; nameEs: string; nameEn: string };
       }>("/choirs/submit", "POST", {
         name: cleanName,
-        nameEn: choirNameEnDraft.trim() || undefined,
-        churchContext: choirContextDraft.trim() || undefined,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const displayName = es ? res.choir.nameEs : res.choir.nameEn;
@@ -218,9 +205,7 @@ export default function CommunityProfile({
     }
   }, [
     api,
-    choirContextDraft,
     choirNameDraft,
-    choirNameEnDraft,
     choirSubmitting,
     es,
     refreshApprovedChoirs,
@@ -961,47 +946,12 @@ export default function CommunityProfile({
             >
               <AnimatedField
                 grouped
+                isLast
                 label={t.choirNameLabel}
                 value={choirNameDraft}
                 onChangeText={setChoirNameDraft}
                 placeholder={t.choirNamePlaceholder}
                 maxLength={60}
-                autoCapitalize="words"
-                editable={!choirSubmitting}
-                returnKeyType="next"
-                blurOnSubmit={false}
-                onSubmitEditing={() =>
-                  (isAdminUser
-                    ? choirNameEnRef.current
-                    : choirContextRef.current
-                  )?.focus()
-                }
-              />
-              {isAdminUser && (
-                <AnimatedField
-                  ref={choirNameEnRef}
-                  grouped
-                  label={t.choirNameEnLabel}
-                  value={choirNameEnDraft}
-                  onChangeText={setChoirNameEnDraft}
-                  placeholder={t.choirNameEnPlaceholder}
-                  maxLength={60}
-                  autoCapitalize="words"
-                  editable={!choirSubmitting}
-                  returnKeyType="next"
-                  blurOnSubmit={false}
-                  onSubmitEditing={() => choirContextRef.current?.focus()}
-                />
-              )}
-              <AnimatedField
-                ref={choirContextRef}
-                grouped
-                isLast
-                label={t.choirChurchContextLabel}
-                value={choirContextDraft}
-                onChangeText={setChoirContextDraft}
-                placeholder={t.choirChurchContextPlaceholder}
-                maxLength={100}
                 autoCapitalize="words"
                 editable={!choirSubmitting}
                 returnKeyType="done"
