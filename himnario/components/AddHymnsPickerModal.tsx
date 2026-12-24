@@ -2,13 +2,12 @@
  * AddHymnsPickerModal — Native iOS `pageSheet` / clean Android searchable hymn picker
  * shared by both "Mis Favoritos" (`+` button) and Playlist Detail ("+ Agregar himnos").
  *
- * Features:
- * - Native iOS `pageSheet` presentation (smooth native swipe-to-dismiss, zero floating
- *   grabber artifact over artwork behind the modal).
- * - Clean sans-serif rows with tabular hymn numbers, audio waveform micro-badge, and
- *   tactile `+` / filled burgundy `✓` buttons.
- * - Full-width high-contrast bottom snackbar inside the modal (`Agregado` / `Quitado`)
- *   with a live `Deshacer` / `Undo` action that both removes and fetches hymns back.
+ * Modeled on Code with Beto's Oyelo & Kujun sheet restraint:
+ * - Crisp title, single-line count (no echoed subtitle), and native `Done` pill.
+ * - Borderless system-style search field.
+ * - Calm rows: neutral tabular number, full-width title, title-aligned hairline divider,
+ *   and a single trailing `checkmark.circle.fill` / `circle` control (zero micro-badges).
+ * - Concise, non-truncating Undo snackbar (`Agregado` / `Eliminado` + hymn title).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -36,21 +35,26 @@ import { fonts } from '../theme/theme';
 import { useLanguage } from '../context/LanguageContext';
 import { hymnsData, estribillosData } from '../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../data/alabanzasEnglish';
-import { hasHymnAudio } from '../data/audioRegistry';
 import * as Haptics from '../utils/haptics';
 import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
-import GlassSurface from './GlassSurface';
 import AppMenuIcon from './AppMenuIcon';
 import ToastCapsule from './ToastCapsule';
 
 const IS_IOS = Platform.OS === 'ios';
-const SNACKBAR_DURATION_MS = 4600;
+const SNACKBAR_DURATION_MS = 4200;
 
 function fold(str: string): string {
   return str
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
+}
+
+function isRedundantSubtitle(title: string, subtitle?: string): boolean {
+  if (!subtitle) return true;
+  const normTitle = fold(title);
+  const normSub = fold(subtitle).replace(/\b(mis|my)\s+/g, '').trim();
+  return Boolean(normSub) && normTitle.includes(normSub);
 }
 
 export interface AddHymnsPickerModalProps {
@@ -169,29 +173,34 @@ export default function AddHymnsPickerModal({
     const isCurrentlyIncluded = selectedIds.has(hymnId);
     Haptics.haptic.tap();
 
-    // Idempotent reversal: if we just added it, remove it; if we just removed it, fetch it back.
     if (added && isCurrentlyIncluded) {
       onToggleHymn(hymnId, true);
     } else if (!added && !isCurrentlyIncluded) {
       onToggleHymn(hymnId, false);
     }
-    // Flip snackbar state in place so the user can also fetch it back (or remove again).
     showFeedbackSnackbar(hymnId, !added, hymnTitle);
   }, [feedback, onToggleHymn, selectedIds, showFeedbackSnackbar]);
 
-  const sheetBg = isDarkMode ? '#121214' : '#FAF7F2';
+  const sheetBg = isDarkMode ? '#121214' : '#FCF9F2';
   const primaryInk = isDarkMode ? '#FFFFFF' : '#18181B';
-  const mutedSub = isDarkMode ? 'rgba(235,235,245,0.56)' : '#6E6E73';
-  const accentColor = isDarkMode ? '#E87378' : theme.primary;
-  const checkBg = isDarkMode ? '#FFFFFF' : theme.primary;
-  const checkInk = isDarkMode ? '#141414' : '#FFFFFF';
-  const hairline = isDarkMode ? 'rgba(255,255,255,0.09)' : 'rgba(60,60,67,0.12)';
-  const searchBg = isDarkMode ? 'rgba(255,255,255,0.09)' : '#FFFFFF';
-  const searchBorder = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.06)';
+  const mutedSub = isDarkMode ? 'rgba(235,235,245,0.52)' : '#78716C';
+  const selectedIconColor = isDarkMode ? '#FFFFFF' : theme.primary;
+  const unselectedIconColor = isDarkMode
+    ? 'rgba(235,235,245,0.28)'
+    : 'rgba(60,60,67,0.28)';
+  const doneBg = isDarkMode ? '#FFFFFF' : theme.primary;
+  const doneInk = isDarkMode ? '#141414' : '#FFFFFF';
+  const hairline = isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(60,60,67,0.10)';
+  const searchBg = isDarkMode
+    ? 'rgba(255,255,255,0.10)'
+    : 'rgba(118,118,128,0.11)';
 
   const countText = `${selectedIds.size} ${
     selectedIds.size === 1 ? t.songCount_one : t.songCount_other
   }`;
+  const headerSubtitle = isRedundantSubtitle(title, subtitle)
+    ? countText
+    : `${countText} · ${subtitle}`;
 
   return (
     <Modal
@@ -205,69 +214,53 @@ export default function AddHymnsPickerModal({
           styles.root,
           {
             backgroundColor: sheetBg,
-            paddingTop: IS_IOS ? 14 : Math.max(insets.top, 14),
+            paddingTop: IS_IOS ? 18 : Math.max(insets.top, 14),
           },
         ]}
       >
-        {/* Header: Title + Live Count + Circular Done Checkmark */}
+        {/* Minimal Native Header: Title + Concise Count + Done Pill */}
         <View style={styles.header}>
           <View style={styles.headerTitleCol}>
             <Text style={[styles.headerTitle, { color: primaryInk }]} numberOfLines={1}>
               {title}
             </Text>
-            <Text style={[styles.headerSub, { color: mutedSub }]} numberOfLines={1}>
-              {subtitle ? `${countText} · ${subtitle}` : countText}
+            <Text
+              style={[
+                styles.headerSub,
+                { color: mutedSub, fontVariant: ['tabular-nums'] },
+              ]}
+              numberOfLines={1}
+            >
+              {headerSubtitle}
             </Text>
           </View>
 
-          <GlassSurface
-            isInteractive
-            glassEffectStyle="regular"
-            intensity={64}
-            style={[
-              styles.doneBtn,
-              !IS_IOS && {
-                backgroundColor: checkBg,
-                overflow: 'hidden',
-              },
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              onClose();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t.done}
+            style={({ pressed }) => [
+              styles.donePill,
+              { backgroundColor: doneBg },
+              pressed && { opacity: 0.78 },
             ]}
           >
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync().catch(() => {});
-                onClose();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={t.close}
-              style={[
-                styles.doneBtnHit,
-                IS_IOS && { backgroundColor: checkBg },
-              ]}
-            >
-              <AppMenuIcon
-                ios="checkmark"
-                android="check"
-                size={18}
-                containerSize={22}
-                weight="bold"
-                color={checkInk}
-              />
-            </Pressable>
-          </GlassSurface>
+            <Text style={[styles.donePillText, { color: doneInk }]}>
+              {t.done}
+            </Text>
+          </Pressable>
         </View>
 
-        {/* Search Field */}
-        <View
-          style={[
-            styles.searchBar,
-            { backgroundColor: searchBg, borderColor: searchBorder },
-          ]}
-        >
+        {/* System-Style Borderless Search Bar */}
+        <View style={[styles.searchBar, { backgroundColor: searchBg }]}>
           <AppMenuIcon
             ios="magnifyingglass"
             android="search"
             size={16}
-            containerSize={20}
+            containerSize={18}
             weight="medium"
             color={mutedSub}
           />
@@ -292,7 +285,9 @@ export default function AddHymnsPickerModal({
           ) : null}
         </View>
 
-        {/* Searchable Multi-Select Hymn List */}
+        <View style={[styles.topRule, { backgroundColor: hairline }]} />
+
+        {/* Calm Full-Width Hymn Rows (Zero Micro-Badges) */}
         <FlatList
           data={filteredHymns}
           keyExtractor={(item) => String(item.id)}
@@ -301,38 +296,31 @@ export default function AddHymnsPickerModal({
           initialNumToRender={18}
           maxToRenderPerBatch={24}
           contentContainerStyle={{
-            paddingHorizontal: 18,
             paddingBottom: Math.max(rawBottomInset, 20) + 84,
           }}
-          renderItem={({ item, index }) => {
+          ItemSeparatorComponent={() => (
+            <View style={[styles.separator, { backgroundColor: hairline }]} />
+          )}
+          renderItem={({ item }) => {
             const hId = String(item.id);
             const included = selectedIds.has(hId);
-            const hasAudio = hasHymnAudio(hId);
             return (
               <Pressable
                 onPress={() => handleRowPress(hId, item.title)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: included }}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: included }}
                 accessibilityLabel={`${item.number} ${item.title}`}
                 style={({ pressed }) => [
                   styles.row,
-                  index > 0 && {
-                    borderTopWidth: StyleSheet.hairlineWidth,
-                    borderTopColor: hairline,
-                  },
                   pressed && {
                     backgroundColor: isDarkMode
                       ? 'rgba(255,255,255,0.05)'
-                      : 'rgba(0,0,0,0.03)',
-                    transform: [{ scale: 0.992 }],
+                      : 'rgba(0,0,0,0.035)',
                   },
                 ]}
               >
                 <Text
-                  style={[
-                    styles.rowNum,
-                    { color: included ? accentColor : mutedSub },
-                  ]}
+                  style={[styles.rowNum, { color: mutedSub }]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.75}
@@ -340,62 +328,27 @@ export default function AddHymnsPickerModal({
                   {item.number}
                 </Text>
 
-                <View style={styles.rowTitleCol}>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.rowTitle,
-                      {
-                        color: primaryInk,
-                        ...(included ? fonts.sansSemiBold : fonts.sansMedium),
-                      },
-                    ]}
-                  >
-                    {item.title}
-                  </Text>
-                </View>
-
-                {hasAudio ? (
-                  <View
-                    style={[
-                      styles.audioBadge,
-                      {
-                        backgroundColor: isDarkMode
-                          ? 'rgba(255,255,255,0.09)'
-                          : 'rgba(110,22,25,0.08)',
-                      },
-                    ]}
-                  >
-                    <AppMenuIcon
-                      ios="waveform"
-                      android="graphic-eq"
-                      size={10}
-                      color={accentColor}
-                      weight="semibold"
-                    />
-                  </View>
-                ) : null}
-
-                <View
+                <Text
+                  numberOfLines={1}
                   style={[
-                    styles.statusCircle,
-                    included
-                      ? { backgroundColor: checkBg, borderColor: checkBg }
-                      : {
-                          backgroundColor: 'transparent',
-                          borderColor: isDarkMode
-                            ? 'rgba(255,255,255,0.26)'
-                            : 'rgba(110,22,25,0.34)',
-                        },
+                    styles.rowTitle,
+                    {
+                      color: primaryInk,
+                      ...(included ? fonts.sansSemiBold : fonts.sansRegular),
+                    },
                   ]}
                 >
+                  {item.title}
+                </Text>
+
+                <View style={styles.checkWrap}>
                   <AppMenuIcon
-                    ios={included ? 'checkmark' : 'plus'}
-                    android={included ? 'check' : 'add'}
-                    size={13}
-                    containerSize={16}
-                    weight="bold"
-                    color={included ? checkInk : accentColor}
+                    ios={included ? 'checkmark.circle.fill' : 'circle'}
+                    android={included ? 'check-circle' : 'radio-button-unchecked'}
+                    size={22}
+                    containerSize={24}
+                    weight="regular"
+                    color={included ? selectedIconColor : unselectedIconColor}
                   />
                 </View>
               </Pressable>
@@ -403,7 +356,7 @@ export default function AddHymnsPickerModal({
           }}
         />
 
-        {/* Full-Width High-Contrast Undo Snackbar grounded above the home indicator */}
+        {/* Concise Non-Truncating Undo Snackbar */}
         {feedback ? (
           <Reanimated.View
             key="picker-snackbar"
@@ -414,23 +367,11 @@ export default function AddHymnsPickerModal({
             }
             exiting={reduceMotion ? FadeOut.duration(120) : FadeOutDown.duration(160)}
             pointerEvents="box-none"
-            style={[
-              styles.feedbackWrap,
-              { bottom: snackbarBottom },
-            ]}
+            style={[styles.feedbackWrap, { bottom: snackbarBottom }]}
           >
             <ToastCapsule
               variant={feedback.added ? 'success' : 'undo'}
-              message={
-                subtitle
-                  ? (feedback.added ? t.addedToTarget : t.removedFromTarget).replace(
-                      '{target}',
-                      subtitle,
-                    )
-                  : feedback.added
-                    ? t.hymnAddedBanner
-                    : t.hymnRemovedBanner
-              }
+              message={feedback.added ? t.hymnAddedBanner : t.hymnRemovedBanner}
               description={feedback.title}
               durationMs={SNACKBAR_DURATION_MS}
               toastKey={feedback.id}
@@ -456,89 +397,83 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 6,
     paddingBottom: 12,
     gap: 12,
   },
   headerTitleCol: {
     flex: 1,
-    gap: 2,
+    gap: 1,
   },
   headerTitle: {
-    ...fonts.roundedBold,
-    fontSize: 24,
-    letterSpacing: -0.4,
+    ...fonts.sansBold,
+    fontSize: 22,
+    letterSpacing: -0.35,
   },
   headerSub: {
     ...fonts.sansRegular,
     fontSize: 13.5,
   },
-  doneBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    overflow: 'hidden',
-  },
-  doneBtnHit: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  donePill: {
+    height: 36,
+    borderRadius: 18,
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  donePillText: {
+    ...fonts.sansSemiBold,
+    fontSize: 14.5,
+    letterSpacing: -0.15,
+  },
   searchBar: {
-    marginHorizontal: 18,
+    marginHorizontal: 16,
     marginBottom: 10,
-    height: 44,
-    borderRadius: 13,
-    paddingHorizontal: 13,
+    height: 40,
+    borderRadius: 12,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: 8,
   },
   searchInput: {
     ...fonts.sansRegular,
     flex: 1,
-    fontSize: 15.5,
+    fontSize: 16,
     paddingVertical: 0,
   },
+  topRule: {
+    height: StyleSheet.hairlineWidth,
+  },
   row: {
-    minHeight: 54,
+    minHeight: 52,
     paddingVertical: 11,
-    paddingHorizontal: 4,
+    paddingLeft: 12,
+    paddingRight: 18,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   rowNum: {
-    ...fonts.sansSemiBold,
+    ...fonts.sansRegular,
     fontSize: 14.5,
     width: 38,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
-  rowTitleCol: {
-    flex: 1,
-  },
   rowTitle: {
-    fontSize: 15.5,
-    letterSpacing: -0.15,
+    flex: 1,
+    fontSize: 16,
+    letterSpacing: -0.2,
   },
-  audioBadge: {
-    width: 20,
-    height: 16,
-    borderRadius: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statusCircle: {
+  checkWrap: {
     width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: 6,
+  },
+  separator: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 58,
   },
   feedbackWrap: {
     position: 'absolute',
