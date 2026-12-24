@@ -2,18 +2,15 @@
  * DailyHymnWidget (Android) — Home Screen Widget ("Himno del Día")
  * powered by `expo-widgets` + `@expo/ui/jetpack-compose` (Glance renderer).
  *
- * Constraints verified against `expo-widgets/android/ExpoWidgetEmittableTree.kt`:
- * - Begins with `'widget';` and runs inside the dedicated Android Hermes widget runtime.
- * - Uses only Glance-supported components (`Column`, `Row`, `Spacer`, `Text`) and
- *   modifiers (`fillMaxSize`, `fillMaxWidth`, `height`, `padding`, `background`, `cornerRadius`).
- * - Cross-free, Sacred Ink light/dark adaptive palette.
+ * Minimal centered editorial card matching the iOS DailyHymnWidget:
+ * - Warm linen paper (`#F2EFE7`), crisp deep ink (`#181512`), quiet burgundy hymn number (`#6E1619`).
+ * - Pure centered typography (title, lyric lines, hymn number) with zero header/icon clutter.
  */
-import { Column, Row, Spacer, Text } from '@expo/ui/jetpack-compose';
+import { Column, Spacer, Text } from '@expo/ui/jetpack-compose';
 import {
   background,
   cornerRadius,
   fillMaxSize,
-  fillMaxWidth,
   height,
   padding,
 } from '@expo/ui/jetpack-compose/modifiers';
@@ -22,48 +19,36 @@ import type { DailyHymnWidgetProps } from './DailyHymnWidget';
 
 const DailyHymnAndroidWidgetView = (
   props: DailyHymnWidgetProps,
-  environment: WidgetEnvironment,
+  _environment: WidgetEnvironment,
 ) => {
   'widget';
-  const isDark = environment.colorScheme === 'dark';
+  const bg = '#F2EFE7';
+  const inkTitle = '#181512';
+  const inkBody = '#24201C';
+  const inkAccent = '#6E1619';
 
-  const bg = isDark ? '#121112' : '#FAF5EE';
-  const accent = isDark ? '#FDF9F2' : '#6E1619';
-  const textPrimary = isDark ? '#F7F2E9' : '#1C1716';
-  const textSecondary = isDark ? '#A69B95' : '#736762';
-
-  const eyebrow = props.eyebrow || 'HIMNO DEL DÍA';
   const numberLabel = props.numberLabel || 'N.º 63';
   const title = props.title || 'Con Gratitud ¡Oh Santo Dios!';
   const featuredText =
     props.featuredText ||
     'Es para siempre tu bondad,\nEs para siempre tu amor;\nTu Gracia es dulce sin igual,\nPorque tú sólo eres amor.';
-  const featuredLabel = props.featuredLabel || 'CORO';
-  const brandLabel = props.brandLabel || 'El Buen Pastor';
+  const featuredItalic = props.featuredItalic !== false;
 
   return (
     <Column
+      horizontalAlignment="center"
+      verticalAlignment="center"
       modifiers={[
         fillMaxSize(),
-        cornerRadius(20),
+        cornerRadius(22),
         background(bg),
-        padding(16, 14, 16, 14),
+        padding(18, 14, 18, 14),
       ]}
     >
       <Text
-        color={accent}
-        maxLines={1}
-        style={{ fontSize: 10, fontWeight: '700' }}
-      >
-        {`${eyebrow} · ${numberLabel}`}
-      </Text>
-
-      <Spacer modifiers={[height(4)]} />
-
-      <Text
-        color={textPrimary}
-        maxLines={1}
-        style={{ fontSize: 15, fontWeight: '700' }}
+        color={inkTitle}
+        maxLines={2}
+        style={{ fontSize: 17, fontWeight: '700', textAlign: 'center' }}
       >
         {title}
       </Text>
@@ -71,24 +56,27 @@ const DailyHymnAndroidWidgetView = (
       <Spacer modifiers={[height(6)]} />
 
       <Text
-        color={textPrimary}
+        color={inkBody}
         maxLines={4}
-        style={{ fontSize: 13, fontWeight: '400' }}
+        style={{
+          fontSize: 13.5,
+          fontWeight: '400',
+          fontStyle: featuredItalic ? 'italic' : 'normal',
+          textAlign: 'center',
+        }}
       >
         {featuredText}
       </Text>
 
-      <Spacer modifiers={[height(8)]} />
+      <Spacer modifiers={[height(6)]} />
 
-      <Row modifiers={[fillMaxWidth()]}>
-        <Text
-          color={textSecondary}
-          maxLines={1}
-          style={{ fontSize: 11, fontWeight: '600' }}
-        >
-          {`${featuredLabel} · ${brandLabel}`}
-        </Text>
-      </Row>
+      <Text
+        color={inkAccent}
+        maxLines={1}
+        style={{ fontSize: 11, fontWeight: '600', textAlign: 'center' }}
+      >
+        {numberLabel}
+      </Text>
     </Column>
   );
 };

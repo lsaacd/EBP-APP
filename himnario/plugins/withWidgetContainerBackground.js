@@ -8,12 +8,14 @@ const path = require('path');
  * `DailyVerseWidget.swift`, `DailyHymnWidget.swift`) — workaround for
  * expo/expo#46200 where JS-declared containerBackground can be omitted.
  *
- * Colors match our Sacred Ink widget palette:
- * - Light: #FAF5EE (warm parchment cream)
- * - Dark:  #121214 (deep sanctuary obsidian)
+ * - `DailyHymnWidget.swift`: Signature warm linen paper (#F2EFE7) across light & dark
+ *   Home Screens for a calm printed-stationery card feel.
+ * - Other widgets (`DailyVerseWidget.swift`): Sacred Ink adaptive light (#FAF5EE) /
+ *   dark (#121214).
  */
 const ENTRY = 'WidgetsEntryView(entry: entry)';
-const PATCHED = `if #available(iOS 17.0, *) {
+
+const PATCHED_ADAPTIVE = `if #available(iOS 17.0, *) {
         WidgetsEntryView(entry: entry)
           .containerBackground(for: .widget) {
             Color(UIColor { traits in
@@ -21,6 +23,15 @@ const PATCHED = `if #available(iOS 17.0, *) {
                 ? UIColor(red: 18 / 255, green: 18 / 255, blue: 20 / 255, alpha: 1)
                 : UIColor(red: 250 / 255, green: 245 / 255, blue: 238 / 255, alpha: 1)
             })
+          }
+      } else {
+        WidgetsEntryView(entry: entry)
+      }`;
+
+const PATCHED_WARM_PAPER = `if #available(iOS 17.0, *) {
+        WidgetsEntryView(entry: entry)
+          .containerBackground(for: .widget) {
+            Color(red: 242 / 255, green: 239 / 255, blue: 231 / 255)
           }
       } else {
         WidgetsEntryView(entry: entry)
@@ -34,7 +45,9 @@ function patchWidgetSwiftDir(widgetsDir) {
     const file = path.join(widgetsDir, name);
     const source = fs.readFileSync(file, 'utf8');
     if (source.includes(ENTRY) && !source.includes('containerBackground')) {
-      fs.writeFileSync(file, source.replace(ENTRY, PATCHED));
+      const replacement =
+        name === 'DailyHymnWidget.swift' ? PATCHED_WARM_PAPER : PATCHED_ADAPTIVE;
+      fs.writeFileSync(file, source.replace(ENTRY, replacement));
       patched.push(name);
     }
   }

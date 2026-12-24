@@ -2,22 +2,21 @@
  * DailyHymnWidget — iOS Home Screen & Lock Screen Widget ("Himno del Día")
  * powered by `expo-widgets` + `@expo/ui/swift-ui`.
  *
- * Editorial printed-hymnal layout across all 5 iOS widget families:
- * - systemSmall: compact bookplate (number, serif title, hairline, 2–3 lyric lines)
- * - systemMedium: signature hymnal slip (masthead, title, accent rule, 3–4 poetic lines, stanza cue)
- * - systemLarge: full printed page (masthead, title, Estrofa 1 + Coro, colophon & audio indicator)
- * - systemExtraLarge (iPad): open-book 2-column spread (Estrofa 1 left | Coro / Estrofa 2 right)
- * - accessoryRectangular (Lock Screen): clean 3-line poetic snippet
+ * Minimal centered editorial card modeled on warm printed stationery:
+ * - Warm linen paper background (`#F2EFE7`) with crisp deep ink (`#181512`) and a quiet
+ *   El Buen Pastor burgundy whisper (`#6E1619`) for the hymn number — zero icons, zero
+ *   header bars, zero badges, zero divider clutter.
+ * - Uses our app's native typography: New York serif (`design: 'serif'`) for titles and
+ *   lyrics (italic for chorus, matching the hymn reader) and San Francisco for the hymn number.
  *
  * Constraints:
  * - Begins with `'widget';` and runs serialized inside the WidgetKit extension,
  *   so it MUST NOT reference module-scope variables or helper functions.
  * - All stack children are flat arrays (no nested mapped arrays).
- * - Cross-free iconography (`text.book.closed`, `speaker.wave.2`) per doctrinal rule.
+ * - Cross-free iconography (pure typography) per doctrinal rule.
  */
-import { HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
-  background,
   containerBackground,
   font,
   foregroundStyle,
@@ -58,36 +57,30 @@ const DailyHymnWidgetView = (
   environment: WidgetEnvironment,
 ) => {
   'widget';
-  const isDark = environment.colorScheme === 'dark';
   const family = environment.widgetFamily ?? 'systemMedium';
   const isAccessory = family === 'accessoryRectangular';
   const isSmall = family === 'systemSmall';
   const isLarge = family === 'systemLarge';
   const isExtraLarge = family === 'systemExtraLarge';
 
-  const bg = isDark ? '#121112' : '#FAF5EE';
-  const accent = isDark ? '#FDF9F2' : '#6E1619';
-  const ruleColor = isDark ? '#E2A4A7' : '#6E1619';
-  const textPrimary = isDark ? '#F7F2E9' : '#1C1716';
-  const textSecondary = isDark ? '#A69B95' : '#736762';
+  // Signature warm linen paper palette (stays calm & legible on both light & dark wallpapers)
+  const bg = '#F2EFE7';
+  const inkTitle = '#181512';
+  const inkBody = '#24201C';
+  const inkAccent = '#6E1619';
+  const inkMuted = '#736860';
 
-  const eyebrow = props.eyebrow || 'HIMNO DEL DÍA';
   const numberLabel = props.numberLabel || 'N.º 63';
   const title = props.title || 'Con Gratitud ¡Oh Santo Dios!';
-  const category = props.category || '';
   const featuredText =
     props.featuredText ||
     'Es para siempre tu bondad,\nEs para siempre tu amor;\nTu Gracia es dulce sin igual,\nPorque tú sólo eres amor.';
-  const featuredLabel = props.featuredLabel || 'CORO';
   const featuredItalic = props.featuredItalic !== false;
   const stanzaOneText =
     props.stanzaOneText ||
     'Con gratitud, ¡Oh santo Dios!\nBendice mi alma tu bondad;\nHay en mi pecho la dulce canción\nQue solo tú sabes amar.';
-  const stanzaOneLabel = props.stanzaOneLabel || '1';
   const secondSectionText = props.secondSectionText || featuredText;
-  const secondSectionLabel = props.secondSectionLabel || featuredLabel;
   const secondSectionItalic = props.secondSectionItalic !== false;
-  const hasAudio = Boolean(props.hasAudio);
   const brandLabel = props.brandLabel || 'El Buen Pastor';
   const url = props.deepLinkUrl || 'el-buen-pastor-himnario://hymn/63';
 
@@ -102,28 +95,25 @@ const DailyHymnWidgetView = (
           frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'leading' }),
         ]}
       >
-        <HStack alignment="center" spacing={4}>
-          <Image systemName="text.book.closed" size={10} />
-          <Text
-            modifiers={[
-              font({ size: 11, weight: 'bold' }),
-              monospacedDigit(),
-              lineLimit(1),
-            ]}
-          >
-            {`${numberLabel} · ${title}`}
-          </Text>
-        </HStack>
+        <Text
+          modifiers={[
+            font({ design: 'serif', size: 12, weight: 'bold' }),
+            monospacedDigit(),
+            lineLimit(1),
+          ]}
+        >
+          {`${numberLabel} · ${title}`}
+        </Text>
         <Text
           modifiers={
             featuredItalic
               ? [
-                  font({ design: 'serif', size: 12, weight: 'regular' }),
+                  font({ design: 'serif', size: 11.5, weight: 'regular' }),
                   italic(),
                   lineLimit(2),
                 ]
               : [
-                  font({ design: 'serif', size: 12, weight: 'regular' }),
+                  font({ design: 'serif', size: 11.5, weight: 'regular' }),
                   lineLimit(2),
                 ]
           }
@@ -134,516 +124,340 @@ const DailyHymnWidgetView = (
     );
   }
 
-  // ── 2. Small (`systemSmall`, 2×2) ────────────────────────────────────────
+  // ── 2. Small (`systemSmall`, 2×2 — centered stationery card) ─────────────
   if (isSmall) {
     return (
       <VStack
-        alignment="leading"
-        spacing={5}
+        alignment="center"
+        spacing={6}
         modifiers={[
           containerBackground(bg, 'widget'),
           widgetURL(url),
-          padding({ horizontal: 14, vertical: 13 }),
-          frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'topLeading' }),
+          padding({ horizontal: 14, vertical: 14 }),
+          frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'center' }),
         ]}
       >
-        <HStack alignment="center" spacing={4}>
-          <Image systemName="text.book.closed" size={10} color={accent} />
+        <Spacer />
+
+        <Text
+          modifiers={[
+            font({ design: 'serif', size: 16.5, weight: 'bold' }),
+            foregroundStyle(inkTitle),
+            lineLimit(2),
+            multilineTextAlignment('center'),
+          ]}
+        >
+          {title}
+        </Text>
+
+        <Text
+          modifiers={
+            featuredItalic
+              ? [
+                  font({ design: 'serif', size: 12.5, weight: 'regular' }),
+                  italic(),
+                  lineSpacing(2),
+                  foregroundStyle(inkBody),
+                  lineLimit(4),
+                  multilineTextAlignment('center'),
+                ]
+              : [
+                  font({ design: 'serif', size: 12.5, weight: 'regular' }),
+                  lineSpacing(2),
+                  foregroundStyle(inkBody),
+                  lineLimit(4),
+                  multilineTextAlignment('center'),
+                ]
+          }
+        >
+          {featuredText}
+        </Text>
+
+        <Text
+          modifiers={[
+            font({ size: 10.5, weight: 'medium' }),
+            monospacedDigit(),
+            foregroundStyle(inkAccent),
+            opacity(0.74),
+            lineLimit(1),
+            multilineTextAlignment('center'),
+          ]}
+        >
+          {numberLabel}
+        </Text>
+
+        <Spacer />
+      </VStack>
+    );
+  }
+
+  // ── 3. Extra Large (iPad `systemExtraLarge`, 6×4 editorial spread) ───────
+  if (isExtraLarge) {
+    return (
+      <VStack
+        alignment="center"
+        spacing={14}
+        modifiers={[
+          containerBackground(bg, 'widget'),
+          widgetURL(url),
+          padding({ horizontal: 28, vertical: 24 }),
+          frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'center' }),
+        ]}
+      >
+        <Spacer />
+
+        <VStack alignment="center" spacing={4}>
           <Text
             modifiers={[
-              font({ size: 9.5, weight: 'bold' }),
-              kerning(1.0),
+              font({ size: 11.5, weight: 'semibold' }),
+              kerning(0.8),
               monospacedDigit(),
-              foregroundStyle(accent),
+              foregroundStyle(inkAccent),
+              opacity(0.76),
               lineLimit(1),
             ]}
           >
             {numberLabel}
           </Text>
-          <Spacer />
-        </HStack>
-
-        <Text
-          modifiers={[
-            font({ design: 'serif', size: 13.5, weight: 'bold' }),
-            foregroundStyle(textPrimary),
-            lineLimit(2),
-            multilineTextAlignment('leading'),
-          ]}
-        >
-          {title}
-        </Text>
-
-        <VStack
-          modifiers={[
-            frame({ width: 24, height: 1 }),
-            background(ruleColor),
-            opacity(0.35),
-          ]}
-        >
-          <Spacer />
+          <Text
+            modifiers={[
+              font({ design: 'serif', size: 25, weight: 'bold' }),
+              foregroundStyle(inkTitle),
+              lineLimit(2),
+              multilineTextAlignment('center'),
+            ]}
+          >
+            {title}
+          </Text>
         </VStack>
 
-        <Text
-          modifiers={
-            featuredItalic
-              ? [
-                  font({ design: 'serif', size: 11.5, weight: 'regular' }),
-                  italic(),
-                  lineSpacing(1.5),
-                  foregroundStyle(textPrimary),
-                  opacity(0.9),
-                  lineLimit(3),
-                  multilineTextAlignment('leading'),
-                ]
-              : [
-                  font({ design: 'serif', size: 11.5, weight: 'regular' }),
-                  lineSpacing(1.5),
-                  foregroundStyle(textPrimary),
-                  opacity(0.9),
-                  lineLimit(3),
-                  multilineTextAlignment('leading'),
-                ]
-          }
-        >
-          {featuredText}
-        </Text>
-
-        <Spacer />
-      </VStack>
-    );
-  }
-
-  // ── 3. Extra Large (iPad `systemExtraLarge`, 6×4 open-book spread) ───────
-  if (isExtraLarge) {
-    return (
-      <VStack
-        alignment="leading"
-        spacing={12}
-        modifiers={[
-          containerBackground(bg, 'widget'),
-          widgetURL(url),
-          padding({ horizontal: 24, vertical: 20 }),
-          frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'topLeading' }),
-        ]}
-      >
-        <HStack alignment="center" spacing={6}>
-          <Image systemName="text.book.closed" size={13} color={accent} />
-          <Text
-            modifiers={[
-              font({ size: 11, weight: 'bold' }),
-              kerning(1.5),
-              foregroundStyle(accent),
-              lineLimit(1),
-            ]}
-          >
-            {eyebrow}
-          </Text>
-          <Spacer />
-          <Text
-            modifiers={[
-              font({ size: 11.5, weight: 'semibold' }),
-              monospacedDigit(),
-              foregroundStyle(textSecondary),
-              lineLimit(1),
-            ]}
-          >
-            {category ? `${numberLabel} · ${category}` : numberLabel}
-          </Text>
-        </HStack>
-
-        <HStack alignment="top" spacing={22}>
-          {/* Left Page: Title + Rule + Estrofa 1 */}
+        <HStack alignment="top" spacing={28}>
           <VStack
-            alignment="leading"
-            spacing={10}
+            alignment="center"
+            spacing={6}
             modifiers={[
-              frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'topLeading' }),
+              frame({ maxWidth: Infinity, alignment: 'center' }),
             ]}
           >
             <Text
               modifiers={[
-                font({ design: 'serif', size: 22, weight: 'bold' }),
-                foregroundStyle(accent),
-                lineLimit(2),
-                multilineTextAlignment('leading'),
-              ]}
-            >
-              {title}
-            </Text>
-
-            <VStack
-              modifiers={[
-                frame({ width: 34, height: 1 }),
-                background(ruleColor),
-                opacity(0.38),
-              ]}
-            >
-              <Spacer />
-            </VStack>
-
-            <Text
-              modifiers={[
-                font({ size: 10, weight: 'bold' }),
-                kerning(1.4),
-                foregroundStyle(textSecondary),
-                lineLimit(1),
-              ]}
-            >
-              {stanzaOneLabel}
-            </Text>
-
-            <Text
-              modifiers={[
-                font({ design: 'serif', size: 15, weight: 'regular' }),
+                font({ design: 'serif', size: 15.5, weight: 'regular' }),
                 lineSpacing(3.5),
-                foregroundStyle(textPrimary),
+                foregroundStyle(inkBody),
                 lineLimit(6),
-                multilineTextAlignment('leading'),
+                multilineTextAlignment('center'),
               ]}
             >
               {stanzaOneText}
             </Text>
-
-            <Spacer />
           </VStack>
 
-          {/* Center Spine Hairline */}
           <VStack
+            alignment="center"
+            spacing={6}
             modifiers={[
-              frame({ minWidth: 0.5, maxWidth: 0.5, maxHeight: Infinity }),
-              background(textSecondary),
-              opacity(0.22),
+              frame({ maxWidth: Infinity, alignment: 'center' }),
             ]}
           >
-            <Spacer />
-          </VStack>
-
-          {/* Right Page: Coro / Estrofa 2 + Colophon */}
-          <VStack
-            alignment="leading"
-            spacing={10}
-            modifiers={[
-              frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'topLeading' }),
-            ]}
-          >
-            {secondSectionLabel ? (
-              <Text
-                modifiers={[
-                  font({ size: 10, weight: 'bold' }),
-                  kerning(1.5),
-                  foregroundStyle(accent),
-                  lineLimit(1),
-                ]}
-              >
-                {secondSectionLabel}
-              </Text>
-            ) : null}
-
             <Text
               modifiers={
                 secondSectionItalic
                   ? [
-                      font({ design: 'serif', size: 15.5, weight: 'medium' }),
+                      font({ design: 'serif', size: 15.5, weight: 'regular' }),
                       italic(),
                       lineSpacing(3.5),
-                      foregroundStyle(textPrimary),
-                      lineLimit(7),
-                      multilineTextAlignment('leading'),
+                      foregroundStyle(inkTitle),
+                      opacity(0.92),
+                      lineLimit(6),
+                      multilineTextAlignment('center'),
                     ]
                   : [
-                      font({ design: 'serif', size: 15, weight: 'regular' }),
+                      font({ design: 'serif', size: 15.5, weight: 'regular' }),
                       lineSpacing(3.5),
-                      foregroundStyle(textPrimary),
-                      lineLimit(7),
-                      multilineTextAlignment('leading'),
+                      foregroundStyle(inkBody),
+                      lineLimit(6),
+                      multilineTextAlignment('center'),
                     ]
               }
             >
               {secondSectionText}
             </Text>
-
-            <Spacer />
-
-            <HStack alignment="center" spacing={6}>
-              <Spacer />
-              {hasAudio ? (
-                <Image systemName="speaker.wave.2" size={11} color={textSecondary} />
-              ) : null}
-              <Text
-                modifiers={[
-                  font({ size: 11, weight: 'medium' }),
-                  foregroundStyle(textSecondary),
-                  opacity(0.85),
-                  lineLimit(1),
-                ]}
-              >
-                {brandLabel}
-              </Text>
-            </HStack>
           </VStack>
-        </HStack>
-      </VStack>
-    );
-  }
-
-  // ── 4. Large (`systemLarge`, 4×4 full printed page) ──────────────────────
-  if (isLarge) {
-    return (
-      <VStack
-        alignment="leading"
-        spacing={10}
-        modifiers={[
-          containerBackground(bg, 'widget'),
-          widgetURL(url),
-          padding({ horizontal: 22, vertical: 18 }),
-          frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'topLeading' }),
-        ]}
-      >
-        <HStack alignment="center" spacing={6}>
-          <Image systemName="text.book.closed" size={12} color={accent} />
-          <Text
-            modifiers={[
-              font({ size: 10.5, weight: 'bold' }),
-              kerning(1.4),
-              foregroundStyle(accent),
-              lineLimit(1),
-            ]}
-          >
-            {eyebrow}
-          </Text>
-          <Spacer />
-          <Text
-            modifiers={[
-              font({ size: 11, weight: 'semibold' }),
-              monospacedDigit(),
-              foregroundStyle(textSecondary),
-              lineLimit(1),
-            ]}
-          >
-            {category ? `${numberLabel} · ${category}` : numberLabel}
-          </Text>
         </HStack>
 
         <Text
           modifiers={[
-            font({ design: 'serif', size: 19, weight: 'bold' }),
-            foregroundStyle(accent),
-            lineLimit(2),
-            multilineTextAlignment('leading'),
+            font({ size: 11, weight: 'regular' }),
+            foregroundStyle(inkMuted),
+            opacity(0.78),
+            lineLimit(1),
           ]}
         >
-          {title}
+          {brandLabel}
         </Text>
 
-        <VStack
-          modifiers={[
-            frame({ width: 32, height: 1 }),
-            background(ruleColor),
-            opacity(0.35),
-          ]}
-        >
-          <Spacer />
-        </VStack>
-
-        {/* Estrofa 1 */}
-        <VStack alignment="leading" spacing={3}>
-          <Text
-            modifiers={[
-              font({ size: 9.5, weight: 'bold' }),
-              kerning(1.2),
-              foregroundStyle(textSecondary),
-              lineLimit(1),
-            ]}
-          >
-            {stanzaOneLabel}
-          </Text>
-          <Text
-            modifiers={[
-              font({ design: 'serif', size: 14, weight: 'regular' }),
-              lineSpacing(2.5),
-              foregroundStyle(textPrimary),
-              lineLimit(4),
-              multilineTextAlignment('leading'),
-            ]}
-          >
-            {stanzaOneText}
-          </Text>
-        </VStack>
-
-        {/* Coro / Estrofa 2 */}
-        {secondSectionText ? (
-          <VStack alignment="leading" spacing={3}>
-            {secondSectionLabel ? (
-              <Text
-                modifiers={[
-                  font({ size: 9.5, weight: 'bold' }),
-                  kerning(1.4),
-                  foregroundStyle(accent),
-                  lineLimit(1),
-                ]}
-              >
-                {secondSectionLabel}
-              </Text>
-            ) : null}
-            <Text
-              modifiers={
-                secondSectionItalic
-                  ? [
-                      font({ design: 'serif', size: 14, weight: 'medium' }),
-                      italic(),
-                      lineSpacing(2.5),
-                      foregroundStyle(textPrimary),
-                      lineLimit(5),
-                      multilineTextAlignment('leading'),
-                    ]
-                  : [
-                      font({ design: 'serif', size: 14, weight: 'regular' }),
-                      lineSpacing(2.5),
-                      foregroundStyle(textPrimary),
-                      lineLimit(5),
-                      multilineTextAlignment('leading'),
-                    ]
-              }
-            >
-              {secondSectionText}
-            </Text>
-          </VStack>
-        ) : null}
-
         <Spacer />
-
-        <HStack alignment="center" spacing={6}>
-          {hasAudio ? (
-            <Image systemName="speaker.wave.2" size={11} color={accent} />
-          ) : null}
-          <Text
-            modifiers={[
-              font({ size: 11, weight: 'medium' }),
-              foregroundStyle(textSecondary),
-              opacity(0.85),
-              lineLimit(1),
-            ]}
-          >
-            {brandLabel}
-          </Text>
-          <Spacer />
-        </HStack>
       </VStack>
     );
   }
 
-  // ── 5. Medium (`systemMedium`, 4×2 signature hymnal slip) ────────────────
+  // ── 4. Large (`systemLarge`, 4×4 centered devotional page) ───────────────
+  if (isLarge) {
+    return (
+      <VStack
+        alignment="center"
+        spacing={12}
+        modifiers={[
+          containerBackground(bg, 'widget'),
+          widgetURL(url),
+          padding({ horizontal: 24, vertical: 22 }),
+          frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'center' }),
+        ]}
+      >
+        <Spacer />
+
+        <VStack alignment="center" spacing={4}>
+          <Text
+            modifiers={[
+              font({ size: 11, weight: 'semibold' }),
+              kerning(0.8),
+              monospacedDigit(),
+              foregroundStyle(inkAccent),
+              opacity(0.76),
+              lineLimit(1),
+            ]}
+          >
+            {numberLabel}
+          </Text>
+
+          <Text
+            modifiers={[
+              font({ design: 'serif', size: 22, weight: 'bold' }),
+              foregroundStyle(inkTitle),
+              lineLimit(2),
+              multilineTextAlignment('center'),
+            ]}
+          >
+            {title}
+          </Text>
+        </VStack>
+
+        <Text
+          modifiers={[
+            font({ design: 'serif', size: 14.5, weight: 'regular' }),
+            lineSpacing(3),
+            foregroundStyle(inkBody),
+            lineLimit(4),
+            multilineTextAlignment('center'),
+          ]}
+        >
+          {stanzaOneText}
+        </Text>
+
+        {secondSectionText ? (
+          <Text
+            modifiers={
+              secondSectionItalic
+                ? [
+                    font({ design: 'serif', size: 14.5, weight: 'regular' }),
+                    italic(),
+                    lineSpacing(3),
+                    foregroundStyle(inkTitle),
+                    opacity(0.92),
+                    lineLimit(4),
+                    multilineTextAlignment('center'),
+                  ]
+                : [
+                    font({ design: 'serif', size: 14.5, weight: 'regular' }),
+                    lineSpacing(3),
+                    foregroundStyle(inkBody),
+                    lineLimit(4),
+                    multilineTextAlignment('center'),
+                  ]
+            }
+          >
+            {secondSectionText}
+          </Text>
+        ) : null}
+
+        <Text
+          modifiers={[
+            font({ size: 11, weight: 'regular' }),
+            foregroundStyle(inkMuted),
+            opacity(0.76),
+            lineLimit(1),
+          ]}
+        >
+          {brandLabel}
+        </Text>
+
+        <Spacer />
+      </VStack>
+    );
+  }
+
+  // ── 5. Medium (`systemMedium`, 4×2 — centered signature card) ────────────
   return (
     <VStack
-      alignment="leading"
+      alignment="center"
       spacing={6}
       modifiers={[
         containerBackground(bg, 'widget'),
         widgetURL(url),
-        padding({ horizontal: 16, vertical: 13 }),
-        frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'topLeading' }),
+        padding({ horizontal: 22, vertical: 15 }),
+        frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'center' }),
       ]}
     >
-      <HStack alignment="center" spacing={5}>
-        <Image systemName="text.book.closed" size={11} color={accent} />
-        <Text
-          modifiers={[
-            font({ size: 9.5, weight: 'bold' }),
-            kerning(1.4),
-            foregroundStyle(accent),
-            lineLimit(1),
-          ]}
-        >
-          {eyebrow}
-        </Text>
-        <Spacer />
-        <Text
-          modifiers={[
-            font({ size: 11, weight: 'bold' }),
-            monospacedDigit(),
-            foregroundStyle(accent),
-            lineLimit(1),
-          ]}
-        >
-          {numberLabel}
-        </Text>
-      </HStack>
+      <Spacer />
 
       <Text
         modifiers={[
-          font({ design: 'serif', size: 15.5, weight: 'bold' }),
-          foregroundStyle(textPrimary),
-          lineLimit(1),
+          font({ design: 'serif', size: 19.5, weight: 'bold' }),
+          foregroundStyle(inkTitle),
+          lineLimit(2),
+          multilineTextAlignment('center'),
         ]}
       >
         {title}
       </Text>
 
-      <VStack
-        modifiers={[
-          frame({ width: 26, height: 1 }),
-          background(ruleColor),
-          opacity(0.35),
-        ]}
-      >
-        <Spacer />
-      </VStack>
-
       <Text
         modifiers={
           featuredItalic
             ? [
-                font({ design: 'serif', size: 13, weight: 'regular' }),
+                font({ design: 'serif', size: 13.5, weight: 'regular' }),
                 italic(),
-                lineSpacing(2),
-                foregroundStyle(textPrimary),
-                opacity(0.94),
+                lineSpacing(2.5),
+                foregroundStyle(inkBody),
                 lineLimit(3),
-                multilineTextAlignment('leading'),
+                multilineTextAlignment('center'),
               ]
             : [
-                font({ design: 'serif', size: 13, weight: 'regular' }),
-                lineSpacing(2),
-                foregroundStyle(textPrimary),
-                opacity(0.94),
+                font({ design: 'serif', size: 13.5, weight: 'regular' }),
+                lineSpacing(2.5),
+                foregroundStyle(inkBody),
                 lineLimit(3),
-                multilineTextAlignment('leading'),
+                multilineTextAlignment('center'),
               ]
         }
       >
         {featuredText}
       </Text>
 
-      <Spacer />
+      <Text
+        modifiers={[
+          font({ size: 11, weight: 'medium' }),
+          monospacedDigit(),
+          foregroundStyle(inkAccent),
+          opacity(0.74),
+          lineLimit(1),
+          multilineTextAlignment('center'),
+        ]}
+      >
+        {numberLabel}
+      </Text>
 
-      <HStack alignment="center" spacing={6}>
-        <Text
-          modifiers={[
-            font({ size: 9.5, weight: 'bold' }),
-            kerning(1.2),
-            foregroundStyle(accent),
-            opacity(0.85),
-            lineLimit(1),
-          ]}
-        >
-          {featuredLabel}
-        </Text>
-        <Spacer />
-        {hasAudio ? (
-          <Image systemName="speaker.wave.2" size={10} color={textSecondary} />
-        ) : null}
-        <Text
-          modifiers={[
-            font({ size: 10, weight: 'medium' }),
-            foregroundStyle(textSecondary),
-            opacity(0.82),
-            lineLimit(1),
-          ]}
-        >
-          {category || brandLabel}
-        </Text>
-      </HStack>
+      <Spacer />
     </VStack>
   );
 };
