@@ -585,8 +585,8 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
           ]}
         >
           <GlassSurface
-            intensity={82}
-            glassEffectStyle="regular"
+            stableBackdrop
+            intensity={88}
             tonalColor={isDarkMode ? '#1C191A' : '#FFFFFF'}
             style={[
               styles.menuCard,

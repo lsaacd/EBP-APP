@@ -2198,19 +2198,35 @@ export default function HymnDetail() {
             ]}
           >
             {Platform.OS === 'ios' ? (
-              <GlassSurface
-                intensity={72}
-                glassEffectStyle="regular"
+              <View
                 style={[
-                  styles.quickMenuGlass,
+                  styles.quickMenuShadowWrap,
                   {
                     shadowColor: '#000000',
                     shadowOpacity: isDarkMode ? 0.5 : 0.16,
                   },
                 ]}
               >
-                {quickMenuContent}
-              </GlassSurface>
+                <GlassSurface
+                  stableBackdrop
+                  intensity={90}
+                  tonalColor={isDarkMode ? '#1C1C1E' : '#FAF7F2'}
+                  style={styles.quickMenuGlass}
+                >
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      StyleSheet.absoluteFill,
+                      {
+                        backgroundColor: isDarkMode
+                          ? 'rgba(22, 20, 22, 0.34)'
+                          : 'rgba(255, 253, 249, 0.42)',
+                      },
+                    ]}
+                  />
+                  {quickMenuContent}
+                </GlassSurface>
+              </View>
             ) : (
               <View
                 style={[
@@ -2629,12 +2645,16 @@ const styles = StyleSheet.create({
     width: Math.min(286, windowWidth - 28),
     zIndex: 90,
   },
+  quickMenuShadowWrap: {
+    borderRadius: 26,
+    borderCurve: 'continuous',
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+  },
   quickMenuGlass: {
     borderRadius: 26,
     borderCurve: 'continuous',
     padding: 8,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 10 },
   },
   quickMenuAndroidCard: {
     borderRadius: 24,
