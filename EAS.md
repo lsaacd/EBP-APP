@@ -1,5 +1,20 @@
 # Native builds and updates
 
+## December 24, 2026 — Hymn #63 Estrofa 1 Lyric Fix (`pecado` → `pecho`) Across `v2.1.0` & `v2.0.0` (`2.1.0-sdk58-1` iOS OTA #72, `2.0.0-sdk58-1` iOS OTA #12 & Android OTA #8)
+
+- **Changes (reported via feedback email `1a2a87b997205bea` from `atipul_302@gmail.com`; thank-you email sent `1a2a88cebf4952b3`):**
+  - Fixed Hymn #63 (*Con Gratitud, ¡Oh Santo Dios!*) Estrofa 1 line 3 in Spanish (`himnario/data/alabanzasPaginas.js`, `docs/data/hymns-data.js`, `docs/hymn/63/index.html`, `docs/himno/63/index.html`): **`Hay en mi pecado la dulce canción`** → **`Hay en mi pecho la dulce canción`**.
+  - Fixed the matching English translation (`himnario/data/alabanzasEnglish.ts`): **`There is in my sin the sweet song`** → **`There is in my heart the sweet song`**.
+  - Web files committed to `main` / `app-web-parity` / `sdk-58` (`cf8c076`); Cloudflare Pages redeploy pending next web release.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #72 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2a889-2818-7165-9ba6-86a8888558bc` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/6661885e-7075-44d4-90d2-dae9648f2344`, group `6661885e-7075-44d4-90d2-dae9648f2344`, commit `cf8c076`)
+  - **Live App Store SDK 58 `2.0.0` iOS OTA #12 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.0.0-sdk58-1"` — Build #49; isolated detached worktree from `aa2ce66` + exact OTA #11 `feedback-sheet`/Hymn #364/URL backports + Hymn #63 fix):**
+    - **Update ID:** `01a2a88b-97c9-7ea8-8341-2523220db908` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/9edb1ec7-2792-44ed-9409-30d85b9b5868`, group `9edb1ec7-2792-44ed-9409-30d85b9b5868`)
+  - **Live Google Play SDK 58 `2.0.0` Android OTA #8 (`--branch production --environment production --platform android`, `runtimeVersion: "2.0.0-sdk58-1"` — `versionCode 5`; same isolated `2.0.0` worktree):**
+    - **Update ID:** `01a2a88c-9c07-7fae-a969-7880c79cc14d` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/41b585a7-2f5d-4b49-a51b-065cb031f5ba`, group `41b585a7-2f5d-4b49-a51b-065cb031f5ba`)
+- **Verification:** `test-web-search.js` (`761/761`), `test-seo.cjs` (`2/2`), `tsc --noEmit` (`0` errors on both `main` and isolated `2.0.0` worktree), `git grep` confirming zero remaining `Hay en mi pecado` / `There is in my sin the sweet song`, and Metro exports (`2.1.0` iOS `2,702` modules; `2.0.0` iOS `2,655` modules + Android `2,724` modules).
+
 ## December 24, 2026 — `AddHymnsPickerModal` Keyboard Clearance & `E` Prefix for Estribillos, and Scrolling `Índice` Pill Bar (`2.1.0-sdk58-1` iOS OTA #71)
 
 - **Changes:**
