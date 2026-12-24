@@ -1,5 +1,17 @@
 # Native builds and updates
 
+## December 24, 2026 — Simplified `AddHymnsPickerModal` Sheet Following Oyelo & Kujun (`2.1.0-sdk58-1` iOS OTA #70)
+
+- **Changes (`himnario/components/AddHymnsPickerModal.tsx`, `-65` net lines, commit `922d210`):**
+  - Replaced the oversized burgundy `✓` circle button with a clean native **`Listo` / `Done`** capsule pill and omitted echoed subtitles (e.g., `Mis Favoritos` inside `Agregar a Favoritos`).
+  - Replaced the bordered white search card with a borderless system-style search fill (`rgba(118,118,128,0.11)` light / `rgba(255,255,255,0.10)` dark).
+  - Stripped all pink waveform micro-badges (`+32pt` wider titles), switched rows to neutral tabular numbers + title-aligned hairline dividers (`marginLeft: 58`), and adopted Kujun's single trailing `checkmark.circle.fill` / `circle` toggle.
+  - Shortened the bottom Undo snackbar headline to non-truncating **`Agregado` / `Eliminado`** with the hymn title directly below.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #70 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2a7cd-98a3-7ce5-a98b-da1f71d370b3` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/0849858c-3128-48a6-a203-72c1906a1a7b`, group `0849858c-3128-48a6-a203-72c1906a1a7b`, commit `922d210`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet components/AddHymnsPickerModal.tsx` (`0` errors), `test-platform-self-imports.cjs` (`13/13`), and Metro iOS export (`2,702` modules, `8.5 MB` HBC bundle, `144` assets).
+
 ## December 24, 2026 — MusicPlayer Frosted `Letra` Pill & AirPlay Icon, `A lista` Menu Symbol, Playlist Multi-Select & Drag-to-Reorder, and Wider Hymn Rows (`2.1.0-sdk58-1` iOS OTA #69)
 
 - **Changes:**
