@@ -36,7 +36,9 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Reanimated, {
+  Extrapolation,
   cancelAnimation,
+  interpolate,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -85,6 +87,7 @@ import {
 } from '../../utils/recentSearches';
 
 const ALPHABET = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
+const INDICE_PILL_BAR_HEIGHT = 52;
 const SYSTEM_FONT = Platform.OS === 'ios' ? undefined : 'sans-serif';
 
 const IndiceHymnRow = React.memo(function IndiceHymnRow({
@@ -216,6 +219,7 @@ export default function HymnListScreen() {
   );
 
   const bubbleOpacity = useSharedValue(0);
+  const indiceScrollY = useSharedValue(0);
   const bubbleFadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flatListRef = useRef<any>(null);
@@ -232,6 +236,13 @@ export default function HymnListScreen() {
   const [recentEntries, setRecentEntries] = useState<RecentSearchEntry[]>([]);
   const blurAnim = useSharedValue(0);
   const bubbleAnimStyle = useAnimatedStyle(() => ({ opacity: bubbleOpacity.value }));
+  const indicePillBarAnimStyle = useAnimatedStyle(() => {
+    const y = Math.max(0, indiceScrollY.value);
+    return {
+      transform: [{ translateY: -Math.min(y, INDICE_PILL_BAR_HEIGHT) }],
+      opacity: interpolate(y, [0, 38], [1, 0], Extrapolation.CLAMP),
+    };
+  });
   const blurOverlayAnimStyle = useAnimatedStyle(() => ({ opacity: blurAnim.value }));
   const isTopFilter = searchFilter === TOP_HYMNS_FILTER;
   const { likes: topLikes, loading: topLoading } = useTopHymns(isTopFilter);
@@ -840,6 +851,7 @@ export default function HymnListScreen() {
       flatListRef.current.scrollToOffset({ offset: 0, animated: false });
     }
     if (indiceListRef.current) {
+      indiceScrollY.value = 0;
       indiceListRef.current.scrollToOffset({ offset: 0, animated: false });
     }
   };
@@ -1189,9 +1201,9 @@ export default function HymnListScreen() {
     );
   };
 
-  // `indiceBody` starts directly below the full-width [Todos | Himnos | Estribillos | Coritos] pill strip,
-  // so only a small top breathing gap is needed above the A–Z glass capsule.
-  const scrubberTopClearance = 8;
+  // `indiceBody` includes the full-width [Todos | Himnos | Estribillos | Coritos] pill strip
+  // at y=0 (it scrolls away with the list), so clear it cleanly above the A–Z glass capsule.
+  const scrubberTopClearance = INDICE_PILL_BAR_HEIGHT + 8;
   const scrubberBottomClearance =
     bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 14 : 10);
   const scrubberAvailableHeight =
@@ -1272,6 +1284,7 @@ export default function HymnListScreen() {
                   if (indiceSection === opt.key) return;
                   Haptics.selectionAsync().catch(() => {});
                   setIndiceSection(opt.key);
+                  indiceScrollY.value = 0;
                   setTimeout(() => {
                     indiceListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
                   }, 20);
@@ -1355,9 +1368,8 @@ export default function HymnListScreen() {
 
     return (
       <View style={styles.flex1}>
-        {indiceToggleHeader}
         <View
-          style={styles.indiceBody}
+          style={[styles.indiceBody, { overflow: 'hidden' }]}
           onLayout={(e) => {
             const nextH = Math.round(e.nativeEvent.layout.height);
             if (nextH > 0 && Math.abs(nextH - indiceBodyHeight) > 1) {
@@ -1377,6 +1389,11 @@ export default function HymnListScreen() {
                 '_' +
                 (item.letter || item.hymn?.id || index)
               }
+              contentContainerStyle={{ paddingTop: INDICE_PILL_BAR_HEIGHT }}
+              onScroll={(e) => {
+                indiceScrollY.value = e.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={16}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               getItemLayout={(_, index) => {
@@ -1532,6 +1549,13 @@ export default function HymnListScreen() {
               </GlassSurface>
             </View>
           )}
+
+          {/* Full-width [Todos | Himnos | Estribillos | Coritos] bar scrolls away cleanly like Himnos/Estribillos */}
+          <Reanimated.View
+            style={[styles.indiceFloatingBar, indicePillBarAnimStyle]}
+          >
+            {indiceToggleHeader}
+          </Reanimated.View>
         </View>
 
         {draggingLetter && (
@@ -1904,6 +1928,14 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     paddingTop: 0,
+    position: 'relative',
+  },
+  indiceFloatingBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
   },
   indiceListContainer: {
     flex: 1,
