@@ -9,6 +9,7 @@
 import { fonts } from '../theme/theme';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Modal,
   Platform,
   Pressable,
   View,
@@ -16,7 +17,9 @@ import {
   StyleSheet,
   TouchableOpacity,
   Image,
+  useWindowDimensions,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -40,6 +43,7 @@ import * as Haptics from '../utils/haptics';
 import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import WebIcon from './WebIcon';
 import GlassSurface from './GlassSurface';
+import AppMenuIcon from './AppMenuIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 
 const DEFAULT_COVER = require('../assets/images/EBP_HYMN_COVER.png');
@@ -60,6 +64,11 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
   const ios = Platform.OS === 'ios';
   const [surfaceSize, setSurfaceSize] = useState({ width: 360, height: 72 });
   const [slotWidthState, setSlotWidthState] = useState(210);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [menuBottomOffset, setMenuBottomOffset] = useState(140);
+  const barRef = useRef<React.ComponentRef<typeof View>>(null);
+  const router = useRouter();
+  const { height: windowHeight } = useWindowDimensions();
   const { theme, isDarkMode } = useTheme();
   const { reduceMotion } = useAccessibilityPrefs();
   const { t, language, hymnLanguage } = useLanguage();
@@ -74,6 +83,7 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
     skipNext,
     skipPrev,
     openPlayer,
+    clearNowPlaying,
   } = useNowPlaying();
 
   // Shared values for 120Hz UI-thread horizontal track carousel + Oyelo-style attention pulse
@@ -173,6 +183,43 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
       if (commitFallbackTimerRef.current) clearTimeout(commitFallbackTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!currentHymnId || showFullPlayer) setMenuVisible(false);
+  }, [currentHymnId, showFullPlayer]);
+
+  const handleOpenContextMenu = useCallback(() => {
+    if (transitionPreview || !currentHymnId) return;
+    suppressTapUntilRef.current = Date.now() + 500;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    if (!reduceMotion) {
+      pulseScale.value = withSequence(
+        withTiming(0.97, { duration: 90 }),
+        withSpring(1, { damping: 20, stiffness: 320, mass: 0.7 }),
+      );
+    }
+    const showAt = (bottomOffset: number) => {
+      setMenuBottomOffset(Math.max(84, Math.min(windowHeight - 240, bottomOffset)));
+      setMenuVisible(true);
+    };
+    if (barRef.current?.measureInWindow) {
+      barRef.current.measureInWindow((_x: number, y: number) => {
+        if (Number.isFinite(y) && y > 0) {
+          showAt(Math.round(windowHeight - y + 10));
+        } else {
+          showAt(140);
+        }
+      });
+    } else {
+      showAt(140);
+    }
+  }, [currentHymnId, pulseScale, reduceMotion, transitionPreview, windowHeight]);
+
+  const handleClosePlayer = useCallback(() => {
+    setMenuVisible(false);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    clearNowPlaying();
+  }, [clearNowPlaying]);
 
   const markHorizontalSwipe = useCallback(() => {
     suppressTapUntilRef.current = Date.now() + 350;
@@ -407,8 +454,12 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
   );
 
   return (
+    <>
     <GestureDetector gesture={panGesture}>
-      <Animated.View style={[styles.wrapper, ios && styles.iosShadow, android && { paddingHorizontal: 12 }, transitionPreview && { paddingHorizontal: 0 }, pulseAnimatedStyle]}>
+      <Animated.View
+        style={[styles.wrapper, ios && styles.iosShadow, android && { paddingHorizontal: 12 }, transitionPreview && { paddingHorizontal: 0 }, pulseAnimatedStyle]}
+      >
+        <View ref={barRef} collapsable={false}>
         <GlassSurface
           stableBackdrop={!ios || transitionPreview}
           style={[
@@ -434,6 +485,8 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
           {/* Content row */}
           <Pressable
             disabled={transitionPreview}
+            delayLongPress={360}
+            onLongPress={transitionPreview ? undefined : handleOpenContextMenu}
             onPress={() => {
               if (Date.now() < suppressTapUntilRef.current) return;
               openPlayer(String(hymn.id));
@@ -506,8 +559,149 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
             </View>
           </Pressable>
         </GlassSurface>
+        </View>
       </Animated.View>
     </GestureDetector>
+
+    {/* Long-press context pop-up anchored directly above MiniPlayer */}
+    <Modal
+      visible={menuVisible && !transitionPreview}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => setMenuVisible(false)}
+    >
+      <Pressable
+        style={styles.menuBackdrop}
+        onPress={() => setMenuVisible(false)}
+      >
+        <View
+          style={[
+            styles.menuAnchor,
+            { bottom: menuBottomOffset },
+          ]}
+          onStartShouldSetResponder={() => true}
+        >
+          <GlassSurface
+            intensity={82}
+            glassEffectStyle="regular"
+            tonalColor={isDarkMode ? '#1C191A' : '#FFFFFF'}
+            style={[
+              styles.menuCard,
+              {
+                borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(28,28,24,0.10)',
+              },
+            ]}
+          >
+            <View style={styles.menuHeader}>
+              <Text style={[styles.menuHeaderTitle, { color: textColor }]} numberOfLines={1}>
+                {hymn.title}
+              </Text>
+              <Text style={[styles.menuHeaderSub, { color: subtitleColor }]} numberOfLines={1}>
+                {String(hymn.id).startsWith('E') ? `E${hymn.number}` : `#${hymn.number}`}
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.menuDivider,
+                { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(28,28,24,0.09)' },
+              ]}
+            />
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setMenuVisible(false);
+                void Haptics.selectionAsync().catch(() => {});
+                togglePlayPause();
+              }}
+              style={({ pressed }) => [
+                styles.menuRow,
+                pressed && {
+                  backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(28,28,24,0.06)',
+                },
+              ]}
+            >
+              <AppMenuIcon
+                ios={isPlaying ? 'pause.fill' : 'play.fill'}
+                android={isPlaying ? 'pause' : 'play-arrow'}
+                size={16}
+                containerSize={20}
+                weight="medium"
+                color={textColor}
+              />
+              <Text style={[styles.menuRowLabel, { color: textColor }]}>
+                {isPlaying ? t.miniPlayerPause : t.miniPlayerPlay}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setMenuVisible(false);
+                void Haptics.selectionAsync().catch(() => {});
+                router.push(`/hymn/${encodeURIComponent(String(hymn.id))}` as any);
+              }}
+              style={({ pressed }) => [
+                styles.menuRow,
+                pressed && {
+                  backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(28,28,24,0.06)',
+                },
+              ]}
+            >
+              <AppMenuIcon
+                ios="book"
+                android="menu-book"
+                size={16}
+                containerSize={20}
+                weight="medium"
+                color={textColor}
+              />
+              <Text style={[styles.menuRowLabel, { color: textColor }]}>
+                {t.miniPlayerOpenHymn}
+              </Text>
+            </Pressable>
+
+            <View
+              style={[
+                styles.menuDivider,
+                { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.12)' : 'rgba(28,28,24,0.09)' },
+              ]}
+            />
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleClosePlayer}
+              style={({ pressed }) => [
+                styles.menuRow,
+                pressed && {
+                  backgroundColor: isDarkMode ? 'rgba(255,105,97,0.14)' : 'rgba(220,38,38,0.08)',
+                },
+              ]}
+            >
+              <AppMenuIcon
+                ios="xmark.circle"
+                android="close"
+                size={17}
+                containerSize={20}
+                weight="medium"
+                color={isDarkMode ? '#FF6961' : '#DC2626'}
+              />
+              <Text
+                style={[
+                  styles.menuRowLabel,
+                  { color: isDarkMode ? '#FF6961' : '#DC2626' },
+                ]}
+              >
+                {t.miniPlayerClose}
+              </Text>
+            </Pressable>
+          </GlassSurface>
+        </View>
+      </Pressable>
+    </Modal>
+    </>
   );
 }
 
@@ -578,5 +772,62 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  menuBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.18)',
+  },
+  menuAnchor: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    alignItems: 'flex-start',
+  },
+  menuCard: {
+    minWidth: 232,
+    maxWidth: 300,
+    borderRadius: 20,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    paddingVertical: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+  },
+  menuHeader: {
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  menuHeaderTitle: {
+    ...fonts.sansSemiBold,
+    fontSize: 13.5,
+    flex: 1,
+  },
+  menuHeaderSub: {
+    ...fonts.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  menuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 3,
+  },
+  menuRow: {
+    minHeight: 42,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  menuRowLabel: {
+    ...fonts.sansMedium,
+    fontSize: 15,
   },
 });
