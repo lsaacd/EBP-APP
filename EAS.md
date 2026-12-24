@@ -1,5 +1,17 @@
 # Native builds and updates
 
+## December 24, 2026 — MusicPlayer Frosted `Letra` Pill & AirPlay Icon, `A lista` Menu Symbol, Playlist Multi-Select & Drag-to-Reorder, and Wider Hymn Rows (`2.1.0-sdk58-1` iOS OTA #69)
+
+- **Changes:**
+  - **MusicPlayer Engagement Row (`himnario/components/MusicPlayer.tsx`, commit `f3e959c`):** Replaced the muddy dark-maroon `” Letra` slab with a frosted translucent pill (`rgba(255,255,255,0.16)`) + native Apple Music `quote.bubble` SF Symbol (`lyrics` on Android), swapped the Share-like `ProjectorIcon` for a crisp AirPlay screen-projection glyph, and harmonized icon sizes (`25/24pt`) for balanced spacing.
+  - **Fixed `A lista` Menu Symbol (`himnario/components/screens/FavoritesScreen.tsx`, commit `170ae55`):** Upgraded the `A lista` bulk-add popup inside the split Liquid Glass selection dock to native iOS 26 SwiftUI `Menu` (`systemImage="music.note.list"` on each row and label) and added `imageColor` to both fallback `MenuView` blocks.
+  - **Playlist Multi-Select & Drag-to-Reorder (`himnario/context/PlaylistsContext.tsx`, `himnario/components/ReorderPlaylistModal.tsx`, `himnario/components/screens/PlaylistDetailScreen.tsx`, `himnario/context/LanguageContext.tsx`, `scripts/test-playlist-reorder.cjs`, commit `170ae55`):** Added atomic `reorderPlaylistHymns`, native SwiftUI `List.ForEach` `onMove` (`editMode: 'active'`) drag-to-reorder modal with Android `↑`/`↓` fallback, `Reordenar` pill beside `↕ Manual ˆˇ`, `Seleccionar`/`Reordenar` in the `···` menu, hold-to-multi-select with spring checkboxes, Oyelo top selection bar, split Liquid Glass bottom toolbar (`Nueva lista` + `A lista` + detached `trash` orb w/ Undo), and removed redundant waveform micro-badges & footer.
+  - **Wider Hymn Rows (`himnario/app/(tabs)/hymns.tsx`, commit `e1938e9`):** Removed trailing saved/audio badges from `Himnos`, `Estribillos`, and `Índice` rows (`-71` net lines) and tightened horizontal spacing (`+72pt` wider for titles; `maxWidth: '80%'` in `Índice`).
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #69 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2a7be-08aa-7cd1-9800-7f03b6a76251` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/33019469-3ed4-4005-81ee-abb14caf0f6b`, group `33019469-3ed4-4005-81ee-abb14caf0f6b`, commit `f3e959c`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors across all touched files), `7/7` Node suites (`test-playlist-reorder.cjs`, `test-community-chat.cjs`, `test-platform-self-imports.cjs`), and Metro iOS export (`2,702` modules, `8.5 MB` HBC bundle, `144` assets).
+
 ## December 24, 2026 — Interactive Templo Mayor Zoom Hero, Flush `Ajustes` Title, Single-Box Add Choir & Add/Suggest Ministry (`2.1.0-sdk58-1` iOS OTA #68), Worker `796fcd1f` / D1 `0025_ministries` & Cloudflare Pages `v66`
 
 - **Changes:**
