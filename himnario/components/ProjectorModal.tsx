@@ -32,12 +32,14 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as Haptics from '../utils/haptics';
 import { useLanguage } from '../context/LanguageContext';
 import {
+  DEFAULT_READER_FONT_STYLE,
   DEFAULT_READER_LETTER_SPACING,
   DEFAULT_READER_MARGIN_OFFSET,
   DEFAULT_READER_WORD_SPACING,
@@ -47,6 +49,7 @@ import {
   MIN_READER_LETTER_SPACING,
   MIN_READER_MARGIN_OFFSET,
   MIN_READER_WORD_SPACING,
+  type ReaderFontStyle,
   useTheme,
 } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
@@ -67,8 +70,10 @@ import {
   type ProjectorDisplayPrefs,
 } from '../utils/projectorDisplayPrefs';
 import AppMenuIcon from './AppMenuIcon';
+import DialRuler from './DialRuler';
 import GlassCloseButton from './GlassCloseButton';
 import GlassSurface from './GlassSurface';
+import { LiquidGlassSlider } from './TextSizeSheet';
 import {
   dismissExternalProjector,
   isExternalDisplayConnected,
@@ -183,6 +188,13 @@ const PROJECTOR_THEMES: readonly ProjectorPalette[] = [
   },
 ];
 
+const DEFAULT_PROJECTOR_LEADING = 1.40;
+const MIN_PROJECTOR_LEADING = 1.10;
+const MAX_PROJECTOR_LEADING = 1.90;
+const MIN_PROJECTOR_PX = 14;
+const MAX_PROJECTOR_PX = 64;
+const QUICK_FONT_IDS: readonly ReaderFontStyle[] = ['serif', 'palatino', 'rounded'];
+
 const THEME_STORAGE_KEY = '@himnario_projector_theme_v1';
 const AUTO_HIDE_MS = 4000;
 const CORO_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
@@ -283,10 +295,11 @@ export default function ProjectorModal({
   );
   const [controlsVisible, setControlsVisible] = useState(true);
   const [manualFont, setManualFont] = useState<number | null>(null);
-  const [projectorLeading, setProjectorLeading] = useState(1.42);
+  const [projectorLeading, setProjectorLeading] = useState(DEFAULT_PROJECTOR_LEADING);
   const [textConfigOpen, setTextConfigOpen] = useState(false);
   const [displayConfigOpen, setDisplayConfigOpen] = useState(false);
   const [advancedTextOpen, setAdvancedTextOpen] = useState(false);
+  const lastHapticPxRef = useRef<number>(28);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [windowDims, setWindowDims] = useState(() => Dimensions.get('window'));
   const [manualLandscape, setManualLandscape] = useState(false);
@@ -408,7 +421,7 @@ export default function ProjectorModal({
       setControlsVisible(true);
       controlsAnim.setValue(1);
       setManualFont(null);
-      setProjectorLeading(1.42);
+      setProjectorLeading(DEFAULT_PROJECTOR_LEADING);
       setTextConfigOpen(false);
       setDisplayConfigOpen(false);
       setAdvancedTextOpen(false);
@@ -672,6 +685,67 @@ export default function ProjectorModal({
   const effectiveLetterSpacing = readerCustomLayout
     ? (effectiveFontSize * readerLetterSpacing) / 100
     : 0;
+  const isDefaultProjectorLeading =
+    Math.abs(projectorLeading - DEFAULT_PROJECTOR_LEADING) < 0.01;
+  const canDecreaseProjectorLeading = projectorLeading > MIN_PROJECTOR_LEADING + 0.005;
+  const canIncreaseProjectorLeading = projectorLeading < MAX_PROJECTOR_LEADING - 0.005;
+  const isExtraFontActive = !QUICK_FONT_IDS.includes(readerFontStyle);
+  const activeFontName = getReaderFontDisplayName(readerFontStyle, t);
+  const hasAnyTextOverride =
+    manualFont !== null ||
+    !isDefaultProjectorLeading ||
+    readerFontStyle !== DEFAULT_READER_FONT_STYLE ||
+    readerBoldText ||
+    readerAutoFitWidth ||
+    displayPrefs.uppercaseLyrics ||
+    (readerCustomLayout &&
+      (readerLetterSpacing !== DEFAULT_READER_LETTER_SPACING ||
+        readerWordSpacing !== DEFAULT_READER_WORD_SPACING ||
+        readerMarginOffset !== DEFAULT_READER_MARGIN_OFFSET ||
+        readerTextAlign !== 'center' ||
+        readerCenterBlock));
+
+  const applyProjectorPx = useCallback((nextVal: number, withHaptic = true) => {
+    const clamped = Math.min(MAX_PROJECTOR_PX, Math.max(MIN_PROJECTOR_PX, Math.round(nextVal)));
+    if (withHaptic && clamped !== lastHapticPxRef.current) {
+      lastHapticPxRef.current = clamped;
+      Haptics.haptic.selection();
+    }
+    setManualFont(clamped);
+  }, []);
+
+  const applyProjectorLeading = useCallback((nextVal: number) => {
+    const rounded = Math.round(nextVal * 20) / 20;
+    const clamped = Math.min(MAX_PROJECTOR_LEADING, Math.max(MIN_PROJECTOR_LEADING, rounded));
+    setProjectorLeading(clamped);
+  }, []);
+
+  const handleResetProjectorText = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setManualFont(null);
+    setProjectorLeading(DEFAULT_PROJECTOR_LEADING);
+    setReaderFontStyle(DEFAULT_READER_FONT_STYLE);
+    setReaderBoldText(false);
+    setReaderAutoFitWidth(false);
+    setReaderCustomLayout(false);
+    setReaderTextAlign('center');
+    setReaderCenterBlock(false);
+    setReaderLetterSpacing(DEFAULT_READER_LETTER_SPACING);
+    setReaderWordSpacing(DEFAULT_READER_WORD_SPACING);
+    setReaderMarginOffset(DEFAULT_READER_MARGIN_OFFSET);
+    patchDisplayPrefs({ uppercaseLyrics: false });
+  }, [
+    patchDisplayPrefs,
+    setReaderAutoFitWidth,
+    setReaderBoldText,
+    setReaderCenterBlock,
+    setReaderCustomLayout,
+    setReaderFontStyle,
+    setReaderLetterSpacing,
+    setReaderMarginOffset,
+    setReaderTextAlign,
+    setReaderWordSpacing,
+  ]);
 
   const isEstribillo = String(activeHymn.id).startsWith('E');
   const hymnPrefix = isEstribillo
@@ -811,6 +885,13 @@ export default function ProjectorModal({
     : Math.max(insets.left, insets.right, 0);
 
   const progressRatio = activeStanzas.length ? (index + 1) / activeStanzas.length : 0;
+  const configAccent = palette.dark ? '#FDF9F2' : palette.accent;
+  const configAccentInk = palette.dark ? '#141112' : '#FFFFFF';
+  const configTrackBg = palette.chipBg;
+  const configTrackBorder = palette.border;
+  const configTickColor = palette.dark ? 'rgba(255,255,255,0.90)' : 'rgba(28,24,22,0.82)';
+  const configIconMuted = palette.dark ? 'rgba(255,255,255,0.62)' : 'rgba(28,24,22,0.52)';
+  const configTrackMaxTint = palette.dark ? 'rgba(255,255,255,0.22)' : 'rgba(28,24,22,0.14)';
 
   return (
     <Modal
@@ -821,6 +902,7 @@ export default function ProjectorModal({
       supportedOrientations={['portrait']}
       onRequestClose={handleClose}
     >
+      <GestureHandlerRootView style={{ flex: 1 }}>
       <KeepAwakeGuard />
       <StatusBar hidden />
 
@@ -1076,435 +1158,662 @@ export default function ProjectorModal({
               },
             ]}
           >
-              {/* Inline Floating Projector Text & Personalization Card (zero AirPlay drop) */}
+              {/* Inline Floating Projector Configure Text Card (matches TextSizeSheet Apple Books UI & UX) */}
               {textConfigOpen ? (
                 <GlassSurface
                   forceDark={palette.dark}
-                  intensity={78}
+                  intensity={74}
                   glassEffectStyle="regular"
                   tonalColor={palette.glassTonal}
                   style={[
                     styles.textConfigCard,
-                    { borderColor: palette.border, maxHeight: isLandscape ? 236 : 410 },
+                    {
+                      borderColor: palette.border,
+                      maxHeight: isLandscape ? 256 : 480,
+                    },
                   ]}
                 >
-                  {/* Header: Title + Bold toggle + Close */}
+                  {/* Unified Apple Books Header: circular GlassCloseButton / Back left · Title · Reset */}
                   <View style={styles.textConfigHeader}>
-                    <Text style={[styles.textConfigTitle, { color: palette.fg }]} numberOfLines={1}>
-                      {t.textConfigTitle}
-                    </Text>
-                    <View style={styles.textConfigHeaderRight}>
-                      <TouchableOpacity
-                        onPress={() => {
-                          Haptics.haptic.selection();
-                          setReaderBoldText(!readerBoldText);
-                        }}
-                        accessibilityRole="switch"
-                        accessibilityState={{ checked: readerBoldText }}
-                        accessibilityLabel={t.customizeBoldTextRow}
-                        style={[
-                          styles.boldPillBtn,
-                          {
-                            backgroundColor: readerBoldText ? palette.chipActiveBg : palette.chipBg,
-                          },
-                        ]}
-                      >
-                        <Text
+                    <View style={styles.textConfigHeaderLeft}>
+                      {advancedTextOpen ? (
+                        <TouchableOpacity
+                          onPress={() => {
+                            Haptics.haptic.selection();
+                            setAdvancedTextOpen(false);
+                          }}
+                          accessibilityRole="button"
+                          accessibilityLabel={t.homeMenuBack}
                           style={[
-                            styles.boldPillText,
-                            { color: readerBoldText ? palette.chipActiveFg : palette.fg },
+                            styles.headerBackBtn,
+                            { backgroundColor: configTrackBg, borderColor: configTrackBorder },
                           ]}
                         >
-                          B
-                        </Text>
-                      </TouchableOpacity>
+                          <AppMenuIcon
+                            ios="chevron.left"
+                            android="chevron-left"
+                            size={15}
+                            containerSize={18}
+                            weight="semibold"
+                            color={palette.fg}
+                          />
+                        </TouchableOpacity>
+                      ) : (
+                        <GlassCloseButton
+                          onPress={() => {
+                            setTextConfigOpen(false);
+                            setAdvancedTextOpen(false);
+                          }}
+                          accessibilityLabel={t.close}
+                          size={34}
+                          forceDark={palette.dark}
+                        />
+                      )}
+                      <Text style={[styles.textConfigTitle, { color: palette.fg }]} numberOfLines={1}>
+                        {advancedTextOpen ? t.customizeMoreButton : t.textConfigTitle}
+                      </Text>
+                    </View>
+
+                    {advancedTextOpen ? (
                       <GlassCloseButton
-                        onPress={() => setTextConfigOpen(false)}
+                        onPress={() => {
+                          setTextConfigOpen(false);
+                          setAdvancedTextOpen(false);
+                        }}
                         accessibilityLabel={t.close}
-                        size={28}
+                        size={32}
                         forceDark={palette.dark}
                       />
-                    </View>
+                    ) : (
+                      <TouchableOpacity
+                        disabled={!hasAnyTextOverride}
+                        activeOpacity={0.6}
+                        hitSlop={10}
+                        onPress={handleResetProjectorText}
+                        accessibilityRole="button"
+                        accessibilityLabel={t.textSizeReset}
+                        style={{ opacity: hasAnyTextOverride ? 1 : 0.35 }}
+                      >
+                        <Text style={[styles.resetWord, { color: configAccent }]}>
+                          {t.textSizeReset}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
 
-                  <ScrollView
-                    showsVerticalScrollIndicator={false}
-                    contentContainerStyle={styles.popoverScrollContent}
-                    nestedScrollEnabled
-                  >
-                    {/* All 9 Native iOS Fonts (horizontally scrollable visual Aa squircle tiles) */}
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.fontStripContent}
-                    >
-                      {READER_FONT_IDS.map((fontId) => {
-                        const active = readerFontStyle === fontId;
-                        const sampleFont = getReaderFonts(fontId, readerBoldText).sample;
-                        const label = getReaderFontDisplayName(fontId, t);
-                        return (
-                          <TouchableOpacity
-                            key={fontId}
-                            onPress={() => {
-                              Haptics.haptic.selection();
-                              setReaderFontStyle(fontId);
-                            }}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: active }}
-                            style={[
-                              styles.configFontTileScroll,
-                              {
-                                backgroundColor: active ? palette.accentSoft : palette.chipBg,
-                                borderColor: active ? palette.accent : palette.border,
-                              },
-                            ]}
-                          >
-                            <Text
-                              numberOfLines={1}
-                              style={[
-                                styles.configFontAa,
-                                sampleFont,
-                                { color: active ? palette.accent : palette.fg },
-                              ]}
-                            >
-                              Aa
-                            </Text>
-                            <Text
-                              numberOfLines={1}
-                              adjustsFontSizeToFit
-                              minimumFontScale={0.82}
-                              style={[
-                                styles.configTileLbl,
-                                { color: active ? palette.fg : palette.muted },
-                              ]}
-                            >
-                              {label}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
+                  <View style={[styles.configDivider, { backgroundColor: palette.border }]} />
 
-                    {/* 4 Labeled Paper Theme Tiles (Obsidiana / Pizarra / Sepia / Marfil) */}
-                    <View style={styles.configTilesRow}>
-                      {PROJECTOR_THEMES.map((item) => {
-                        const active = item.key === themeKey;
-                        const label =
-                          item.key === 'obsidiana'
-                            ? t.projectorThemeObsidian
-                            : item.key === 'pizarra'
-                              ? t.projectorThemeSlate
-                              : item.key === 'sepia'
-                                ? t.projectorThemeSepia
-                                : t.projectorThemeIvory;
-                        return (
-                          <TouchableOpacity
-                            key={item.key}
-                            onPress={() => handleSelectTheme(item.key)}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: active }}
-                            accessibilityLabel={label}
-                            style={[
-                              styles.configThemeTile,
-                              {
-                                backgroundColor: active ? palette.accentSoft : palette.chipBg,
-                                borderColor: active ? palette.accent : palette.border,
-                              },
-                            ]}
-                          >
-                            <View
-                              style={[
-                                styles.swatchDot,
+                  {!advancedTextOpen ? (
+                    <ScrollView
+                      showsVerticalScrollIndicator={false}
+                      contentContainerStyle={styles.compactConfigBody}
+                      nestedScrollEnabled
+                    >
+                      {/* 1. Three Quick Apple Books Aa Font Tiles (Clásica / Palatino / Suave) */}
+                      <View style={styles.fontTilesRow}>
+                        {QUICK_FONT_IDS.map((fontId) => {
+                          const active = readerFontStyle === fontId;
+                          const sampleFont = getReaderFonts(fontId, readerBoldText).sample;
+                          const label = getReaderFontDisplayName(fontId, t);
+                          return (
+                            <Pressable
+                              key={fontId}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
+                              accessibilityLabel={label}
+                              onPress={() => {
+                                if (readerFontStyle === fontId) return;
+                                Haptics.haptic.selection();
+                                setReaderFontStyle(fontId);
+                              }}
+                              style={({ pressed }) => [
+                                styles.quickFontTile,
                                 {
-                                  backgroundColor: item.swatch,
-                                  borderColor: palette.border,
+                                  backgroundColor: active
+                                    ? palette.dark
+                                      ? 'rgba(255,255,255,0.13)'
+                                      : 'rgba(110,22,25,0.08)'
+                                    : configTrackBg,
+                                  borderColor: active ? configAccent : configTrackBorder,
+                                  borderWidth: active ? 2 : StyleSheet.hairlineWidth,
+                                  opacity: pressed ? 0.78 : 1,
                                 },
                               ]}
-                            />
-                            <Text
-                              numberOfLines={1}
-                              style={[
-                                styles.configTileLbl,
-                                { color: active ? palette.fg : palette.muted },
+                            >
+                              <Text
+                                style={[
+                                  styles.quickFontSample,
+                                  sampleFont,
+                                  { color: active ? configAccent : palette.fg },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                Aa
+                              </Text>
+                              <Text
+                                style={[
+                                  styles.quickFontLabel,
+                                  { color: active ? palette.fg : palette.muted },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+
+                      {/* 2. Tamaño — Continuous Native Liquid Glass Slider + Auto chip */}
+                      <View style={styles.metricRowBlock}>
+                        <View style={styles.metricHeaderRow}>
+                          <Text style={[styles.metricLabel, { color: palette.muted }]} numberOfLines={1}>
+                            {t.textTabSize}
+                          </Text>
+                          <View style={styles.metricInlineRight}>
+                            <Pressable
+                              onPress={() => {
+                                Haptics.haptic.selection();
+                                setManualFont(null);
+                              }}
+                              hitSlop={6}
+                              accessibilityRole="switch"
+                              accessibilityState={{ checked: manualFont === null }}
+                              accessibilityLabel={t.projectorAutoSize}
+                              style={({ pressed }) => [
+                                styles.autoChip,
+                                {
+                                  backgroundColor: manualFont === null ? configAccent : configTrackBg,
+                                  borderColor: manualFont === null ? configAccent : configTrackBorder,
+                                  opacity: pressed ? 0.72 : 1,
+                                },
                               ]}
                             >
-                              {label}
+                              <Text
+                                style={[
+                                  styles.autoChipText,
+                                  { color: manualFont === null ? configAccentInk : palette.muted },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {t.projectorAutoSize}
+                              </Text>
+                            </Pressable>
+                            <Text style={[styles.metricValue, { color: palette.fg }]}>
+                              {`${Math.round(effectiveFontSize)}`}
                             </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
+                            <Text style={[styles.metricUnit, { color: palette.muted }]}>px</Text>
+                          </View>
+                        </View>
 
-                    {/* Size & Line Spacing Controls Row */}
-                    <View style={styles.configMetricsRow}>
-                      {/* Font Size (- 25 + Auto) */}
-                      <View style={[styles.configMetricPill, { flex: 1.35, backgroundColor: palette.chipBg }]}>
-                        <TouchableOpacity
-                          style={styles.fontStepBtn}
-                          onPress={() => {
-                            Haptics.haptic.selection();
-                            setManualFont(Math.max(16, effectiveFontSize - 3));
-                          }}
-                          accessibilityLabel={t.textSizeDecrease}
-                        >
-                          <AppMenuIcon ios="minus" android="remove" size={14} containerSize={16} weight="semibold" color={palette.fg} />
-                        </TouchableOpacity>
-
-                        <Text style={[styles.fontPxLabel, { color: palette.fg }]} numberOfLines={1}>
-                          {Math.round(effectiveFontSize)}
-                        </Text>
-
-                        <TouchableOpacity
-                          style={styles.fontStepBtn}
-                          onPress={() => {
-                            Haptics.haptic.selection();
-                            setManualFont(Math.min(64, effectiveFontSize + 3));
-                          }}
-                          accessibilityLabel={t.textSizeIncrease}
-                        >
-                          <AppMenuIcon ios="plus" android="add" size={14} containerSize={16} weight="semibold" color={palette.fg} />
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={[
-                            styles.autoBtn,
-                            manualFont === null && { backgroundColor: palette.chipActiveBg },
-                          ]}
-                          onPress={() => {
-                            Haptics.haptic.selection();
-                            setManualFont(null);
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.autoBtnText,
-                              { color: manualFont === null ? palette.chipActiveFg : palette.fg },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {t.projectorAutoSize}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-
-                      {/* Line Spacing (- 1.42x +; tap value to reset) */}
-                      <View style={[styles.configMetricPill, { backgroundColor: palette.chipBg }]}>
-                        <TouchableOpacity
-                          style={styles.fontStepBtn}
-                          onPress={() => {
-                            Haptics.haptic.selection();
-                            setProjectorLeading((v) => Math.max(1.14, Math.round((v - 0.08) * 100) / 100));
-                          }}
-                          accessibilityLabel={t.lineSpacingDecrease}
-                        >
-                          <AppMenuIcon ios="minus" android="remove" size={14} containerSize={16} weight="semibold" color={palette.fg} />
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          onPress={() => {
-                            if (Math.abs(projectorLeading - 1.42) < 0.01) return;
-                            Haptics.haptic.selection();
-                            setProjectorLeading(1.42);
-                          }}
-                          accessibilityLabel={t.textSizeReset}
-                        >
-                          <Text
-                            style={[
-                              styles.leadingLabel,
-                              {
-                                color:
-                                  Math.abs(projectorLeading - 1.42) < 0.01
-                                    ? palette.fg
-                                    : palette.accent,
-                              },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {`${projectorLeading.toFixed(2)}×`}
-                          </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={styles.fontStepBtn}
-                          onPress={() => {
-                            Haptics.haptic.selection();
-                            setProjectorLeading((v) => Math.min(1.86, Math.round((v + 0.08) * 100) / 100));
-                          }}
-                          accessibilityLabel={t.lineSpacingIncrease}
-                        >
-                          <AppMenuIcon ios="plus" android="add" size={14} containerSize={16} weight="semibold" color={palette.fg} />
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-
-                    {/* Personalization Quick Row: Alignment (Center / Left / Block) + Fit 1 Line + ALL CAPS */}
-                    <View style={styles.configChipsRow}>
-                      <View style={[styles.alignSegGroup, { backgroundColor: palette.chipBg }]}>
-                        {(
-                          [
-                            {
-                              key: 'center',
-                              label: t.projectorAlignCenter,
-                              active: effectiveAlign === 'center',
-                              onPress: () => {
-                                Haptics.haptic.selection();
-                                setReaderTextAlign('center');
-                                setReaderCenterBlock(false);
-                              },
-                            },
-                            {
-                              key: 'left',
-                              label: t.projectorAlignLeft,
-                              active: effectiveAlign === 'left' && !isBlockCentered,
-                              onPress: () => {
-                                Haptics.haptic.selection();
-                                setReaderCustomLayout(true);
-                                setReaderTextAlign('left');
-                                setReaderCenterBlock(false);
-                              },
-                            },
-                            {
-                              key: 'block',
-                              label: t.projectorAlignBlock,
-                              active: isBlockCentered,
-                              onPress: () => {
-                                Haptics.haptic.selection();
-                                setReaderCustomLayout(true);
-                                setReaderTextAlign('left');
-                                setReaderCenterBlock(true);
-                              },
-                            },
-                          ] as const
-                        ).map((opt) => (
+                        <View style={styles.sliderRow}>
                           <TouchableOpacity
-                            key={opt.key}
-                            onPress={opt.onPress}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: opt.active }}
                             style={[
-                              styles.alignSegBtn,
-                              opt.active && { backgroundColor: palette.chipActiveBg },
+                              styles.flankBtn,
+                              { opacity: effectiveFontSize <= MIN_PROJECTOR_PX ? 0.3 : 1 },
                             ]}
+                            disabled={effectiveFontSize <= MIN_PROJECTOR_PX}
+                            activeOpacity={0.6}
+                            hitSlop={8}
+                            onPress={() => {
+                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                              applyProjectorPx(effectiveFontSize - 1, false);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={t.textSizeDecrease}
                           >
-                            <Text
-                              numberOfLines={1}
-                              adjustsFontSizeToFit
-                              minimumFontScale={0.82}
-                              style={[
-                                styles.alignSegText,
-                                { color: opt.active ? palette.chipActiveFg : palette.muted },
-                              ]}
-                            >
-                              {opt.label}
-                            </Text>
+                            <AppMenuIcon
+                              ios="textformat.size.smaller"
+                              android="remove"
+                              color={configIconMuted}
+                              size={15}
+                              containerSize={17}
+                              weight="semibold"
+                            />
                           </TouchableOpacity>
-                        ))}
+
+                          <LiquidGlassSlider
+                            value={Math.min(MAX_PROJECTOR_PX, Math.max(MIN_PROJECTOR_PX, effectiveFontSize))}
+                            min={MIN_PROJECTOR_PX}
+                            max={MAX_PROJECTOR_PX}
+                            step={1}
+                            onChange={(val) => applyProjectorPx(val, true)}
+                            scheme={palette.dark ? 'dark' : 'light'}
+                            accentColor={configAccent}
+                            trackMaxTint={configTrackMaxTint}
+                            isIOS={Platform.OS === 'ios'}
+                          />
+
+                          <TouchableOpacity
+                            style={[
+                              styles.flankBtn,
+                              { opacity: effectiveFontSize >= MAX_PROJECTOR_PX ? 0.3 : 1 },
+                            ]}
+                            disabled={effectiveFontSize >= MAX_PROJECTOR_PX}
+                            activeOpacity={0.6}
+                            hitSlop={8}
+                            onPress={() => {
+                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                              applyProjectorPx(effectiveFontSize + 1, false);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={t.textSizeIncrease}
+                          >
+                            <AppMenuIcon
+                              ios="textformat.size.larger"
+                              android="add"
+                              color={configAccent}
+                              size={17}
+                              containerSize={19}
+                              weight="semibold"
+                            />
+                          </TouchableOpacity>
+                        </View>
                       </View>
 
-                      <TouchableOpacity
+                      <View style={[styles.configDivider, { backgroundColor: palette.border }]} />
+
+                      {/* 3. Interlineado — Horizontal-locked Tactile DialRuler */}
+                      <View style={styles.metricRowBlock}>
+                        <View style={styles.metricHeaderRow}>
+                          <Text style={[styles.metricLabel, { color: palette.muted }]} numberOfLines={1}>
+                            {t.lineSpacingTitle}
+                          </Text>
+                          <Pressable
+                            onPress={() => {
+                              if (isDefaultProjectorLeading) return;
+                              Haptics.haptic.selection();
+                              setProjectorLeading(DEFAULT_PROJECTOR_LEADING);
+                            }}
+                            hitSlop={8}
+                            accessibilityRole="button"
+                            accessibilityLabel={t.textSizeReset}
+                          >
+                            <Text
+                              style={[
+                                styles.metricValue,
+                                { color: isDefaultProjectorLeading ? palette.fg : configAccent },
+                              ]}
+                            >
+                              {`${projectorLeading.toFixed(2)}×`}
+                            </Text>
+                          </Pressable>
+                        </View>
+
+                        <View style={styles.sliderRow}>
+                          <TouchableOpacity
+                            style={[
+                              styles.flankBtn,
+                              { opacity: canDecreaseProjectorLeading ? 1 : 0.3 },
+                            ]}
+                            disabled={!canDecreaseProjectorLeading}
+                            activeOpacity={0.6}
+                            hitSlop={8}
+                            onPress={() => {
+                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                              applyProjectorLeading(projectorLeading - 0.05);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={t.lineSpacingDecrease}
+                          >
+                            <AppMenuIcon
+                              ios="minus"
+                              android="remove"
+                              color={configIconMuted}
+                              size={15}
+                              containerSize={16}
+                              weight="semibold"
+                            />
+                          </TouchableOpacity>
+
+                          <DialRuler
+                            value={projectorLeading}
+                            min={MIN_PROJECTOR_LEADING}
+                            max={MAX_PROJECTOR_LEADING}
+                            step={0.05}
+                            majorStep={0.2}
+                            onChange={applyProjectorLeading}
+                            accentColor={configAccent}
+                            tickColor={configTickColor}
+                            trackBackgroundColor={configTrackBg}
+                            trackBorderColor={configTrackBorder}
+                            accessibilityLabel={t.lineSpacingTitle}
+                            accessibilityValueText={`${projectorLeading.toFixed(2)}×`}
+                            reduceMotion={reduceMotion}
+                          />
+
+                          <TouchableOpacity
+                            style={[
+                              styles.flankBtn,
+                              { opacity: canIncreaseProjectorLeading ? 1 : 0.3 },
+                            ]}
+                            disabled={!canIncreaseProjectorLeading}
+                            activeOpacity={0.6}
+                            hitSlop={8}
+                            onPress={() => {
+                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                              applyProjectorLeading(projectorLeading + 0.05);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={t.lineSpacingIncrease}
+                          >
+                            <AppMenuIcon
+                              ios="plus"
+                              android="add"
+                              color={configAccent}
+                              size={15}
+                              containerSize={16}
+                              weight="semibold"
+                            />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+
+                      {/* 4. Bottom Personalizar pill (opens in-popover 3x3 Fonts, Theme, Alignment, Spacing) */}
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t.customizeMoreButton}
                         onPress={() => {
-                          Haptics.haptic.selection();
-                          setManualFont(null);
-                          setReaderAutoFitWidth(!readerAutoFitWidth);
+                          Haptics.haptic.tap();
+                          setAdvancedTextOpen(true);
                         }}
-                        accessibilityRole="switch"
-                        accessibilityState={{ checked: readerAutoFitWidth }}
-                        style={[
-                          styles.quickTogglePill,
+                        style={({ pressed }) => [
+                          styles.customizeMoreBtn,
                           {
-                            backgroundColor: readerAutoFitWidth
-                              ? palette.accentSoft
-                              : palette.chipBg,
-                            borderColor: readerAutoFitWidth ? palette.accent : palette.border,
+                            backgroundColor: configTrackBg,
+                            borderColor: isExtraFontActive ? configAccent : configTrackBorder,
+                            opacity: pressed ? 0.72 : 1,
                           },
                         ]}
                       >
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.quickTogglePillText,
-                            { color: readerAutoFitWidth ? palette.accent : palette.fg },
-                          ]}
-                        >
-                          {t.projectorFitOneLineShort}
-                        </Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        onPress={() => {
-                          Haptics.haptic.selection();
-                          patchDisplayPrefs({ uppercaseLyrics: !displayPrefs.uppercaseLyrics });
-                        }}
-                        accessibilityRole="switch"
-                        accessibilityState={{ checked: displayPrefs.uppercaseLyrics }}
-                        style={[
-                          styles.quickTogglePill,
-                          {
-                            backgroundColor: displayPrefs.uppercaseLyrics
-                              ? palette.accentSoft
-                              : palette.chipBg,
-                            borderColor: displayPrefs.uppercaseLyrics
-                              ? palette.accent
-                              : palette.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            styles.quickTogglePillText,
-                            { color: displayPrefs.uppercaseLyrics ? palette.accent : palette.fg },
-                          ]}
-                        >
-                          {t.projectorUppercaseShort}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    {/* Expandable Spacing & Margins Accordion (Letter / Word / Margins) */}
-                    <TouchableOpacity
-                      onPress={() => {
-                        Haptics.haptic.selection();
-                        setAdvancedTextOpen((v) => !v);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: advancedTextOpen }}
-                      style={[
-                        styles.advancedToggleBtn,
-                        { backgroundColor: palette.chipBg, borderColor: palette.border },
-                      ]}
-                    >
-                      <View style={styles.advancedToggleLeft}>
                         <AppMenuIcon
                           ios="slider.horizontal.3"
                           android="tune"
-                          size={14}
-                          containerSize={16}
+                          size={15}
+                          containerSize={18}
                           weight="semibold"
-                          color={palette.accent}
+                          color={configAccent}
                         />
-                        <Text style={[styles.advancedToggleLabel, { color: palette.fg }]}>
-                          {t.projectorSpacingMore}
+                        <Text style={[styles.customizeMoreText, { color: palette.fg }]} numberOfLines={1}>
+                          {isExtraFontActive
+                            ? `${t.customizeMoreButton} · ${activeFontName}`
+                            : t.customizeMoreButton}
                         </Text>
+                      </Pressable>
+                    </ScrollView>
+                  ) : (
+                    <ScrollView
+                      showsVerticalScrollIndicator={false}
+                      contentContainerStyle={styles.popoverScrollContent}
+                      nestedScrollEnabled
+                    >
+                      {/* Paper Themes (Obsidiana / Pizarra / Sepia / Marfil) */}
+                      <View style={styles.configTilesRow}>
+                        {PROJECTOR_THEMES.map((item) => {
+                          const active = item.key === themeKey;
+                          const label =
+                            item.key === 'obsidiana'
+                              ? t.projectorThemeObsidian
+                              : item.key === 'pizarra'
+                                ? t.projectorThemeSlate
+                                : item.key === 'sepia'
+                                  ? t.projectorThemeSepia
+                                  : t.projectorThemeIvory;
+                          return (
+                            <TouchableOpacity
+                              key={item.key}
+                              onPress={() => handleSelectTheme(item.key)}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
+                              accessibilityLabel={label}
+                              style={[
+                                styles.configThemeTile,
+                                {
+                                  backgroundColor: active ? palette.accentSoft : configTrackBg,
+                                  borderColor: active ? configAccent : configTrackBorder,
+                                  borderWidth: active ? 2 : StyleSheet.hairlineWidth,
+                                },
+                              ]}
+                            >
+                              <View
+                                style={[
+                                  styles.swatchDot,
+                                  {
+                                    backgroundColor: item.swatch,
+                                    borderColor: palette.border,
+                                  },
+                                ]}
+                              />
+                              <Text
+                                numberOfLines={1}
+                                style={[
+                                  styles.configTileLbl,
+                                  { color: active ? palette.fg : palette.muted },
+                                ]}
+                              >
+                                {label}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
                       </View>
-                      <AppMenuIcon
-                        ios={advancedTextOpen ? 'chevron.up' : 'chevron.down'}
-                        android={advancedTextOpen ? 'expand-less' : 'expand-more'}
-                        size={13}
-                        containerSize={15}
-                        weight="semibold"
-                        color={palette.muted}
-                      />
-                    </TouchableOpacity>
 
-                    {advancedTextOpen ? (
+                      {/* All 9 Native iOS Fonts in 3×3 Visual Aa Squircle Grid */}
+                      <View style={styles.fontGrid3x3}>
+                        {READER_FONT_IDS.map((fontId) => {
+                          const active = readerFontStyle === fontId;
+                          const sampleFont = getReaderFonts(fontId, readerBoldText).sample;
+                          const label = getReaderFontDisplayName(fontId, t);
+                          return (
+                            <Pressable
+                              key={fontId}
+                              onPress={() => {
+                                Haptics.haptic.selection();
+                                setReaderFontStyle(fontId);
+                              }}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
+                              style={({ pressed }) => [
+                                styles.fontGridTile,
+                                {
+                                  backgroundColor: active ? palette.accentSoft : configTrackBg,
+                                  borderColor: active ? configAccent : configTrackBorder,
+                                  borderWidth: active ? 2 : StyleSheet.hairlineWidth,
+                                  opacity: pressed ? 0.78 : 1,
+                                },
+                              ]}
+                            >
+                              <Text
+                                numberOfLines={1}
+                                style={[
+                                  styles.configFontAa,
+                                  sampleFont,
+                                  { color: active ? configAccent : palette.fg },
+                                ]}
+                              >
+                                Aa
+                              </Text>
+                              <Text
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.82}
+                                style={[
+                                  styles.configTileLbl,
+                                  { color: active ? palette.fg : palette.muted },
+                                ]}
+                              >
+                                {label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+
+                      {/* Alignment (Center / Left / Block) + Bold (B) + Fit 1 Line + ALL CAPS */}
+                      <View style={styles.configChipsRow}>
+                        <View style={[styles.alignSegGroup, { backgroundColor: configTrackBg }]}>
+                          {(
+                            [
+                              {
+                                key: 'center',
+                                label: t.projectorAlignCenter,
+                                active: effectiveAlign === 'center',
+                                onPress: () => {
+                                  Haptics.haptic.selection();
+                                  setReaderTextAlign('center');
+                                  setReaderCenterBlock(false);
+                                },
+                              },
+                              {
+                                key: 'left',
+                                label: t.projectorAlignLeft,
+                                active: effectiveAlign === 'left' && !isBlockCentered,
+                                onPress: () => {
+                                  Haptics.haptic.selection();
+                                  setReaderCustomLayout(true);
+                                  setReaderTextAlign('left');
+                                  setReaderCenterBlock(false);
+                                },
+                              },
+                              {
+                                key: 'block',
+                                label: t.projectorAlignBlock,
+                                active: isBlockCentered,
+                                onPress: () => {
+                                  Haptics.haptic.selection();
+                                  setReaderCustomLayout(true);
+                                  setReaderTextAlign('left');
+                                  setReaderCenterBlock(true);
+                                },
+                              },
+                            ] as const
+                          ).map((opt) => (
+                            <TouchableOpacity
+                              key={opt.key}
+                              onPress={opt.onPress}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: opt.active }}
+                              style={[
+                                styles.alignSegBtn,
+                                opt.active && { backgroundColor: palette.chipActiveBg },
+                              ]}
+                            >
+                              <Text
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.82}
+                                style={[
+                                  styles.alignSegText,
+                                  { color: opt.active ? palette.chipActiveFg : palette.muted },
+                                ]}
+                              >
+                                {opt.label}
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+
+                        <TouchableOpacity
+                          onPress={() => {
+                            Haptics.haptic.selection();
+                            setReaderBoldText(!readerBoldText);
+                          }}
+                          accessibilityRole="switch"
+                          accessibilityState={{ checked: readerBoldText }}
+                          accessibilityLabel={t.customizeBoldTextRow}
+                          style={[
+                            styles.boldPillBtn,
+                            {
+                              backgroundColor: readerBoldText
+                                ? palette.chipActiveBg
+                                : configTrackBg,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.boldPillText,
+                              { color: readerBoldText ? palette.chipActiveFg : palette.fg },
+                            ]}
+                          >
+                            B
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      <View style={styles.configChipsRow}>
+                        <TouchableOpacity
+                          onPress={() => {
+                            Haptics.haptic.selection();
+                            setManualFont(null);
+                            setReaderAutoFitWidth(!readerAutoFitWidth);
+                          }}
+                          accessibilityRole="switch"
+                          accessibilityState={{ checked: readerAutoFitWidth }}
+                          style={[
+                            styles.quickTogglePill,
+                            {
+                              flex: 1,
+                              backgroundColor: readerAutoFitWidth
+                                ? palette.accentSoft
+                                : configTrackBg,
+                              borderColor: readerAutoFitWidth ? configAccent : configTrackBorder,
+                            },
+                          ]}
+                        >
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.quickTogglePillText,
+                              { color: readerAutoFitWidth ? configAccent : palette.fg },
+                            ]}
+                          >
+                            {t.projectorFitOneLineShort}
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          onPress={() => {
+                            Haptics.haptic.selection();
+                            patchDisplayPrefs({ uppercaseLyrics: !displayPrefs.uppercaseLyrics });
+                          }}
+                          accessibilityRole="switch"
+                          accessibilityState={{ checked: displayPrefs.uppercaseLyrics }}
+                          style={[
+                            styles.quickTogglePill,
+                            {
+                              flex: 1,
+                              backgroundColor: displayPrefs.uppercaseLyrics
+                                ? palette.accentSoft
+                                : configTrackBg,
+                              borderColor: displayPrefs.uppercaseLyrics
+                                ? configAccent
+                                : configTrackBorder,
+                            },
+                          ]}
+                        >
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.quickTogglePillText,
+                              { color: displayPrefs.uppercaseLyrics ? configAccent : palette.fg },
+                            ]}
+                          >
+                            {t.projectorUppercaseShort}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      <View style={[styles.configDivider, { backgroundColor: palette.border }]} />
+
+                      {/* Spacing & Margins Steppers (Letter / Word / Margins) */}
                       <View style={styles.advancedSteppersWrap}>
                         {/* Letter Spacing */}
                         <View style={styles.advancedRow}>
                           <Text style={[styles.advancedRowLabel, { color: palette.muted }]}>
                             {t.projectorLettersShort}
                           </Text>
-                          <View style={[styles.advancedStepper, { backgroundColor: palette.chipBg }]}>
+                          <View style={[styles.advancedStepper, { backgroundColor: configTrackBg }]}>
                             <TouchableOpacity
                               style={styles.fontStepBtn}
                               onPress={() => {
@@ -1530,7 +1839,7 @@ export default function ProjectorModal({
                                     color:
                                       readerLetterSpacing === DEFAULT_READER_LETTER_SPACING
                                         ? palette.fg
-                                        : palette.accent,
+                                        : configAccent,
                                   },
                                 ]}
                               >
@@ -1559,7 +1868,7 @@ export default function ProjectorModal({
                           <Text style={[styles.advancedRowLabel, { color: palette.muted }]}>
                             {t.projectorWordsShort}
                           </Text>
-                          <View style={[styles.advancedStepper, { backgroundColor: palette.chipBg }]}>
+                          <View style={[styles.advancedStepper, { backgroundColor: configTrackBg }]}>
                             <TouchableOpacity
                               style={styles.fontStepBtn}
                               onPress={() => {
@@ -1585,7 +1894,7 @@ export default function ProjectorModal({
                                     color:
                                       readerWordSpacing === DEFAULT_READER_WORD_SPACING
                                         ? palette.fg
-                                        : palette.accent,
+                                        : configAccent,
                                   },
                                 ]}
                               >
@@ -1614,7 +1923,7 @@ export default function ProjectorModal({
                           <Text style={[styles.advancedRowLabel, { color: palette.muted }]}>
                             {t.projectorMarginsShort}
                           </Text>
-                          <View style={[styles.advancedStepper, { backgroundColor: palette.chipBg }]}>
+                          <View style={[styles.advancedStepper, { backgroundColor: configTrackBg }]}>
                             <TouchableOpacity
                               style={styles.fontStepBtn}
                               onPress={() => {
@@ -1640,7 +1949,7 @@ export default function ProjectorModal({
                                     color:
                                       readerMarginOffset === DEFAULT_READER_MARGIN_OFFSET
                                         ? palette.fg
-                                        : palette.accent,
+                                        : configAccent,
                                   },
                                 ]}
                               >
@@ -1664,8 +1973,8 @@ export default function ProjectorModal({
                           </View>
                         </View>
                       </View>
-                    ) : null}
-                  </ScrollView>
+                    </ScrollView>
+                  )}
                 </GlassSurface>
               ) : null}
 
@@ -1946,6 +2255,7 @@ export default function ProjectorModal({
                       Haptics.haptic.selection();
                       setJumpOpen(false);
                       setDisplayConfigOpen(false);
+                      setAdvancedTextOpen(false);
                       setTextConfigOpen((v) => !v);
                     }}
                     accessibilityRole="button"
@@ -2134,6 +2444,7 @@ export default function ProjectorModal({
           ) : null}
         </View>
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -2421,32 +2732,159 @@ const styles = StyleSheet.create({
   },
   textConfigCard: {
     marginBottom: 8,
-    borderRadius: 22,
+    borderRadius: 28,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    gap: 9,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 16,
+    gap: 12,
     overflow: 'hidden',
   },
-  popoverScrollContent: {
-    gap: 9,
+  configDivider: {
+    height: StyleSheet.hairlineWidth,
+    width: '100%',
+  },
+  compactConfigBody: {
+    gap: 13,
     paddingBottom: 2,
   },
-  fontStripContent: {
-    gap: 6,
-    paddingRight: 2,
+  fontTilesRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 8,
   },
-  configFontTileScroll: {
-    width: 74,
-    height: 54,
-    borderRadius: 13,
+  quickFontTile: {
+    flex: 1,
+    height: 76,
+    borderRadius: 16,
     borderCurve: 'continuous',
-    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 10,
+    gap: 5,
+  },
+  quickFontSample: {
+    fontSize: 24,
+    lineHeight: 28,
+    letterSpacing: -0.3,
+  },
+  quickFontLabel: {
+    ...fonts.sansMedium,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: -0.1,
+  },
+  metricRowBlock: {
+    gap: 7,
+  },
+  metricHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+    minHeight: 20,
+  },
+  metricLabel: {
+    ...fonts.sansMedium,
+    fontSize: 12.5,
+  },
+  metricInlineRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 20,
+  },
+  metricValue: {
+    ...fonts.sansSemiBold,
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+  },
+  metricUnit: {
+    ...fonts.sansMedium,
+    fontSize: 11.5,
+  },
+  autoChip: {
+    height: 22,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 4,
+  },
+  autoChipText: {
+    ...fonts.sansSemiBold,
+    fontSize: 11,
+    letterSpacing: 0.1,
+  },
+  sliderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 32,
+  },
+  flankBtn: {
+    width: 26,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customizeMoreBtn: {
+    height: 40,
+    borderRadius: 20,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+  },
+  customizeMoreText: {
+    ...fonts.sansSemiBold,
+    fontSize: 14,
+    letterSpacing: -0.15,
+  },
+  popoverScrollContent: {
+    gap: 10,
+    paddingBottom: 4,
+  },
+  fontGrid3x3: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  fontGridTile: {
+    width: '31.5%',
+    flexGrow: 1,
+    height: 58,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
     paddingHorizontal: 5,
+  },
+  headerBackBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textConfigHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  resetWord: {
+    ...fonts.sansMedium,
+    fontSize: 14.5,
   },
   configChipsRow: {
     flexDirection: 'row',
@@ -2586,8 +3024,9 @@ const styles = StyleSheet.create({
   },
   textConfigTitle: {
     ...fonts.sansSemiBold,
-    fontSize: 15,
-    letterSpacing: -0.2,
+    fontSize: 17,
+    letterSpacing: -0.3,
+    flexShrink: 1,
   },
   textConfigHeaderRight: {
     flexDirection: 'row',
@@ -2595,9 +3034,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   boldPillBtn: {
-    width: 30,
-    height: 28,
-    borderRadius: 9,
+    width: 36,
+    height: 34,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },

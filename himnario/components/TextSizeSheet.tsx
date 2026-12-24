@@ -91,7 +91,7 @@ interface LiquidGlassSliderProps {
  * Native iOS 26/27 SwiftUI Slider — omits `step` on iOS so dragging stays silky
  * continuous and triggers Apple's native Liquid Glass magnifying circle thumb on touch.
  */
-function LiquidGlassSlider({
+export function LiquidGlassSlider({
   value,
   min,
   max,
