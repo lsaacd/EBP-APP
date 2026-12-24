@@ -5,7 +5,7 @@
 - **Changes (reported via feedback email `1a2a87b997205bea` from `atipul_302@gmail.com`; thank-you email sent `1a2a88cebf4952b3`):**
   - Fixed Hymn #63 (*Con Gratitud, ¡Oh Santo Dios!*) Estrofa 1 line 3 in Spanish (`himnario/data/alabanzasPaginas.js`, `docs/data/hymns-data.js`, `docs/hymn/63/index.html`, `docs/himno/63/index.html`): **`Hay en mi pecado la dulce canción`** → **`Hay en mi pecho la dulce canción`**.
   - Fixed the matching English translation (`himnario/data/alabanzasEnglish.ts`): **`There is in my sin the sweet song`** → **`There is in my heart the sweet song`**.
-  - Web files committed to `main` / `app-web-parity` / `sdk-58` (`cf8c076`); Cloudflare Pages redeploy pending next web release.
+  - Web files committed to `main` / `app-web-parity` / `sdk-58` (`cf8c076`) and deployed live on Cloudflare Pages `v67` (**`d5f0256f`**, `https://d5f0256f.ebp-himnario.pages.dev`) alongside the desktop **Comunidad y Testimonios** fix (`a99a6bc`: `window.HYMNS_DB?.hymns` lookup/ranked search for `+ Himno` picker, centered inline SVG `×` chip button, single crisp search focus ring, `?v=20261224-v67`).
 - **Published:**
   - **TestFlight SDK 58 `2.1.0` iOS OTA #72 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
     - **Update ID:** `01a2a889-2818-7165-9ba6-86a8888558bc` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/6661885e-7075-44d4-90d2-dae9648f2344`, group `6661885e-7075-44d4-90d2-dae9648f2344`, commit `cf8c076`)
