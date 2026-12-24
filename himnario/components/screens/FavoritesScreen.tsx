@@ -712,6 +712,7 @@ export default function FavoritesScreen() {
                       id: '__select__',
                       title: t.favoritesSelectMode,
                       image: IS_IOS ? 'checkmark.circle' : undefined,
+                      imageColor: IS_IOS ? (isDarkMode ? '#FFFFFF' : theme.primary) : undefined,
                     },
                   ]
                 : []),
@@ -1847,46 +1848,102 @@ export default function FavoritesScreen() {
                   <>
                     <View style={[styles.selectionGlassDivider, { backgroundColor: hairline }]} />
                     {selectedCount > 0 ? (
-                      <MenuView
-                        themeVariant={isDarkMode ? 'dark' : 'light'}
-                        shouldOpenOnLongPress={false}
-                        title={t.favoritesBulkAddToPlaylist}
-                        actions={playlists.map((pl) => ({
-                          id: pl.id,
-                          title: pl.name,
-                          subtitle: `${pl.hymnIds.length} ${
-                            pl.hymnIds.length === 1 ? t.songCount_one : t.songCount_other
-                          }`,
-                          image: IS_IOS ? 'music.note.list' : undefined,
-                        }))}
-                        onPressAction={({ nativeEvent }) => {
-                          handleBulkAddToExistingPlaylist(nativeEvent.event);
-                        }}
-                        style={styles.selectionGlassActionWrap}
-                      >
-                        <View
-                          accessibilityRole="button"
-                          accessibilityLabel={t.favoritesBulkAddToPlaylist}
-                          style={styles.selectionGlassAction}
-                        >
-                          <AppMenuIcon
-                            ios="music.note.list"
-                            android="queue-music"
-                            size={16}
-                            containerSize={19}
-                            weight="semibold"
-                            color={primaryInk}
-                          />
-                          <Text
-                            numberOfLines={1}
-                            adjustsFontSizeToFit
-                            minimumFontScale={0.84}
-                            style={[styles.selectionGlassActionText, { color: primaryInk }]}
+                      swiftUI?.ui.Menu ? (() => {
+                        const {
+                          Button: SwiftButton,
+                          Host,
+                          HStack: SwiftHStack,
+                          Image: SwiftImage,
+                          Menu: SwiftMenu,
+                          Text: SwiftText,
+                        } = swiftUI.ui;
+                        const { font, foregroundStyle, frame, lineLimit } = swiftUI.modifiers;
+                        return (
+                          <Host
+                            style={styles.selectionGlassActionWrap}
+                            colorScheme={isDarkMode ? 'dark' : 'light'}
+                            seedColor={theme.primary}
                           >
-                            {t.favoritesBulkAddToPlaylist}
-                          </Text>
-                        </View>
-                      </MenuView>
+                            <SwiftMenu
+                              label={
+                                <SwiftHStack
+                                  alignment="center"
+                                  spacing={6}
+                                  modifiers={[frame({ maxWidth: 999, minHeight: 52, maxHeight: 52 })]}
+                                >
+                                  <SwiftImage
+                                    systemName="music.note.list"
+                                    size={15}
+                                    modifiers={[
+                                      foregroundStyle({ type: 'color', color: primaryInk }),
+                                    ]}
+                                  />
+                                  <SwiftText
+                                    modifiers={[
+                                      font({ size: 14.5, weight: 'semibold' }),
+                                      foregroundStyle({ type: 'color', color: primaryInk }),
+                                      lineLimit(1),
+                                    ]}
+                                  >
+                                    {t.favoritesBulkAddToPlaylist}
+                                  </SwiftText>
+                                </SwiftHStack>
+                              }
+                            >
+                              {playlists.map((pl) => (
+                                <SwiftButton
+                                  key={pl.id}
+                                  label={`${pl.name} (${pl.hymnIds.length})`}
+                                  systemImage="music.note.list"
+                                  onPress={() => handleBulkAddToExistingPlaylist(pl.id)}
+                                />
+                              ))}
+                            </SwiftMenu>
+                          </Host>
+                        );
+                      })() : (
+                        <MenuView
+                          themeVariant={isDarkMode ? 'dark' : 'light'}
+                          shouldOpenOnLongPress={false}
+                          title={t.favoritesBulkAddToPlaylist}
+                          actions={playlists.map((pl) => ({
+                            id: pl.id,
+                            title: pl.name,
+                            subtitle: `${pl.hymnIds.length} ${
+                              pl.hymnIds.length === 1 ? t.songCount_one : t.songCount_other
+                            }`,
+                            image: IS_IOS ? 'music.note.list' : undefined,
+                            imageColor: IS_IOS ? (isDarkMode ? '#FFFFFF' : theme.primary) : undefined,
+                          }))}
+                          onPressAction={({ nativeEvent }) => {
+                            handleBulkAddToExistingPlaylist(nativeEvent.event);
+                          }}
+                          style={styles.selectionGlassActionWrap}
+                        >
+                          <View
+                            accessibilityRole="button"
+                            accessibilityLabel={t.favoritesBulkAddToPlaylist}
+                            style={styles.selectionGlassAction}
+                          >
+                            <AppMenuIcon
+                              ios="music.note.list"
+                              android="queue-music"
+                              size={16}
+                              containerSize={19}
+                              weight="semibold"
+                              color={primaryInk}
+                            />
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.84}
+                              style={[styles.selectionGlassActionText, { color: primaryInk }]}
+                            >
+                              {t.favoritesBulkAddToPlaylist}
+                            </Text>
+                          </View>
+                        </MenuView>
+                      )
                     ) : (
                       <View style={[styles.selectionGlassAction, { opacity: 0.34 }]}>
                         <AppMenuIcon

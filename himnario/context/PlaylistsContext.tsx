@@ -23,6 +23,7 @@ interface PlaylistsContextType {
   addHymnsToPlaylist: (playlistId: string, hymnIds: string[]) => string[];
   removeHymnFromPlaylist: (playlistId: string, hymnId: string) => void;
   removeHymnsFromPlaylist: (playlistId: string, hymnIds: string[]) => void;
+  reorderPlaylistHymns: (playlistId: string, nextHymnIds: string[]) => void;
   isHymnInPlaylist: (playlistId: string, hymnId: string) => boolean;
   setAllPlaylists: (next: Playlist[]) => void;
 }
@@ -38,6 +39,7 @@ const PlaylistsContext = createContext<PlaylistsContextType>({
   addHymnsToPlaylist: () => [],
   removeHymnFromPlaylist: () => {},
   removeHymnsFromPlaylist: () => {},
+  reorderPlaylistHymns: () => {},
   isHymnInPlaylist: () => false,
   setAllPlaylists: () => {},
 });
@@ -181,6 +183,24 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
     [commitPlaylists],
   );
 
+  const reorderPlaylistHymns = useCallback(
+    (playlistId: string, nextHymnIds: string[]) => {
+      const seen = new Set<string>();
+      const cleaned: string[] = [];
+      for (const raw of nextHymnIds) {
+        const s = String(raw).trim();
+        if (s && !seen.has(s)) {
+          seen.add(s);
+          cleaned.push(s);
+        }
+      }
+      commitPlaylists((prev) =>
+        prev.map((p) => (p.id === playlistId ? { ...p, hymnIds: cleaned } : p)),
+      );
+    },
+    [commitPlaylists],
+  );
+
   const isHymnInPlaylist = useCallback((playlistId: string, hymnId: string) => {
     const playlist = playlists.find(p => p.id === playlistId);
     return playlist ? playlist.hymnIds.includes(hymnId) : false;
@@ -202,6 +222,7 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
       addHymnsToPlaylist,
       removeHymnFromPlaylist,
       removeHymnsFromPlaylist,
+      reorderPlaylistHymns,
       isHymnInPlaylist,
       setAllPlaylists,
     }}>
