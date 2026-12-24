@@ -93,6 +93,10 @@ export function communityError(error: unknown, es: boolean) {
       "El comentario original ya no está disponible. Elige otro o cancela la respuesta.",
       "The original comment is no longer available. Choose another or cancel the reply.",
     ],
+    invalid_report: [
+      "No se pudo enviar el reporte. Selecciona un motivo válido e inténtalo de nuevo.",
+      "Could not submit the report. Choose a valid reason and try again.",
+    ],
     duplicate_comment: [
       "Ya enviaste este comentario.",
       "You already sent this comment.",

@@ -146,10 +146,11 @@ export function AuthSheet({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const pendingPostCloseRef = useRef<'settings' | 'churches' | 'scan-qr' | 'share-app' | 'share-app-page' | 'help-page' | 'reopen-auth' | 'hymn' | 'member' | 'my-profile' | 'my-profile-edit' | 'notifications' | 'friends' | 'home' | null>(null);
+  const pendingPostCloseRef = useRef<'settings' | 'churches' | 'scan-qr' | 'share-app' | 'share-app-page' | 'help-page' | 'reopen-auth' | 'hymn' | 'member' | 'my-profile' | 'my-profile-edit' | 'notifications' | 'friends' | 'community' | 'home' | null>(null);
   const postCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingHymnIdRef = useRef<string | null>(null);
   const pendingMemberIdRef = useRef<string | null>(null);
+  const pendingCommunityChannelRef = useRef<string | null>(null);
 
   const visible = propVisible !== undefined ? propVisible : authSheetVisible;
   const signedInUserId = user?.id;
@@ -382,6 +383,12 @@ export function AuthSheet({
       nav.push('/my-profile/notifications' as any);
     } else if (nextAction === 'friends') {
       nav.push('/my-profile/friends' as any);
+    } else if (nextAction === 'community') {
+      const channel = pendingCommunityChannelRef.current;
+      pendingCommunityChannelRef.current = null;
+      nav.push(
+        (channel ? { pathname: '/community-chat', params: { channel } } : '/community-chat') as any,
+      );
     } else if (nextAction === 'home') {
       if (nav.canDismiss()) {
         nav.dismissTo('/(tabs)/home');
@@ -2313,6 +2320,10 @@ export function AuthSheet({
                 pendingHymnIdRef.current = destination.hymnId;
                 pendingPostCloseRef.current = 'hymn';
                 animateClose();
+              } else if (destination.kind === 'community') {
+                pendingCommunityChannelRef.current = destination.channelId;
+                pendingPostCloseRef.current = 'community';
+                animateClose();
               } else {
                 pendingPostCloseRef.current = 'home';
                 animateClose();
@@ -2993,7 +3004,8 @@ export function AuthSheet({
               {isIOS ? (
                 <GlassSurface
                   glassEffectStyle="regular"
-                  intensity={76}
+                  stableBackdrop
+                  intensity={84}
                   style={styles.iosSheetGlassBg}
                 />
               ) : null}

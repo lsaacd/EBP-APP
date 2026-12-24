@@ -56,7 +56,7 @@ const DailyVerseWidgetView = (
         alignment="leading"
         spacing={2}
         modifiers={[
-          widgetURL('el-buen-pastor-himnario://'),
+          widgetURL('el-buen-pastor-himnario://app'),
           frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'leading' }),
         ]}
       >
@@ -84,7 +84,7 @@ const DailyVerseWidgetView = (
       spacing={isLarge ? 14 : isSmall ? 6 : 8}
       modifiers={[
         containerBackground(bg, 'widget'),
-        widgetURL('el-buen-pastor-himnario://'),
+        widgetURL('el-buen-pastor-himnario://app'),
         padding({
           horizontal: isLarge ? 22 : isSmall ? 14 : 16,
           vertical: isLarge ? 20 : isSmall ? 12 : 14,

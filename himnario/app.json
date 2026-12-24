@@ -190,13 +190,16 @@
               "name": "DailyVerseWidget",
               "displayName": "Versículo del Día",
               "description": "Un versículo diario de las Escrituras en tu pantalla de inicio.",
-              "supportedFamilies": [
-                "systemSmall",
-                "systemMedium",
-                "systemLarge",
-                "accessoryRectangular"
-              ],
-              "contentMarginsDisabled": true,
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge",
+                  "accessoryRectangular"
+                ],
+                "contentMarginsDisabled": true,
+                "initialLayout": "./widgets/DailyVerseWidget.tsx"
+              },
               "android": {
                 "minWidth": 180,
                 "minHeight": 110,
@@ -210,14 +213,17 @@
               "name": "DailyHymnWidget",
               "displayName": "Himno del Día",
               "description": "La letra de un himno cada día en tu pantalla de inicio.",
-              "supportedFamilies": [
-                "systemSmall",
-                "systemMedium",
-                "systemLarge",
-                "systemExtraLarge",
-                "accessoryRectangular"
-              ],
-              "contentMarginsDisabled": true,
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge",
+                  "systemExtraLarge",
+                  "accessoryRectangular"
+                ],
+                "contentMarginsDisabled": true,
+                "initialLayout": "./widgets/DailyHymnWidget.tsx"
+              },
               "android": {
                 "minWidth": 180,
                 "minHeight": 110,

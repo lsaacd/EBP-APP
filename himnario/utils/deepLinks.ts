@@ -48,6 +48,7 @@ export function resolveDeepLinkPath(rawInput: string): string {
 
   let pathname = trimmed;
   let searchParams: URLSearchParams | null = null;
+  let isCustomSchemeUrl = false;
 
   try {
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
@@ -55,6 +56,7 @@ export function resolveDeepLinkPath(rawInput: string): string {
       const isCustomScheme =
         parsed.protocol === 'el-buen-pastor-himnario:' ||
         parsed.protocol.startsWith('com.googleusercontent.apps.');
+      isCustomSchemeUrl = isCustomScheme;
 
       // For custom scheme URLs like `el-buen-pastor-himnario://member/abc`,
       // `parsed.host` is `member` and `parsed.pathname` is `/abc`.
@@ -77,6 +79,11 @@ export function resolveDeepLinkPath(rawInput: string): string {
 
   // Strip trailing slashes (except root `/`)
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
+
+  // Bare custom-scheme launch (e.g. `el-buen-pastor-himnario://`) lands directly on Home
+  if (isCustomSchemeUrl && cleanPath === '/') {
+    return '/(tabs)/home';
+  }
 
   // 1. Member profile links: `/member/<id>`, `/member?id=<id>`, `/member/?id=<id>`
   const memberPathMatch = cleanPath.match(/^\/member\/([^/]+)$/i);

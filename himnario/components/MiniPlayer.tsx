@@ -19,7 +19,7 @@ import {
   Image,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -39,6 +39,7 @@ import { hymnsData, estribillosData } from '../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../data/alabanzasEnglish';
 import { hasHymnAudio } from '../data/audioRegistry';
 import { clampMiniPlayerDrag, miniPlayerSwipeDirection } from '../utils/gestureMotion';
+import { lyricsNavigation } from '../utils/playerPresentation';
 import * as Haptics from '../utils/haptics';
 import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import WebIcon from './WebIcon';
@@ -68,11 +69,12 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
   const [menuBottomOffset, setMenuBottomOffset] = useState(140);
   const barRef = useRef<React.ComponentRef<typeof View>>(null);
   const router = useRouter();
+  const pathname = usePathname();
   const { height: windowHeight } = useWindowDimensions();
   const { theme, isDarkMode } = useTheme();
   const { reduceMotion } = useAccessibilityPrefs();
-  const { t, language, hymnLanguage } = useLanguage();
-  const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
+  const { t, hymnLanguage } = useLanguage();
+  const displayHymnLang = hymnLanguage;
   const {
     currentHymnId,
     currentQueueIds,
@@ -643,7 +645,13 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
               onPress={() => {
                 setMenuVisible(false);
                 void Haptics.selectionAsync().catch(() => {});
-                router.push(`/hymn/${encodeURIComponent(String(hymn.id))}` as any);
+                const nav = lyricsNavigation(pathname, String(hymn.id));
+                const href = `/hymn/${encodeURIComponent(String(hymn.id))}` as any;
+                if (nav === 'push') {
+                  router.push(href);
+                } else if (nav === 'replace') {
+                  router.replace(href);
+                }
               }}
               style={({ pressed }) => [
                 styles.menuRow,

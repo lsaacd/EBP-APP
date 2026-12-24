@@ -255,7 +255,7 @@ export default function HymnDetail() {
     }
     if (isFromFavorites && favoriteIds.length > 0) {
       const list = favoriteIds.map((fId) => ALL_HYMNS_BY_ID.get(String(fId))).filter(Boolean);
-      const displayLang = language === 'en' ? 'en' : hymnLanguage;
+      const displayLang = hymnLanguage;
       if (favSortParam === 'recent') {
         list.reverse();
       } else if (favSortParam === 'number') {
@@ -371,8 +371,15 @@ export default function HymnDetail() {
   const {
     summary: hymnSummary,
     isAdmin,
+    errorMessage: hymnCommunityError,
     react: reactToHymn,
   } = useHymnCommunity(isFocused && !isPreview ? String(id) : undefined);
+
+  useEffect(() => {
+    if (hymnCommunityError) {
+      showErrorToast(hymnCommunityError);
+    }
+  }, [hymnCommunityError]);
 
   // Instant in-place hymn swap (avoids native UIViewController teardown/remount from router.replace)
   // with settled URL param sync so rapid forward/backward flipping never bounces to stale hymns.

@@ -87,8 +87,8 @@ export default function AddHymnsPickerModal({
   const { height: windowHeight } = useWindowDimensions();
   const { reduceMotion } = useAccessibilityPrefs();
   const { theme, isDarkMode } = useTheme();
-  const { t, language, hymnLanguage } = useLanguage();
-  const displayLang = language === 'en' ? 'en' : hymnLanguage;
+  const { t, hymnLanguage } = useLanguage();
+  const displayLang = hymnLanguage;
 
   // Modals mounted inside NativeTabs inherit the tab bar's bottom safe area (~83pt on iOS 26)
   // even though a pageSheet has no tab bar. Read the physical window inset so the snackbar

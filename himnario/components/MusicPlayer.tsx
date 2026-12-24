@@ -64,7 +64,11 @@ import { hasHymnAudio } from '../data/audioRegistry';
 import { offlineAudio } from '../audio/offline-audio';
 import { nativePlayer } from '../audio/native-player';
 import AddToPlaylistModal from './AddToPlaylistModal';
-import ProjectorModal, { type ProjectorStanza } from './ProjectorModal';
+import ProjectorModal, {
+  parseHymnStanzas,
+  type ProjectorStanza,
+} from './ProjectorModal';
+import { showErrorToast } from '../utils/toast';
 import LikeSparkBurst from './LikeSparkBurst';
 import ShareSheet from './ShareSheet';
 import AppMenuIcon from './AppMenuIcon';
@@ -139,22 +143,6 @@ function CommentIcon({
       />
     </Svg>
   );
-}
-
-const CORO_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
-
-function formatChorusLabel(rawLabel: string | undefined, hymnLanguage: 'es' | 'en'): string {
-  const fallback = hymnLanguage === 'en' ? 'CHORUS' : 'CORO';
-  if (!rawLabel) return fallback;
-  const upper = rawLabel.trim().toUpperCase();
-  if (hymnLanguage === 'en') {
-    return upper
-      .replace(/\b1\s*ER\.?\s*CORO\b/, '1ST CHORUS')
-      .replace(/\b2\s*DO\.?\s*CORO\b/, '2ND CHORUS')
-      .replace(/\b3\s*ER\.?\s*CORO\b/, '3RD CHORUS')
-      .replace(/\bCORO\b/, 'CHORUS');
-  }
-  return upper.replace(/\bCHORUS\b/, 'CORO');
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -352,7 +340,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
   const [playlistModalVisible, setPlaylistModalVisible] = useState(false);
   const offlineSnapshot = useSyncExternalStore(offlineAudio.subscribe, offlineAudio.getSnapshot);
   const currentId = currentHymnId ?? hymnId;
-  const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
+  const displayHymnLang = hymnLanguage;
   const activeData = String(currentId).startsWith('E') ? estribillosData : hymnsData;
   const rawHymn = activeData.find((h: any) => String(h.id) === String(currentId));
   const hymn = rawHymn ? getLocalizedHymn(rawHymn, displayHymnLang) : undefined;
@@ -362,25 +350,23 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
   const [showShareModal, setShowShareModal] = useState(false);
   const [projectorVisible, setProjectorVisible] = useState(false);
 
-  const projectorStanzas = useMemo<ProjectorStanza[]>(() => {
-    if (!hymn?.lyrics) return [];
-    let verseCounter = 0;
-    return hymn.lyrics.split('\n\n').map((raw: string) => {
-      const trimmed = raw.trimStart();
-      const match = trimmed.match(CORO_RE);
-      const isCoro = !!match;
-      const coroLabel = isCoro ? formatChorusLabel(match[1], hymnLanguage) : undefined;
-      const text = isCoro ? trimmed.replace(CORO_RE, '').trim() : trimmed;
-      if (!isCoro) verseCounter++;
-      return { isCoro, text, verseNum: isCoro ? 0 : verseCounter, coroLabel };
-    });
-  }, [hymn?.lyrics, hymnLanguage]);
+  const projectorStanzas = useMemo<ProjectorStanza[]>(
+    () => parseHymnStanzas(hymn?.lyrics, displayHymnLang),
+    [hymn?.lyrics, displayHymnLang],
+  );
 
   const {
     summary: hymnSummary,
     isAdmin,
+    errorMessage: hymnCommunityError,
     react: reactToHymn,
   } = useHymnCommunity(currentId);
+
+  useEffect(() => {
+    if (hymnCommunityError) {
+      showErrorToast(hymnCommunityError);
+    }
+  }, [hymnCommunityError]);
 
   // Crisp, non-wobbly micro-animations + YouTube-style Like spark burst
   const likeScale = useSharedValue(1);

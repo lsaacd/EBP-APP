@@ -904,6 +904,10 @@ export default function MyProfileScreen() {
                   openSection('friends');
                 } else if (dest.kind === 'hymn') {
                   router.push(`/hymn/${encodeURIComponent(dest.hymnId)}` as any);
+                } else if (dest.kind === 'community') {
+                  router.push({ pathname: '/community-chat', params: { channel: dest.channelId } } as any);
+                } else {
+                  router.navigate('/(tabs)/home' as any);
                 }
               }}
             />

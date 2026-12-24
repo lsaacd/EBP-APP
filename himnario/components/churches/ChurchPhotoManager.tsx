@@ -11,7 +11,6 @@ import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -567,20 +566,18 @@ export default function ChurchPhotoManager({
         </>
       )}
 
-      {/* ── Dedicated Native SDK 58 Drag-to-Reorder Photos Modal ─────────────── */}
-      <Modal
-        visible={reorderOpen}
-        animationType="slide"
-        presentationStyle={isIOS ? "pageSheet" : "overFullScreen"}
-        onRequestClose={() => setReorderOpen(false)}
-      >
+      {/* ── Inline Drag-to-Reorder Panel (avoids nested RN <Modal> on iOS) ─── */}
+      {reorderOpen ? (
         <View
           style={[
             styles.reorderRoot,
             {
               backgroundColor: sheetBg,
-              paddingTop: isIOS ? 14 : Math.max(insets.top, 16),
-              paddingBottom: Math.max(insets.bottom, 16),
+              borderColor,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderRadius: 16,
+              overflow: "hidden",
+              marginTop: 6,
             },
           ]}
         >
@@ -660,7 +657,7 @@ export default function ChurchPhotoManager({
               };
               return (
                 <Host
-                  style={{ flex: 1 }}
+                  style={{ height: Math.min(380, Math.max(200, photos.length * 68 + 20)) }}
                   colorScheme={isDarkMode ? "dark" : "light"}
                   seedColor={theme.primary}
                 >
@@ -839,7 +836,7 @@ export default function ChurchPhotoManager({
             </ScrollView>
           )}
         </View>
-      </Modal>
+      ) : null}
     </>
   );
 

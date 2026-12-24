@@ -129,7 +129,7 @@ export default function CommunityChatScreen() {
   const api = useCommunityApi();
 
   const es = language !== 'en';
-  const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
+  const displayHymnLang = hymnLanguage;
   const isAdmin =
     Boolean(user) &&
     user!.role === 'admin' &&
@@ -163,14 +163,19 @@ export default function CommunityChatScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({});
+  const [loadingRepliesById, setLoadingRepliesById] = useState<Record<string, boolean>>({});
   const likingIdsRef = useRef<Set<string>>(new Set());
   const fetchSeqRef = useRef(0);
+  const activeTabRef = useRef<CommunityChatChannelId>(activeTab);
+  activeTabRef.current = activeTab;
+  const sortModeRef = useRef<'newest' | 'top'>(sortMode);
+  sortModeRef.current = sortMode;
 
   // Composer state
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [draftBody, setDraftBody] = useState('');
   const [replyTarget, setReplyTarget] = useState<{ id: string; authorName: string } | null>(null);
-  const [editTarget, setEditTarget] = useState<{ id: string } | null>(null);
+  const [editTarget, setEditTarget] = useState<{ id: string; isReply?: boolean } | null>(null);
   const [taggedHymnId, setTaggedHymnId] = useState<string | null>(validParamHymnId);
   const [posting, setPosting] = useState(false);
   const requestIdRef = useRef<string>(createRequestId());
@@ -180,6 +185,10 @@ export default function CommunityChatScreen() {
   const [hymnPickerQuery, setHymnPickerQuery] = useState('');
   const [ugcModalOpen, setUgcModalOpen] = useState(false);
   const [acceptingUgc, setAcceptingUgc] = useState(false);
+  const [ugcError, setUgcError] = useState<string | null>(null);
+
+  const consumedParamHymnRef = useRef<string | null>(validParamHymnId);
+  const consumedComposeRef = useRef<string | null>(null);
 
   // Sync param changes (e.g. deep link from push notification or hymn "Comentar en Comunidad")
   useEffect(() => {
@@ -191,10 +200,11 @@ export default function CommunityChatScreen() {
   }, [paramChannel, validParamHymnId]);
 
   useEffect(() => {
-    if (validParamHymnId && isHymnsChannel) {
+    if (validParamHymnId && validParamHymnId !== consumedParamHymnRef.current) {
+      consumedParamHymnRef.current = validParamHymnId;
       setTaggedHymnId(validParamHymnId);
     }
-  }, [isHymnsChannel, validParamHymnId]);
+  }, [validParamHymnId]);
 
   // Hymn tagging is scoped strictly to the Himnos channel
   useEffect(() => {
@@ -205,11 +215,18 @@ export default function CommunityChatScreen() {
   }, [isHymnsChannel]);
 
   useEffect(() => {
-    if (paramCompose === '1' && user?.emailVerified) {
+    const composeKey = `${paramCompose ?? ''}:${paramChannel ?? ''}:${validParamHymnId ?? ''}`;
+    if (paramCompose === '1' && user?.emailVerified && consumedComposeRef.current !== composeKey) {
+      consumedComposeRef.current = composeKey;
       const timer = setTimeout(() => inputRef.current?.focus(), 260);
       return () => clearTimeout(timer);
     }
-  }, [paramCompose, activeTab, user?.emailVerified]);
+  }, [paramCompose, paramChannel, validParamHymnId, user?.emailVerified]);
+
+  // Fresh idempotency key whenever draft/channel/reply target changes
+  useEffect(() => {
+    requestIdRef.current = createRequestId();
+  }, [draftBody, activeTab, replyTarget?.id, taggedHymnId]);
 
   const loadChannel = useCallback(
     async (channelId: CommunityChatChannelId, sort: 'newest' | 'top', isRefresh = false) => {
@@ -244,21 +261,31 @@ export default function CommunityChatScreen() {
     [api, es],
   );
 
+  // Reset channel-specific composer & reply state only when switching channels (not sort mode)
+  useEffect(() => {
+    setCommentsCount(0);
+    setReplyTarget(null);
+    setEditTarget(null);
+    setExpandedReplies({});
+    setLoadingRepliesById({});
+  }, [activeTab]);
+
   useEffect(() => {
     setComments([]);
     setNextCursor(null);
-    setReplyTarget(null);
-    setEditTarget(null);
+    setLoadingMore(false);
     void loadChannel(activeTab, sortMode, false);
   }, [activeTab, sortMode, loadChannel]);
 
   const handleLoadMore = useCallback(async () => {
     if (!nextCursor || loadingMore) return;
+    const seq = fetchSeqRef.current;
     setLoadingMore(true);
     try {
       const pageRes = await api<CommentPage>(
         `/verses/${activeTab}/comments?sort=${sortMode}&limit=20&cursor=${encodeURIComponent(nextCursor)}`,
       );
+      if (seq !== fetchSeqRef.current) return;
       const more = Array.isArray(pageRes?.comments) ? pageRes.comments : [];
       setComments((prev) => {
         const seen = new Set(prev.map((c) => c.id));
@@ -273,11 +300,59 @@ export default function CommunityChatScreen() {
       });
       setNextCursor(pageRes?.nextCursor ?? null);
     } catch (e) {
-      showErrorToast(communityError(e, es));
+      if (seq === fetchSeqRef.current) {
+        showErrorToast(communityError(e, es));
+      }
     } finally {
-      setLoadingMore(false);
+      if (seq === fetchSeqRef.current) {
+        setLoadingMore(false);
+      }
     }
   }, [activeTab, api, es, loadingMore, nextCursor, sortMode]);
+
+  const handleLoadMoreReplies = useCallback(
+    async (parent: VerseComment) => {
+      if (!parent?.id || !parent.repliesCursor || loadingRepliesById[parent.id]) return;
+      const seq = fetchSeqRef.current;
+      setLoadingRepliesById((prev) => ({ ...prev, [parent.id]: true }));
+      try {
+        const pageRes = await api<CommentPage>(
+          `/verses/${activeTab}/comments?parentId=${encodeURIComponent(parent.id)}&limit=20&cursor=${encodeURIComponent(parent.repliesCursor)}`,
+        );
+        if (seq !== fetchSeqRef.current) return;
+        const more = Array.isArray(pageRes?.comments) ? pageRes.comments : [];
+        setComments((prev) =>
+          prev.map((item) => {
+            if (item.id !== parent.id) return item;
+            const existing = Array.isArray(item.replies) ? item.replies : [];
+            const seen = new Set(existing.map((r) => r.id));
+            const merged = [...existing];
+            for (const rep of more) {
+              if (rep?.id && !seen.has(rep.id)) {
+                seen.add(rep.id);
+                merged.push(rep);
+              }
+            }
+            return {
+              ...item,
+              replies: merged,
+              repliesCursor: pageRes?.nextCursor ?? null,
+            };
+          }),
+        );
+        setExpandedReplies((prev) => ({ ...prev, [parent.id]: true }));
+      } catch (e) {
+        if (seq === fetchSeqRef.current) {
+          showErrorToast(communityError(e, es));
+        }
+      } finally {
+        if (seq === fetchSeqRef.current) {
+          setLoadingRepliesById((prev) => ({ ...prev, [parent.id]: false }));
+        }
+      }
+    },
+    [activeTab, api, es, loadingRepliesById],
+  );
 
   // Hymn search list for the "+ Tag a hymn" modal
   const pickerHymns = useMemo(() => {
@@ -347,58 +422,68 @@ export default function CommunityChatScreen() {
       likingIdsRef.current.add(comment.id);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
-      const nextLiked = !comment.likedByMe;
-      const delta = nextLiked ? 1 : -1;
+      const seq = fetchSeqRef.current;
+      const prevLiked = Boolean(comment.likedByMe);
+      const prevCount = Math.max(0, comment.likesCount || 0);
+      const nextLiked = !prevLiked;
+      const nextCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
 
-      const patchList = (list: VerseComment[]): VerseComment[] =>
+      const applyLikeState = (
+        list: VerseComment[],
+        liked: boolean,
+        likesCount: number,
+      ): VerseComment[] =>
         list.map((item) => {
           if (!parentId && item.id === comment.id) {
-            return {
-              ...item,
-              likedByMe: nextLiked,
-              likesCount: Math.max(0, (item.likesCount || 0) + delta),
-            };
+            return { ...item, likedByMe: liked, likesCount };
           }
           if (parentId && item.id === parentId && Array.isArray(item.replies)) {
             return {
               ...item,
               replies: item.replies.map((rep) =>
-                rep.id === comment.id
-                  ? {
-                      ...rep,
-                      likedByMe: nextLiked,
-                      likesCount: Math.max(0, (rep.likesCount || 0) + delta),
-                    }
-                  : rep,
+                rep.id === comment.id ? { ...rep, likedByMe: liked, likesCount } : rep,
               ),
             };
           }
           return item;
         });
 
-      const rollback = comments;
-      setComments(patchList);
+      setComments((prev) => applyLikeState(prev, nextLiked, nextCount));
       try {
-        await api(`/verse-comments/${encodeURIComponent(comment.id)}/like`, 'POST', {
-          liked: nextLiked,
-        });
+        const res = await api<{ liked?: boolean; likesCount?: number }>(
+          `/verse-comments/${encodeURIComponent(comment.id)}/like`,
+          'POST',
+          { liked: nextLiked },
+        );
+        if (seq === fetchSeqRef.current && res && typeof res.likesCount === 'number') {
+          setComments((prev) =>
+            applyLikeState(
+              prev,
+              typeof res.liked === 'boolean' ? res.liked : nextLiked,
+              res.likesCount!,
+            ),
+          );
+        }
       } catch (e) {
-        setComments(rollback);
-        showErrorToast(communityError(e, es));
+        if (seq === fetchSeqRef.current) {
+          setComments((prev) => applyLikeState(prev, prevLiked, prevCount));
+          showErrorToast(communityError(e, es));
+        }
       } finally {
         likingIdsRef.current.delete(comment.id);
       }
     },
-    [api, comments, es, openAuthSheet, t.churchChatVerifyEmailHint, user],
+    [api, es, openAuthSheet, t.churchChatVerifyEmailHint, user],
   );
 
-  // Comment overflow menu (Edit / Delete / Report / Block)
+  // Comment overflow menu (Edit / Delete / Report / Block) — works for both posts and replies
   const handleCommentMenu = useCallback(
-    (comment: VerseComment) => {
+    (comment: VerseComment, parentId?: string) => {
       if (!comment?.id) return;
       Haptics.selectionAsync().catch(() => {});
       const safeAuthor = comment.authorName || '';
       const isOwn = Boolean(user && comment.userId && comment.userId === user.id);
+      const isReply = Boolean(parentId || comment.parentId);
       const buttons: {
         text: string;
         style?: 'cancel' | 'destructive';
@@ -411,9 +496,9 @@ export default function CommunityChatScreen() {
           onPress: () => {
             const parsed = parseHymnTagFromBody(comment.body || '');
             setReplyTarget(null);
-            setEditTarget({ id: comment.id });
-            setTaggedHymnId(isHymnsChannel ? parsed.hymnId : null);
-            setDraftBody(parsed.cleanBody);
+            setEditTarget({ id: comment.id, isReply });
+            setTaggedHymnId(isHymnsChannel && !isReply ? parsed.hymnId : null);
+            setDraftBody(isReply ? (comment.body || '') : parsed.cleanBody);
             setTimeout(() => inputRef.current?.focus(), 80);
           },
         });
@@ -430,7 +515,7 @@ export default function CommunityChatScreen() {
                   void api(`/verse-comments/${encodeURIComponent(comment.id)}`, 'DELETE')
                     .then(() => {
                       showSuccessToast(t.churchChatDeletedToast);
-                      void loadChannel(activeTab, sortMode, true);
+                      void loadChannel(activeTabRef.current, sortModeRef.current, true);
                     })
                     .catch((e) => showErrorToast(communityError(e, es)));
                 },
@@ -439,22 +524,22 @@ export default function CommunityChatScreen() {
           },
         });
       } else if (user) {
+        const submitReport = (reason: 'abuse' | 'spam' | 'unsafe' | 'other') => {
+          void api(`/verse-comments/${encodeURIComponent(comment.id)}/report`, 'POST', {
+            reason,
+          })
+            .then(() => showSuccessToast(t.churchChatReportDone))
+            .catch((e) => showErrorToast(communityError(e, es)));
+        };
         buttons.push({
           text: t.churchChatReport,
           onPress: () => {
             Alert.alert(t.churchChatReport, t.churchChatReportConfirm, [
+              { text: t.churchChatReportAbuse, onPress: () => submitReport('abuse') },
+              { text: t.churchChatReportSpam, onPress: () => submitReport('spam') },
+              { text: t.churchChatReportUnsafe, onPress: () => submitReport('unsafe') },
+              { text: t.churchChatReportOther, onPress: () => submitReport('other') },
               { text: t.cancel, style: 'cancel' },
-              {
-                text: t.churchChatReport,
-                style: 'destructive',
-                onPress: () => {
-                  void api(`/verse-comments/${encodeURIComponent(comment.id)}/report`, 'POST', {
-                    reason: 'inappropriate',
-                  })
-                    .then(() => showSuccessToast(t.churchChatReportDone))
-                    .catch((e) => showErrorToast(communityError(e, es)));
-                },
-              },
             ]);
           },
         });
@@ -475,7 +560,7 @@ export default function CommunityChatScreen() {
                       void api(`/users/${encodeURIComponent(comment.userId!)}/block`, 'POST', {})
                         .then(() => {
                           showSuccessToast(t.churchChatBlockDone);
-                          void loadChannel(activeTab, sortMode, true);
+                          void loadChannel(activeTabRef.current, sortModeRef.current, true);
                         })
                         .catch((e) => showErrorToast(communityError(e, es)));
                     },
@@ -493,7 +578,7 @@ export default function CommunityChatScreen() {
               void api(`/mod/comments/${encodeURIComponent(comment.id)}/hide`, 'POST', {})
                 .then(() => {
                   showSuccessToast(t.churchChatDeletedToast);
-                  void loadChannel(activeTab, sortMode, true);
+                  void loadChannel(activeTabRef.current, sortModeRef.current, true);
                 })
                 .catch((e) => showErrorToast(communityError(e, es)));
             },
@@ -509,13 +594,12 @@ export default function CommunityChatScreen() {
       Alert.alert(safeAuthor, undefined, buttons);
     },
     [
-      activeTab,
       api,
       es,
       isAdmin,
+      isHymnsChannel,
       loadChannel,
       openAuthSheet,
-      sortMode,
       t.cancel,
       t.churchChatBlockConfirm,
       t.churchChatBlockDone,
@@ -523,8 +607,12 @@ export default function CommunityChatScreen() {
       t.churchChatDeletedToast,
       t.churchChatEdit,
       t.churchChatReport,
+      t.churchChatReportAbuse,
       t.churchChatReportConfirm,
       t.churchChatReportDone,
+      t.churchChatReportOther,
+      t.churchChatReportSpam,
+      t.churchChatReportUnsafe,
       t.delete,
       t.memberBlockUser,
       user,
@@ -544,14 +632,13 @@ export default function CommunityChatScreen() {
       return;
     }
     if (!user.ugcTermsAccepted) {
+      setUgcError(null);
       setUgcModalOpen(true);
       return;
     }
 
-    const composed = formatBodyWithHymnTag(
-      replyTarget || !isHymnsChannel ? null : taggedHymnId,
-      draftBody,
-    );
+    const canAttachTag = isHymnsChannel && !replyTarget && !editTarget?.isReply;
+    const composed = formatBodyWithHymnTag(canAttachTag ? taggedHymnId : null, draftBody);
     let normalized: string;
     try {
       normalized = normalizeComment(composed);
@@ -560,16 +647,17 @@ export default function CommunityChatScreen() {
       return;
     }
 
+    const submitChannel = activeTab;
     setPosting(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     try {
       if (editTarget) {
-        await api(`/verse-comments/${encodeURIComponent(editTarget.id)}`, 'PATCH', {
+        await api(`/verse-comments/${encodeURIComponent(editTarget.id)}`, 'PUT', {
           body: normalized,
         });
         showSuccessToast(t.churchChatEditedToast);
       } else {
-        await api(`/verses/${activeTab}/comments`, 'POST', {
+        await api(`/verses/${submitChannel}/comments`, 'POST', {
           body: normalized,
           parentId: replyTarget?.id ?? null,
           clientRequestId: requestIdRef.current,
@@ -581,7 +669,9 @@ export default function CommunityChatScreen() {
       setReplyTarget(null);
       setEditTarget(null);
       Keyboard.dismiss();
-      await loadChannel(activeTab, sortMode, true);
+      if (activeTabRef.current === submitChannel) {
+        await loadChannel(submitChannel, sortModeRef.current, true);
+      }
     } catch (e) {
       if (e instanceof Error && e.message === 'idempotency_conflict') {
         requestIdRef.current = createRequestId();
@@ -601,7 +691,6 @@ export default function CommunityChatScreen() {
     openAuthSheet,
     posting,
     replyTarget,
-    sortMode,
     t.churchChatEditedToast,
     t.churchChatVerifyEmailHint,
     taggedHymnId,
@@ -611,12 +700,13 @@ export default function CommunityChatScreen() {
   const handleAcceptUgc = useCallback(async () => {
     if (acceptingUgc) return;
     setAcceptingUgc(true);
+    setUgcError(null);
     try {
       await acceptUgcTerms();
       setUgcModalOpen(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (e) {
-      showErrorToast(communityError(e, es));
+      setUgcError(communityError(e, es));
     } finally {
       setAcceptingUgc(false);
     }
@@ -627,7 +717,7 @@ export default function CommunityChatScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/(tabs)/church' as any);
+      router.replace('/(tabs)/community' as any);
     }
   }, [router]);
 
@@ -646,9 +736,16 @@ export default function CommunityChatScreen() {
   const avatarBg = isDarkMode ? '#272426' : '#6E1619';
   const headerBarHeight = insets.top + 48;
 
-  const words = wordCount(draftBody);
+  const activeTagForComposer =
+    isHymnsChannel && !replyTarget && !editTarget?.isReply ? taggedHymnId : null;
+  const composedPreview = formatBodyWithHymnTag(activeTagForComposer, draftBody);
+  const tagPrefixLength = activeTagForComposer
+    ? formatBodyWithHymnTag(activeTagForComposer, '').length + 1
+    : 0;
+  const words = wordCount(composedPreview);
+  const composedLength = composedPreview.trim().length;
   const canSend =
-    draftBody.trim().length > 0 && words <= 100 && draftBody.trim().length <= 1000 && !posting;
+    draftBody.trim().length > 0 && words <= 100 && composedLength <= 1000 && !posting;
 
   const taggedHymnInfo = useMemo(
     () => resolveHymnInfo(taggedHymnId),
@@ -835,7 +932,10 @@ export default function CommunityChatScreen() {
                   return;
                 }
                 Haptics.selectionAsync().catch(() => {});
-                setEditTarget(null);
+                if (editTarget) {
+                  setEditTarget(null);
+                  setDraftBody('');
+                }
                 setTaggedHymnId(null);
                 setReplyTarget({ id: item.id, authorName: item.authorName || '' });
                 setTimeout(() => inputRef.current?.focus(), 60);
@@ -911,6 +1011,21 @@ export default function CommunityChatScreen() {
                             </Text>
                           ) : null}
                         </Pressable>
+                        <Pressable
+                          onPress={() => handleCommentMenu(rep, item.id)}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={t.shareMore}
+                          style={({ pressed }) => [styles.moreBtn, pressed && { opacity: 0.5 }]}
+                        >
+                          <AppMenuIcon
+                            ios="ellipsis"
+                            android="more-horiz"
+                            size={13}
+                            containerSize={17}
+                            color={mutedInk}
+                          />
+                        </Pressable>
                       </View>
                       {renderCommentBody(rep.body, true)}
                     </View>
@@ -934,6 +1049,22 @@ export default function CommunityChatScreen() {
                       ? t.churchChatHideReplies
                       : t.churchChatViewReplies.replace('{n}', String(replies.length))}
                   </Text>
+                </Pressable>
+              ) : null}
+
+              {item.repliesCursor && (showAllReplies || replies.length <= 2) ? (
+                <Pressable
+                  onPress={() => void handleLoadMoreReplies(item)}
+                  disabled={Boolean(loadingRepliesById[item.id])}
+                  style={styles.toggleRepliesBtn}
+                >
+                  {loadingRepliesById[item.id] ? (
+                    <ActivityIndicator size="small" color={sacredAccent} />
+                  ) : (
+                    <Text style={[styles.toggleRepliesText, { color: sacredAccent }]}>
+                      {t.churchChatLoadMoreReplies}
+                    </Text>
+                  )}
                 </Pressable>
               ) : null}
             </View>
@@ -1100,7 +1231,7 @@ export default function CommunityChatScreen() {
                   style={[styles.retryPill, { backgroundColor: theme.primary }]}
                 >
                   <Text style={[styles.retryPillText, { color: theme.onPrimary }]}>
-                    {t.offlineAudioRetry}
+                    {t.memberOfflineRetry}
                   </Text>
                 </Pressable>
               </View>
@@ -1259,7 +1390,7 @@ export default function CommunityChatScreen() {
           ) : null}
 
           <View style={styles.composerRow}>
-            {isHymnsChannel && !replyTarget ? (
+            {isHymnsChannel && !replyTarget && !editTarget?.isReply ? (
               <Pressable
                 onPress={() => {
                   Haptics.selectionAsync().catch(() => {});
@@ -1313,7 +1444,7 @@ export default function CommunityChatScreen() {
                   }
                   placeholderTextColor={mutedInk}
                   multiline
-                  maxLength={1000}
+                  maxLength={Math.max(100, 1000 - tagPrefixLength)}
                   style={[styles.composerInput, { color: primaryInk }]}
                 />
               ) : (
@@ -1334,7 +1465,7 @@ export default function CommunityChatScreen() {
                 onPress={() => void handleSubmit()}
                 disabled={!canSend && Boolean(user)}
                 accessibilityRole="button"
-                accessibilityLabel={t.sendFeedback}
+                accessibilityLabel={t.churchChatSend}
                 style={({ pressed }) => [
                   styles.sendBtn,
                   {
@@ -1536,7 +1667,11 @@ export default function CommunityChatScreen() {
                     },
                   ]}
                 >
-                  <Text style={[styles.pickerNum, { color: sacredAccent }]}>{h.number}</Text>
+                  <Text style={[styles.pickerNum, { color: sacredAccent }]}>
+                    {String(h.id).toUpperCase().startsWith('E')
+                      ? String(h.id).toUpperCase()
+                      : String(h.number)}
+                  </Text>
                   <Text numberOfLines={1} style={[styles.pickerTitle, { color: primaryInk }]}>
                     {h.title}
                   </Text>
@@ -1570,6 +1705,11 @@ export default function CommunityChatScreen() {
             <Text style={[styles.ugcBody, { color: mutedInk }]}>
               {t.churchChatUgcBody}
             </Text>
+            {ugcError ? (
+              <Text style={[styles.ugcBody, { color: '#D9383E', marginTop: 8 }]}>
+                {ugcError}
+              </Text>
+            ) : null}
             <View style={styles.ugcActions}>
               <Pressable
                 onPress={() => setUgcModalOpen(false)}

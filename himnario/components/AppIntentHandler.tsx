@@ -5,9 +5,9 @@
  * into Siri/Spotlight and routes pending & live invocations (`openHymn`, `showDailyVerse`,
  * `openChurches`) safely via Expo Router, dequeuing each invocation after handling.
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import * as AppIntents from 'expo-app-intents';
 import { useLanguage } from '../context/LanguageContext';
 import { useFavorites } from '../context/FavoritesContext';
@@ -16,6 +16,9 @@ import { syncHymnAppIntentsCatalog } from '../utils/appIntentsSync';
 
 export default function AppIntentHandler() {
   const router = useRouter();
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const { language } = useLanguage();
   const { favoriteIds } = useFavorites();
   const { recentIds } = useRecentHymns();
@@ -29,19 +32,22 @@ export default function AppIntentHandler() {
   AppIntents.useAppIntents(async (pendingIntents) => {
     for (const invocation of pendingIntents) {
       try {
+        const fromSplash = pathnameRef.current === '/';
         if (invocation.name === 'openHymn') {
           const rawId = invocation.params?.hymnId;
           const hymnId = typeof rawId === 'string' ? rawId.trim() : '';
           if (hymnId) {
+            if (fromSplash) router.replace('/(tabs)/home' as any);
             router.push(`/hymn/${encodeURIComponent(hymnId)}` as any);
           } else {
-            router.navigate('/(tabs)/hymns' as any);
+            router.replace('/(tabs)/hymns' as any);
           }
           await AppIntents.removePendingInvocationAsync(invocation.id);
         } else if (invocation.name === 'showDailyVerse') {
-          router.navigate('/(tabs)/home' as any);
+          router.replace('/(tabs)/home' as any);
           await AppIntents.removePendingInvocationAsync(invocation.id);
         } else if (invocation.name === 'openChurches') {
+          if (fromSplash) router.replace('/(tabs)/home' as any);
           router.push('/churches' as any);
           await AppIntents.removePendingInvocationAsync(invocation.id);
         }

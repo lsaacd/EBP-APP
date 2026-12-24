@@ -167,10 +167,9 @@ export function getDailyHymn(date = new Date()): {
 export function buildDailyHymnWidgetProps(
   date: Date,
   uiLanguage: Language,
-  hymnLanguage: Language = uiLanguage,
+  hymnLanguage: Language = 'es',
 ): DailyHymnWidgetProps {
-  const effectiveHymnLang: 'es' | 'en' =
-    uiLanguage === 'en' ? 'en' : hymnLanguage === 'en' ? 'en' : 'es';
+  const effectiveHymnLang: 'es' | 'en' = hymnLanguage === 'en' ? 'en' : 'es';
   const isUiEn = uiLanguage === 'en';
   const { hymn } = getDailyHymn(date);
   const localized = getLocalizedHymn(hymn, effectiveHymnLang);

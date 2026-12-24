@@ -9,7 +9,7 @@ import {
   Animated,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -25,17 +25,19 @@ const LOGO_SIZE = Math.min(width * 0.5, 220);
  */
 export default function AppSplashScreen() {
   const router = useRouter();
+  const isFocused = useIsFocused();
   const { theme } = useTheme();
   const pulseAnim = React.useRef(new Animated.Value(1)).current;
   const insets = useSafeAreaInsets();
 
-  // ── Auto-navigate after 1.5 s ────────────────────────────────
+  // ── Auto-navigate after 1.5 s (cancelled immediately if a push/Siri deep link took over) ──
   useEffect(() => {
+    if (!isFocused) return;
     const timer = setTimeout(() => {
       router.replace('/home');
     }, 1500);
     return () => clearTimeout(timer);
-  }, []);
+  }, [isFocused, router]);
 
   // ── Pulse animation for the "tap" hint ───────────────────────
   useEffect(() => {

@@ -245,20 +245,27 @@ function ThemedStack() {
     void snoozeCurrentAppUpdate();
   }, []);
 
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+
   // Configure foreground banner handling and route tapped lock-screen notifications.
   useEffect(() => {
     ensureNotificationHandlerConfigured();
     return subscribeNotificationResponses((data) => {
       const dest = parseNotificationDestination(data);
       if (!dest) return;
+      const fromSplash = pathnameRef.current === '/';
       if (dest.kind === 'friends') {
+        if (fromSplash) router.replace('/(tabs)/home' as any);
         router.push('/my-profile/friends' as any);
       } else if (dest.kind === 'hymn') {
+        if (fromSplash) router.replace('/(tabs)/home' as any);
         router.push(`/hymn/${encodeURIComponent(dest.hymnId)}` as any);
       } else if (dest.kind === 'community') {
+        if (fromSplash) router.replace('/(tabs)/home' as any);
         router.push({ pathname: '/community-chat', params: { channel: dest.channelId } } as any);
       } else {
-        router.navigate('/(tabs)/home' as any);
+        router.replace('/(tabs)/home' as any);
       }
     });
   }, [router]);
@@ -292,6 +299,7 @@ function ThemedStack() {
   const isPad = isIOS && Boolean((Platform as any).isPad);
   const isPlaylist = pathname.startsWith('/playlist/');
   const isChurches = pathname === '/churches';
+  const isChurchIdentity = pathname === '/church-identity';
   const isCommunityChat = pathname === '/community-chat';
   const isMember = pathname.startsWith('/member/');
   const isMyProfile = pathname === '/my-profile' || pathname.startsWith('/my-profile/');
@@ -394,8 +402,8 @@ function ThemedStack() {
 
   let computedMiniPlayerBottom: number;
 
-  if (isPlaylist || isChurches || isCommunityChat || isMember || isMyProfile) {
-    // Playlist, Churches & Profile pages have no bottom tab bar or tool bar at all
+  if (isPlaylist || isChurches || isChurchIdentity || isCommunityChat || isMember || isMyProfile) {
+    // Playlist, Churches, Identity & Profile pages have no bottom tab bar or tool bar at all
     computedMiniPlayerBottom = pillBottom;
   } else if (isIOS && !isHymn && !isTextSizeSheet) {
     // On iPhone, iOS tab bar retains its 49pt height at the bottom (including when formSheet /about-sheet presents above tabs).

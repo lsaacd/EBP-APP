@@ -266,6 +266,9 @@ function fixture(saved = new Map(), opts = {}) {
     "../utils/choirsStore": {
       useApprovedChoirs: () => ({ choirs: [], bySlug: {}, loading: false, refresh: async () => {} }),
     },
+    "../utils/ministriesStore": {
+      useApprovedMinistries: () => ({ ministries: [], bySlug: {}, loading: false, refresh: async () => {} }),
+    },
     "../utils/churchName": {
       churchDisplayName: (n) => n || "",
     },

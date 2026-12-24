@@ -120,7 +120,7 @@ export default function HomeScreen() {
     return unsubscribe;
   }, [navigation]);
 
-  const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
+  const displayHymnLang = hymnLanguage;
   const allHymns = [...hymnsData, ...estribillosData];
   const recentHymns = recentIds
     .map((rid) => allHymns.find((h) => String(h.id) === rid))

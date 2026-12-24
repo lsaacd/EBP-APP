@@ -129,7 +129,8 @@ export default function ChurchQrSheet({
           >
             <GlassSurface
               glassEffectStyle="regular"
-              intensity={76}
+              stableBackdrop
+              intensity={86}
               style={[
                 styles.card,
                 !isIOS && { backgroundColor: cardBg },

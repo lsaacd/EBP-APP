@@ -206,7 +206,7 @@ export default function FavoritesScreen() {
     [coverState, failedCoverId],
   );
 
-  const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
+  const displayHymnLang = hymnLanguage;
 
   const [activeTab, setActiveTab] = useState<'favorites' | 'playlists'>('favorites');
   const [favSort, setFavSort] = useState<FavSort>('recent');

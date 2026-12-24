@@ -96,8 +96,8 @@ export function useNowPlaying() {
 }
 
 export function NowPlayingProvider({ children }: { children: React.ReactNode }) {
-  const { language, hymnLanguage } = useLanguage();
-  const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
+  const { hymnLanguage } = useLanguage();
+  const displayHymnLang = hymnLanguage;
   const snapshot = useSyncExternalStore(nativePlayer.subscribe, nativePlayer.getSnapshot);
   const [showFullPlayer, setShowFullPlayer] = useState(false);
   const [readerFullscreen, setReaderFullscreen] = useState(false);

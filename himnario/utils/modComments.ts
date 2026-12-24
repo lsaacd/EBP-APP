@@ -7,9 +7,15 @@ import { hymnsData, estribillosData } from '../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../data/alabanzasEnglish';
 
 export type CommentTargetInfo = {
-  kind: 'hymn' | 'verse';
+  kind: 'hymn' | 'verse' | 'community';
   hymnId: string | null;
   label: string;
+};
+
+const COMMUNITY_CHANNEL_LABELS: Record<string, { es: string; en: string }> = {
+  'church-testimonios': { es: 'Comunidad · Testimonios', en: 'Community · Testimonies' },
+  'church-himnos': { es: 'Comunidad · Himnos', en: 'Community · Hymns' },
+  'church-oracion': { es: 'Comunidad · Peticiones', en: 'Community · Prayer Requests' },
 };
 
 const dailyVerseById = new Map<string, { esRef: string; enRef: string }>();
@@ -26,12 +32,18 @@ function buildHymnLookup(displayLang: 'es' | 'en') {
     const id = String((raw as any).id || '').trim();
     const localized = getLocalizedHymn(raw as any, displayLang) as any;
     const isChorus = id.toUpperCase().startsWith('E');
-    bySlug.set(id.toLowerCase(), {
+    const entry = {
       id,
       number: String(localized.number ?? id),
       title: String(localized.title ?? ''),
       isChorus,
-    });
+    };
+    const lowerId = id.toLowerCase();
+    bySlug.set(lowerId, entry);
+    const hyphenSlug = lowerId.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (hyphenSlug && hyphenSlug !== lowerId) {
+      bySlug.set(hyphenSlug, entry);
+    }
   }
   return bySlug;
 }
@@ -74,6 +86,15 @@ export function describeCommentTarget(
       kind: 'hymn',
       hymnId: fallbackId || null,
       label: `${lang === 'en' ? 'Hymn' : 'Himno'} #${fallbackId || slug}`,
+    };
+  }
+
+  const communityChannel = COMMUNITY_CHANNEL_LABELS[lower];
+  if (communityChannel) {
+    return {
+      kind: 'community',
+      hymnId: null,
+      label: lang === 'en' ? communityChannel.en : communityChannel.es,
     };
   }
 

@@ -922,7 +922,7 @@ export default function TextSizeSheet({
                     <SheetGrabber inline interactive />
                   </View>
                 </GestureDetector>
-                <GlassSurface intensity={65} style={styles.iosPopover}>
+                <GlassSurface stableBackdrop intensity={86} style={styles.iosPopover}>
                   {content}
                 </GlassSurface>
               </View>

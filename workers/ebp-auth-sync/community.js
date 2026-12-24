@@ -786,30 +786,60 @@ export async function handleCommunity(
       const limit = Math.min(20, requestedLimit);
       const parent = url.searchParams.get("parentId");
       if (parent && !validId(parent)) fail(400, "invalid_parent");
+      const sort = url.searchParams.get("sort") === "top" ? "top" : "newest";
+      const useTopSort = sort === "top" && !parent;
       let time = Number.MAX_SAFE_INTEGER,
-        id = "~";
+        id = "~",
+        score = Number.MAX_SAFE_INTEGER;
       const cursor = url.searchParams.get("cursor");
       if (cursor) {
         const parts = cursor.split(":");
-        time = Number(parts[0]);
-        id = parts[1];
-        if (parts.length !== 2 || !Number.isSafeInteger(time) || !validId(id))
+        if (useTopSort && parts.length === 3) {
+          score = Number(parts[0]);
+          time = Number(parts[1]);
+          id = parts[2];
+          if (
+            !Number.isSafeInteger(score) ||
+            score < 0 ||
+            !Number.isSafeInteger(time) ||
+            !validId(id)
+          ) {
+            fail(400, "invalid_cursor");
+          }
+        } else if (parts.length === 2) {
+          time = Number(parts[0]);
+          id = parts[1];
+          if (!Number.isSafeInteger(time) || !validId(id))
+            fail(400, "invalid_cursor");
+        } else {
           fail(400, "invalid_cursor");
+        }
       }
-      const sort = url.searchParams.get("sort") === "top" ? "top" : "newest";
-      const orderBy =
-        sort === "top" && !parent && !cursor
-          ? "((SELECT count(*) FROM verse_comment_likes l WHERE l.comment_id=c.id) + (SELECT count(*) FROM verse_comments r WHERE r.parent_id=c.id AND r.hidden_at IS NULL)) DESC, c.created_at DESC, c.id DESC"
-          : "c.created_at DESC,c.id DESC";
-      const rows = await all(
-        `${publicSelect} WHERE c.verse_id=?1 AND ${visibility} AND ${parent ? "c.parent_id=?3" : "c.parent_id IS NULL AND ?3 IS NULL"} AND (c.created_at<?4 OR (c.created_at=?4 AND c.id<?5)) ORDER BY ${orderBy} LIMIT ?6`,
-        verseId,
-        user?.id ?? "",
-        parent,
-        time,
-        id,
-        limit + 1,
+      const scoreExpr =
+        "((SELECT count(*) FROM verse_comment_likes l WHERE l.comment_id=c.id) + (SELECT count(*) FROM verse_comments r WHERE r.parent_id=c.id AND r.hidden_at IS NULL))";
+      const topSelect = publicSelect.replace(
+        " FROM verse_comments c",
+        `, ${scoreExpr} AS top_score FROM verse_comments c`,
       );
+      const rows = useTopSort
+        ? await all(
+            `${topSelect} WHERE c.verse_id=?1 AND ${visibility} AND c.parent_id IS NULL AND (${scoreExpr}<?3 OR (${scoreExpr}=?3 AND (c.created_at<?4 OR (c.created_at=?4 AND c.id<?5)))) ORDER BY ${scoreExpr} DESC, c.created_at DESC, c.id DESC LIMIT ?6`,
+            verseId,
+            user?.id ?? "",
+            score,
+            time,
+            id,
+            limit + 1,
+          )
+        : await all(
+            `${publicSelect} WHERE c.verse_id=?1 AND ${visibility} AND ${parent ? "c.parent_id=?3" : "c.parent_id IS NULL AND ?3 IS NULL"} AND (c.created_at<?4 OR (c.created_at=?4 AND c.id<?5)) ORDER BY c.created_at DESC,c.id DESC LIMIT ?6`,
+            verseId,
+            user?.id ?? "",
+            parent,
+            time,
+            id,
+            limit + 1,
+          );
       const more = rows.length > limit,
         selected = rows.slice(0, limit);
       const comments = [];
@@ -830,9 +860,15 @@ export async function handleCommunity(
         comments.push(comment);
       }
       const tail = comments.at(-1);
+      const tailRow = selected.at(-1);
+      const tailScore = tailRow ? Number(tailRow.top_score) || 0 : 0;
       return json({
         comments,
-        nextCursor: more ? `${tail.createdAt}:${tail.id}` : null,
+        nextCursor: more
+          ? useTopSort
+            ? `${tailScore}:${tail.createdAt}:${tail.id}`
+            : `${tail.createdAt}:${tail.id}`
+          : null,
       });
     }
     participant(user);
@@ -1050,7 +1086,7 @@ export async function handleCommunity(
     if (!action) {
       if (row.user_id !== user.id && !admin) fail(403, "forbidden");
       await quota(env, `comment-edit:${user.id}`, 20, 600000);
-      if (method === "PUT") {
+      if (method === "PUT" || method === "PATCH") {
         let body;
         try {
           body = normalizeComment((await bodyOf(request)).body);

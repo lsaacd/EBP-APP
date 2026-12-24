@@ -86,6 +86,9 @@ export default function ChurchIdentityScreen() {
     { key: 'purpose', numeral: ROMAN_NUMERALS[3], title: t.doctrinePurpose, body: t.doctrinePurposeBody },
   ] as const;
 
+  const headerTopPad = insets.top + (IS_IOS ? 8 : 12);
+  const topClearance = Math.max(headerHeight, headerTopPad + 48) + 12;
+
   const jumpToSection = useCallback(
     (key: string) => {
       const targetY = sectionOffsets.current[key];
@@ -93,11 +96,11 @@ export default function ChurchIdentityScreen() {
       Haptics.selectionAsync();
       const topOffset = Math.max(headerHeight, insets.top + 56) + 8;
       scrollRef.current?.scrollTo({
-        y: Math.max(0, targetY - topOffset),
+        y: Math.max(0, topClearance + targetY - topOffset),
         animated: true,
       });
     },
-    [headerHeight, insets.top],
+    [headerHeight, insets.top, topClearance],
   );
 
   // Archival paper palette (calm, book-like, zero card clutter)
@@ -107,8 +110,6 @@ export default function ChurchIdentityScreen() {
   const inkMuted = isDarkMode ? 'rgba(235,228,218,0.56)' : '#6F655E';
   const ruleColor = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(28,22,18,0.11)';
   const accentQuiet = isDarkMode ? '#D8A39D' : theme.primary;
-  const headerTopPad = insets.top + (IS_IOS ? 8 : 12);
-  const topClearance = Math.max(headerHeight, headerTopPad + 48) + 12;
   const bottomClearance = Math.max(insets.bottom, 24) + (currentHymnId ? 96 : 36);
 
   // Split Scripture epigraph purely on newline for typographic hierarchy (verbatim text preserved)

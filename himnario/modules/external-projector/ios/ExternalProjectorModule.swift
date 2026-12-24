@@ -157,6 +157,33 @@ public class ExternalProjectorModule: Module {
   private var slideVC: ExternalSlideViewController?
   private var lastSlide: [String: Any]?
   private var observers: [NSObjectProtocol] = []
+  private let stateLock = NSLock()
+  private var cachedConnected = false
+  private var observersRegistered = false
+
+  private func updateCachedConnected(_ value: Bool) {
+    stateLock.lock()
+    cachedConnected = value
+    stateLock.unlock()
+  }
+
+  private func readCachedConnected() -> Bool {
+    stateLock.lock()
+    let registered = observersRegistered
+    let value = cachedConnected
+    stateLock.unlock()
+    if registered {
+      return value
+    }
+    let live: Bool
+    if Thread.isMainThread {
+      live = Self.findExternalTarget() != nil
+    } else {
+      live = DispatchQueue.main.sync { Self.findExternalTarget() != nil }
+    }
+    updateCachedConnected(live)
+    return live
+  }
 
   public func definition() -> ModuleDefinition {
     Name("ExternalProjector")
@@ -165,19 +192,29 @@ public class ExternalProjectorModule: Module {
 
     OnCreate {
       DispatchQueue.main.async { [weak self] in
-        self?.registerObservers()
+        guard let self = self else { return }
+        self.updateCachedConnected(Self.findExternalTarget() != nil)
+        self.registerObservers()
+        self.stateLock.lock()
+        self.observersRegistered = true
+        self.stateLock.unlock()
       }
     }
 
     OnDestroy {
       DispatchQueue.main.async { [weak self] in
-        self?.unregisterObservers()
-        self?.teardownWindow()
+        guard let self = self else { return }
+        self.stateLock.lock()
+        self.observersRegistered = false
+        self.cachedConnected = false
+        self.stateLock.unlock()
+        self.unregisterObservers()
+        self.teardownWindow()
       }
     }
 
     Function("isConnected") { () -> Bool in
-      return Self.findExternalTarget() != nil
+      return self.readCachedConnected()
     }
 
     AsyncFunction("presentSlide") { (slide: [String: Any], promise: Promise) in
@@ -259,6 +296,7 @@ public class ExternalProjectorModule: Module {
 
   private func notifyDisplayChange() {
     let connected = Self.findExternalTarget() != nil
+    updateCachedConnected(connected)
     if !connected {
       teardownWindow()
     } else if let pending = lastSlide, ensureExternalWindow() {

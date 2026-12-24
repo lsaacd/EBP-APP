@@ -207,7 +207,7 @@ function normalizeSearch(value: string): string {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-function parseHymnStanzas(lyrics: string | undefined, hymnLanguage: 'es' | 'en'): ProjectorStanza[] {
+export function parseHymnStanzas(lyrics: string | undefined, hymnLanguage: 'es' | 'en'): ProjectorStanza[] {
   if (!lyrics) return [];
   const raw = lyrics
     .split(/\n\s*\n/)
@@ -249,8 +249,8 @@ export default function ProjectorModal({
   initialDarkMode,
   onSelectHymn,
 }: ProjectorModalProps) {
-  const { t, language, hymnLanguage } = useLanguage();
-  const displayHymnLang: 'es' | 'en' = language === 'en' ? 'en' : hymnLanguage;
+  const { t, hymnLanguage } = useLanguage();
+  const displayHymnLang: 'es' | 'en' = hymnLanguage;
   const {
     readerFontStyle,
     readerBoldText,
@@ -1166,7 +1166,8 @@ export default function ProjectorModal({
               {textConfigOpen ? (
                 <GlassSurface
                   forceDark={palette.dark}
-                  intensity={74}
+                  stableBackdrop
+                  intensity={86}
                   glassEffectStyle="regular"
                   tonalColor={palette.glassTonal}
                   style={[
@@ -1987,7 +1988,8 @@ export default function ProjectorModal({
               {displayConfigOpen ? (
                 <GlassSurface
                   forceDark={palette.dark}
-                  intensity={74}
+                  stableBackdrop
+                  intensity={86}
                   glassEffectStyle="regular"
                   tonalColor={palette.glassTonal}
                   style={[
@@ -2149,7 +2151,8 @@ export default function ProjectorModal({
               {!textConfigOpen && !displayConfigOpen ? (
                 <GlassSurface
                   forceDark={palette.dark}
-                  intensity={65}
+                  stableBackdrop
+                  intensity={86}
                   glassEffectStyle="regular"
                   tonalColor={palette.glassTonal}
                   style={[
@@ -2389,7 +2392,8 @@ export default function ProjectorModal({
               />
               <GlassSurface
                 forceDark={palette.dark}
-                intensity={78}
+                stableBackdrop
+                intensity={88}
                 glassEffectStyle="regular"
                 tonalColor={palette.glassTonal}
                 style={[

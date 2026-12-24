@@ -189,7 +189,7 @@ export default function PlaylistDetailScreen() {
   );
 
   const playlist = playlists.find((p) => p.id === id);
-  const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
+  const displayHymnLang = hymnLanguage;
 
   const allLocalizedHymns = useMemo(() => {
     const combined = [...hymnsData, ...estribillosData];

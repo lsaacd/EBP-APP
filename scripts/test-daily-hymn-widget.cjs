@@ -18,18 +18,21 @@ test('DailyHymnWidget app.json registration, SwiftUI/Glance constraints, and cro
   const hymnWidget = widgets.find((w) => w.name === 'DailyHymnWidget');
   assert.ok(hymnWidget, 'DailyHymnWidget should be registered in app.json');
   assert.equal(hymnWidget.displayName, 'Himno del Día');
-  assert.deepEqual(hymnWidget.supportedFamilies, [
+  assert.deepEqual(hymnWidget.ios.supportedFamilies, [
     'systemSmall',
     'systemMedium',
     'systemLarge',
     'systemExtraLarge',
     'accessoryRectangular',
   ]);
-  assert.equal(hymnWidget.contentMarginsDisabled, true);
+  assert.equal(hymnWidget.ios.contentMarginsDisabled, true);
+  assert.equal(hymnWidget.ios.initialLayout, './widgets/DailyHymnWidget.tsx');
   assert.equal(hymnWidget.android.initialLayout, './widgets/DailyHymnWidget.android.tsx');
 
-  // Verify DailyVerseWidget was preserved untouched
-  assert.ok(widgets.some((w) => w.name === 'DailyVerseWidget'));
+  // Verify DailyVerseWidget was preserved with ios.initialLayout
+  const verseWidget = widgets.find((w) => w.name === 'DailyVerseWidget');
+  assert.ok(verseWidget);
+  assert.equal(verseWidget.ios.initialLayout, './widgets/DailyVerseWidget.tsx');
 
   const iosSrc = fs.readFileSync(path.join(ROOT, 'himnario/widgets/DailyHymnWidget.tsx'), 'utf8');
   assert.match(iosSrc, /'widget';/);

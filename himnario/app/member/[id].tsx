@@ -39,7 +39,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeContext';
-import { useLanguage, categoryTranslations } from '../../context/LanguageContext';
+import { useLanguage, translateCategories } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
@@ -228,7 +228,7 @@ export default function MemberProfileScreen() {
     profileRef.current = profile;
   }, [profile]);
 
-  const displayHymnLang = language === 'en' ? 'en' : hymnLanguage;
+  const displayHymnLang = hymnLanguage;
 
   const hymnById = useMemo(() => {
     const map = new Map<
@@ -237,11 +237,8 @@ export default function MemberProfileScreen() {
     >();
     for (const raw of [...hymnsData, ...estribillosData]) {
       const hymn = getLocalizedHymn(raw as any, displayHymnLang) as any;
-      const rawCat = String((raw as any).category || '');
-      const cat =
-        displayHymnLang === 'en' && rawCat
-          ? (categoryTranslations as Record<string, string>)[rawCat] || rawCat
-          : rawCat;
+      const rawCats = String((raw as any).categories || '');
+      const cat = rawCats ? translateCategories(rawCats, language) : '';
       map.set(String(raw.id), {
         id: String(raw.id),
         number: String(hymn.number),
@@ -250,7 +247,7 @@ export default function MemberProfileScreen() {
       });
     }
     return map;
-  }, [displayHymnLang]);
+  }, [displayHymnLang, language]);
 
   const handleBackToMain = useCallback(() => {
     Haptics.selectionAsync();

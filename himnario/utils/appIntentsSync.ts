@@ -52,9 +52,8 @@ export function buildHymnIntentCatalog(
 
   return ordered.map((h) => {
     const id = String(h.id);
-    const localized = getLocalizedHymn(h as any, es ? 'es' : 'en');
     const esTitle = String(h.title || '').trim();
-    const enTitle = String(localized.title || '').trim();
+    const enTitle = String(getLocalizedHymn(h as any, 'en').title || '').trim();
     const displayTitle = (es ? esTitle : enTitle) || esTitle || enTitle || id;
     const isChorus = id.toUpperCase().startsWith('E');
     const numLabel = isChorus ? id : String(h.number ?? id);

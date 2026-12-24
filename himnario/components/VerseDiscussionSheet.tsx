@@ -46,12 +46,13 @@ import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
 import { fonts } from "../theme/theme";
 import {
-  MINISTRIES,
   choirDisplayName,
+  ministryDisplayName,
   normalizeComment,
   wordCount,
 } from "../data/communityRules";
 import { useApprovedChoirs } from "../utils/choirsStore";
+import { useApprovedMinistries } from "../utils/ministriesStore";
 import { churchDisplayName } from "../utils/churchName";
 import {
   useCommunityApi,
@@ -114,6 +115,7 @@ export default function VerseDiscussionSheet({
   const api = useCommunityApi(),
     insets = useSafeAreaInsets();
   const { bySlug: choirsBySlug } = useApprovedChoirs();
+  const { bySlug: ministriesBySlug } = useApprovedMinistries();
   const { height: windowHeight } = useWindowDimensions();
   const [comments, writeComments] = useState<VerseComment[]>([]),
     [cursor, setCursor] = useState<string | null>(null);
@@ -958,7 +960,9 @@ export default function VerseDiscussionSheet({
               </View>
               <Text style={[styles.meta, { color: theme.onSurfaceVariant }]}>
                 {[
-                  c.ministry ? MINISTRIES[c.ministry]?.[es ? 0 : 1] : null,
+                  c.ministry
+                    ? ministryDisplayName(c.ministry, es, ministriesBySlug)
+                    : null,
                   c.choir ? choirDisplayName(c.choir, es, choirsBySlug) : null,
                 ]
                   .filter(Boolean)
@@ -1854,7 +1858,11 @@ export default function VerseDiscussionSheet({
                   >
                     {[
                       selectedAuthor.ministry
-                        ? MINISTRIES[selectedAuthor.ministry]?.[es ? 0 : 1]
+                        ? ministryDisplayName(
+                            selectedAuthor.ministry,
+                            es,
+                            ministriesBySlug,
+                          )
                         : null,
                       selectedAuthor.choir
                         ? choirDisplayName(selectedAuthor.choir, es, choirsBySlug)
