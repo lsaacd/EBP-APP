@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 24, 2026 — `MiniPlayer` Context Pop-Up Outside-Tap Fix (`2.1.0-sdk58-1` iOS OTA #76)
+
+- **Changes (`himnario/components/MiniPlayer.tsx`, commit `dff5fb8`):**
+  - Replaced `onStartShouldSetResponder` on the full-width `menuAnchor` with a sibling full-screen backdrop `<Pressable style={StyleSheet.absoluteFill} />` + `pointerEvents="box-none"` on `menuAnchor`, so tapping anywhere outside the floating Liquid Glass menu card (including empty space to its right) dismisses it immediately.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #76 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2a8c4-ebb8-71b1-8906-cb13b78b7325` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/824a4509-8f0a-403d-bf1a-415f3fdf2a1f`, group `824a4509-8f0a-403d-bf1a-415f3fdf2a1f`, commit `dff5fb8`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet components/MiniPlayer.tsx` (`0` errors), and Metro iOS export (`2,703` modules, `8.5 MB` HBC bundle, `144` assets).
+
 ## December 24, 2026 — `MiniPlayer` Hold-to-Close Pop-Up, Shared AirPlay `ProjectorIcon` & Compact Dock-Hiding Projector `Configurar Texto` (`2.1.0-sdk58-1` iOS OTA #75)
 
 - **Changes:**
