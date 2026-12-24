@@ -90,18 +90,14 @@ const SYSTEM_FONT = Platform.OS === 'ios' ? undefined : 'sans-serif';
 const IndiceHymnRow = React.memo(function IndiceHymnRow({
   hymn,
   rowHeight,
-  isSaved,
   showChorusPrefix,
   textColor,
-  primaryColor,
   dotColor,
 }: {
   hymn: any;
   rowHeight: number;
-  isSaved: boolean;
   showChorusPrefix?: boolean;
   textColor: string;
-  primaryColor: string;
   dotColor: string;
 }) {
   const numberLabel =
@@ -122,16 +118,6 @@ const IndiceHymnRow = React.memo(function IndiceHymnRow({
         >
           {hymn.title}
         </Text>
-        {isSaved ? (
-          <View style={styles.indiceSavedIcon}>
-            <AppMenuIcon
-              ios="arrow.down.circle.fill"
-              android="offline-pin"
-              size={14}
-              color={primaryColor}
-            />
-          </View>
-        ) : null}
         <View
           style={[
             styles.indiceDotsWrapper,
@@ -840,45 +826,6 @@ export default function HymnListScreen() {
     onPanResponderTerminate: finishSidebarDrag,
   }), [handleSidebarDrag, finishSidebarDrag]);
 
-  const renderHymnBadges = (hymnId: string | number) => {
-    const idStr = String(hymnId);
-    const isSaved = offline.savedIds.has(idStr);
-    const hasAudio = hasHymnAudio(idStr);
-    if (!isSaved && !hasAudio) return null;
-    return (
-      <View style={styles.badgesRow}>
-        {isSaved ? (
-          <View
-            style={[
-              styles.savedBadgePill,
-              {
-                backgroundColor: isDarkMode
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(110,22,25,0.08)',
-              },
-            ]}
-          >
-            <AppMenuIcon
-              ios="arrow.down.circle.fill"
-              android="offline-pin"
-              size={14}
-              color={theme.primary}
-            />
-          </View>
-        ) : hasAudio ? (
-          <View style={{ opacity: 0.75 }}>
-            <AppMenuIcon
-              ios="speaker.wave.2.fill"
-              android="volume-up"
-              size={14}
-              color={theme.outlineVariant}
-            />
-          </View>
-        ) : null}
-      </View>
-    );
-  };
-
   // ── Render Sections ──────────────────────────────────────────
 
   const selectSubTab = (nextKey: 'himnos' | 'estribillos' | 'indice') => {
@@ -969,7 +916,7 @@ export default function HymnListScreen() {
         <FlashList
           ref={flatListRef}
           data={filtered}
-          extraData={`${language}-${offline.saved}-${hymnSort}`}
+          extraData={`${language}-${hymnSort}`}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={[styles.scroll, { paddingRight: 28 }]}
           showsVerticalScrollIndicator={false}
@@ -1133,7 +1080,6 @@ export default function HymnListScreen() {
                     {translateCategories(hymn.categories, language)}
                   </Text>
                 </View>
-                {renderHymnBadges(hymn.id)}
               </HymnRowLink>
               <View
                 style={[styles.divider, { backgroundColor: theme.outlineVariant + '1A' }]}
@@ -1423,7 +1369,7 @@ export default function HymnListScreen() {
             <FlatList
               ref={indiceListRef}
               data={indiceData}
-              extraData={`${language}-${offline.saved}-${indiceSection}`}
+              extraData={`${language}-${indiceSection}`}
               keyExtractor={(item, index) =>
                 item.type +
                 '_' +
@@ -1480,15 +1426,12 @@ export default function HymnListScreen() {
                     </View>
                   );
                 }
-                const isSaved = offline.savedIds.has(String(item.hymn.id));
                 return (
                   <IndiceHymnRow
                     hymn={item.hymn}
                     rowHeight={44 * fontScale}
-                    isSaved={isSaved}
                     showChorusPrefix={indiceSection === 'todos'}
                     textColor={theme.onSurface}
-                    primaryColor={theme.primary}
                     dotColor={isDarkMode ? 'rgba(255,255,255,0.22)' : '#cbb8b2'}
                   />
                 );
@@ -1830,13 +1773,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 18,
-    paddingHorizontal: 16,
-    gap: 20,
+    paddingLeft: 10,
+    paddingRight: 12,
+    gap: 14,
   },
   listNum: {
     ...fonts.bold,
     fontSize: 24,
-    width: 56,
+    width: 46,
     fontVariant: ['tabular-nums'],
   },
   listTitle: {
@@ -1850,18 +1794,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     letterSpacing: 1.5,
     textTransform: 'uppercase',
-  },
-  badgesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  savedBadgePill: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   divider: { height: 1, width: '100%' },
   quoteBlock: {
@@ -2002,9 +1934,6 @@ const styles = StyleSheet.create({
   indiceRowOuter: {
     width: '100%',
   },
-  indiceSavedIcon: {
-    marginLeft: 6,
-  },
   indiceItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2015,7 +1944,7 @@ const styles = StyleSheet.create({
   indiceItemTitle: {
     ...fonts.regular,
     fontSize: 19,
-    maxWidth: '72%',
+    maxWidth: '80%',
   },
   indiceDotsWrapper: {
     flex: 1,
