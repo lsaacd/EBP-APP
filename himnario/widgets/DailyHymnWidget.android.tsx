@@ -2,9 +2,9 @@
  * DailyHymnWidget (Android) — Home Screen Widget ("Himno del Día")
  * powered by `expo-widgets` + `@expo/ui/jetpack-compose` (Glance renderer).
  *
- * Minimal centered editorial card matching the iOS DailyHymnWidget:
- * - Warm linen paper (`#F2EFE7`), crisp deep ink (`#181512`), quiet burgundy hymn number (`#6E1619`).
- * - Pure centered typography (title, lyric lines, hymn number) with zero header/icon clutter.
+ * Minimal, spacious editorial card matching iOS DailyHymnWidget:
+ * - Warm linen paper (`#F2EFE7`), crisp deep ink (`#12100E` / `#1E1B18`), quiet `#6E1619` caption.
+ * - Brief 2-line poetic couplet with generous breathing room.
  */
 import { Column, Spacer, Text } from '@expo/ui/jetpack-compose';
 import {
@@ -23,16 +23,15 @@ const DailyHymnAndroidWidgetView = (
 ) => {
   'widget';
   const bg = '#F2EFE7';
-  const inkTitle = '#181512';
-  const inkBody = '#24201C';
-  const inkAccent = '#6E1619';
+  const inkTitle = '#12100E';
+  const inkBody = '#1E1B18';
+  const inkSubtle = '#6E1619';
 
-  const numberLabel = props.numberLabel || 'N.º 63';
+  const numberLabel = props.numberLabel || 'Himno 63';
   const title = props.title || 'Con Gratitud ¡Oh Santo Dios!';
-  const featuredText =
-    props.featuredText ||
-    'Es para siempre tu bondad,\nEs para siempre tu amor;\nTu Gracia es dulce sin igual,\nPorque tú sólo eres amor.';
-  const featuredItalic = props.featuredItalic !== false;
+  const shortCouplet =
+    props.shortCouplet ||
+    'Es para siempre tu bondad,\nEs para siempre tu amor.';
 
   return (
     <Column
@@ -40,15 +39,15 @@ const DailyHymnAndroidWidgetView = (
       verticalAlignment="center"
       modifiers={[
         fillMaxSize(),
-        cornerRadius(22),
+        cornerRadius(24),
         background(bg),
-        padding(18, 14, 18, 14),
+        padding(22, 16, 22, 16),
       ]}
     >
       <Text
         color={inkTitle}
         maxLines={2}
-        style={{ fontSize: 17, fontWeight: '700', textAlign: 'center' }}
+        style={{ fontSize: 18, fontWeight: '700', textAlign: 'center' }}
       >
         {title}
       </Text>
@@ -57,23 +56,18 @@ const DailyHymnAndroidWidgetView = (
 
       <Text
         color={inkBody}
-        maxLines={4}
-        style={{
-          fontSize: 13.5,
-          fontWeight: '400',
-          fontStyle: featuredItalic ? 'italic' : 'normal',
-          textAlign: 'center',
-        }}
+        maxLines={2}
+        style={{ fontSize: 14, fontWeight: '400', textAlign: 'center' }}
       >
-        {featuredText}
+        {shortCouplet}
       </Text>
 
       <Spacer modifiers={[height(6)]} />
 
       <Text
-        color={inkAccent}
+        color={inkSubtle}
         maxLines={1}
-        style={{ fontSize: 11, fontWeight: '600', textAlign: 'center' }}
+        style={{ fontSize: 11.5, fontWeight: '500', textAlign: 'center' }}
       >
         {numberLabel}
       </Text>
@@ -87,9 +81,10 @@ const DailyHymnWidget = createWidget<DailyHymnWidgetProps>(
   {
     hymnId: '63',
     eyebrow: 'HIMNO DEL DÍA',
-    numberLabel: 'N.º 63',
+    numberLabel: 'Himno 63',
     title: 'Con Gratitud ¡Oh Santo Dios!',
     category: 'Gratitud',
+    shortCouplet: 'Es para siempre tu bondad,\nEs para siempre tu amor.',
     featuredText:
       'Es para siempre tu bondad,\nEs para siempre tu amor;\nTu Gracia es dulce sin igual,\nPorque tú sólo eres amor.',
     featuredLabel: 'CORO',

@@ -34,7 +34,9 @@ export interface DailyHymnRecord {
 }
 
 export interface DailyHymnExcerpt {
-  /** Compact poetic snippet (prefers CORO when available, else Estrofa 1). */
+  /** Minimal 2-line poetic couplet for Small & Medium widgets (spacious, zero wall-of-text). */
+  shortCouplet: string;
+  /** Compact 4-line poetic snippet (prefers CORO when available, else Estrofa 1). */
   featuredText: string;
   /** Label for the featured snippet (`CORO` / `CHORUS` / `ESTROFA 1` / `VERSE 1`). */
   featuredLabel: string;
@@ -120,11 +122,17 @@ export function extractDailyHymnExcerpt(
     ? chorusLines.slice(0, 4)
     : stanzaOneLines.slice(0, 4);
 
+  // Clean 2-line poetic couplet for Small & Medium cards (finishes cleanly without dangling commas)
+  const coupletLines = featuredLines.slice(0, 2).map((line, idx, arr) =>
+    idx === arr.length - 1 ? line.replace(/[,;:]+$/, '.') : line,
+  );
+
   const secondLines = hasUsableChorus
     ? chorusLines.slice(0, 5)
     : stanzaTwoLines.slice(0, 5);
 
   return {
+    shortCouplet: coupletLines.join('\n'),
     featuredText: featuredLines.join('\n'),
     featuredLabel: hasUsableChorus
       ? isEn
@@ -181,9 +189,10 @@ export function buildDailyHymnWidgetProps(
   return {
     hymnId: hymn.id,
     eyebrow: isUiEn ? 'HYMN OF THE DAY' : 'HIMNO DEL DÍA',
-    numberLabel: isUiEn ? `NO. ${hymn.number}` : `N.º ${hymn.number}`,
+    numberLabel: isUiEn ? `Hymn ${hymn.number}` : `Himno ${hymn.number}`,
     title: localized.title || hymn.title,
     category: primaryCategory,
+    shortCouplet: excerpt.shortCouplet,
     featuredText: excerpt.featuredText,
     featuredLabel: excerpt.featuredLabel,
     featuredItalic: excerpt.featuredItalic,
