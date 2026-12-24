@@ -205,6 +205,27 @@
                 "resizeMode": "both",
                 "initialLayout": "./widgets/DailyVerseWidget.android.tsx"
               }
+            },
+            {
+              "name": "DailyHymnWidget",
+              "displayName": "Himno del Día",
+              "description": "La letra de un himno cada día en tu pantalla de inicio.",
+              "supportedFamilies": [
+                "systemSmall",
+                "systemMedium",
+                "systemLarge",
+                "systemExtraLarge",
+                "accessoryRectangular"
+              ],
+              "contentMarginsDisabled": true,
+              "android": {
+                "minWidth": 180,
+                "minHeight": 110,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./widgets/DailyHymnWidget.android.tsx"
+              }
             }
           ]
         }

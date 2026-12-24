@@ -5,5 +5,12 @@
 import type { Language } from '../context/LanguageContext';
 
 export function syncDailyVerseWidget(_language: Language): void {
-  // iOS WidgetKit only (resolved via widgetSync.ios.ts)
+  // iOS/Android native widgets only (resolved via widgetSync.ios.ts / widgetSync.android.ts)
+}
+
+export function syncDailyHymnWidget(
+  _language: Language,
+  _hymnLanguage?: Language,
+): void {
+  // iOS/Android native widgets only (resolved via widgetSync.ios.ts / widgetSync.android.ts)
 }

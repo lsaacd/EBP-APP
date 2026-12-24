@@ -9,9 +9,12 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import type { Language } from '../context/LanguageContext';
 import { getDailyVerse } from '../data/dailyVerses';
+import { buildDailyHymnWidgetProps } from '../data/dailyHymns';
 import type { DailyVerseWidgetProps } from '../widgets/DailyVerseWidget';
+import type { DailyHymnWidgetProps } from '../widgets/DailyHymnWidget';
 
 const TIMELINE_DAYS = 7;
+const HYMN_TIMELINE_DAYS = 14;
 
 function buildPropsForDate(date: Date, language: Language): DailyVerseWidgetProps {
   const { verse } = getDailyVerse(date);
@@ -49,6 +52,43 @@ export function syncDailyVerseWidget(language: Language): void {
       entries.push({
         date: midnight,
         props: buildPropsForDate(midnight, language),
+      });
+    }
+
+    widget.updateTimeline(entries);
+  } catch {
+    // Widget sync is best-effort and must never interrupt app startup
+  }
+}
+
+export function syncDailyHymnWidget(
+  language: Language,
+  hymnLanguage: Language = language,
+): void {
+  try {
+    if (!requireOptionalNativeModule('ExpoWidgets')) return;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const widgetModule = require('../widgets/DailyHymnWidget');
+    const widget = widgetModule?.default;
+    if (!widget || typeof widget.updateTimeline !== 'function') return;
+
+    const now = new Date();
+    const entries: { date: Date; props: DailyHymnWidgetProps }[] = [
+      { date: now, props: buildDailyHymnWidgetProps(now, language, hymnLanguage) },
+    ];
+
+    for (let offset = 1; offset < HYMN_TIMELINE_DAYS; offset++) {
+      const midnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + offset,
+        0,
+        0,
+        5,
+      );
+      entries.push({
+        date: midnight,
+        props: buildDailyHymnWidgetProps(midnight, language, hymnLanguage),
       });
     }
 

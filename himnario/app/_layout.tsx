@@ -80,7 +80,7 @@ import {
   snoozeCurrentAppUpdate,
   subscribeAppUpdate,
 } from '../utils/appVersionCheck';
-import { syncDailyVerseWidget } from '../utils/widgetSync';
+import { syncDailyHymnWidget, syncDailyVerseWidget } from '../utils/widgetSync';
 import * as Haptics from '../utils/haptics';
 import { getExpoSwiftUI, isIOSLiquidGlassAvailable } from '../utils/expoSwiftUI';
 import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
@@ -130,7 +130,7 @@ function isIOS26OrLater(): boolean {
 // dark/light mode colour (#1a1a16 dark, #fcf9f2 light) with no flash.
 function ThemedStack() {
   const { theme, isDarkMode } = useTheme();
-  const { language, t } = useLanguage();
+  const { language, hymnLanguage, t } = useLanguage();
   const { user, isLoading, authSheetVisible, authSheetRequestId, refreshUser } = useAuth();
   const { syncPushToken, refreshIfStale: refreshNotifications } = useNotifications();
   const router = useRouter();
@@ -155,16 +155,18 @@ function ThemedStack() {
   const appUpdate = useSyncExternalStore(subscribeAppUpdate, getAppUpdateSnapshot);
   const [softUpdateVisible, setSoftUpdateVisible] = useState(false);
 
-  // Sync the iOS "Versículo del Día" Home Screen & Lock Screen widget 7-day timeline.
+  // Sync the Home Screen & Lock Screen widgets ("Versículo del Día" 7-day + "Himno del Día" 14-day).
   useEffect(() => {
     syncDailyVerseWidget(language);
+    syncDailyHymnWidget(language, hymnLanguage);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         syncDailyVerseWidget(language);
+        syncDailyHymnWidget(language, hymnLanguage);
       }
     });
     return () => sub.remove();
-  }, [language]);
+  }, [hymnLanguage, language]);
 
   // Show the one-time release highlights sheet once per major version once on Home.
   useEffect(() => {
