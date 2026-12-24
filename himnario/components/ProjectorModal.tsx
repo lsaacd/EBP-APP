@@ -985,7 +985,7 @@ export default function ProjectorModal({
                 styles.stage,
                 {
                   paddingTop: topPad + 20,
-                  paddingBottom: textConfigOpen
+                  paddingBottom: textConfigOpen || displayConfigOpen
                     ? isLandscape
                       ? bottomPad + 200
                       : bottomPad + 305
@@ -1987,50 +1987,59 @@ export default function ProjectorModal({
               {displayConfigOpen ? (
                 <GlassSurface
                   forceDark={palette.dark}
-                  intensity={78}
+                  intensity={74}
                   glassEffectStyle="regular"
                   tonalColor={palette.glassTonal}
                   style={[
                     styles.textConfigCard,
-                    { borderColor: palette.border, maxHeight: isLandscape ? 236 : 380 },
+                    {
+                      borderColor: palette.border,
+                      marginBottom: 0,
+                      maxHeight: isLandscape ? 236 : 420,
+                    },
                   ]}
                 >
                   <View style={styles.textConfigHeader}>
-                    <Text style={[styles.textConfigTitle, { color: palette.fg }]} numberOfLines={1}>
-                      {t.projectorDisplayTitle}
-                    </Text>
-                    <View style={styles.textConfigHeaderRight}>
-                      {blank || hasCustomProjectorDisplayPrefs(displayPrefs) ? (
-                        <TouchableOpacity
-                          onPress={() => {
-                            Haptics.haptic.selection();
-                            setBlank(false);
-                            patchDisplayPrefs({
-                              showHeader: DEFAULT_PROJECTOR_DISPLAY_PREFS.showHeader,
-                              showStanzaLabel: DEFAULT_PROJECTOR_DISPLAY_PREFS.showStanzaLabel,
-                              showProgress: DEFAULT_PROJECTOR_DISPLAY_PREFS.showProgress,
-                              showWatermark: DEFAULT_PROJECTOR_DISPLAY_PREFS.showWatermark,
-                              showNextWhisper: DEFAULT_PROJECTOR_DISPLAY_PREFS.showNextWhisper,
-                              autoHideControls: DEFAULT_PROJECTOR_DISPLAY_PREFS.autoHideControls,
-                            });
-                          }}
-                          hitSlop={8}
-                          accessibilityRole="button"
-                          accessibilityLabel={t.textSizeReset}
-                        >
-                          <Text style={[styles.displayResetText, { color: palette.accent }]}>
-                            {t.textSizeReset}
-                          </Text>
-                        </TouchableOpacity>
-                      ) : null}
+                    <View style={styles.textConfigHeaderLeft}>
                       <GlassCloseButton
                         onPress={() => setDisplayConfigOpen(false)}
                         accessibilityLabel={t.close}
-                        size={28}
+                        size={34}
                         forceDark={palette.dark}
                       />
+                      <Text style={[styles.textConfigTitle, { color: palette.fg }]} numberOfLines={1}>
+                        {t.projectorDisplayTitle}
+                      </Text>
                     </View>
+                    <TouchableOpacity
+                      disabled={!(blank || hasCustomProjectorDisplayPrefs(displayPrefs))}
+                      activeOpacity={0.6}
+                      hitSlop={10}
+                      onPress={() => {
+                        Haptics.haptic.selection();
+                        setBlank(false);
+                        patchDisplayPrefs({
+                          showHeader: DEFAULT_PROJECTOR_DISPLAY_PREFS.showHeader,
+                          showStanzaLabel: DEFAULT_PROJECTOR_DISPLAY_PREFS.showStanzaLabel,
+                          showProgress: DEFAULT_PROJECTOR_DISPLAY_PREFS.showProgress,
+                          showWatermark: DEFAULT_PROJECTOR_DISPLAY_PREFS.showWatermark,
+                          showNextWhisper: DEFAULT_PROJECTOR_DISPLAY_PREFS.showNextWhisper,
+                          autoHideControls: DEFAULT_PROJECTOR_DISPLAY_PREFS.autoHideControls,
+                        });
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.textSizeReset}
+                      style={{
+                        opacity: blank || hasCustomProjectorDisplayPrefs(displayPrefs) ? 1 : 0.35,
+                      }}
+                    >
+                      <Text style={[styles.resetWord, { color: configAccent }]}>
+                        {t.textSizeReset}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
+
+                  <View style={[styles.configDivider, { backgroundColor: palette.border }]} />
 
                   <ScrollView
                     showsVerticalScrollIndicator={false}
@@ -2137,7 +2146,7 @@ export default function ProjectorModal({
                 </GlassSurface>
               ) : null}
 
-              {!textConfigOpen ? (
+              {!textConfigOpen && !displayConfigOpen ? (
                 <GlassSurface
                   forceDark={palette.dark}
                   intensity={65}
@@ -2977,8 +2986,8 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
   },
   blankHeroPill: {
-    height: 40,
-    borderRadius: 13,
+    height: 36,
+    borderRadius: 12,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
@@ -2998,9 +3007,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   displaySwitchRow: {
-    minHeight: 44,
+    minHeight: 40,
     paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingVertical: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
