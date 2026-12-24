@@ -21,8 +21,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Reanimated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import {
+  initialWindowMetrics,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import Reanimated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  FadeOutDown,
+} from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
 import { useLanguage } from '../context/LanguageContext';
@@ -30,6 +38,7 @@ import { hymnsData, estribillosData } from '../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../data/alabanzasEnglish';
 import { hasHymnAudio } from '../data/audioRegistry';
 import * as Haptics from '../utils/haptics';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import GlassSurface from './GlassSurface';
 import AppMenuIcon from './AppMenuIcon';
 import ToastCapsule from './ToastCapsule';
@@ -69,9 +78,20 @@ export default function AddHymnsPickerModal({
   onToggleHymn,
 }: AddHymnsPickerModalProps) {
   const insets = useSafeAreaInsets();
+  const { reduceMotion } = useAccessibilityPrefs();
   const { theme, isDarkMode } = useTheme();
   const { t, language, hymnLanguage } = useLanguage();
   const displayLang = language === 'en' ? 'en' : hymnLanguage;
+
+  // Modals mounted inside NativeTabs inherit the tab bar's bottom safe area (~83pt on iOS 26)
+  // even though a pageSheet has no tab bar. Read the physical window inset so the snackbar
+  // stays grounded right above the home indicator.
+  const rawBottomInset = IS_IOS
+    ? (initialWindowMetrics?.insets.bottom ?? Math.min(insets.bottom, 34))
+    : insets.bottom;
+  const snackbarBottom = IS_IOS
+    ? Math.max(rawBottomInset - 6, 14)
+    : Math.max(rawBottomInset, 14) + 6;
 
   const [query, setQuery] = useState('');
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
@@ -282,7 +302,7 @@ export default function AddHymnsPickerModal({
           maxToRenderPerBatch={24}
           contentContainerStyle={{
             paddingHorizontal: 18,
-            paddingBottom: Math.max(insets.bottom, 24) + 96,
+            paddingBottom: Math.max(rawBottomInset, 20) + 84,
           }}
           renderItem={({ item, index }) => {
             const hId = String(item.id);
@@ -304,6 +324,7 @@ export default function AddHymnsPickerModal({
                     backgroundColor: isDarkMode
                       ? 'rgba(255,255,255,0.05)'
                       : 'rgba(0,0,0,0.03)',
+                    transform: [{ scale: 0.992 }],
                   },
                 ]}
               >
@@ -382,16 +403,20 @@ export default function AddHymnsPickerModal({
           }}
         />
 
-        {/* Full-Width High-Contrast Undo Snackbar inside the modal */}
+        {/* Full-Width High-Contrast Undo Snackbar grounded above the home indicator */}
         {feedback ? (
           <Reanimated.View
-            key={feedback.id}
-            entering={FadeInDown.duration(180)}
-            exiting={FadeOutDown.duration(180)}
+            key="picker-snackbar"
+            entering={
+              reduceMotion
+                ? FadeIn.duration(140)
+                : FadeInDown.springify().damping(24).stiffness(320).mass(0.72)
+            }
+            exiting={reduceMotion ? FadeOut.duration(120) : FadeOutDown.duration(160)}
             pointerEvents="box-none"
             style={[
               styles.feedbackWrap,
-              { bottom: Math.max(insets.bottom, 16) + 8 },
+              { bottom: snackbarBottom },
             ]}
           >
             <ToastCapsule

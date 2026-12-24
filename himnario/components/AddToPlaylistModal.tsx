@@ -13,9 +13,14 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import Animated, {
+  FadeIn,
   FadeInDown,
+  FadeOut,
   FadeOutDown,
   cancelAnimation,
   useAnimatedStyle,
@@ -29,6 +34,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from '../utils/haptics';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import GlassCloseButton from './GlassCloseButton';
 import ToastCapsule from './ToastCapsule';
 import {
@@ -62,6 +68,15 @@ interface AddToPlaylistModalProps {
 
 export default function AddToPlaylistModal({ visible, onClose, hymnId }: AddToPlaylistModalProps) {
   const insets = useSafeAreaInsets();
+  const { reduceMotion } = useAccessibilityPrefs();
+  const rawBottomInset =
+    Platform.OS === 'ios'
+      ? (initialWindowMetrics?.insets.bottom ?? Math.min(insets.bottom, 34))
+      : insets.bottom;
+  const snackbarBottom =
+    Platform.OS === 'ios'
+      ? Math.max(rawBottomInset - 6, 14)
+      : Math.max(rawBottomInset, 14) + 6;
   const { theme, isDarkMode } = useTheme();
   const { t } = useLanguage();
   const {
@@ -369,13 +384,17 @@ export default function AddToPlaylistModal({ visible, onClose, hymnId }: AddToPl
 
           {feedback ? (
             <Animated.View
-              key={feedback.id}
-              entering={FadeInDown.duration(180)}
-              exiting={FadeOutDown.duration(180)}
+              key="playlist-modal-snackbar"
+              entering={
+                reduceMotion
+                  ? FadeIn.duration(140)
+                  : FadeInDown.springify().damping(24).stiffness(320).mass(0.72)
+              }
+              exiting={reduceMotion ? FadeOut.duration(120) : FadeOutDown.duration(160)}
               pointerEvents="box-none"
               style={[
                 styles.snackbarWrap,
-                { bottom: Math.max(insets.bottom, 16) + 10 },
+                { bottom: snackbarBottom },
               ]}
             >
               <ToastCapsule

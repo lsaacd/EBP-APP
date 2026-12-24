@@ -1989,7 +1989,7 @@ export const strings = {
     playlistTitleInputPlaceholder: 'Playlist Title',
     favoritesSelectMode: 'Select',
     favoritesSelectAll: 'Select All',
-    favoritesDeselectAll: 'Deselect All',
+    favoritesDeselectAll: 'Clear',
     favoritesSelectedCount_one: '1 selected',
     favoritesSelectedCount_other: '{n} selected',
     favoritesBulkCreatePlaylist: 'New Playlist',

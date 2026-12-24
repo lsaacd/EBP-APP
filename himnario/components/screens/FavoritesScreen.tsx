@@ -33,11 +33,15 @@ import Reanimated, {
   Extrapolation,
   FadeIn,
   FadeInDown,
+  FadeOut,
   FadeOutDown,
+  ZoomIn,
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeContext';
 import { useFavorites } from '../../context/FavoritesContext';
@@ -53,6 +57,7 @@ import {
 } from '../../data/hymnCovers';
 import { fonts } from '../../theme/theme';
 import * as Haptics from '../../utils/haptics';
+import { useAccessibilityPrefs } from '../../utils/useAccessibilityPrefs';
 import { showInfoToast, showUndoToast } from '../../utils/toast';
 import TactilePressable from '../TactilePressable';
 import { useNowPlaying } from '../../context/NowPlayingContext';
@@ -107,6 +112,65 @@ function toCleanTitleCase(raw: string): string {
   return trimmed;
 }
 
+const CHECK_SPRING = { damping: 16, stiffness: 420, mass: 0.6 };
+
+function SelectionCheckCircle({
+  selected,
+  fillBg,
+  checkInk,
+  ringColor,
+  reduceMotion,
+}: {
+  selected: boolean;
+  fillBg: string;
+  checkInk: string;
+  ringColor: string;
+  reduceMotion: boolean;
+}) {
+  const scale = useSharedValue(1);
+  const prevSelectedRef = useRef(selected);
+
+  useEffect(() => {
+    if (prevSelectedRef.current === selected) return;
+    prevSelectedRef.current = selected;
+    if (reduceMotion) return;
+    scale.value = selected ? 0.8 : 0.88;
+    scale.value = withSpring(1, CHECK_SPRING);
+  }, [reduceMotion, scale, selected]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <Reanimated.View
+      entering={
+        reduceMotion
+          ? FadeIn.duration(120)
+          : ZoomIn.springify().damping(22).stiffness(340).mass(0.65)
+      }
+      style={[
+        styles.selectCheckbox,
+        selected
+          ? { backgroundColor: fillBg, borderColor: fillBg }
+          : { backgroundColor: 'transparent', borderColor: ringColor },
+        animStyle,
+      ]}
+    >
+      {selected ? (
+        <AppMenuIcon
+          ios="checkmark"
+          android="check"
+          size={12}
+          containerSize={16}
+          weight="bold"
+          color={checkInk}
+        />
+      ) : null}
+    </Reanimated.View>
+  );
+}
+
 export default function FavoritesScreen() {
   const router = useRouter();
   const navigation = useNavigation();
@@ -122,6 +186,7 @@ export default function FavoritesScreen() {
   } = usePlaylists();
   const { t, language, hymnLanguage } = useLanguage();
   const insets = useSafeAreaInsets();
+  const { reduceMotion } = useAccessibilityPrefs();
   const ipadTopOffset = IS_IPAD ? 50 : 0;
   const { currentHymnId, isPlaying, queueLabel, setQueue, openPlayer } = useNowPlaying();
   const swiftUI = IS_IOS ? getExpoSwiftUI() : null;
@@ -169,13 +234,27 @@ export default function FavoritesScreen() {
   const selectedSet = useMemo(() => new Set(effectiveSelectedIds), [effectiveSelectedIds]);
   const selectedCount = effectiveSelectedIds.length;
   const bottomClearance =
-    Math.max(insets.bottom, 20) + (currentHymnId ? 160 : 104) + (isSelecting ? 84 : 0);
+    Math.max(insets.bottom, 20) + (currentHymnId ? 160 : 104) + (isSelecting ? 76 : 0);
+  // Inside NativeTabs on iOS, `insets.bottom` already includes the floating Liquid Glass
+  // tab bar height (~83pt on Face ID iPhones, ~49pt on SE), so do NOT add +49 again.
   const baseBottomClear = IS_IOS
     ? IS_IPAD
-      ? Math.max(insets.bottom, 22)
-      : 49 + insets.bottom
+      ? Math.max(insets.bottom, 20)
+      : Math.max(insets.bottom, 49)
     : insets.bottom + 64;
-  const selectionBarBottom = baseBottomClear + (currentHymnId ? 74 : 14);
+  const selectionBarBottom = baseBottomClear + (currentHymnId ? 72 : 10);
+
+  const heroClusterOpacity = useSharedValue(1);
+  useEffect(() => {
+    heroClusterOpacity.value = reduceMotion
+      ? isSelecting
+        ? 0.36
+        : 1
+      : withTiming(isSelecting ? 0.36 : 1, { duration: 190 });
+  }, [heroClusterOpacity, isSelecting, reduceMotion]);
+  const heroClusterAnimStyle = useAnimatedStyle(() => ({
+    opacity: heroClusterOpacity.value,
+  }));
 
   const openHymnRow = useCallback(
     (idStr: string) => {
@@ -745,37 +824,24 @@ export default function FavoritesScreen() {
                     styles.trackRowOuter,
                     styles.trackRowSelecting,
                     isSelected && { backgroundColor: selectedRowBg },
-                    pressed && { opacity: 0.78 },
+                    pressed && {
+                      opacity: 0.82,
+                      transform: [{ scale: reduceMotion ? 1 : 0.992 }],
+                    },
                   ]}
                 >
                   <View style={styles.trackNumCol}>
-                    <View
-                      style={[
-                        styles.selectCheckbox,
-                        isSelected
-                          ? {
-                              backgroundColor: playPillBg,
-                              borderColor: playPillBg,
-                            }
-                          : {
-                              backgroundColor: 'transparent',
-                              borderColor: isDarkMode
-                                ? 'rgba(235,235,245,0.34)'
-                                : 'rgba(60,60,67,0.32)',
-                            },
-                      ]}
-                    >
-                      {isSelected ? (
-                        <AppMenuIcon
-                          ios="checkmark"
-                          android="check"
-                          size={12}
-                          containerSize={16}
-                          weight="bold"
-                          color={playPillInk}
-                        />
-                      ) : null}
-                    </View>
+                    <SelectionCheckCircle
+                      selected={isSelected}
+                      fillBg={playPillBg}
+                      checkInk={playPillInk}
+                      ringColor={
+                        isDarkMode
+                          ? 'rgba(235,235,245,0.34)'
+                          : 'rgba(60,60,67,0.32)'
+                      }
+                      reduceMotion={reduceMotion}
+                    />
                   </View>
 
                   <View style={styles.trackSelectTextCol}>
@@ -1345,12 +1411,12 @@ export default function FavoritesScreen() {
         {isSelecting ? (
           <View style={[styles.searchSelectionStrip, { borderColor: hairline }]}>
             <Pressable
-              onPress={exitSelectionMode}
+              onPress={toggleSelectAllVisible}
               hitSlop={8}
               style={({ pressed }) => [pressed && { opacity: 0.65 }]}
             >
-              <Text style={[styles.searchSelectionAction, { color: accentColor }]}>
-                {t.done}
+              <Text style={[styles.searchSelectionAction, { color: primaryInk }]}>
+                {allVisibleSelected ? t.favoritesDeselectAll : t.favoritesSelectAll}
               </Text>
             </Pressable>
             <Text
@@ -1363,12 +1429,12 @@ export default function FavoritesScreen() {
               {selectedCountLabel}
             </Text>
             <Pressable
-              onPress={toggleSelectAllVisible}
+              onPress={exitSelectionMode}
               hitSlop={8}
               style={({ pressed }) => [pressed && { opacity: 0.65 }]}
             >
               <Text style={[styles.searchSelectionAction, { color: accentColor }]}>
-                {allVisibleSelected ? t.favoritesDeselectAll : t.favoritesSelectAll}
+                {t.done}
               </Text>
             </Pressable>
           </View>
@@ -1466,6 +1532,7 @@ export default function FavoritesScreen() {
                 ]}
               >
                 <Pressable
+                  disabled={isSelecting}
                   accessibilityRole="button"
                   accessibilityLabel={t.verseCardHymnalCover}
                   onPress={() => {
@@ -1523,9 +1590,9 @@ export default function FavoritesScreen() {
               </View>
 
               {/* Signature Apple Music 3-Button Action Cluster: [Shuffle]  [▶ Play]  [+] */}
-              <View
+              <Reanimated.View
                 pointerEvents={isSelecting ? 'none' : 'auto'}
-                style={[styles.appleActionCluster, isSelecting && { opacity: 0.35 }]}
+                style={[styles.appleActionCluster, heroClusterAnimStyle]}
               >
                 <GlassSurface
                   isInteractive
@@ -1604,7 +1671,7 @@ export default function FavoritesScreen() {
                     />
                   </Pressable>
                 </GlassSurface>
-              </View>
+              </Reanimated.View>
             </View>
 
             {/* Full-Bleed Hairline Separator into Open Tracklist */}
@@ -1681,10 +1748,16 @@ export default function FavoritesScreen() {
           <LinearGradient
             colors={
               isDarkMode
-                ? ['rgba(0,0,0,0.92)', 'rgba(0,0,0,0.58)', 'rgba(0,0,0,0)']
-                : ['rgba(252,249,242,0.95)', 'rgba(252,249,242,0.68)', 'rgba(252,249,242,0)']
+                ? ['rgba(0,0,0,1)', 'rgba(0,0,0,0.96)', 'rgba(0,0,0,0.72)', 'rgba(0,0,0,0)']
+                : [
+                    'rgba(252,249,242,1)',
+                    'rgba(252,249,242,0.96)',
+                    'rgba(252,249,242,0.74)',
+                    'rgba(252,249,242,0)',
+                  ]
             }
-            style={[styles.topScrim, { height: topBarHeight + 18 }]}
+            locations={[0, 0.56, 0.82, 1]}
+            style={[styles.topScrim, { height: topBarHeight + 24 }]}
             pointerEvents="none"
           />
           <View
@@ -1692,40 +1765,12 @@ export default function FavoritesScreen() {
             style={[styles.stickyTopBar, { paddingTop: insets.top + ipadTopOffset + 6 }]}
           >
             {isSelecting ? (
-              <>
-                <GlassSurface
-                  isInteractive
-                  glassEffectStyle="regular"
-                  intensity={64}
-                  style={[styles.selectionTopPill, !IS_IOS && styles.androidCircleClip]}
-                >
-                  <Pressable
-                    onPress={exitSelectionMode}
-                    accessibilityRole="button"
-                    accessibilityLabel={t.done}
-                    style={({ pressed }) => [
-                      styles.selectionTopPillHit,
-                      pressed && { opacity: 0.68 },
-                    ]}
-                  >
-                    <Text style={[styles.selectionTopPillText, { color: primaryInk }]}>
-                      {t.done}
-                    </Text>
-                  </Pressable>
-                </GlassSurface>
-
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.82}
-                  style={[
-                    styles.selectionCenterCount,
-                    { color: primaryInk, fontVariant: ['tabular-nums'] },
-                  ]}
-                >
-                  {selectedCountLabel}
-                </Text>
-
+              <Reanimated.View
+                key="selection-top-bar"
+                entering={FadeIn.duration(reduceMotion ? 0 : 160)}
+                style={styles.selectionTopBarRow}
+              >
+                {/* Oyelo / iOS 26 leading Select All / Clear */}
                 <GlassSurface
                   isInteractive
                   glassEffectStyle="regular"
@@ -1743,12 +1788,41 @@ export default function FavoritesScreen() {
                       pressed && { opacity: 0.68 },
                     ]}
                   >
-                    <Text style={[styles.selectionTopPillText, { color: accentColor }]}>
+                    <Text style={[styles.selectionTopPillText, { color: primaryInk }]}>
                       {allVisibleSelected ? t.favoritesDeselectAll : t.favoritesSelectAll}
                     </Text>
                   </Pressable>
                 </GlassSurface>
-              </>
+
+                {/* Optically dead-centered live count regardless of left/right pill widths */}
+                <View pointerEvents="none" style={styles.selectionCenterOverlay}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.selectionCenterCount,
+                      { color: primaryInk, fontVariant: ['tabular-nums'] },
+                    ]}
+                  >
+                    {selectedCountLabel}
+                  </Text>
+                </View>
+
+                {/* Oyelo / iOS 26 prominent trailing Done pill */}
+                <Pressable
+                  onPress={exitSelectionMode}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.done}
+                  style={({ pressed }) => [
+                    styles.selectionDonePill,
+                    { backgroundColor: playPillBg },
+                    pressed && { opacity: 0.78, transform: [{ scale: reduceMotion ? 1 : 0.96 }] },
+                  ]}
+                >
+                  <Text style={[styles.selectionTopPillText, { color: playPillInk }]}>
+                    {t.done}
+                  </Text>
+                </Pressable>
+              </Reanimated.View>
             ) : (
               <>
                 <Text
@@ -1795,180 +1869,174 @@ export default function FavoritesScreen() {
         {scrollContent}
       </Reanimated.ScrollView>
 
-      {/* ── Floating iOS 26 Liquid Glass Bulk Selection Action Dock ── */}
+      {/* ── Native iOS 26 Liquid Glass Split Selection Toolbar (Inkigo / Apple Photos style) ── */}
       {isSelecting ? (
         <Reanimated.View
-          entering={FadeInDown.duration(180)}
-          exiting={FadeOutDown.duration(140)}
+          entering={
+            reduceMotion
+              ? FadeIn.duration(140)
+              : FadeInDown.springify().damping(24).stiffness(320).mass(0.75)
+          }
+          exiting={reduceMotion ? FadeOut.duration(120) : FadeOutDown.duration(150)}
           pointerEvents="box-none"
           style={[styles.selectionDockPositioner, { bottom: selectionBarBottom }]}
         >
-          <GlassSurface
-            isInteractive
-            glassEffectStyle="regular"
-            intensity={82}
-            style={[
-              styles.selectionDock,
-              !IS_IOS && {
-                backgroundColor: cardSurface,
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: cardBorder,
-                overflow: 'hidden',
-              },
-            ]}
-          >
-            <View style={styles.selectionDockInner}>
-              {/* Primary CTA: Create new playlist from selected favorites */}
-              <Pressable
-                disabled={selectedCount === 0}
-                onPress={handleBulkCreatePlaylist}
-                accessibilityRole="button"
-                accessibilityLabel={t.favoritesBulkCreatePlaylist}
-                style={({ pressed }) => [
-                  styles.selectionPrimaryBtn,
-                  { backgroundColor: playPillBg },
-                  selectedCount === 0 && { opacity: 0.38 },
-                  pressed && selectedCount > 0 && { opacity: 0.82 },
-                ]}
-              >
-                <AppMenuIcon
-                  ios="text.badge.plus"
-                  android="playlist-add"
-                  size={16}
-                  containerSize={18}
-                  weight="semibold"
-                  color={playPillInk}
-                />
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.8}
-                  style={[styles.selectionBtnText, { color: playPillInk }]}
+          <GlassGroup spacing={10} style={styles.selectionGlassRow}>
+            {/* Left/Main Liquid Glass Capsule: clean borderless actions directly on glass */}
+            <GlassSurface
+              isInteractive
+              glassEffectStyle="regular"
+              intensity={78}
+              style={[
+                styles.selectionMainCapsule,
+                !IS_IOS && {
+                  backgroundColor: cardSurface,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: cardBorder,
+                  overflow: 'hidden',
+                },
+              ]}
+            >
+              <View style={styles.selectionMainCapsuleInner}>
+                <Pressable
+                  disabled={selectedCount === 0}
+                  onPress={handleBulkCreatePlaylist}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.favoritesBulkCreatePlaylist}
+                  style={({ pressed }) => [
+                    styles.selectionGlassAction,
+                    selectedCount === 0 && { opacity: 0.34 },
+                    pressed && selectedCount > 0 && { opacity: 0.62 },
+                  ]}
                 >
-                  {t.favoritesBulkCreatePlaylist}
-                </Text>
-              </Pressable>
-
-              {/* Secondary CTA: Add selected favorites to an existing playlist */}
-              {playlists.length > 0 ? (
-                selectedCount > 0 ? (
-                  <MenuView
-                    themeVariant={isDarkMode ? 'dark' : 'light'}
-                    shouldOpenOnLongPress={false}
-                    title={t.favoritesBulkAddToPlaylist}
-                    actions={playlists.map((pl) => ({
-                      id: pl.id,
-                      title: pl.name,
-                      subtitle: `${pl.hymnIds.length} ${
-                        pl.hymnIds.length === 1 ? t.songCount_one : t.songCount_other
-                      }`,
-                      image: IS_IOS ? 'music.note.list' : undefined,
-                    }))}
-                    onPressAction={({ nativeEvent }) => {
-                      handleBulkAddToExistingPlaylist(nativeEvent.event);
-                    }}
+                  <AppMenuIcon
+                    ios="text.badge.plus"
+                    android="playlist-add"
+                    size={17}
+                    containerSize={20}
+                    weight="semibold"
+                    color={accentColor}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.84}
+                    style={[styles.selectionGlassActionText, { color: accentColor }]}
                   >
-                    <View
-                      accessibilityRole="button"
-                      accessibilityLabel={t.favoritesBulkAddToPlaylist}
-                      style={[
-                        styles.selectionSecondaryBtn,
-                        {
-                          backgroundColor: isDarkMode
-                            ? 'rgba(255,255,255,0.10)'
-                            : 'rgba(26,22,20,0.07)',
-                        },
-                      ]}
-                    >
-                      <AppMenuIcon
-                        ios="music.note.list"
-                        android="queue-music"
-                        size={15}
-                        containerSize={17}
-                        weight="semibold"
-                        color={primaryInk}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.8}
-                        style={[styles.selectionBtnText, { color: primaryInk }]}
+                    {t.favoritesBulkCreatePlaylist}
+                  </Text>
+                </Pressable>
+
+                {playlists.length > 0 ? (
+                  <>
+                    <View style={[styles.selectionGlassDivider, { backgroundColor: hairline }]} />
+                    {selectedCount > 0 ? (
+                      <MenuView
+                        themeVariant={isDarkMode ? 'dark' : 'light'}
+                        shouldOpenOnLongPress={false}
+                        title={t.favoritesBulkAddToPlaylist}
+                        actions={playlists.map((pl) => ({
+                          id: pl.id,
+                          title: pl.name,
+                          subtitle: `${pl.hymnIds.length} ${
+                            pl.hymnIds.length === 1 ? t.songCount_one : t.songCount_other
+                          }`,
+                          image: IS_IOS ? 'music.note.list' : undefined,
+                        }))}
+                        onPressAction={({ nativeEvent }) => {
+                          handleBulkAddToExistingPlaylist(nativeEvent.event);
+                        }}
+                        style={styles.selectionGlassActionWrap}
                       >
-                        {t.favoritesBulkAddToPlaylist}
-                      </Text>
-                    </View>
-                  </MenuView>
-                ) : (
-                  <View
-                    style={[
-                      styles.selectionSecondaryBtn,
-                      {
-                        backgroundColor: isDarkMode
-                          ? 'rgba(255,255,255,0.10)'
-                          : 'rgba(26,22,20,0.07)',
-                        opacity: 0.38,
-                      },
-                    ]}
-                  >
-                    <AppMenuIcon
-                      ios="music.note.list"
-                      android="queue-music"
-                      size={15}
-                      containerSize={17}
-                      weight="semibold"
-                      color={primaryInk}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.8}
-                      style={[styles.selectionBtnText, { color: primaryInk }]}
-                    >
-                      {t.favoritesBulkAddToPlaylist}
-                    </Text>
-                  </View>
-                )
-              ) : null}
+                        <View
+                          accessibilityRole="button"
+                          accessibilityLabel={t.favoritesBulkAddToPlaylist}
+                          style={styles.selectionGlassAction}
+                        >
+                          <AppMenuIcon
+                            ios="music.note.list"
+                            android="queue-music"
+                            size={16}
+                            containerSize={19}
+                            weight="semibold"
+                            color={primaryInk}
+                          />
+                          <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.84}
+                            style={[styles.selectionGlassActionText, { color: primaryInk }]}
+                          >
+                            {t.favoritesBulkAddToPlaylist}
+                          </Text>
+                        </View>
+                      </MenuView>
+                    ) : (
+                      <View style={[styles.selectionGlassAction, { opacity: 0.34 }]}>
+                        <AppMenuIcon
+                          ios="music.note.list"
+                          android="queue-music"
+                          size={16}
+                          containerSize={19}
+                          weight="semibold"
+                          color={primaryInk}
+                        />
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.84}
+                          style={[styles.selectionGlassActionText, { color: primaryInk }]}
+                        >
+                          {t.favoritesBulkAddToPlaylist}
+                        </Text>
+                      </View>
+                    )}
+                  </>
+                ) : null}
+              </View>
+            </GlassSurface>
 
-              {/* Destructive CTA: Bulk delete selected favorites (reversible via Undo toast) */}
+            {/* Right Detached Circular Liquid Glass Destructive Orb (iOS 26 native pattern) */}
+            <GlassSurface
+              isInteractive
+              glassEffectStyle="regular"
+              intensity={78}
+              style={[
+                styles.selectionTrashOrb,
+                !IS_IOS && {
+                  backgroundColor: cardSurface,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: cardBorder,
+                  overflow: 'hidden',
+                },
+              ]}
+            >
               <Pressable
                 disabled={selectedCount === 0}
                 onPress={handleBulkDelete}
                 accessibilityRole="button"
                 accessibilityLabel={t.delete}
                 style={({ pressed }) => [
-                  styles.selectionDeleteBtn,
-                  {
-                    backgroundColor: isDarkMode
-                      ? 'rgba(255, 69, 58, 0.18)'
-                      : 'rgba(198, 40, 40, 0.11)',
-                  },
-                  selectedCount === 0 && { opacity: 0.38 },
-                  pressed && selectedCount > 0 && { opacity: 0.78 },
+                  styles.selectionTrashOrbHit,
+                  selectedCount === 0 && { opacity: 0.32 },
+                  pressed &&
+                    selectedCount > 0 && {
+                      opacity: 0.65,
+                      transform: [{ scale: reduceMotion ? 1 : 0.94 }],
+                    },
                 ]}
               >
                 <AppMenuIcon
                   ios="trash"
                   android="delete-outline"
-                  size={15}
-                  containerSize={17}
+                  size={19}
+                  containerSize={22}
                   weight="semibold"
-                  color={isDarkMode ? '#FF6961' : '#C62828'}
+                  color={isDarkMode ? '#FF6961' : '#D32F2F'}
                 />
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.8}
-                  style={[
-                    styles.selectionBtnText,
-                    { color: isDarkMode ? '#FF6961' : '#C62828' },
-                  ]}
-                >
-                  {t.delete}
-                </Text>
               </Pressable>
-            </View>
-          </GlassSurface>
+            </GlassSurface>
+          </GlassGroup>
         </Reanimated.View>
       ) : null}
 
@@ -2290,24 +2358,47 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 2,
   },
+  selectionTopBarRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    position: 'relative',
+    minHeight: 40,
+  },
   selectionTopPill: {
-    height: 40,
-    borderRadius: 20,
+    height: 38,
+    borderRadius: 19,
     justifyContent: 'center',
   },
   selectionTopPillHit: {
-    height: 40,
-    paddingHorizontal: 15,
+    height: 38,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectionDonePill: {
+    height: 38,
+    borderRadius: 19,
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   selectionTopPillText: {
     ...fonts.sansSemiBold,
-    fontSize: 15,
+    fontSize: 14.5,
     letterSpacing: -0.2,
   },
+  selectionCenterOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   selectionCenterCount: {
-    flex: 1,
     textAlign: 'center',
     ...fonts.sansSemiBold,
     fontSize: 15.5,
@@ -2335,61 +2426,76 @@ const styles = StyleSheet.create({
   },
   selectionDockPositioner: {
     position: 'absolute',
-    left: 14,
-    right: 14,
+    left: 16,
+    right: 16,
     zIndex: 40,
     alignItems: 'center',
   },
-  selectionDock: {
+  selectionGlassRow: {
     width: '100%',
-    maxWidth: 520,
-    borderRadius: 24,
-    borderCurve: 'continuous',
-    shadowColor: '#000000',
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
-  },
-  selectionDockInner: {
+    maxWidth: 460,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    gap: 8,
+    gap: 10,
   },
-  selectionPrimaryBtn: {
+  selectionMainCapsule: {
     flex: 1,
-    height: 44,
-    borderRadius: 22,
+    height: 52,
+    borderRadius: 26,
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  selectionMainCapsuleInner: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+  },
+  selectionGlassActionWrap: {
+    flex: 1,
+    height: 52,
+    justifyContent: 'center',
+  },
+  selectionGlassAction: {
+    flex: 1,
+    height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     gap: 6,
   },
-  selectionSecondaryBtn: {
-    height: 44,
-    borderRadius: 22,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 13,
-    gap: 6,
-  },
-  selectionDeleteBtn: {
-    height: 44,
-    borderRadius: 22,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 13,
-    gap: 5,
-  },
-  selectionBtnText: {
+  selectionGlassActionText: {
     ...fonts.sansSemiBold,
-    fontSize: 13.5,
-    letterSpacing: -0.15,
+    fontSize: 14.5,
+    letterSpacing: -0.2,
+  },
+  selectionGlassDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 22,
+  },
+  selectionTrashOrb: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  selectionTrashOrbHit: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   playlistsHeaderRow: {
     flexDirection: 'row',

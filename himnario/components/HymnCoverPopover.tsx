@@ -26,7 +26,10 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import Reanimated, {
   Easing,
   Extrapolation,
@@ -47,8 +50,8 @@ import {
   selectHymnCover,
 } from '../data/hymnCovers';
 import * as Haptics from '../utils/haptics';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import GlassSurface from './GlassSurface';
-import GlassCloseButton from './GlassCloseButton';
 import AppMenuIcon from './AppMenuIcon';
 
 const IS_IOS = Platform.OS === 'ios';
@@ -71,9 +74,14 @@ export default function HymnCoverPopover({
   onSelected,
 }: HymnCoverPopoverProps) {
   const insets = useSafeAreaInsets();
+  const { reduceMotion } = useAccessibilityPrefs();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const { theme, isDarkMode } = useTheme();
   const { t, language } = useLanguage();
+  const [loadedIds, setLoadedIds] = useState<Record<string, true>>({});
+  const rawBottomInset = IS_IOS
+    ? (initialWindowMetrics?.insets.bottom ?? Math.min(insets.bottom, 34))
+    : insets.bottom;
 
   const coverState = useSyncExternalStore(
     hymnCoversStore.subscribe,
@@ -101,13 +109,21 @@ export default function HymnCoverPopover({
     if (visible) {
       clearCloseTimer();
       void initHymnCovers();
+      const remoteUrls = HYMN_COVERS.map((c) => c.remoteUrl).filter(
+        (u): u is string => Boolean(u),
+      );
+      if (remoteUrls.length > 0) {
+        void ExpoImage.prefetch(remoteUrls, 'memory-disk').catch(() => {});
+      }
       progress.value = 0;
       const raf = requestAnimationFrame(() => {
-        progress.value = withSpring(1, {
-          damping: 22,
-          stiffness: 320,
-          mass: 0.72,
-        });
+        progress.value = reduceMotion
+          ? withTiming(1, { duration: 140 })
+          : withSpring(1, {
+              damping: 22,
+              stiffness: 320,
+              mass: 0.72,
+            });
       });
       return () => cancelAnimationFrame(raf);
     }
@@ -115,14 +131,14 @@ export default function HymnCoverPopover({
       clearCloseTimer();
       progress.value = withTiming(
         0,
-        { duration: 155, easing: Easing.inOut(Easing.cubic) },
+        { duration: reduceMotion ? 110 : 155, easing: Easing.inOut(Easing.cubic) },
         (done) => {
           if (done) runOnJS(setRendered)(false);
         },
       );
     }
     return undefined;
-  }, [clearCloseTimer, progress, rendered, visible]);
+  }, [clearCloseTimer, progress, reduceMotion, rendered, visible]);
 
   const handleDismiss = useCallback(() => {
     clearCloseTimer();
@@ -191,7 +207,13 @@ export default function HymnCoverPopover({
   const pressedBg = isDarkMode
     ? 'rgba(255,255,255,0.07)'
     : 'rgba(24,20,18,0.05)';
-  const scrimBg = isDarkMode ? 'rgba(0,0,0,0.48)' : 'rgba(16,12,10,0.24)';
+  const scrimBg = isDarkMode ? 'rgba(0,0,0,0.54)' : 'rgba(16,12,10,0.34)';
+  const cardBacking = isDarkMode
+    ? 'rgba(28,28,32,0.74)'
+    : 'rgba(252,249,245,0.82)';
+  const closeCircleBg = isDarkMode
+    ? 'rgba(255,255,255,0.12)'
+    : 'rgba(24,20,18,0.07)';
 
   const cardWidth = Math.min(windowWidth - 36, 354);
   const maxListHeight = Math.min(windowHeight * 0.62, 420);
@@ -210,7 +232,7 @@ export default function HymnCoverPopover({
           styles.overlayRoot,
           {
             paddingTop: Math.max(insets.top, 20) + 12,
-            paddingBottom: Math.max(insets.bottom, 20) + 12,
+            paddingBottom: Math.max(rawBottomInset, 20) + 12,
           },
         ]}
       >
@@ -234,17 +256,22 @@ export default function HymnCoverPopover({
             styles.cardWrap,
             {
               width: cardWidth,
-              shadowOpacity: isDarkMode ? 0.52 : 0.22,
+              shadowOpacity: isDarkMode ? 0.56 : 0.26,
             },
             cardAnimStyle,
           ]}
         >
           <GlassSurface
-            glassEffectStyle="regular"
-            intensity={84}
-            tonalColor={isDarkMode ? '#1C1C1E' : '#F8F5F0'}
+            stableBackdrop
+            intensity={92}
+            tonalColor={isDarkMode ? '#1C1C1E' : '#FAF7F2'}
             style={styles.glassCard}
           >
+            {/* Extra soft frosted veil so underlying page text never bleeds through */}
+            <View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, { backgroundColor: cardBacking }]}
+            />
             {/* Header */}
             <View style={styles.headerRow}>
               <Text
@@ -253,11 +280,26 @@ export default function HymnCoverPopover({
               >
                 {t.verseCardHymnalCover}
               </Text>
-              <GlassCloseButton
-                size={30}
+              <Pressable
                 onPress={handleDismiss}
+                hitSlop={8}
+                accessibilityRole="button"
                 accessibilityLabel={t.close}
-              />
+                style={({ pressed }) => [
+                  styles.closeCircle,
+                  { backgroundColor: closeCircleBg },
+                  pressed && { opacity: 0.65, transform: [{ scale: 0.94 }] },
+                ]}
+              >
+                <AppMenuIcon
+                  ios="xmark"
+                  android="close"
+                  size={13}
+                  containerSize={16}
+                  weight="semibold"
+                  color={accentInk}
+                />
+              </Pressable>
             </View>
 
             <View
@@ -308,6 +350,9 @@ export default function HymnCoverPopover({
                           : [
                               styles.thumbFrameFlat,
                               {
+                                backgroundColor: item.id.includes('black')
+                                  ? '#1C1C20'
+                                  : '#3A1118',
                                 borderColor: isSelected ? accentInk : hairline,
                                 borderWidth: isSelected
                                   ? 1.5
@@ -316,10 +361,43 @@ export default function HymnCoverPopover({
                             ],
                       ]}
                     >
+                      {!item.bundledSource && !loadedIds[item.id] ? (
+                        <View
+                          pointerEvents="none"
+                          style={[
+                            StyleSheet.absoluteFill,
+                            styles.thumbPlaceholder,
+                            item.is3D && {
+                              borderRadius: 8,
+                              backgroundColor: item.id.includes('black')
+                                ? 'rgba(28,28,32,0.14)'
+                                : 'rgba(110,22,25,0.12)',
+                            },
+                          ]}
+                        >
+                          <AppMenuIcon
+                            ios="book.closed.fill"
+                            android="menu-book"
+                            size={15}
+                            containerSize={18}
+                            color={
+                              item.is3D
+                                ? mutedInk
+                                : 'rgba(255,255,255,0.42)'
+                            }
+                          />
+                        </View>
+                      ) : null}
                       <ExpoImage
                         source={previewSrc}
                         contentFit={item.is3D ? 'contain' : 'cover'}
-                        cachePolicy="disk"
+                        cachePolicy="memory-disk"
+                        transition={160}
+                        onLoad={() =>
+                          setLoadedIds((prev) =>
+                            prev[item.id] ? prev : { ...prev, [item.id]: true },
+                          )
+                        }
                         style={styles.thumbImage}
                         accessibilityIgnoresInvertColors
                       />
@@ -409,6 +487,17 @@ const styles = StyleSheet.create({
     ...fonts.sansSemiBold,
     fontSize: 17,
     letterSpacing: -0.3,
+  },
+  closeCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumbPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerDivider: {
     height: StyleSheet.hairlineWidth,
