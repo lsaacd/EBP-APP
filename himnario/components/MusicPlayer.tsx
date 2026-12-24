@@ -1230,9 +1230,12 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 title={t.playerPlaybackSpeed}
                 themeVariant="dark"
                 shouldOpenOnLongPress={false}
-                actions={[0.75, 0.85, 1, 1.15, 1.25, 1.5].map((rate) => ({
+                actions={(Platform.OS === 'ios'
+                  ? [1.5, 1.25, 1.15, 1, 0.85, 0.75]
+                  : [0.75, 0.85, 1, 1.15, 1.25, 1.5]
+                ).map((rate) => ({
                   id: String(rate),
-                  title: rate === 1 ? (t.player1xNormal) : `${rate}x`,
+                  title: rate === 1 ? t.player1xNormal : `${rate}×`,
                   state: Math.abs(playbackRate - rate) < 0.01 ? 'on' : 'off',
                   image: Platform.select({
                     ios: rate === 1 ? 'gauge.with.dots.needle.50percent' : rate < 1 ? 'tortoise' : 'hare',
@@ -1246,7 +1249,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 }}
               >
                 <View
-                  style={styles.bottomAction}
+                  style={styles.sleepActionWrap}
                   accessibilityRole="button"
                   accessibilityLabel={t.playerPlaybackSpeed}
                 >
@@ -1258,12 +1261,13 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                     ]}
                   >
                     <Text
+                      numberOfLines={1}
                       style={[
                         styles.speedBadgeText,
                         Math.abs(playbackRate - 1) >= 0.01 && { color: '#ffffff' },
                       ]}
                     >
-                      {playbackRate === 1 ? '1x' : `${playbackRate}x`}
+                      {playbackRate === 1 ? '1×' : `${playbackRate}×`}
                     </Text>
                   </Animated.View>
                 </View>
@@ -1662,9 +1666,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   speedBadge: {
-    minWidth: 40,
+    minWidth: 44,
     height: 30,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
+    flexShrink: 0,
     borderRadius: 15,
     borderWidth: 1.5,
     borderColor: 'rgba(255,255,255,0.68)',
