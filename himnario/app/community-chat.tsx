@@ -151,6 +151,7 @@ export default function CommunityChatScreen() {
     ? 'church-himnos'
     : resolveCommunityChannelId(paramChannel);
   const [activeTab, setActiveTab] = useState<CommunityChatChannelId>(initialChannel);
+  const isHymnsChannel = activeTab === 'church-himnos';
   const [sortMode, setSortMode] = useState<'newest' | 'top'>('newest');
 
   // Chat state per active channel
@@ -190,10 +191,18 @@ export default function CommunityChatScreen() {
   }, [paramChannel, validParamHymnId]);
 
   useEffect(() => {
-    if (validParamHymnId) {
+    if (validParamHymnId && isHymnsChannel) {
       setTaggedHymnId(validParamHymnId);
     }
-  }, [validParamHymnId]);
+  }, [isHymnsChannel, validParamHymnId]);
+
+  // Hymn tagging is scoped strictly to the Himnos channel
+  useEffect(() => {
+    if (!isHymnsChannel) {
+      setTaggedHymnId(null);
+      setHymnPickerOpen(false);
+    }
+  }, [isHymnsChannel]);
 
   useEffect(() => {
     if (paramCompose === '1' && user?.emailVerified) {
@@ -403,7 +412,7 @@ export default function CommunityChatScreen() {
             const parsed = parseHymnTagFromBody(comment.body || '');
             setReplyTarget(null);
             setEditTarget({ id: comment.id });
-            setTaggedHymnId(parsed.hymnId);
+            setTaggedHymnId(isHymnsChannel ? parsed.hymnId : null);
             setDraftBody(parsed.cleanBody);
             setTimeout(() => inputRef.current?.focus(), 80);
           },
@@ -540,7 +549,7 @@ export default function CommunityChatScreen() {
     }
 
     const composed = formatBodyWithHymnTag(
-      replyTarget ? null : taggedHymnId,
+      replyTarget || !isHymnsChannel ? null : taggedHymnId,
       draftBody,
     );
     let normalized: string;
@@ -587,6 +596,7 @@ export default function CommunityChatScreen() {
     draftBody,
     editTarget,
     es,
+    isHymnsChannel,
     loadChannel,
     openAuthSheet,
     posting,
@@ -1167,7 +1177,7 @@ export default function CommunityChatScreen() {
             },
           ]}
         >
-          {replyTarget || editTarget || taggedHymnInfo || words >= 75 ? (
+          {replyTarget || editTarget || (isHymnsChannel && taggedHymnInfo) || words >= 75 ? (
             <View style={styles.composerChipsRow}>
               {replyTarget ? (
                 <View
@@ -1208,7 +1218,7 @@ export default function CommunityChatScreen() {
                 </View>
               ) : null}
 
-              {taggedHymnInfo && !replyTarget ? (
+              {isHymnsChannel && taggedHymnInfo && !replyTarget ? (
                 <View
                   style={[
                     styles.composerContextChip,
@@ -1249,7 +1259,7 @@ export default function CommunityChatScreen() {
           ) : null}
 
           <View style={styles.composerRow}>
-            {!replyTarget ? (
+            {isHymnsChannel && !replyTarget ? (
               <Pressable
                 onPress={() => {
                   Haptics.selectionAsync().catch(() => {});
@@ -1452,7 +1462,7 @@ export default function CommunityChatScreen() {
 
       {/* ─── Hymn Tag Picker Modal (native pageSheet) ─── */}
       <Modal
-        visible={hymnPickerOpen}
+        visible={hymnPickerOpen && isHymnsChannel}
         animationType="slide"
         presentationStyle={IS_IOS ? 'pageSheet' : 'fullScreen'}
         onRequestClose={() => setHymnPickerOpen(false)}
