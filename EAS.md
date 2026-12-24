@@ -1,5 +1,14 @@
 # Native builds and updates
 
+## December 24, 2026 — Scope Community Hymn Tag Picker to `Himnos` Channel Only (`2.1.0-sdk58-1` iOS OTA #73)
+
+- **Changes (`himnario/app/community-chat.tsx`, commit `8973e96`):**
+  - Scoped the composer `+` hymn tag button, hymn picker modal, active hymn chip, and submitted `[Himno #N]` tag strictly to the **`Himnos`** channel (`activeTab === 'church-himnos'`), clearing any pending tag and closing the picker when switching to `Testimonios` or `Peticiones`.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #73 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2a89a-8a16-78b5-8867-0fd7529c3055` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/1664b074-9851-46b5-997b-1a9741885ea1`, group `1664b074-9851-46b5-997b-1a9741885ea1`, commit `8973e96`)
+- **Verification:** `test-community-chat.cjs` + `test-platform-self-imports.cjs` (`6/6`), `tsc --noEmit` (`0` errors), `eslint --quiet app/community-chat.tsx` (`0` errors), and Metro iOS export (`2,702` modules, `8.5 MB` HBC bundle, `144` assets).
+
 ## December 24, 2026 — Hymn #63 Estrofa 1 Lyric Fix (`pecado` → `pecho`) Across `v2.1.0` & `v2.0.0` (`2.1.0-sdk58-1` iOS OTA #72, `2.0.0-sdk58-1` iOS OTA #12 & Android OTA #8)
 
 - **Changes (reported via feedback email `1a2a87b997205bea` from `atipul_302@gmail.com`; thank-you email sent `1a2a88cebf4952b3`):**
