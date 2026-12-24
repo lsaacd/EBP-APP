@@ -140,31 +140,6 @@ function CommentIcon({
   );
 }
 
-/** Unmistakable AirPlay / sanctuary-screen projection icon (distinct from Share). */
-function ProjectorIcon({
-  size = 24,
-  color,
-}: {
-  size?: number;
-  color: string;
-}) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M5.6 17.5H4.4C3.07 17.5 2 16.43 2 15.1V6.4C2 5.07 3.07 4 4.4 4H19.6C20.93 4 22 5.07 22 6.4V15.1C22 16.43 20.93 17.5 19.6 17.5H18.4"
-        stroke={color}
-        strokeWidth={2.05}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M12 13.5L7.6 19.6H16.4L12 13.5Z"
-        fill={color}
-      />
-    </Svg>
-  );
-}
-
 const CORO_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
 
 function formatChorusLabel(rawLabel: string | undefined, hymnLanguage: 'es' | 'en'): string {
@@ -1036,7 +1011,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 </Animated.View>
               </Pressable>
 
-              {/* 4. Projector (containerless, unified 2.25 rounded stroke) */}
+              {/* 4. Projector (matches Cloud quick-actions popover `tv` symbol) */}
               <Pressable
                 onPress={handleProjectorTap}
                 style={({ pressed }) => [
@@ -1047,7 +1022,14 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 accessibilityLabel={t.projectHymn}
               >
                 <Animated.View style={projectorAnimStyle}>
-                  <ProjectorIcon size={24} color="rgba(255,255,255,0.92)" />
+                  <AppMenuIcon
+                    ios="tv"
+                    android="present-to-all"
+                    size={22}
+                    containerSize={26}
+                    weight="medium"
+                    color="rgba(255,255,255,0.92)"
+                  />
                 </Animated.View>
               </Pressable>
 
