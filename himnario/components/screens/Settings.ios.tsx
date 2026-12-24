@@ -140,7 +140,9 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
     font,
     foregroundStyle,
     frame,
-    headerProminence,
+    listRowBackground,
+    listRowInsets,
+    listRowSeparator,
     listSectionMargins,
     listSectionSpacing,
     monospacedDigit,
@@ -286,23 +288,33 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
         seedColor={symbolTint}
       >
         <Form modifiers={formModifiers}>
-          {/* ─── Apple Settings style: pure black/white "Ajustes" flush directly above the Account card (no intermediate "Cuenta y nube" label) ─── */}
+          {/* ─── Apple Settings large title flush with the inset-grouped card left edge ─── */}
           <Section
-            header={
-              <Text
-                modifiers={[
-                  font({ size: 34, weight: 'bold' }),
-                  foregroundStyle({ type: 'color', color: largeTitleColor }),
-                  padding({ top: isPad ? 48 : 20, bottom: 2 }),
-                ]}
-              >
-                {t.tabSettings}
-              </Text>
-            }
             modifiers={[
-              headerProminence('increased'),
-              listSectionMargins({ edges: 'top', length: 0 }),
+              listSectionMargins({ edges: 'vertical', length: 0 }),
             ]}
+          >
+            <Text
+              modifiers={[
+                font({ size: 34, weight: 'bold' }),
+                foregroundStyle({ type: 'color', color: largeTitleColor }),
+                listRowBackground('clear'),
+                listRowSeparator('hidden'),
+                listRowInsets({
+                  top: isPad ? 48 : 12,
+                  leading: 0,
+                  bottom: 4,
+                  trailing: 0,
+                }),
+              ]}
+            >
+              {t.tabSettings}
+            </Text>
+          </Section>
+
+          {/* ─── Account & Cloud ─── */}
+          <Section
+            modifiers={[listSectionMargins({ edges: 'top', length: 8 })]}
             footer={user ? undefined : <Text>{t.authSettingsCardHint}</Text>}
           >
             {user ? (
