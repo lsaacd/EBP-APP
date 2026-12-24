@@ -271,12 +271,53 @@ test('Web friend requests and profile bundles enforce strict avatar allowlist, I
     'docs/terms.html',
     'docs/identidad.html',
     'docs/churches/index.html',
+    'docs/comunidad/index.html',
     'docs/login.html',
     'docs/index.html',
   ]) {
     const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.doesNotMatch(html, /class="lang-seg-pill"/, `${rel} must not contain duplicate .lang-seg-pill`);
   }
+});
+
+test('Web iOS v2.1 parity: Community Chat (3 channels), /comunidad/ hub, 4-pill Índice, and Favorites multi-select + Undo', () => {
+  const hymnComments = fs.readFileSync(path.join(ROOT, 'docs/js/hymn-comments.js'), 'utf8');
+  const communityJs = fs.readFileSync(path.join(ROOT, 'docs/js/community-web.js'), 'utf8');
+  const communityHtml = fs.readFileSync(path.join(ROOT, 'docs/comunidad/index.html'), 'utf8');
+  const libraryJs = fs.readFileSync(path.join(ROOT, 'docs/js/library.js'), 'utf8');
+  const audioJs = fs.readFileSync(path.join(ROOT, 'docs/js/audio-player.js'), 'utf8');
+
+  // 1. Both hymn-comments drawer & /comunidad/ hub use the exact 3 live church channels & hymn tag parser
+  for (const [name, src] of [['hymn-comments.js', hymnComments], ['community-web.js', communityJs]]) {
+    assert.ok(src.includes('church-testimonios'), `${name} must include church-testimonios`);
+    assert.ok(src.includes('church-himnos'), `${name} must include church-himnos`);
+    assert.ok(src.includes('church-oracion'), `${name} must include church-oracion`);
+    assert.match(src, /AVATAR_(?:CDN_)?PREFIX[\s\S]*?https:\/\/audio\.himnarioebp\.com\//, `${name} must enforce R2 avatar allowlist`);
+    assert.match(src, /referrerPolicy\s*=\s*'no-referrer'/, `${name} must set no-referrer on avatars`);
+    assert.match(src, /isSignedIn\(\)/, `${name} must enforce login-only gating`);
+    assert.ok(src.includes('Hymn|Coro|Chorus'), `${name} must parse [Himno #N]/[Coro EN] tags`);
+  }
+
+  // 2. /comunidad/ hub HTML cleanliness & doctrinal cross-free SVG artwork check
+  assert.match(communityHtml, /<link\s+rel="canonical"\s+href="https:\/\/himnarioebp\.com\/comunidad\/"/);
+  const badDivAria = [...communityHtml.matchAll(/<div\b(?![^>]*\brole=)[^>]*\baria-label=/gi)];
+  assert.equal(badDivAria.length, 0, 'docs/comunidad/index.html must not have aria-label on role-less <div>');
+  assert.doesNotMatch(communityJs, /crucifix|cross-icon/i, 'community-web.js must not contain cross imagery');
+
+  // 3. Full player bridges straight into Community Chat (church-himnos)
+  assert.match(audioJs, /openSheet\?\.\(\{\s*channel:\s*'church-himnos',\s*hymnId:\s*tid\s*\}\)/);
+  assert.match(audioJs, /createListWithIds[\s\S]*deleteListById[\s\S]*addIdsToList[\s\S]*setListIds/);
+
+  // 4. Web Índice 4-pill switcher (Todos default | Himnos | Estribillos 1-26 | Coritos 27+) & Favorites multi-select + Undo
+  assert.match(libraryJs, /indiceSection='todos'/);
+  assert.match(libraryJs, /id:'estribillos'[\s\S]*?id:'coritos'/);
+  assert.match(libraryJs, /Number\(h\.number\)>=1&&Number\(h\.number\)<=26/);
+  assert.match(libraryJs, /Number\(h\.number\)>26/);
+  assert.match(libraryJs, /function enterFavoriteSelection\(/);
+  assert.match(libraryJs, /function openBulkCreatePopover\(/);
+  assert.match(libraryJs, /function openBulkPickPopover\(/);
+  assert.match(libraryJs, /function handleBulkDelete\(/);
+  assert.match(libraryJs, /function showUndoToast\(/);
 });
 
 test('Admin trusted devices enforce admin-only guard, 5-device cap, 90-day bind, rename, and instant remote session revocation', async () => {

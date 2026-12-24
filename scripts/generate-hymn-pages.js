@@ -11,7 +11,7 @@ const DATA_FILE = path.join(REPO_ROOT, 'docs', 'data', 'hymns-data.js');
 const DOCS_DIR = path.join(REPO_ROOT, 'docs');
 const R2_AUDIO_BASE = 'https://audio.himnarioebp.com/';
 const SITE_ORIGIN = 'https://himnarioebp.com';
-const CACHE_VER = '20261205-v31';
+const CACHE_VER = '20261223-v64';
 
 function safeJsonLd(obj) {
   return JSON.stringify(obj).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
@@ -249,6 +249,7 @@ function renderPage(hymn, prevHymn, nextHymn) {
             <a data-page="himnos" href="/himnos" data-i18n="nav_hymns">Himnos</a>
             <a data-page="favoritos" href="/favoritos" data-i18n="nav_favorites">Favoritos</a>
             <a href="/churches/" data-i18n="nav_churches">Iglesias</a>
+            <a href="/comunidad/" data-i18n="nav_community">Comunidad</a>
             <a href="/support" data-i18n="nav_support">Soporte</a>
           </nav>
         </div>
@@ -285,6 +286,7 @@ function renderPage(hymn, prevHymn, nextHymn) {
         <a class="cwb-drawer-item" href="/himnos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span><strong>Himnos e Índice</strong><small>637 himnos, 124 estribillos y A–Z</small></span></a>
         <a class="cwb-drawer-item" href="/favoritos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span><span><strong>Favoritos</strong><small>Tus alabanzas y listas</small></span></a>
         <a class="cwb-drawer-item" href="/churches/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span><span><strong>Iglesias</strong><small>Mapa verificado y horarios</small></span></a>
+        <a class="cwb-drawer-item" href="/comunidad/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span><strong>Comunidad</strong><small>Testimonios, himnos y peticiones</small></span></a>
         <a class="cwb-drawer-item" href="/support"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span><strong>Soporte</strong><small>Ayuda, preguntas y reportes</small></span></a>
       </div>
       <div class="cwb-drawer-group">
@@ -583,6 +585,7 @@ ${rowsHtml}
             <a data-page="himnos" href="/himnos" class="active" aria-current="page" data-i18n="nav_hymns">Himnos</a>
             <a data-page="favoritos" href="/favoritos" data-i18n="nav_favorites">Favoritos</a>
             <a href="/churches/" data-i18n="nav_churches">Iglesias</a>
+            <a href="/comunidad/" data-i18n="nav_community">Comunidad</a>
             <a href="/support" data-i18n="nav_support">Soporte</a>
           </nav>
         </div>
@@ -619,6 +622,7 @@ ${rowsHtml}
         <a class="cwb-drawer-item" href="/himnos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span><strong>Himnos e Índice</strong><small>637 himnos, 124 estribillos y A–Z</small></span></a>
         <a class="cwb-drawer-item" href="/favoritos"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span><span><strong>Favoritos</strong><small>Tus alabanzas y listas</small></span></a>
         <a class="cwb-drawer-item" href="/churches/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span><span><strong>Iglesias</strong><small>Mapa verificado y horarios</small></span></a>
+        <a class="cwb-drawer-item" href="/comunidad/"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span><strong>Comunidad</strong><small>Testimonios, himnos y peticiones</small></span></a>
         <a class="cwb-drawer-item" href="/support"><span class="cwb-drawer-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span><strong>Soporte</strong><small>Ayuda, preguntas y reportes</small></span></a>
       </div>
       <div class="cwb-drawer-group">

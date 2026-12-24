@@ -129,6 +129,29 @@ body.dark .hc-sheet {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.hc-sheet-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+.hc-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.hc-sheet-expand {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--reader-surface-2, #f4efe6);
+  color: var(--muted);
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+.hc-sheet-expand:hover { color: var(--ink); }
+body.dark .hc-sheet-expand { background: rgba(252, 249, 242, 0.08); }
 .hc-sheet-close {
   width: 34px;
   height: 34px;
@@ -144,6 +167,51 @@ body.dark .hc-sheet {
   cursor: pointer;
 }
 .hc-sheet-close:hover { color: var(--ink); }
+
+/* 3-Channel Segmented Switcher (Testimonios · Himnos · Peticiones) */
+.hc-channel-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  margin-top: 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--reader-surface-2, #f4efe6);
+}
+body.dark .hc-channel-tabs {
+  background: rgba(252, 249, 242, 0.06);
+  border-color: rgba(252, 249, 242, 0.10);
+}
+.hc-channel-tab {
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 12px/1 var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.hc-channel-tab.is-active {
+  background: var(--bg);
+  color: var(--ebp-burgundy, #6e1619);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.10);
+}
+body.dark .hc-channel-tab.is-active {
+  background: rgba(252, 249, 242, 0.16);
+  color: #fcf9f2;
+  box-shadow: none;
+}
+.hc-channel-prompt {
+  margin: 10px 0 0;
+  font: 400 12.5px/1.45 var(--font-sans);
+  color: var(--muted);
+}
 
 /* Sheet Controls Row (Summary Reactions + Sort) */
 .hc-sheet-bar {
@@ -367,7 +435,73 @@ body.dark .hc-avatar { background: rgba(252, 249, 242, 0.14); color: #fcf9f2; }
 .hc-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .hc-author-wrap { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .hc-author { font: 600 13px/1.2 var(--font-sans); color: var(--ink); }
+.hc-author-link { text-decoration: none; }
+.hc-author-link:hover { text-decoration: underline; color: var(--ebp-burgundy, #6e1619); }
+body.dark .hc-author-link:hover { color: #f4c7c9; }
 .hc-time { font: 400 11.5px/1.2 var(--font-sans); color: var(--muted); }
+
+/* Apple-Style Clickable Tagged Hymn Slip Card inside Community Chat */
+.hc-hymn-slip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--ebp-burgundy, #6e1619) 18%, var(--line));
+  background: color-mix(in srgb, var(--ebp-burgundy, #6e1619) 6%, var(--bg));
+  text-decoration: none;
+  color: var(--ink);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+}
+.hc-hymn-slip:hover {
+  border-color: color-mix(in srgb, var(--ebp-burgundy, #6e1619) 38%, var(--line));
+  background: color-mix(in srgb, var(--ebp-burgundy, #6e1619) 10%, var(--bg));
+}
+body.dark .hc-hymn-slip {
+  background: rgba(252, 249, 242, 0.06);
+  border-color: rgba(252, 249, 242, 0.14);
+}
+body.dark .hc-hymn-slip:hover {
+  background: rgba(252, 249, 242, 0.11);
+}
+.hc-hymn-slip-badge {
+  min-width: 36px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  background: var(--ebp-burgundy, #6e1619);
+  color: #fcf9f2;
+  font: 700 12px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+body.dark .hc-hymn-slip-badge { background: #fcf9f2; color: #141010; }
+.hc-hymn-slip-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.hc-hymn-slip-title {
+  font: 600 13px/1.25 var(--font-sans);
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hc-hymn-slip-sub {
+  font: 500 11px/1.2 var(--font-sans);
+  color: var(--muted);
+}
+.hc-hymn-slip-arrow {
+  font: 600 14px/1 var(--font-sans);
+  color: var(--muted);
+  flex-shrink: 0;
+}
 .hc-body {
   margin: 0 0 10px;
   font: 400 14px/1.55 var(--font-sans);
@@ -435,6 +569,117 @@ body.dark .hc-act-btn.is-liked { color: #fcf9f2; }
 body.dark .hc-textarea { background: #0e0c0d; border-color: rgba(252, 249, 242, 0.16); color: #fcf9f2; }
 body.dark .hc-textarea:focus { outline-color: #fcf9f2; }
 .hc-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hc-composer-foot-left { display: inline-flex; align-items: center; gap: 10px; }
+.hc-tag-toggle {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--reader-surface-2, #f4efe6);
+  color: var(--ebp-burgundy, #6e1619);
+  font: 600 12px/1 var(--font-sans);
+  cursor: pointer;
+}
+body.dark .hc-tag-toggle {
+  background: rgba(252, 249, 242, 0.08);
+  border-color: rgba(252, 249, 242, 0.14);
+  color: #fcf9f2;
+}
+.hc-tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.hc-tag-row[hidden] { display: none !important; }
+.hc-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: rgba(110, 22, 25, 0.10);
+  border: 1px solid rgba(110, 22, 25, 0.22);
+  font: 600 12px/1.2 var(--font-sans);
+  color: var(--ebp-burgundy, #6e1619);
+}
+body.dark .hc-tag-chip {
+  background: rgba(252, 249, 242, 0.12);
+  border-color: rgba(252, 249, 242, 0.22);
+  color: #fcf9f2;
+}
+.hc-tag-num { font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.hc-tag-title {
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+.hc-tag-rm {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.08);
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+body.dark .hc-tag-rm { background: rgba(255, 255, 255, 0.14); }
+.hc-tag-picker {
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hc-tag-picker[hidden] { display: none !important; }
+body.dark .hc-tag-picker { background: #141112; border-color: rgba(252, 249, 242, 0.14); }
+.hc-picker-search {
+  width: 100%;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 13px/1 var(--font-sans);
+}
+.hc-picker-results {
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hc-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 13px/1.2 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.hc-picker-item:hover { background: var(--reader-surface-2, #f4efe6); }
+body.dark .hc-picker-item:hover { background: rgba(252, 249, 242, 0.08); }
+.hc-picker-num {
+  min-width: 34px;
+  color: var(--ebp-burgundy, #6e1619);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+body.dark .hc-picker-num { color: #f4c7c9; }
+.hc-picker-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-picker-empty { margin: 8px 0; text-align: center; font: 400 12.5px/1.4 var(--font-sans); color: var(--muted); }
 .hc-word-count { font: 500 11.5px/1 var(--font-sans); color: var(--muted); font-variant-numeric: tabular-nums; }
 .hc-word-count.is-over { color: #b91c1c; font-weight: 700; }
 body.dark .hc-word-count.is-over { color: #fca5a5; }

@@ -377,12 +377,12 @@ window.EBPAudio = {
     });
     fullDislike.className = 'full-pill-btn';
 
-    const fullCmt = button('Abrir reflexiones y comentarios', '', () => {
+    const fullCmt = button('Abrir Comunidad y Testimonios', '', () => {
       const tid = activeTrackId();
       full.close();
       if (tid) {
         if (readerId !== tid) onRead(tid);
-        window.EBPHymnComments?.openSheet?.();
+        window.EBPHymnComments?.openSheet?.({ channel: 'church-himnos', hymnId: tid });
       }
     });
     fullCmt.className = 'full-pill-btn';
@@ -657,7 +657,8 @@ window.EBPAudio = {
       fullDislike.setAttribute('aria-pressed', String(disliked));
       fullDislike.innerHTML = `${hc.icons.thumbDown(disliked, 16)}${showAdm ? `<span class="full-admin-badge">${info.dislikesCount}</span>` : ''}`;
 
-      fullCmt.innerHTML = `${hc.icons.comment.replace('width="18" height="18"', 'width="16" height="16"')}${signed ? `<span>${cmts}</span>` : '<span>Comentar</span>'}`;
+      const en = window.EBPLang?.get?.() === 'en';
+      fullCmt.innerHTML = `${hc.icons.comment.replace('width="18" height="18"', 'width="16" height="16"')}<span>${en ? 'Community' : 'Comunidad'}</span>`;
     }
     window.addEventListener('ebp:community-change', syncFullCommunity);
 
@@ -1271,6 +1272,56 @@ window.EBPAudio = {
       syncReaderReopenButtons();
     }
 
+    function getListsSnapshot() {
+      return lists.map(p => ({ id: p.id, name: p.name, ids: [...p.ids] }));
+    }
+
+    function createListWithIds(name, rawIds = []) {
+      const cleanName = String(name || '').trim().slice(0, 70);
+      if (!cleanName) return null;
+      const validIds = [...new Set((Array.isArray(rawIds) ? rawIds : []).filter(id => byId.has(id)))];
+      const id = `list-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const created = { id, name: cleanName, ids: validIds };
+      lists.push(created);
+      saveLists();
+      return { ...created, ids: [...created.ids] };
+    }
+
+    function deleteListById(listId) {
+      const before = lists.length;
+      lists = lists.filter(x => x.id !== listId);
+      if (lists.length !== before) {
+        saveLists();
+        return true;
+      }
+      return false;
+    }
+
+    function addIdsToList(listId, rawIds = []) {
+      const p = lists.find(x => x.id === listId);
+      if (!p) return null;
+      const prevIds = [...p.ids];
+      const existing = new Set(prevIds);
+      const addedIds = [];
+      for (const id of (Array.isArray(rawIds) ? rawIds : [])) {
+        if (byId.has(id) && !existing.has(id)) {
+          existing.add(id);
+          p.ids.push(id);
+          addedIds.push(id);
+        }
+      }
+      if (addedIds.length) saveLists();
+      return { list: { id: p.id, name: p.name, ids: [...p.ids] }, addedIds, prevIds };
+    }
+
+    function setListIds(listId, nextIds = []) {
+      const p = lists.find(x => x.id === listId);
+      if (!p) return false;
+      p.ids = [...new Set((Array.isArray(nextIds) ? nextIds : []).filter(id => byId.has(id)))];
+      saveLists();
+      return true;
+    }
+
     return {
       play,
       playFromList: (id, ids) => {
@@ -1283,6 +1334,11 @@ window.EBPAudio = {
       sync,
       openLists,
       mountLists: host => { listsHost = host; renderLists(host); },
+      getLists: getListsSnapshot,
+      createListWithIds,
+      deleteListById,
+      addIdsToList,
+      setListIds,
     };
   },
 };

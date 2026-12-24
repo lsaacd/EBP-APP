@@ -22,13 +22,317 @@
  const searchHint=make('p','search-hint','');searchHint.id='search-hint';searchHint.hidden=true;$('advanced-filters').after(searchHint);$('search').setAttribute('aria-describedby','search-hint');$('search').spellcheck=false;
  function highlighted(node,text,query){node.replaceChildren();let at=0;for(const [start,end] of window.EBPSearch.ranges(text,query)){node.append(document.createTextNode(text.slice(at,start)),make('mark','',text.slice(start,end)));at=end;}node.append(document.createTextNode(text.slice(at)));}
  let favorites=read('ebp-favorites',[]);if(!Array.isArray(favorites))favorites=[];favorites=favorites.filter(id=>byId.has(id));
- let route='inicio',collection='hymns',favoritesView='favorites',letter='',page=0,filtered=[],active=null,sequence=[],opener=null,desktopPlayer=null,pageFlip=null;
+ let route='inicio',collection='hymns',indiceSection='todos',favoritesView='favorites',letter='',page=0,filtered=[],active=null,sequence=[],opener=null,desktopPlayer=null,pageFlip=null;
+ let selectingFavorites=false,selectedFavorites=new Set(),lastSelectedIdx=-1,bulkPopoverMode=null;
+ const isEnLang=()=>document.documentElement.lang==='en';
  const masthead=make('div','catalog-masthead'),catalogHeading=document.querySelector('.catalog-heading');catalogHeading.before(masthead);masthead.append(catalogHeading,document.querySelector('.catalog-tabs'));
- const favoriteTabs=make('div','favorites-tabs'),listsPane=make('section','favorites-lists-pane'),listsContent=make('div','favorites-lists-content');favoriteTabs.setAttribute('role','group');favoriteTabs.setAttribute('aria-label','Tu colección personal');favoriteTabs.hidden=true;listsPane.hidden=true;listsPane.id='favorites-lists-pane';listsPane.setAttribute('aria-label','Listas de reproducción');listsPane.append(listsContent);
- [['favorites','Favoritos'],['lists','Listas']].forEach(([value,label])=>{const b=make('button','',label);b.dataset.favoritesView=value;b.onclick=()=>{favoritesView=value;render();};favoriteTabs.append(b);});
+ const indicePills=make('div','indice-pills');indicePills.setAttribute('role','tablist');indicePills.setAttribute('aria-label','Secciones del índice');indicePills.hidden=true;
+ const INDICE_SECTIONS=[
+  {id:'todos',es:'Todos',en:'All'},
+  {id:'himnos',es:'Himnos',en:'Hymns'},
+  {id:'estribillos',es:'Estribillos',en:'Choruses'},
+  {id:'coritos',es:'Coritos',en:'Short Choruses'},
+ ];
+ INDICE_SECTIONS.forEach(sec=>{
+  const b=make('button','indice-pill',sec.es);
+  b.type='button';
+  b.dataset.indiceSection=sec.id;
+  b.setAttribute('role','tab');
+  b.setAttribute('aria-selected',String(sec.id===indiceSection));
+  b.onclick=()=>{if(indiceSection===sec.id)return;indiceSection=sec.id;page=0;letter='';render();};
+  indicePills.append(b);
+ });
+ const favoritesBar=make('div','favorites-bar');favoritesBar.hidden=true;
+ const favoriteTabs=make('div','favorites-tabs'),listsPane=make('section','favorites-lists-pane'),listsContent=make('div','favorites-lists-content');favoriteTabs.setAttribute('role','group');favoriteTabs.setAttribute('aria-label','Tu colección personal');listsPane.hidden=true;listsPane.id='favorites-lists-pane';listsPane.setAttribute('aria-label','Listas de reproducción');listsPane.append(listsContent);
+ [['favorites','Favoritos','Favorites'],['lists','Listas','Playlists']].forEach(([value,labelEs,labelEn])=>{const b=make('button','',labelEs);b.type='button';b.dataset.favoritesView=value;b.dataset.labelEs=labelEs;b.dataset.labelEn=labelEn;b.onclick=()=>{favoritesView=value;if(value!=='favorites')exitFavoriteSelection(false);render();};favoriteTabs.append(b);});
+ const favSelectTrigger=make('button','fav-select-trigger','');
+ favSelectTrigger.type='button';
+ favSelectTrigger.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg><span data-fav-select-lbl>Seleccionar</span>';
+ favSelectTrigger.onclick=()=>enterFavoriteSelection();
+ favoritesBar.append(favoriteTabs,favSelectTrigger);
+ const favSelectBar=make('div','fav-select-bar');favSelectBar.hidden=true;favSelectBar.setAttribute('role','toolbar');favSelectBar.setAttribute('aria-label','Selección de favoritos');
+ const favSelectAllBtn=make('button','fav-sel-edge','Seleccionar todo');favSelectAllBtn.type='button';
+ const favSelectCount=make('span','fav-sel-count','0 seleccionados');favSelectCount.setAttribute('aria-live','polite');
+ const favSelectDoneBtn=make('button','fav-sel-done','Listo');favSelectDoneBtn.type='button';
+ favSelectBar.append(favSelectAllBtn,favSelectCount,favSelectDoneBtn);
+ // Floating split Liquid Glass bottom toolbar (Inkigo/Oyelo iOS 26 parity)
+ const favBulkDock=make('div','fav-bulk-dock');favBulkDock.hidden=true;favBulkDock.setAttribute('role','toolbar');favBulkDock.setAttribute('aria-label','Acciones sobre favoritos seleccionados');
+ const favBulkPopover=make('div','fav-bulk-popover');favBulkPopover.hidden=true;favBulkPopover.setAttribute('role','dialog');favBulkPopover.setAttribute('aria-label','Elegir o crear lista');
+ const favBulkRow=make('div','fav-bulk-row');
+ const favBulkMain=make('div','fav-bulk-capsule');
+ const favBulkNewBtn=make('button','fav-bulk-btn is-primary','');favBulkNewBtn.type='button';
+ const favBulkSep=make('span','fav-bulk-sep');favBulkSep.setAttribute('aria-hidden','true');
+ const favBulkAddBtn=make('button','fav-bulk-btn','');favBulkAddBtn.type='button';
+ favBulkMain.append(favBulkNewBtn,favBulkSep,favBulkAddBtn);
+ const favBulkDelBtn=make('button','fav-bulk-trash','');favBulkDelBtn.type='button';
+ favBulkDelBtn.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m2 0v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6h12Z"/><path d="M10 11v6M14 11v6"/></svg>';
+ favBulkRow.append(favBulkMain,favBulkDelBtn);
+ favBulkDock.append(favBulkPopover,favBulkRow);
+ document.body.append(favBulkDock);
+ // High-contrast inverted Undo Snackbar (matches iOS ToastCapsule)
+ const toastHost=make('div','ebp-toast-host');toastHost.setAttribute('aria-live','polite');toastHost.setAttribute('aria-atomic','true');document.body.append(toastHost);
+ let toastTimer=0,toastEl=null,toastRemaining=4500,toastStart=0;
+ function dismissToast(){clearTimeout(toastTimer);toastTimer=0;if(toastEl){const old=toastEl;toastEl=null;old.classList.remove('is-visible');setTimeout(()=>old.remove(),220);}}
+ function showUndoToast({title:tTitle,subtitle:tSub='',undoLabel='',onUndo=null,tone='ok',duration=4500}){
+  dismissToast();
+  const el=make('div',`ebp-toast is-${tone}`);
+  el.setAttribute('role','status');
+  const icoSvg=tone==='info'
+   ?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>'
+   :'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.3 2.3 4.7-5"/></svg>';
+  const ico=make('span','ebp-toast-ico');ico.innerHTML=icoSvg;
+  const copy=make('div','ebp-toast-copy');
+  copy.append(make('strong','ebp-toast-title',tTitle));
+  if(tSub)copy.append(make('span','ebp-toast-sub',tSub));
+  el.append(ico,copy);
+  if(typeof onUndo==='function'){
+   const btn=make('button','ebp-toast-undo',undoLabel||(isEnLang()?'Undo':'Deshacer'));
+   btn.type='button';
+   btn.onclick=()=>{const fn=onUndo;dismissToast();fn();};
+   el.append(btn);
+  }
+  const bar=make('span','ebp-toast-bar');bar.setAttribute('aria-hidden','true');
+  bar.style.animationDuration=`${duration}ms`;
+  el.append(bar);
+  toastHost.append(el);
+  toastEl=el;
+  toastRemaining=duration;
+  const startTimer=()=>{toastStart=Date.now();clearTimeout(toastTimer);toastTimer=setTimeout(()=>dismissToast(),toastRemaining);bar.style.animationPlayState='running';};
+  el.addEventListener('mouseenter',()=>{if(!toastTimer)return;clearTimeout(toastTimer);toastTimer=0;toastRemaining=Math.max(600,toastRemaining-(Date.now()-toastStart));bar.style.animationPlayState='paused';});
+  el.addEventListener('mouseleave',()=>{if(toastEl===el)startTimer();});
+  requestAnimationFrame(()=>el.classList.add('is-visible'));
+  startTimer();
+ }
+ function closeBulkPopover(){bulkPopoverMode=null;favBulkPopover.hidden=true;favBulkPopover.replaceChildren();favBulkNewBtn.setAttribute('aria-expanded','false');favBulkAddBtn.setAttribute('aria-expanded','false');}
+ function syncSelectionChrome(){
+  const en=isEnLang();
+  const visibleIds=filtered.map(h=>h.id);
+  const selectedInView=visibleIds.filter(id=>selectedFavorites.has(id));
+  const count=selectedFavorites.size;
+  const allSelected=visibleIds.length>0&&selectedInView.length===visibleIds.length;
+  favSelectAllBtn.textContent=allSelected?(en?'Clear':'Limpiar'):(en?'Select All':'Seleccionar todo');
+  favSelectAllBtn.disabled=visibleIds.length===0;
+  favSelectCount.textContent=count===0?(en?'Select hymns':'Selecciona himnos'):(en?`${count} selected`:`${count} ${count===1?'seleccionado':'seleccionados'}`);
+  favSelectDoneBtn.textContent=en?'Done':'Listo';
+  favBulkNewBtn.innerHTML=`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>${en?'New Playlist':'Nueva lista'}</span>`;
+  favBulkAddBtn.innerHTML=`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h13M3 11h13M3 16h8M18 13v8M14 17h8"/></svg><span>${en?'Add to List':'A lista'}</span>`;
+  favBulkDelBtn.setAttribute('aria-label',en?`Delete ${count} selected`:`Eliminar ${count} seleccionados`);
+  favBulkDelBtn.title=en?'Delete selected':'Eliminar seleccionados';
+  favBulkNewBtn.disabled=count===0;
+  favBulkAddBtn.disabled=count===0;
+  favBulkDelBtn.disabled=count===0;
+  const showDock=selectingFavorites&&route==='favoritos'&&favoritesView==='favorites'&&$('reader').hidden;
+  favBulkDock.hidden=!showDock;
+  document.body.classList.toggle('has-fav-bulk-dock',showDock);
+  if(!showDock)closeBulkPopover();
+ }
+ function enterFavoriteSelection(initialId=null){
+  if(route!=='favoritos'||favoritesView!=='favorites'||!favorites.length)return;
+  selectingFavorites=true;
+  selectedFavorites=new Set(initialId&&favorites.includes(initialId)?[initialId]:[]);
+  lastSelectedIdx=initialId?filtered.findIndex(h=>h.id===initialId):-1;
+  closeBulkPopover();
+  render(true);
+ }
+ function exitFavoriteSelection(shouldRender=true){
+  if(!selectingFavorites&&!selectedFavorites.size&&favBulkDock.hidden)return;
+  selectingFavorites=false;
+  selectedFavorites.clear();
+  lastSelectedIdx=-1;
+  closeBulkPopover();
+  favBulkDock.hidden=true;
+  document.body.classList.remove('has-fav-bulk-dock');
+  if(shouldRender)render(true);
+ }
+ function toggleSelectedFavorite(id,idx,shiftKey=false){
+  if(shiftKey&&lastSelectedIdx>=0&&idx>=0&&idx<filtered.length){
+   const start=Math.min(lastSelectedIdx,idx),end=Math.max(lastSelectedIdx,idx);
+   const turnOn=!selectedFavorites.has(id);
+   for(let i=start;i<=end;i++){
+    const hid=filtered[i]?.id;
+    if(!hid)continue;
+    if(turnOn)selectedFavorites.add(hid);else selectedFavorites.delete(hid);
+   }
+  }else{
+   if(selectedFavorites.has(id))selectedFavorites.delete(id);
+   else selectedFavorites.add(id);
+  }
+  lastSelectedIdx=idx;
+  const rowEl=$('results').querySelector(`.row[data-fav-id="${CSS.escape(id)}"]`);
+  if(shiftKey||!rowEl){
+   $('results').querySelectorAll('.row[data-fav-id]').forEach(r=>{
+    const on=selectedFavorites.has(r.dataset.favId);
+    r.classList.toggle('is-selected',on);
+    r.setAttribute('aria-selected',String(on));
+   });
+  }else{
+   const on=selectedFavorites.has(id);
+   rowEl.classList.toggle('is-selected',on);
+   rowEl.setAttribute('aria-selected',String(on));
+  }
+  if(selectedFavorites.size===0)closeBulkPopover();
+  syncSelectionChrome();
+ }
+ function openBulkCreatePopover(){
+  const en=isEnLang();
+  const ids=filtered.map(h=>h.id).filter(id=>selectedFavorites.has(id));
+  if(!ids.length)return;
+  if(bulkPopoverMode==='create'){closeBulkPopover();return;}
+  bulkPopoverMode='create';
+  favBulkPopover.replaceChildren();
+  favBulkPopover.hidden=false;
+  favBulkNewBtn.setAttribute('aria-expanded','true');
+  favBulkAddBtn.setAttribute('aria-expanded','false');
+  const head=make('div','fav-pop-head');
+  head.append(
+   make('strong','',en?'New Playlist':'Nueva lista'),
+   make('span','fav-pop-pill',en?`${ids.length} selected`:`${ids.length} ${ids.length===1?'seleccionado':'seleccionados'}`)
+  );
+  const form=make('form','fav-pop-form');
+  const input=make('input','fav-pop-input');
+  input.type='text';input.required=true;input.maxLength=70;
+  input.placeholder=en?'Playlist name…':'Nombre de la lista…';
+  input.setAttribute('aria-label',en?'Playlist name':'Nombre de la lista');
+  const acts=make('div','fav-pop-acts');
+  const cancel=make('button','fav-pop-cancel',en?'Cancel':'Cancelar');cancel.type='button';cancel.onclick=closeBulkPopover;
+  const submit=make('button','fav-pop-submit',en?'Create':'Crear');submit.type='submit';
+  acts.append(cancel,submit);
+  form.append(input,acts);
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const name=input.value.trim();
+   if(!name||!desktopPlayer?.createListWithIds)return;
+   const created=desktopPlayer.createListWithIds(name,ids);
+   if(!created)return;
+   exitFavoriteSelection(true);
+   showUndoToast({
+    title:en?`Created «${created.name}»`:`Lista «${created.name}» creada`,
+    subtitle:en?`${created.ids.length} ${created.ids.length===1?'hymn':'hymns'} added`:`${created.ids.length} ${created.ids.length===1?'alabanza agregada':'alabanzas agregadas'}`,
+    onUndo:()=>{
+     desktopPlayer.deleteListById(created.id);
+     showUndoToast({title:en?'Playlist removed':'Lista deshecha',tone:'info',duration:2600});
+    },
+   });
+  };
+  favBulkPopover.append(head,form);
+  requestAnimationFrame(()=>input.focus({preventScroll:true}));
+ }
+ function openBulkPickPopover(){
+  const en=isEnLang();
+  const ids=filtered.map(h=>h.id).filter(id=>selectedFavorites.has(id));
+  if(!ids.length)return;
+  if(bulkPopoverMode==='pick'){closeBulkPopover();return;}
+  bulkPopoverMode='pick';
+  favBulkPopover.replaceChildren();
+  favBulkPopover.hidden=false;
+  favBulkAddBtn.setAttribute('aria-expanded','true');
+  favBulkNewBtn.setAttribute('aria-expanded','false');
+  const head=make('div','fav-pop-head');
+  head.append(
+   make('strong','',en?'Add to Playlist':'Agregar a lista'),
+   make('span','fav-pop-pill',en?`${ids.length} selected`:`${ids.length} ${ids.length===1?'seleccionado':'seleccionados'}`)
+  );
+  favBulkPopover.append(head);
+  const existingLists=desktopPlayer?.getLists?.()||[];
+  if(!existingLists.length){
+   const empty=make('p','fav-pop-empty',en?'You have no playlists yet. Create one with the selected hymns.':'Todavía no tienes listas. Crea una nueva con los himnos seleccionados.');
+   const createNow=make('button','fav-pop-submit is-full',en?'+ Create new playlist':'＋ Crear nueva lista');
+   createNow.type='button';
+   createNow.onclick=()=>{bulkPopoverMode=null;openBulkCreatePopover();};
+   favBulkPopover.append(empty,createNow);
+   return;
+  }
+  const listEl=make('div','fav-pop-list');
+  existingLists.forEach(p=>{
+   const already=ids.filter(id=>p.ids.includes(id)).length;
+   const row=make('button','fav-pop-list-row');
+   row.type='button';
+   const meta=make('span','fav-pop-list-meta');
+   const sub=already===ids.length
+    ?(en?'Already in this list':'Ya están en esta lista')
+    :(en?`${p.ids.length} ${p.ids.length===1?'hymn':'hymns'}`:`${p.ids.length} ${p.ids.length===1?'alabanza':'alabanzas'}`);
+   meta.append(make('strong','',p.name),make('small','',sub));
+   const badge=make('span','fav-pop-list-ico',already===ids.length?'✓':'＋');
+   row.append(meta,badge);
+   row.onclick=()=>{
+    const res=desktopPlayer?.addIdsToList?.(p.id,ids);
+    if(!res)return;
+    exitFavoriteSelection(true);
+    if(!res.addedIds.length){
+     showUndoToast({
+      title:en?`Already in «${res.list.name}»`:`Ya estaban en «${res.list.name}»`,
+      tone:'info',
+      duration:2800,
+     });
+     return;
+    }
+    showUndoToast({
+     title:en?`Added to «${res.list.name}»`:`Agregado a «${res.list.name}»`,
+     subtitle:en?`${res.addedIds.length} ${res.addedIds.length===1?'hymn':'hymns'}`:`${res.addedIds.length} ${res.addedIds.length===1?'alabanza':'alabanzas'}`,
+     onUndo:()=>{
+      desktopPlayer.setListIds(res.list.id,res.prevIds);
+      showUndoToast({title:en?'Changes undone':'Cambios deshechos',tone:'info',duration:2600});
+     },
+    });
+   };
+   listEl.append(row);
+  });
+  favBulkPopover.append(listEl);
+ }
+ function handleBulkDelete(){
+  const en=isEnLang();
+  const idsToRemove=new Set(selectedFavorites);
+  if(!idsToRemove.size)return;
+  const prev=[...favorites];
+  const removedCount=favorites.filter(id=>idsToRemove.has(id)).length;
+  if(!removedCount)return;
+  favorites=favorites.filter(id=>!idsToRemove.has(id));
+  save('ebp-favorites',favorites);
+  window.EBPAuth?.scheduleSync?.();
+  exitFavoriteSelection(false);
+  render(true);
+  updateFavorite();
+  desktopPlayer?.sync();
+  showUndoToast({
+   title:en?`Removed ${removedCount} from Favorites`:(removedCount===1?'Eliminado de Favoritos':`${removedCount} eliminados de Favoritos`),
+   onUndo:()=>{
+    favorites=prev.filter(id=>byId.has(id));
+    save('ebp-favorites',favorites);
+    window.EBPAuth?.scheduleSync?.();
+    render(true);
+    updateFavorite();
+    desktopPlayer?.sync();
+    showUndoToast({title:en?'Restored':'Restaurado',tone:'info',duration:2200});
+   },
+  });
+ }
+ favSelectAllBtn.onclick=()=>{
+  const visibleIds=filtered.map(h=>h.id);
+  const allOn=visibleIds.length>0&&visibleIds.every(id=>selectedFavorites.has(id));
+  if(allOn)selectedFavorites.clear();
+  else visibleIds.forEach(id=>selectedFavorites.add(id));
+  render(true);
+ };
+ favSelectDoneBtn.onclick=()=>exitFavoriteSelection(true);
+ favBulkNewBtn.onclick=openBulkCreatePopover;
+ favBulkAddBtn.onclick=openBulkPickPopover;
+ favBulkDelBtn.onclick=handleBulkDelete;
+ document.addEventListener('pointerdown',e=>{
+  if(bulkPopoverMode&&!favBulkPopover.contains(e.target)&&!favBulkMain.contains(e.target))closeBulkPopover();
+ });
  window.addEventListener('ebp:lists-changed',()=>{if(route==='favoritos'&&favoritesView==='lists')render();});
- masthead.after(favoriteTabs);$('library').append(listsPane);
- function inCollection(h){return route==='favoritos'||(collection==='choruses'?h.id.startsWith('E'):!h.id.startsWith('E'));}
+ masthead.after(indicePills,favoritesBar,favSelectBar);$('library').append(listsPane);
+ function inCollection(h){
+  if(route==='favoritos')return true;
+  if(route==='indice'){
+   if(indiceSection==='todos')return true;
+   if(indiceSection==='himnos')return !h.id.startsWith('E');
+   if(indiceSection==='estribillos')return h.id.startsWith('E')&&Number(h.number)>=1&&Number(h.number)<=26;
+   if(indiceSection==='coritos')return h.id.startsWith('E')&&Number(h.number)>26;
+   return true;
+  }
+  return collection==='choruses'?h.id.startsWith('E'):!h.id.startsWith('E');
+ }
  const shell=make('div','list-shell'),viewport=make('div','list-viewport');
  viewport.id='list-viewport';viewport.setAttribute('aria-label','Lista de alabanzas');
  $('results').before(shell);shell.append(viewport);viewport.append($('results'));
@@ -261,8 +565,34 @@
  categoryStrip.addEventListener('click',e=>{if(suppressChipClick){e.preventDefault();e.stopImmediatePropagation();suppressChipClick=false;}},true);
  categoryStrip.addEventListener('keydown',e=>{if(e.target!==categoryStrip)return;if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();if(e.key==='Home'||e.key==='End')categoryStrip.scrollTo({left:e.key==='Home'?0:categoryStrip.scrollWidth,behavior:'smooth'});else categoryStrip.scrollBy({left:e.key==='ArrowLeft'?-250:250,behavior:'smooth'});}});
  function updateFavorite(){const on=favorites.includes(active);bookmark($('favorite'),on);$('favorite').setAttribute('aria-pressed',String(on));$('favorite').setAttribute('aria-label',on?'Quitar marcador':'Guardar marcador');$('favorite-count').textContent=favorites.length?String(favorites.length):'';syncMobileMenu();}
- function toggle(id){favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];save('ebp-favorites',favorites);window.EBPAuth?.scheduleSync?.();render(true);updateFavorite();}
- window.addEventListener('ebp:sync-updated',()=>{const next=read('ebp-favorites',[]);favorites=Array.isArray(next)?next.filter(id=>byId.has(id)):[];render(true);updateFavorite();});
+ function toggle(id,opts={}){
+  const existed=favorites.includes(id);
+  const prev=[...favorites];
+  favorites=existed?favorites.filter(x=>x!==id):[...favorites,id];
+  save('ebp-favorites',favorites);
+  window.EBPAuth?.scheduleSync?.();
+  render(true);
+  updateFavorite();
+  if(existed&&opts.undoToast){
+   const en=isEnLang();
+   const h=byId.get(id);
+   const sub=h?`${h.id.startsWith('E')?`E${h.number}`:`#${h.number}`} · ${h.title}`:'';
+   showUndoToast({
+    title:en?'Removed from Favorites':'Eliminado de Favoritos',
+    subtitle:sub,
+    onUndo:()=>{
+     favorites=prev.filter(x=>byId.has(x));
+     save('ebp-favorites',favorites);
+     window.EBPAuth?.scheduleSync?.();
+     render(true);
+     updateFavorite();
+     desktopPlayer?.sync();
+     showUndoToast({title:en?'Restored':'Restaurado',tone:'info',duration:2200});
+    },
+   });
+  }
+ }
+ window.addEventListener('ebp:sync-updated',()=>{const next=read('ebp-favorites',[]);favorites=Array.isArray(next)?next.filter(id=>byId.has(id)):[];if(selectingFavorites){selectedFavorites=new Set([...selectedFavorites].filter(id=>favorites.includes(id)));if(!favorites.length)exitFavoriteSelection(false);}render(true);updateFavorite();});
  function chips(){
   const source=data.filter(h=>(route!=='favoritos'||favorites.includes(h.id))&&inCollection(h));
   const available=[...new Set(source.flatMap(h=>h.categories))].sort((a,b)=>a.localeCompare(b,'es'));
@@ -274,58 +604,118 @@
  }
  function render(preserve=false){
   const previousScroll=window.scrollY;
-  const isFavorites=route==='favoritos',isLists=isFavorites&&favoritesView==='lists';$('library').classList.toggle('favorites-view',isFavorites);$('library').classList.toggle('lists-view',isLists);$('library').classList.toggle('index-view',route==='indice');favoriteTabs.hidden=!isFavorites;listsPane.hidden=!isLists;document.querySelector('.catalog-tabs').hidden=isFavorites;chipBar.hidden=isFavorites||route==='indice';
-  favoriteTabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.favoritesView===favoritesView)));
+  const en=isEnLang();
+  const isFavorites=route==='favoritos',isLists=isFavorites&&favoritesView==='lists';
+  if((!isFavorites||isLists||!favorites.length)&&selectingFavorites){selectingFavorites=false;selectedFavorites.clear();lastSelectedIdx=-1;closeBulkPopover();favBulkDock.hidden=true;document.body.classList.remove('has-fav-bulk-dock');}
+  $('library').classList.toggle('favorites-view',isFavorites);$('library').classList.toggle('lists-view',isLists);$('library').classList.toggle('index-view',route==='indice');$('library').classList.toggle('is-selecting-favorites',selectingFavorites);
+  indicePills.hidden=route!=='indice';
+  if(route==='indice'){
+   indicePills.querySelectorAll('.indice-pill').forEach(b=>{
+    const sec=INDICE_SECTIONS.find(s=>s.id===b.dataset.indiceSection);
+    const on=b.dataset.indiceSection===indiceSection;
+    if(sec)b.textContent=en?sec.en:sec.es;
+    b.classList.toggle('is-active',on);
+    b.setAttribute('aria-selected',String(on));
+   });
+  }
+  favoritesBar.hidden=!isFavorites||selectingFavorites;
+  favSelectBar.hidden=!(isFavorites&&!isLists&&selectingFavorites);
+  favSelectTrigger.hidden=isLists||favorites.length===0;
+  const selLbl=favSelectTrigger.querySelector('[data-fav-select-lbl]');
+  if(selLbl)selLbl.textContent=en?'Select':'Seleccionar';
+  listsPane.hidden=!isLists;document.querySelector('.catalog-tabs').hidden=isFavorites;chipBar.hidden=isFavorites||route==='indice';
+  favoriteTabs.querySelectorAll('button').forEach(b=>{
+   b.textContent=en?(b.dataset.labelEn||b.textContent):(b.dataset.labelEs||b.textContent);
+   b.setAttribute('aria-pressed',String(b.dataset.favoritesView===favoritesView));
+  });
   if(isFavorites){
    let listCount=0;try{const raw=JSON.parse(localStorage.getItem('ebp-lists')||'[]');if(Array.isArray(raw))listCount=raw.length;}catch{}
-   $('catalog-title').textContent=isLists?'Listas':'Favoritos';
-   $('catalog-description').textContent=isLists?(listCount?`${listCount} ${listCount===1?'lista':'listas'}`:'Organiza tus alabanzas en listas.'):`${favorites.length} ${favorites.length===1?'alabanza guardada':'alabanzas guardadas'}`;
+   $('catalog-title').textContent=isLists?(en?'Playlists':'Listas'):(en?'Favorites':'Favoritos');
+   $('catalog-description').textContent=isLists?(listCount?(en?`${listCount} ${listCount===1?'playlist':'playlists'}`:`${listCount} ${listCount===1?'lista':'listas'}`):(en?'Organize your hymns into playlists.':'Organiza tus alabanzas en listas.')):(en?`${favorites.length} ${favorites.length===1?'saved hymn':'saved hymns'}`:`${favorites.length} ${favorites.length===1?'alabanza guardada':'alabanzas guardadas'}`);
    if($('reader').hidden)document.title=`${$('catalog-title').textContent} — El Buen Pastor`;
   }
-  if(isLists){desktopPlayer?.mountLists(listsContent);if(!listsPane.querySelector('.end-verse'))listsPane.append(endVerse());updateFavorite();return;}
+  if(isLists){desktopPlayer?.mountLists(listsContent);if(!listsPane.querySelector('.end-verse'))listsPane.append(endVerse());updateFavorite();syncSelectionChrome();return;}
   let source=data.filter(h=>(!isFavorites||favorites.includes(h.id))&&inCollection(h));
   const rawQuery=$('search').value.trim(),q=window.EBPSearch.normalize(rawQuery),matches=searchHymns(rawQuery,{field:fieldSelect.value}),allowed=new Set(source.filter(h=>(!$('category').value||h.categories.includes($('category').value))&&(!$('audio-only').checked||h.hasAudio)).map(h=>h.id)),details=new Map(matches.map(m=>[m.hymn.id,m]));filtered=matches.filter(m=>allowed.has(m.hymn.id)).map(m=>m.hymn);
   if(!q&&route==='indice')filtered.sort((a,b)=>norm(a.title).replace(/^[^a-z0-9]+/,'').localeCompare(norm(b.title).replace(/^[^a-z0-9]+/,''),'es'));
   else if(!q)filtered.sort((a,b)=>Number(a.id.startsWith('E'))-Number(b.id.startsWith('E'))||a.number-b.number);
+  const indiceHeadingMap={
+   todos:en?'Alphabetical General Index':'Índice alfabético general',
+   himnos:en?'Alphabetical Index of Hymns':'Índice alfabético de himnos',
+   estribillos:en?'Alphabetical Index of Refrain Choruses':'Índice alfabético de estribillos',
+   coritos:en?'Alphabetical Index of Short Choruses':'Índice alfabético de coritos',
+  };
+  const activeIndiceHeading=indiceHeadingMap[indiceSection]||indiceHeadingMap.todos;
   $('alphabet').hidden=route!=='indice'||!!q;$('alphabet').replaceChildren();
   if(route==='indice'&&!q){
    const available=new Set(filtered.map(initial));
-   ['#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].forEach(l=>{const b=make('button','',l);b.disabled=l!=='#'&&!available.has(l);b.setAttribute('aria-label',l==='#'?'Volver al título del índice':`Ir a la letra ${l}`);if(l==='#'){b.setAttribute('aria-controls','index-section-title');b.title=collection==='choruses'?'Volver al título de estribillos':'Volver al título de himnos';}b.onclick=()=>{const heading=l==='#'?$('results').querySelector('.index-section-title'):[...$('results').querySelectorAll('.letter-heading')].find(e=>e.textContent===l);if(heading){jumpTo(heading);if(l==='#')heading.focus({preventScroll:true});syncScroll();}};$('alphabet').append(b);});
+   ['#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].forEach(l=>{const b=make('button','',l);b.disabled=l!=='#'&&!available.has(l);b.setAttribute('aria-label',l==='#'?'Volver al título del índice':`Ir a la letra ${l}`);if(l==='#'){b.setAttribute('aria-controls','index-section-title');b.title=activeIndiceHeading;}b.onclick=()=>{const heading=l==='#'?$('results').querySelector('.index-section-title'):[...$('results').querySelectorAll('.letter-heading')].find(e=>e.textContent===l);if(heading){jumpTo(heading);if(l==='#')heading.focus({preventScroll:true});syncScroll();}};$('alphabet').append(b);});
   }
   page=Math.max(0,Math.min(page,Math.ceil(filtered.length/35)-1));
   $('count').textContent=`${filtered.length} ${filtered.length===1?'alabanza':'alabanzas'}`;
   searchHint.textContent=q?(filtered.length?'Resultados ordenados por relevancia: número y título primero, después la letra.':'No hay coincidencias con los filtros actuales. Prueba menos palabras o busca en todo el himnario.'):'Escribe un número, un título o una frase. No necesitas poner acentos.';
   searchHint.hidden=!q;
-  document.querySelectorAll('[data-collection]').forEach(b=>b.setAttribute('aria-pressed',String(collection===b.dataset.collection)));
+  document.querySelectorAll('[data-collection]').forEach(b=>b.setAttribute('aria-pressed',String(route!=='indice'&&collection===b.dataset.collection)));
   $('results').replaceChildren();
-  if(route==='indice'){const indexTitle=make('h2','index-section-title',collection==='choruses'?'Índice alfabético de estribillos':'Índice alfabético de himnos');indexTitle.id='index-section-title';indexTitle.tabIndex=-1;$('results').append(indexTitle);$('alphabet').setAttribute('aria-label',collection==='choruses'?'Letras del índice de estribillos':'Letras del índice de himnos');}
+  if(route==='indice'){const indexTitle=make('h2','index-section-title',activeIndiceHeading);indexTitle.id='index-section-title';indexTitle.tabIndex=-1;$('results').append(indexTitle);$('alphabet').setAttribute('aria-label',activeIndiceHeading);}
   if(!filtered.length)$('results').append(make('p','empty',route==='favoritos'&&!favorites.length?'Tu colección empieza con una alabanza. Guarda tus himnos con el marcador y encuéntralos aquí.':'No encontramos alabanzas con estos filtros. Prueba otro título, número o frase.'));
   shell.classList.toggle('index-layout',route==='indice'&&!q);scrubber.hidden=(route==='indice'&&!q)||filtered.length<2;
-  let lastLetter='';filtered.forEach(h=>{
+  let lastLetter='';filtered.forEach((h,rowIdx)=>{
    const first=initial(h);if(route==='indice'&&!q&&first!==lastLetter){$('results').append(make('h2','letter-heading',first));lastLetter=first;}
-   const row=make('div','row'),open=make('a','open-hymn');open.href=`/himnos/${encodeURIComponent(h.id)}`;open.dataset.id=h.id;open.setAttribute('aria-label',`Leer ${h.id}: ${h.title}`);open.append(make('span','num',route==='indice'?String(h.number):h.id));
+   const isSel=selectingFavorites&&selectedFavorites.has(h.id);
+   const row=make('div',`row${selectingFavorites?' is-selecting':''}${isSel?' is-selected':''}`);
+   if(isFavorites)row.dataset.favId=h.id;
+   if(selectingFavorites)row.setAttribute('aria-selected',String(isSel));
+   if(selectingFavorites){
+    const checkBtn=make('button','fav-check-btn');
+    checkBtn.type='button';
+    checkBtn.setAttribute('aria-label',`${isSel?(en?'Deselect':'Quitar selección'):(en?'Select':'Seleccionar')} ${h.title}`);
+    checkBtn.innerHTML='<span class="fav-check-circle" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.8 17 19 7.5"/></svg></span>';
+    checkBtn.onclick=e=>{e.stopPropagation();toggleSelectedFavorite(h.id,rowIdx,e.shiftKey);};
+    row.append(checkBtn);
+   }
+   const numText=route==='indice'?(indiceSection==='todos'?h.id:String(h.number)):h.id;
+   const open=make('a','open-hymn');open.href=`/himnos/${encodeURIComponent(h.id)}`;open.dataset.id=h.id;open.setAttribute('aria-label',`Leer ${h.id}: ${h.title}`);open.append(make('span','num',numText));
    const info=make('span','info');info.append(make('span','title',h.title),make('span','preview',h.categories.join(' · ')||(h.id.startsWith('E')?'Estribillo':'Himno')));open.append(info);
    if(q){const detail=details.get(h.id);highlighted(info.querySelector('.title'),h.title,rawQuery);info.append(make('span','match-kind',detail.kind));if(detail.snippet){const excerpt=make('span','match-snippet');highlighted(excerpt,detail.snippet,rawQuery);info.append(excerpt);}}
    if(h.hasAudio){const badge=make('span','has-audio','♪');badge.setAttribute('aria-label','Audio disponible');open.append(badge);}
-   open.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();sequence=filtered.map(x=>x.id);show(h.id,open);};const fav=make('button','fav');bookmark(fav,favorites.includes(h.id));fav.setAttribute('aria-label',`Marcador: ${h.title}`);fav.setAttribute('aria-pressed',String(favorites.includes(h.id)));fav.onclick=()=>{toggle(h.id);desktopPlayer?.sync();};
-   if(h.hasAudio){const coverButton=make('button','track-cover'),coverImage=make('img','');coverButton.dataset.trackId=h.id;coverButton.setAttribute('aria-label',`Reproducir ${h.id}: ${h.title}`);coverImage.src='/images/hymn-cover.png';coverImage.alt='';coverImage.width=64;coverImage.height=64;coverImage.loading='lazy';coverButton.append(coverImage,make('span','track-play-symbol','▶'));coverButton.onclick=()=>desktopPlayer?.playFromList(h.id,filtered.map(x=>x.id));row.append(coverButton);}else row.append(make('span','track-cover-placeholder'));
+   open.onclick=e=>{
+    if(selectingFavorites){e.preventDefault();toggleSelectedFavorite(h.id,rowIdx,e.shiftKey);return;}
+    if(isFavorites&&e.shiftKey){e.preventDefault();enterFavoriteSelection(h.id);return;}
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();sequence=filtered.map(x=>x.id);show(h.id,open);
+   };
+   const fav=make('button','fav');bookmark(fav,favorites.includes(h.id));fav.setAttribute('aria-label',`Marcador: ${h.title}`);fav.setAttribute('aria-pressed',String(favorites.includes(h.id)));fav.onclick=()=>{toggle(h.id,{undoToast:isFavorites});desktopPlayer?.sync();};
+   if(h.hasAudio){const coverButton=make('button','track-cover'),coverImage=make('img','');coverButton.dataset.trackId=h.id;coverButton.setAttribute('aria-label',`Reproducir ${h.id}: ${h.title}`);coverImage.src='/images/hymn-cover.png';coverImage.alt='';coverImage.width=64;coverImage.height=64;coverImage.loading='lazy';coverButton.append(coverImage,make('span','track-play-symbol','▶'));coverButton.onclick=e=>{if(selectingFavorites){e.stopPropagation();toggleSelectedFavorite(h.id,rowIdx,e.shiftKey);return;}desktopPlayer?.playFromList(h.id,filtered.map(x=>x.id));};row.append(coverButton);}else row.append(make('span','track-cover-placeholder'));
+   if(isFavorites&&!selectingFavorites){
+    let holdTimer=0;
+    const cancelHold=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=0;}};
+    row.addEventListener('pointerdown',e=>{
+     if(e.pointerType==='mouse'||e.target.closest('button'))return;
+     holdTimer=setTimeout(()=>{holdTimer=0;enterFavoriteSelection(h.id);},460);
+    },{passive:true});
+    row.addEventListener('pointerup',cancelHold,{passive:true});
+    row.addEventListener('pointermove',cancelHold,{passive:true});
+    row.addEventListener('pointercancel',cancelHold,{passive:true});
+   }
    row.append(open,fav);$('results').append(row);
   });
   $('results').append(endVerse());
   range.max=String(Math.max(0,filtered.length-1));firstLabel.textContent=filtered[0]?.id||'';lastLabel.textContent=filtered.at(-1)?.id||'';
   if(preserve)window.scrollTo({top:previousScroll,behavior:'instant'});else if(previousScroll>$('library').offsetTop)jumpTo($('library'));
-  updateFavorite();syncScroll();desktopPlayer?.sync();
+  updateFavorite();syncScroll();syncSelectionChrome();desktopPlayer?.sync();
  }
  const pathForRoute=r=>r==='himnos'?'/himnos':r==='indice'?'/indice':r==='favoritos'?'/favoritos':'/';
  const pathForHymn=id=>`/himnos/${encodeURIComponent(id)}`;
  const notifyRoute=()=>window.dispatchEvent(new CustomEvent('ebp:routechange',{detail:{route,path:location.pathname}}));
  function navigate(next,reset=true){
   route=['inicio','himnos','indice','favoritos'].includes(next)?next:'inicio';
-  if(reset){page=0;letter='';collection='hymns';favoritesView='favorites';fieldSelect.value='all';$('search').value='';$('quick-search').value='';$('category').value='';$('audio-only').checked=false;$('advanced-filters').hidden=true;$('filter-toggle').setAttribute('aria-expanded','false');}
+  if(reset){page=0;letter='';collection='hymns';indiceSection='todos';favoritesView='favorites';exitFavoriteSelection(false);fieldSelect.value='all';$('search').value='';$('quick-search').value='';$('category').value='';$('audio-only').checked=false;$('advanced-filters').hidden=true;$('filter-toggle').setAttribute('aria-expanded','false');}
+  else if(route!=='favoritos'){exitFavoriteSelection(false);}
   $('home-view').hidden=route!=='inicio';$('library').hidden=route==='inicio';clearBootGuard();
   const titles={himnos:['EL HIMNARIO','Himnos y alabanzas','Un canto para cada momento de nuestra fe.'],indice:['DE LA A A LA Z','Índice alfabético','Encuentra por su título las alabanzas de siempre.'],favoritos:['TU COLECCIÓN','Alabanzas del corazón','Tus himnos favoritos, siempre a mano en este navegador.']};
   const t=titles[route]||titles.himnos;$('section-label').textContent=t[0];$('catalog-title').textContent=t[1];$('catalog-description').textContent=t[2];
-  const tabs=document.querySelector('.catalog-tabs'),hymnsTab=tabs.querySelector('[data-collection="hymns"]'),chorusesTab=tabs.querySelector('[data-collection="choruses"]');chorusesTab.textContent='Estribillos';tabs.append(hymnsTab,chorusesTab);
+  const tabs=document.querySelector('.catalog-tabs'),hymnsTab=tabs.querySelector('[data-collection="hymns"]'),chorusesTab=tabs.querySelector('[data-collection="choruses"]'),idxTab=$('tab-indice-unified');chorusesTab.textContent='Estribillos';if(idxTab)tabs.append(hymnsTab,chorusesTab,idxTab);else tabs.append(hymnsTab,chorusesTab);
   const navActive=route==='indice'?'himnos':route;
   document.querySelectorAll('[data-page]').forEach(a=>{a.classList.toggle('active',a.dataset.page===navActive);if(a.dataset.page===navActive)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
   document.title=`${route==='inicio'?'Himnario digital':t[1]} — El Buen Pastor`;chips();render();notifyRoute();
@@ -435,11 +825,12 @@
   const projSvg='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18M4 3v13h16V3M12 16v5m-4 0 4-3 4 3"/><path d="m10 7 5 3-5 3Z"/></svg>';
   const shareSvg='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>';
   const playSvg='<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7Z"/></svg>';
+  const enMob=isEnLang();
   menu.innerHTML=`
-   <div class="mob-menu-react" role="group" aria-label="Reacciones y comentarios">
-    <button type="button" class="mob-menu-chip${liked?' is-active':''}" data-mob="like" aria-pressed="${liked}">${icoUp}${info.signedIn?`<span>${info.likesCount||0}</span>`:'<span>Me gusta</span>'}</button>
-    <button type="button" class="mob-menu-chip${disliked?' is-active':''}" data-mob="dislike" aria-pressed="${disliked}" aria-label="No me gusta">${icoDn}${showAdm?`<span class="mob-admin-badge">${info.dislikesCount}</span>`:''}</button>
-    <button type="button" class="mob-menu-chip" data-mob="cmt">${icoCmt}${info.signedIn?`<span>${info.commentsCount||0}</span>`:'<span>Comentar</span>'}</button>
+   <div class="mob-menu-react" role="group" aria-label="${enMob?'Reactions and Community':'Reacciones y Comunidad'}">
+    <button type="button" class="mob-menu-chip${liked?' is-active':''}" data-mob="like" aria-pressed="${liked}">${icoUp}${info.signedIn?`<span>${info.likesCount||0}</span>`:`<span>${enMob?'Like':'Me gusta'}</span>`}</button>
+    <button type="button" class="mob-menu-chip${disliked?' is-active':''}" data-mob="dislike" aria-pressed="${disliked}" aria-label="${enMob?'Dislike':'No me gusta'}">${icoDn}${showAdm?`<span class="mob-admin-badge">${info.dislikesCount}</span>`:''}</button>
+    <button type="button" class="mob-menu-chip" data-mob="cmt">${icoCmt}<span>${enMob?'Community':'Comunidad'}</span></button>
    </div>
    <div class="mob-menu-list">
     ${showAudioRow?`<button type="button" class="mob-menu-item is-accent" data-mob="audio"><span class="mm-ico">${playSvg}</span><span class="mm-lbl">${audioLabel}</span></button>`:''}
@@ -469,7 +860,7 @@
  window.addEventListener('ebp:community-change',syncMobileMenu);
  window.addEventListener('ebp:audio-dock-change',syncMobileMenu);
  function show(id,trigger,fromHistory=false){
-  const h=byId.get(id);if(!h)return;pageFlip?.cancel();const wasReading=!$('reader').hidden;active=id;if(trigger)opener=trigger;
+  const h=byId.get(id);if(!h)return;exitFavoriteSelection(false);pageFlip?.cancel();const wasReading=!$('reader').hidden;active=id;if(trigger)opener=trigger;
   if(!wasReading){if(fromHistory&&route==='inicio')collection=id.startsWith('E')?'choruses':'hymns';readerReturn={route:fromHistory&&route==='inicio'?'himnos':route,scroll:window.scrollY};}
   const labelText=`${id.startsWith('E')?'Estribillo':'Himno'} ${h.number}`;
   $('number').textContent=labelText;$('title').textContent=h.title;$('meta').textContent=[h.author,h.reference,...h.categories].filter(Boolean).join(' · ');
@@ -629,7 +1020,7 @@
  if($('reader-focus-theme'))$('reader-focus-theme').onclick=()=>{$('theme').click();syncReaderThemeIcon();pokeFocusBar();};
  if($('reader-open-customize'))$('reader-open-customize').onclick=()=>{setFocusMode(false);closeTextSettings();window.EBPCustomizeReading?.open?.();};
  $('reader-font-reset').onclick=()=>resetTypography();
- window.addEventListener('ebp:langchange',()=>syncTypographyControls());
+ window.addEventListener('ebp:langchange',()=>{syncTypographyControls();syncMobileMenu();if(route==='indice'||route==='favoritos')render(true);});
  $('reader-text-close').onclick=()=>closeTextSettings(true);
  $('reader-text').onclick=(e)=>{if(!$('reader-text-settings').hidden){closeTextSettings();return;}setFocusMode(false);window.EBPHymnComments?.closeSheet?.();$('reader-text-settings').hidden=false;document.body.classList.add('reader-appearance-open');$('reader-text').setAttribute('aria-expanded','true');$('reader-text').classList.add('is-active');syncTypographyControls();if(e&&e.detail===0)$('reader-font-size').focus({preventScroll:true});else $('reader-text').blur();};$('reader-font-size').oninput=e=>setFontSize(Number(e.target.value));
  const pixels=$('reader-font-pixels');pixels.oninput=()=>{const value=pixels.valueAsNumber;if(value>=minFontSize&&value<=maxFontSize)setFontSize(value);};const commitPixels=()=>setFontSize(pixels.value.trim()?pixels.valueAsNumber:size);pixels.onchange=commitPixels;pixels.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commitPixels();}};
@@ -707,5 +1098,5 @@
   }
  });
  window.EBPNav={go:p=>goClean(p)};
- window.addEventListener('popstate',resolveRoute);window.addEventListener('hashchange',resolveRoute);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mobMenuOpen&&!document.querySelector('dialog[open]')){e.preventDefault();setMobMenu(false);$('mob-menu-fab')?.focus({preventScroll:true});}else if(e.key==='Escape'&&!$('reader-text-settings').hidden&&!document.querySelector('dialog[open]')){e.preventDefault();closeTextSettings(true);}else if(e.key==='Escape'&&focusMode&&!$('reader').hidden&&!document.querySelector('dialog[open]')){e.preventDefault();setFocusMode(false);$('reader-focus')?.focus({preventScroll:true});}else if(e.key==='Escape'&&$('reader').hidden&&!$('advanced-filters').hidden){e.preventDefault();$('advanced-filters').hidden=true;$('filter-toggle').setAttribute('aria-expanded','false');$('filter-toggle').focus({preventScroll:true});}if(e.key==='/'&&$('reader').hidden&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();goClean('/himnos');$('search').focus();}});window.addEventListener('DOMContentLoaded',()=>{desktopPlayer=window.EBPAudio.create({data,onRead:id=>show(id),onFavorite:toggle,isFavorite:id=>favorites.includes(id)});window.EBPApp={playHymn:id=>{if(!desktopPlayer||!byId.get(id)?.hasAudio)return false;desktopPlayer.playFromList(id,[id]);return true;},openHymn:id=>show(id),getCurrentHymn:()=>(!$('reader').hidden&&active)?(byId.get(active)||null):null,getTypography:()=>getTypographyState(),setTypography:patch=>setTypography(patch),resetTypography:()=>resetTypography(),computeAutoFitPx:(lines,w,opts)=>computeAutoFitPx(lines,w,opts),setFocusMode:on=>setFocusMode(on),openCustomizeReading:()=>{setFocusMode(false);closeTextSettings();window.EBPCustomizeReading?.open?.();},hasAudio:id=>!!byId.get(id)?.hasAudio,isPlaying:id=>{const a=$('audio'),h=byId.get(id);return!!(a&&h&&!a.paused&&a.currentSrc&&a.currentSrc.includes(encodeURIComponent(h.audioFile)));}};pageFlip=window.EBPPageFlip.create({root:$('reader'),neighbor:direction=>sequence[sequence.indexOf(active)+direction],preview:readingPreview,onNavigate:id=>show(id)});resolveRoute();});
+ window.addEventListener('popstate',resolveRoute);window.addEventListener('hashchange',resolveRoute);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&bulkPopoverMode){e.preventDefault();closeBulkPopover();}else if(e.key==='Escape'&&selectingFavorites&&!document.querySelector('dialog[open]')){e.preventDefault();exitFavoriteSelection(true);}else if(e.key==='Escape'&&mobMenuOpen&&!document.querySelector('dialog[open]')){e.preventDefault();setMobMenu(false);$('mob-menu-fab')?.focus({preventScroll:true});}else if(e.key==='Escape'&&!$('reader-text-settings').hidden&&!document.querySelector('dialog[open]')){e.preventDefault();closeTextSettings(true);}else if(e.key==='Escape'&&focusMode&&!$('reader').hidden&&!document.querySelector('dialog[open]')){e.preventDefault();setFocusMode(false);$('reader-focus')?.focus({preventScroll:true});}else if(e.key==='Escape'&&$('reader').hidden&&!$('advanced-filters').hidden){e.preventDefault();$('advanced-filters').hidden=true;$('filter-toggle').setAttribute('aria-expanded','false');$('filter-toggle').focus({preventScroll:true});}if(e.key==='/'&&$('reader').hidden&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();goClean('/himnos');$('search').focus();}});window.addEventListener('DOMContentLoaded',()=>{desktopPlayer=window.EBPAudio.create({data,onRead:id=>show(id),onFavorite:toggle,isFavorite:id=>favorites.includes(id)});window.EBPApp={playHymn:id=>{if(!desktopPlayer||!byId.get(id)?.hasAudio)return false;desktopPlayer.playFromList(id,[id]);return true;},openHymn:id=>show(id),getCurrentHymn:()=>(!$('reader').hidden&&active)?(byId.get(active)||null):null,getTypography:()=>getTypographyState(),setTypography:patch=>setTypography(patch),resetTypography:()=>resetTypography(),computeAutoFitPx:(lines,w,opts)=>computeAutoFitPx(lines,w,opts),setFocusMode:on=>setFocusMode(on),openCustomizeReading:()=>{setFocusMode(false);closeTextSettings();window.EBPCustomizeReading?.open?.();},hasAudio:id=>!!byId.get(id)?.hasAudio,isPlaying:id=>{const a=$('audio'),h=byId.get(id);return!!(a&&h&&!a.paused&&a.currentSrc&&a.currentSrc.includes(encodeURIComponent(h.audioFile)));}};pageFlip=window.EBPPageFlip.create({root:$('reader'),neighbor:direction=>sequence[sequence.indexOf(active)+direction],preview:readingPreview,onNavigate:id=>show(id)});resolveRoute();});
 })();

@@ -1,9 +1,12 @@
 /* =========================================================================
-   EBP Web Hymn Community — Concept 22 Left Rail + Right Slide-Over Glass Sheet
-   1:1 synced with iOS & Android app (verseId = "hymn-<slug>")
+   EBP Web Hymn Community — Concept 22 Left Rail + 3-Channel Community Chat Sheet
+   1:1 synced with iOS v2.1.0 & Cloudflare Worker:
+   - Per-hymn Likes (1) & Dislikes (-1, Admin-only count) via `/hymns/:slug/*`
+     with exact YouTube-style cuff-less ThumbIcon + 8-Spark Radial Like Burst
+   - Live 3-Channel Church Community Chat (`church-testimonios`, `church-himnos`,
+     `church-oracion`) via `/verses/:channelId/comments` with automatic hymn
+     pre-tagging (`[Himno #364]`), clickable Hymn Slip cards, and `+ Himno` picker
    - Zero Worker API calls while signed out (strict login-only gate)
-   - Real Likes (1), Dislikes (-1, with Admin-only count), and Threaded Comments
-   - Exact EBP App YouTube-style cuff-less ThumbIcon + 8-Spark Radial Like Burst
    ========================================================================= */
 (() => {
   'use strict';
@@ -11,6 +14,8 @@
   const API_BASE = 'https://ebp-himnario-sync.himnario.workers.dev';
   const AVATAR_PREFIX = 'https://audio.himnarioebp.com/';
   const SUMMARY_CACHE_MS = 30_000;
+  const CHANNELS = ['church-testimonios', 'church-himnos', 'church-oracion'];
+  const HYMN_TAG_PREFIX_RE = /^\s*\[(?:Himno|Hymn|Coro|Chorus)\s*#?\s*(E?\d+(?:\s*[A-Za-z])?)\]\s*/i;
 
   const THUMB_PATH = 'M3.8 10.6C2.8 11 2.2 11.9 2.2 13V18.2C2.2 19.5 3.1 20.6 4.4 20.8L7.4 21.4C9 21.8 10.8 22 12.8 22H17.4C19.1 22 20.4 20.9 20.7 19.3C20.8 18.7 20.7 18.1 20.4 17.6C21.3 17.1 21.9 16.2 21.9 15.1C21.9 14.2 21.5 13.5 20.9 12.9C21.6 12.3 22 11.3 21.8 10.2C21.6 8.8 20.4 7.8 18.9 7.8H14.8C15.3 6.2 15.6 4.4 15.3 3.1C15 1.9 14.1 1.3 12.9 1.3C12.1 1.3 11.5 1.8 11.2 2.6C10.4 5 8.8 7.7 6.3 9.5C5.4 10.1 4.6 10.4 3.8 10.6Z';
 
@@ -29,23 +34,44 @@
   const HEART_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
   const HEART_FILLED_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
   const COMMENT_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+  const EXPAND_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>';
 
   const TEXT = {
     es: {
       likeBtn: 'Me gusta',
       dislikeBtn: 'No me gusta',
-      commentsBtn: 'Comentarios',
-      eyebrow: 'COMUNIDAD',
-      heading: 'Reflexiones',
+      commentsBtn: 'Comunidad',
+      eyebrow: 'COMUNIDAD EBP',
+      heading: 'Comunidad y Testimonios',
+      openFullPage: 'Abrir página completa',
+      channels: {
+        'church-testimonios': 'Testimonios',
+        'church-himnos': 'Himnos',
+        'church-oracion': 'Peticiones',
+      },
+      prompts: {
+        'church-testimonios': 'Comparte un testimonio o motivo de gratitud con la iglesia.',
+        'church-himnos': 'Comparte qué alabanza te fortaleció hoy o etiqueta un himno.',
+        'church-oracion': 'Comparte una petición para que la hermandad ore contigo.',
+      },
+      placeholders: {
+        'church-testimonios': 'Comparte un testimonio o agradecimiento…',
+        'church-himnos': 'Comparte una reflexión sobre este himno…',
+        'church-oracion': 'Escribe tu petición de oración…',
+      },
       sortNewest: 'Recientes',
-      sortTop: 'Destacados',
-      signInPrompt: 'Inicia sesión para dar me gusta, valorar y ver o publicar reflexiones en esta alabanza.',
+      sortTop: 'Populares',
+      signInPrompt: 'Inicia sesión para dar me gusta y participar en el chat de Comunidad con la hermandad.',
       signInCta: 'Iniciar sesión',
-      ugcPrompt: 'Para comentar, confirma que compartirás con respeto, sin enlaces externos ni lenguaje ofensivo.',
+      ugcPrompt: 'Para participar en Comunidad, confirma que compartirás con respeto, sin enlaces externos ni lenguaje ofensivo.',
       ugcAccept: 'Aceptar normas',
-      verifyPrompt: 'Verifica tu correo electrónico para poder dar me gusta o comentar.',
+      verifyPrompt: 'Verifica tu correo electrónico para poder dar me gusta o participar en Comunidad.',
       verifyCta: 'Ir a mi cuenta',
-      placeholder: 'Comparte una reflexión o testimonio sobre esta alabanza…',
+      tagHymnBtn: '+ Himno',
+      tagPickerPlaceholder: 'Buscar himno o estribillo por número o título…',
+      tagRemoveAria: 'Quitar himno etiquetado',
+      hymnLabel: n => `Himno #${n}`,
+      chorusLabel: n => `Coro ${n}`,
       replyPlaceholder: 'Escribe una respuesta…',
       postBtn: 'Publicar',
       postingBtn: 'Publicando…',
@@ -58,36 +84,56 @@
       deleteBtn: 'Eliminar',
       reportBtn: 'Reportar',
       reportedMsg: 'Reporte enviado para revisión.',
-      deletedMsg: 'Comentario eliminado.',
-      updatedMsg: 'Comentario actualizado.',
-      loading: 'Cargando reflexiones…',
-      empty: 'Aún no hay comentarios en esta alabanza. ¡Sé el primero en compartir una reflexión!',
-      loadMore: 'Cargar más comentarios',
+      deletedMsg: 'Mensaje eliminado.',
+      updatedMsg: 'Mensaje actualizado.',
+      loading: 'Cargando comunidad…',
+      empty: 'Aún no hay mensajes en este canal. ¡Sé el primero en compartir!',
+      loadMore: 'Cargar más mensajes',
       wordsLeft: n => `${n} / 100 palabras`,
       errLimit: 'Máximo 100 palabras (1,000 caracteres).',
       errContent: 'Solo texto sin enlaces externos ni lenguaje inapropiado.',
-      errDuplicate: 'Ya publicaste ese comentario hace un momento.',
+      errDuplicate: 'Ya publicaste ese mensaje hace un momento.',
       errRate: 'Has publicado muy rápido. Espera un momento e inténtalo de nuevo.',
       errGeneric: 'No pudimos completar esta acción ahora mismo.',
-      errLoad: 'No se pudieron cargar los comentarios en este momento.',
-      confirmDelete: '¿Eliminar este comentario?',
-      confirmReport: '¿Reportar este comentario para revisión de administración?',
+      errLoad: 'No se pudieron cargar los mensajes en este momento.',
+      confirmDelete: '¿Eliminar este mensaje?',
+      confirmReport: '¿Reportar este mensaje para revisión de administración?',
     },
     en: {
       likeBtn: 'Like',
       dislikeBtn: 'Dislike',
-      commentsBtn: 'Comments',
-      eyebrow: 'COMMUNITY',
-      heading: 'Reflections',
+      commentsBtn: 'Community',
+      eyebrow: 'EBP COMMUNITY',
+      heading: 'Community & Testimonies',
+      openFullPage: 'Open full page',
+      channels: {
+        'church-testimonios': 'Testimonies',
+        'church-himnos': 'Hymns',
+        'church-oracion': 'Prayer',
+      },
+      prompts: {
+        'church-testimonios': 'Share a testimony or praise report with the congregation.',
+        'church-himnos': 'Share a hymn that strengthened you today or tag one below.',
+        'church-oracion': 'Share a prayer request so brothers and sisters can pray with you.',
+      },
+      placeholders: {
+        'church-testimonios': 'Share a testimony or gratitude…',
+        'church-himnos': 'Share a reflection about this hymn…',
+        'church-oracion': 'Write your prayer request…',
+      },
       sortNewest: 'Newest',
-      sortTop: 'Top',
-      signInPrompt: 'Sign in to like, rate, and view or post reflections on this hymn.',
+      sortTop: 'Popular',
+      signInPrompt: 'Sign in to like hymns and join the live Community chat with brothers and sisters.',
       signInCta: 'Sign in',
-      ugcPrompt: 'To comment, please agree to post respectfully without external links or offensive language.',
+      ugcPrompt: 'To participate in Community, please agree to post respectfully without external links or offensive language.',
       ugcAccept: 'Accept guidelines',
-      verifyPrompt: 'Verify your email address to like or post comments.',
+      verifyPrompt: 'Verify your email address to like hymns or post in Community.',
       verifyCta: 'Go to my account',
-      placeholder: 'Share a reflection or testimony about this hymn…',
+      tagHymnBtn: '+ Hymn',
+      tagPickerPlaceholder: 'Search hymn or chorus by number or title…',
+      tagRemoveAria: 'Remove tagged hymn',
+      hymnLabel: n => `Hymn #${n}`,
+      chorusLabel: n => `Chorus ${n}`,
       replyPlaceholder: 'Write a reply…',
       postBtn: 'Post',
       postingBtn: 'Posting…',
@@ -100,20 +146,20 @@
       deleteBtn: 'Delete',
       reportBtn: 'Report',
       reportedMsg: 'Report sent for moderation.',
-      deletedMsg: 'Comment deleted.',
-      updatedMsg: 'Comment updated.',
-      loading: 'Loading reflections…',
-      empty: 'No comments on this hymn yet. Be the first to share a reflection!',
-      loadMore: 'Load more comments',
+      deletedMsg: 'Message deleted.',
+      updatedMsg: 'Message updated.',
+      loading: 'Loading community…',
+      empty: 'No messages in this channel yet. Be the first to share!',
+      loadMore: 'Load more messages',
       wordsLeft: n => `${n} / 100 words`,
       errLimit: 'Maximum 100 words (1,000 characters).',
       errContent: 'Plain text only — no external links or offensive language.',
-      errDuplicate: 'You already posted that comment just a moment ago.',
+      errDuplicate: 'You already posted that message just a moment ago.',
       errRate: 'You are posting too quickly. Please wait a moment and try again.',
       errGeneric: 'Could not complete that action right now.',
-      errLoad: 'Could not load comments right now.',
-      confirmDelete: 'Delete this comment?',
-      confirmReport: 'Report this comment for admin review?',
+      errLoad: 'Could not load messages right now.',
+      confirmDelete: 'Delete this message?',
+      confirmReport: 'Report this message for admin review?',
     },
   };
 
@@ -146,19 +192,65 @@
     return trimmed ? trimmed.split(/\s+/u).filter(Boolean).length : 0;
   }
 
+  function parseHymnTagFromBody(rawBody) {
+    if (!rawBody) return { hymnId: null, cleanBody: '' };
+    const match = String(rawBody).match(HYMN_TAG_PREFIX_RE);
+    if (!match) return { hymnId: null, cleanBody: String(rawBody) };
+    const rawToken = match[1].trim().replace(/\s+/g, ' ');
+    const isChorus = /^e\d+$/i.test(rawToken);
+    const normalizedId = isChorus
+      ? `E${rawToken.slice(1)}`
+      : rawToken.replace(/^(\d+)\s*([a-z])$/i, (_m, n, l) => `${n} ${l.toUpperCase()}`);
+    return {
+      hymnId: normalizedId,
+      cleanBody: String(rawBody).slice(match[0].length).trimStart(),
+    };
+  }
+
+  function formatBodyWithHymnTag(hymnId, body) {
+    const trimmed = String(body || '').trim();
+    if (!hymnId) return trimmed;
+    const cleanId = String(hymnId).trim();
+    if (!cleanId) return trimmed;
+    const isChorus = /^E\d+$/i.test(cleanId);
+    const tag = isChorus ? `[Coro ${cleanId.toUpperCase()}]` : `[Himno #${cleanId}]`;
+    return trimmed ? `${tag} ${trimmed}` : tag;
+  }
+
+  let hymnMapCache = null;
+  function getHymnLookup() {
+    if (hymnMapCache && hymnMapCache.size > 0) return hymnMapCache;
+    const list = Array.isArray(window.HYMNS_DATA) ? window.HYMNS_DATA : [];
+    const map = new Map();
+    for (const h of list) {
+      if (h && h.id != null) map.set(String(h.id).trim(), h);
+    }
+    if (map.size > 0) hymnMapCache = map;
+    return map;
+  }
+
+  function findHymnById(rawId) {
+    const clean = String(rawId || '').trim();
+    if (!clean) return null;
+    const map = getHymnLookup();
+    return map.get(clean) || map.get(clean.toUpperCase()) || null;
+  }
+
   function formatRelative(ts) {
     if (!ts) return '';
     const diffSec = Math.max(0, Math.floor((Date.now() - Number(ts)) / 1000));
     const en = getLang() === 'en';
-    if (diffSec < 60) return en ? 'just now' : 'ahora';
+    if (diffSec < 60) return en ? 'now' : 'ahora';
     if (diffSec < 3600) {
       const m = Math.floor(diffSec / 60);
-      return en ? `${m}m ago` : `hace ${m} min`;
+      return `${m}m`;
     }
     if (diffSec < 86400) {
       const h = Math.floor(diffSec / 3600);
-      return en ? `${h}h ago` : `hace ${h} h`;
+      return `${h}h`;
     }
+    const days = Math.floor(diffSec / 86400);
+    if (days < 7) return `${days}d`;
     try {
       return new Date(Number(ts)).toLocaleDateString(en ? 'en-US' : 'es-MX', { month: 'short', day: 'numeric' });
     } catch {
@@ -208,6 +300,8 @@
   let activeRawId = '';
   let activeSlug = '';
   let activeTitle = '';
+  let activeChannel = 'church-himnos';
+  let taggedHymnId = null;
   let currentSummary = { likesCount: 0, dislikesCount: null, commentsCount: 0, myReaction: 0 };
   let isOpen = false;
   let sortMode = 'newest';
@@ -217,6 +311,7 @@
   let loadErr = false;
   let likeInFlight = false;
   let reqSeq = 0;
+  let pickerOpen = false;
 
   let railLikeBtn = null;
   let railLikeIco = null;
@@ -239,6 +334,9 @@
   let eyebrowEl = null;
   let headingEl = null;
   let subTitleEl = null;
+  let fullPageLinkEl = null;
+  let channelBarEl = null;
+  let promptEl = null;
   let guestGateEl = null;
   let guestGateTextEl = null;
   let guestGateLinkEl = null;
@@ -248,8 +346,13 @@
   let statusEl = null;
   let gateSlot = null;
   let sheetFootEl = null;
+  let tagRowEl = null;
+  let tagPickerEl = null;
+  let tagSearchInput = null;
+  let tagResultsEl = null;
   let composerForm = null;
   let composerInput = null;
+  let composerTagBtn = null;
   let composerWordEl = null;
   let composerSubmit = null;
   let listEl = null;
@@ -295,17 +398,129 @@
     return `/login?next=${encodeURIComponent(target)}`;
   }
 
+  function communityPageUrl() {
+    const qs = new URLSearchParams({ channel: activeChannel });
+    if (activeRawId) qs.set('hymnId', activeRawId);
+    return `/comunidad/?${qs.toString()}`;
+  }
+
   function notifyUpdate() {
     window.dispatchEvent(new CustomEvent('ebp:community-change', {
       detail: {
         rawId: activeRawId,
         slug: activeSlug,
+        channel: activeChannel,
         signedIn: isSignedIn(),
         admin: isAdmin(),
         summary: { ...currentSummary },
         sheetOpen: isOpen,
       },
     }));
+  }
+
+  function navigateToHymn(hymnId) {
+    const clean = String(hymnId || '').trim();
+    if (!clean) return;
+    closeSheet();
+    const href = `/himnos/${encodeURIComponent(clean)}`;
+    const link = document.createElement('a');
+    link.href = href;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  function renderTaggedChip() {
+    if (!tagRowEl) return;
+    tagRowEl.innerHTML = '';
+    if (!taggedHymnId) {
+      tagRowEl.hidden = true;
+      return;
+    }
+    const d = tr();
+    const hymn = findHymnById(taggedHymnId);
+    const isChorus = /^E\d+$/i.test(taggedHymnId);
+    const label = isChorus ? d.chorusLabel(taggedHymnId.toUpperCase()) : d.hymnLabel(taggedHymnId);
+    const chip = el('div', 'hc-tag-chip');
+    chip.append(el('span', 'hc-tag-num', label));
+    if (hymn?.title) {
+      chip.append(el('span', 'hc-tag-title', hymn.title));
+    }
+    const rm = el('button', 'hc-tag-rm', '×');
+    rm.type = 'button';
+    rm.setAttribute('aria-label', d.tagRemoveAria);
+    rm.addEventListener('click', () => {
+      taggedHymnId = null;
+      renderTaggedChip();
+      updateWordCounter();
+    });
+    chip.appendChild(rm);
+    tagRowEl.appendChild(chip);
+    tagRowEl.hidden = false;
+  }
+
+  function renderTagPickerResults(query) {
+    if (!tagResultsEl) return;
+    tagResultsEl.innerHTML = '';
+    const list = Array.isArray(window.HYMNS_DATA) ? window.HYMNS_DATA : [];
+    const q = String(query || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const filtered = !q
+      ? list.slice(0, 12)
+      : list.filter(h => {
+          const idLow = String(h.id || '').toLowerCase();
+          const numLow = String(h.number || '').toLowerCase();
+          const titleLow = String(h.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          return idLow === q || numLow === q || idLow.startsWith(q) || titleLow.includes(q);
+        }).slice(0, 14);
+    if (!filtered.length) {
+      tagResultsEl.appendChild(el('p', 'hc-picker-empty', getLang() === 'en' ? 'No matching hymns' : 'Sin coincidencias'));
+      return;
+    }
+    filtered.forEach(h => {
+      const btn = el('button', 'hc-picker-item');
+      btn.type = 'button';
+      btn.append(el('span', 'hc-picker-num', String(h.id)), el('span', 'hc-picker-title', h.title || ''));
+      btn.addEventListener('click', () => {
+        taggedHymnId = String(h.id);
+        pickerOpen = false;
+        if (tagPickerEl) tagPickerEl.hidden = true;
+        renderTaggedChip();
+        updateWordCounter();
+        composerInput?.focus();
+      });
+      tagResultsEl.appendChild(btn);
+    });
+  }
+
+  function updateWordCounter() {
+    if (!composerWordEl || !composerInput) return;
+    const composed = formatBodyWithHymnTag(taggedHymnId, composerInput.value);
+    const w = countWords(composed);
+    composerWordEl.textContent = tr().wordsLeft(w);
+    composerWordEl.classList.toggle('is-over', w > 100 || composed.length > 1000);
+  }
+
+  function buildHymnSlipCard(hymnId) {
+    const d = tr();
+    const hymn = findHymnById(hymnId);
+    const isChorus = /^E\d+$/i.test(hymnId);
+    const card = el('a', 'hc-hymn-slip');
+    card.href = `/himnos/${encodeURIComponent(hymnId)}`;
+    card.addEventListener('click', e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      navigateToHymn(hymnId);
+    });
+    const badge = el('span', 'hc-hymn-slip-badge', isChorus ? hymnId.toUpperCase() : `#${hymnId}`);
+    const info = el('span', 'hc-hymn-slip-info');
+    info.append(
+      el('strong', 'hc-hymn-slip-title', hymn?.title || (isChorus ? d.chorusLabel(hymnId) : d.hymnLabel(hymnId))),
+      el('small', 'hc-hymn-slip-sub', isChorus ? d.chorusLabel(hymnId.toUpperCase()) : d.hymnLabel(hymnId)),
+    );
+    const arrow = el('span', 'hc-hymn-slip-arrow', '→');
+    card.append(badge, info, arrow);
+    return card;
   }
 
   function ensureDom() {
@@ -366,7 +581,7 @@
       railCmtBtn.addEventListener('click', () => toggleSheet());
     }
 
-    // 2. Build Right Slide-Over Glass Comments Sheet
+    // 2. Build Right Slide-Over Glass Community Chat Sheet
     backdropEl = el('div', 'hc-backdrop');
     backdropEl.setAttribute('aria-hidden', 'true');
     backdropEl.addEventListener('click', () => closeSheet());
@@ -383,18 +598,49 @@
 
     const head = el('div', 'hc-sheet-head');
     const topRow = el('div', 'hc-sheet-top');
-    const titleWrap = el('div');
+    const titleWrap = el('div', 'hc-sheet-title-wrap');
     eyebrowEl = el('p', 'hc-sheet-eyebrow', tr().eyebrow);
     headingEl = el('h2', '', tr().heading);
     headingEl.id = 'hc-sheet-title';
     subTitleEl = el('p', 'hc-sheet-sub', '');
     titleWrap.append(eyebrowEl, headingEl, subTitleEl);
 
+    const headActions = el('div', 'hc-head-actions');
+    fullPageLinkEl = el('a', 'hc-sheet-expand');
+    fullPageLinkEl.href = communityPageUrl();
+    fullPageLinkEl.title = tr().openFullPage;
+    fullPageLinkEl.setAttribute('aria-label', tr().openFullPage);
+    fullPageLinkEl.innerHTML = EXPAND_SVG;
+
     const closeBtn = el('button', 'hc-sheet-close', '×');
     closeBtn.type = 'button';
-    closeBtn.setAttribute('aria-label', 'Cerrar comentarios');
+    closeBtn.setAttribute('aria-label', 'Cerrar comunidad');
     closeBtn.addEventListener('click', () => closeSheet());
-    topRow.append(titleWrap, closeBtn);
+    headActions.append(fullPageLinkEl, closeBtn);
+    topRow.append(titleWrap, headActions);
+
+    // 3-Channel Switcher (Testimonios · Himnos · Peticiones — synced 1:1 with iOS)
+    channelBarEl = el('div', 'hc-channel-tabs');
+    channelBarEl.setAttribute('role', 'tablist');
+    CHANNELS.forEach(chId => {
+      const btn = el('button', 'hc-channel-tab' + (chId === activeChannel ? ' is-active' : ''), tr().channels[chId]);
+      btn.type = 'button';
+      btn.setAttribute('role', 'tab');
+      btn.dataset.hcChannel = chId;
+      btn.setAttribute('aria-selected', String(chId === activeChannel));
+      btn.addEventListener('click', () => {
+        if (activeChannel === chId) return;
+        activeChannel = chId;
+        comments = [];
+        nextCursor = null;
+        setStatus('');
+        syncChannelUI();
+        if (isSignedIn()) void fetchComments(false);
+      });
+      channelBarEl.appendChild(btn);
+    });
+
+    promptEl = el('p', 'hc-channel-prompt', tr().prompts[activeChannel]);
 
     barEl = el('div', 'hc-sheet-bar');
     barEl.hidden = true;
@@ -428,7 +674,7 @@
     });
 
     barEl.append(barLeft, sortGroup);
-    head.append(topRow, barEl);
+    head.append(topRow, channelBarEl, promptEl, barEl);
 
     const body = el('div', 'hc-sheet-body');
 
@@ -464,33 +710,61 @@
 
     composerForm = el('form', 'hc-composer');
     composerForm.hidden = true;
+
+    tagRowEl = el('div', 'hc-tag-row');
+    tagRowEl.hidden = true;
+
+    tagPickerEl = el('div', 'hc-tag-picker');
+    tagPickerEl.hidden = true;
+    tagSearchInput = el('input', 'hc-picker-search');
+    tagSearchInput.type = 'search';
+    tagSearchInput.placeholder = tr().tagPickerPlaceholder;
+    tagResultsEl = el('div', 'hc-picker-results');
+    tagSearchInput.addEventListener('input', () => renderTagPickerResults(tagSearchInput.value));
+    tagPickerEl.append(tagSearchInput, tagResultsEl);
+
     composerInput = el('textarea', 'hc-textarea');
     composerInput.maxLength = 1000;
-    composerInput.placeholder = tr().placeholder;
-    composerInput.setAttribute('aria-label', tr().placeholder);
+    composerInput.placeholder = tr().placeholders[activeChannel];
+    composerInput.setAttribute('aria-label', tr().placeholders[activeChannel]);
+
     const foot = el('div', 'hc-composer-foot');
+    const footLeft = el('div', 'hc-composer-foot-left');
+    composerTagBtn = el('button', 'hc-tag-toggle', tr().tagHymnBtn);
+    composerTagBtn.type = 'button';
+    composerTagBtn.addEventListener('click', () => {
+      pickerOpen = !pickerOpen;
+      tagPickerEl.hidden = !pickerOpen;
+      if (pickerOpen) {
+        tagSearchInput.value = '';
+        renderTagPickerResults('');
+        tagSearchInput.focus();
+      }
+    });
     composerWordEl = el('span', 'hc-word-count', tr().wordsLeft(0));
+    footLeft.append(composerTagBtn, composerWordEl);
+
     composerSubmit = el('button', 'hc-banner-cta', tr().postBtn);
     composerSubmit.type = 'submit';
-    foot.append(composerWordEl, composerSubmit);
-    composerForm.append(composerInput, foot);
+    foot.append(footLeft, composerSubmit);
+    composerForm.append(tagPickerEl, tagRowEl, composerInput, foot);
     sheetFootEl.appendChild(composerForm);
 
     sheetEl.append(grab, head, body, sheetFootEl);
     document.body.append(backdropEl, sheetEl);
 
-    composerInput.addEventListener('input', () => {
-      const w = countWords(composerInput.value);
-      composerWordEl.textContent = tr().wordsLeft(w);
-      composerWordEl.classList.toggle('is-over', w > 100);
-    });
+    composerInput.addEventListener('input', updateWordCounter);
 
     composerForm.addEventListener('submit', e => {
       e.preventDefault();
-      void handlePostComment(composerInput.value, null, composerSubmit, () => {
+      const bodyToSend = formatBodyWithHymnTag(taggedHymnId, composerInput.value);
+      void handlePostComment(bodyToSend, null, composerSubmit, () => {
         composerInput.value = '';
-        composerWordEl.textContent = tr().wordsLeft(0);
-        composerWordEl.classList.remove('is-over');
+        taggedHymnId = null;
+        pickerOpen = false;
+        if (tagPickerEl) tagPickerEl.hidden = true;
+        renderTaggedChip();
+        updateWordCounter();
       });
     });
 
@@ -504,10 +778,23 @@
     return sheetEl;
   }
 
-  function openSheet() {
+  function openSheet(opts = {}) {
     ensureDom();
     if (!sheetEl) return;
+    if (opts && CHANNELS.includes(opts.channel)) {
+      activeChannel = opts.channel;
+    } else if (activeRawId) {
+      activeChannel = 'church-himnos';
+    }
+    if (opts && opts.hymnId !== undefined) {
+      taggedHymnId = opts.hymnId || null;
+    } else if (activeRawId && activeChannel === 'church-himnos') {
+      taggedHymnId = activeRawId;
+    }
+    if (!activeSlug) activeSlug = activeChannel;
     isOpen = true;
+    pickerOpen = false;
+    if (tagPickerEl) tagPickerEl.hidden = true;
     backdropEl.classList.add('is-open');
     sheetEl.classList.add('is-open');
     sheetEl.setAttribute('aria-hidden', 'false');
@@ -516,6 +803,9 @@
       railCmtBtn.classList.add('is-active');
     }
     applyAuthVisibility();
+    syncChannelUI();
+    renderTaggedChip();
+    updateWordCounter();
     syncBarUI();
     if (isSignedIn()) {
       renderGateAndComposer();
@@ -527,6 +817,8 @@
   function closeSheet() {
     if (!isOpen) return;
     isOpen = false;
+    pickerOpen = false;
+    if (tagPickerEl) tagPickerEl.hidden = true;
     backdropEl?.classList.remove('is-open');
     sheetEl?.classList.remove('is-open');
     sheetEl?.setAttribute('aria-hidden', 'true');
@@ -540,6 +832,33 @@
   function toggleSheet() {
     if (isOpen) closeSheet();
     else openSheet();
+  }
+
+  function syncChannelUI() {
+    if (!sheetEl) return;
+    const d = tr();
+    if (channelBarEl) {
+      channelBarEl.querySelectorAll('[data-hc-channel]').forEach(btn => {
+        const ch = btn.dataset.hcChannel;
+        const active = ch === activeChannel;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', String(active));
+        btn.textContent = d.channels[ch] || ch;
+      });
+    }
+    if (promptEl) promptEl.textContent = d.prompts[activeChannel] || '';
+    if (composerInput) {
+      const ph = d.placeholders[activeChannel] || '';
+      composerInput.placeholder = ph;
+      composerInput.setAttribute('aria-label', ph);
+    }
+    if (composerTagBtn) composerTagBtn.textContent = d.tagHymnBtn;
+    if (tagSearchInput) tagSearchInput.placeholder = d.tagPickerPlaceholder;
+    if (fullPageLinkEl) {
+      fullPageLinkEl.href = communityPageUrl();
+      fullPageLinkEl.title = d.openFullPage;
+      fullPageLinkEl.setAttribute('aria-label', d.openFullPage);
+    }
   }
 
   function syncSortUI() {
@@ -564,19 +883,23 @@
 
   function syncBarUI() {
     syncGuestGateUI();
+    syncChannelUI();
     const d = tr();
     const signed = isSignedIn();
     const adm = isAdmin();
     const liked = signed && currentSummary.myReaction === 1;
     const disliked = signed && currentSummary.myReaction === -1;
     const likesCount = signed ? Number(currentSummary.likesCount || 0) : 0;
-    const commentsCount = signed ? Number(currentSummary.commentsCount || 0) : 0;
     const showAdminDislikes = signed && adm && currentSummary.dislikesCount != null && Number(currentSummary.dislikesCount) > 0;
     const dislikesCount = showAdminDislikes ? Number(currentSummary.dislikesCount) : 0;
 
     if (eyebrowEl) eyebrowEl.textContent = d.eyebrow;
     if (headingEl) headingEl.textContent = d.heading;
-    if (subTitleEl) subTitleEl.textContent = activeTitle || '';
+    if (subTitleEl) {
+      subTitleEl.textContent = activeTitle
+        ? `${activeRawId ? `#${activeRawId} · ` : ''}${activeTitle}`
+        : '';
+    }
 
     if (railLikeBtn) {
       railLikeBtn.classList.toggle('is-active', liked);
@@ -609,17 +932,13 @@
     if (railCmtBtn) {
       railCmtBtn.setAttribute('aria-label', d.commentsBtn);
       if (railCmtLbl) railCmtLbl.textContent = d.commentsBtn;
-      if (railCmtBadge) {
-        railCmtBadge.hidden = !signed || commentsCount === 0;
-        railCmtBadge.textContent = String(commentsCount);
-      }
-      if (railCmtCnt) {
-        railCmtCnt.hidden = !signed;
-        railCmtCnt.textContent = String(commentsCount);
-      }
+      if (railCmtBadge) railCmtBadge.hidden = true;
+      if (railCmtCnt) railCmtCnt.hidden = true;
     }
 
+    const hasHymnCtx = Boolean(activeRawId);
     if (sheetLikeBtn) {
+      sheetLikeBtn.hidden = !hasHymnCtx;
       sheetLikeBtn.classList.toggle('is-active', liked);
       sheetLikeBtn.setAttribute('aria-pressed', String(liked));
       sheetLikeBtn.setAttribute('aria-label', d.likeBtn);
@@ -627,13 +946,13 @@
     }
 
     if (sheetDislikeBtn) {
+      sheetDislikeBtn.hidden = !hasHymnCtx;
       sheetDislikeBtn.classList.toggle('is-active', disliked);
       sheetDislikeBtn.setAttribute('aria-pressed', String(disliked));
       sheetDislikeBtn.setAttribute('aria-label', d.dislikeBtn);
       sheetDislikeBtn.innerHTML = `${thumbDownSvg(disliked, 15)}${showAdminDislikes ? `<span class="hc-admin-pill">${dislikesCount}</span>` : ''}`;
     }
 
-    if (composerInput) composerInput.placeholder = d.placeholder;
     if (composerSubmit && !composerSubmit.disabled) composerSubmit.textContent = d.postBtn;
     if (moreBtn) moreBtn.textContent = d.loadMore;
     syncSortUI();
@@ -699,10 +1018,11 @@
     }
     if (sheetFootEl) sheetFootEl.hidden = false;
     composerForm.hidden = false;
+    renderTaggedChip();
   }
 
   async function handleReaction(targetVal) {
-    if (!activeSlug || !isSignedIn() || likeInFlight) return { sparked: false, disliked: false };
+    if (!activeSlug || !activeRawId || !isSignedIn() || likeInFlight) return { sparked: false, disliked: false };
     const d = tr();
     const u = window.EBPAuth?.getUser?.();
     if (!u) return { sparked: false, disliked: false };
@@ -792,14 +1112,15 @@
 
   async function fetchComments(append = false) {
     if (!activeSlug || !isSignedIn()) return;
+    const channelToFetch = activeChannel;
     const mySeq = reqSeq;
     loadingComments = true;
     loadErr = false;
     if (!append) renderCommentsList();
-    const qs = new URLSearchParams({ sort: sortMode, limit: '20' });
+    const qs = new URLSearchParams({ sort: sortMode, limit: '25' });
     if (append && nextCursor) qs.set('cursor', nextCursor);
-    const res = await apiCall(`/verses/hymn-${encodeURIComponent(activeSlug)}/comments?${qs.toString()}`, { method: 'GET' });
-    if (mySeq !== reqSeq || !isSignedIn()) return;
+    const res = await apiCall(`/verses/${encodeURIComponent(channelToFetch)}/comments?${qs.toString()}`, { method: 'GET' });
+    if (mySeq !== reqSeq || channelToFetch !== activeChannel || !isSignedIn()) return;
     loadingComments = false;
     if (!res.ok || !Array.isArray(res.data?.comments)) {
       loadErr = true;
@@ -826,7 +1147,7 @@
     btn.textContent = d.postingBtn;
     const payload = { body, clientRequestId: makeRequestId() };
     if (parentId) payload.parentId = parentId;
-    const res = await apiCall(`/verses/hymn-${encodeURIComponent(activeSlug)}/comments`, {
+    const res = await apiCall(`/verses/${encodeURIComponent(activeChannel)}/comments`, {
       method: 'POST',
       body: payload,
     });
@@ -843,9 +1164,6 @@
       return;
     }
     onSuccess?.();
-    currentSummary.commentsCount = (currentSummary.commentsCount || 0) + 1;
-    summaryCache.set(activeSlug, { ts: Date.now(), summary: { ...currentSummary } });
-    syncBarUI();
     await fetchComments(false);
   }
 
@@ -894,16 +1212,27 @@
       const img = document.createElement('img');
       img.src = c.authorAvatarUrl;
       img.alt = '';
+      img.referrerPolicy = 'no-referrer';
       av.appendChild(img);
     } else {
       av.textContent = (c.authorInitials || 'U').slice(0, 2);
     }
     const meta = el('div', 'hc-author-wrap');
     const timeText = c.editedAt ? `${formatRelative(c.createdAt)} ${d.editedTag}` : formatRelative(c.createdAt);
-    meta.append(el('span', 'hc-author', c.authorName || 'Miembro'), el('span', 'hc-time', timeText));
+    const authorEl = c.userId
+      ? (() => {
+          const a = el('a', 'hc-author hc-author-link', c.authorName || 'Miembro');
+          a.href = `/member/?id=${encodeURIComponent(c.userId)}`;
+          return a;
+        })()
+      : el('span', 'hc-author', c.authorName || 'Miembro');
+    meta.append(authorEl, el('span', 'hc-time', timeText));
     head.append(av, meta);
 
-    const bodyEl = el('p', 'hc-body', c.body || '');
+    const parsed = isReply ? { hymnId: null, cleanBody: c.body || '' } : parseHymnTagFromBody(c.body || '');
+    const slipCard = parsed.hymnId ? buildHymnSlipCard(parsed.hymnId) : null;
+    const bodyEl = el('p', 'hc-body', parsed.cleanBody);
+    if (!parsed.cleanBody) bodyEl.hidden = true;
     const actions = el('div', 'hc-actions');
 
     const cLike = el('button', 'hc-act-btn' + (c.likedByMe ? ' is-liked' : ''));
@@ -973,7 +1302,7 @@
         if (editBox) {
           editBox.remove();
           editBox = null;
-          bodyEl.hidden = false;
+          if (parsed.cleanBody) bodyEl.hidden = false;
           return;
         }
         bodyEl.hidden = true;
@@ -987,7 +1316,7 @@
         cancelB.addEventListener('click', () => {
           editBox?.remove();
           editBox = null;
-          bodyEl.hidden = false;
+          if (parsed.cleanBody) bodyEl.hidden = false;
         });
         const saveB = el('button', 'hc-banner-cta', d.saveBtn);
         saveB.type = 'submit';
@@ -998,7 +1327,7 @@
           void handleEditComment(c.id, ta.value, saveB, () => {
             editBox?.remove();
             editBox = null;
-            bodyEl.hidden = false;
+            if (parsed.cleanBody) bodyEl.hidden = false;
           });
         });
         item.insertBefore(editBox, actions);
@@ -1016,9 +1345,6 @@
         const res = await apiCall(`/verse-comments/${encodeURIComponent(c.id)}`, { method: 'DELETE' });
         if (res.ok) {
           setStatus(d.deletedMsg, true);
-          currentSummary.commentsCount = Math.max(0, (currentSummary.commentsCount || 1) - 1);
-          summaryCache.set(activeSlug, { ts: Date.now(), summary: { ...currentSummary } });
-          syncBarUI();
           await fetchComments(false);
         } else {
           delBtn.disabled = false;
@@ -1041,7 +1367,9 @@
       actions.appendChild(repFlag);
     }
 
-    item.append(head, bodyEl, actions);
+    item.append(head);
+    if (slipCard) item.append(slipCard);
+    item.append(bodyEl, actions);
 
     if (!isReply && Array.isArray(c.replies) && c.replies.length) {
       const repliesWrap = el('div', 'hc-replies');
@@ -1087,13 +1415,15 @@
       return;
     }
     activeSlug = slug;
+    if (activeChannel === 'church-himnos') {
+      taggedHymnId = activeRawId;
+    }
     reqSeq++;
     currentSummary = { likesCount: 0, dislikesCount: null, commentsCount: 0, myReaction: 0 };
-    comments = [];
-    nextCursor = null;
     loadErr = false;
     setStatus('');
     applyAuthVisibility();
+    renderTaggedChip();
     syncBarUI();
     if (isSignedIn()) {
       void fetchSummary(slug);
@@ -1121,7 +1451,15 @@
     closeSheet,
     toggleSheet,
     react,
-    getSummary: () => ({ ...currentSummary, signedIn: isSignedIn(), admin: isAdmin(), slug: activeSlug }),
+    parseHymnTagFromBody,
+    formatBodyWithHymnTag,
+    getSummary: () => ({
+      ...currentSummary,
+      signedIn: isSignedIn(),
+      admin: isAdmin(),
+      slug: activeSlug,
+      channel: activeChannel,
+    }),
     spark: triggerLikeSpark,
     popDislike: triggerDislikePop,
     icons: { thumbUp: thumbUpSvg, thumbDown: thumbDownSvg, comment: COMMENT_SVG },
@@ -1129,6 +1467,7 @@
 
   window.addEventListener('ebp:langchange', () => {
     syncBarUI();
+    renderTaggedChip();
     if (isSignedIn() && isOpen) {
       renderGateAndComposer();
       renderCommentsList();
@@ -1139,7 +1478,7 @@
     applyAuthVisibility();
     syncBarUI();
     if (activeSlug && isSignedIn()) {
-      void fetchSummary(activeSlug);
+      if (activeRawId) void fetchSummary(activeSlug);
       if (isOpen) {
         renderGateAndComposer();
         void fetchComments(false);
