@@ -1,5 +1,16 @@
 # Native builds and updates
 
+## December 24, 2026 — Simplified `MusicPlayer` Speed Menu, Unified `ProjectorModal` `Configurar Texto` Popover & Matching `tv` Projector Icon (`2.1.0-sdk58-1` iOS OTA #74)
+
+- **Changes:**
+  - **`MusicPlayer` Speed Menu (`himnario/components/MusicPlayer.tsx`, `himnario/context/LanguageContext.tsx`, commit `fa090ec`):** Shortened menu title to **`Velocidad`** / **`Playback Speed`**, changed `1x · Normal` to **`1×`**, reversed iOS `MenuView` order so **`0.75×` → `1.5×`** renders ascending top-to-bottom on both iOS & Android while keeping `tortoise`/`gauge.with.dots.needle.50percent`/`hare` SF Symbols, and widened the speed badge pill (`sleepActionWrap`, `minWidth: 44`, `paddingHorizontal: 10`) so `1.15×` never clips `×`.
+  - **Unified `ProjectorModal` `Configurar Texto` Popover (`himnario/components/ProjectorModal.tsx`, `himnario/components/TextSizeSheet.tsx`, commit `7e4d266`):** Exported `LiquidGlassSlider` from `TextSizeSheet.tsx` and rebuilt `ProjectorModal`'s inline text popover to match the reader's Apple Books UI/UX (`GlassCloseButton` + `Configurar Texto` + `Restablecer`, 3 quick `Aa` tiles `Clásica`/`Palatino`/`Suave`, continuous `LiquidGlassSlider` w/ `Auto` chip, horizontal `DialRuler` for `Interlineado` `1.10×–1.90×` inside `GestureHandlerRootView`, and an in-popover `Personalizar` sub-view with the 4 paper themes, `3×3` 9-font grid, alignment/`B`/`Sin saltos`/`MAYÚS`, and spacing/margins).
+  - **Matching `tv` Projector Icon (`himnario/components/MusicPlayer.tsx`, commit `aa45fe9`):** Replaced custom AirPlay triangle `ProjectorIcon` with the exact `AppMenuIcon` (`ios="tv"`, `android="present-to-all"`) used in the hymn reader's Cloud quick-actions pop-up.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #74 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2a8a8-d5e4-75d4-8996-305a3a730af8` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/9aa7e311-d1fd-4ca6-a9bb-37efbb19b5f2`, group `9aa7e311-d1fd-4ca6-a9bb-37efbb19b5f2`, commit `aa45fe9`)
+- **Verification:** `test-reader-layout-fit.cjs` + `test-platform-self-imports.cjs` (`10/10`), `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors on all touched files), and Metro iOS export (`2,702` modules, `8.5 MB` HBC bundle, `144` assets).
+
 ## December 24, 2026 — Scope Community Hymn Tag Picker to `Himnos` Channel Only (`2.1.0-sdk58-1` iOS OTA #73)
 
 - **Changes (`himnario/app/community-chat.tsx`, commit `8973e96`):**
