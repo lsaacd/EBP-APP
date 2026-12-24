@@ -985,7 +985,11 @@ export default function ProjectorModal({
                 styles.stage,
                 {
                   paddingTop: topPad + 20,
-                  paddingBottom: bottomPad + 76,
+                  paddingBottom: textConfigOpen
+                    ? isLandscape
+                      ? bottomPad + 200
+                      : bottomPad + 305
+                    : bottomPad + 76,
                   paddingHorizontal: effectiveStagePadH,
                 },
               ]}
@@ -1169,7 +1173,8 @@ export default function ProjectorModal({
                     styles.textConfigCard,
                     {
                       borderColor: palette.border,
-                      maxHeight: isLandscape ? 256 : 480,
+                      marginBottom: 0,
+                      maxHeight: isLandscape ? 236 : 440,
                     },
                   ]}
                 >
@@ -2132,18 +2137,19 @@ export default function ProjectorModal({
                 </GlassSurface>
               ) : null}
 
-              <GlassSurface
-                forceDark={palette.dark}
-                intensity={65}
-                glassEffectStyle="regular"
-                tonalColor={palette.glassTonal}
-                style={[
-                  styles.toolbar,
-                  {
-                    borderColor: palette.border,
-                  },
-                ]}
-              >
+              {!textConfigOpen ? (
+                <GlassSurface
+                  forceDark={palette.dark}
+                  intensity={65}
+                  glassEffectStyle="regular"
+                  tonalColor={palette.glassTonal}
+                  style={[
+                    styles.toolbar,
+                    {
+                      borderColor: palette.border,
+                    },
+                  ]}
+                >
                 {/* Operator-Only Next Stanza Whisper (never sent to external display) */}
                 {activeStanzas.length > 1 && displayPrefs.showNextWhisper ? (
                   <View style={[styles.whisperRow, { borderBottomColor: palette.border }]}>
@@ -2359,6 +2365,7 @@ export default function ProjectorModal({
                   </TouchableOpacity>
                 </View>
               </GlassSurface>
+              ) : null}
             </Animated.View>
 
           {/* Quick Hymn Jump Overlay (switches projected hymn with zero AirPlay/HDMI drop) */}
@@ -2732,13 +2739,13 @@ const styles = StyleSheet.create({
   },
   textConfigCard: {
     marginBottom: 8,
-    borderRadius: 28,
+    borderRadius: 24,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 16,
-    gap: 12,
+    paddingHorizontal: 14,
+    paddingTop: 11,
+    paddingBottom: 12,
+    gap: 9,
     overflow: 'hidden',
   },
   configDivider: {
@@ -2746,8 +2753,8 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   compactConfigBody: {
-    gap: 13,
-    paddingBottom: 2,
+    gap: 9,
+    paddingBottom: 0,
   },
   fontTilesRow: {
     flexDirection: 'row',
@@ -2756,28 +2763,28 @@ const styles = StyleSheet.create({
   },
   quickFontTile: {
     flex: 1,
-    height: 76,
-    borderRadius: 16,
+    height: 60,
+    borderRadius: 14,
     borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,
-    paddingVertical: 10,
-    gap: 5,
+    paddingVertical: 6,
+    gap: 3,
   },
   quickFontSample: {
-    fontSize: 24,
-    lineHeight: 28,
+    fontSize: 22,
+    lineHeight: 25,
     letterSpacing: -0.3,
   },
   quickFontLabel: {
     ...fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 15,
+    fontSize: 11.5,
+    lineHeight: 14,
     letterSpacing: -0.1,
   },
   metricRowBlock: {
-    gap: 7,
+    gap: 4,
   },
   metricHeaderRow: {
     flexDirection: 'row',
@@ -2832,8 +2839,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   customizeMoreBtn: {
-    height: 40,
-    borderRadius: 20,
+    height: 36,
+    borderRadius: 18,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
