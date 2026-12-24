@@ -1,5 +1,21 @@
 # Native builds and updates
 
+## December 24, 2026 — Interactive Templo Mayor Zoom Hero, Flush `Ajustes` Title, Single-Box Add Choir & Add/Suggest Ministry (`2.1.0-sdk58-1` iOS OTA #68), Worker `796fcd1f` / D1 `0025_ministries` & Cloudflare Pages `v66`
+
+- **Changes:**
+  - **Interactive Templo Mayor Hero (`himnario/components/screens/CommunityHub.tsx`, commit `c656cd5`):** Made the entire hero stage (sanctuary roof, windows, open Bible, steps, motto, and pill) tappable with a 120Hz Reanimated zoom-out press settle (`0.945×`) → zoom-in portal (`1.09×`) into `/church-identity` (respects `reduceMotion`, clips cleanly with a stationary `68pt` bottom seam fade, keeps `Iglesia` title & notification bell as non-nested siblings).
+  - **Flush `Ajustes` Large Title (`himnario/components/screens/Settings.ios.tsx`, commit `72728cd`):** Moved `Ajustes` out of `Section(header:)` into a transparent separator-free `Section` with `listRowInsets({ top: isPad ? 48 : 12, leading: 0, bottom: 4, trailing: 0 })` so it sits flush with the rounded inset-grouped card left edge.
+  - **Single-Box Add Choir (`himnario/components/screens/ProfileSubPages.ios.tsx`, `himnario/components/CommunityProfile.tsx`, commit `6318874`):** Collapsed the 3-input form to a single choir-name box (`Ej. Coro Filadelfia`, `submitLabel('done')`), letting `POST /choirs/submit` auto-generate Spanish & English names.
+  - **Add / Suggest Ministry (`0025_ministries.sql`, `schema.sql`, `community.js`, `ministriesStore.ts`, `communityRules.js`, `LanguageContext.tsx`, `ProfileSubPages.ios.tsx`, `CommunityProfile.tsx`, `CommunityHub.tsx`, `FriendsPanel.tsx`, `AuthSheet.tsx`, `my-profile.tsx`, `community-chat.tsx`, `churches.tsx`, commit `65074e3`):** Full-stack mirror of `choirs` with a single-box form below `Hermano en Cristo` / `Hermana en Cristo`, `Otros` section for approved custom roles, admin auto-publish/delete, member pending suggestions, reserved-slug protection (`obispo`, `admin`, built-ins), and dynamic display across all profile/chat screens.
+  - **`/comunidad/` Mobile Web Header Fix (`docs/css/community-web.css`, `docs/comunidad/index.html`, `scripts/test-web-hymn-comments.cjs`, commit `87dc880`):** Added `--site-header-height` top clearance across desktop (`124px`), tablet (`98px`), and mobile (`96px`), prevented horizontal overflow (`min-width: 0; overflow-x: clip` + balanced wrapping), gave mobile channel cards `2px` border room and `152px` height, bumped `?v=20261224-v66`, and regenerated 761 static `/hymn/` + `/himno/` pages with the `Comunidad` nav link.
+- **Published:**
+  - **D1 Migration `0025_ministries.sql` (`ebp-himnario-db`):** `16` built-in roles seeded (`26` tables total).
+  - **Cloudflare Worker (`ebp-himnario-sync`):** Version **`796fcd1f-cbfb-4334-996f-7fe3913ab19f`** (`https://ebp-himnario-sync.himnario.workers.dev`).
+  - **Cloudflare Pages `v66` (`ebp-himnario`, `-SkipAudioUpload`):** Deploy **`678d6740`** (`https://678d6740.ebp-himnario.pages.dev`).
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #68 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2a7a9-0d12-79a6-a858-aad89fdf1a83` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/b4acc0b8-e6ca-4fdf-80d6-217baee7047e`, group `b4acc0b8-e6ca-4fdf-80d6-217baee7047e`, commit `65074e3`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors across all touched files), `13/13` Node suites (`test-ministries.cjs`, `test-community-chat.cjs`, `test-platform-self-imports.cjs`, `test-web-hymn-comments.cjs`) + `test-seo.cjs` (`2/2`), Metro iOS export (`2,701` modules, `8.5 MB` HBC bundle, `144` assets), live `GET /ministries` (`16` roles), and live HTTP 200 on `/comunidad/` & `community-web.css?v=20261224-v66`.
+
 ## December 24, 2026 — Simplified Favorites Screen & Scroll-Reactive Header Scrim (`2.1.0-sdk58-1` iOS OTA #67)
 
 - **Changes (`himnario/components/screens/FavoritesScreen.tsx`, `-136` net lines):**
