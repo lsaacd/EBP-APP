@@ -1,5 +1,16 @@
 # Native builds and updates
 
+## December 24, 2026 — `MiniPlayer` Hold-to-Close Pop-Up, Shared AirPlay `ProjectorIcon` & Compact Dock-Hiding Projector `Configurar Texto` (`2.1.0-sdk58-1` iOS OTA #75)
+
+- **Changes:**
+  - **`MiniPlayer` Hold-to-Close Pop-Up (`himnario/components/MiniPlayer.tsx`, `himnario/context/LanguageContext.tsx`, commit `54f2a14`):** Added a `360 ms` `onLongPress` floating iOS 26 Liquid Glass context pop-up anchored directly above `MiniPlayer` (`measureInWindow`) with **Play/Pause**, **Open hymn** (`/hymn/[id]`), and red **Close player** (`clearNowPlaying()`), keeping quick taps, horizontal track swipes, and vertical expand gestures conflict-free.
+  - **Shared AirPlay `ProjectorIcon` (`himnario/components/ProjectorIcon.tsx`, `himnario/components/MusicPlayer.tsx`, `himnario/app/hymn/[id].tsx`, commit `f91f1e4`):** Extracted the AirPlay triangle screen-projection SVG into a shared component and applied it in both `MusicPlayer` and the hymn reader's Cloud pop-up (replacing `tv`).
+  - **Compact Dock-Hiding `ProjectorModal` `Configurar Texto` (`himnario/components/ProjectorModal.tsx`, commit `b07cff9`):** Hid the bottom navigation dock while `Configurar Texto` is open (flush to bottom edge), shifted stage lyrics upward into the open top area (`paddingBottom: bottomPad + 305` / `+200` landscape), and tightened card padding/tile/pill heights so font, size, and spacing changes are clearly visible live.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #75 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2a8b7-e8ca-7139-a991-1c0eba59b686` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/48de0b1e-75ca-40bd-b996-e55fb9e779cc`, group `48de0b1e-75ca-40bd-b996-e55fb9e779cc`, commit `b07cff9`)
+- **Verification:** `test-gesture-motion.cjs` + `test-platform-self-imports.cjs` (`15/15`), `test-reader-layout-fit.cjs` (`9/9`), `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors on all touched files), and Metro iOS export (`2,703` modules, `8.5 MB` HBC bundle, `144` assets).
+
 ## December 24, 2026 — Simplified `MusicPlayer` Speed Menu, Unified `ProjectorModal` `Configurar Texto` Popover & Matching `tv` Projector Icon (`2.1.0-sdk58-1` iOS OTA #74)
 
 - **Changes:**
