@@ -1,5 +1,18 @@
 # Native builds and updates
 
+## December 24, 2026 — Simplified Favorites Screen & Scroll-Reactive Header Scrim (`2.1.0-sdk58-1` iOS OTA #67)
+
+- **Changes (`himnario/components/screens/FavoritesScreen.tsx`, `-136` net lines):**
+  - **Removed Redundant Hero Audio Pill:** Deleted `heroAudioPill` (`[|ı| Audio]`) next to the saved count; displays `hymnSavedText` cleanly and appends `· X con audio` only when some favorites lack audio.
+  - **Removed Row Waveform Micro-Badges:** Stripped `audioMicroBadge` tinted waveform chips from both normal and selection-mode rows so each row keeps a crisp tabular hymn number, single-line title, plain category subtitle, and `···`.
+  - **Removed Duplicate Metadata/Hint Footer:** Deleted `editorialFooter` (duplicated saved/audio count, sort label, and hold-to-select prose) and closed the tracklist with a symmetric hairline separator above the Scripture quote.
+  - **Fixed Scroll-Through Header Scrim:** Replaced the translucent gradient `topScrim` with a `scrollY`-reactive solid `canvasBg` backdrop behind `stickyTopBar` + `18pt` soft bottom fade (`[0, 14]`), preventing the `Mis Favoritos | Listas` segmented pill from bleeding beneath the title while keeping the warm burgundy wash untouched at rest (`scrollY = 0`).
+  - Pruned unused `currentSortLabel` and styles (`heroMetaRow`, `heroAudioPill`, `heroAudioPillText`, `trackSubRow`, `audioMicroBadge`, `editorialFooter`, `editorialFooterText`, `editorialFooterHint`).
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #67 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-1"` — Build #51; `2.0.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2a773-4c42-7501-a922-ebc8dc8bdc97` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/75114ac1-e108-40c4-92ba-83759a9df6ff`, group `75114ac1-e108-40c4-92ba-83759a9df6ff`, commit `d63a085`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint components/screens/FavoritesScreen.tsx` (`0` errors, `7` pre-existing warnings), `test-community-chat.cjs` (`5/5`), `test-platform-self-imports.cjs` (`13/13`), and Metro iOS export (`2,700` modules, `8.5 MB` HBC bundle, `144` assets).
+
 ## December 24, 2026 — Symbol-Free Community Hymn Tag Row, Ministry & Choir Rows on Church Tab (`2.1.0-sdk58-1` iOS OTA #66) & Desktop Web Mini-Diagrams (`v65`)
 
 - **Changes (`himnario/app/community-chat.tsx`, `himnario/components/screens/CommunityHub.tsx`, `docs/js/customize-reading.js`, `docs/css/reading-player.css`, `docs/index.html`):**
