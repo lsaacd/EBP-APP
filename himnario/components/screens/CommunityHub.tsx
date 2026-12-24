@@ -41,6 +41,8 @@ import { useNowPlaying } from '../../context/NowPlayingContext';
 import { useFriends } from '../../utils/friendsStore';
 import { useNotifications } from '../../utils/notificationsStore';
 import { useCommunityApi } from '../../utils/communityApi';
+import { useApprovedChoirs } from '../../utils/choirsStore';
+import { MINISTRIES, choirDisplayName } from '../../data/communityRules';
 import { churchDisplayName } from '../../utils/churchName';
 import * as Haptics from '../../utils/haptics';
 import TemploMayorArtwork from '../TemploMayorArtwork';
@@ -170,9 +172,11 @@ export default function CommunityHub() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { theme, isDarkMode } = useTheme();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const { user, openAuthSheet } = useAuth();
   const { currentHymnId, showFullPlayer } = useNowPlaying();
+  const { bySlug: choirsBySlug } = useApprovedChoirs();
+  const es = language !== 'en';
   const {
     lists: friendsLists,
     badgeCount: friendsBadge,
@@ -430,6 +434,14 @@ export default function CommunityHub() {
   ]
     .filter(Boolean)
     .join(' · ');
+  const ministryDetail = user
+    ? (user.ministry &&
+        (MINISTRIES as Record<string, [string, string]>)[user.ministry]?.[es ? 0 : 1]) ||
+      t.accountNotSet
+    : null;
+  const choirDetail = user
+    ? (user.choir && choirDisplayName(user.choir, es, choirsBySlug)) || t.accountNotSet
+    : null;
 
   const sharedRowProps = {
     isDarkMode,
@@ -801,58 +813,98 @@ export default function CommunityHub() {
                     color={chevronColor}
                   />
                 </Pressable>
+                <HubRow
+                  title={t.profileMinistry}
+                  iosIcon="person.text.rectangle"
+                  androidIcon="badge"
+                  detail={ministryDetail}
+                  onPress={() => openProfileSection('ministry')}
+                  {...sharedRowProps}
+                />
+                <HubRow
+                  title={t.profileChoir}
+                  iosIcon="person.3"
+                  androidIcon="groups"
+                  detail={choirDetail}
+                  onPress={() => openProfileSection('choir')}
+                  {...sharedRowProps}
+                />
               </View>
             </>
           ) : (
-            <View
-              style={[
-                styles.guestCard,
-                { backgroundColor: cardBg, borderColor: cardBorder },
-              ]}
-            >
+            <>
               <View
                 style={[
-                  styles.guestIconBadge,
-                  {
-                    backgroundColor: isDarkMode
-                      ? 'rgba(255,255,255,0.10)'
-                      : 'rgba(110,22,25,0.09)',
-                  },
+                  styles.guestCard,
+                  { backgroundColor: cardBg, borderColor: cardBorder },
                 ]}
               >
-                <AppMenuIcon
-                  ios="person.2.fill"
-                  android="people"
-                  size={20}
-                  containerSize={26}
-                  weight="semibold"
-                  color={isDarkMode ? '#FFFFFF' : theme.primary}
+                <View
+                  style={[
+                    styles.guestIconBadge,
+                    {
+                      backgroundColor: isDarkMode
+                        ? 'rgba(255,255,255,0.10)'
+                        : 'rgba(110,22,25,0.09)',
+                    },
+                  ]}
+                >
+                  <AppMenuIcon
+                    ios="person.2.fill"
+                    android="people"
+                    size={20}
+                    containerSize={26}
+                    weight="semibold"
+                    color={isDarkMode ? '#FFFFFF' : theme.primary}
+                  />
+                </View>
+                <Text style={[styles.guestTitle, { color: textColor }]}>
+                  {t.churchTabGuestTitle}
+                </Text>
+                <Text style={[styles.guestSub, { color: mutedColor }]}>
+                  {t.churchTabGuestSubtitle}
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    openAuthSheet();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.authSignIn}
+                  style={({ pressed }) => [
+                    styles.guestCta,
+                    { backgroundColor: theme.primary },
+                    pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] },
+                  ]}
+                >
+                  <Text style={[styles.guestCtaText, { color: theme.onPrimary }]}>
+                    {t.authSignIn}
+                  </Text>
+                </Pressable>
+              </View>
+              <View
+                style={[
+                  styles.cardGroup,
+                  { backgroundColor: cardBg, borderColor: cardBorder, marginTop: 12 },
+                ]}
+              >
+                <HubRow
+                  title={t.profileMinistry}
+                  iosIcon="person.text.rectangle"
+                  androidIcon="badge"
+                  onPress={() => openAuthSheet()}
+                  isFirst
+                  {...sharedRowProps}
+                />
+                <HubRow
+                  title={t.profileChoir}
+                  iosIcon="person.3"
+                  androidIcon="groups"
+                  onPress={() => openAuthSheet()}
+                  {...sharedRowProps}
                 />
               </View>
-              <Text style={[styles.guestTitle, { color: textColor }]}>
-                {t.churchTabGuestTitle}
-              </Text>
-              <Text style={[styles.guestSub, { color: mutedColor }]}>
-                {t.churchTabGuestSubtitle}
-              </Text>
-              <Pressable
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                  openAuthSheet();
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t.authSignIn}
-                style={({ pressed }) => [
-                  styles.guestCta,
-                  { backgroundColor: theme.primary },
-                  pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] },
-                ]}
-              >
-                <Text style={[styles.guestCtaText, { color: theme.onPrimary }]}>
-                  {t.authSignIn}
-                </Text>
-              </Pressable>
-            </View>
+            </>
           )}
 
           {/* 3. Administración (Strictly gated for Admin) */}

@@ -592,22 +592,61 @@
 
               <div class="cr-full-div"></div>
 
-              <div class="cr-seg-block">
+              <div class="cr-layout-block">
                 <span class="cr-eyebrow" id="cr-lbl-verse-nums">NÚMEROS DE ESTROFA</span>
-                <div class="cr-seg-track" id="cr-verse-nums-seg" role="radiogroup" aria-label="Números de estrofa">
-                  <button type="button" class="cr-seg-btn" data-verse-num="top" role="radio" aria-checked="true">Arriba</button>
-                  <button type="button" class="cr-seg-btn" data-verse-num="margin" role="radio" aria-checked="false">Al margen</button>
+                <div class="cr-layout-cards is-two" id="cr-verse-nums-seg" role="radiogroup" aria-label="Números de estrofa">
+                  <button type="button" class="cr-layout-preset" data-verse-num="top" role="radio" aria-checked="true">
+                    <span class="cr-diag cr-diag-sub cr-diag-num-top" aria-hidden="true">
+                      <span class="cr-diag-badge">1</span>
+                      <span class="cr-diag-bar is-soft" style="width:78%"></span>
+                      <span class="cr-diag-bar is-soft" style="width:62%"></span>
+                    </span>
+                    <span class="cr-layout-lbl" id="cr-lbl-vnum-top">Arriba</span>
+                  </button>
+                  <button type="button" class="cr-layout-preset" data-verse-num="margin" role="radio" aria-checked="false">
+                    <span class="cr-diag cr-diag-sub cr-diag-num-side" aria-hidden="true">
+                      <span class="cr-diag-badge is-side">1</span>
+                      <span class="cr-diag-hlines">
+                        <span class="cr-diag-bar is-soft" style="width:92%"></span>
+                        <span class="cr-diag-bar is-soft" style="width:70%"></span>
+                      </span>
+                    </span>
+                    <span class="cr-layout-lbl" id="cr-lbl-vnum-margin">Al margen</span>
+                  </button>
                 </div>
               </div>
 
               <div class="cr-full-div"></div>
 
-              <div class="cr-seg-block">
+              <div class="cr-layout-block">
                 <span class="cr-eyebrow" id="cr-lbl-chorus-style">ESTILO DE CORO</span>
-                <div class="cr-seg-track" id="cr-chorus-style-seg" role="radiogroup" aria-label="Estilo de coro">
-                  <button type="button" class="cr-seg-btn" data-chorus-style="match" role="radio" aria-checked="true">Igual</button>
-                  <button type="button" class="cr-seg-btn" data-chorus-style="center" role="radio" aria-checked="false">Centrado</button>
-                  <button type="button" class="cr-seg-btn" data-chorus-style="margin" role="radio" aria-checked="false">Al margen</button>
+                <div class="cr-layout-cards" id="cr-chorus-style-seg" role="radiogroup" aria-label="Estilo de coro">
+                  <button type="button" class="cr-layout-preset" data-chorus-style="match" role="radio" aria-checked="true">
+                    <span class="cr-diag cr-diag-sub cr-diag-chorus-match" aria-hidden="true">
+                      <span class="cr-diag-badge is-tag">C</span>
+                      <span class="cr-diag-bar is-soft" style="width:86%"></span>
+                      <span class="cr-diag-bar is-soft" style="width:64%"></span>
+                    </span>
+                    <span class="cr-layout-lbl" id="cr-lbl-chorus-match">Igual</span>
+                  </button>
+                  <button type="button" class="cr-layout-preset" data-chorus-style="center" role="radio" aria-checked="false">
+                    <span class="cr-diag cr-diag-sub cr-diag-num-top" aria-hidden="true">
+                      <span class="cr-diag-badge is-tag" id="cr-diag-coro-word">CORO</span>
+                      <span class="cr-diag-bar is-coro" style="width:84%"></span>
+                      <span class="cr-diag-bar is-coro is-soft" style="width:60%"></span>
+                    </span>
+                    <span class="cr-layout-lbl" id="cr-lbl-chorus-center">Centrado</span>
+                  </button>
+                  <button type="button" class="cr-layout-preset" data-chorus-style="margin" role="radio" aria-checked="false">
+                    <span class="cr-diag cr-diag-sub cr-diag-num-side" aria-hidden="true">
+                      <span class="cr-diag-badge is-side is-coro">C</span>
+                      <span class="cr-diag-hlines">
+                        <span class="cr-diag-bar is-coro" style="width:90%"></span>
+                        <span class="cr-diag-bar is-coro is-soft" style="width:68%"></span>
+                      </span>
+                    </span>
+                    <span class="cr-layout-lbl" id="cr-lbl-chorus-margin">Al margen</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -731,8 +770,8 @@
       });
     });
 
-    // Verse Numbers Segmented Picker (Arriba | Al margen)
-    d.querySelectorAll('#cr-verse-nums-seg .cr-seg-btn').forEach((btn) => {
+    // Verse Numbers Visual Diagram Cards (Arriba | Al margen)
+    d.querySelectorAll('#cr-verse-nums-seg .cr-layout-preset').forEach((btn) => {
       btn.addEventListener('click', () => {
         const val = btn.dataset.verseNum;
         if (val === 'margin') {
@@ -748,8 +787,8 @@
       });
     });
 
-    // Chorus Style Segmented Picker (Igual | Centrado | Al margen)
-    d.querySelectorAll('#cr-chorus-style-seg .cr-seg-btn').forEach((btn) => {
+    // Chorus Style Visual Diagram Cards (Igual | Centrado | Al margen)
+    d.querySelectorAll('#cr-chorus-style-seg .cr-layout-preset').forEach((btn) => {
       btn.addEventListener('click', () => {
         const val = btn.dataset.chorusStyle;
         if (val === 'margin') {
@@ -965,12 +1004,14 @@
     dialog.querySelector('#cr-lbl-preset-block').textContent = c.layoutBlock;
     dialog.querySelector('#cr-lbl-preset-hymnal').textContent = c.layoutHymnal;
     dialog.querySelector('#cr-lbl-verse-nums').textContent = c.verseNumbersLabel;
-    dialog.querySelector('#cr-verse-nums-seg [data-verse-num="top"]').textContent = c.numbersTop;
-    dialog.querySelector('#cr-verse-nums-seg [data-verse-num="margin"]').textContent = c.numbersMargin;
+    dialog.querySelector('#cr-lbl-vnum-top').textContent = c.numbersTop;
+    dialog.querySelector('#cr-lbl-vnum-margin').textContent = c.numbersMargin;
     dialog.querySelector('#cr-lbl-chorus-style').textContent = c.chorusStyleLabel;
-    dialog.querySelector('#cr-chorus-style-seg [data-chorus-style="match"]').textContent = c.chorusMatch;
-    dialog.querySelector('#cr-chorus-style-seg [data-chorus-style="center"]').textContent = c.chorusCentered;
-    dialog.querySelector('#cr-chorus-style-seg [data-chorus-style="margin"]').textContent = c.chorusMargin;
+    dialog.querySelector('#cr-lbl-chorus-match').textContent = c.chorusMatch;
+    dialog.querySelector('#cr-lbl-chorus-center').textContent = c.chorusCentered;
+    dialog.querySelector('#cr-lbl-chorus-margin').textContent = c.chorusMargin;
+    const coroWordEl = dialog.querySelector('#cr-diag-coro-word');
+    if (coroWordEl) coroWordEl.textContent = getLang() === 'en' ? 'CHORUS' : 'CORO';
     dialog.querySelector('#cr-reset').textContent = c.resetBtn;
     dialog.querySelector('#cr-reset-top').textContent = c.resetShort;
     dialog.querySelector('#cr-save-lbl').textContent = c.saveBtn;
@@ -1179,12 +1220,18 @@
       btn.classList.toggle('is-selected', selected);
       btn.setAttribute('aria-checked', String(selected));
     });
-    dialog.querySelectorAll('#cr-verse-nums-seg .cr-seg-btn').forEach((btn) => {
+    dialog.querySelectorAll('#cr-verse-nums-seg .cr-layout-preset').forEach((btn) => {
       const selected = btn.dataset.verseNum === activeVerseNumStyle;
       btn.classList.toggle('is-selected', selected);
       btn.setAttribute('aria-checked', String(selected));
     });
-    dialog.querySelectorAll('#cr-chorus-style-seg .cr-seg-btn').forEach((btn) => {
+    const matchIsCentered = activeAlign === 'center' && !activeCenterBlock;
+    const matchDiag = dialog.querySelector('.cr-diag-chorus-match');
+    if (matchDiag) {
+      matchDiag.classList.toggle('is-centered', matchIsCentered);
+      matchDiag.classList.toggle('is-block', !matchIsCentered);
+    }
+    dialog.querySelectorAll('#cr-chorus-style-seg .cr-layout-preset').forEach((btn) => {
       const selected = btn.dataset.chorusStyle === activeChorusStyle;
       btn.classList.toggle('is-selected', selected);
       btn.setAttribute('aria-checked', String(selected));

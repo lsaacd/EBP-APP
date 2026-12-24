@@ -659,42 +659,23 @@ export default function CommunityChatScreen() {
             style={({ pressed }) => [
               styles.hymnLinkCard,
               {
-                backgroundColor: slipBg,
+                backgroundColor: isDarkMode ? 'rgba(255,255,255,0.035)' : '#FFFFFF',
                 borderColor: dividerColor,
-                opacity: pressed ? 0.78 : 1,
+                opacity: pressed ? 0.65 : 1,
               },
             ]}
           >
-            <View
-              style={[
-                styles.hymnLinkIconBox,
-                {
-                  backgroundColor: isDarkMode
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(110,22,25,0.08)',
-                },
-              ]}
+            <Text style={[styles.hymnLinkNumInline, { color: sacredAccent }]}>
+              {String(tagged.id).toUpperCase().startsWith('E')
+                ? String(tagged.id).toUpperCase()
+                : String(tagged.number)}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[styles.hymnLinkTitle, { color: primaryInk }]}
             >
-              <AppMenuIcon
-                ios="music.note"
-                android="music-note"
-                size={13.5}
-                containerSize={16}
-                weight="semibold"
-                color={isDarkMode ? '#E5E5EA' : theme.primary}
-              />
-            </View>
-            <View style={styles.hymnLinkTextCol}>
-              <Text
-                numberOfLines={1}
-                style={[styles.hymnLinkTitle, { color: primaryInk }]}
-              >
-                {tagged.title}
-              </Text>
-              <Text style={[styles.hymnLinkNum, { color: mutedInk }]}>
-                {`#${tagged.number}`}
-              </Text>
-            </View>
+              {tagged.title}
+            </Text>
             <AppMenuIcon
               ios="chevron.right"
               android="chevron-right"
@@ -1233,19 +1214,11 @@ export default function CommunityChatScreen() {
                     { backgroundColor: slipBg, borderColor: dividerColor },
                   ]}
                 >
-                  <AppMenuIcon
-                    ios="music.note"
-                    android="music-note"
-                    size={12}
-                    containerSize={14}
-                    weight="semibold"
-                    color={mutedInk}
-                  />
                   <Text
                     style={[styles.composerContextText, { color: primaryInk }]}
                     numberOfLines={1}
                   >
-                    {`#${taggedHymnInfo.number} · ${taggedHymnInfo.title}`}
+                    {`${String(taggedHymnInfo.id).toUpperCase().startsWith('E') ? String(taggedHymnInfo.id).toUpperCase() : `#${taggedHymnInfo.number}`} · ${taggedHymnInfo.title}`}
                   </Text>
                   <Pressable onPress={() => setTaggedHymnId(null)} hitSlop={8}>
                     <AppMenuIcon
@@ -1298,8 +1271,8 @@ export default function CommunityChatScreen() {
                 ]}
               >
                 <AppMenuIcon
-                  ios={taggedHymnId ? 'music.note' : 'plus'}
-                  android={taggedHymnId ? 'music-note' : 'add'}
+                  ios="plus"
+                  android="add"
                   size={16.5}
                   containerSize={20}
                   weight="medium"
@@ -1810,34 +1783,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
   },
-  hymnLinkIconBox: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  hymnLinkTextCol: {
-    flex: 1,
-    gap: 1,
+  hymnLinkNumInline: {
+    ...fonts.sansSemiBold,
+    fontSize: 13.5,
+    letterSpacing: -0.1,
+    fontVariant: ['tabular-nums'],
+    minWidth: 24,
   },
   hymnLinkTitle: {
-    ...fonts.sansSemiBold,
-    fontSize: 14,
+    ...fonts.sansMedium,
+    fontSize: 14.5,
     letterSpacing: -0.15,
-  },
-  hymnLinkNum: {
-    ...fonts.sansRegular,
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
+    flex: 1,
   },
   postBodyText: {
     ...fonts.sansRegular,

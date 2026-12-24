@@ -1945,6 +1945,68 @@ body.dark .cr-glyph-ico {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 9px;
 }
+.cr-layout-cards.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cr-diag-sub {
+  height: 30px;
+  gap: 3.5px;
+}
+.cr-diag-num-top {
+  align-items: center;
+}
+.cr-diag-num-side {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.cr-diag-chorus-match {
+  align-items: center;
+}
+.cr-diag-chorus-match.is-block {
+  align-items: flex-start;
+  padding: 0 5px;
+}
+.cr-diag-badge {
+  font: 800 10px/11px var(--font-sans);
+  letter-spacing: 0.04em;
+  color: currentColor;
+}
+.cr-diag-badge.is-side {
+  width: 11px;
+  text-align: right;
+  flex-shrink: 0;
+}
+.cr-diag-badge.is-tag {
+  font-size: 7.5px;
+  line-height: 9px;
+  letter-spacing: 0.06em;
+  align-self: center;
+}
+.cr-diag-badge.is-coro,
+.cr-diag-bar.is-coro {
+  color: currentColor;
+  opacity: 0.72;
+}
+.cr-layout-preset.is-selected .cr-diag-badge.is-coro,
+.cr-layout-preset.is-selected .cr-diag-bar.is-coro {
+  color: #6e1619;
+  opacity: 1;
+}
+body.dark .cr-layout-preset.is-selected .cr-diag-badge.is-coro,
+body.dark .cr-layout-preset.is-selected .cr-diag-bar.is-coro {
+  color: #fdf9f2;
+}
+.cr-layout-preset.is-selected .cr-diag-bar.is-coro {
+  background: #6e1619;
+}
+body.dark .cr-layout-preset.is-selected .cr-diag-bar.is-coro {
+  background: #fdf9f2;
+}
+.cr-layout-preset.is-selected .cr-diag-bar.is-coro.is-soft {
+  opacity: 0.52;
+}
 .cr-layout-preset {
   appearance: none;
   border: 1px solid rgba(23, 18, 17, 0.1);
