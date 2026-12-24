@@ -68,6 +68,7 @@ import ProjectorModal, { type ProjectorStanza } from './ProjectorModal';
 import LikeSparkBurst from './LikeSparkBurst';
 import ShareSheet from './ShareSheet';
 import AppMenuIcon from './AppMenuIcon';
+import ProjectorIcon from './ProjectorIcon';
 import GlassCloseButton from './GlassCloseButton';
 import { useHymnCommunity } from '../utils/hymnCommunity';
 import { useNowPlaying } from '../context/NowPlayingContext';
@@ -1022,14 +1023,7 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 accessibilityLabel={t.projectHymn}
               >
                 <Animated.View style={projectorAnimStyle}>
-                  <AppMenuIcon
-                    ios="tv"
-                    android="present-to-all"
-                    size={22}
-                    containerSize={26}
-                    weight="medium"
-                    color="rgba(255,255,255,0.92)"
-                  />
+                  <ProjectorIcon size={24} color="rgba(255,255,255,0.92)" />
                 </Animated.View>
               </Pressable>
 

@@ -70,6 +70,7 @@ import CustomizeReadingSheet, {
   type CustomizePreviewStanza,
 } from '../../components/CustomizeReadingSheet';
 import ProjectorModal from '../../components/ProjectorModal';
+import ProjectorIcon from '../../components/ProjectorIcon';
 import ShareSheet from '../../components/ShareSheet';
 import AppMenuIcon from '../../components/AppMenuIcon';
 import AndroidReaderControls from '../../components/AndroidReaderControls';
@@ -1638,14 +1639,7 @@ export default function HymnDetail() {
           ]}
         >
           <View style={styles.quickActionIconSlot}>
-            <AppMenuIcon
-              ios="tv"
-              android="present-to-all"
-              size={19}
-              containerSize={22}
-              weight="medium"
-              color={menuAccent}
-            />
+            <ProjectorIcon size={20} color={menuAccent} />
           </View>
           <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
             {t.readerProjectorAction}
