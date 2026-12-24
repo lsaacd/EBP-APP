@@ -12,6 +12,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -19,6 +20,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {
   initialWindowMetrics,
@@ -82,6 +84,7 @@ export default function AddHymnsPickerModal({
   onToggleHymn,
 }: AddHymnsPickerModalProps) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const { reduceMotion } = useAccessibilityPrefs();
   const { theme, isDarkMode } = useTheme();
   const { t, language, hymnLanguage } = useLanguage();
@@ -89,13 +92,42 @@ export default function AddHymnsPickerModal({
 
   // Modals mounted inside NativeTabs inherit the tab bar's bottom safe area (~83pt on iOS 26)
   // even though a pageSheet has no tab bar. Read the physical window inset so the snackbar
-  // stays grounded right above the home indicator.
+  // stays grounded right above the home indicator (or lifts above the keyboard when open).
   const rawBottomInset = IS_IOS
     ? (initialWindowMetrics?.insets.bottom ?? Math.min(insets.bottom, 34))
     : insets.bottom;
-  const snackbarBottom = IS_IOS
-    ? Math.max(rawBottomInset - 6, 14)
-    : Math.max(rawBottomInset, 14) + 6;
+  const [keyboardOverlap, setKeyboardOverlap] = useState(0);
+  const snackbarBottom =
+    keyboardOverlap > 0
+      ? keyboardOverlap + 10
+      : IS_IOS
+        ? Math.max(rawBottomInset - 6, 14)
+        : Math.max(rawBottomInset, 14) + 6;
+
+  useEffect(() => {
+    if (!visible) {
+      setKeyboardOverlap(0);
+      return;
+    }
+    const showEvent = IS_IOS ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = IS_IOS ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = (e: any) => {
+      const endY = e?.endCoordinates?.screenY;
+      const kbH = e?.endCoordinates?.height ?? 0;
+      const overlap =
+        typeof endY === 'number' && endY > 0 && windowHeight > endY
+          ? windowHeight - endY
+          : kbH;
+      setKeyboardOverlap(Math.max(0, Math.round(overlap)));
+    };
+    const onHide = () => setKeyboardOverlap(0);
+    const subShow = Keyboard.addListener(showEvent, onShow);
+    const subHide = Keyboard.addListener(hideEvent, onHide);
+    return () => {
+      subShow.remove();
+      subHide.remove();
+    };
+  }, [visible, windowHeight]);
 
   const [query, setQuery] = useState('');
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
@@ -131,7 +163,10 @@ export default function AddHymnsPickerModal({
     const q = fold(query.trim());
     if (!q) return allLocalizedHymns;
     return allLocalizedHymns.filter(
-      (h) => fold(String(h.number)).includes(q) || fold(h.title).includes(q),
+      (h) =>
+        fold(String(h.id)).includes(q) ||
+        fold(String(h.number)).includes(q) ||
+        fold(h.title).includes(q),
     );
   }, [allLocalizedHymns, query]);
 
@@ -292,11 +327,16 @@ export default function AddHymnsPickerModal({
           data={filteredHymns}
           keyExtractor={(item) => String(item.id)}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets={IS_IOS}
           showsVerticalScrollIndicator={false}
           initialNumToRender={18}
           maxToRenderPerBatch={24}
           contentContainerStyle={{
-            paddingBottom: Math.max(rawBottomInset, 20) + 84,
+            paddingBottom:
+              keyboardOverlap > 0
+                ? (IS_IOS ? 76 : keyboardOverlap + 84)
+                : Math.max(rawBottomInset, 20) + 84,
           }}
           ItemSeparatorComponent={() => (
             <View style={[styles.separator, { backgroundColor: hairline }]} />
@@ -304,12 +344,15 @@ export default function AddHymnsPickerModal({
           renderItem={({ item }) => {
             const hId = String(item.id);
             const included = selectedIds.has(hId);
+            const numberLabel = hId.startsWith('E')
+              ? `E${item.number}`
+              : String(item.number);
             return (
               <Pressable
                 onPress={() => handleRowPress(hId, item.title)}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: included }}
-                accessibilityLabel={`${item.number} ${item.title}`}
+                accessibilityLabel={`${numberLabel} ${item.title}`}
                 style={({ pressed }) => [
                   styles.row,
                   pressed && {
@@ -325,7 +368,7 @@ export default function AddHymnsPickerModal({
                   adjustsFontSizeToFit
                   minimumFontScale={0.75}
                 >
-                  {item.number}
+                  {numberLabel}
                 </Text>
 
                 <Text
@@ -456,7 +499,7 @@ const styles = StyleSheet.create({
   rowNum: {
     ...fonts.sansRegular,
     fontSize: 14.5,
-    width: 38,
+    width: 46,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
@@ -473,7 +516,7 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: StyleSheet.hairlineWidth,
-    marginLeft: 58,
+    marginLeft: 66,
   },
   feedbackWrap: {
     position: 'absolute',
