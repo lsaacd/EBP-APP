@@ -577,6 +577,10 @@ export default function FavoritesScreen() {
     opacity: interpolate(scrollY.value, [0, 190], [1, 0.35], Extrapolation.CLAMP),
   }));
 
+  const topScrimAnimStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [0, 14], [0, 1], Extrapolation.CLAMP),
+  }));
+
   const handleScrollToTop = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     scrollViewRef.current?.scrollTo({ y: 0, animated: true });
@@ -602,13 +606,6 @@ export default function FavoritesScreen() {
   const cardSurface = isDarkMode ? '#161618' : '#FFFFFF';
   const cardBorder = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(26,22,20,0.08)';
   const topBarHeight = insets.top + ipadTopOffset + 56;
-
-  const currentSortLabel =
-    favSort === 'recent'
-      ? t.favoritesSortRecent
-      : favSort === 'number'
-        ? t.favoritesSortNumber
-        : t.favoritesSortAZ;
 
   // ── Top Bar Controls (Native SwiftUI Menu for Sort on iOS) ────────────────
   const searchTriggerNode = (
@@ -857,37 +854,15 @@ export default function FavoritesScreen() {
                     >
                       {hymn.title}
                     </Text>
-                    <View style={styles.trackSubRow}>
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.trackSubText,
-                          { color: mutedSub, fontVariant: ['tabular-nums'] },
-                        ]}
-                      >
-                        {selectingSubText}
-                      </Text>
-                      {canPlay ? (
-                        <View
-                          style={[
-                            styles.audioMicroBadge,
-                            {
-                              backgroundColor: isDarkMode
-                                ? 'rgba(255,255,255,0.10)'
-                                : 'rgba(110,22,25,0.08)',
-                            },
-                          ]}
-                        >
-                          <AppMenuIcon
-                            ios="waveform"
-                            android="graphic-eq"
-                            size={10}
-                            color={accentColor}
-                            weight="semibold"
-                          />
-                        </View>
-                      ) : null}
-                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.trackSubText,
+                        { color: mutedSub, fontVariant: ['tabular-nums'] },
+                      ]}
+                    >
+                      {selectingSubText}
+                    </Text>
                   </View>
                 </Pressable>
               ) : (
@@ -963,37 +938,13 @@ export default function FavoritesScreen() {
                       >
                         {hymn.title}
                       </Text>
-                      {cleanCat || canPlay ? (
-                        <View style={styles.trackSubRow}>
-                          {cleanCat ? (
-                            <Text
-                              numberOfLines={1}
-                              style={[styles.trackSubText, { color: mutedSub }]}
-                            >
-                              {cleanCat}
-                            </Text>
-                          ) : null}
-                          {canPlay ? (
-                            <View
-                              style={[
-                                styles.audioMicroBadge,
-                                {
-                                  backgroundColor: isDarkMode
-                                    ? 'rgba(255,255,255,0.10)'
-                                    : 'rgba(110,22,25,0.08)',
-                                },
-                              ]}
-                            >
-                              <AppMenuIcon
-                                ios="waveform"
-                                android="graphic-eq"
-                                size={10}
-                                color={accentColor}
-                                weight="semibold"
-                              />
-                            </View>
-                          ) : null}
-                        </View>
+                      {cleanCat ? (
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.trackSubText, { color: mutedSub }]}
+                        >
+                          {cleanCat}
+                        </Text>
                       ) : null}
                     </View>
                   </Pressable>
@@ -1561,33 +1512,16 @@ export default function FavoritesScreen() {
               </Text>
               <Text style={[styles.heroBrand, { color: accentColor }]}>{t.appName}</Text>
 
-              <View style={styles.heroMetaRow}>
-                <Text
-                  style={[
-                    styles.heroMetaText,
-                    { color: mutedSub, fontVariant: ['tabular-nums'] },
-                  ]}
-                >
-                  {`${hymnSavedText} · ${withAudioText}`}
-                </Text>
-                {playableFavoriteIds.length > 0 ? (
-                  <View
-                    style={[
-                      styles.heroAudioPill,
-                      {
-                        backgroundColor: isDarkMode
-                          ? 'rgba(255,255,255,0.10)'
-                          : 'rgba(110,22,25,0.09)',
-                      },
-                    ]}
-                  >
-                    <AppMenuIcon ios="waveform" android="graphic-eq" size={10} color={accentColor} />
-                    <Text style={[styles.heroAudioPillText, { color: accentColor }]}>
-                      {t.favoritesAudioBadge}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
+              <Text
+                style={[
+                  styles.heroMetaText,
+                  { color: mutedSub, fontVariant: ['tabular-nums'] },
+                ]}
+              >
+                {playableFavoriteIds.length < favoriteIds.length
+                  ? `${hymnSavedText} · ${withAudioText}`
+                  : hymnSavedText}
+              </Text>
 
               {/* Signature Apple Music 3-Button Action Cluster: [Shuffle]  [▶ Play]  [+] */}
               <Reanimated.View
@@ -1677,24 +1611,7 @@ export default function FavoritesScreen() {
             {/* Full-Bleed Hairline Separator into Open Tracklist */}
             <View style={[styles.topTrackHairline, { backgroundColor: hairline }]} />
             {renderFavoritesRows()}
-
-            {/* Apple Music–Style Editorial Footer */}
-            <View style={[styles.editorialFooter, { borderTopColor: hairline }]}>
-              <Text
-                style={[
-                  styles.editorialFooterText,
-                  { color: mutedSub, fontVariant: ['tabular-nums'] },
-                ]}
-              >
-                {`${hymnSavedText} · ${withAudioText}`}
-              </Text>
-              <Text style={[styles.editorialFooterText, { color: mutedSub }]}>
-                {t.favoritesSortedBy.replace('{label}', currentSortLabel)}
-              </Text>
-              <Text style={[styles.editorialFooterHint, { color: mutedSub }]}>
-                {t.favoritesHoldToSelectHint}
-              </Text>
-            </View>
+            <View style={[styles.topTrackHairline, { backgroundColor: hairline }]} />
           </>
         )
       ) : (
@@ -1745,21 +1662,20 @@ export default function FavoritesScreen() {
       {/* ── Pinned Floating Liquid Glass Top Bar (Zero Status-Bar Overlap!) ── */}
       {!searchOpen ? (
         <>
-          <LinearGradient
-            colors={
-              isDarkMode
-                ? ['rgba(0,0,0,1)', 'rgba(0,0,0,0.96)', 'rgba(0,0,0,0.72)', 'rgba(0,0,0,0)']
-                : [
-                    'rgba(252,249,242,1)',
-                    'rgba(252,249,242,0.96)',
-                    'rgba(252,249,242,0.74)',
-                    'rgba(252,249,242,0)',
-                  ]
-            }
-            locations={[0, 0.56, 0.82, 1]}
-            style={[styles.topScrim, { height: topBarHeight + 24 }]}
+          <Reanimated.View
+            style={[styles.topScrim, topScrimAnimStyle]}
             pointerEvents="none"
-          />
+          >
+            <View style={{ height: topBarHeight, backgroundColor: canvasBg }} />
+            <LinearGradient
+              colors={
+                isDarkMode
+                  ? ['rgba(0,0,0,1)', 'rgba(0,0,0,0)']
+                  : ['rgba(252,249,242,1)', 'rgba(252,249,242,0)']
+              }
+              style={{ height: 18 }}
+            />
+          </Reanimated.View>
           <View
             pointerEvents="box-none"
             style={[styles.stickyTopBar, { paddingTop: insets.top + ipadTopOffset + 6 }]}
@@ -2205,31 +2121,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
     textAlign: 'center',
   },
-  heroMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-    gap: 7,
-    marginTop: 6,
-  },
   heroMetaText: {
     ...fonts.sansMedium,
-    fontSize: 12.5,
-  },
-  heroAudioPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-    borderCurve: 'continuous',
-  },
-  heroAudioPillText: {
-    ...fonts.sansSemiBold,
-    fontSize: 10.5,
-    letterSpacing: 0.2,
+    fontSize: 13,
+    marginTop: 5,
+    textAlign: 'center',
   },
   appleActionCluster: {
     flexDirection: 'row',
@@ -2301,46 +2197,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
     letterSpacing: -0.2,
   },
-  trackSubRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   trackSubText: {
     ...fonts.sansRegular,
     fontSize: 12.5,
     flexShrink: 1,
   },
-  audioMicroBadge: {
-    width: 18,
-    height: 15,
-    borderRadius: 4,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   trackDivider: {
     height: StyleSheet.hairlineWidth,
     marginLeft: 58,
-  },
-  editorialFooter: {
-    marginTop: 14,
-    paddingTop: 14,
-    paddingHorizontal: 20,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 3,
-  },
-  editorialFooterText: {
-    ...fonts.sansRegular,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  editorialFooterHint: {
-    ...fonts.sansRegular,
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 4,
-    opacity: 0.85,
   },
   trackRowSelecting: {
     paddingRight: 18,
