@@ -195,7 +195,7 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
         if (cancelled || seen === '1') return;
         timer = setTimeout(() => {
           if (!cancelled) setWhatsNewVisible(true);
-        }, 900);
+        }, 2900);
       })
       .catch(() => {});
     return () => {

@@ -1,10 +1,9 @@
 /**
- * WhatsNewSheet — One-time release highlights sheet shown once per major update
- * (modeled after Duo's WhatsNewSheet.swift).
+ * WhatsNewSheet — One-time release highlights sheet shown once per minor/major update.
  *
- * - On iOS 26+: Renders via native SwiftUI `<BottomSheet>` with `.large` detent,
- *   large bold header, cross-free SF Symbol rows, and a prominent Sacred Ink capsule CTA.
- * - On Android / Web / pre-SwiftUI iOS: Renders a clean elevated native sheet Modal.
+ * Features a full-bleed warm sunset Templo Mayor architectural header that fades
+ * cleanly into the sheet canvas, followed by 4 concise highlights paired with
+ * bespoke cross-free editorial SVG tiles (`WhatsNewArtwork.tsx`).
  */
 import React from 'react';
 import {
@@ -13,7 +12,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text as RNText,
+  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,9 +20,9 @@ import { useTheme } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { fonts } from '../theme/theme';
 import { WHATS_NEW_ITEMS, WHATS_NEW_VERSION } from '../data/whatsNewCatalog';
-import { getExpoSwiftUI } from '../utils/expoSwiftUI';
 import * as Haptics from '../utils/haptics';
-import AppMenuIcon from './AppMenuIcon';
+import TemploMayorArtwork from './TemploMayorArtwork';
+import WhatsNewArtwork from './WhatsNewArtwork';
 
 export interface WhatsNewSheetProps {
   visible: boolean;
@@ -31,10 +30,9 @@ export interface WhatsNewSheetProps {
 }
 
 export default function WhatsNewSheet({ visible, onClose }: WhatsNewSheetProps) {
-  const { theme, isDarkMode } = useTheme();
+  const { isDarkMode } = useTheme();
   const { t, language } = useLanguage();
   const insets = useSafeAreaInsets();
-  const swiftUI = getExpoSwiftUI();
   const es = language !== 'en';
 
   const handleDismiss = () => {
@@ -42,235 +40,106 @@ export default function WhatsNewSheet({ visible, onClose }: WhatsNewSheetProps) 
     onClose();
   };
 
-  if (Platform.OS === 'ios' && swiftUI) {
-    const {
-      BottomSheet,
-      Button,
-      Group,
-      Host,
-      HStack,
-      Image: SwiftUIImage,
-      RoundedRectangle,
-      ScrollView: SwiftUIScrollView,
-      Spacer,
-      Text,
-      VStack,
-      ZStack,
-    } = swiftUI.ui;
-
-    const {
-      buttonBorderShape,
-      buttonStyle,
-      controlSize,
-      font,
-      foregroundStyle,
-      frame,
-      padding,
-      preferredColorScheme,
-      presentationDetents,
-      presentationDragIndicator,
-      scrollEdgeEffectStyle,
-      tint,
-    } = swiftUI.modifiers;
-
-    const scheme = isDarkMode ? 'dark' : 'light';
-    const accent = isDarkMode ? '#FDF9F2' : '#6E1619';
-    const prominentFill = isDarkMode ? '#FDF9F2' : '#6E1619';
-    const prominentInk = isDarkMode ? '#010101' : '#FFFFFF';
-    const iconWell = isDarkMode ? '#242428' : '#F2EAE4';
-    const primaryStyle = { type: 'hierarchical' as const, style: 'primary' as const };
-    const secondaryStyle = { type: 'hierarchical' as const, style: 'secondary' as const };
-
-    return (
-      <Host
-        style={{ position: 'absolute', width: 0, height: 0 }}
-        colorScheme={scheme}
-        seedColor={accent}
-      >
-        <BottomSheet
-          isPresented={visible}
-          onIsPresentedChange={(next) => {
-            if (!next) onClose();
-          }}
-          onDismiss={onClose}
-        >
-          <Group
-            modifiers={[
-              presentationDetents(['large']),
-              presentationDragIndicator('visible'),
-              preferredColorScheme(scheme),
-            ]}
-          >
-            <VStack spacing={0} modifiers={[tint(accent)]}>
-              <SwiftUIScrollView modifiers={[scrollEdgeEffectStyle('soft', 'all')]}>
-                <VStack
-                  alignment="leading"
-                  spacing={24}
-                  modifiers={[padding({ horizontal: 26, top: 34, bottom: 20 })]}
-                >
-                  <VStack alignment="leading" spacing={6}>
-                    <Text
-                      modifiers={[
-                        font({ textStyle: 'footnote', weight: 'semibold' }),
-                        foregroundStyle({ type: 'color', color: accent }),
-                      ]}
-                    >
-                      {`${t.whatsNewVersionPrefix} ${WHATS_NEW_VERSION}`}
-                    </Text>
-                    <Text
-                      modifiers={[
-                        font({ design: 'serif', size: 32, weight: 'bold' }),
-                        foregroundStyle(primaryStyle),
-                      ]}
-                    >
-                      {t.whatsNewTitle}
-                    </Text>
-                  </VStack>
-
-                  {WHATS_NEW_ITEMS.map((item) => (
-                    <HStack key={item.id} alignment="top" spacing={16}>
-                      <ZStack alignment="center">
-                        <RoundedRectangle
-                          cornerRadius={14}
-                          modifiers={[
-                            foregroundStyle({ type: 'color', color: iconWell }),
-                            frame({ width: 48, height: 48 }),
-                          ]}
-                        />
-                        <SwiftUIImage
-                          systemName={item.iosIcon}
-                          size={22}
-                          modifiers={[foregroundStyle({ type: 'color', color: accent })]}
-                        />
-                      </ZStack>
-                      <VStack alignment="leading" spacing={4}>
-                        <Text
-                          modifiers={[
-                            font({ textStyle: 'headline', weight: 'semibold' }),
-                            foregroundStyle(primaryStyle),
-                          ]}
-                        >
-                          {es ? item.titleEs : item.titleEn}
-                        </Text>
-                        <Text
-                          modifiers={[
-                            font({ textStyle: 'subheadline' }),
-                            foregroundStyle(secondaryStyle),
-                          ]}
-                        >
-                          {es ? item.bodyEs : item.bodyEn}
-                        </Text>
-                      </VStack>
-                    </HStack>
-                  ))}
-                </VStack>
-              </SwiftUIScrollView>
-
-              <VStack modifiers={[padding({ horizontal: 24, top: 12, bottom: 18 })]}>
-                <Button
-                  onPress={handleDismiss}
-                  modifiers={[
-                    buttonStyle('borderedProminent'),
-                    buttonBorderShape('capsule'),
-                    controlSize('large'),
-                    tint(prominentFill),
-                  ]}
-                >
-                  <HStack alignment="center">
-                    <Spacer />
-                    <Text
-                      modifiers={[
-                        font({ textStyle: 'body', weight: 'semibold' }),
-                        foregroundStyle({ type: 'color', color: prominentInk }),
-                      ]}
-                    >
-                      {t.whatsNewContinue}
-                    </Text>
-                    <Spacer />
-                  </HStack>
-                </Button>
-              </VStack>
-            </VStack>
-          </Group>
-        </BottomSheet>
-      </Host>
-    );
-  }
-
   if (!visible) return null;
+
+  const sheetBg = isDarkMode ? '#110D0E' : '#FAF6F0';
+  const titleColor = isDarkMode ? '#FAF4EB' : '#1E1514';
+  const bodyColor = isDarkMode ? 'rgba(244, 232, 218, 0.68)' : 'rgba(68, 52, 49, 0.78)';
+  const versionPillBg = isDarkMode ? 'rgba(240, 196, 124, 0.14)' : 'rgba(110, 22, 25, 0.09)';
+  const versionPillInk = isDarkMode ? '#F0C47C' : '#6E1619';
+  const ctaBg = isDarkMode ? '#FAF4EB' : '#6E1619';
+  const ctaInk = isDarkMode ? '#110D0E' : '#FFFFFF';
+  const grabberColor = isDarkMode ? 'rgba(255,255,255,0.34)' : 'rgba(42,24,24,0.22)';
+  const footerBorder = isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(110,22,25,0.07)';
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
-      presentationStyle="pageSheet"
+      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
       onRequestClose={handleDismiss}
     >
-      <View
-        style={[
-          styles.fallbackRoot,
-          {
-            backgroundColor: theme.background,
-            paddingTop: Math.max(insets.top, 20),
-            paddingBottom: Math.max(insets.bottom, 20),
-          },
-        ]}
-      >
+      <View style={[styles.root, { backgroundColor: sheetBg }]}>
         <ScrollView
-          contentContainerStyle={styles.fallbackScroll}
+          bounces={false}
           showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
         >
-          <RNText style={[styles.eyebrow, { color: theme.primary }]}>
-            {`${t.whatsNewVersionPrefix} ${WHATS_NEW_VERSION}`}
-          </RNText>
-          <RNText style={[styles.title, { color: theme.onSurface }]}>
-            {t.whatsNewTitle}
-          </RNText>
+          {/* Edge-to-edge warm sunset Templo Mayor architectural hero */}
+          <View style={styles.heroWrap}>
+            <TemploMayorArtwork
+              isDarkMode={isDarkMode}
+              width="100%"
+              height={196}
+              fadeToColor={sheetBg}
+            />
+            <View
+              pointerEvents="none"
+              style={[styles.grabber, { backgroundColor: grabberColor }]}
+            />
+          </View>
 
-          <View style={styles.list}>
-            {WHATS_NEW_ITEMS.map((item) => (
-              <View key={item.id} style={styles.row}>
-                <View
-                  style={[
-                    styles.iconBox,
-                    {
-                      backgroundColor: isDarkMode
-                        ? 'rgba(255,255,255,0.08)'
-                        : theme.primary + '14',
-                    },
-                  ]}
-                >
-                  <AppMenuIcon
-                    ios={item.iosIcon}
-                    android={item.androidIcon}
-                    size={22}
-                    color={theme.primary}
-                  />
-                </View>
-                <View style={styles.rowCopy}>
-                  <RNText style={[styles.rowTitle, { color: theme.onSurface }]}>
-                    {es ? item.titleEs : item.titleEn}
-                  </RNText>
-                  <RNText style={[styles.rowBody, { color: theme.onSurfaceVariant }]}>
-                    {es ? item.bodyEs : item.bodyEn}
-                  </RNText>
-                </View>
+          <View style={styles.bodyContainer}>
+            {/* Understated version pill + New York editorial serif title */}
+            <View style={styles.headerBlock}>
+              <View style={[styles.versionPill, { backgroundColor: versionPillBg }]}>
+                <Text style={[styles.versionText, { color: versionPillInk }]}>
+                  {`${t.whatsNewVersionPrefix} ${WHATS_NEW_VERSION}`}
+                </Text>
               </View>
-            ))}
+              <Text style={[styles.title, { color: titleColor }]}>
+                {t.whatsNewTitle}
+              </Text>
+            </View>
+
+            {/* 4 concise editorial feature rows with custom cross-free SVGs */}
+            <View style={styles.list}>
+              {WHATS_NEW_ITEMS.map((item) => (
+                <View key={item.id} style={styles.row}>
+                  <View style={styles.artTile}>
+                    <WhatsNewArtwork
+                      artwork={item.artwork}
+                      isDarkMode={isDarkMode}
+                      size={52}
+                    />
+                  </View>
+                  <View style={styles.rowCopy}>
+                    <Text style={[styles.rowTitle, { color: titleColor }]}>
+                      {es ? item.titleEs : item.titleEn}
+                    </Text>
+                    <Text style={[styles.rowBody, { color: bodyColor }]}>
+                      {es ? item.bodyEs : item.bodyEn}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
           </View>
         </ScrollView>
 
-        <View style={styles.footer}>
+        {/* Clean pinned Sacred Ink capsule CTA */}
+        <View
+          style={[
+            styles.footer,
+            {
+              backgroundColor: sheetBg,
+              borderTopColor: footerBorder,
+              paddingBottom: Math.max(insets.bottom, 18) + 8,
+            },
+          ]}
+        >
           <Pressable
             onPress={handleDismiss}
+            accessibilityRole="button"
+            accessibilityLabel={t.whatsNewContinue}
             style={({ pressed }) => [
               styles.cta,
-              { backgroundColor: theme.primary, opacity: pressed ? 0.85 : 1 },
+              { backgroundColor: ctaBg, opacity: pressed ? 0.86 : 1 },
             ]}
           >
-            <RNText style={[styles.ctaText, { color: theme.onPrimary }]}>
+            <Text style={[styles.ctaText, { color: ctaInk }]}>
               {t.whatsNewContinue}
-            </RNText>
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -279,44 +148,68 @@ export default function WhatsNewSheet({ visible, onClose }: WhatsNewSheetProps) 
 }
 
 const styles = StyleSheet.create({
-  fallbackRoot: {
+  root: {
     flex: 1,
   },
-  fallbackScroll: {
-    paddingHorizontal: 24,
-    paddingTop: 20,
+  scrollContent: {
     paddingBottom: 24,
+  },
+  heroWrap: {
+    width: '100%',
+    height: 196,
+    overflow: 'hidden',
+  },
+  grabber: {
+    position: 'absolute',
+    top: 10,
+    alignSelf: 'center',
+    width: 38,
+    height: 5,
+    borderRadius: 99,
+  },
+  bodyContainer: {
+    paddingHorizontal: 26,
+    marginTop: -6,
     maxWidth: 560,
     width: '100%',
     alignSelf: 'center',
   },
-  eyebrow: {
-    ...fonts.sansBold,
-    fontSize: 12,
-    letterSpacing: 1.1,
+  headerBlock: {
+    alignItems: 'center',
+    marginBottom: 28,
+    gap: 10,
+  },
+  versionPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 99,
+  },
+  versionText: {
+    ...fonts.sansSemiBold,
+    fontSize: 11,
+    letterSpacing: 1.4,
     textTransform: 'uppercase',
-    marginBottom: 6,
   },
   title: {
     ...fonts.bold,
-    fontSize: 30,
-    lineHeight: 36,
-    marginBottom: 26,
+    fontSize: 31,
+    lineHeight: 37,
+    letterSpacing: -0.4,
+    textAlign: 'center',
   },
   list: {
-    gap: 22,
+    gap: 20,
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 14,
-  },
-  iconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 16,
+  },
+  artTile: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    overflow: 'hidden',
     flexShrink: 0,
   },
   rowCopy: {
@@ -324,17 +217,19 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   rowTitle: {
-    ...fonts.sansBold,
+    ...fonts.sansSemiBold,
     fontSize: 16,
+    letterSpacing: -0.2,
   },
   rowBody: {
     ...fonts.sansRegular,
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 19,
   },
   footer: {
     paddingHorizontal: 24,
-    paddingTop: 12,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
     maxWidth: 560,
     width: '100%',
     alignSelf: 'center',
@@ -346,7 +241,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctaText: {
-    ...fonts.sansBold,
+    ...fonts.sansSemiBold,
     fontSize: 16,
+    letterSpacing: -0.1,
   },
 });
