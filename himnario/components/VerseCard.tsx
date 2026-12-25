@@ -1565,7 +1565,7 @@ export default function VerseCard() {
                                       {
                                         color:
                                           textColorMode === "auto"
-                                            ? "#FFFFFF"
+                                            ? theme.onPrimary
                                             : sheetPrimaryInk,
                                       },
                                     ]}
@@ -1589,7 +1589,7 @@ export default function VerseCard() {
                                         textColorMode === "light" ? 2.5 : 1,
                                       borderColor:
                                         textColorMode === "light"
-                                          ? theme.primary
+                                          ? sheetAccent
                                           : "rgba(128,128,128,0.38)",
                                       opacity: pressed ? 0.78 : 1,
                                     },
@@ -1601,7 +1601,7 @@ export default function VerseCard() {
                                       android="check"
                                       size={13}
                                       weight="bold"
-                                      color={theme.primary}
+                                      color={isDarkMode ? "#141413" : theme.primary}
                                     />
                                   ) : null}
                                 </Pressable>
@@ -1863,10 +1863,15 @@ export default function VerseCard() {
                                   {offlineBg.downloadingAll ? (
                                     <ActivityIndicator
                                       size="small"
-                                      color="#FFFFFF"
+                                      color={theme.onPrimary}
                                     />
                                   ) : (
-                                    <Text style={styles.offlinePrimaryBtnText}>
+                                    <Text
+                                      style={[
+                                        styles.offlinePrimaryBtnText,
+                                        { color: theme.onPrimary },
+                                      ]}
+                                    >
                                       {t.verseCardDownloadAll}
                                     </Text>
                                   )}
@@ -2218,10 +2223,15 @@ export default function VerseCard() {
                                   {coverState.downloadingAll ? (
                                     <ActivityIndicator
                                       size="small"
-                                      color="#FFFFFF"
+                                      color={theme.onPrimary}
                                     />
                                   ) : (
-                                    <Text style={styles.offlinePrimaryBtnText}>
+                                    <Text
+                                      style={[
+                                        styles.offlinePrimaryBtnText,
+                                        { color: theme.onPrimary },
+                                      ]}
+                                    >
                                       {t.verseCardDownloadAll}
                                     </Text>
                                   )}
