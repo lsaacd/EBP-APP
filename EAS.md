@@ -1,5 +1,16 @@
 # Native builds and updates
 
+## December 25, 2026 — 120 Hz Zero-Lag Launch Splash & Startup Contention Fix (`2.1.0-sdk58-2` iOS OTA #4)
+
+- **Changes (`himnario/app/_layout.tsx`, `himnario/app/index.tsx`, `himnario/components/LaunchSplashOverlay.tsx`, `himnario/components/AppIntentHandler.tsx`, commit `ce2af32`):**
+  - **Instant Native Font Boot:** Stopped blocking native cold start behind 13 web-only Google `.ttf` font decodes (`useFonts({})` on native; lazily warms the 5 SVG share-card faces used by `VerseCard.tsx` after `1.2s`).
+  - **Deferred Background Syncs:** Deferred initial cold-launch `syncDailyVerseWidget` + `syncDailyHymnWidget` (`3.2s`), `syncHymnAppIntentsCatalog` (`3.4s` cold-launch + `600 ms` debounce so all 761 hymns sync once instead of 3× during launch), and `Updates.checkForUpdateAsync()` (`3.5s`) until after the splash finishes.
+  - **Seamless `280 pt` Native Handoff & 120 Hz Hover:** Wrapped `LaunchSplashOverlay` in `React.memo`, hid native `SplashScreen` on its first painted `onLayout`, matched Build #54's `280 pt` centered LaunchScreen crest (`initialScale = 280 / logoSize`, `crestY = 34 → 0`) for a zero-snap morph, rasterized the radial SVG aura once (`shouldRasterizeIOS` / static GPU texture), and shifted `/` → `/home` mount to `560 ms` (or immediate via `onLaunchSplashDismissStart` on early tap) so the crest entrance runs completely uncontested at 120 Hz.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #4 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-2"` — Build #54; `2.0.0-sdk58-1` & `2.1.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2aee9-ea71-7f81-ab57-b735f4e644fc` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/946e3866-c84b-4eae-aaa6-8eec30a5e84f`, group `946e3866-c84b-4eae-aaa6-8eec30a5e84f`, commit `ce2af32`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors across all 4 files), all 26 `scripts/test-*.cjs` suites passed, and Metro iOS export (`2,707` modules, `8.6 MB` HBC bundle, `144` assets).
+
 ## December 25, 2026 — Hymn #274 Repeated Chorus Fix (`/:/` Marks) & Cloudflare Pages `v68` (`2.1.0-sdk58-2` iOS OTA #3)
 
 - **Changes (`himnario/data/alabanzasPaginas.js`, `himnario/data/alabanzasEnglish.ts`, `docs/data/hymns-data.js`, `docs/{hymn,himno}/274/index.html`, `docs/{index,login,comunidad/index}.html`, commit `a3ff7de`):**
