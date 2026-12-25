@@ -1,5 +1,16 @@
 # Native builds and updates
 
+## December 25, 2026 — 2.5s Tap-to-Dismiss Splash Hover, `E14`/`E21` Sung Lyrics, `E24`/`284` Spacing Fix & 28 New R2 Audios (`2.1.0-sdk58-2` iOS OTA #2)
+
+- **Changes (commits `2da82fb` & `d0c7782`):**
+  - **Splash Screen (`himnario/components/LaunchSplashOverlay.tsx`, `himnario/app/index.tsx`, `himnario/context/LanguageContext.tsx`):** Switched to a `2.5s` (`2500 ms`) auto-dismiss lapse while `Inicio` hydrates silently underneath, added a full-screen tap-to-continue zone, removed the shimmer loading bar, and restored the gentle crest hover (`0 ↔ -6px` + subtle breathing aura) and classic pulsing `Toca para continuar` / `Tap to continue` hint.
+  - **28 New Cloudflare R2 Audios (`655 → 683` total — `himnario/data/audioRegistry.native.ts`, `docs/audio/`, `docs/data/hymns-data.js`, `docs/index.html`, `docs/js/{mockups,simple-shared}.js`):** Processed, silence-trimmed (`-52 dB`, `80 ms`/`600 ms` cushions), transcoded to 128 kbps AAC `.m4a` with `-movflags +faststart`, and uploaded 28 new recordings from Dios Vivo EBP directly to Cloudflare R2 (`ebp-himnario-audio`): Hymns `300`, `600`; Estribillos `E1`, `E3`–`E8`, `E11`, `E14`, `E16`–`E18`, `E21`, `E24`; Coritos `E71`, `E72`, `E77`, `E80`, `E82`, `E85`, `E90`, `E95`, `E96`, `E102`, `E109`, `E118` (`296.mp3` skipped — empty `0.05s` / `7.7 KB` Drive export).
+  - **Lyrics (`himnario/data/alabanzasPaginas.js`, `himnario/data/alabanzasEnglish.ts`, regenerated `docs/`):** Added the sung refrains to `E14` (*Yo Tengo Un Amigo Que Me Ama*) and `E21` (*Envía Tu Poder Señor*) in Spanish & English matching the recordings, and changed `Todopoderoso` → `Todo Poderoso` in `E24` and `284`.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #2 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-2"` — Build #54; `2.0.0-sdk58-1` & `2.1.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2aeb7-f72b-7567-8dc7-5ac956508386` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/983e89a4-2600-4856-8ed8-9e8260146ed7`, group `983e89a4-2600-4856-8ed8-9e8260146ed7`, commit `d0c7782`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors), all 26 `scripts/test-*.cjs` suites + `761/761` `test-web-search.js` passed, `audit-secrets.py` (`0` findings), App/Web audio parity (`683/683`), live R2 `HEAD` smoke tests (`200 OK` `audio/mp4`), and Metro iOS export (`2,707` modules, `8.6 MB` HBC bundle, `144` assets).
+
 ## December 24, 2026 — Sacred Ink Classic Animated Launch Splash & Home Hydration Gate (`2.1.0-sdk58-2` iOS OTA #1)
 
 - **Changes (`himnario/components/LaunchSplashOverlay.tsx`, `himnario/utils/launchReadiness.ts`, `himnario/context/RecentHymnsContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/VerseCard.tsx`, `himnario/app/_layout.tsx`, `himnario/app/index.tsx`, commit `8a054f1`):**
