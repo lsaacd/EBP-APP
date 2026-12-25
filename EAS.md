@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 25, 2026 — Simplified Oyelo/Kujun-Style `v2.1.0` What's New Sheet (`2.1.0-sdk58-2` iOS OTA #6)
+
+- **Changes (`himnario/components/WhatsNewSheet.tsx`, `himnario/data/whatsNewCatalog.ts`, removed `himnario/components/WhatsNewArtwork.tsx`, commit `06d6479`, −197 net lines):**
+  - Studied Code with Beto's **Oyelo**, **Kujun**, and **Nimvo** screens (`Oyelo Pro`, `Kujun Welcome`/`Widgets`, `Nimvo Updates`) and stripped every AI-looking ornament: removed the cropped top banner, the glowing `VERSIÓN 2.1.0` pill badge, and the 4 radial-gradient mini-illustration boxes.
+  - Rebuilt on a pure `#000000` (Dark) / `#FFFFFF` (Light) native `pageSheet` with a centered `74×74` EBP crest, bold title + plain `Versión 2.1.0` subtitle, 4 clean rows with **bare `24 pt` accent SF Symbols** (`#E3A857` / `#6E1619`, zero boxes) & short plainspoken copy, and a full-width capsule CTA (bumped storage key to `@himnario_last_seen_whats_new_2_1_0`).
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #6 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-2"` — Build #54; `2.0.0-sdk58-1` & `2.1.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2aef8-49ed-71cd-b961-5c952278cca7` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/b31beb56-ed30-4c5c-9de9-d097bc7d22a0`, group `b31beb56-ed30-4c5c-9de9-d097bc7d22a0`, commit `06d6479`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors), `test-platform-self-imports.cjs` passed, and Metro iOS export (`2,707` modules, `8.6 MB` HBC bundle, `144` assets).
+
 ## December 25, 2026 — Redesigned `v2.1.0` What's New Sheet with Templo Mayor Sunset Hero & Custom Editorial SVGs (`2.1.0-sdk58-2` iOS OTA #5)
 
 - **Changes (`himnario/components/WhatsNewSheet.tsx`, `himnario/components/WhatsNewArtwork.tsx`, `himnario/data/whatsNewCatalog.ts`, `himnario/app/_layout.tsx`, `himnario/context/LanguageContext.tsx`, commit `1ead8b1`):**
