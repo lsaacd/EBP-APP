@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 25, 2026 — Redesigned `v2.1.0` What's New Sheet with Templo Mayor Sunset Hero & Custom Editorial SVGs (`2.1.0-sdk58-2` iOS OTA #5)
+
+- **Changes (`himnario/components/WhatsNewSheet.tsx`, `himnario/components/WhatsNewArtwork.tsx`, `himnario/data/whatsNewCatalog.ts`, `himnario/app/_layout.tsx`, `himnario/context/LanguageContext.tsx`, commit `1ead8b1`):**
+  - Updated `WHATS_NEW_VERSION` to **`2.1.0`** and bumped `WHATS_NEW_STORAGE_KEY` to `@himnario_last_seen_whats_new_v2_1` so upgrading users see the new `v2.1.0` sheet once (delayed to `2900 ms` in `_layout.tsx` so it opens cleanly right after the `2.5s` launch splash).
+  - Replaced the generic monochrome SF Symbol list with a native iOS `pageSheet` featuring the full-bleed warm sunset **`TemploMayorArtwork`** hero header seamlessly fading into the sheet canvas, understated `VERSIÓN 2.1.0` pill + New York serif title, and 4 concise one-line highlights paired with bespoke cross-free `52×52` editorial mini-SVGs (`Himno del Día`, `Comunidad y Testimonios` reusing `CommunityChannelArtwork`, `Lectura y Proyector`, and `683 grabaciones`).
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #5 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-2"` — Build #54; `2.0.0-sdk58-1` & `2.1.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2aef0-66b3-7909-b97a-6cea9fd4f01c` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/a9cdd6d6-9ef2-498d-aaf4-dcb4fa682256`, group `a9cdd6d6-9ef2-498d-aaf4-dcb4fa682256`, commit `1ead8b1`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors across all 5 files), `test-platform-self-imports.cjs` & `test-app-update.cjs` passed, and Metro iOS export (`2,708` modules, `8.6 MB` HBC bundle, `144` assets).
+
 ## December 25, 2026 — 120 Hz Zero-Lag Launch Splash & Startup Contention Fix (`2.1.0-sdk58-2` iOS OTA #4)
 
 - **Changes (`himnario/app/_layout.tsx`, `himnario/app/index.tsx`, `himnario/components/LaunchSplashOverlay.tsx`, `himnario/components/AppIntentHandler.tsx`, commit `ce2af32`):**
