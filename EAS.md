@@ -1,5 +1,16 @@
 # Native builds and updates
 
+## December 25, 2026 — Hymn #274 Repeated Chorus Fix (`/:/` Marks) & Cloudflare Pages `v68` (`2.1.0-sdk58-2` iOS OTA #3)
+
+- **Changes (`himnario/data/alabanzasPaginas.js`, `himnario/data/alabanzasEnglish.ts`, `docs/data/hymns-data.js`, `docs/{hymn,himno}/274/index.html`, `docs/{index,login,comunidad/index}.html`, commit `a3ff7de`):**
+  - Fixed Hymn #274 (*Ya El Buen Jesús Al Cielo Ascendió*) chorus repeat marks in Spanish (`Coro: /:/ Él salva, Él salva, / ¡Gloria, aleluya, Cristo salva! /:/`, replacing stray trailing `::` and missing accent/exclamation marks) and English (`Chorus: /:/ He saveth, He saveth, / Glory, hallelujah, Christ saveth! /:/`), verified against `docs/audio/hymn_274.m4a`.
+  - Bumped `/data/hymns-data.js` cache string to `?v=20261225-v68` and deployed live to Cloudflare Pages (`-SkipAudioUpload`, preserving all 683 R2 tracks).
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #3 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-2"` — Build #54; `2.0.0-sdk58-1` & `2.1.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2aec3-6e99-75ec-88ea-394665dd35d4` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/c6c79440-903f-4238-aa9f-38a60746508a`, group `c6c79440-903f-4238-aa9f-38a60746508a`, commit `a3ff7de`)
+  - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`, `v68`):** Deploy **`fc41bdd9`** (`https://fc41bdd9.ebp-himnario.pages.dev`) — includes 683 audio recordings, `E14`/`E21` sung refrains, `E24`/`284` `Todo Poderoso` spacing, and Hymn `274` chorus repeat marks.
+- **Verification:** `tsc --noEmit` (`0` errors), `test-web-search.js` (`761/761`), live Pages smoke checks (`/`, `/hymn/274/`, `/hymn/E14/`, `/hymn/E24/` all `200 OK` & verified), and Metro iOS export (`2,707` modules, `8.6 MB` HBC bundle, `144` assets).
+
 ## December 25, 2026 — 2.5s Tap-to-Dismiss Splash Hover, `E14`/`E21` Sung Lyrics, `E24`/`284` Spacing Fix & 28 New R2 Audios (`2.1.0-sdk58-2` iOS OTA #2)
 
 - **Changes (commits `2da82fb` & `d0c7782`):**
