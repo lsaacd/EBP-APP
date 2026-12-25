@@ -74,7 +74,10 @@ import MusicPlayer from '../components/MusicPlayer';
 import WhatsNewSheet from '../components/WhatsNewSheet';
 import AppUpdateSheet from '../components/AppUpdateSheet';
 import AppIntentHandler from '../components/AppIntentHandler';
-import LaunchSplashOverlay from '../components/LaunchSplashOverlay';
+import LaunchSplashOverlay, {
+  isLaunchSplashDone,
+  onLaunchSplashDismissStart,
+} from '../components/LaunchSplashOverlay';
 import { WHATS_NEW_STORAGE_KEY } from '../data/whatsNewCatalog';
 import {
   getAppUpdateSnapshot,
@@ -169,7 +172,7 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
     };
     const timer = hasSyncedWidgetsOnceRef.current
       ? (runSync(), null)
-      : setTimeout(runSync, 3200);
+      : setTimeout(runSync, 5200);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active' && hasSyncedWidgetsOnceRef.current) {
         syncDailyVerseWidget(language);
@@ -182,7 +185,8 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
     };
   }, [hymnLanguage, language]);
 
-  // Show the one-time release highlights sheet once per major version once on Home.
+  // Show the one-time release highlights sheet once per major version once on Home
+  // (strictly after the 4.5s launch splash clears, or right after an early tap).
   useEffect(() => {
     if (whatsNewCheckedRef.current || Platform.OS === 'web') return;
     if (pathname !== '/home' && pathname !== '/(tabs)/home') return;
@@ -190,17 +194,32 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
     whatsNewCheckedRef.current = true;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let unsubSplash: (() => void) | null = null;
+    const scheduleShow = (delayMs: number) => {
+      if (cancelled) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!cancelled) setWhatsNewVisible(true);
+      }, delayMs);
+    };
     void AsyncStorage.getItem(WHATS_NEW_STORAGE_KEY)
       .then((seen) => {
         if (cancelled || seen === '1') return;
-        timer = setTimeout(() => {
-          if (!cancelled) setWhatsNewVisible(true);
-        }, 2900);
+        if (isLaunchSplashDone()) {
+          scheduleShow(350);
+          return;
+        }
+        unsubSplash = onLaunchSplashDismissStart(() => {
+          scheduleShow(360);
+        });
+        // Fallback in case splash already dismissed right before subscribe
+        scheduleShow(4900);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      if (unsubSplash) unsubSplash();
     };
   }, [authSheetVisible, pathname, showFullPlayer]);
 
@@ -391,7 +410,7 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
 
     const initialTimer = setTimeout(() => {
       void checkAndApplyUpdate();
-    }, 3500);
+    }, 5500);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         void checkAndApplyUpdate();

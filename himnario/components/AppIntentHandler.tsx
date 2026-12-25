@@ -29,7 +29,7 @@ export default function AppIntentHandler() {
   const hasSyncedCatalogRef = useRef(false);
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
-    const delayMs = hasSyncedCatalogRef.current ? 600 : 3400;
+    const delayMs = hasSyncedCatalogRef.current ? 600 : 5400;
     const timer = setTimeout(() => {
       hasSyncedCatalogRef.current = true;
       syncHymnAppIntentsCatalog(language, favoriteIds, recentIds);

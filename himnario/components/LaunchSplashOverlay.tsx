@@ -4,7 +4,7 @@
  * - Hands off pixel-for-pixel from Build #54's native iOS/Android LaunchScreen
  *   (starts at the exact 280 pt centered crest size and glides smoothly into
  *   the editorial Sacred Ink lockup as soon as the first frame paints).
- * - Holds a calm 2.5-second lapse while Auth, RecentHymns, VerseCard backgrounds,
+ * - Holds a calm 4.5-second lapse while Auth, RecentHymns, VerseCard backgrounds,
  *   covers, and today's live verse like count hydrate silently underneath —
  *   eliminating the empty-Home flash. Users can also tap anywhere to enter early.
  * - Memoized (`React.memo`) with cached GPU aura rasterization so background
@@ -44,13 +44,17 @@ import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 const EBP_CREST = require('../assets/images/EBP-LOGO1.png');
 
 const NATIVE_LAUNCH_LOGO_WIDTH = 280;
-const AUTO_DISMISS_MS = 2500;
+const AUTO_DISMISS_MS = 4500;
 const AUTO_DISMISS_REDUCE_MOTION_MS = 1000;
 const EXIT_DURATION_MS = 280;
 const TAP_EXIT_DURATION_MS = 210;
 
 let hasCompletedColdLaunchSplash = false;
 const dismissListeners = new Set<() => void>();
+
+export function isLaunchSplashDone(): boolean {
+  return hasCompletedColdLaunchSplash;
+}
 
 /** Subscribe to early-tap / auto-dismiss start so `/` can swap straight to `/home` without delay. */
 export function onLaunchSplashDismissStart(listener: () => void): () => void {
