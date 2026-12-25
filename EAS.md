@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 25, 2026 — 4.5s (`4500 ms`) Splash Lapse & Post-Splash Timer Sync (`2.1.0-sdk58-2` iOS OTA #7)
+
+- **Changes (`himnario/components/LaunchSplashOverlay.tsx`, `himnario/app/_layout.tsx`, `himnario/components/AppIntentHandler.tsx`, commit `74de0a6`):**
+  - Increased splash auto-dismiss lapse from `2500 ms` to **`4500 ms`** (`4.5s`; tapping anywhere still dismisses immediately in `210 ms`).
+  - Wired `WhatsNewSheet` via `isLaunchSplashDone()` / `onLaunchSplashDismissStart()` so it opens `360 ms` after the splash dismisses (early tap or `4.5s`), never overlapping the splash, and pushed deferred cold-launch WidgetKit (`5.2s`), Siri/Spotlight (`5.4s`), and OTA check (`5.5s`) timers past `4.5s`.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #7 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-2"` — Build #54; `2.0.0-sdk58-1` & `2.1.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2af49-9981-7bf5-a889-83d8e9504c60` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/1239ce32-d4a1-4953-a0f8-215c431005b0`, group `1239ce32-d4a1-4953-a0f8-215c431005b0`, commit `74de0a6`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors), and Metro iOS export (`2,707` modules, `8.6 MB` HBC bundle, `144` assets).
+
 ## December 25, 2026 — Simplified Oyelo/Kujun-Style `v2.1.0` What's New Sheet (`2.1.0-sdk58-2` iOS OTA #6)
 
 - **Changes (`himnario/components/WhatsNewSheet.tsx`, `himnario/data/whatsNewCatalog.ts`, removed `himnario/components/WhatsNewArtwork.tsx`, commit `06d6479`, −197 net lines):**
