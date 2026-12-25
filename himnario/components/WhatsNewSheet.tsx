@@ -1,12 +1,12 @@
 /**
- * WhatsNewSheet — One-time release highlights sheet shown once per minor/major update.
+ * WhatsNewSheet — Minimalist native What's New sheet modeled after Oyelo & Apple apps.
  *
- * Features a full-bleed warm sunset Templo Mayor architectural header that fades
- * cleanly into the sheet canvas, followed by 4 concise highlights paired with
- * bespoke cross-free editorial SVG tiles (`WhatsNewArtwork.tsx`).
+ * Pure black/white canvas, centered EBP crest, crisp headline + quiet version line,
+ * bare accent SF Symbols (no gradient boxes or badges), and a full-width capsule CTA.
  */
 import React from 'react';
 import {
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -21,8 +21,9 @@ import { useLanguage } from '../context/LanguageContext';
 import { fonts } from '../theme/theme';
 import { WHATS_NEW_ITEMS, WHATS_NEW_VERSION } from '../data/whatsNewCatalog';
 import * as Haptics from '../utils/haptics';
-import TemploMayorArtwork from './TemploMayorArtwork';
-import WhatsNewArtwork from './WhatsNewArtwork';
+import AppMenuIcon from './AppMenuIcon';
+
+const EBP_CREST = require('../assets/images/EBP-LOGO1.png');
 
 export interface WhatsNewSheetProps {
   visible: boolean;
@@ -42,15 +43,13 @@ export default function WhatsNewSheet({ visible, onClose }: WhatsNewSheetProps) 
 
   if (!visible) return null;
 
-  const sheetBg = isDarkMode ? '#110D0E' : '#FAF6F0';
-  const titleColor = isDarkMode ? '#FAF4EB' : '#1E1514';
-  const bodyColor = isDarkMode ? 'rgba(244, 232, 218, 0.68)' : 'rgba(68, 52, 49, 0.78)';
-  const versionPillBg = isDarkMode ? 'rgba(240, 196, 124, 0.14)' : 'rgba(110, 22, 25, 0.09)';
-  const versionPillInk = isDarkMode ? '#F0C47C' : '#6E1619';
-  const ctaBg = isDarkMode ? '#FAF4EB' : '#6E1619';
-  const ctaInk = isDarkMode ? '#110D0E' : '#FFFFFF';
-  const grabberColor = isDarkMode ? 'rgba(255,255,255,0.34)' : 'rgba(42,24,24,0.22)';
-  const footerBorder = isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(110,22,25,0.07)';
+  const sheetBg = isDarkMode ? '#000000' : '#FFFFFF';
+  const titleColor = isDarkMode ? '#FFFFFF' : '#111111';
+  const secondaryColor = isDarkMode ? '#8E8E93' : '#636366';
+  const iconAccent = isDarkMode ? '#E3A857' : '#6E1619';
+  const ctaBg = isDarkMode ? '#FFFFFF' : '#6E1619';
+  const ctaInk = isDarkMode ? '#000000' : '#FFFFFF';
+  const grabberColor = isDarkMode ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.18)';
 
   return (
     <Modal
@@ -60,71 +59,63 @@ export default function WhatsNewSheet({ visible, onClose }: WhatsNewSheetProps) 
       onRequestClose={handleDismiss}
     >
       <View style={[styles.root, { backgroundColor: sheetBg }]}>
+        {Platform.OS === 'ios' ? (
+          <View style={styles.grabberRow}>
+            <View style={[styles.grabber, { backgroundColor: grabberColor }]} />
+          </View>
+        ) : null}
+
         <ScrollView
-          bounces={false}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            Platform.OS !== 'ios' ? { paddingTop: Math.max(insets.top, 28) + 20 } : null,
+          ]}
         >
-          {/* Edge-to-edge warm sunset Templo Mayor architectural hero */}
-          <View style={styles.heroWrap}>
-            <TemploMayorArtwork
-              isDarkMode={isDarkMode}
-              width="100%"
-              height={196}
-              fadeToColor={sheetBg}
+          <View style={styles.headerBlock}>
+            <Image
+              source={EBP_CREST}
+              style={styles.crest}
+              resizeMode="contain"
             />
-            <View
-              pointerEvents="none"
-              style={[styles.grabber, { backgroundColor: grabberColor }]}
-            />
+            <Text style={[styles.title, { color: titleColor }]}>
+              {t.whatsNewTitle}
+            </Text>
+            <Text style={[styles.versionLine, { color: secondaryColor }]}>
+              {es ? `Versión ${WHATS_NEW_VERSION}` : `Version ${WHATS_NEW_VERSION}`}
+            </Text>
           </View>
 
-          <View style={styles.bodyContainer}>
-            {/* Understated version pill + New York editorial serif title */}
-            <View style={styles.headerBlock}>
-              <View style={[styles.versionPill, { backgroundColor: versionPillBg }]}>
-                <Text style={[styles.versionText, { color: versionPillInk }]}>
-                  {`${t.whatsNewVersionPrefix} ${WHATS_NEW_VERSION}`}
-                </Text>
-              </View>
-              <Text style={[styles.title, { color: titleColor }]}>
-                {t.whatsNewTitle}
-              </Text>
-            </View>
-
-            {/* 4 concise editorial feature rows with custom cross-free SVGs */}
-            <View style={styles.list}>
-              {WHATS_NEW_ITEMS.map((item) => (
-                <View key={item.id} style={styles.row}>
-                  <View style={styles.artTile}>
-                    <WhatsNewArtwork
-                      artwork={item.artwork}
-                      isDarkMode={isDarkMode}
-                      size={52}
-                    />
-                  </View>
-                  <View style={styles.rowCopy}>
-                    <Text style={[styles.rowTitle, { color: titleColor }]}>
-                      {es ? item.titleEs : item.titleEn}
-                    </Text>
-                    <Text style={[styles.rowBody, { color: bodyColor }]}>
-                      {es ? item.bodyEs : item.bodyEn}
-                    </Text>
-                  </View>
+          <View style={styles.list}>
+            {WHATS_NEW_ITEMS.map((item) => (
+              <View key={item.id} style={styles.row}>
+                <View style={styles.iconCol}>
+                  <AppMenuIcon
+                    ios={item.iosIcon}
+                    android={item.androidIcon}
+                    size={24}
+                    color={iconAccent}
+                  />
                 </View>
-              ))}
-            </View>
+                <View style={styles.rowCopy}>
+                  <Text style={[styles.rowTitle, { color: titleColor }]}>
+                    {es ? item.titleEs : item.titleEn}
+                  </Text>
+                  <Text style={[styles.rowBody, { color: secondaryColor }]}>
+                    {es ? item.bodyEs : item.bodyEn}
+                  </Text>
+                </View>
+              </View>
+            ))}
           </View>
         </ScrollView>
 
-        {/* Clean pinned Sacred Ink capsule CTA */}
         <View
           style={[
             styles.footer,
             {
               backgroundColor: sheetBg,
-              borderTopColor: footerBorder,
-              paddingBottom: Math.max(insets.bottom, 18) + 8,
+              paddingBottom: Math.max(insets.bottom, 20) + 10,
             },
           ]}
         >
@@ -134,7 +125,7 @@ export default function WhatsNewSheet({ visible, onClose }: WhatsNewSheetProps) 
             accessibilityLabel={t.whatsNewContinue}
             style={({ pressed }) => [
               styles.cta,
-              { backgroundColor: ctaBg, opacity: pressed ? 0.86 : 1 },
+              { backgroundColor: ctaBg, opacity: pressed ? 0.85 : 1 },
             ]}
           >
             <Text style={[styles.ctaText, { color: ctaInk }]}>
@@ -151,65 +142,59 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  scrollContent: {
-    paddingBottom: 24,
-  },
-  heroWrap: {
-    width: '100%',
-    height: 196,
-    overflow: 'hidden',
+  grabberRow: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 4,
   },
   grabber: {
-    position: 'absolute',
-    top: 10,
-    alignSelf: 'center',
-    width: 38,
+    width: 36,
     height: 5,
     borderRadius: 99,
   },
-  bodyContainer: {
-    paddingHorizontal: 26,
-    marginTop: -6,
-    maxWidth: 560,
+  scrollContent: {
+    paddingHorizontal: 28,
+    paddingTop: 32,
+    paddingBottom: 28,
+    maxWidth: 520,
     width: '100%',
     alignSelf: 'center',
   },
   headerBlock: {
     alignItems: 'center',
-    marginBottom: 28,
-    gap: 10,
+    marginBottom: 40,
   },
-  versionPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-    borderRadius: 99,
-  },
-  versionText: {
-    ...fonts.sansSemiBold,
-    fontSize: 11,
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
+  crest: {
+    width: 74,
+    height: 74,
+    marginBottom: 20,
   },
   title: {
-    ...fonts.bold,
-    fontSize: 31,
-    lineHeight: 37,
-    letterSpacing: -0.4,
+    ...fonts.sansBold,
+    fontSize: 32,
+    lineHeight: 38,
+    letterSpacing: -0.6,
+    textAlign: 'center',
+  },
+  versionLine: {
+    ...fonts.sansRegular,
+    fontSize: 16,
+    lineHeight: 22,
+    marginTop: 6,
     textAlign: 'center',
   },
   list: {
-    gap: 20,
+    gap: 26,
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 16,
   },
-  artTile: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    overflow: 'hidden',
+  iconCol: {
+    width: 32,
+    paddingTop: 2,
+    alignItems: 'center',
     flexShrink: 0,
   },
   rowCopy: {
@@ -219,18 +204,18 @@ const styles = StyleSheet.create({
   rowTitle: {
     ...fonts.sansSemiBold,
     fontSize: 16,
+    lineHeight: 21,
     letterSpacing: -0.2,
   },
   rowBody: {
     ...fonts.sansRegular,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 21,
   },
   footer: {
     paddingHorizontal: 24,
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    maxWidth: 560,
+    paddingTop: 12,
+    maxWidth: 520,
     width: '100%',
     alignSelf: 'center',
   },
