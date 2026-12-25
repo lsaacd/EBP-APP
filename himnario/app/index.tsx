@@ -1,137 +1,122 @@
 import React, { useEffect } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
   Image,
+  StyleSheet,
+  Text,
   TouchableOpacity,
-  Dimensions,
-  Animated,
+  View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused, useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
-import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialIcons } from '@expo/vector-icons';
-import EbpLogo from '../assets/images/EBP-LOGO.svg';
+import { useLanguage } from '../context/LanguageContext';
 
-const { width } = Dimensions.get('window');
-const LOGO_SIZE = Math.min(width * 0.5, 220);
+const EBP_CREST = require('../assets/images/EBP-LOGO1.png');
 
 /**
- * AppSplashScreen — A custom JS-based splash screen.
- * Renamed from 'SplashScreen' to avoid collision with the 'expo-splash-screen' module.
+ * AppSplashScreen (`/`) — Fallback route aligned with the Sacred Ink Classic
+ * LaunchSplashOverlay in `_layout.tsx`. Redirects immediately into `/(tabs)/home`
+ * while staying cancelled if a push notification or Siri intent already took over.
  */
 export default function AppSplashScreen() {
   const router = useRouter();
   const isFocused = useIsFocused();
-  const { theme } = useTheme();
-  const pulseAnim = React.useRef(new Animated.Value(1)).current;
+  const { isDarkMode } = useTheme();
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const logoSize = Math.min(Math.round(width * 0.44), 196);
+  const glowSize = Math.round(logoSize * 1.65);
 
-  // ── Auto-navigate after 1.5 s (cancelled immediately if a push/Siri deep link took over) ──
   useEffect(() => {
     if (!isFocused) return;
     const timer = setTimeout(() => {
       router.replace('/home');
-    }, 1500);
+    }, 120);
     return () => clearTimeout(timer);
   }, [isFocused, router]);
 
-  // ── Pulse animation for the "tap" hint ───────────────────────
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 0.35, duration: 900, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
-      ])
-    ).start();
-  }, []);
-
-  const navigate = () => router.replace('/home');
+  const canvasBg = isDarkMode ? '#010101' : '#FAF5EE';
+  const titleColor = isDarkMode ? '#FAF4EB' : '#6E1619';
+  const subColor = isDarkMode ? 'rgba(244, 232, 218, 0.72)' : 'rgba(86, 66, 64, 0.85)';
+  const footerColor = isDarkMode ? 'rgba(244, 232, 218, 0.44)' : 'rgba(86, 66, 64, 0.54)';
+  const ruleCenterColor = isDarkMode ? 'rgba(226, 178, 134, 0.62)' : 'rgba(110, 22, 25, 0.40)';
+  const glowColor = isDarkMode ? '#B6363E' : '#6E1619';
+  const glowPeakOpacity = isDarkMode ? 0.28 : 0.10;
 
   return (
     <SafeAreaView
-      style={[styles.container, { backgroundColor: theme.background }]}
+      style={[styles.container, { backgroundColor: canvasBg }]}
       edges={['top', 'bottom', 'left', 'right']}
     >
-      {/* Corner glow — Top Right */}
-      <View style={[styles.cornerTop, { backgroundColor: theme.primary }]} />
-
-      {/* Corner glow — Bottom Left */}
-      <View
-        style={[
-          styles.cornerBottom,
-          { backgroundColor: theme.secondaryContainer },
-        ]}
+      <LinearGradient
+        colors={
+          isDarkMode
+            ? ['#1B0609', '#070203', '#010101']
+            : ['#FFFDF9', '#FAF5EE', '#F3EAE0']
+        }
+        locations={[0, 0.55, 1]}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
       />
 
-      {/* Main Content */}
       <View style={styles.main}>
-        {/* Logo */}
-        <View style={styles.logoWrapper}>
+        <View style={[styles.crestStage, { width: glowSize, height: logoSize }]}>
           <View
-            style={[
-              styles.logoGlow,
-              { backgroundColor: theme.primary, opacity: 0.05 },
-            ]}
-          />
-          <EbpLogo
-            width={LOGO_SIZE}
-            height={LOGO_SIZE}
-            style={styles.logoImage}
+            pointerEvents="none"
+            style={[styles.glowWrap, { width: glowSize, height: glowSize }]}
+          >
+            <Svg width={glowSize} height={glowSize} viewBox="0 0 200 200">
+              <Defs>
+                <RadialGradient id="route-splash-aura" cx="50%" cy="50%" r="50%">
+                  <Stop offset="0%" stopColor={glowColor} stopOpacity={glowPeakOpacity} />
+                  <Stop offset="65%" stopColor={glowColor} stopOpacity={glowPeakOpacity * 0.22} />
+                  <Stop offset="100%" stopColor={glowColor} stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              <Circle cx="100" cy="100" r="100" fill="url(#route-splash-aura)" />
+            </Svg>
+          </View>
+          <Image
+            source={EBP_CREST}
+            style={{ width: logoSize, height: logoSize }}
+            resizeMode="contain"
           />
         </View>
 
-        {/* App Identity */}
-        <View style={[styles.identity, { paddingTop: insets.top + 20 }]}>
-          <Text
-            style={[styles.headline, { color: theme.primary }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.5}
-          >
-            Himnario El Buen Pastor
-          </Text>
-          <Text
-            style={[
-              styles.subhead,
-              { color: theme.onSurfaceVariant, opacity: 0.8 },
-            ]}
-          >
-            Alaba al Señor con alegría
-          </Text>
-        </View>
-
-        {/* Decorative divider */}
+        <Text
+          style={[styles.headline, { color: titleColor }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.72}
+        >
+          {t.splashTitle}
+        </Text>
+        <Text style={[styles.subhead, { color: subColor }]} numberOfLines={1}>
+          {t.splashSubtitle}
+        </Text>
         <LinearGradient
-          colors={['transparent', theme.primary + '4D', 'transparent']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
+          colors={['transparent', ruleCenterColor, 'transparent']}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
           style={styles.divider}
         />
       </View>
 
-      {/* Footer attribution */}
-      <View style={styles.footer}>
-        <MaterialIcons name="auto-stories" size={14} color={theme.primary} />
-        <Text style={[styles.footerText, { color: theme.onSurface }]}>
-          EDICIÓN DIGITAL 2026
+      <View style={[styles.footer, { bottom: Math.max(insets.bottom, 22) + 18 }]}>
+        <Text style={[styles.footerText, { color: footerColor }]}>
+          {t.splashEdition}
         </Text>
-        {/* Pulsing "tap to continue" hint */}
-        <Animated.Text
-          style={[styles.tapHint, { color: theme.onSurfaceVariant, opacity: pulseAnim }]}
-        >
-          Toca para continuar
-        </Animated.Text>
       </View>
 
-      {/* Full-screen transparent tap zone — zIndex:99 beats main/footer's zIndex:10 */}
       <TouchableOpacity
         style={styles.tapZone}
         activeOpacity={1}
-        onPress={navigate}
+        onPress={() => router.replace('/home')}
       />
     </SafeAreaView>
   );
@@ -142,94 +127,54 @@ const styles = StyleSheet.create({
     flex: 1,
     overflow: 'hidden',
   },
-  cornerTop: {
-    position: 'absolute',
-    top: -128,
-    right: -128,
-    width: 256,
-    height: 256,
-    borderBottomLeftRadius: 1000,
-    opacity: 0.05,
-  },
-  cornerBottom: {
-    position: 'absolute',
-    bottom: -96,
-    left: -96,
-    width: 192,
-    height: 192,
-    borderTopRightRadius: 1000,
-    opacity: 0.10,
-  },
   main: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
-    zIndex: 10,
+    paddingHorizontal: 28,
+    marginTop: -24,
   },
-  logoWrapper: {
-    width: LOGO_SIZE,
-    height: LOGO_SIZE,
+  crestStage: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 40,
   },
-  logoGlow: {
+  glowWrap: {
     position: 'absolute',
-    top: 0, bottom: 0, left: 0, right: 0,
-    borderRadius: 80,
-    transform: [{ scale: 1.5 }],
-  },
-  logoImage: {
-    width: '100%',
-    height: '100%',
-  },
-  identity: {
     alignItems: 'center',
-    marginBottom: 64,
+    justifyContent: 'center',
   },
   headline: {
     ...fonts.bold,
-    fontSize: 36,
+    fontSize: 28,
     textAlign: 'center',
-    marginBottom: 12,
-    letterSpacing: -0.5,
-    lineHeight: 44,
+    marginTop: 22,
+    letterSpacing: -0.4,
+    lineHeight: 34,
   },
   subhead: {
     ...fonts.regularItalic,
-    fontSize: 20,
+    fontSize: 17,
     textAlign: 'center',
-    letterSpacing: 0.5,
+    marginTop: 8,
+    letterSpacing: 0.2,
   },
   divider: {
-    width: 48,
-    height: 4,
-    borderRadius: 2,
+    width: 60,
+    height: 1.5,
+    borderRadius: 99,
+    marginTop: 20,
   },
   footer: {
     position: 'absolute',
-    bottom: 48,
     left: 0,
     right: 0,
     alignItems: 'center',
-    gap: 6,
-    opacity: 0.4,
-    zIndex: 10,
   },
   footerText: {
-    ...fonts.sansBold,
+    ...fonts.sansSemiBold,
     fontSize: 10,
-    letterSpacing: 3,
+    letterSpacing: 2.6,
   },
-  tapHint: {
-    ...fonts.sansRegular,
-    fontSize: 11,
-    letterSpacing: 2,
-    marginTop: 12,
-  },
-  // Full-screen touch target — zIndex:99 ensures it wins over main (10)
-  // and footer (10) regardless of render order on both iOS and Android.
   tapZone: {
     ...StyleSheet.absoluteFill,
     zIndex: 99,

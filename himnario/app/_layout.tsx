@@ -73,6 +73,7 @@ import MusicPlayer from '../components/MusicPlayer';
 import WhatsNewSheet from '../components/WhatsNewSheet';
 import AppUpdateSheet from '../components/AppUpdateSheet';
 import AppIntentHandler from '../components/AppIntentHandler';
+import LaunchSplashOverlay from '../components/LaunchSplashOverlay';
 import { WHATS_NEW_STORAGE_KEY } from '../data/whatsNewCatalog';
 import {
   getAppUpdateSnapshot,
@@ -679,6 +680,9 @@ function ThemedStack() {
           onDismiss={handleDismissAppUpdate}
         />
       ) : null}
+
+      {/* ── Refined Sacred Ink Classic launch veil (prevents empty-Home hydration flash) ── */}
+      <LaunchSplashOverlay />
 
       {/* ── Apple App Intents (Siri, Shortcuts, Spotlight) root dispatcher & catalog sync ── */}
       <AppIntentHandler />

@@ -343,6 +343,9 @@ export const strings = {
     rateAppButton: 'Dejar una Reseña',
     signatureQuote: '"Alaba a Dios con todo tu corazón"',
     // Bottom nav
+    splashTitle: 'Himnario El Buen Pastor',
+    splashSubtitle: 'Alaba al Señor con alegría',
+    splashEdition: 'EDICIÓN DIGITAL 2026',
     tabHome: 'Inicio',
     tabHymns: 'Himnos',
     tabFavorites: 'Favoritos',
@@ -1895,6 +1898,9 @@ export const strings = {
     rateAppButton: 'Leave a Review',
     signatureQuote: '"Praise God with all your heart"',
     // Bottom nav
+    splashTitle: 'El Buen Pastor Hymnal',
+    splashSubtitle: 'Praise the Lord with joy',
+    splashEdition: 'DIGITAL EDITION 2026',
     tabHome: 'Home',
     tabHymns: 'Hymns',
     tabFavorites: 'Favorites',

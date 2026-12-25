@@ -101,6 +101,7 @@ import {
   communityError,
   type VerseSummary,
 } from "../utils/communityApi";
+import { markLaunchVerseReady } from "../utils/launchReadiness";
 import AppMenuIcon from "./AppMenuIcon";
 import GlassCloseButton from "./GlassCloseButton";
 import GlassSurface from "./GlassSurface";
@@ -176,7 +177,7 @@ export default function VerseCard() {
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
-  const { user, token, openAuthSheet } = useAuth();
+  const { user, token, isLoading: authLoading, openAuthSheet } = useAuth();
   const api = useCommunityApi();
   const offlineBg = useSyncExternalStore(
     offlineVerseBackgrounds.subscribe,
@@ -556,8 +557,12 @@ export default function VerseCard() {
       persistSummary(data);
     } catch {
       /* Quiet cached counts offline; discussions show connection state. */
+    } finally {
+      if (!authLoading) {
+        markLaunchVerseReady();
+      }
     }
-  }, [api, verse.id,likeQueue,updateSummary,persistSummary]);
+  }, [api, authLoading, verse.id, likeQueue, updateSummary, persistSummary]);
   refreshRef.current = refresh;
 
   useEffect(() => {

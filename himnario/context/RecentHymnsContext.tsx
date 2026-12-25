@@ -6,6 +6,7 @@ const MAX_RECENT = 10; // keep last 10 hymns
 
 interface RecentHymnsContextType {
   recentIds: string[];
+  hydrated: boolean;
   addRecent: (id: string) => void;
   clearRecent: () => void;
   setAllRecents: (ids: string[]) => void;
@@ -13,6 +14,7 @@ interface RecentHymnsContextType {
 
 const RecentHymnsContext = createContext<RecentHymnsContextType>({
   recentIds: [],
+  hydrated: false,
   addRecent: () => {},
   clearRecent: () => {},
   setAllRecents: () => {},
@@ -20,6 +22,7 @@ const RecentHymnsContext = createContext<RecentHymnsContextType>({
 
 export function RecentHymnsProvider({ children }: { children: React.ReactNode }) {
   const [recentIds, setRecentIds] = useState<string[]>([]);
+  const [hydrated, setHydrated] = useState(false);
   const recentRef = useRef<string[]>([]);
   const hydratedRef = useRef(false);
   const replacedRef = useRef(false);
@@ -29,19 +32,23 @@ export function RecentHymnsProvider({ children }: { children: React.ReactNode })
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
         hydratedRef.current = true;
-        if (replacedRef.current || !raw) return;
-        try {
-          const parsed = JSON.parse(raw);
-          if (!Array.isArray(parsed)) return;
-          const stored = parsed.map((x) => String(x)).filter(Boolean);
-          const merged = Array.from(new Set([...recentRef.current, ...stored])).slice(0, MAX_RECENT);
-          recentRef.current = merged;
-          setRecentIds(merged);
-          AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(merged)).catch(() => {});
-        } catch {}
+        if (!replacedRef.current && raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              const stored = parsed.map((x) => String(x)).filter(Boolean);
+              const merged = Array.from(new Set([...recentRef.current, ...stored])).slice(0, MAX_RECENT);
+              recentRef.current = merged;
+              setRecentIds(merged);
+              AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(merged)).catch(() => {});
+            }
+          } catch {}
+        }
+        setHydrated(true);
       })
       .catch(() => {
         hydratedRef.current = true;
+        setHydrated(true);
       });
   }, []);
 
@@ -72,7 +79,7 @@ export function RecentHymnsProvider({ children }: { children: React.ReactNode })
   }, []);
 
   return (
-    <RecentHymnsContext.Provider value={{ recentIds, addRecent, clearRecent, setAllRecents }}>
+    <RecentHymnsContext.Provider value={{ recentIds, hydrated, addRecent, clearRecent, setAllRecents }}>
       {children}
     </RecentHymnsContext.Provider>
   );
