@@ -23,10 +23,15 @@ export interface TemploMayorArtworkProps {
 
 interface ArtworkPalette {
   skyTop: string;
+  skyUpper: string;
   skyMid: string;
   skyHorizon: string;
-  haloColor: string;
+  haloInner: string;
+  haloOuter: string;
   haloOpacity: number;
+  cloudWarm: string;
+  cloudRose: string;
+  cloudOpacity: number;
   canopyBack: string;
   canopyFront: string;
   wallMain: string;
@@ -54,13 +59,18 @@ interface ArtworkPalette {
 }
 
 const LIGHT_PALETTE: ArtworkPalette = {
-  skyTop: '#EAD8D5',
-  skyMid: '#F2E5E1',
-  skyHorizon: '#F8ECE4',
-  haloColor: '#FFF7EE',
-  haloOpacity: 0.8,
-  canopyBack: '#C9B1AC',
-  canopyFront: '#B39691',
+  skyTop: '#E8CEC8',
+  skyUpper: '#F1D4C6',
+  skyMid: '#F8DFC8',
+  skyHorizon: '#FDE8CC',
+  haloInner: '#FFF4DC',
+  haloOuter: '#F6B583',
+  haloOpacity: 0.82,
+  cloudWarm: '#FFF2DC',
+  cloudRose: '#E6A49B',
+  cloudOpacity: 0.34,
+  canopyBack: '#C4A099',
+  canopyFront: '#A9837D',
   wallMain: '#FFFFFF',
   wallWing: '#F8F2EA',
   wallShadowSide: '#ECE2D8',
@@ -86,35 +96,40 @@ const LIGHT_PALETTE: ArtworkPalette = {
 };
 
 const DARK_PALETTE: ArtworkPalette = {
-  skyTop: '#260B0E',
-  skyMid: '#431318',
-  skyHorizon: '#702429',
-  haloColor: '#D46A5E',
-  haloOpacity: 0.3,
-  canopyBack: '#521B1F',
-  canopyFront: '#3C1216',
-  wallMain: '#F5EDE2',
-  wallWing: '#E6DACA',
-  wallShadowSide: '#CFC0B0',
+  skyTop: '#26131A',
+  skyUpper: '#5C1F26',
+  skyMid: '#A84232',
+  skyHorizon: '#E88D4F',
+  haloInner: '#FFD58A',
+  haloOuter: '#E46A42',
+  haloOpacity: 0.62,
+  cloudWarm: '#F6B274',
+  cloudRose: '#C94E44',
+  cloudOpacity: 0.24,
+  canopyBack: '#6E2B2B',
+  canopyFront: '#47191C',
+  wallMain: '#F7EFE4',
+  wallWing: '#E9DCD0',
+  wallShadowSide: '#D4C2B3',
   plinth: '#917F7E',
-  pilaster: '#A8866C',
-  pilasterCap: '#8A6B53',
-  spandrel: '#9B7B63',
+  pilaster: '#AE896D',
+  pilasterCap: '#8E6D54',
+  spandrel: '#9F7D64',
   archRecess: '#3D1518',
-  windowGlowTop: '#F8C77C',
-  windowGlowBot: '#E68A47',
-  doorGlow: '#F09B51',
+  windowGlowTop: '#FAD085',
+  windowGlowBot: '#EA8D46',
+  doorGlow: '#F29F52',
   bibleCover: '#8D6C53',
   biblePageLeft: '#FFF9F0',
   biblePageRight: '#E7D9C8',
   bibleFold: '#BFA995',
-  cypressLight: '#361316',
-  cypressDark: '#220A0D',
-  groundLight: '#240B0E',
+  cypressLight: '#3D191B',
+  cypressDark: '#240C0F',
+  groundLight: '#240D10',
   stepTop: '#E5D8CA',
   stepRiser: '#B8A79A',
-  diagonalShadow: '#140406',
-  diagonalShadowOpacity: 0.54,
+  diagonalShadow: '#140507',
+  diagonalShadowOpacity: 0.52,
 };
 
 /**
@@ -148,12 +163,14 @@ export default function TemploMayorArtwork({
       <Defs>
         <LinearGradient id={`sky-${sfx}`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor={p.skyTop} />
-          <Stop offset={heroMode ? '64%' : '58%'} stopColor={p.skyMid} />
+          <Stop offset={heroMode ? '48%' : '36%'} stopColor={p.skyUpper} />
+          <Stop offset={heroMode ? '76%' : '68%'} stopColor={p.skyMid} />
           <Stop offset="100%" stopColor={p.skyHorizon} />
         </LinearGradient>
-        <RadialGradient id={`halo-${sfx}`} cx="50%" cy="58%" r="46%">
-          <Stop offset="0%" stopColor={p.haloColor} stopOpacity={p.haloOpacity} />
-          <Stop offset="100%" stopColor={p.haloColor} stopOpacity={0} />
+        <RadialGradient id={`halo-${sfx}`} cx="50%" cy="56%" r="50%">
+          <Stop offset="0%" stopColor={p.haloInner} stopOpacity={p.haloOpacity} />
+          <Stop offset="48%" stopColor={p.haloOuter} stopOpacity={p.haloOpacity * 0.48} />
+          <Stop offset="100%" stopColor={p.haloOuter} stopOpacity={0} />
         </RadialGradient>
         <LinearGradient id={`win-${sfx}`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor={p.windowGlowTop} />
@@ -169,9 +186,29 @@ export default function TemploMayorArtwork({
         ) : null}
       </Defs>
 
-      {/* 1. Full-Bleed Atmospheric Sky Backdrop + Soft Horizon Halo */}
+      {/* 1. Full-Bleed Sunset Sky Backdrop + Golden Horizon Glow + Soft Sunset Cloud Ribbons */}
       <Rect x={-20} y={viewTop} width={400} height={viewHeight} fill={`url(#sky-${sfx})`} />
-      <Circle cx={180} cy={142} r={155} fill={`url(#halo-${sfx})`} />
+      <Circle cx={180} cy={156} r={176} fill={`url(#halo-${sfx})`} />
+      <Path
+        d="M -18 82 C 26 74, 72 78, 114 86 C 92 90, 34 90, -18 88 Z"
+        fill={p.cloudRose}
+        opacity={p.cloudOpacity}
+      />
+      <Path
+        d="M 232 72 C 276 64, 326 68, 378 78 L 378 84 C 330 84, 276 82, 232 72 Z"
+        fill={p.cloudRose}
+        opacity={p.cloudOpacity * 0.9}
+      />
+      <Path
+        d="M 22 114 C 66 105, 118 108, 158 118 C 118 120, 62 121, 22 114 Z"
+        fill={p.cloudWarm}
+        opacity={p.cloudOpacity * 1.15}
+      />
+      <Path
+        d="M 208 110 C 254 101, 306 104, 352 114 C 308 117, 252 118, 208 110 Z"
+        fill={p.cloudWarm}
+        opacity={p.cloudOpacity}
+      />
 
       {/* 2. Simplified Organic Background Tree Canopies (Edge-to-Edge) */}
       <Path

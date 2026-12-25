@@ -419,7 +419,7 @@ export default function CommunityHub() {
   }));
 
   // Surface tokens — pageBg MUST match TemploMayorArtwork fadeToColor for zero seam
-  const skyTopColor = isDarkMode ? '#260B0E' : '#EAD8D5';
+  const skyTopColor = isDarkMode ? '#26131A' : '#E8CEC8';
   const pageBg = isDarkMode ? '#000000' : IS_IOS ? '#F2F2F7' : '#FAF7F2';
   const cardBg = isDarkMode ? '#1C1C1E' : '#FFFFFF';
   const cardBgTransparent = isDarkMode ? 'rgba(28,28,30,0)' : 'rgba(255,255,255,0)';
