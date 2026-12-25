@@ -1112,7 +1112,7 @@ export const ALABANZAS_ENGLISH: Record<string, HymnTranslation> = {
   },
   "274": {
     "title": "Now Good Jesus to Heaven Hath Ascended",
-    "lyrics": "Now good Jesus,\nTo heaven hath ascended;\nGlory, hallelujah, Christ saveth!\nI trusted in Him and He welcomed me,\nGlory, hallelujah, Christ saveth!\n\nChorus: He saveth, He saveth,\nGlory, hallelujah, Christ saveth ::\n\nThis is the way that with cause I sought,\nGlory, hallelujah, Christ saveth!\nOh, how I suffered while knowing it not!\nGlory, hallelujah, Christ saveth!\n\nMy good Savior will forgive my sins,\nGlory, hallelujah, Christ saveth!\nAnd just as I am, He will welcome me,\nGlory, hallelujah, Christ saveth!\n\nThen unto every sinner I will say:\nGlory, hallelujah, Christ saveth!\nHow I did find my blest Savior,\nGlory, hallelujah, Christ saveth!"
+    "lyrics": "Now good Jesus,\nTo heaven hath ascended;\nGlory, hallelujah, Christ saveth!\nI trusted in Him and He welcomed me,\nGlory, hallelujah, Christ saveth!\n\nChorus: /:/ He saveth, He saveth,\nGlory, hallelujah, Christ saveth! /:/\n\nThis is the way that with cause I sought,\nGlory, hallelujah, Christ saveth!\nOh, how I suffered while knowing it not!\nGlory, hallelujah, Christ saveth!\n\nMy good Savior will forgive my sins,\nGlory, hallelujah, Christ saveth!\nAnd just as I am, He will welcome me,\nGlory, hallelujah, Christ saveth!\n\nThen unto every sinner I will say:\nGlory, hallelujah, Christ saveth!\nHow I did find my blest Savior,\nGlory, hallelujah, Christ saveth!"
   },
   "275": {
     "title": "The Name of God Is a Name Without Equal",
