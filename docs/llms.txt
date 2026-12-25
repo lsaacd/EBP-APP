@@ -4,7 +4,7 @@
 
 ## Core Pages
 
-- [Home & Web Hymnal](https://himnarioebp.com/): Interactive hymnal reader with 637 hymns, 124 choruses (estribillos), instant search by number/title/lyrics, 655 congregation recordings, projector mode, PDF export, and Light/Dark themes.
+- [Home & Web Hymnal](https://himnarioebp.com/): Interactive hymnal reader with 637 hymns, 124 choruses (estribillos), instant search by number/title/lyrics, 683 congregation recordings, projector mode, PDF export, and Light/Dark themes.
 - [Complete Crawlable Catalog](https://himnarioebp.com/catalogo/): Full static index linking directly to all 761 canonical hymn and chorus pages with lyrics and audio players.
 - [Verified Churches Directory](https://himnarioebp.com/churches/): Interactive Apple Maps directory of verified Iglesia del Dios Vivo, Columna y Apoyo de la Verdad «El Buen Pastor» congregations with service schedules, addresses, driving directions, photos, and street-level Look Around.
 - [Download Mobile App](https://himnarioebp.com/app/): Official free iOS/iPadOS App Store download and Google Play Android closed-testing guide.

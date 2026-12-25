@@ -2620,7 +2620,7 @@ export const ALABANZAS_ENGLISH: Record<string, HymnTranslation> = {
   },
   "E14": {
     "title": "I Have a Friend Who Loves Me",
-    "lyrics": "I have a Friend who loves me,\nHe loves me, He loves me;\nI have a Friend who loves me,\nHis Name is Jesus.\n\nI have a Doctor who heals me,\nHe heals me, He heals me;\nI have a Doctor who heals me,\nHis Name is Jesus.\n\nI have a Teacher who teaches me,\nHe teaches me, He teaches me;\nI have a Teacher who teaches me,\nHis Name is Jesus."
+    "lyrics": "I have a Friend who loves me,\nHe loves me, He loves me;\nI have a Friend who loves me,\nHis Name is Jesus.\nWho loves me, who loves me,\nWho loves me, yes, with tender love,\nWho loves me, who loves me,\nHis Name is Jesus.\n\nI have a Doctor who heals me,\nHe heals me, He heals me;\nI have a Doctor who heals me,\nHis Name is Jesus.\nWho heals me, who heals me,\nWho heals me, yes, with tender love,\nWho heals me, who heals me,\nHis Name is Jesus.\n\nI have a Teacher who teaches me,\nHe teaches me, He teaches me;\nI have a Teacher who teaches me,\nHis Name is Jesus.\nWho teaches me, who teaches me,\nWho teaches me, yes, with tender love,\nWho teaches me, who teaches me,\nHis Name is Jesus."
   },
   "E15": {
     "title": "I Am Glad, Glad, Very Glad",
@@ -2648,7 +2648,7 @@ export const ALABANZAS_ENGLISH: Record<string, HymnTranslation> = {
   },
   "E21": {
     "title": "Send Thy Power, Lord",
-    "lyrics": "Send Thy power, send Thy power,\nSend Thy power, Lord.\nSend Thy power, send Thy power,\nSend Thy power, Lord."
+    "lyrics": "Send Thy power, send Thy power,\nSend Thy power, Lord.\nSend Thy power, send Thy power,\nSend Thy power, Lord.\n\nO power of Jesus Christ, come unto me,\nO power of Jesus Christ, come unto me,\nI desire to feel the joy\nOf that fire so glorious,\nO power of Jesus Christ, come unto me."
   },
   "E22": {
     "title": "After the Storm",

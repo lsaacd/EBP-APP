@@ -44,6 +44,7 @@ export default function AppSplashScreen() {
   const titleColor = isDarkMode ? '#FAF4EB' : '#6E1619';
   const subColor = isDarkMode ? 'rgba(244, 232, 218, 0.72)' : 'rgba(86, 66, 64, 0.85)';
   const footerColor = isDarkMode ? 'rgba(244, 232, 218, 0.44)' : 'rgba(86, 66, 64, 0.54)';
+  const tapHintColor = isDarkMode ? 'rgba(244, 232, 218, 0.56)' : 'rgba(86, 66, 64, 0.62)';
   const ruleCenterColor = isDarkMode ? 'rgba(226, 178, 134, 0.62)' : 'rgba(110, 22, 25, 0.40)';
   const glowColor = isDarkMode ? '#B6363E' : '#6E1619';
   const glowPeakOpacity = isDarkMode ? 0.28 : 0.10;
@@ -111,6 +112,9 @@ export default function AppSplashScreen() {
         <Text style={[styles.footerText, { color: footerColor }]}>
           {t.splashEdition}
         </Text>
+        <Text style={[styles.tapHint, { color: tapHintColor }]}>
+          {t.splashTapToContinue}
+        </Text>
       </View>
 
       <TouchableOpacity
@@ -169,11 +173,17 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
+    gap: 10,
   },
   footerText: {
     ...fonts.sansSemiBold,
     fontSize: 10,
     letterSpacing: 2.6,
+  },
+  tapHint: {
+    ...fonts.sansRegular,
+    fontSize: 11,
+    letterSpacing: 1.8,
   },
   tapZone: {
     ...StyleSheet.absoluteFill,
