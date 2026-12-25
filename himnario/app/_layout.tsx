@@ -19,6 +19,7 @@ import {
   DefaultTheme as NavDefaultTheme,
 } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
+import * as Font from 'expo-font';
 import { useFonts } from 'expo-font';
 import {
   Newsreader_400Regular,
@@ -129,7 +130,7 @@ function isIOS26OrLater(): boolean {
 // ── Inner navigator — reads live theme AFTER ThemeProvider is mounted ─
 // This ensures the slide-transition background always matches the active
 // dark/light mode colour (#1a1a16 dark, #fcf9f2 light) with no flash.
-function ThemedStack() {
+function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
   const { theme, isDarkMode } = useTheme();
   const { language, hymnLanguage, t } = useLanguage();
   const { user, isLoading, authSheetVisible, authSheetRequestId, refreshUser } = useAuth();
@@ -157,16 +158,28 @@ function ThemedStack() {
   const [softUpdateVisible, setSoftUpdateVisible] = useState(false);
 
   // Sync the Home Screen & Lock Screen widgets ("Versículo del Día" 7-day + "Himno del Día" 14-day).
+  // Defer initial cold-launch sync until after the splash finishes so WidgetKit serialization
+  // never competes with the 120 Hz launch animation.
+  const hasSyncedWidgetsOnceRef = useRef(false);
   useEffect(() => {
-    syncDailyVerseWidget(language);
-    syncDailyHymnWidget(language, hymnLanguage);
+    const runSync = () => {
+      hasSyncedWidgetsOnceRef.current = true;
+      syncDailyVerseWidget(language);
+      syncDailyHymnWidget(language, hymnLanguage);
+    };
+    const timer = hasSyncedWidgetsOnceRef.current
+      ? (runSync(), null)
+      : setTimeout(runSync, 3200);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
+      if (state === 'active' && hasSyncedWidgetsOnceRef.current) {
         syncDailyVerseWidget(language);
         syncDailyHymnWidget(language, hymnLanguage);
       }
     });
-    return () => sub.remove();
+    return () => {
+      if (timer) clearTimeout(timer);
+      sub.remove();
+    };
   }, [hymnLanguage, language]);
 
   // Show the one-time release highlights sheet once per major version once on Home.
@@ -376,13 +389,18 @@ function ThemedStack() {
       }
     };
 
-    void checkAndApplyUpdate();
+    const initialTimer = setTimeout(() => {
+      void checkAndApplyUpdate();
+    }, 3500);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         void checkAndApplyUpdate();
       }
     });
-    return () => sub.remove();
+    return () => {
+      clearTimeout(initialTimer);
+      sub.remove();
+    };
   }, []);
 
   useEffect(() => {
@@ -682,7 +700,7 @@ function ThemedStack() {
       ) : null}
 
       {/* ── Refined Sacred Ink Classic launch veil (prevents empty-Home hydration flash) ── */}
-      <LaunchSplashOverlay />
+      <LaunchSplashOverlay onReady={onSplashReady} />
 
       {/* ── Apple App Intents (Siri, Shortcuts, Spotlight) root dispatcher & catalog sync ── */}
       <AppIntentHandler />
@@ -711,33 +729,64 @@ function ThemedStack() {
   );
 }
 
+const WEB_GOOGLE_FONTS = {
+  Newsreader_400Regular,
+  Newsreader_400Regular_Italic,
+  Newsreader_500Medium,
+  Newsreader_600SemiBold,
+  Newsreader_700Bold,
+  Newsreader_700Bold_Italic,
+  SourceSerif4_500Medium,
+  SourceSerif4_600SemiBold,
+  PublicSans_400Regular,
+  PublicSans_500Medium,
+  PublicSans_600SemiBold,
+  PublicSans_700Bold,
+  PublicSans_800ExtraBold,
+};
+
+// Only the 5 faces referenced inside VerseCard's SVG share export; loaded
+// lazily after the splash entrance on native so cold launch is never blocked.
+const NATIVE_SHARE_FONTS = {
+  SourceSerif4_600SemiBold,
+  PublicSans_400Regular,
+  PublicSans_600SemiBold,
+  PublicSans_700Bold,
+  PublicSans_800ExtraBold,
+};
+
+const EMPTY_FONTS = {};
+
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    Newsreader_400Regular,
-    Newsreader_400Regular_Italic,
-    Newsreader_500Medium,
-    Newsreader_600SemiBold,
-    Newsreader_700Bold,
-    Newsreader_700Bold_Italic,
-    SourceSerif4_500Medium,
-    SourceSerif4_600SemiBold,
-    PublicSans_400Regular,
-    PublicSans_500Medium,
-    PublicSans_600SemiBold,
-    PublicSans_700Bold,
-    PublicSans_800ExtraBold,
-  });
+  const [fontsLoaded, fontError] = useFonts(
+    Platform.OS === 'web' ? WEB_GOOGLE_FONTS : EMPTY_FONTS,
+  );
+  const nativeSplashHiddenRef = useRef(false);
+
+  const hideNativeSplash = useCallback(() => {
+    if (nativeSplashHiddenRef.current || Platform.OS === 'web') return;
+    nativeSplashHiddenRef.current = true;
+    void splashPrevented.finally(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    });
+  }, []);
 
   useEffect(() => {
     if (fontError) {
       console.error('[RootLayout] Font load error:', fontError);
     }
-    if ((fontsLoaded || fontError) && Platform.OS !== 'web') {
-      void splashPrevented.finally(() => {
-        SplashScreen.hideAsync().catch(() => {});
-      });
-    }
-  }, [fontsLoaded, fontError]);
+    if (Platform.OS === 'web') return;
+    // Safety net: ensure native splash always hides even if LaunchSplashOverlay is skipped.
+    const fallback = setTimeout(hideNativeSplash, 450);
+    // Warm the 5 SVG share-card fonts quietly after the splash entrance settles.
+    const fontWarmTimer = setTimeout(() => {
+      void Font.loadAsync(NATIVE_SHARE_FONTS).catch(() => {});
+    }, 1200);
+    return () => {
+      clearTimeout(fallback);
+      clearTimeout(fontWarmTimer);
+    };
+  }, [fontError, hideNativeSplash]);
 
   // Handle TrackPlayer's automatic notification click deep link
   useEffect(() => {
@@ -750,8 +799,8 @@ export default function RootLayout() {
     return () => subscription.remove();
   }, []);
 
-  // Show branded splash while fonts load (visible on dev reloads & Expo Go)
-  if (!fontsLoaded && !fontError) return <BrandedSplash />;
+  // Show branded splash while web fonts load
+  if (Platform.OS === 'web' && !fontsLoaded && !fontError) return <BrandedSplash />;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -775,7 +824,7 @@ export default function RootLayout() {
                       <AuthProvider>
                         <NowPlayingProvider>
                           <HymnFilterProvider>
-                            <ThemedStack />
+                            <ThemedStack onSplashReady={hideNativeSplash} />
                           </HymnFilterProvider>
                         </NowPlayingProvider>
                       </AuthProvider>

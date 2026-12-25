@@ -14,6 +14,7 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
 import { useLanguage } from '../context/LanguageContext';
+import { onLaunchSplashDismissStart } from '../components/LaunchSplashOverlay';
 
 const EBP_CREST = require('../assets/images/EBP-LOGO1.png');
 
@@ -34,10 +35,21 @@ export default function AppSplashScreen() {
 
   useEffect(() => {
     if (!isFocused) return;
-    const timer = setTimeout(() => {
+    let navigated = false;
+    const goHome = () => {
+      if (navigated) return;
+      navigated = true;
       router.replace('/home');
-    }, 120);
-    return () => clearTimeout(timer);
+    };
+    // Let LaunchSplashOverlay finish its 540ms crest entrance completely uncontested
+    // before mounting NativeTabs + HomeScreen silently underneath (still ~2s to hydrate).
+    const timer = setTimeout(goHome, 560);
+    // If the user taps the splash early, jump immediately.
+    const unsub = onLaunchSplashDismissStart(goHome);
+    return () => {
+      clearTimeout(timer);
+      unsub();
+    };
   }, [isFocused, router]);
 
   const canvasBg = isDarkMode ? '#010101' : '#FAF5EE';

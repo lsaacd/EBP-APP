@@ -24,9 +24,17 @@ export default function AppIntentHandler() {
   const { recentIds } = useRecentHymns();
 
   // Keep Siri & Spotlight catalog in sync with user language, favorites, and recents.
+  // Defer initial cold-launch sync until after the splash finishes, and debounce
+  // subsequent hydration updates so all 761 hymns sync once instead of 3x during launch.
+  const hasSyncedCatalogRef = useRef(false);
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
-    syncHymnAppIntentsCatalog(language, favoriteIds, recentIds);
+    const delayMs = hasSyncedCatalogRef.current ? 600 : 3400;
+    const timer = setTimeout(() => {
+      hasSyncedCatalogRef.current = true;
+      syncHymnAppIntentsCatalog(language, favoriteIds, recentIds);
+    }, delayMs);
+    return () => clearTimeout(timer);
   }, [favoriteIds, language, recentIds]);
 
   AppIntents.useAppIntents(async (pendingIntents) => {

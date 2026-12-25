@@ -1,23 +1,24 @@
 /**
- * LaunchSplashOverlay — Refined "Sacred Ink Classic" animated splash veil.
+ * LaunchSplashOverlay — Refined "Sacred Ink Classic" 120 Hz animated splash veil.
  *
- * - Hands off seamlessly from the native iOS/Android LaunchScreen (same EBP crest
- *   and pure obsidian / warm parchment canvas, zero flicker).
- * - Gives a calm 2.5-second lapse while Auth, RecentHymns, VerseCard backgrounds,
+ * - Hands off pixel-for-pixel from Build #54's native iOS/Android LaunchScreen
+ *   (starts at the exact 280 pt centered crest size and glides smoothly into
+ *   the editorial Sacred Ink lockup as soon as the first frame paints).
+ * - Holds a calm 2.5-second lapse while Auth, RecentHymns, VerseCard backgrounds,
  *   covers, and today's live verse like count hydrate silently underneath —
  *   eliminating the empty-Home flash. Users can also tap anywhere to enter early.
- * - Pure 120 Hz Reanimated UI-thread entrance, gentle crest hover, pulsing
- *   "Toca para continuar" hint, and smooth exit fade.
+ * - Memoized (`React.memo`) with cached GPU aura rasterization so background
+ *   route/provider hydration never drops a frame during the entrance or hover.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Dimensions,
   Image,
   Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import Reanimated, {
   Easing,
@@ -42,14 +43,38 @@ import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 
 const EBP_CREST = require('../assets/images/EBP-LOGO1.png');
 
+const NATIVE_LAUNCH_LOGO_WIDTH = 280;
 const AUTO_DISMISS_MS = 2500;
 const AUTO_DISMISS_REDUCE_MOTION_MS = 1000;
-const EXIT_DURATION_MS = 300;
-const TAP_EXIT_DURATION_MS = 220;
+const EXIT_DURATION_MS = 280;
+const TAP_EXIT_DURATION_MS = 210;
 
 let hasCompletedColdLaunchSplash = false;
+const dismissListeners = new Set<() => void>();
 
-export default function LaunchSplashOverlay() {
+/** Subscribe to early-tap / auto-dismiss start so `/` can swap straight to `/home` without delay. */
+export function onLaunchSplashDismissStart(listener: () => void): () => void {
+  dismissListeners.add(listener);
+  return () => {
+    dismissListeners.delete(listener);
+  };
+}
+
+function notifyDismissStart() {
+  dismissListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      // ignore
+    }
+  });
+}
+
+interface LaunchSplashOverlayProps {
+  onReady?: () => void;
+}
+
+function LaunchSplashOverlayInner({ onReady }: LaunchSplashOverlayProps) {
   const [mounted, setMounted] = useState(
     () => Platform.OS !== 'web' && !hasCompletedColdLaunchSplash,
   );
@@ -58,25 +83,34 @@ export default function LaunchSplashOverlay() {
   const { isDarkMode } = useTheme();
   const { t } = useLanguage();
   const { reduceMotion } = useAccessibilityPrefs();
+  const reduceMotionRef = useRef(reduceMotion);
+  reduceMotionRef.current = reduceMotion;
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
 
-  const logoSize = Math.min(Math.round(width * 0.44), 196);
-  const glowSize = Math.round(logoSize * 1.65);
+  // Compute crest sizing once from initial window width to avoid layout churn during launch
+  const [{ logoSize, glowSize, initialScale }] = useState(() => {
+    const w = Dimensions.get('window').width;
+    const size = Math.min(Math.round(w * 0.44), 196);
+    const glow = Math.round(size * 1.65);
+    const startScale = Math.min(NATIVE_LAUNCH_LOGO_WIDTH / size, 1.48);
+    return { logoSize: size, glowSize: glow, initialScale: startScale };
+  });
 
   const exitStartedRef = useRef(false);
+  const entranceStartedRef = useRef(false);
+  const readyNotifiedRef = useRef(false);
 
-  // 120 Hz UI-thread animation values
+  // 120 Hz UI-thread animation values — crest starts at exact native LaunchScreen size & center
   const overlayOpacity = useSharedValue(1);
   const overlayScale = useSharedValue(1);
-  const crestY = useSharedValue(reduceMotion ? 0 : 18);
+  const crestY = useSharedValue(reduceMotion ? 0 : 34);
   const crestFloatY = useSharedValue(0);
-  const crestScale = useSharedValue(reduceMotion ? 1 : 1.06);
-  const glowOpacity = useSharedValue(reduceMotion ? 1 : 0.15);
+  const crestScale = useSharedValue(reduceMotion ? 1 : initialScale);
+  const glowOpacity = useSharedValue(reduceMotion ? 1 : 0);
   const titleOpacity = useSharedValue(reduceMotion ? 1 : 0);
-  const titleY = useSharedValue(reduceMotion ? 0 : 10);
+  const titleY = useSharedValue(reduceMotion ? 0 : 12);
   const subOpacity = useSharedValue(reduceMotion ? 1 : 0);
-  const subY = useSharedValue(reduceMotion ? 0 : 10);
+  const subY = useSharedValue(reduceMotion ? 0 : 12);
   const footerOpacity = useSharedValue(reduceMotion ? 1 : 0);
   const tapHintOpacity = useSharedValue(reduceMotion ? 0.72 : 1);
 
@@ -90,15 +124,13 @@ export default function LaunchSplashOverlay() {
       if (exitStartedRef.current) return;
       exitStartedRef.current = true;
       setExiting(true);
+      notifyDismissStart();
 
-      const exitMs = reduceMotion
-        ? 150
-        : fromTap
-          ? TAP_EXIT_DURATION_MS
-          : EXIT_DURATION_MS;
+      const rm = reduceMotionRef.current;
+      const exitMs = rm ? 150 : fromTap ? TAP_EXIT_DURATION_MS : EXIT_DURATION_MS;
 
-      if (!reduceMotion) {
-        overlayScale.value = withTiming(1.025, {
+      if (!rm) {
+        overlayScale.value = withTiming(1.022, {
           duration: exitMs,
           easing: Easing.out(Easing.cubic),
         });
@@ -113,52 +145,22 @@ export default function LaunchSplashOverlay() {
         },
       );
     },
-    [finishDismiss, overlayOpacity, overlayScale, reduceMotion],
+    [finishDismiss, overlayOpacity, overlayScale],
   );
 
-  // Kick off local visual-prefs hydration + 2.5s auto-dismiss timer on mount
-  useEffect(() => {
-    if (!mounted) return;
-
-    void Promise.allSettled([
-      initVerseBackgroundPrefs(),
-      refreshOfflineVerseBackgrounds(),
-      initHymnCovers(),
-    ]);
-
-    const timer = setTimeout(
-      () => {
-        triggerExit(false);
-      },
-      reduceMotion ? AUTO_DISMISS_REDUCE_MOTION_MS : AUTO_DISMISS_MS,
-    );
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [mounted, reduceMotion, triggerExit]);
-
-  // Entrance animations + gentle crest hover + pulsing "Toca para continuar"
-  useEffect(() => {
-    if (!mounted || reduceMotion) return;
+  const startEntrance = useCallback(() => {
+    if (entranceStartedRef.current) return;
+    entranceStartedRef.current = true;
+    if (reduceMotionRef.current) return;
 
     const easeOut = Easing.bezier(0.22, 1, 0.36, 1);
-    crestY.value = withTiming(0, { duration: 640, easing: easeOut });
-    crestScale.value = withTiming(1, { duration: 640, easing: easeOut });
-    glowOpacity.value = withSequence(
-      withTiming(1, { duration: 820, easing: Easing.out(Easing.quad) }),
-      withRepeat(
-        withSequence(
-          withTiming(0.74, { duration: 1500, easing: Easing.inOut(Easing.sin) }),
-          withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.sin) }),
-        ),
-        -1,
-        false,
-      ),
-    );
+    crestY.value = withTiming(0, { duration: 540, easing: easeOut });
+    crestScale.value = withTiming(1, { duration: 540, easing: easeOut });
+    glowOpacity.value = withTiming(1, { duration: 680, easing: Easing.out(Easing.quad) });
 
+    // Pure GPU-composited hover on the crest Image only (zero SVG per-frame redraw)
     crestFloatY.value = withDelay(
-      640,
+      560,
       withRepeat(
         withSequence(
           withTiming(-6, { duration: 1500, easing: Easing.inOut(Easing.sin) }),
@@ -169,19 +171,19 @@ export default function LaunchSplashOverlay() {
       ),
     );
 
-    titleOpacity.value = withDelay(150, withTiming(1, { duration: 500, easing: easeOut }));
-    titleY.value = withDelay(150, withTiming(0, { duration: 500, easing: easeOut }));
+    titleOpacity.value = withDelay(120, withTiming(1, { duration: 460, easing: easeOut }));
+    titleY.value = withDelay(120, withTiming(0, { duration: 460, easing: easeOut }));
 
-    subOpacity.value = withDelay(270, withTiming(1, { duration: 480, easing: easeOut }));
-    subY.value = withDelay(270, withTiming(0, { duration: 480, easing: easeOut }));
+    subOpacity.value = withDelay(220, withTiming(1, { duration: 440, easing: easeOut }));
+    subY.value = withDelay(220, withTiming(0, { duration: 440, easing: easeOut }));
 
     footerOpacity.value = withDelay(
-      380,
-      withTiming(1, { duration: 440, easing: Easing.out(Easing.quad) }),
+      320,
+      withTiming(1, { duration: 400, easing: Easing.out(Easing.quad) }),
     );
 
     tapHintOpacity.value = withDelay(
-      420,
+      380,
       withRepeat(
         withSequence(
           withTiming(0.35, { duration: 900, easing: Easing.inOut(Easing.ease) }),
@@ -191,26 +193,56 @@ export default function LaunchSplashOverlay() {
         false,
       ),
     );
-
-    return () => {
-      cancelAnimation(crestFloatY);
-      cancelAnimation(glowOpacity);
-      cancelAnimation(tapHintOpacity);
-    };
   }, [
     crestFloatY,
     crestScale,
     crestY,
     footerOpacity,
     glowOpacity,
-    mounted,
-    reduceMotion,
     subOpacity,
     subY,
     tapHintOpacity,
     titleOpacity,
     titleY,
   ]);
+
+  const handleLayout = useCallback(() => {
+    if (readyNotifiedRef.current) return;
+    readyNotifiedRef.current = true;
+    // Let the first frame paint cleanly, hide native LaunchScreen, then start the 120 Hz glide.
+    requestAnimationFrame(() => {
+      onReady?.();
+      startEntrance();
+    });
+  }, [onReady, startEntrance]);
+
+  // Schedule quiet background prefs hydration + 2.5s auto-dismiss timer once mounted
+  useEffect(() => {
+    if (!mounted) return;
+
+    // Defer disk-cache prefs slightly so the 0–540ms crest glide has a completely clear thread
+    const prefsTimer = setTimeout(() => {
+      void Promise.allSettled([
+        initVerseBackgroundPrefs(),
+        refreshOfflineVerseBackgrounds(),
+        initHymnCovers(),
+      ]);
+    }, 360);
+
+    const dismissTimer = setTimeout(
+      () => {
+        triggerExit(false);
+      },
+      reduceMotionRef.current ? AUTO_DISMISS_REDUCE_MOTION_MS : AUTO_DISMISS_MS,
+    );
+
+    return () => {
+      clearTimeout(prefsTimer);
+      clearTimeout(dismissTimer);
+      cancelAnimation(crestFloatY);
+      cancelAnimation(tapHintOpacity);
+    };
+  }, [crestFloatY, mounted, tapHintOpacity, triggerExit]);
 
   const rootAnimStyle = useAnimatedStyle(() => ({
     opacity: overlayOpacity.value,
@@ -226,7 +258,6 @@ export default function LaunchSplashOverlay() {
 
   const glowAnimStyle = useAnimatedStyle(() => ({
     opacity: glowOpacity.value,
-    transform: [{ translateY: crestFloatY.value * 0.5 }],
   }));
 
   const titleAnimStyle = useAnimatedStyle(() => ({
@@ -260,6 +291,7 @@ export default function LaunchSplashOverlay() {
 
   return (
     <Reanimated.View
+      onLayout={handleLayout}
       pointerEvents={exiting ? 'none' : 'auto'}
       accessibilityElementsHidden={exiting}
       style={[
@@ -285,6 +317,8 @@ export default function LaunchSplashOverlay() {
         <View style={[styles.crestStage, { width: glowSize, height: logoSize }]}>
           <Reanimated.View
             pointerEvents="none"
+            shouldRasterizeIOS
+            renderToHardwareTextureAndroid
             style={[
               styles.glowWrap,
               { width: glowSize, height: glowSize },
@@ -306,6 +340,7 @@ export default function LaunchSplashOverlay() {
           <Reanimated.View style={crestAnimStyle}>
             <Image
               source={EBP_CREST}
+              fadeDuration={0}
               style={{ width: logoSize, height: logoSize }}
               resizeMode="contain"
             />
@@ -364,6 +399,9 @@ export default function LaunchSplashOverlay() {
     </Reanimated.View>
   );
 }
+
+const LaunchSplashOverlay = React.memo(LaunchSplashOverlayInner);
+export default LaunchSplashOverlay;
 
 const styles = StyleSheet.create({
   overlay: {
