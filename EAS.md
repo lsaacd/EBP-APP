@@ -1,5 +1,27 @@
 # Native builds and updates
 
+## December 24, 2026 — Sacred Ink Classic Animated Launch Splash & Home Hydration Gate (`2.1.0-sdk58-2` iOS OTA #1)
+
+- **Changes (`himnario/components/LaunchSplashOverlay.tsx`, `himnario/utils/launchReadiness.ts`, `himnario/context/RecentHymnsContext.tsx`, `himnario/context/LanguageContext.tsx`, `himnario/components/VerseCard.tsx`, `himnario/app/_layout.tsx`, `himnario/app/index.tsx`, commit `8a054f1`):**
+  - Added `LaunchSplashOverlay` ("Sacred Ink Classic" 120 Hz Reanimated launch veil seamlessly handing off from the native iOS LaunchScreen `EBP-LOGO1.png`, with subtle burgundy-gold radial aura, serif title/subtitle, tapered rule, and slim shimmer indicator; localized `es`/`en` and Reduce Motion compliant).
+  - Wired startup hydration gate (`1.15s` min, `2.2s` hard offline cap) waiting for `AuthContext`, `RecentHymnsContext`, local verse background/cover prefs, and `VerseCard` live summary so `Inicio` opens already populated with zero empty Recents / `0` likes flash (skipping `VerseCard` wait on widget/push/Siri deep links).
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #1 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-2"` — Build #54; `2.0.0-sdk58-1` & `2.1.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2abe0-3f45-7925-ab3e-dce9341d7833` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/4d908a06-85f6-4d04-940f-0533e616906d`, group `4d908a06-85f6-4d04-940f-0533e616906d`, commit `8a054f1`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors across all 7 files), all 26 `scripts/test-*.cjs` suites (`267/267` passed), and Metro iOS export (`2,707` modules, `8.6 MB` HBC bundle, `144` assets).
+
+## December 24, 2026 — iOS `v2.1.0` Native Build #54 (`2.1.0-sdk58-2`, `DailyHymnWidget` + Full Pre-Build Audit + Sunset Hero) & Worker `3d378404`
+
+- **EAS iOS Production Build #54 (`2.1.0`, runtime `2.1.0-sdk58-2`, Xcode 27 / Expo SDK 58) — `FINISHED` (6 min 40 sec, `3.1 MB` archive via `EAS_NO_VCS=1`):**
+  - **Build ID:** `4554118f-18a2-4808-8016-3e9aa0a11402` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/4554118f-18a2-4808-8016-3e9aa0a11402`, commit `291333c`)
+  - **Auto-Submission ID (TestFlight / App Store Connect):** `c3c64440-93ea-4131-8e07-97bc401a24e9` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/submissions/c3c64440-93ea-4131-8e07-97bc401a24e9`) — **do not run manual `eas submit`**.
+  - **Bundled Native & UI Changes (`c548ad3`..`291333c`):**
+    - **Himno del Día Widget (`DailyHymnWidget`, `dailyHymns.ts`, `DailyHymnWidget.{tsx,android.tsx}`, `withWidgetContainerBackground.js`, `app.json`):** 637-hymn coprime-stride daily lyrics widget with Charter Bold + Avenir Next warm-linen (`#F2EFE7`) stationery layout, plus `ios.initialLayout` configured for both `DailyVerseWidget` and `DailyHymnWidget` for live Widget Gallery previews.
+    - **Native & Pre-Build Audit Fixes (`f693efe`):** Main-thread-safe `ExternalProjectorModule.swift` `isConnected()` cache; Community Chat edit (`PUT`), valid report reasons, reply moderation menus + `repliesCursor` pagination, cold-start back route `/(tabs)/community`, Android/AuthSheet notification routing, and cross-channel race guards; iOS 26 `stableBackdrop` across modal `GlassSurface` popovers (`TextSizeSheet`, `ProjectorModal`, `ChurchQrSheet`, `AuthSheet`, reader Cloud popover, `MiniPlayer`); inline `ChurchPhotoManager` reorder panel (no nested iOS `<Modal>`); independent `hymnLanguage` across 11 files; cold-start push/Siri/widget deep-link splash-cancellation.
+    - **UI Refinements:** Simplified `HymnSearchOverlay` (`0e61519`), `Home` Recent Hymns download-circle removal (`61c536d`), `VerseCard` dark-mode `Auto`/swatch/download contrast (`7eda5df`), `TemploMayorArtwork` golden-crimson sunset sky (`81538f1`), and bare `.easignore` audio/cache patterns (`291333c`).
+- **Cloudflare Worker (`ebp-himnario-sync`):** Deployed Version **`3d378404-e9bd-46ba-b55a-9f73ed2a8519`** (`sort=top` score-keyset pagination + `PUT`/`PATCH` edit compatibility; smoke-tested `200 OK`).
+- **Verification:** `npx expo config --type introspect` (`0`), `tsc --noEmit` (`0`), full `eslint --quiet` (`0`), and all 26 `scripts/test-*.cjs` suites (`267/267` passed).
+
 ## December 24, 2026 — `MiniPlayer` Context Pop-Up Outside-Tap Fix (`2.1.0-sdk58-1` iOS OTA #76)
 
 - **Changes (`himnario/components/MiniPlayer.tsx`, commit `dff5fb8`):**
