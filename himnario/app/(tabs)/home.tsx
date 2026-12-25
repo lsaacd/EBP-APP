@@ -45,7 +45,7 @@ import HomeHeaderActions from '../../components/HomeHeaderActions';
 import TabSwipeWrapper from '../../components/TabSwipeWrapper';
 import HymnRowLink from '../../components/HymnRowLink';
 import { useNowPlaying } from '../../context/NowPlayingContext';
-import { offlineAudio, refreshOfflineAudio } from '../../audio/offline-audio';
+import { refreshOfflineAudio } from '../../audio/offline-audio';
 import {
   hymnCoversStore,
   initHymnCovers,
@@ -63,7 +63,6 @@ export default function HomeScreen() {
   const { recentIds, clearRecent } = useRecentHymns();
   const { t, language, hymnLanguage } = useLanguage();
   const { currentHymnId } = useNowPlaying();
-  const offline = useSyncExternalStore(offlineAudio.subscribe, offlineAudio.getSnapshot);
   const coverState = useSyncExternalStore(hymnCoversStore.subscribe, hymnCoversStore.getSnapshot);
   const [coverFailedId, setCoverFailedId] = useState<string | null>(null);
   const activeCover = resolveActiveHymnCover(coverState, coverFailedId);
@@ -286,68 +285,55 @@ export default function HomeScreen() {
             </Text>
           ) : (
             <View style={styles.recentListWrap}>
-              {recentHymns.map((hymn, index) => {
-                const isSaved = offline.savedIds.has(String(hymn.id));
-                return (
-                  <HymnRowLink
-                    key={hymn.id}
-                    hymn={hymn}
-                    href={`/hymn/${hymn.id}`}
-                    style={[
-                      styles.recentItem,
-                      index > 0 && {
-                        borderTopWidth: StyleSheet.hairlineWidth,
-                        borderTopColor: bandTopBorderColor,
-                      },
-                    ]}
-                    activeOpacity={0.8}
+              {recentHymns.map((hymn, index) => (
+                <HymnRowLink
+                  key={hymn.id}
+                  hymn={hymn}
+                  href={`/hymn/${hymn.id}`}
+                  style={[
+                    styles.recentItem,
+                    index > 0 && {
+                      borderTopWidth: StyleSheet.hairlineWidth,
+                      borderTopColor: bandTopBorderColor,
+                    },
+                  ]}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[styles.recentNum, { color: theme.primary, opacity: 0.65 }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.6}
                   >
+                    {String(hymn.id).startsWith('E') ? `E${hymn.number}` : hymn.number}
+                  </Text>
+                  <View style={{ flex: 1 }}>
                     <Text
-                      style={[styles.recentNum, { color: theme.primary, opacity: 0.65 }]}
+                      style={[styles.recentTitle, { color: theme.onSurface }]}
                       numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.6}
                     >
-                      {hymn.number}
+                      {hymn.title}
                     </Text>
-                    <View style={{ flex: 1 }}>
+                    {hymn.categories ? (
                       <Text
-                        style={[styles.recentTitle, { color: theme.onSurface }]}
+                        style={[styles.recentCat, { color: sectionSubColor }]}
                         numberOfLines={1}
                       >
-                        {hymn.title}
+                        {translateCategories(hymn.categories, language)}
                       </Text>
-                      {hymn.categories ? (
-                        <Text
-                          style={[styles.recentCat, { color: sectionSubColor }]}
-                          numberOfLines={1}
-                        >
-                          {translateCategories(hymn.categories, language)}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {isSaved && (
-                      <AppMenuIcon
-                        ios="arrow.down.circle.fill"
-                        android="offline-pin"
-                        size={15}
-                        containerSize={17}
-                        color={theme.primary}
-                        style={{ opacity: 0.85 }}
-                      />
-                    )}
-                    <AppMenuIcon
-                      ios="chevron.right"
-                      android="chevron-right"
-                      size={14}
-                      containerSize={16}
-                      weight="semibold"
-                      color={theme.outline}
-                      style={{ opacity: 0.4 }}
-                    />
-                  </HymnRowLink>
-                );
-              })}
+                    ) : null}
+                  </View>
+                  <AppMenuIcon
+                    ios="chevron.right"
+                    android="chevron-right"
+                    size={14}
+                    containerSize={16}
+                    weight="semibold"
+                    color={theme.outline}
+                    style={{ opacity: 0.4 }}
+                  />
+                </HymnRowLink>
+              ))}
             </View>
           )}
         </View>
