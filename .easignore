@@ -44,8 +44,12 @@ himnario/.expo-verify-export/
 /himnario/android/
 
 # Audio recordings (streamed from Cloudflare R2 and cached on device)
+himnario/assets/audio
 himnario/assets/audio/
+assets/audio
 assets/audio/
+docs/audio
+docs/audio/
 
 # Secrets & local env files
 .env

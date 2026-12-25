@@ -1,15 +1,21 @@
 # dependencies
+/node_modules
 /node_modules/
 /node_modules/**/*
 
 # Expo
+/.expo
 /.expo/
 /.expo/**/*
+/dist
 /dist/
 /dist/**/*
+/web-build
 /web-build/
 /web-build/**/*
+/.expo-export-*
 /.expo-export-*/
+/.expo-verify-export
 /.expo-verify-export/
 
 # Native build folders (anchored with leading slash so nested ios/ subfolders are never excluded)
@@ -73,7 +79,9 @@ app-example
 /.wrangler-cache/
 
 # Audio recordings (both iOS and Android stream from Cloudflare R2 and cache on device)
+assets/audio
 assets/audio/
 assets/audio/**/*
+himnario/assets/audio
 himnario/assets/audio/
 himnario/assets/audio/**/*
