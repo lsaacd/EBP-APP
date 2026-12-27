@@ -58,6 +58,7 @@ import TabSwipeWrapper from '../TabSwipeWrapper';
 
 const IS_IOS = Platform.OS === 'ios';
 const IS_IPAD = IS_IOS && Boolean((Platform as any).isPad);
+const HERO_OVERSCROLL_HEADROOM = 600;
 
 const CHURCH_PIN_IMG = require('../../assets/images/church-pin.png');
 const CHURCH_PIN_SELECTED_IMG = require('../../assets/images/church-pin-selected.png');
@@ -345,11 +346,14 @@ export default function CommunityHub() {
       interpolate(heroPortal.value, [0, 1], [0, -10], Extrapolation.CLAMP);
 
     if (y < 0) {
-      const stretch = 1 + Math.min(-y, 260) / heroHeight;
+      // Slight 2% vertical bleed prevents any subpixel sliver at the very top edge
+      // while keeping the bottom of the artwork locked flush to heroStage bottom.
+      const pull = Math.min(-y, HERO_OVERSCROLL_HEADROOM) * 1.02;
+      const stretch = 1 + pull / heroHeight;
       return {
         opacity: 1,
         transform: [
-          { translateY: y * 0.5 + interactiveShiftY },
+          { translateY: -pull * 0.5 + interactiveShiftY },
           { scale: stretch * pressScale * portalScale },
         ],
       };
@@ -375,15 +379,26 @@ export default function CommunityHub() {
     };
   });
 
-  // Gently fade hero text out as user scrolls so it never collides behind the Dynamic Island
-  const heroOverlayAnimStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(scrollY.value, [8, 108], [1, 0], Extrapolation.CLAMP),
-    transform: [
-      {
-        translateY: interpolate(scrollY.value, [0, 108], [0, -10], Extrapolation.CLAMP),
-      },
-    ],
-  }));
+  // Gently fade hero text out as user scrolls up, and float it smoothly with the stretched
+  // sky during pull-down overscroll so the temple roof never collides with the motto or pill.
+  const heroOverlayAnimStyle = useAnimatedStyle(() => {
+    const y = scrollY.value;
+    if (y < 0) {
+      const pull = Math.min(-y, HERO_OVERSCROLL_HEADROOM);
+      return {
+        opacity: 1,
+        transform: [{ translateY: -pull * 0.58 }],
+      };
+    }
+    return {
+      opacity: interpolate(y, [8, 108], [1, 0], Extrapolation.CLAMP),
+      transform: [
+        {
+          translateY: interpolate(y, [0, 108], [0, -10], Extrapolation.CLAMP),
+        },
+      ],
+    };
+  });
 
   const mottoTapAnimStyle = useAnimatedStyle(() => {
     const pressScale = interpolate(heroPress.value, [0, 1], [1, 0.965], Extrapolation.CLAMP);
@@ -558,6 +573,33 @@ export default function CommunityHub() {
             },
           ]}
         >
+          {/* Artwork stage: clips bottom & sides while allowing stretchy overscroll SVG to fill above y=0 */}
+          <View style={styles.heroArtClip} pointerEvents="none">
+            <Reanimated.View
+              entering={FadeIn.duration(420)}
+              style={[styles.heroArtInner, artworkAnimStyle]}
+            >
+              <TemploMayorArtwork
+                isDarkMode={isDarkMode}
+                heroMode
+                fadeToColor={pageBg}
+              />
+            </Reanimated.View>
+
+            {/* Stationary bottom seam veil keeps steps melted cleanly into pageBg during zoom */}
+            <LinearGradient
+              colors={
+                isDarkMode
+                  ? ['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)', '#000000']
+                  : IS_IOS
+                    ? ['rgba(242,242,247,0)', 'rgba(242,242,247,0.45)', '#F2F2F7']
+                    : ['rgba(250,247,242,0)', 'rgba(250,247,242,0.45)', '#FAF7F2']
+              }
+              locations={[0, 0.56, 1]}
+              style={styles.heroBottomSeamFade}
+            />
+          </View>
+
           {/* Full-hero tappable layer (building, glowing windows, open Bible, steps, sky & motto) */}
           <Pressable
             onPressIn={handleHeroPressIn}
@@ -567,32 +609,6 @@ export default function CommunityHub() {
             accessibilityLabel={`${t.doctrineCardTitle} — ${t.churchMottoText}`}
             style={styles.heroTapSurface}
           >
-            <View style={styles.heroArtClip} pointerEvents="none">
-              <Reanimated.View
-                entering={FadeIn.duration(420)}
-                style={[StyleSheet.absoluteFill, artworkAnimStyle]}
-              >
-                <TemploMayorArtwork
-                  isDarkMode={isDarkMode}
-                  heroMode
-                  fadeToColor={pageBg}
-                />
-              </Reanimated.View>
-
-              {/* Stationary bottom seam veil keeps steps melted cleanly into pageBg during zoom */}
-              <LinearGradient
-                colors={
-                  isDarkMode
-                    ? ['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)', '#000000']
-                    : IS_IOS
-                      ? ['rgba(242,242,247,0)', 'rgba(242,242,247,0.45)', '#F2F2F7']
-                      : ['rgba(250,247,242,0)', 'rgba(250,247,242,0.45)', '#FAF7F2']
-                }
-                locations={[0, 0.56, 1]}
-                style={styles.heroBottomSeamFade}
-              />
-            </View>
-
             {/* Centered Motto & Identity Pill positioned strictly above the Templo Mayor roof */}
             <Reanimated.View
               pointerEvents="none"
@@ -1119,8 +1135,19 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
   },
   heroArtClip: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute',
+    top: -HERO_OVERSCROLL_HEADROOM,
+    left: 0,
+    right: 0,
+    bottom: 0,
     overflow: 'hidden',
+  },
+  heroArtInner: {
+    position: 'absolute',
+    top: HERO_OVERSCROLL_HEADROOM,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   heroBottomSeamFade: {
     position: 'absolute',
