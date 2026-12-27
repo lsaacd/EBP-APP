@@ -167,6 +167,8 @@ export interface CustomizePreviewStanza {
 export interface CustomizeReadingSheetProps {
   visible: boolean;
   onClose: () => void;
+  /** Optional current hymn number shown to the left of the title in the live preview. */
+  previewNumber?: string | number;
   /** Optional current hymn title shown in the pinned live preview when opened from the reader. */
   previewTitle?: string;
   /** Optional lyric lines from the current hymn shown in the pinned live preview. */
@@ -180,6 +182,7 @@ export interface CustomizeReadingSheetProps {
 export default function CustomizeReadingSheet({
   visible,
   onClose,
+  previewNumber,
   previewTitle,
   previewLines,
   previewStanzas,
@@ -367,6 +370,10 @@ export default function CustomizeReadingSheet({
   const previewTitleColor = previewDark ? '#FDF9F2' : lightTheme.primary;
   const previewCoroColor = previewDark ? '#FCF9F2' : '#6e1619';
 
+  const sampleNumber =
+    previewNumber !== undefined && String(previewNumber).trim() !== ''
+      ? String(previewNumber).trim()
+      : '111';
   const sampleTitle =
     previewTitle?.trim() ||
     (hymnLanguage === 'en' ? 'How Great Thou Art!' : '¡Cuán Grande es Él!');
@@ -803,23 +810,39 @@ export default function CustomizeReadingSheet({
               showsVerticalScrollIndicator
               indicatorStyle={previewDark ? 'white' : 'black'}
             >
-              {/* Title & Verse Numbers ALWAYS stay centered even in Left-Align Lyrics mode */}
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.68}
-                style={[
-                  styles.previewTitle,
-                  readerFonts.title,
-                  {
-                    color: previewTitleColor,
-                    fontSize: Math.min(30, Math.max(16, Math.round(previewFontSize * 1.06))),
-                    letterSpacing: previewLetterSpacing,
-                  },
-                ]}
-              >
-                {sampleTitle}
-              </Text>
+              {/* Printed-Hymnal Title Row: bold number on the left margin + hanging title */}
+              <View style={styles.previewTitleRow}>
+                <Text
+                  style={[
+                    styles.previewTitleNumber,
+                    readerFonts.title,
+                    {
+                      color: previewTitleColor,
+                      fontSize: Math.min(30, Math.max(16, Math.round(previewFontSize * 1.06))),
+                      letterSpacing: previewLetterSpacing,
+                      fontWeight: '800',
+                    },
+                  ]}
+                >
+                  {sampleNumber}
+                </Text>
+                <Text
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.72}
+                  style={[
+                    styles.previewTitle,
+                    readerFonts.title,
+                    {
+                      color: previewTitleColor,
+                      fontSize: Math.min(30, Math.max(16, Math.round(previewFontSize * 1.06))),
+                      letterSpacing: previewLetterSpacing,
+                    },
+                  ]}
+                >
+                  {sampleTitle}
+                </Text>
+              </View>
               <View
                 style={
                   previewCenterBlock
@@ -2106,10 +2129,21 @@ const styles = StyleSheet.create({
     paddingBottom: 42,
     alignItems: 'center',
   },
-  previewTitle: {
-    textAlign: 'center',
-    marginBottom: 4,
+  previewTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 10,
     width: '100%',
+    marginBottom: 8,
+  },
+  previewTitleNumber: {
+    fontVariant: ['tabular-nums'],
+    flexShrink: 0,
+  },
+  previewTitle: {
+    textAlign: 'left',
+    flex: 1,
+    minWidth: 0,
   },
   previewLyricsColumnFull: {
     width: '100%',

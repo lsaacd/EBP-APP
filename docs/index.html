@@ -39,17 +39,17 @@
     <link rel="stylesheet" href="/css/library.css?v=20261204-v23" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/website.css?v=20261204-v23" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/refinements.css?v=20261204-v23" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/css/reading-player.css?v=20261224-v65" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="/css/reading-player.css?v=20261227-v69" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/catalog.css?v=20261223-v64" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/projection.css?v=20261227-v69" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/sharing.css?v=20261206-v46" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/css/hymn-comments.css?v=20261224-v67" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/css/unified.css?v=20261223-v64">
+    <link rel="stylesheet" href="/css/unified.css?v=20261227-v69">
     <noscript>
         <link rel="stylesheet" href="/css/library.css?v=20261204-v23">
         <link rel="stylesheet" href="/css/website.css?v=20261204-v23">
         <link rel="stylesheet" href="/css/refinements.css?v=20261204-v23">
-        <link rel="stylesheet" href="/css/reading-player.css?v=20261224-v65">
+        <link rel="stylesheet" href="/css/reading-player.css?v=20261227-v69">
         <link rel="stylesheet" href="/css/catalog.css?v=20261223-v64">
         <link rel="stylesheet" href="/css/projection.css?v=20261227-v69">
         <link rel="stylesheet" href="/css/sharing.css?v=20261206-v46">
@@ -58,8 +58,8 @@
     <script defer src="/data/hymns-data.js?v=20261225-v68"></script>
     <script defer src="/js/search-engine.js?v=20261204-v23"></script>
     <script defer src="/js/page-flip.js?v=20261209-v48"></script>
-    <script defer src="/js/customize-reading.js?v=20261224-v65"></script>
-    <script defer src="/js/library.js?v=20261223-v64"></script>
+    <script defer src="/js/customize-reading.js?v=20261227-v69"></script>
+    <script defer src="/js/library.js?v=20261227-v69"></script>
     <script defer src="/js/projection.js?v=20261227-v69"></script>
     <script defer src="/js/pdf-export.js?v=20261206-v46"></script>
     <script defer src="/js/sharing.js?v=20261206-v46"></script>
@@ -792,8 +792,10 @@
         </nav>
 
         <article class="reading">
-            <p id="number"></p>
-            <h1 id="title" tabindex="-1"></h1>
+            <div class="reader-title-row">
+                <span id="number"></span>
+                <h1 id="title" tabindex="-1"></h1>
+            </div>
             <p id="meta"></p>
             <div id="lyrics"></div>
             <p id="feedback" role="status"></p>

@@ -327,7 +327,7 @@
     const hymn = window.EBPApp?.getCurrentHymn?.();
     if (!hymn || !hymn.lyrics) {
       return {
-        eyebrow: c.fallbackEyebrow,
+        number: '111',
         title: c.fallbackTitle,
         stanzas: c.fallbackStanzas,
       };
@@ -346,10 +346,8 @@
         text: m ? block.replace(coro, '').trim() : block,
       };
     });
-    const isChorus = String(hymn.id || '').startsWith('E');
-    const eyebrow = `${isChorus ? 'ESTRIBILLO' : 'HIMNO'} ${hymn.number ?? ''}`.trim();
     return {
-      eyebrow,
+      number: String(hymn.number ?? ''),
       title: hymn.title || c.fallbackTitle,
       stanzas: stanzas.length ? stanzas : c.fallbackStanzas,
     };
@@ -657,8 +655,10 @@
           <section class="cr-preview-desk" id="cr-preview-desk" aria-label="Vista previa en vivo">
             <div class="cr-preview-stage" id="cr-preview-stage">
               <div class="cr-preview-canvas" id="cr-preview-canvas">
-                <p class="cr-preview-eyebrow" id="cr-preview-eyebrow"></p>
-                <h3 class="cr-preview-hymn-title" id="cr-preview-title"></h3>
+                <div class="cr-preview-title-row" id="cr-preview-title-row">
+                  <span class="cr-preview-num" id="cr-preview-num"></span>
+                  <h3 class="cr-preview-hymn-title" id="cr-preview-title"></h3>
+                </div>
                 <div class="cr-preview-stanzas" id="cr-preview-stanzas"></div>
               </div>
               <div class="cr-preview-fade" aria-hidden="true"></div>
@@ -1052,12 +1052,13 @@
     // Live hymn sample & subtitle
     const sample = extractPreviewSample();
     dialog.querySelector('#cr-subtitle').textContent = `${sample.title} · ${paperName} · ${fontDisplayName}`;
-    dialog.querySelector('#cr-preview-eyebrow').textContent = sample.eyebrow;
 
+    const previewTitleRowEl = dialog.querySelector('#cr-preview-title-row');
+    const previewNumEl = dialog.querySelector('#cr-preview-num');
     const previewTitleEl = dialog.querySelector('#cr-preview-title');
     const stanzasWrap = dialog.querySelector('#cr-preview-stanzas');
 
-    const sampleKey = `${lang}|${sample.eyebrow}|${sample.title}|${sample.stanzas.length}`;
+    const sampleKey = `${lang}|${sample.number}|${sample.title}|${sample.stanzas.length}`;
     if (lastSampleKey !== sampleKey) {
       lastSampleKey = sampleKey;
       stanzasWrap.replaceChildren();
@@ -1145,11 +1146,22 @@
     const ratioLeading = (activeLeading - LIMITS.minLeading) / (LIMITS.maxLeading - LIMITS.minLeading);
     const stanzaGapPx = Math.round((8 + ratioLeading * 34) * Math.max(0.55, Math.min(1.25, previewPx / 21)));
 
-    previewTitleEl.textContent = sample.title;
-    previewTitleEl.style.fontFamily = fontObj.stack;
-    previewTitleEl.style.fontSize = isDesktop
+    const titleFontSize = isDesktop
       ? `${clamp(Math.round(previewPx * 1.24), 21, 34)}px`
       : `${clamp(Math.round(previewPx * 1.12), 17, 25)}px`;
+    if (previewTitleRowEl) {
+      previewTitleRowEl.style.maxWidth = stanzasMaxW;
+    }
+    if (previewNumEl) {
+      previewNumEl.textContent = sample.number;
+      previewNumEl.style.fontFamily = fontObj.stack;
+      previewNumEl.style.fontSize = titleFontSize;
+      previewNumEl.style.fontWeight = '800';
+      previewNumEl.style.letterSpacing = `${activeLetterEm}em`;
+    }
+    previewTitleEl.textContent = sample.title;
+    previewTitleEl.style.fontFamily = fontObj.stack;
+    previewTitleEl.style.fontSize = titleFontSize;
     previewTitleEl.style.fontWeight = draft.boldText ? '800' : '700';
     previewTitleEl.style.letterSpacing = `${activeLetterEm}em`;
 

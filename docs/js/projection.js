@@ -1222,7 +1222,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? (isEn() ? 'CHORUS' : 'CORO')
       : (isEn() ? `VERSE ${cur?.label || index + 1}` : `ESTROFA ${cur?.label || index + 1}`);
 
-    numberLabel.textContent = document.querySelector('#number')?.textContent || '';
+    numberLabel.textContent = document.querySelector('#number')?.dataset.fullLabel || document.querySelector('#number')?.textContent || '';
     titleLabel.textContent = document.querySelector('#title')?.textContent || '';
     counterPill.textContent = slides.length ? `${index + 1} / ${slides.length}` : '';
 
@@ -1370,7 +1370,7 @@ document.addEventListener('DOMContentLoaded', () => {
       blank = false;
       manualFont = null;
       render();
-      showToast(`${document.querySelector('#number')?.textContent || ''} · ${document.querySelector('#title')?.textContent || ''}`);
+      showToast(`${document.querySelector('#number')?.dataset.fullLabel || document.querySelector('#number')?.textContent || ''} · ${document.querySelector('#title')?.textContent || ''}`);
     }
   }
 
