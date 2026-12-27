@@ -72,6 +72,8 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
     theme,
     isDarkMode,
     setAppearanceMode,
+    readerLandscapeMode,
+    setReaderLandscapeMode,
   } = useTheme();
   const { t, language, hymnLanguage, setLanguage, setHymnLanguage } = useLanguage();
   const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
@@ -301,7 +303,7 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
                 listRowBackground('clear'),
                 listRowSeparator('hidden'),
                 listRowInsets({
-                  top: isPad ? 48 : 12,
+                  top: isPad ? 16 : 4,
                   leading: 0,
                   bottom: 4,
                   trailing: 0,
@@ -444,6 +446,21 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
                 {chevron}
               </HStack>
             </Button>
+
+            <Toggle
+              isOn={readerLandscapeMode}
+              onIsOnChange={(nextOn) => {
+                Haptics.selectionAsync().catch(() => {});
+                setReaderLandscapeMode(nextOn);
+              }}
+              modifiers={[tint(isDarkMode ? theme.surfaceVariants.containerHighest : theme.primary)]}
+            >
+              <Label
+                title={t.settingsLandscapeHymns}
+                icon={renderTintedIcon('rotate.right')}
+                modifiers={[foregroundStyle(primaryStyle)]}
+              />
+            </Toggle>
           </Section>
 
           {/* ─── Languages ─── */}
@@ -734,7 +751,7 @@ function SettingsSwiftUIContent({ swiftUI }: { swiftUI: ExpoSwiftUIBundle }) {
                 Haptics.selectionAsync().catch(() => {});
                 router.push({
                   pathname: '/auth-sheet',
-                  params: { page: 'share-app', from: '/(tabs)/settings', noBack: '1' },
+                  params: { page: 'share-app', from: '/settings', noBack: '1' },
                 } as any);
               }}
             >
@@ -872,8 +889,8 @@ const settingsStyles = StyleSheet.create({
   },
   stickyTitleWrap: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: 56,
+    right: 56,
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',

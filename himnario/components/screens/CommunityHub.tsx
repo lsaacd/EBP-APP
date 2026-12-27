@@ -699,13 +699,51 @@ export default function CommunityHub() {
               >
                 {t.tabChurch}
               </Text>
-              {user ? (
+              <View style={styles.heroTopActions} pointerEvents="box-none">
+                {user ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t.notificationsTitle}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      openProfileSection('notifications');
+                    }}
+                    style={({ pressed }) => [
+                      styles.heroBellBtn,
+                      {
+                        backgroundColor: isDarkMode
+                          ? 'rgba(255,255,255,0.14)'
+                          : 'rgba(255,255,255,0.72)',
+                        borderColor: isDarkMode
+                          ? 'rgba(255,255,255,0.20)'
+                          : 'rgba(92,53,56,0.12)',
+                        opacity: pressed ? 0.72 : 1,
+                      },
+                    ]}
+                  >
+                    <AppMenuIcon
+                      ios="bell"
+                      android="notifications-none"
+                      size={19}
+                      containerSize={22}
+                      weight="semibold"
+                      color={isDarkMode ? '#FFFFFF' : '#5C3538'}
+                    />
+                    {notificationsUnread > 0 ? (
+                      <View style={styles.heroBellBadge}>
+                        <Text style={styles.heroBellBadgeText}>
+                          {notificationsUnread > 9 ? '9+' : String(notificationsUnread)}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                ) : null}
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={t.notificationsTitle}
+                  accessibilityLabel={t.tabSettings}
                   onPress={() => {
                     Haptics.selectionAsync().catch(() => {});
-                    openProfileSection('notifications');
+                    router.push('/settings' as any);
                   }}
                   style={({ pressed }) => [
                     styles.heroBellBtn,
@@ -721,22 +759,15 @@ export default function CommunityHub() {
                   ]}
                 >
                   <AppMenuIcon
-                    ios="bell"
-                    android="notifications-none"
+                    ios="gearshape"
+                    android="settings"
                     size={19}
                     containerSize={22}
                     weight="semibold"
                     color={isDarkMode ? '#FFFFFF' : '#5C3538'}
                   />
-                  {notificationsUnread > 0 ? (
-                    <View style={styles.heroBellBadge}>
-                      <Text style={styles.heroBellBadgeText}>
-                        {notificationsUnread > 9 ? '9+' : String(notificationsUnread)}
-                      </Text>
-                    </View>
-                  ) : null}
                 </Pressable>
-              ) : null}
+              </View>
             </View>
           </Reanimated.View>
         </View>
@@ -1173,6 +1204,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
+  },
+  heroTopActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   heroBellBtn: {
     width: 38,

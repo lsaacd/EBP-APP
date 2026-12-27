@@ -336,6 +336,7 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
   const isCommunityChat = pathname === '/community-chat';
   const isMember = pathname.startsWith('/member/');
   const isMyProfile = pathname === '/my-profile' || pathname.startsWith('/my-profile/');
+  const isSettings = pathname === '/settings';
   const isHymn = pathname.startsWith('/hymn/');
   const isTextSizeSheet = pathname === '/text-size-sheet';
   const isFormSheetOverlay =
@@ -440,8 +441,8 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
 
   let computedMiniPlayerBottom: number;
 
-  if (isPlaylist || isChurches || isChurchIdentity || isCommunityChat || isMember || isMyProfile) {
-    // Playlist, Churches, Identity & Profile pages have no bottom tab bar or tool bar at all
+  if (isPlaylist || isChurches || isChurchIdentity || isCommunityChat || isMember || isMyProfile || isSettings) {
+    // Playlist, Churches, Identity, Profile & Settings push pages have no bottom tab bar or tool bar at all
     computedMiniPlayerBottom = pillBottom;
   } else if (isIOS && !isHymn && !isTextSizeSheet) {
     // On iPhone, iOS tab bar retains its 49pt height at the bottom (including when formSheet /about-sheet presents above tabs).
@@ -521,6 +522,18 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
 
         {/* ── Full-screen Member Profile — native iOS push ───────────────── */}
         <Stack.Screen name="member/[id]" options={{ animation: 'slide_from_right', gestureEnabled: true, fullScreenGestureEnabled: true }} />
+
+        {/* ── Full-screen Settings (opened from Iglesia gear icon) — native iOS push ── */}
+        <Stack.Screen
+          name="settings"
+          options={{
+            animation: 'slide_from_right',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+            ...profileHeaderOptions,
+            title: '',
+          }}
+        />
 
         {/* ── Full-screen My Profile & Community/Moderation — native iOS push ── */}
         <Stack.Protected guard={isLoading || !!user}>

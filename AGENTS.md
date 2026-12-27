@@ -28,6 +28,7 @@ Shared notes for every coding agent on this project: **Codex, Antigravity and Cl
 
 | Task | Where to read | Notes |
 | --- | --- | --- |
+| **Future native build — Option B true native sideways hymn rotation** | [CLAUDE.md](CLAUDE.md) §5 #1 | Upgrade Option A's OTA `±90deg` view transform (`app/hymn/[id].tsx`) with a small local Swift Expo module (`himnario/modules/reader-orientation/`) using iOS 16+ `UIWindowScene.requestGeometryUpdate` + `supportedInterfaceOrientationsFor` so opted-in preaching users auto-rotate natively when switching from sideways Bible/notes apps (never `expo-screen-orientation` on iOS). |
 | **Google Play `v2.0.0` release** | [EAS.md](EAS.md) | Android `versionCode 5` AAB (`4953ac9c`, `2.0.0-sdk58-1`, OTA #7 `01a261e5`) is built and finished. Upload to Play Console and add Firebase FCM v1 credentials if Android lock-screen pushes are enabled. |
 | **Android update prompt activation (post-Play launch)** | `workers/ebp-auth-sync/app-version.js`, `himnario/utils/appVersionCheck.ts` | Server-driven iOS update prompt is LIVE across `1.0.0`, `1.1.0`, `2.0.0-release-5`, and `2.0.0-sdk58-1`. Once Android `versionCode 5` is live on Google Play, flip `android.mode` in `app-version.js` and enable Android in `appVersionCheck.ts` if desired. |
 | **Friends ("Amistades")** | [guides/FRIENDS-PLAN.md](guides/FRIENDS-PLAN.md) | Requests, profiles, favourites, church suggestions, and friend counts are live on iOS `v2.0.0`. Shared-playlist UX still needs owner confirmation. |

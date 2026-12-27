@@ -152,7 +152,6 @@ function AndroidPagerTabs() {
       <Tabs.Screen name="hymns" options={{ title: t.tabHymns }} />
       <Tabs.Screen name="favorites" options={{ title: t.tabFavorites }} />
       <Tabs.Screen name="community" options={{ title: t.tabChurch }} />
-      <Tabs.Screen name="settings" options={{ title: t.tabSettings }} />
     </Tabs>
   );
 }
@@ -168,7 +167,6 @@ const TAB_ICONS: Record<
   hymns: ['book-outline', 'book'],
   favorites: ['bookmark-outline', 'bookmark'],
   community: ['business-outline', 'business'],
-  settings: ['settings-outline', 'settings'],
 };
 
 function androidTabIcon(route: string, selected: boolean) {
@@ -340,16 +338,6 @@ function IOSTabs() {
             {communityBadge > 99 ? '99+' : String(communityBadge)}
           </NativeTabs.Trigger.Badge>
         ) : null}
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="settings">
-        <NativeTabs.Trigger.Icon
-          src={{
-            default: require('../../assets/images/ios-tabs/tab-settings-outline.png'),
-            selected: require('../../assets/images/ios-tabs/tab-settings-filled.png'),
-          }}
-        />
-        <NativeTabs.Trigger.Label>{t.tabSettings}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );

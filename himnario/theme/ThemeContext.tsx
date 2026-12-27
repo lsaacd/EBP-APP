@@ -38,6 +38,9 @@ export type ReaderVerseNumberStyle = 'top' | 'margin';
 export const DEFAULT_READER_VERSE_NUMBER_STYLE: ReaderVerseNumberStyle = 'top';
 export type ReaderChorusStyle = 'match' | 'center' | 'margin';
 export const DEFAULT_READER_CHORUS_STYLE: ReaderChorusStyle = 'match';
+export type ReaderLandscapeSide = 'right' | 'left';
+export const DEFAULT_READER_LANDSCAPE_MODE = false;
+export const DEFAULT_READER_LANDSCAPE_SIDE: ReaderLandscapeSide = 'right';
 
 interface ThemeContextType {
   theme: Theme;
@@ -72,6 +75,11 @@ interface ThemeContextType {
   setReaderVerseNumberStyle: (style: ReaderVerseNumberStyle) => void;
   readerChorusStyle: ReaderChorusStyle;
   setReaderChorusStyle: (style: ReaderChorusStyle) => void;
+  readerLandscapeMode: boolean;
+  setReaderLandscapeMode: (enabled: boolean) => void;
+  readerLandscapeSide: ReaderLandscapeSide;
+  setReaderLandscapeSide: (side: ReaderLandscapeSide) => void;
+  toggleReaderLandscapeSide: () => void;
   resetReaderTypography: () => void;
 }
 
@@ -101,6 +109,12 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const [readerChorusStyle, setReaderChorusStyleState] = useState<ReaderChorusStyle>(
     DEFAULT_READER_CHORUS_STYLE,
   );
+  const [readerLandscapeMode, setReaderLandscapeModeState] = useState<boolean>(
+    DEFAULT_READER_LANDSCAPE_MODE,
+  );
+  const [readerLandscapeSide, setReaderLandscapeSideState] = useState<ReaderLandscapeSide>(
+    DEFAULT_READER_LANDSCAPE_SIDE,
+  );
   const [isLoaded, setIsLoaded] = useState(false);
 
   const isDarkMode =
@@ -128,6 +142,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           'readerCenterBlock',
           'readerVerseNumberStyle',
           'readerChorusStyle',
+          'readerLandscapeMode',
+          'readerLandscapeSide',
         ]);
         const storedMode = entries[0]?.[1];
         const storedTheme = entries[1]?.[1];
@@ -144,6 +160,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         const storedCenterBlock = entries[12]?.[1];
         const storedVerseNumberStyle = entries[13]?.[1];
         const storedChorusStyle = entries[14]?.[1];
+        const storedLandscapeMode = entries[15]?.[1];
+        const storedLandscapeSide = entries[16]?.[1];
 
         if (storedMode === 'system' || storedMode === 'light' || storedMode === 'dark') {
           setAppearanceModeState(storedMode);
@@ -223,6 +241,12 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           storedChorusStyle === 'margin'
         ) {
           setReaderChorusStyleState(storedChorusStyle);
+        }
+        if (storedLandscapeMode === 'true') {
+          setReaderLandscapeModeState(true);
+        }
+        if (storedLandscapeSide === 'left' || storedLandscapeSide === 'right') {
+          setReaderLandscapeSideState(storedLandscapeSide);
         }
       } catch (e) {
         console.error('Failed to load settings', e);
@@ -330,6 +354,18 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     AsyncStorage.setItem('readerChorusStyle', readerChorusStyle).catch(console.error);
   }, [readerChorusStyle, isLoaded]);
 
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerLandscapeMode', readerLandscapeMode ? 'true' : 'false').catch(
+      console.error,
+    );
+  }, [readerLandscapeMode, isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem('readerLandscapeSide', readerLandscapeSide).catch(console.error);
+  }, [readerLandscapeSide, isLoaded]);
+
   const setAppearanceMode = useCallback((mode: AppearanceMode) => {
     setAppearanceModeState(mode);
   }, []);
@@ -432,6 +468,20 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     }
   }, []);
 
+  const setReaderLandscapeMode = useCallback((enabled: boolean) => {
+    setReaderLandscapeModeState(Boolean(enabled));
+  }, []);
+
+  const setReaderLandscapeSide = useCallback((side: ReaderLandscapeSide) => {
+    if (side === 'left' || side === 'right') {
+      setReaderLandscapeSideState(side);
+    }
+  }, []);
+
+  const toggleReaderLandscapeSide = useCallback(() => {
+    setReaderLandscapeSideState((prev) => (prev === 'right' ? 'left' : 'right'));
+  }, []);
+
   const resetReaderTypography = useCallback(() => {
     setFontSizeMultiplierState(1.0);
     setLineHeightMultiplierState(DEFAULT_LINE_HEIGHT_MULTIPLIER);
@@ -489,6 +539,11 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setReaderVerseNumberStyle,
       readerChorusStyle,
       setReaderChorusStyle,
+      readerLandscapeMode,
+      setReaderLandscapeMode,
+      readerLandscapeSide,
+      setReaderLandscapeSide,
+      toggleReaderLandscapeSide,
       resetReaderTypography,
     }),
     [
@@ -524,6 +579,11 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setReaderVerseNumberStyle,
       readerChorusStyle,
       setReaderChorusStyle,
+      readerLandscapeMode,
+      setReaderLandscapeMode,
+      readerLandscapeSide,
+      setReaderLandscapeSide,
+      toggleReaderLandscapeSide,
       resetReaderTypography,
     ],
   );

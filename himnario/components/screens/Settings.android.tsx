@@ -57,7 +57,7 @@ import {
   cancelDownloadAll,
   deleteSavedHymnAudio,
 } from '../../audio/offline-audio';
-import { ANDROID_BOTTOM_BAR_HEIGHT, androidBottomInset } from '../androidBottomLayout';
+import { androidBottomInset } from '../androidBottomLayout';
 import AboutHymnalContent from '../AboutHymnalContent';
 import AppShareSheet from '../AppShareSheet';
 import WhatsNewSheet from '../WhatsNewSheet';
@@ -143,6 +143,8 @@ export default function SettingsScreenAndroid() {
     theme,
     isDarkMode,
     setAppearanceMode,
+    readerLandscapeMode,
+    setReaderLandscapeMode,
   } = useTheme();
   const { t, language, hymnLanguage, setLanguage, setHymnLanguage } = useLanguage();
   const { user, isSyncing, syncBlocked, openAuthSheet } = useAuth();
@@ -166,7 +168,7 @@ export default function SettingsScreenAndroid() {
 
   const hasMiniPlayer = Boolean(currentHymnId) && !showFullPlayer;
   const bottomPad =
-    ANDROID_BOTTOM_BAR_HEIGHT + androidBottomInset(insets.bottom) + (hasMiniPlayer ? 84 : 24);
+    androidBottomInset(insets.bottom) + (hasMiniPlayer ? 92 : 28);
 
   const syncStatusLabel = isSyncing
     ? t.authSyncingStatus
@@ -230,8 +232,21 @@ export default function SettingsScreenAndroid() {
             bottom: bottomPad,
           }}
         >
-          {/* ─── Page Heading ─── */}
-          <Column verticalArrangement={{ spacedBy: 4 }} modifiers={[fillMaxWidth()]}>
+          {/* ─── Page Heading with Back Navigation ─── */}
+          <Column verticalArrangement={{ spacedBy: 8 }} modifiers={[fillMaxWidth()]}>
+            <Row horizontalArrangement={{ spacedBy: 8 }} verticalAlignment="center">
+              <OutlinedButton
+                onClick={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  if (router.canGoBack()) router.back();
+                  else router.replace('/(tabs)/community' as any);
+                }}
+              >
+                <Text style={{ typography: 'labelLarge', fontWeight: '600' }}>
+                  {`← ${t.tabChurch}`}
+                </Text>
+              </OutlinedButton>
+            </Row>
             <Text style={{ typography: 'headlineLarge', fontWeight: '700' }}>
               {t.tabSettings}
             </Text>
@@ -290,6 +305,26 @@ export default function SettingsScreenAndroid() {
                 setShowCustomizeReading(true);
               }}
             />
+
+            <ListItem modifiers={[fillMaxWidth(), clip(ROW_SHAPE)]}>
+              <ListItem.HeadlineContent>
+                <Text style={{ typography: 'titleMedium' }}>{t.settingsLandscapeHymns}</Text>
+              </ListItem.HeadlineContent>
+              <ListItem.SupportingContent>
+                <Text color={materialColors.onSurfaceVariant} style={{ typography: 'bodySmall' }}>
+                  {t.settingsLandscapeHymnsSub}
+                </Text>
+              </ListItem.SupportingContent>
+              <ListItem.TrailingContent>
+                <Switch
+                  value={readerLandscapeMode}
+                  onCheckedChange={(next) => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setReaderLandscapeMode(next);
+                  }}
+                />
+              </ListItem.TrailingContent>
+            </ListItem>
           </SettingsSection>
 
           {/* ─── Languages ─── */}

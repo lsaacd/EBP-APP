@@ -342,7 +342,7 @@ export function AuthSheet({
     const nav = routerRef.current || globalRouter;
     const churchId = userChurchIdRef.current;
     if (nextAction === 'settings') {
-      nav.navigate('/(tabs)/settings' as any);
+      nav.push('/settings' as any);
     } else if (nextAction === 'churches') {
       // Already on the map (e.g. this sheet was opened from it): closing the
       // sheet is enough. Pushing again would stack a second map screen.

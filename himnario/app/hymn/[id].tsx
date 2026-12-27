@@ -52,6 +52,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Stack, useIsFocused, useIsPreview, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { MaterialIcons } from '@expo/vector-icons';
 import { DEFAULT_LINE_HEIGHT_MULTIPLIER, useTheme } from '../../theme/ThemeContext';
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
@@ -223,6 +224,10 @@ export default function HymnDetail() {
     readerCenterBlock,
     readerVerseNumberStyle,
     readerChorusStyle,
+    readerLandscapeMode,
+    setReaderLandscapeMode,
+    readerLandscapeSide,
+    toggleReaderLandscapeSide,
     toggleTheme,
   } = useTheme();
   const readerFonts = useMemo(
@@ -235,7 +240,17 @@ export default function HymnDetail() {
   const { t, language, hymnLanguage, setHymnLanguage } = useLanguage();
   const { user, isSyncing, syncBlocked, openAuthSheet, syncNow, resolveSyncConflict } = useAuth();
   const insets = useSafeAreaInsets();
-  const { width: viewportWidth } = useWindowDimensions();
+  const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
+  const isNativeLandscape = viewportWidth > viewportHeight;
+  const isLandscapeReader = readerLandscapeMode && !isPreview;
+  // Option A (OTA-safe): iOS uses a pure ±90deg view transform (never ScreenOrientation.lockAsync
+  // on iOS, which triggers EXScreenOrientationRegistry crash); Android uses native landscape lock.
+  const useTransformLandscape =
+    isLandscapeReader && !isNativeLandscape && Platform.OS !== 'android';
+  const landscapeSideInset = Math.max(insets.top, insets.bottom, 22);
+  const landscapeTopInset = 10;
+  const landscapeBottomInset = 14;
+  const effectiveViewportWidth = useTransformLandscape ? viewportHeight : viewportWidth;
 
   const allHymns = useMemo(() => {
     const isEstribillo = String(id).startsWith('E');
@@ -532,7 +547,8 @@ export default function HymnDetail() {
     });
   }, [fsProgress, isFullscreen, reduceMotion]);
 
-  // Always exit fullscreen when leaving the screen or opening an overlay/sheet
+  // Always exit fullscreen when leaving the screen or opening an overlay/sheet,
+  // and keep the portrait global MiniPlayer hidden while rotated sideways on iOS.
   useEffect(() => {
     if (
       !isFocused ||
@@ -544,18 +560,61 @@ export default function HymnDetail() {
       playlistModalVisible
     ) {
       setIsFullscreen(false);
-      setReaderFullscreen(false);
     }
   }, [
     customizeReadingVisible,
     isFocused,
     playlistModalVisible,
     projectorVisible,
-    setReaderFullscreen,
     shareSheetVisible,
     showFullPlayer,
     textSizeSheetVisible,
   ]);
+
+  useEffect(() => {
+    const hideGlobalChrome =
+      isFocused &&
+      !isPreview &&
+      !showFullPlayer &&
+      !textSizeSheetVisible &&
+      !customizeReadingVisible &&
+      !projectorVisible &&
+      !shareSheetVisible &&
+      !playlistModalVisible &&
+      (isFullscreen || useTransformLandscape);
+    setReaderFullscreen(hideGlobalChrome);
+  }, [
+    customizeReadingVisible,
+    isFocused,
+    isFullscreen,
+    isPreview,
+    playlistModalVisible,
+    projectorVisible,
+    setReaderFullscreen,
+    shareSheetVisible,
+    showFullPlayer,
+    textSizeSheetVisible,
+    useTransformLandscape,
+  ]);
+
+  // Android native landscape orientation when Modo horizontal is toggled ON (never iOS).
+  useEffect(() => {
+    if (Platform.OS !== 'android' || isPreview || projectorVisible) return;
+    if (isFocused && isLandscapeReader) {
+      const targetLock =
+        readerLandscapeSide === 'left'
+          ? ScreenOrientation.OrientationLock.LANDSCAPE_RIGHT
+          : ScreenOrientation.OrientationLock.LANDSCAPE_LEFT;
+      ScreenOrientation.lockAsync(targetLock).catch(() => {});
+    } else {
+      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    }
+    return () => {
+      if (isLandscapeReader && !projectorVisible) {
+        ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+      }
+    };
+  }, [isFocused, isLandscapeReader, isPreview, projectorVisible, readerLandscapeSide]);
 
   useEffect(() => {
     return () => {
@@ -842,9 +901,12 @@ export default function HymnDetail() {
   const hasMarginChorus = effectiveChorusStyle === 'margin';
   const hasMarginNumbers = effectiveVerseNumberStyle === 'margin';
   const marginGutterWidth = hasMarginChorus ? 58 : hasMarginNumbers ? 30 : 0;
+  const sideSafeWidth = useTransformLandscape
+    ? landscapeSideInset * 2
+    : insets.left + insets.right;
   const readerContentWidth = IS_IPAD
-    ? Math.min(viewportWidth - insets.left - insets.right, 780)
-    : viewportWidth - insets.left - insets.right;
+    ? Math.min(effectiveViewportWidth - sideSafeWidth, 780)
+    : effectiveViewportWidth - sideSafeWidth;
   const readerAvailableWidth = Math.max(
     160,
     readerContentWidth - effectivePaddingH * 2 - (marginGutterWidth > 0 ? marginGutterWidth + 10 : 0),
@@ -945,11 +1007,18 @@ export default function HymnDetail() {
     ? (lyricFontSize * readerLetterSpacing) / 100
     : 0;
   // Clear top padding beneath the frosted Liquid Glass header container (full-bleed in Fullscreen Focus)
+  const headerTopPad = useTransformLandscape ? landscapeTopInset : insets.top;
+  const headerSidePad = useTransformLandscape ? landscapeSideInset : 10;
+  const effectiveScrollPaddingH = useTransformLandscape
+    ? landscapeSideInset + effectivePaddingH
+    : effectivePaddingH;
   const readerTopPad = isPreview
     ? 0
     : isFullscreen
-      ? Math.max(insets.top, 18) + 8
-      : insets.top + 60;
+      ? useTransformLandscape
+        ? 16
+        : Math.max(insets.top, 18) + 8
+      : headerTopPad + (useTransformLandscape ? 54 : 60);
   const effectiveTextAlign = readerCustomLayout ? readerTextAlign : 'center';
   const isBlockCentered =
     readerCustomLayout &&
@@ -1688,6 +1757,47 @@ export default function HymnDetail() {
 
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={t.readerLandscapeAction}
+          accessibilityState={{ selected: readerLandscapeMode }}
+          onPress={() => {
+            Haptics.haptic.selection();
+            setQuickMenuOpen(false);
+            setReaderLandscapeMode(!readerLandscapeMode);
+          }}
+          style={({ pressed }) => [
+            styles.quickActionItem,
+            pressed && { backgroundColor: menuPressedBg },
+          ]}
+        >
+          <View style={styles.quickActionIconSlot}>
+            <AppMenuIcon
+              ios={readerLandscapeMode ? 'iphone' : 'rotate.right'}
+              android={readerLandscapeMode ? 'stay-current-portrait' : 'screen-rotation'}
+              size={18}
+              containerSize={22}
+              weight="medium"
+              color={menuAccent}
+            />
+          </View>
+          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+            {t.readerLandscapeAction}
+          </Text>
+          {readerLandscapeMode ? (
+            <AppMenuIcon
+              ios="checkmark"
+              android="check"
+              size={14}
+              containerSize={18}
+              weight="semibold"
+              color={menuAccent}
+            />
+          ) : null}
+        </Pressable>
+
+        <View style={[styles.quickActionInsetDivider, { backgroundColor: menuDivider }]} />
+
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel={t.readerFullscreenAction}
           onPress={() => {
             Haptics.haptic.selection();
@@ -1820,10 +1930,16 @@ export default function HymnDetail() {
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.background }]}>
+    <View
+      style={[
+        styles.root,
+        { backgroundColor: theme.background },
+        useTransformLandscape && styles.rotatedRootCenter,
+      ]}
+    >
       <Stack.Screen options={screenOptions} />
       {!isPreview && !projectorVisible ? (
-        <StatusBar hidden={isFullscreen} animated />
+        <StatusBar hidden={isFullscreen || useTransformLandscape} animated />
       ) : null}
 
       {/* ─── Compact Centered Emblem Header for iOS Peek Preview Only ── */}
@@ -1858,12 +1974,26 @@ export default function HymnDetail() {
         onMeasuredWidth={handleMeasuredProbe}
       />
 
+      {/* ── Reader Stage (full portrait fill, or centered ±90deg rotated stage in Sideways Mode on iOS) ── */}
+      <View
+        style={
+          useTransformLandscape
+            ? {
+                width: viewportHeight,
+                height: viewportWidth,
+                overflow: 'hidden',
+                position: 'relative',
+                transform: [{ rotate: readerLandscapeSide === 'left' ? '-90deg' : '90deg' }],
+              }
+            : styles.stageFill
+        }
+      >
       {/* ── 120fps 3-Layer Physical Paper-Curl Reader Canvas (full edge-to-edge height) ── */}
       <PageFlipTransition
         ref={pageFlipRef}
         pageKey={String(id)}
         onSwipeFlip={handleSwipeFlip}
-        gestureEnabled={!quickMenuOpen && !isPreview}
+        gestureEnabled={!quickMenuOpen && !isPreview && !useTransformLandscape}
         hasPrev={Boolean(prevHymn)}
         hasNext={Boolean(nextHymn)}
         isDarkMode={isDarkMode}
@@ -1875,15 +2005,15 @@ export default function HymnDetail() {
       >
         <SafeAreaView
           style={[styles.safe, { backgroundColor: theme.background }]}
-          edges={['left', 'right']}
+          edges={useTransformLandscape ? [] : ['left', 'right']}
         >
           <ScrollView
             ref={scrollViewRef}
             style={[styles.scrollView, { backgroundColor: theme.background }]}
             contentContainerStyle={[
               styles.scroll,
-              { paddingHorizontal: effectivePaddingH, paddingTop: readerTopPad, flexGrow: 1 },
-              IS_IPAD && styles.tabletCenter,
+              { paddingHorizontal: effectiveScrollPaddingH, paddingTop: readerTopPad, flexGrow: 1 },
+              IS_IPAD && !useTransformLandscape && styles.tabletCenter,
             ]}
             showsVerticalScrollIndicator={false}
             onScroll={handleScroll}
@@ -2031,7 +2161,7 @@ export default function HymnDetail() {
           style={[
             styles.headerContainer,
             {
-              paddingTop: insets.top,
+              paddingTop: headerTopPad,
               borderBottomColor: isDarkMode
                 ? 'rgba(255,255,255,0.10)'
                 : 'rgba(23,18,17,0.08)',
@@ -2066,7 +2196,7 @@ export default function HymnDetail() {
               />
             </>
           ) : null}
-          <View style={styles.header}>
+          <View style={[styles.header, { paddingHorizontal: headerSidePad }]}>
             <GlassCloseButton
               onPress={handleClose}
               accessibilityLabel={t.close}
@@ -2082,6 +2212,137 @@ export default function HymnDetail() {
                 accessibilityLabel="El Buen Pastor"
               />
             </View>
+
+            <View style={styles.headerRightGroup}>
+              {isLandscapeReader ? (
+                <>
+                  {Platform.OS === 'ios' ? (
+                    <GlassSurface
+                      isInteractive
+                      glassEffectStyle="regular"
+                      intensity={65}
+                      style={styles.cloudGlassCircle}
+                    >
+                      <Pressable
+                        onPress={() => {
+                          Haptics.haptic.selection();
+                          toggleReaderLandscapeSide();
+                        }}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={t.readerFlipLandscapeSide}
+                        style={({ pressed }) => [
+                          styles.cloudGlassHit,
+                          { opacity: pressed ? 0.65 : 1 },
+                        ]}
+                      >
+                        <AppMenuIcon
+                          ios="arrow.triangle.2.circlepath"
+                          android="flip-camera-android"
+                          size={16}
+                          containerSize={20}
+                          weight="medium"
+                          color={isDarkMode ? '#FFFFFF' : theme.primary}
+                        />
+                      </Pressable>
+                    </GlassSurface>
+                  ) : (
+                    <Pressable
+                      onPress={() => {
+                        Haptics.haptic.selection();
+                        toggleReaderLandscapeSide();
+                      }}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.readerFlipLandscapeSide}
+                      style={({ pressed }) => [
+                        styles.cloudFallbackCircle,
+                        {
+                          backgroundColor: isDarkMode
+                            ? 'rgba(255,255,255,0.14)'
+                            : 'rgba(23,18,17,0.08)',
+                          borderColor: isDarkMode
+                            ? 'rgba(255,255,255,0.16)'
+                            : 'rgba(23,18,17,0.10)',
+                          opacity: pressed ? 0.68 : 1,
+                        },
+                      ]}
+                    >
+                      <AppMenuIcon
+                        ios="arrow.triangle.2.circlepath"
+                        android="flip-camera-android"
+                        size={16}
+                        containerSize={20}
+                        weight="medium"
+                        color={isDarkMode ? '#FFFFFF' : theme.primary}
+                      />
+                    </Pressable>
+                  )}
+
+                  {Platform.OS === 'ios' ? (
+                    <GlassSurface
+                      isInteractive
+                      glassEffectStyle="regular"
+                      intensity={65}
+                      style={styles.cloudGlassCircle}
+                    >
+                      <Pressable
+                        onPress={() => {
+                          Haptics.haptic.selection();
+                          setReaderLandscapeMode(false);
+                        }}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={t.readerExitLandscape}
+                        style={({ pressed }) => [
+                          styles.cloudGlassHit,
+                          { opacity: pressed ? 0.65 : 1 },
+                        ]}
+                      >
+                        <AppMenuIcon
+                          ios="iphone"
+                          android="stay-current-portrait"
+                          size={16}
+                          containerSize={20}
+                          weight="medium"
+                          color={isDarkMode ? '#FFFFFF' : theme.primary}
+                        />
+                      </Pressable>
+                    </GlassSurface>
+                  ) : (
+                    <Pressable
+                      onPress={() => {
+                        Haptics.haptic.selection();
+                        setReaderLandscapeMode(false);
+                      }}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.readerExitLandscape}
+                      style={({ pressed }) => [
+                        styles.cloudFallbackCircle,
+                        {
+                          backgroundColor: isDarkMode
+                            ? 'rgba(255,255,255,0.14)'
+                            : 'rgba(23,18,17,0.08)',
+                          borderColor: isDarkMode
+                            ? 'rgba(255,255,255,0.16)'
+                            : 'rgba(23,18,17,0.10)',
+                          opacity: pressed ? 0.68 : 1,
+                        },
+                      ]}
+                    >
+                      <AppMenuIcon
+                        ios="iphone"
+                        android="stay-current-portrait"
+                        size={16}
+                        containerSize={20}
+                        weight="medium"
+                        color={isDarkMode ? '#FFFFFF' : theme.primary}
+                      />
+                    </Pressable>
+                  )}
+                </>
+              ) : null}
 
             <View style={styles.cloudGlassWrap}>
               {Platform.OS === 'ios' ? (
@@ -2170,6 +2431,7 @@ export default function HymnDetail() {
                 />
               ) : null}
             </View>
+            </View>
           </View>
         </Animated.View>
       ) : null}
@@ -2179,7 +2441,10 @@ export default function HymnDetail() {
         <Animated.View
           style={[
             styles.fullscreenExitWrap,
-            { top: Math.max(insets.top, 16) + 4 },
+            {
+              top: useTransformLandscape ? 12 : Math.max(insets.top, 16) + 4,
+              right: useTransformLandscape ? landscapeSideInset : 14,
+            },
             fsExitPillAnimStyle,
           ]}
         >
@@ -2259,7 +2524,8 @@ export default function HymnDetail() {
             style={[
               styles.quickMenuAnchor,
               {
-                top: insets.top + 48,
+                top: headerTopPad + 48,
+                right: useTransformLandscape ? landscapeSideInset : 12,
               },
               quickMenuPopoverStyle,
             ]}
@@ -2343,11 +2609,25 @@ export default function HymnDetail() {
               isDarkMode ? '#010101' : '#fcf9f2',
             ]}
             locations={[0, 0.56, 1]}
-            style={[styles.bottomScrim, { height: Math.max(insets.bottom, 22) + 96 }]}
+            style={[
+              styles.bottomScrim,
+              {
+                height: useTransformLandscape
+                  ? 82
+                  : Math.max(insets.bottom, 22) + 96,
+              },
+            ]}
           />
           <View
             pointerEvents="box-none"
-            style={[styles.floatWrap, { bottom: Math.max(insets.bottom, 22) }]}
+            style={[
+              styles.floatWrap,
+              {
+                bottom: useTransformLandscape
+                  ? landscapeBottomInset
+                  : Math.max(insets.bottom, 22),
+              },
+            ]}
           >
             <GlassGroup spacing={10} style={styles.readerGlassGroup}>
               {/* Left/Center Frosted Liquid Glass Reading Controls Capsule */}
@@ -2488,7 +2768,8 @@ export default function HymnDetail() {
                 styles.hymnNavPill,
                 styles.hymnNavBtnLeft,
                 {
-                  bottom: navBtnBottom,
+                  bottom: useTransformLandscape ? landscapeBottomInset + 10 : navBtnBottom,
+                  left: useTransformLandscape ? landscapeSideInset : 16,
                   shadowColor: '#000000',
                   borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)',
                 },
@@ -2529,7 +2810,8 @@ export default function HymnDetail() {
                 styles.hymnNavPill,
                 styles.hymnNavBtnRight,
                 {
-                  bottom: navBtnBottom,
+                  bottom: useTransformLandscape ? landscapeBottomInset + 10 : navBtnBottom,
+                  right: useTransformLandscape ? landscapeSideInset : 16,
                   shadowColor: '#000000',
                   borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)',
                 },
@@ -2562,6 +2844,7 @@ export default function HymnDetail() {
           ) : null}
         </Animated.View>
       ) : null}
+      </View>
 
       {isFocused ? (
         <>
@@ -2622,6 +2905,21 @@ const { width: windowWidth } = Dimensions.get('window');
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  rotatedRootCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  stageFill: {
+    flex: 1,
+    width: '100%',
+    position: 'relative',
+  },
+  headerRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   tabletCenter: {
     maxWidth: 780,
     width: '100%',

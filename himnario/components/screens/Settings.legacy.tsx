@@ -46,7 +46,6 @@ import {
   getAppUpdateSnapshot,
   subscribeAppUpdate,
 } from '../../utils/appVersionCheck';
-import TabSwipeWrapper from '../TabSwipeWrapper';
 
 const IS_IPAD = Platform.OS === 'ios' && Boolean((Platform as any).isPad);
 
@@ -708,7 +707,7 @@ export default function SettingsScreen() {
   // SHARED LAYOUT — transparent fade-out title + Animated.ScrollView
   // ══════════════════════════════════════════════════════════════════════════
   return (
-      <TabSwipeWrapper currentTab="settings" shouldIgnoreTouch={() => isSlidingFont.current} style={[styles.root, { backgroundColor: theme.background }]}>
+      <View style={[styles.root, { backgroundColor: theme.background }]}>
         {/* Fade-out header */}
         <Animated.View
           style={[
@@ -763,7 +762,7 @@ export default function SettingsScreen() {
 
 
         {modals}
-      </TabSwipeWrapper>
+      </View>
     );
 }
 
