@@ -1,5 +1,18 @@
 # Native builds and updates
 
+## December 27, 2026 — Projector Sliders, Modern SF Pro Iglesia Hero, Liquid Glass Prev/Next Hymn Pills & Printed-Hymnal Title Header (`2.1.0-sdk58-2` iOS OTA #9 & Cloudflare Pages `v69`)
+
+- **Changes (commits `8c7a0ad`, `dd58307`, `695e055`, `3fefb48`):**
+  - **Projector Sliders (`himnario/components/ProjectorModal.tsx`, `docs/js/projection.js`, `docs/css/projection.css`):** Replaced the `Letras`, `Palabras`, and `Márgenes` `− 0% +` steppers with continuous sliders (`LiquidGlassSlider` on mobile + themed `<input type="range">` on Desktop Web) with fine `−`/`+` nudges and tap/click-to-reset (`0%`).
+  - **Iglesia Hero Typography (`himnario/components/screens/CommunityHub.tsx`):** Switched `Iglesia`, `LEMA DE NUESTRA IGLESIA`, motto headline, and guest title from SF Rounded (`fonts.rounded*`) to Modern SF Pro (`fonts.sans*`).
+  - **Liquid Glass Prev/Next Hymn Pills (`himnario/app/hymn/[id].tsx`):** Wrapped the prev/next hymn navigation buttons (`< 17` / `19 >`) in interactive Liquid Glass capsules (`GlassSurface` `isInteractive` + `glassEffectStyle="regular"`, `theme.primary` SF Symbol chevrons, full-contrast `theme.onSurface` tabular numbers).
+  - **Printed-Hymnal Title Header & Desktop Diagram Fix (`himnario/app/hymn/[id].tsx`, `himnario/components/CustomizeReadingSheet.tsx`, `docs/index.html`, `docs/js/{library,customize-reading,projection}.js`, `docs/css/{reading-player,unified}.css`):** Removed the `HIMNO` / `ESTRIBILLO` eyebrow above reader titles across all layouts (`Centrado`, `Bloque`, `Himnario`) and `Personalizar` previews on both iOS/Android and Desktop Web, placing the plain bold number on the left margin with hanging left-aligned title wrapping; also fixed `.cr-diag.cr-diag-num-side` CSS specificity so Desktop «Al margen» mini-diagram lines render cleanly.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #9 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-2"` — Build #54; `2.0.0-sdk58-1` & `2.1.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2b775-bddf-785f-b530-5e7489731955` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/28ee056b-ddbc-4cff-9253-fbf22b721241`, group `28ee056b-ddbc-4cff-9253-fbf22b721241`, commit `3fefb48`)
+  - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`, `v69`, `-SkipAudioUpload`):** Deploy **`cbccc65d`** (`https://cbccc65d.ebp-himnario.pages.dev`) — `?v=20261227-v69` cache bump on `reading-player.css`, `unified.css`, `projection.{css,js}`, `customize-reading.js`, and `library.js`.
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint --quiet` (`0` errors), `node --check` on all touched web JS, `33/33` regression tests passed, live Pages `v69` `200 OK` smoke checks (`reader-title-row`, `buildAdvSlider`), and Metro iOS export (`2,707` modules, `8.6 MB` HBC, `144` assets).
+
 ## December 27, 2026 — Church Pin Dot Contrast, Form Pills & Phone Preservation (`2.1.0-sdk58-2` iOS OTA #8, Worker `dd563d52`) + 28 New Hymn Audios (`683` Total) & Lyric Fixes for `v2.0.0` (`2.0.0-sdk58-1` iOS OTA #13 & Android OTA #9)
 
 - **Changes (`760389c` for `v2.1.0` + Worker; isolated `2.0.0-sdk58-1` worktree for `v2.0.0`):**
