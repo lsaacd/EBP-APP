@@ -1215,6 +1215,8 @@ export default function HymnDetail() {
         );
       }
 
+      const sharedGutterOffset = marginGutterWidth > 0 ? marginGutterWidth + 10 : 0;
+
       return (
         <View
           key={idx}
@@ -1222,6 +1224,7 @@ export default function HymnDetail() {
             blockCenteredHere ? styles.stanzaBlockCentered : styles.stanzaBlock,
             isCoroCentered && styles.stanzaBlockCenterAxis,
             !blockCenteredHere && !isCoroCentered && { alignItems: effectiveAlignItems },
+            sharedGutterOffset > 0 && { paddingLeft: sharedGutterOffset },
             idx < total - 1 && { marginBottom: stanzaMarginBottom },
           ]}
         >

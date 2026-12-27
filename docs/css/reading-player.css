@@ -911,6 +911,10 @@ body.dark #reader :is(#number, .flip-number, #title, .flip-title) {
 #reader :is(#lyrics, .flip-lyrics).is-chorus-margin .stanza.chorus .stanza-lines {
   text-align: left;
 }
+#reader :is(#lyrics, .flip-lyrics).is-verse-margin:not(.is-chorus-margin) .stanza.chorus,
+#reader :is(#lyrics, .flip-lyrics).is-chorus-margin:not(.is-verse-margin) .stanza:not(.chorus) {
+  padding-left: calc(var(--reader-gutter-w, 1.9em) + 0.55em);
+}
 #reader :is(#lyrics, .flip-lyrics).is-chorus-center .stanza.chorus {
   display: block;
   text-align: center;
@@ -1871,6 +1875,10 @@ body.dark .cr-preview-desk {
 .cr-preview-stanzas.is-verse-margin .cr-pv-stanza:not(.is-chorus) .cr-pv-lines,
 .cr-preview-stanzas.is-chorus-margin .cr-pv-stanza.is-chorus .cr-pv-lines {
   text-align: left;
+}
+.cr-preview-stanzas.is-verse-margin:not(.is-chorus-margin) .cr-pv-stanza.is-chorus,
+.cr-preview-stanzas.is-chorus-margin:not(.is-verse-margin) .cr-pv-stanza:not(.is-chorus) {
+  padding-left: calc(var(--cr-gutter-w, 1.85em) + 0.55em);
 }
 .cr-preview-stanzas.is-chorus-center .cr-pv-stanza.is-chorus {
   display: block;

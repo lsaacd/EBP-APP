@@ -916,6 +916,13 @@ export default function CustomizeReadingSheet({
                     );
                   }
 
+                  const previewSharedGutterOffset =
+                    previewChorusStyle === 'margin'
+                      ? 48 + 8
+                      : previewVerseNumStyle === 'margin'
+                        ? 22 + 8
+                        : 0;
+
                   return (
                     <View
                       key={sIdx}
@@ -924,6 +931,9 @@ export default function CustomizeReadingSheet({
                           ? styles.previewStanzaBlockCentered
                           : styles.previewStanzaBlockFull,
                         isCoroCentered && styles.previewStanzaBlockCenterAxis,
+                        previewSharedGutterOffset > 0 && {
+                          paddingLeft: previewSharedGutterOffset,
+                        },
                         sIdx < resolvedPreviewStanzas.length - 1 && styles.previewStanzaGap,
                       ]}
                     >
