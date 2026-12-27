@@ -1174,7 +1174,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   heroScreenTitle: {
-    ...fonts.roundedBold,
+    ...fonts.sansBold,
     fontSize: 32,
     letterSpacing: -0.6,
   },
@@ -1196,14 +1196,14 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   mottoEyebrow: {
-    ...fonts.roundedSemiBold,
+    ...fonts.sansSemiBold,
     fontSize: 12,
     letterSpacing: 1.1,
     textTransform: 'uppercase',
     textAlign: 'center',
   },
   mottoHeadline: {
-    ...fonts.roundedBold,
+    ...fonts.sansBold,
     fontSize: 22,
     lineHeight: 27,
     letterSpacing: -0.35,
@@ -1398,7 +1398,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   guestTitle: {
-    ...fonts.roundedSemiBold,
+    ...fonts.sansSemiBold,
     fontSize: 18,
     textAlign: 'center',
   },
