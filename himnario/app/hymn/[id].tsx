@@ -39,11 +39,13 @@ import {
   View,
 } from 'react-native';
 import { MenuView } from '@react-native-menu/menu';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
+  withDecay,
   withSequence,
   withSpring,
   withTiming,
@@ -349,12 +351,115 @@ export default function HymnDetail() {
     return () => sub.remove();
   }, [quickMenuOpen, setQuickMenuOpen]);
 
+  // ── Zero-UIScrollView 120fps Reanimated scroller for iOS transformed sideways mode ──
+  // Avoids iOS 26 UIScrollView.topEdgeEffect variableBlur fog when rotated ±90deg.
+  const landscapeTranslateY = useSharedValue(0);
+  const landscapeStartY = useSharedValue(0);
+  const landscapeMaxScroll = useSharedValue(0);
+  const landscapeRotSign = useSharedValue(readerLandscapeSide === 'left' ? 1 : -1);
+  const landscapeContentHeightRef = useRef(0);
+
+  useEffect(() => {
+    landscapeRotSign.set(readerLandscapeSide === 'left' ? 1 : -1);
+  }, [landscapeRotSign, readerLandscapeSide]);
+
+  const updateLandscapeMaxScroll = useCallback(
+    (contentHeight: number) => {
+      landscapeContentHeightRef.current = contentHeight;
+      const nextMax = Math.max(0, Math.ceil(contentHeight - viewportWidth));
+      landscapeMaxScroll.set(nextMax);
+      if (landscapeTranslateY.value < -nextMax) {
+        landscapeTranslateY.set(-nextMax);
+      }
+    },
+    [landscapeMaxScroll, landscapeTranslateY, viewportWidth],
+  );
+
+  useEffect(() => {
+    if (useTransformLandscape && landscapeContentHeightRef.current > 0) {
+      updateLandscapeMaxScroll(landscapeContentHeightRef.current);
+    }
+  }, [updateLandscapeMaxScroll, useTransformLandscape]);
+
+  const landscapePanGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(useTransformLandscape && !quickMenuOpen)
+        .activeOffsetX([-6, 6])
+        .onBegin(() => {
+          'worklet';
+          cancelAnimation(landscapeTranslateY);
+          landscapeStartY.value = landscapeTranslateY.value;
+        })
+        .onUpdate((e) => {
+          'worklet';
+          // RNPanHandler reports translation/velocity in portrait window coordinates:
+          // +90deg maps local +Y -> window -X (sign -1); -90deg maps local +Y -> window +X (sign +1).
+          const raw = landscapeStartY.value + e.translationX * landscapeRotSign.value;
+          const minY = -landscapeMaxScroll.value;
+          if (raw > 0) {
+            landscapeTranslateY.value = raw * 0.32;
+          } else if (raw < minY) {
+            landscapeTranslateY.value = minY + (raw - minY) * 0.32;
+          } else {
+            landscapeTranslateY.value = raw;
+          }
+        })
+        .onEnd((e) => {
+          'worklet';
+          const cur = landscapeTranslateY.value;
+          const minY = -landscapeMaxScroll.value;
+          if (cur > 0 || minY >= 0) {
+            landscapeTranslateY.value = withSpring(0, { damping: 24, stiffness: 260, mass: 0.8 });
+            return;
+          }
+          if (cur < minY) {
+            landscapeTranslateY.value = withSpring(minY, { damping: 24, stiffness: 260, mass: 0.8 });
+            return;
+          }
+          const vel = e.velocityX * landscapeRotSign.value;
+          if (Math.abs(vel) < 20) return;
+          landscapeTranslateY.value = withDecay({
+            velocity: vel,
+            deceleration: 0.997,
+            clamp: [minY, 0],
+            rubberBandEffect: true,
+            rubberBandFactor: 0.55,
+          });
+        })
+        .onFinalize((_e, success) => {
+          'worklet';
+          if (success) return;
+          const cur = landscapeTranslateY.value;
+          const minY = -landscapeMaxScroll.value;
+          if (cur > 0 || minY >= 0) {
+            landscapeTranslateY.value = withSpring(0, { damping: 24, stiffness: 260, mass: 0.8 });
+          } else if (cur < minY) {
+            landscapeTranslateY.value = withSpring(minY, { damping: 24, stiffness: 260, mass: 0.8 });
+          }
+        }),
+    [
+      landscapeMaxScroll,
+      landscapeRotSign,
+      landscapeStartY,
+      landscapeTranslateY,
+      quickMenuOpen,
+      useTransformLandscape,
+    ],
+  );
+
+  const landscapeScrollAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: landscapeTranslateY.value }],
+  }));
+
   // Synchronously reset scroll position and clear in-flight turn when active hymn ID commits
   useLayoutEffect(() => {
     inFlightNavRef.current = null;
     scrollOffsetY.set(0);
+    cancelAnimation(landscapeTranslateY);
+    landscapeTranslateY.set(0);
     scrollViewRef.current?.scrollTo({ y: 0, animated: false });
-  }, [id, scrollOffsetY]);
+  }, [id, landscapeTranslateY, scrollOffsetY, useTransformLandscape]);
 
   const handleScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -1475,8 +1580,9 @@ export default function HymnDetail() {
   const menuChipActiveBg = isDarkMode ? 'rgba(252,249,242,0.18)' : 'rgba(110,22,25,0.12)';
   const menuPressedBg = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(23,18,17,0.06)';
 
+  const compactMenu = useTransformLandscape;
   const quickMenuContent = (
-    <View style={styles.quickMenuInner}>
+    <View style={[styles.quickMenuInner, compactMenu && styles.quickMenuInnerCompact]}>
       {/* 1. Quiet Flush Cloud Sync Header (1-tap sync at top, zero nested box clutter) */}
       <Pressable
         accessibilityRole="button"
@@ -1484,6 +1590,7 @@ export default function HymnDetail() {
         onPress={() => void handleCloudSyncPress()}
         style={({ pressed }) => [
           styles.cloudStatusRow,
+          compactMenu && styles.cloudStatusRowCompact,
           pressed && { backgroundColor: menuPressedBg },
         ]}
       >
@@ -1555,6 +1662,7 @@ export default function HymnDetail() {
           onPress={() => handleBookmark(hymn)}
           style={({ pressed }) => [
             styles.quickReactChip,
+            compactMenu && styles.quickReactChipCompact,
             styles.quickReactChipFlex,
             {
               backgroundColor: hymnIsFav ? menuChipActiveBg : menuChipBg,
@@ -1589,6 +1697,7 @@ export default function HymnDetail() {
           onPress={handleLikeTap}
           style={({ pressed }) => [
             styles.quickReactChip,
+            compactMenu && styles.quickReactChipCompact,
             styles.quickReactIconChip,
             {
               backgroundColor: hymnSummary.myReaction === 1 ? menuChipActiveBg : menuChipBg,
@@ -1627,6 +1736,7 @@ export default function HymnDetail() {
           onPress={handleDislikeTap}
           style={({ pressed }) => [
             styles.quickReactChip,
+            compactMenu && styles.quickReactChipCompact,
             styles.quickReactIconChip,
             {
               backgroundColor: hymnSummary.myReaction === -1 ? menuChipActiveBg : menuChipBg,
@@ -1668,6 +1778,7 @@ export default function HymnDetail() {
           }}
           style={({ pressed }) => [
             styles.quickActionItem,
+            compactMenu && styles.quickActionItemCompact,
             pressed && { backgroundColor: menuPressedBg },
           ]}
         >
@@ -1681,7 +1792,7 @@ export default function HymnDetail() {
               color={menuAccent}
             />
           </View>
-          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+          <Text style={[styles.quickActionLabel, compactMenu && styles.quickActionLabelCompact, { color: theme.onSurface }]} numberOfLines={1}>
             {t.readerAddToPlaylist}
           </Text>
         </Pressable>
@@ -1696,6 +1807,7 @@ export default function HymnDetail() {
           }}
           style={({ pressed }) => [
             styles.quickActionItem,
+            compactMenu && styles.quickActionItemCompact,
             pressed && { backgroundColor: menuPressedBg },
           ]}
         >
@@ -1709,7 +1821,7 @@ export default function HymnDetail() {
               color={menuAccent}
             />
           </View>
-          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+          <Text style={[styles.quickActionLabel, compactMenu && styles.quickActionLabelCompact, { color: theme.onSurface }]} numberOfLines={1}>
             {t.readerShareAndPdfAction}
           </Text>
         </Pressable>
@@ -1728,6 +1840,7 @@ export default function HymnDetail() {
           }}
           style={({ pressed }) => [
             styles.quickActionItem,
+            compactMenu && styles.quickActionItemCompact,
             pressed && { backgroundColor: menuPressedBg },
           ]}
         >
@@ -1741,13 +1854,13 @@ export default function HymnDetail() {
               color={menuAccent}
             />
           </View>
-          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+          <Text style={[styles.quickActionLabel, compactMenu && styles.quickActionLabelCompact, { color: theme.onSurface }]} numberOfLines={1}>
             {t.readerCommentInCommunity}
           </Text>
         </Pressable>
 
         {/* Subtle iOS 26 UIMenu group separator */}
-        <View style={[styles.quickMenuGroupBreak, { backgroundColor: menuDivider }]} />
+        <View style={[styles.quickMenuGroupBreak, compactMenu && styles.quickMenuGroupBreakCompact, { backgroundColor: menuDivider }]} />
 
         {/* Group 2 — View & Reading Mode */}
         <Pressable
@@ -1759,13 +1872,14 @@ export default function HymnDetail() {
           }}
           style={({ pressed }) => [
             styles.quickActionItem,
+            compactMenu && styles.quickActionItemCompact,
             pressed && { backgroundColor: menuPressedBg },
           ]}
         >
           <View style={styles.quickActionIconSlot}>
             <ProjectorIcon size={20} color={menuAccent} />
           </View>
-          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+          <Text style={[styles.quickActionLabel, compactMenu && styles.quickActionLabelCompact, { color: theme.onSurface }]} numberOfLines={1}>
             {t.readerProjectorAction}
           </Text>
         </Pressable>
@@ -1783,20 +1897,21 @@ export default function HymnDetail() {
           }}
           style={({ pressed }) => [
             styles.quickActionItem,
+            compactMenu && styles.quickActionItemCompact,
             pressed && { backgroundColor: menuPressedBg },
           ]}
         >
           <View style={styles.quickActionIconSlot}>
             <AppMenuIcon
-              ios={readerLandscapeMode ? 'iphone' : 'rotate.right'}
-              android={readerLandscapeMode ? 'stay-current-portrait' : 'screen-rotation'}
+              ios="rotate.right"
+              android="screen-rotation"
               size={18}
               containerSize={22}
               weight="medium"
               color={menuAccent}
             />
           </View>
-          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+          <Text style={[styles.quickActionLabel, compactMenu && styles.quickActionLabelCompact, { color: theme.onSurface }]} numberOfLines={1}>
             {t.readerLandscapeAction}
           </Text>
           {readerLandscapeMode ? (
@@ -1822,6 +1937,7 @@ export default function HymnDetail() {
           }}
           style={({ pressed }) => [
             styles.quickActionItem,
+            compactMenu && styles.quickActionItemCompact,
             pressed && { backgroundColor: menuPressedBg },
           ]}
         >
@@ -1835,7 +1951,7 @@ export default function HymnDetail() {
               color={menuAccent}
             />
           </View>
-          <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+          <Text style={[styles.quickActionLabel, compactMenu && styles.quickActionLabelCompact, { color: theme.onSurface }]} numberOfLines={1}>
             {t.readerFullscreenAction}
           </Text>
         </Pressable>
@@ -1875,7 +1991,7 @@ export default function HymnDetail() {
             <View
               accessibilityRole="button"
               accessibilityLabel={`${t.hymnLanguage}: ${hymnLanguage === 'es' ? t.spanish : t.english}`}
-              style={styles.quickActionItem}
+              style={[styles.quickActionItem, compactMenu && styles.quickActionItemCompact]}
             >
               <View style={styles.quickActionIconSlot}>
                 <AppMenuIcon
@@ -1887,7 +2003,7 @@ export default function HymnDetail() {
                   color={menuAccent}
                 />
               </View>
-              <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+              <Text style={[styles.quickActionLabel, compactMenu && styles.quickActionLabelCompact, { color: theme.onSurface }]} numberOfLines={1}>
                 {t.readerLanguageAction}
               </Text>
               <View style={[styles.languageValuePill, { backgroundColor: menuChipBg }]}>
@@ -1915,6 +2031,7 @@ export default function HymnDetail() {
             }}
             style={({ pressed }) => [
               styles.quickActionItem,
+              compactMenu && styles.quickActionItemCompact,
               pressed && { backgroundColor: menuPressedBg },
             ]}
           >
@@ -1928,7 +2045,7 @@ export default function HymnDetail() {
                 color={menuAccent}
               />
             </View>
-            <Text style={[styles.quickActionLabel, { color: theme.onSurface }]} numberOfLines={1}>
+            <Text style={[styles.quickActionLabel, compactMenu && styles.quickActionLabelCompact, { color: theme.onSurface }]} numberOfLines={1}>
               {t.readerLanguageAction}
             </Text>
             <View style={[styles.languageValuePill, { backgroundColor: menuChipBg }]}>
@@ -2108,21 +2225,26 @@ export default function HymnDetail() {
         }
       >
       {useTransformLandscape ? (
-        <ScrollView
-          ref={scrollViewRef}
-          style={[styles.scrollView, { backgroundColor: theme.background }]}
-          contentContainerStyle={[
-            styles.scroll,
-            { paddingHorizontal: effectiveScrollPaddingH, paddingTop: readerTopPad, flexGrow: 1 },
-          ]}
-          contentInsetAdjustmentBehavior="never"
-          automaticallyAdjustContentInsets={false}
-          showsVerticalScrollIndicator={false}
-          onScroll={handleScroll}
-          scrollEventThrottle={32}
-        >
-          {readerLyricsContent}
-        </ScrollView>
+        /* ── Zero-UIScrollView 120fps Reanimated Sideways Scroller (100% immune to iOS 26 UIScrollEdgeEffect blur) ── */
+        <GestureDetector gesture={landscapePanGesture}>
+          <View style={[styles.landscapeScrollClip, { backgroundColor: theme.background }]}>
+            <Animated.View
+              onLayout={(e) => updateLandscapeMaxScroll(e.nativeEvent.layout.height)}
+              style={[
+                styles.scroll,
+                styles.landscapeScrollContent,
+                {
+                  paddingHorizontal: effectiveScrollPaddingH,
+                  paddingTop: readerTopPad,
+                  minHeight: viewportWidth,
+                },
+                landscapeScrollAnimStyle,
+              ]}
+            >
+              {readerLyricsContent}
+            </Animated.View>
+          </View>
+        </GestureDetector>
       ) : (
         /* ── 120fps 3-Layer Physical Paper-Curl Reader Canvas (full edge-to-edge height) ── */
         <PageFlipTransition
@@ -2163,7 +2285,7 @@ export default function HymnDetail() {
         </PageFlipTransition>
       )}
 
-      {/* ─── Frosted Liquid Glass 3-Zone Reader Header Container (blurs scrolling lyrics cleanly) ── */}
+      {/* ─── Frosted Liquid Glass 3-Zone Reader Header Container (solid translucent bar when rotated sideways to prevent rotated UIVisualEffectView blur bleed) ── */}
       {!isPreview ? (
         <Animated.View
           pointerEvents={isFullscreen ? 'none' : 'auto'}
@@ -2175,7 +2297,7 @@ export default function HymnDetail() {
                 ? 'rgba(255,255,255,0.10)'
                 : 'rgba(23,18,17,0.08)',
               backgroundColor:
-                Platform.OS === 'ios' && !reduceTransparency
+                Platform.OS === 'ios' && !reduceTransparency && !useTransformLandscape
                   ? 'transparent'
                   : isDarkMode
                     ? 'rgba(6,6,8,0.95)'
@@ -2184,7 +2306,7 @@ export default function HymnDetail() {
             fsHeaderAnimStyle,
           ]}
         >
-          {Platform.OS === 'ios' && !reduceTransparency ? (
+          {Platform.OS === 'ios' && !reduceTransparency && !useTransformLandscape ? (
             <>
               <BlurView
                 pointerEvents="none"
@@ -2230,7 +2352,7 @@ export default function HymnDetail() {
                       isInteractive
                       glassEffectStyle="regular"
                       intensity={65}
-                      style={styles.cloudGlassCircle}
+                      style={styles.headerFlipPill}
                     >
                       <Pressable
                         onPress={() => {
@@ -2241,18 +2363,19 @@ export default function HymnDetail() {
                         accessibilityRole="button"
                         accessibilityLabel={t.readerFlipLandscapeSide}
                         style={({ pressed }) => [
-                          styles.cloudGlassHit,
+                          styles.headerPillHit,
                           { opacity: pressed ? 0.65 : 1 },
                         ]}
                       >
-                        <AppMenuIcon
-                          ios="arrow.triangle.2.circlepath"
-                          android="flip-camera-android"
-                          size={16}
-                          containerSize={20}
-                          weight="medium"
-                          color={isDarkMode ? '#FFFFFF' : theme.primary}
-                        />
+                        <Text
+                          style={[
+                            styles.headerPillText,
+                            { color: isDarkMode ? '#FFFFFF' : theme.primary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          180°
+                        </Text>
                       </Pressable>
                     </GlassSurface>
                   ) : (
@@ -2265,7 +2388,7 @@ export default function HymnDetail() {
                       accessibilityRole="button"
                       accessibilityLabel={t.readerFlipLandscapeSide}
                       style={({ pressed }) => [
-                        styles.cloudFallbackCircle,
+                        styles.headerFallbackPill,
                         {
                           backgroundColor: isDarkMode
                             ? 'rgba(255,255,255,0.14)'
@@ -2277,14 +2400,15 @@ export default function HymnDetail() {
                         },
                       ]}
                     >
-                      <AppMenuIcon
-                        ios="arrow.triangle.2.circlepath"
-                        android="flip-camera-android"
-                        size={16}
-                        containerSize={20}
-                        weight="medium"
-                        color={isDarkMode ? '#FFFFFF' : theme.primary}
-                      />
+                      <Text
+                        style={[
+                          styles.headerPillText,
+                          { color: isDarkMode ? '#FFFFFF' : theme.primary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        180°
+                      </Text>
                     </Pressable>
                   )}
 
@@ -2293,7 +2417,12 @@ export default function HymnDetail() {
                       isInteractive
                       glassEffectStyle="regular"
                       intensity={65}
-                      style={styles.cloudGlassCircle}
+                      tintColor={
+                        isDarkMode
+                          ? 'rgba(252,249,242,0.14)'
+                          : 'rgba(110,22,25,0.10)'
+                      }
+                      style={styles.headerExitLandscapePill}
                     >
                       <Pressable
                         onPress={() => {
@@ -2304,18 +2433,27 @@ export default function HymnDetail() {
                         accessibilityRole="button"
                         accessibilityLabel={t.readerExitLandscape}
                         style={({ pressed }) => [
-                          styles.cloudGlassHit,
+                          styles.headerPillHit,
                           { opacity: pressed ? 0.65 : 1 },
                         ]}
                       >
                         <AppMenuIcon
-                          ios="iphone"
-                          android="stay-current-portrait"
-                          size={16}
-                          containerSize={20}
-                          weight="medium"
+                          ios="rotate.right"
+                          android="screen-rotation"
+                          size={14}
+                          containerSize={16}
+                          weight="semibold"
                           color={isDarkMode ? '#FFFFFF' : theme.primary}
                         />
+                        <Text
+                          style={[
+                            styles.headerPillText,
+                            { color: isDarkMode ? '#FFFFFF' : theme.primary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {t.readerPortraitShort}
+                        </Text>
                       </Pressable>
                     </GlassSurface>
                   ) : (
@@ -2328,26 +2466,35 @@ export default function HymnDetail() {
                       accessibilityRole="button"
                       accessibilityLabel={t.readerExitLandscape}
                       style={({ pressed }) => [
-                        styles.cloudFallbackCircle,
+                        styles.headerFallbackPill,
                         {
                           backgroundColor: isDarkMode
-                            ? 'rgba(255,255,255,0.14)'
-                            : 'rgba(23,18,17,0.08)',
+                            ? 'rgba(252,249,242,0.18)'
+                            : 'rgba(110,22,25,0.10)',
                           borderColor: isDarkMode
-                            ? 'rgba(255,255,255,0.16)'
-                            : 'rgba(23,18,17,0.10)',
+                            ? 'rgba(255,255,255,0.20)'
+                            : 'rgba(110,22,25,0.18)',
                           opacity: pressed ? 0.68 : 1,
                         },
                       ]}
                     >
                       <AppMenuIcon
-                        ios="iphone"
-                        android="stay-current-portrait"
-                        size={16}
-                        containerSize={20}
-                        weight="medium"
+                        ios="rotate.right"
+                        android="screen-rotation"
+                        size={14}
+                        containerSize={16}
+                        weight="semibold"
                         color={isDarkMode ? '#FFFFFF' : theme.primary}
                       />
+                      <Text
+                        style={[
+                          styles.headerPillText,
+                          { color: isDarkMode ? '#FFFFFF' : theme.primary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {t.readerPortraitShort}
+                      </Text>
                     </Pressable>
                   )}
                 </>
@@ -2533,7 +2680,7 @@ export default function HymnDetail() {
             style={[
               styles.quickMenuAnchor,
               {
-                top: headerTopPad + 48,
+                top: useTransformLandscape ? headerTopPad + 40 : headerTopPad + 48,
                 right: useTransformLandscape ? landscapeSideInset : 12,
               },
               quickMenuPopoverStyle,
@@ -2553,7 +2700,7 @@ export default function HymnDetail() {
                   stableBackdrop
                   intensity={90}
                   tonalColor={isDarkMode ? '#1C1C1E' : '#FAF7F2'}
-                  style={styles.quickMenuGlass}
+                  style={[styles.quickMenuGlass, compactMenu && styles.quickMenuGlassCompact]}
                 >
                   <View
                     pointerEvents="none"
@@ -2566,19 +2713,7 @@ export default function HymnDetail() {
                       },
                     ]}
                   />
-                  {useTransformLandscape ? (
-                    <ScrollView
-                      bounces={false}
-                      showsVerticalScrollIndicator={false}
-                      contentInsetAdjustmentBehavior="never"
-                      automaticallyAdjustContentInsets={false}
-                      style={{ maxHeight: Math.max(220, viewportWidth - headerTopPad - 76) }}
-                    >
-                      {quickMenuContent}
-                    </ScrollView>
-                  ) : (
-                    quickMenuContent
-                  )}
+                  {quickMenuContent}
                 </GlassSurface>
               </View>
             ) : (
@@ -2962,6 +3097,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  headerFlipPill: {
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  headerExitLandscapePill: {
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  headerPillHit: {
+    height: 36,
+    paddingHorizontal: 11,
+    borderRadius: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  headerFallbackPill: {
+    height: 36,
+    paddingHorizontal: 11,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  headerPillText: {
+    ...fonts.sansSemiBold,
+    fontSize: 13,
+    letterSpacing: -0.1,
+    fontVariant: ['tabular-nums'],
+  },
+  landscapeScrollClip: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  landscapeScrollContent: {
+    width: '100%',
+    flexShrink: 0,
+  },
   tabletCenter: {
     maxWidth: 780,
     width: '100%',
@@ -3126,6 +3314,10 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     padding: 8,
   },
+  quickMenuGlassCompact: {
+    borderRadius: 22,
+    padding: 6,
+  },
   quickMenuAndroidCard: {
     borderRadius: 24,
     padding: 8,
@@ -3134,6 +3326,9 @@ const styles = StyleSheet.create({
   },
   quickMenuInner: {
     gap: 6,
+  },
+  quickMenuInnerCompact: {
+    gap: 3,
   },
   quickReactRow: {
     flexDirection: 'row',
@@ -3154,6 +3349,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     overflow: 'visible',
+  },
+  quickReactChipCompact: {
+    height: 34,
+    paddingHorizontal: 10,
+    borderRadius: 12,
   },
   quickReactChipFlex: {
     flex: 1,
@@ -3189,6 +3389,10 @@ const styles = StyleSheet.create({
     marginVertical: 4,
     opacity: 0.45,
   },
+  quickMenuGroupBreakCompact: {
+    height: 3,
+    marginVertical: 2,
+  },
   quickActionList: {
     gap: 0,
   },
@@ -3203,6 +3407,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  quickActionItemCompact: {
+    minHeight: 31,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    gap: 10,
   },
   quickActionIconSlot: {
     width: 24,
@@ -3220,6 +3430,9 @@ const styles = StyleSheet.create({
     fontSize: 17,
     letterSpacing: -0.2,
     flex: 1,
+  },
+  quickActionLabelCompact: {
+    fontSize: 15,
   },
   commentsCountPill: {
     paddingHorizontal: 8,
@@ -3248,6 +3461,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  cloudStatusRowCompact: {
+    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    gap: 10,
   },
   cloudStatusCopy: {
     flex: 1,
