@@ -212,7 +212,7 @@ export default function CommunityHub() {
   const bottomClearance = Math.max(insets.bottom, 20) + (hasMiniPlayer ? 148 : 104);
   const ipadTopOffset = IS_IPAD ? 48 : 0;
   // Dedicated top header container height (Iglesia title + bell + settings) kept strictly outside Lema tap area
-  const heroHeaderHeight = insets.top + ipadTopOffset + 54;
+  const heroHeaderHeight = insets.top + ipadTopOffset + 56;
   // Tall, airy hero leaves generous open sky above the Templo Mayor roof crown
   const heroHeight = Math.max(516, Math.round(insets.top + ipadTopOffset + 456));
 
@@ -617,7 +617,7 @@ export default function CommunityHub() {
               style={[
                 styles.heroMottoOverlay,
                 IS_IPAD && styles.tabletCenter,
-                { paddingTop: 2 },
+                { paddingTop: 4 },
                 heroOverlayAnimStyle,
               ]}
             >
@@ -687,7 +687,7 @@ export default function CommunityHub() {
               styles.heroHeaderOverlay,
               IS_IPAD && styles.tabletCenter,
               {
-                height: heroHeaderHeight,
+                minHeight: heroHeaderHeight,
                 paddingTop: insets.top + ipadTopOffset + 6,
               },
               heroOverlayAnimStyle,
@@ -1207,13 +1207,15 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 4,
     paddingHorizontal: 20,
+    paddingBottom: 6,
     alignItems: 'stretch',
+    overflow: 'visible',
   },
   heroTopBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    minHeight: 42,
   },
   heroTopActions: {
     flexDirection: 'row',
@@ -1249,6 +1251,9 @@ const styles = StyleSheet.create({
   heroScreenTitle: {
     ...fonts.sansBold,
     fontSize: 32,
+    lineHeight: 40,
+    includeFontPadding: false,
+    paddingBottom: 2,
     letterSpacing: -0.6,
   },
   heroTextDark: {
