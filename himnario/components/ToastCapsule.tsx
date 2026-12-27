@@ -12,17 +12,24 @@
  *     and luminous warm rose-cream (`#FAD1D3`) bold Undo CTA.
  * - Smooth Reanimated bottom countdown hairline whenever an Undo action is shown.
  */
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
+  Extrapolation,
   cancelAnimation,
+  interpolate,
+  runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
+import * as Haptics from '../utils/haptics';
+import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import AppMenuIcon from './AppMenuIcon';
 
 export type ToastCapsuleVariant = 'success' | 'info' | 'error' | 'undo';
@@ -42,6 +49,8 @@ export interface ToastCapsuleProps {
   iconOverride?: ToastCapsuleIconOverride;
   /** Horizontal margin around the card (defaults to 14; set 0 if parent already pads). */
   horizontalInset?: number;
+  /** Optional swipe-down dismiss handler for inline modal snackbars. */
+  onDismiss?: () => void;
   action?: {
     label: string;
     onPress: () => void;
@@ -56,13 +65,30 @@ export default function ToastCapsule({
   toastKey = 0,
   iconOverride,
   horizontalInset = 14,
+  onDismiss,
   action,
 }: ToastCapsuleProps) {
   const { isDarkMode } = useTheme();
+  const { reduceMotion } = useAccessibilityPrefs();
   const hasAction = Boolean(action);
+  const swipeEnabled = Boolean(onDismiss);
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
 
   // Smooth bottom countdown hairline for Undo / action snackbars (drains 100% -> 0%)
   const progress = useSharedValue(1);
+  // Swipe-down-to-dismiss gesture state (only active when `onDismiss` is supplied)
+  const translateY = useSharedValue(0);
+  const dragOpacity = useSharedValue(1);
+  const isDismissed = useSharedValue(false);
+
+  useEffect(() => {
+    cancelAnimation(translateY);
+    cancelAnimation(dragOpacity);
+    translateY.value = 0;
+    dragOpacity.value = 1;
+    isDismissed.value = false;
+  }, [dragOpacity, isDismissed, toastKey, translateY]);
 
   useEffect(() => {
     if (!hasAction || !durationMs || durationMs <= 0) return;
@@ -76,6 +102,96 @@ export default function ToastCapsule({
       cancelAnimation(progress);
     };
   }, [durationMs, hasAction, progress, toastKey]);
+
+  const triggerDismissHaptic = useCallback(() => {
+    Haptics.selectionAsync().catch(() => {});
+  }, []);
+
+  const notifyDismiss = useCallback(() => {
+    onDismissRef.current?.();
+  }, []);
+
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(swipeEnabled)
+        .activeOffsetY([-12, 6])
+        .failOffsetX([-24, 24])
+        .onUpdate((e) => {
+          'worklet';
+          if (isDismissed.value) return;
+          if (e.translationY > 0) {
+            translateY.value = e.translationY;
+            dragOpacity.value = interpolate(
+              e.translationY,
+              [0, 90],
+              [1, 0.2],
+              Extrapolation.CLAMP,
+            );
+          } else {
+            translateY.value = e.translationY * 0.22;
+            dragOpacity.value = 1;
+          }
+        })
+        .onEnd((e) => {
+          'worklet';
+          if (isDismissed.value) return;
+          if (e.translationY > 26 || e.velocityY > 380) {
+            isDismissed.value = true;
+            runOnJS(triggerDismissHaptic)();
+            if (reduceMotion) {
+              dragOpacity.value = 0;
+              runOnJS(notifyDismiss)();
+            } else {
+              dragOpacity.value = withTiming(0, {
+                duration: 150,
+                easing: Easing.out(Easing.cubic),
+              });
+              translateY.value = withTiming(
+                110,
+                { duration: 150, easing: Easing.out(Easing.cubic) },
+                (finished) => {
+                  if (finished) {
+                    runOnJS(notifyDismiss)();
+                  }
+                },
+              );
+            }
+          } else {
+            translateY.value = withSpring(0, {
+              damping: 24,
+              stiffness: 360,
+              mass: 0.7,
+            });
+            dragOpacity.value = withTiming(1, { duration: 140 });
+          }
+        })
+        .onFinalize(() => {
+          'worklet';
+          if (!isDismissed.value && translateY.value !== 0) {
+            translateY.value = withSpring(0, {
+              damping: 24,
+              stiffness: 360,
+              mass: 0.7,
+            });
+            dragOpacity.value = withTiming(1, { duration: 140 });
+          }
+        }),
+    [
+      dragOpacity,
+      isDismissed,
+      notifyDismiss,
+      reduceMotion,
+      swipeEnabled,
+      translateY,
+      triggerDismissHaptic,
+    ],
+  );
+
+  const swipeAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+    opacity: dragOpacity.value,
+  }));
 
   const progressBarStyle = useAnimatedStyle(() => ({
     width: `${Math.max(0, Math.min(100, progress.value * 100))}%`,
@@ -130,97 +246,118 @@ export default function ToastCapsule({
     color: iconOverride?.color ?? defaultIconSpec.color,
   };
 
+  const card = (
+    <Animated.View
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      accessibilityActions={
+        swipeEnabled ? [{ name: 'escape', label: 'Dismiss' }] : undefined
+      }
+      onAccessibilityAction={
+        swipeEnabled
+          ? (e) => {
+              if (e.nativeEvent.actionName === 'escape') {
+                notifyDismiss();
+              }
+            }
+          : undefined
+      }
+      style={[
+        styles.snackbar,
+        {
+          backgroundColor: cardBg,
+          borderColor: cardBorder,
+          paddingRight: hasAction ? 10 : 16,
+          shadowOpacity: isDarkMode ? 0.44 : 0.24,
+        },
+        swipeEnabled ? swipeAnimStyle : undefined,
+      ]}
+    >
+      <View style={styles.row}>
+        <View style={styles.iconWrap}>
+          <AppMenuIcon
+            ios={resolvedIcon.ios}
+            android={resolvedIcon.android}
+            size={21}
+            containerSize={24}
+            weight="semibold"
+            color={resolvedIcon.color}
+          />
+        </View>
+
+        <View style={styles.textCol}>
+          <Text
+            numberOfLines={description ? 1 : 2}
+            ellipsizeMode="tail"
+            style={[
+              styles.messageText,
+              { color: primaryInk },
+            ]}
+          >
+            {message}
+          </Text>
+          {description ? (
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={[styles.descriptionText, { color: secondaryInk }]}
+            >
+              {description}
+            </Text>
+          ) : null}
+        </View>
+
+        {action ? (
+          <Pressable
+            onPress={action.onPress}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
+            style={({ pressed }) => [
+              styles.actionBtn,
+              {
+                backgroundColor: pressed ? actionPressedBg : actionBg,
+                transform: [{ scale: pressed ? 0.96 : 1 }],
+              },
+            ]}
+          >
+            <Text
+              style={[styles.actionLabel, { color: actionInk }]}
+              numberOfLines={1}
+            >
+              {action.label}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {hasAction && durationMs && durationMs > 0 ? (
+        <View
+          pointerEvents="none"
+          style={[styles.progressTrack, { backgroundColor: progressTrackColor }]}
+        >
+          <Animated.View
+            style={[
+              styles.progressFill,
+              { backgroundColor: progressFillColor },
+              progressBarStyle,
+            ]}
+          />
+        </View>
+      ) : null}
+    </Animated.View>
+  );
+
   return (
     <View
       style={[styles.outer, { paddingHorizontal: horizontalInset }]}
       pointerEvents="box-none"
     >
-      <View
-        accessibilityRole="alert"
-        accessibilityLiveRegion="polite"
-        style={[
-          styles.snackbar,
-          {
-            backgroundColor: cardBg,
-            borderColor: cardBorder,
-            paddingRight: hasAction ? 10 : 16,
-            shadowOpacity: isDarkMode ? 0.44 : 0.24,
-          },
-        ]}
-      >
-        <View style={styles.row}>
-          <View style={styles.iconWrap}>
-            <AppMenuIcon
-              ios={resolvedIcon.ios}
-              android={resolvedIcon.android}
-              size={21}
-              containerSize={24}
-              weight="semibold"
-              color={resolvedIcon.color}
-            />
-          </View>
-
-          <View style={styles.textCol}>
-            <Text
-              numberOfLines={description ? 1 : 2}
-              ellipsizeMode="tail"
-              style={[
-                styles.messageText,
-                { color: primaryInk },
-              ]}
-            >
-              {message}
-            </Text>
-            {description ? (
-              <Text
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                style={[styles.descriptionText, { color: secondaryInk }]}
-              >
-                {description}
-              </Text>
-            ) : null}
-          </View>
-
-          {action ? (
-            <Pressable
-              onPress={action.onPress}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={action.label}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                {
-                  backgroundColor: pressed ? actionPressedBg : actionBg,
-                  transform: [{ scale: pressed ? 0.96 : 1 }],
-                },
-              ]}
-            >
-              <Text
-                style={[styles.actionLabel, { color: actionInk }]}
-                numberOfLines={1}
-              >
-                {action.label}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        {hasAction && durationMs && durationMs > 0 ? (
-          <View
-            pointerEvents="none"
-            style={[styles.progressTrack, { backgroundColor: progressTrackColor }]}
-          >
-            <Animated.View
-              style={[
-                styles.progressFill,
-                { backgroundColor: progressFillColor },
-                progressBarStyle,
-              ]}
-            />
-          </View>
-        ) : null}
-      </View>
+      {swipeEnabled ? (
+        <GestureDetector gesture={panGesture}>{card}</GestureDetector>
+      ) : (
+        card
+      )}
     </View>
   );
 }

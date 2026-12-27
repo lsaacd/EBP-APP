@@ -32,6 +32,7 @@ import Reanimated, {
   FadeOut,
   FadeOutDown,
 } from 'react-native-reanimated';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
 import { useLanguage } from '../context/LanguageContext';
@@ -188,6 +189,14 @@ export default function AddHymnsPickerModal({
     [],
   );
 
+  const dismissFeedback = useCallback(() => {
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = null;
+    }
+    setFeedback(null);
+  }, []);
+
   const handleRowPress = useCallback(
     (hymnId: string, hymnTitle: string) => {
       const included = selectedIds.has(hymnId);
@@ -244,6 +253,7 @@ export default function AddHymnsPickerModal({
       presentationStyle={IS_IOS ? 'pageSheet' : 'fullScreen'}
       onRequestClose={onClose}
     >
+      <GestureHandlerRootView style={styles.root}>
       <View
         style={[
           styles.root,
@@ -419,6 +429,7 @@ export default function AddHymnsPickerModal({
               durationMs={SNACKBAR_DURATION_MS}
               toastKey={feedback.id}
               horizontalInset={14}
+              onDismiss={dismissFeedback}
               action={{
                 label: t.undoAction,
                 onPress: handleUndoFeedback,
@@ -427,6 +438,7 @@ export default function AddHymnsPickerModal({
           </Reanimated.View>
         ) : null}
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

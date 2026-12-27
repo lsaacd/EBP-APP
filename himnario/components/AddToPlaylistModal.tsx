@@ -147,6 +147,14 @@ export default function AddToPlaylistModal({ visible, onClose, hymnId }: AddToPl
     [],
   );
 
+  const dismissFeedback = useCallback(() => {
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = null;
+    }
+    setFeedback(null);
+  }, []);
+
   const backdropPan = buildSheetPanGesture({
     progress,
     dragOrigin,
@@ -424,6 +432,7 @@ export default function AddToPlaylistModal({ visible, onClose, hymnId }: AddToPl
                 durationMs={SNACKBAR_DURATION_MS}
                 toastKey={feedback.id}
                 horizontalInset={14}
+                onDismiss={dismissFeedback}
                 action={{
                   label: t.undoAction,
                   onPress: handleUndoFeedback,
