@@ -3508,7 +3508,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 680,
     alignSelf: 'center',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   hymnNumber: {
     ...fonts.sansSemiBold,
@@ -3529,7 +3529,7 @@ const styles = StyleSheet.create({
     maxWidth: 680,
   },
   hymnTitleHymnal: {
-    textAlign: 'left',
+    textAlign: 'center',
   },
   hymnTitleInlineNum: {
     fontWeight: '800',
@@ -3544,7 +3544,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   metaRowHymnal: {
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
   },
   metaText: {
     ...fonts.sansMedium,
@@ -3555,8 +3555,8 @@ const styles = StyleSheet.create({
     opacity: 0.68,
   },
   metaTextHymnal: {
-    paddingLeft: 0,
-    textAlign: 'left',
+    paddingLeft: 1.8,
+    textAlign: 'center',
   },
   metaDot: {
     width: 4,

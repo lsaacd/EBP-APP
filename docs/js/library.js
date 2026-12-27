@@ -963,7 +963,7 @@
    custLbl.textContent=extraFont?`${base} · ${extraFont}`:base;
   }
   if($('ts-size-lbl'))$('ts-size-lbl').textContent=isEnUi?'Size':'Tamaño';
-  if($('reader-autofit-btn'))$('reader-autofit-btn').title=isEnUi?'Fit longest line on a single line':'Ajustar automáticamente a una sola línea sin saltos';
+  if($('reader-autofit-btn'))$('reader-autofit-btn').title=isEnUi?'Fit each line on 1 line':'Ajustar automáticamente para que cada verso quepa en 1 línea';
   syncPaperThemeControls();
   syncFocusModeLabels();
   syncMobileMenu();

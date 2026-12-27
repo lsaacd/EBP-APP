@@ -363,8 +363,8 @@ document.addEventListener('DOMContentLoaded', () => {
   fitOneLineBtn.type = 'button';
   fitOneLineBtn.className = 'proj-toggle-pill';
   fitOneLineBtn.setAttribute('role', 'switch');
-  fitOneLineBtn.textContent = 'Sin saltos';
-  fitOneLineBtn.title = 'Ajusta cada verso a una sola línea sin cortes';
+  fitOneLineBtn.textContent = '1 línea';
+  fitOneLineBtn.title = 'Ajusta cada verso para que quepa en 1 línea';
   fitOneLineBtn.onclick = () => toggleProjAutoFit();
 
   const capsBtn = document.createElement('button');
@@ -858,7 +858,7 @@ document.addEventListener('DOMContentLoaded', () => {
       b.classList.toggle('is-active', active);
     });
 
-    fitOneLineBtn.textContent = en ? '1 Line' : 'Sin saltos';
+    fitOneLineBtn.textContent = en ? '1 Line' : '1 línea';
     fitOneLineBtn.setAttribute('aria-checked', String(projAutoFit));
     fitOneLineBtn.classList.toggle('is-active', projAutoFit);
 

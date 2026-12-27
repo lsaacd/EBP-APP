@@ -172,7 +172,7 @@
       boldRow: 'Texto en negrita',
       sizeLabel: 'TAMAÑO DE TEXTO',
       autoFitRow: 'Ajustar a una línea',
-      autoFitSub: 'Adapta la fuente a la línea más larga sin saltos',
+      autoFitSub: 'Ajusta el tamaño para que cada verso quepa en 1 línea',
       sectionLayout: 'Accesibilidad y diseño',
       customizeRow: 'Personalizar',
       leadingLabel: 'INTERLINEADO',
@@ -476,7 +476,7 @@
                   <span class="cr-glyph-badge cr-glyph-ico">${AUTOFIT_SVG}</span>
                   <span class="cr-row-stack">
                     <label class="cr-row-label" for="cr-autofit-switch" id="cr-lbl-autofit">Ajustar a una línea</label>
-                    <span class="cr-row-sub-text" id="cr-sub-autofit">Adapta la fuente a la línea más larga sin saltos</span>
+                    <span class="cr-row-sub-text" id="cr-sub-autofit">Ajusta el tamaño para que cada verso quepa en 1 línea</span>
                   </span>
                 </span>
                 <label class="cr-switch">

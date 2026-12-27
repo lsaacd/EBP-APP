@@ -2000,7 +2000,7 @@ export default function CustomizeReadingSheet({
                         ) : opt.key === 'center' ? (
                           <View style={styles.diagNumTopWrap}>
                             <Text style={[styles.diagChorusTag, { color: coroInk }]}>
-                              {t.readerChorusWord.toUpperCase()}
+                              {t.customizeChorusStyleLabel}
                             </Text>
                             <View style={[styles.diagLine, { width: '84%', backgroundColor: coroInk, opacity: 0.72 }]} />
                             <View style={[styles.diagLine, { width: '60%', backgroundColor: coroInk, opacity: 0.5 }]} />
@@ -2127,7 +2127,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   previewTitleHymnal: {
-    textAlign: 'left',
+    textAlign: 'center',
     marginBottom: 8,
   },
   previewTitleInlineNum: {
@@ -2175,7 +2175,6 @@ const styles = StyleSheet.create({
     overflow: 'visible',
   },
   previewLinesWrapCentered: {
-    alignSelf: 'center',
     maxWidth: '100%',
     alignItems: 'flex-start',
     overflow: 'visible',
