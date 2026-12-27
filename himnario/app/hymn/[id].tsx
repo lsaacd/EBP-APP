@@ -450,12 +450,14 @@ export default function HymnDetail() {
 
       inFlightNavRef.current = { index: targetIndex, hymn: targetHymn, dir };
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      const startedCurl = pageFlipRef.current?.turn(dir, { duration: 155 }) ?? false;
+      const startedCurl = !useTransformLandscape
+        ? (pageFlipRef.current?.turn(dir, { duration: 155 }) ?? false)
+        : false;
       if (!startedCurl) {
         commitNavigateToHymn(targetHymn, dir);
       }
     },
-    [commitNavigateToHymn, currentIndex, hymnList],
+    [commitNavigateToHymn, currentIndex, hymnList, useTransformLandscape],
   );
 
   const goToPrev = useCallback(() => triggerArrowFlip('left'), [triggerArrowFlip]);
@@ -1184,15 +1186,30 @@ export default function HymnDetail() {
     ],
   );
 
-  // Use animation: 'none' on intra-hymn replace so completed paper curls commit instantaneously without double-fading
+  // Use animation: 'none' on intra-hymn replace so completed paper curls commit instantaneously without double-fading.
+  // In iOS transformed sideways mode, hide all 4 iOS 26 UIScrollEdgeEffect blur pockets on the direct first-descendant
+  // ScrollView so UIKit's automatic variableBlur pocket never fogs over rotated lyrics.
   const screenOptions = useMemo(
     () => ({
       animation: 'none' as const,
       gestureEnabled: false,
       headerShown: false,
       contentStyle: { backgroundColor: theme.background },
+      scrollEdgeEffects: useTransformLandscape
+        ? {
+            top: 'hidden' as const,
+            bottom: 'hidden' as const,
+            left: 'hidden' as const,
+            right: 'hidden' as const,
+          }
+        : {
+            top: 'automatic' as const,
+            bottom: 'automatic' as const,
+            left: 'automatic' as const,
+            right: 'automatic' as const,
+          },
     }),
-    [theme.background],
+    [theme.background, useTransformLandscape],
   );
 
   // ── Pixel-identical static hymn canvas for curl underlays & back-of-page bleed-through ──
@@ -1206,7 +1223,7 @@ export default function HymnDetail() {
       const previewStanzas = options?.syncScroll
         ? parsedPreviewStanzas
         : parsedPreviewStanzas.slice(0, 5);
-      const previewTitleSize = computeSingleLineTitleSize(localizedPreview.title, viewportWidth);
+      const previewTitleSize = computeSingleLineTitleSize(localizedPreview.title, effectiveViewportWidth);
       const isActiveHymnPreview = Boolean(hymn && String(hymnData.id) === String(hymn.id));
       let previewFontSize = manualLyricFontSize;
       if (readerAutoFitWidth) {
@@ -1407,7 +1424,7 @@ export default function HymnDetail() {
       theme.background,
       theme.onSurfaceVariant,
       theme.outlineVariant,
-      viewportWidth,
+      effectiveViewportWidth,
     ],
   );
 
@@ -1443,7 +1460,7 @@ export default function HymnDetail() {
     );
   }
 
-  const activeTitleSize = computeSingleLineTitleSize(hymn.title, viewportWidth);
+  const activeTitleSize = computeSingleLineTitleSize(hymn.title, effectiveViewportWidth);
   const hymnIsFav = isFavorite(String(hymn.id));
   const cloudActive = Boolean(user) || hymnIsFav || hymnSummary.myReaction !== 0;
   const syncStatusLabel = isSyncing
@@ -1929,6 +1946,140 @@ export default function HymnDetail() {
     return <HymnPeekPreview hymnId={String(id)} />;
   }
 
+  const readerLyricsContent = (
+    <Pressable onPress={toggleFullscreen} accessible={false} style={{ flexGrow: 1 }}>
+      {/* ─── Editorial Header (Printed-Hymnal single-line number+title in Himnario; centered eyebrow+title in Centrado/Bloque) ─── */}
+      <View
+        style={[
+          styles.hymnHeader,
+          isHymnalLayout && styles.hymnHeaderHymnal,
+          { marginBottom: headerMarginBottom },
+        ]}
+      >
+        {isHymnalLayout ? (
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.45}
+            style={[
+              styles.hymnTitle,
+              styles.hymnTitleHymnal,
+              readerFonts.title,
+              {
+                color: TITLE_COLOR,
+                fontSize: activeTitleSize,
+                lineHeight: Math.round(activeTitleSize * 1.2),
+              },
+            ]}
+          >
+            <Text style={styles.hymnTitleInlineNum}>{`${hymn.number}   `}</Text>
+            {hymn.title}
+          </Text>
+        ) : (
+          <>
+            <Text
+              style={[
+                styles.hymnNumber,
+                { color: theme.onSurfaceVariant, marginBottom: numberMarginBottom },
+              ]}
+            >
+              {numberLabel(hymn)}
+            </Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.58}
+              style={[
+                styles.hymnTitle,
+                readerFonts.title,
+                {
+                  color: TITLE_COLOR,
+                  fontSize: activeTitleSize,
+                  lineHeight: Math.round(activeTitleSize * 1.2),
+                },
+              ]}
+            >
+              {hymn.title}
+            </Text>
+          </>
+        )}
+
+        {(hymn.author || hymn.reference) ? (
+          <View style={[styles.metaRow, isHymnalLayout && styles.metaRowHymnal]}>
+            {hymn.author ? (
+              <Text style={[styles.metaText, isHymnalLayout && styles.metaTextHymnal, { color: theme.onSurfaceVariant }]}>
+                {hymn.author.toUpperCase()}
+              </Text>
+            ) : null}
+            {hymn.author && hymn.reference ? (
+              <View
+                style={[
+                  styles.metaDot,
+                  { backgroundColor: theme.outlineVariant, opacity: 0.35 },
+                ]}
+              />
+            ) : null}
+            {hymn.reference ? (
+              <Text style={[styles.metaText, isHymnalLayout && styles.metaTextHymnal, { color: theme.onSurfaceVariant }]}>
+                {hymn.reference.toUpperCase()}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+
+      {/* ─── Optically Centered / Custom-Aligned Stanzas ──────────────────────── */}
+      <View style={[styles.lyricsArea, isBlockCentered && styles.lyricsAreaCentered]}>
+        <View style={isBlockCentered ? styles.centeredLyricsColumn : undefined}>
+          {stanzas.map((stanza, idx) =>
+            renderStanzaNode(stanza, idx, stanzas.length, {
+              fontSize: lyricFontSize,
+              safeLH: safeLyricLineHeight,
+              tightOffset: tightLineOffset,
+              letterSpacing: effectiveLetterSpacing,
+            }),
+          )}
+        </View>
+      </View>
+
+      {/* ─── Footer ──────────────────────────────────────────── */}
+      <View style={[styles.hymnFooter, { borderTopColor: theme.outlineVariant + '1A' }]}>
+        <Text style={[styles.footerText, { color: theme.onSurfaceVariant }]}>
+          {hymn.author ? `${hymn.author}` : t.appName}
+        </Text>
+        {hymn.audioCredit?.name ? (
+          <Text style={[styles.creditText, { color: theme.onSurfaceVariant }]}>
+            {`Audio: @${hymn.audioCredit.name}`}
+          </Text>
+        ) : null}
+        <TouchableOpacity
+          onPress={() =>
+            openFeedbackSheet(router, {
+              hymnId: hymn.id,
+              hymnNumber: hymn.number,
+              hymnTitle: hymn.title,
+            })
+          }
+          style={styles.footerReportBtn}
+          activeOpacity={0.7}
+        >
+          <MaterialIcons name="mail-outline" size={15} color={TITLE_COLOR} />
+          <Text
+            style={[styles.footerReportText, { color: TITLE_COLOR }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.82}
+          >
+            {t.reportHymnError}
+          </Text>
+          <MaterialIcons name="chevron-right" size={16} color={TITLE_COLOR} />
+        </TouchableOpacity>
+      </View>
+
+      <View style={{ height: useTransformLandscape ? 110 : 180 }} />
+    </Pressable>
+  );
+
   return (
     <View
       style={[
@@ -1942,39 +2093,7 @@ export default function HymnDetail() {
         <StatusBar hidden={isFullscreen || useTransformLandscape} animated />
       ) : null}
 
-      {/* ─── Compact Centered Emblem Header for iOS Peek Preview Only ── */}
-      {isPreview ? (
-        <View
-          style={[
-            styles.previewHeaderContainer,
-            { backgroundColor: theme.background, paddingTop: 14, paddingBottom: 4 },
-          ]}
-        >
-          <View style={styles.previewHeader}>
-            <Image
-              source={isDarkMode ? HEADER_LOGO_DARK : HEADER_LOGO_LIGHT}
-              style={styles.headerLogo}
-              resizeMode="contain"
-              accessibilityRole="image"
-              accessibilityLabel="El Buen Pastor"
-            />
-          </View>
-        </View>
-      ) : null}
-
-      {/* ── Hidden CoreText probe for exact single-line Auto-fit font sizing ── */}
-      <AutoFitMeasureProbe
-        enabled={readerAutoFitWidth && isFocused && !isPreview}
-        probeKey={activeProbeKey}
-        candidates={activeProbeCandidates}
-        lyricFont={readerFonts.lyric}
-        coroFont={readerFonts.coro}
-        letterSpacingPct={effectiveLetterSpacingPct}
-        wordSpacingPct={effectiveWordSpacing}
-        onMeasuredWidth={handleMeasuredProbe}
-      />
-
-      {/* ── Reader Stage (full portrait fill, or centered ±90deg rotated stage in Sideways Mode on iOS) ── */}
+      {/* ── Reader Stage (FIRST native view child so RNSScreen's first-descendant ScrollView finder reaches our rotated UIScrollView to hide iOS 26 UIScrollEdgeEffect) ── */}
       <View
         style={
           useTransformLandscape
@@ -1988,171 +2107,61 @@ export default function HymnDetail() {
             : styles.stageFill
         }
       >
-      {/* ── 120fps 3-Layer Physical Paper-Curl Reader Canvas (full edge-to-edge height) ── */}
-      <PageFlipTransition
-        ref={pageFlipRef}
-        pageKey={String(id)}
-        onSwipeFlip={handleSwipeFlip}
-        gestureEnabled={!quickMenuOpen && !isPreview && !useTransformLandscape}
-        hasPrev={Boolean(prevHymn)}
-        hasNext={Boolean(nextHymn)}
-        isDarkMode={isDarkMode}
-        pageBackgroundColor={theme.background}
-        renderPrevPage={() => prevPagePreview}
-        renderNextPage={() => nextPagePreview}
-        renderCurrentBack={() => currentBackPreview}
-        renderPrevBack={() => prevBackPreview}
-      >
-        <SafeAreaView
-          style={[styles.safe, { backgroundColor: theme.background }]}
-          edges={useTransformLandscape ? [] : ['left', 'right']}
+      {useTransformLandscape ? (
+        <ScrollView
+          ref={scrollViewRef}
+          style={[styles.scrollView, { backgroundColor: theme.background }]}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingHorizontal: effectiveScrollPaddingH, paddingTop: readerTopPad, flexGrow: 1 },
+          ]}
+          contentInsetAdjustmentBehavior="never"
+          automaticallyAdjustContentInsets={false}
+          showsVerticalScrollIndicator={false}
+          onScroll={handleScroll}
+          scrollEventThrottle={32}
         >
-          <ScrollView
-            ref={scrollViewRef}
-            style={[styles.scrollView, { backgroundColor: theme.background }]}
-            contentContainerStyle={[
-              styles.scroll,
-              { paddingHorizontal: effectiveScrollPaddingH, paddingTop: readerTopPad, flexGrow: 1 },
-              IS_IPAD && !useTransformLandscape && styles.tabletCenter,
-            ]}
-            showsVerticalScrollIndicator={false}
-            onScroll={handleScroll}
-            scrollEventThrottle={32}
+          {readerLyricsContent}
+        </ScrollView>
+      ) : (
+        /* ── 120fps 3-Layer Physical Paper-Curl Reader Canvas (full edge-to-edge height) ── */
+        <PageFlipTransition
+          ref={pageFlipRef}
+          pageKey={String(id)}
+          onSwipeFlip={handleSwipeFlip}
+          gestureEnabled={!quickMenuOpen && !isPreview}
+          hasPrev={Boolean(prevHymn)}
+          hasNext={Boolean(nextHymn)}
+          isDarkMode={isDarkMode}
+          pageBackgroundColor={theme.background}
+          renderPrevPage={() => prevPagePreview}
+          renderNextPage={() => nextPagePreview}
+          renderCurrentBack={() => currentBackPreview}
+          renderPrevBack={() => prevBackPreview}
+        >
+          <SafeAreaView
+            style={[styles.safe, { backgroundColor: theme.background }]}
+            edges={['left', 'right']}
           >
-          <Pressable onPress={toggleFullscreen} accessible={false} style={{ flexGrow: 1 }}>
-            {/* ─── Editorial Header (Printed-Hymnal single-line number+title in Himnario; centered eyebrow+title in Centrado/Bloque) ─── */}
-            <View
-              style={[
-                styles.hymnHeader,
-                isHymnalLayout && styles.hymnHeaderHymnal,
-                { marginBottom: headerMarginBottom },
+            <ScrollView
+              ref={scrollViewRef}
+              style={[styles.scrollView, { backgroundColor: theme.background }]}
+              contentContainerStyle={[
+                styles.scroll,
+                { paddingHorizontal: effectiveScrollPaddingH, paddingTop: readerTopPad, flexGrow: 1 },
+                IS_IPAD && styles.tabletCenter,
               ]}
+              contentInsetAdjustmentBehavior="never"
+              automaticallyAdjustContentInsets={false}
+              showsVerticalScrollIndicator={false}
+              onScroll={handleScroll}
+              scrollEventThrottle={32}
             >
-              {isHymnalLayout ? (
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.45}
-                  style={[
-                    styles.hymnTitle,
-                    styles.hymnTitleHymnal,
-                    readerFonts.title,
-                    {
-                      color: TITLE_COLOR,
-                      fontSize: activeTitleSize,
-                      lineHeight: Math.round(activeTitleSize * 1.2),
-                    },
-                  ]}
-                >
-                  <Text style={styles.hymnTitleInlineNum}>{`${hymn.number}   `}</Text>
-                  {hymn.title}
-                </Text>
-              ) : (
-                <>
-                  <Text
-                    style={[
-                      styles.hymnNumber,
-                      { color: theme.onSurfaceVariant, marginBottom: numberMarginBottom },
-                    ]}
-                  >
-                    {numberLabel(hymn)}
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.58}
-                    style={[
-                      styles.hymnTitle,
-                      readerFonts.title,
-                      {
-                        color: TITLE_COLOR,
-                        fontSize: activeTitleSize,
-                        lineHeight: Math.round(activeTitleSize * 1.2),
-                      },
-                    ]}
-                  >
-                    {hymn.title}
-                  </Text>
-                </>
-              )}
-
-              {(hymn.author || hymn.reference) ? (
-                <View style={[styles.metaRow, isHymnalLayout && styles.metaRowHymnal]}>
-                  {hymn.author ? (
-                    <Text style={[styles.metaText, isHymnalLayout && styles.metaTextHymnal, { color: theme.onSurfaceVariant }]}>
-                      {hymn.author.toUpperCase()}
-                    </Text>
-                  ) : null}
-                  {hymn.author && hymn.reference ? (
-                    <View
-                      style={[
-                        styles.metaDot,
-                        { backgroundColor: theme.outlineVariant, opacity: 0.35 },
-                      ]}
-                    />
-                  ) : null}
-                  {hymn.reference ? (
-                    <Text style={[styles.metaText, isHymnalLayout && styles.metaTextHymnal, { color: theme.onSurfaceVariant }]}>
-                      {hymn.reference.toUpperCase()}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
-
-            {/* ─── Optically Centered / Custom-Aligned Stanzas ──────────────────────── */}
-            <View style={[styles.lyricsArea, isBlockCentered && styles.lyricsAreaCentered]}>
-              <View style={isBlockCentered ? styles.centeredLyricsColumn : undefined}>
-                {stanzas.map((stanza, idx) =>
-                  renderStanzaNode(stanza, idx, stanzas.length, {
-                    fontSize: lyricFontSize,
-                    safeLH: safeLyricLineHeight,
-                    tightOffset: tightLineOffset,
-                    letterSpacing: effectiveLetterSpacing,
-                  }),
-                )}
-              </View>
-            </View>
-
-            {/* ─── Footer ──────────────────────────────────────────── */}
-            <View style={[styles.hymnFooter, { borderTopColor: theme.outlineVariant + '1A' }]}>
-              <Text style={[styles.footerText, { color: theme.onSurfaceVariant }]}>
-                {hymn.author ? `${hymn.author}` : t.appName}
-              </Text>
-              {hymn.audioCredit?.name ? (
-                <Text style={[styles.creditText, { color: theme.onSurfaceVariant }]}>
-                  {`Audio: @${hymn.audioCredit.name}`}
-                </Text>
-              ) : null}
-              <TouchableOpacity
-                onPress={() =>
-                  openFeedbackSheet(router, {
-                    hymnId: hymn.id,
-                    hymnNumber: hymn.number,
-                    hymnTitle: hymn.title,
-                  })
-                }
-                style={styles.footerReportBtn}
-                activeOpacity={0.7}
-              >
-                <MaterialIcons name="mail-outline" size={15} color={TITLE_COLOR} />
-                <Text
-                  style={[styles.footerReportText, { color: TITLE_COLOR }]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.82}
-                >
-                  {t.reportHymnError}
-                </Text>
-                <MaterialIcons name="chevron-right" size={16} color={TITLE_COLOR} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={{ height: 180 }} />
-          </Pressable>
-          </ScrollView>
-        </SafeAreaView>
-      </PageFlipTransition>
+              {readerLyricsContent}
+            </ScrollView>
+          </SafeAreaView>
+        </PageFlipTransition>
+      )}
 
       {/* ─── Frosted Liquid Glass 3-Zone Reader Header Container (blurs scrolling lyrics cleanly) ── */}
       {!isPreview ? (
@@ -2557,7 +2566,19 @@ export default function HymnDetail() {
                       },
                     ]}
                   />
-                  {quickMenuContent}
+                  {useTransformLandscape ? (
+                    <ScrollView
+                      bounces={false}
+                      showsVerticalScrollIndicator={false}
+                      contentInsetAdjustmentBehavior="never"
+                      automaticallyAdjustContentInsets={false}
+                      style={{ maxHeight: Math.max(220, viewportWidth - headerTopPad - 76) }}
+                    >
+                      {quickMenuContent}
+                    </ScrollView>
+                  ) : (
+                    quickMenuContent
+                  )}
                 </GlassSurface>
               </View>
             ) : (
@@ -2627,9 +2648,18 @@ export default function HymnDetail() {
                   ? landscapeBottomInset
                   : Math.max(insets.bottom, 22),
               },
+              useTransformLandscape && {
+                paddingHorizontal: landscapeSideInset + 76,
+              },
             ]}
           >
-            <GlassGroup spacing={10} style={styles.readerGlassGroup}>
+            <GlassGroup
+              spacing={10}
+              style={[
+                styles.readerGlassGroup,
+                useTransformLandscape && styles.readerGlassGroupLandscape,
+              ]}
+            >
               {/* Left/Center Frosted Liquid Glass Reading Controls Capsule */}
               <GlassSurface
                 intensity={60}
@@ -2845,6 +2875,18 @@ export default function HymnDetail() {
         </Animated.View>
       ) : null}
       </View>
+
+      {/* ── Hidden CoreText probe for exact single-line Auto-fit font sizing (placed after Reader Stage so subviews[0] leads directly to UIScrollView) ── */}
+      <AutoFitMeasureProbe
+        enabled={readerAutoFitWidth && isFocused && !isPreview}
+        probeKey={activeProbeKey}
+        candidates={activeProbeCandidates}
+        lyricFont={readerFonts.lyric}
+        coroFont={readerFonts.coro}
+        letterSpacingPct={effectiveLetterSpacingPct}
+        wordSpacingPct={effectiveWordSpacing}
+        onMeasuredWidth={handleMeasuredProbe}
+      />
 
       {isFocused ? (
         <>
@@ -3454,6 +3496,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     width: '100%',
+  },
+  readerGlassGroupLandscape: {
+    maxWidth: 400,
+    alignSelf: 'center',
   },
   readerControlsPill: {
     flex: 1,

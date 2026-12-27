@@ -1763,10 +1763,17 @@ export default function VerseCard() {
                                     <View
                                       style={[
                                         styles.hubCoverSwatch,
-                                        activeCover.is3D && {
-                                          backgroundColor: "transparent",
-                                          overflow: "visible",
-                                        },
+                                        activeCover.is3D
+                                          ? {
+                                              backgroundColor: "transparent",
+                                              overflow: "visible",
+                                            }
+                                          : {
+                                              backgroundColor:
+                                                activeCover.id.includes("black")
+                                                  ? "#141416"
+                                                  : "#2b0912",
+                                            },
                                       ]}
                                     >
                                       <Image
@@ -2335,6 +2342,11 @@ export default function VerseCard() {
                                               overflow: "visible",
                                             }
                                           : {
+                                              backgroundColor: item.id.includes(
+                                                "black",
+                                              )
+                                                ? "#141416"
+                                                : "#2b0912",
                                               borderWidth: isSelected ? 2 : 1,
                                               borderColor: isSelected
                                                 ? sheetAccent

@@ -203,7 +203,14 @@ export default function HomeScreen() {
             <View
               style={[
                 styles.bookCoverShadow,
-                activeCover.preset.is3D && { backgroundColor: 'transparent', borderRadius: 0 },
+                {
+                  backgroundColor: activeCover.preset.is3D
+                    ? 'transparent'
+                    : activeCover.preset.id.includes('black')
+                      ? '#141416'
+                      : '#3A0E12',
+                },
+                activeCover.preset.is3D && { borderRadius: 0 },
               ]}
             >
               <Image
@@ -212,6 +219,10 @@ export default function HomeScreen() {
                 style={[
                   styles.bookCoverImage,
                   activeCover.preset.is3D && { borderWidth: 0, borderRadius: 4 },
+                  !activeCover.preset.is3D &&
+                    activeCover.preset.id.includes('black') && {
+                      borderColor: 'rgba(255,255,255,0.12)',
+                    },
                 ]}
                 resizeMode={activeCover.preset.is3D ? 'contain' : 'cover'}
               />
@@ -481,7 +492,7 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 3 },
     elevation: 4,
-    backgroundColor: '#3A0E12',
+    backgroundColor: 'transparent',
   },
   bookCoverImage: {
     width: '100%',
