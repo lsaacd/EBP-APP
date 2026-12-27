@@ -802,23 +802,116 @@ body.projecting { overflow: hidden; scrollbar-gutter: auto; }
 .proj-adv-body {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding-top: 2px;
+  gap: 9px;
+  padding-top: 4px;
 }
 .proj-adv-body[hidden] { display: none; }
-.proj-adv-row {
+.proj-slider-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.proj-slider-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  padding: 0 2px;
 }
 .proj-adv-row-lbl {
-  font: 600 12px/1 var(--proj-font-ui);
+  font: 600 12px/1.2 var(--proj-font-ui);
   color: var(--proj-muted);
 }
-.proj-adv-stepper {
-  min-width: 140px;
-  justify-content: space-between;
+.proj-val-btn {
+  min-width: auto;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font: 700 11.5px/1 var(--proj-font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--proj-ink);
+  background: transparent;
+}
+.proj-val-btn.is-modified {
+  color: var(--proj-accent);
+  background: var(--proj-accent-bg);
+}
+.proj-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.proj-step-btn {
+  min-width: 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--proj-surface);
+  border-color: var(--proj-border);
+  font-size: 13px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.proj-range {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.proj-range:focus-visible {
+  outline: 2px solid var(--proj-accent);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+.proj-range::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--proj-accent) 0 var(--proj-pct, 50%),
+    var(--proj-border) var(--proj-pct, 50%) 100%
+  );
+}
+.proj-range::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6.5px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid var(--proj-accent);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28);
+  transition: transform 120ms ease;
+}
+.proj-range:hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+}
+.proj-range:active::-webkit-slider-thumb {
+  transform: scale(1.14);
+}
+.proj-range::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--proj-border);
+}
+.proj-range::-moz-range-progress {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--proj-accent);
+}
+.proj-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid var(--proj-accent);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28);
 }
 
 /* Eye / Pantalla Display Popover Controls */

@@ -397,42 +397,71 @@ document.addEventListener('DOMContentLoaded', () => {
   advBody.className = 'proj-adv-body';
   advBody.hidden = true;
 
-  function buildAdvStepper(id, labelEs, onDec, onReset, onInc) {
-    const row = document.createElement('div');
-    row.className = 'proj-adv-row';
-    const lbl = document.createElement('span');
+  function buildAdvSlider(id, labelEs, min, max, step, onInput, onDec, onReset, onInc) {
+    const block = document.createElement('div');
+    block.className = 'proj-slider-block';
+
+    const head = document.createElement('div');
+    head.className = 'proj-slider-head';
+    const lbl = document.createElement('label');
     lbl.className = 'proj-adv-row-lbl';
+    lbl.htmlFor = `proj-range-${id}`;
     lbl.textContent = labelEs;
-    const ctrl = document.createElement('div');
-    ctrl.className = 'proj-font-pill proj-adv-stepper';
-    const dec = makeBtn('−', `Reducir ${labelEs}`, '', onDec);
-    const val = makeBtn('0%', `Restablecer ${labelEs}`, 'Clic para restablecer', onReset, 'proj-leading-val');
-    const inc = makeBtn('+', `Aumentar ${labelEs}`, '', onInc);
-    ctrl.append(dec, val, inc);
-    row.append(lbl, ctrl);
-    return { row, lbl, dec, val, inc };
+    const val = makeBtn('0%', `Restablecer ${labelEs}`, 'Clic para restablecer', onReset, 'proj-val-btn');
+    head.append(lbl, val);
+
+    const row = document.createElement('div');
+    row.className = 'proj-slider-row';
+    const dec = makeBtn('−', `Reducir ${labelEs}`, '', onDec, 'proj-step-btn');
+    const range = document.createElement('input');
+    range.type = 'range';
+    range.id = `proj-range-${id}`;
+    range.className = 'proj-range';
+    range.min = String(min);
+    range.max = String(max);
+    range.step = String(step);
+    range.value = '0';
+    range.setAttribute('aria-label', labelEs);
+    range.addEventListener('input', () => onInput(Number(range.value)));
+    const inc = makeBtn('+', `Aumentar ${labelEs}`, '', onInc, 'proj-step-btn');
+    row.append(dec, range, inc);
+
+    block.append(head, row);
+    return { row: block, lbl, dec, range, val, inc, min, max };
   }
 
-  const advLetter = buildAdvStepper(
+  const advLetter = buildAdvSlider(
     'letters',
     'Letras',
-    () => nudgeProjLetter(-2),
+    -10,
+    20,
+    1,
+    (v) => setProjLetter(v),
+    () => nudgeProjLetter(-1),
     () => setProjLetter(0),
-    () => nudgeProjLetter(2),
+    () => nudgeProjLetter(1),
   );
-  const advWord = buildAdvStepper(
+  const advWord = buildAdvSlider(
     'words',
     'Palabras',
-    () => nudgeProjWord(-4),
+    -20,
+    20,
+    1,
+    (v) => setProjWord(v),
+    () => nudgeProjWord(-2),
     () => setProjWord(0),
-    () => nudgeProjWord(4),
+    () => nudgeProjWord(2),
   );
-  const advMargin = buildAdvStepper(
+  const advMargin = buildAdvSlider(
     'margins',
     'Márgenes',
-    () => nudgeProjMargin(-10),
+    -50,
+    150,
+    5,
+    (v) => setProjMargin(v),
+    () => nudgeProjMargin(-5),
     () => setProjMargin(0),
-    () => nudgeProjMargin(10),
+    () => nudgeProjMargin(5),
   );
   advBody.append(advLetter.row, advWord.row, advMargin.row);
 
@@ -835,24 +864,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const advLbl = advToggleBtn.querySelector('.proj-adv-lbl');
     if (advLbl) advLbl.textContent = en ? 'Spacing & Margins' : 'Espaciado y márgenes';
-    advLetter.lbl.textContent = en ? 'Letters' : 'Letras';
-    advWord.lbl.textContent = en ? 'Words' : 'Palabras';
-    advMargin.lbl.textContent = en ? 'Margins' : 'Márgenes';
-
-    advLetter.val.textContent = fmtSignedPct(projLetterSpacing);
-    advLetter.val.classList.toggle('is-modified', projLetterSpacing !== 0);
-    advLetter.dec.disabled = projLetterSpacing <= -10;
-    advLetter.inc.disabled = projLetterSpacing >= 20;
-
-    advWord.val.textContent = fmtSignedPct(projWordSpacing);
-    advWord.val.classList.toggle('is-modified', projWordSpacing !== 0);
-    advWord.dec.disabled = projWordSpacing <= -20;
-    advWord.inc.disabled = projWordSpacing >= 20;
-
-    advMargin.val.textContent = fmtSignedPct(projMarginOffset);
-    advMargin.val.classList.toggle('is-modified', projMarginOffset !== 0);
-    advMargin.dec.disabled = projMarginOffset <= -50;
-    advMargin.inc.disabled = projMarginOffset >= 150;
+    const syncSlider = (ctrl, currentVal, labelText) => {
+      ctrl.lbl.textContent = labelText;
+      ctrl.range.setAttribute('aria-label', labelText);
+      ctrl.range.value = String(currentVal);
+      const pct = Math.max(0, Math.min(100, ((currentVal - ctrl.min) / (ctrl.max - ctrl.min)) * 100));
+      ctrl.range.style.setProperty('--proj-pct', `${pct.toFixed(1)}%`);
+      ctrl.val.textContent = fmtSignedPct(currentVal);
+      ctrl.val.classList.toggle('is-modified', currentVal !== 0);
+      ctrl.dec.disabled = currentVal <= ctrl.min;
+      ctrl.inc.disabled = currentVal >= ctrl.max;
+    };
+    const effectiveLetter = projCustomLayout ? projLetterSpacing : 0;
+    const effectiveWord = projCustomLayout ? projWordSpacing : 0;
+    const effectiveMargin = projCustomLayout ? projMarginOffset : 0;
+    syncSlider(advLetter, effectiveLetter, en ? 'Letters' : 'Letras');
+    syncSlider(advWord, effectiveWord, en ? 'Words' : 'Palabras');
+    syncSlider(advMargin, effectiveMargin, en ? 'Margins' : 'Márgenes');
 
     // Apply layout custom properties to stage
     const letterEm = projCustomLayout ? projLetterSpacing / 100 : 0;

@@ -300,6 +300,9 @@ export default function ProjectorModal({
   const [displayConfigOpen, setDisplayConfigOpen] = useState(false);
   const [advancedTextOpen, setAdvancedTextOpen] = useState(false);
   const lastHapticPxRef = useRef<number>(28);
+  const lastHapticLetterRef = useRef<number>(readerLetterSpacing);
+  const lastHapticWordRef = useRef<number>(readerWordSpacing);
+  const lastHapticMarginRef = useRef<number>(Math.round(readerMarginOffset / 5));
   const [reduceMotion, setReduceMotion] = useState(false);
   const [windowDims, setWindowDims] = useState(() => Dimensions.get('window'));
   const [manualLandscape, setManualLandscape] = useState(false);
@@ -610,6 +613,7 @@ export default function ProjectorModal({
 
   const effectiveLetterSpacingPct = readerCustomLayout ? readerLetterSpacing : 0;
   const effectiveWordSpacing = readerCustomLayout ? readerWordSpacing : 0;
+  const effectiveMarginOffset = readerCustomLayout ? readerMarginOffset : 0;
   const effectiveStagePadH = readerCustomLayout
     ? Math.max(12, Math.min(54, Math.round(22 * (1 + readerMarginOffset / 100))))
     : 22;
@@ -719,6 +723,62 @@ export default function ProjectorModal({
     const clamped = Math.min(MAX_PROJECTOR_LEADING, Math.max(MIN_PROJECTOR_LEADING, rounded));
     setProjectorLeading(clamped);
   }, []);
+
+  const applyProjectorLetter = useCallback(
+    (nextVal: number, withHaptic = true) => {
+      const clamped = Math.min(
+        MAX_READER_LETTER_SPACING,
+        Math.max(MIN_READER_LETTER_SPACING, Math.round(nextVal)),
+      );
+      if (withHaptic && clamped !== lastHapticLetterRef.current) {
+        lastHapticLetterRef.current = clamped;
+        Haptics.haptic.selection();
+      }
+      if (clamped !== DEFAULT_READER_LETTER_SPACING) {
+        setReaderCustomLayout(true);
+      }
+      setReaderLetterSpacing(clamped);
+    },
+    [setReaderCustomLayout, setReaderLetterSpacing],
+  );
+
+  const applyProjectorWord = useCallback(
+    (nextVal: number, withHaptic = true) => {
+      const clamped = Math.min(
+        MAX_READER_WORD_SPACING,
+        Math.max(MIN_READER_WORD_SPACING, Math.round(nextVal)),
+      );
+      if (withHaptic && clamped !== lastHapticWordRef.current) {
+        lastHapticWordRef.current = clamped;
+        Haptics.haptic.selection();
+      }
+      if (clamped !== DEFAULT_READER_WORD_SPACING) {
+        setReaderCustomLayout(true);
+      }
+      setReaderWordSpacing(clamped);
+    },
+    [setReaderCustomLayout, setReaderWordSpacing],
+  );
+
+  const applyProjectorMargin = useCallback(
+    (nextVal: number, withHaptic = true) => {
+      const snapped = Math.round(nextVal / 5) * 5;
+      const clamped = Math.min(
+        MAX_READER_MARGIN_OFFSET,
+        Math.max(MIN_READER_MARGIN_OFFSET, snapped),
+      );
+      const tick = Math.round(clamped / 5);
+      if (withHaptic && tick !== lastHapticMarginRef.current) {
+        lastHapticMarginRef.current = tick;
+        Haptics.haptic.selection();
+      }
+      if (clamped !== DEFAULT_READER_MARGIN_OFFSET) {
+        setReaderCustomLayout(true);
+      }
+      setReaderMarginOffset(clamped);
+    },
+    [setReaderCustomLayout, setReaderMarginOffset],
+  );
 
   const handleResetProjectorText = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -1812,169 +1872,295 @@ export default function ProjectorModal({
 
                       <View style={[styles.configDivider, { backgroundColor: palette.border }]} />
 
-                      {/* Spacing & Margins Steppers (Letter / Word / Margins) */}
-                      <View style={styles.advancedSteppersWrap}>
-                        {/* Letter Spacing */}
-                        <View style={styles.advancedRow}>
-                          <Text style={[styles.advancedRowLabel, { color: palette.muted }]}>
-                            {t.projectorLettersShort}
-                          </Text>
-                          <View style={[styles.advancedStepper, { backgroundColor: configTrackBg }]}>
-                            <TouchableOpacity
-                              style={styles.fontStepBtn}
+                      {/* Spacing & Margins Sliders (Letter / Word / Margins) */}
+                      <View style={styles.advancedSlidersWrap}>
+                        {/* Letter Spacing Slider */}
+                        <View style={styles.metricRowBlock}>
+                          <View style={styles.metricHeaderRow}>
+                            <Text style={[styles.metricLabel, { color: palette.muted }]} numberOfLines={1}>
+                              {t.projectorLettersShort}
+                            </Text>
+                            <Pressable
                               onPress={() => {
+                                if (effectiveLetterSpacingPct === DEFAULT_READER_LETTER_SPACING) return;
                                 Haptics.haptic.selection();
-                                setReaderCustomLayout(true);
-                                setReaderLetterSpacing(
-                                  Math.max(MIN_READER_LETTER_SPACING, readerLetterSpacing - 2),
-                                );
-                              }}
-                            >
-                              <AppMenuIcon ios="minus" android="remove" size={13} containerSize={15} weight="semibold" color={palette.fg} />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              onPress={() => {
-                                Haptics.haptic.selection();
+                                lastHapticLetterRef.current = DEFAULT_READER_LETTER_SPACING;
                                 setReaderLetterSpacing(DEFAULT_READER_LETTER_SPACING);
                               }}
+                              hitSlop={8}
+                              accessibilityRole="button"
+                              accessibilityLabel={t.textSizeReset}
                             >
                               <Text
                                 style={[
-                                  styles.leadingLabel,
+                                  styles.metricValue,
                                   {
                                     color:
-                                      readerLetterSpacing === DEFAULT_READER_LETTER_SPACING
+                                      effectiveLetterSpacingPct === DEFAULT_READER_LETTER_SPACING
                                         ? palette.fg
                                         : configAccent,
                                   },
                                 ]}
                               >
-                                {readerLetterSpacing > 0
-                                  ? `+${readerLetterSpacing}%`
-                                  : `${readerLetterSpacing}%`}
+                                {effectiveLetterSpacingPct > 0
+                                  ? `+${effectiveLetterSpacingPct}%`
+                                  : `${effectiveLetterSpacingPct}%`}
                               </Text>
-                            </TouchableOpacity>
+                            </Pressable>
+                          </View>
+                          <View style={styles.sliderRow}>
                             <TouchableOpacity
-                              style={styles.fontStepBtn}
+                              style={[
+                                styles.flankBtn,
+                                { opacity: effectiveLetterSpacingPct <= MIN_READER_LETTER_SPACING ? 0.3 : 1 },
+                              ]}
+                              disabled={effectiveLetterSpacingPct <= MIN_READER_LETTER_SPACING}
+                              activeOpacity={0.6}
+                              hitSlop={8}
                               onPress={() => {
-                                Haptics.haptic.selection();
-                                setReaderCustomLayout(true);
-                                setReaderLetterSpacing(
-                                  Math.min(MAX_READER_LETTER_SPACING, readerLetterSpacing + 2),
-                                );
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                                applyProjectorLetter(effectiveLetterSpacingPct - 1, false);
                               }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${t.projectorLettersShort} −`}
                             >
-                              <AppMenuIcon ios="plus" android="add" size={13} containerSize={15} weight="semibold" color={palette.fg} />
+                              <AppMenuIcon
+                                ios="minus"
+                                android="remove"
+                                color={configIconMuted}
+                                size={14}
+                                containerSize={16}
+                                weight="semibold"
+                              />
+                            </TouchableOpacity>
+                            <LiquidGlassSlider
+                              value={effectiveLetterSpacingPct}
+                              min={MIN_READER_LETTER_SPACING}
+                              max={MAX_READER_LETTER_SPACING}
+                              step={1}
+                              onChange={(val) => applyProjectorLetter(val, true)}
+                              scheme={palette.dark ? 'dark' : 'light'}
+                              accentColor={configAccent}
+                              trackMaxTint={configTrackMaxTint}
+                              isIOS={Platform.OS === 'ios'}
+                            />
+                            <TouchableOpacity
+                              style={[
+                                styles.flankBtn,
+                                { opacity: effectiveLetterSpacingPct >= MAX_READER_LETTER_SPACING ? 0.3 : 1 },
+                              ]}
+                              disabled={effectiveLetterSpacingPct >= MAX_READER_LETTER_SPACING}
+                              activeOpacity={0.6}
+                              hitSlop={8}
+                              onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                                applyProjectorLetter(effectiveLetterSpacingPct + 1, false);
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${t.projectorLettersShort} +`}
+                            >
+                              <AppMenuIcon
+                                ios="plus"
+                                android="add"
+                                color={configAccent}
+                                size={14}
+                                containerSize={16}
+                                weight="semibold"
+                              />
                             </TouchableOpacity>
                           </View>
                         </View>
 
-                        {/* Word Spacing */}
-                        <View style={styles.advancedRow}>
-                          <Text style={[styles.advancedRowLabel, { color: palette.muted }]}>
-                            {t.projectorWordsShort}
-                          </Text>
-                          <View style={[styles.advancedStepper, { backgroundColor: configTrackBg }]}>
-                            <TouchableOpacity
-                              style={styles.fontStepBtn}
+                        {/* Word Spacing Slider */}
+                        <View style={styles.metricRowBlock}>
+                          <View style={styles.metricHeaderRow}>
+                            <Text style={[styles.metricLabel, { color: palette.muted }]} numberOfLines={1}>
+                              {t.projectorWordsShort}
+                            </Text>
+                            <Pressable
                               onPress={() => {
+                                if (effectiveWordSpacing === DEFAULT_READER_WORD_SPACING) return;
                                 Haptics.haptic.selection();
-                                setReaderCustomLayout(true);
-                                setReaderWordSpacing(
-                                  Math.max(MIN_READER_WORD_SPACING, readerWordSpacing - 4),
-                                );
-                              }}
-                            >
-                              <AppMenuIcon ios="minus" android="remove" size={13} containerSize={15} weight="semibold" color={palette.fg} />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              onPress={() => {
-                                Haptics.haptic.selection();
+                                lastHapticWordRef.current = DEFAULT_READER_WORD_SPACING;
                                 setReaderWordSpacing(DEFAULT_READER_WORD_SPACING);
                               }}
+                              hitSlop={8}
+                              accessibilityRole="button"
+                              accessibilityLabel={t.textSizeReset}
                             >
                               <Text
                                 style={[
-                                  styles.leadingLabel,
+                                  styles.metricValue,
                                   {
                                     color:
-                                      readerWordSpacing === DEFAULT_READER_WORD_SPACING
+                                      effectiveWordSpacing === DEFAULT_READER_WORD_SPACING
                                         ? palette.fg
                                         : configAccent,
                                   },
                                 ]}
                               >
-                                {readerWordSpacing > 0
-                                  ? `+${readerWordSpacing}%`
-                                  : `${readerWordSpacing}%`}
+                                {effectiveWordSpacing > 0
+                                  ? `+${effectiveWordSpacing}%`
+                                  : `${effectiveWordSpacing}%`}
                               </Text>
-                            </TouchableOpacity>
+                            </Pressable>
+                          </View>
+                          <View style={styles.sliderRow}>
                             <TouchableOpacity
-                              style={styles.fontStepBtn}
+                              style={[
+                                styles.flankBtn,
+                                { opacity: effectiveWordSpacing <= MIN_READER_WORD_SPACING ? 0.3 : 1 },
+                              ]}
+                              disabled={effectiveWordSpacing <= MIN_READER_WORD_SPACING}
+                              activeOpacity={0.6}
+                              hitSlop={8}
                               onPress={() => {
-                                Haptics.haptic.selection();
-                                setReaderCustomLayout(true);
-                                setReaderWordSpacing(
-                                  Math.min(MAX_READER_WORD_SPACING, readerWordSpacing + 4),
-                                );
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                                applyProjectorWord(effectiveWordSpacing - 2, false);
                               }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${t.projectorWordsShort} −`}
                             >
-                              <AppMenuIcon ios="plus" android="add" size={13} containerSize={15} weight="semibold" color={palette.fg} />
+                              <AppMenuIcon
+                                ios="minus"
+                                android="remove"
+                                color={configIconMuted}
+                                size={14}
+                                containerSize={16}
+                                weight="semibold"
+                              />
+                            </TouchableOpacity>
+                            <LiquidGlassSlider
+                              value={effectiveWordSpacing}
+                              min={MIN_READER_WORD_SPACING}
+                              max={MAX_READER_WORD_SPACING}
+                              step={1}
+                              onChange={(val) => applyProjectorWord(val, true)}
+                              scheme={palette.dark ? 'dark' : 'light'}
+                              accentColor={configAccent}
+                              trackMaxTint={configTrackMaxTint}
+                              isIOS={Platform.OS === 'ios'}
+                            />
+                            <TouchableOpacity
+                              style={[
+                                styles.flankBtn,
+                                { opacity: effectiveWordSpacing >= MAX_READER_WORD_SPACING ? 0.3 : 1 },
+                              ]}
+                              disabled={effectiveWordSpacing >= MAX_READER_WORD_SPACING}
+                              activeOpacity={0.6}
+                              hitSlop={8}
+                              onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                                applyProjectorWord(effectiveWordSpacing + 2, false);
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${t.projectorWordsShort} +`}
+                            >
+                              <AppMenuIcon
+                                ios="plus"
+                                android="add"
+                                color={configAccent}
+                                size={14}
+                                containerSize={16}
+                                weight="semibold"
+                              />
                             </TouchableOpacity>
                           </View>
                         </View>
 
-                        {/* Margins */}
-                        <View style={styles.advancedRow}>
-                          <Text style={[styles.advancedRowLabel, { color: palette.muted }]}>
-                            {t.projectorMarginsShort}
-                          </Text>
-                          <View style={[styles.advancedStepper, { backgroundColor: configTrackBg }]}>
-                            <TouchableOpacity
-                              style={styles.fontStepBtn}
+                        {/* Margins Slider */}
+                        <View style={styles.metricRowBlock}>
+                          <View style={styles.metricHeaderRow}>
+                            <Text style={[styles.metricLabel, { color: palette.muted }]} numberOfLines={1}>
+                              {t.projectorMarginsShort}
+                            </Text>
+                            <Pressable
                               onPress={() => {
+                                if (effectiveMarginOffset === DEFAULT_READER_MARGIN_OFFSET) return;
                                 Haptics.haptic.selection();
-                                setReaderCustomLayout(true);
-                                setReaderMarginOffset(
-                                  Math.max(MIN_READER_MARGIN_OFFSET, readerMarginOffset - 10),
-                                );
-                              }}
-                            >
-                              <AppMenuIcon ios="minus" android="remove" size={13} containerSize={15} weight="semibold" color={palette.fg} />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              onPress={() => {
-                                Haptics.haptic.selection();
+                                lastHapticMarginRef.current = Math.round(DEFAULT_READER_MARGIN_OFFSET / 5);
                                 setReaderMarginOffset(DEFAULT_READER_MARGIN_OFFSET);
                               }}
+                              hitSlop={8}
+                              accessibilityRole="button"
+                              accessibilityLabel={t.textSizeReset}
                             >
                               <Text
                                 style={[
-                                  styles.leadingLabel,
+                                  styles.metricValue,
                                   {
                                     color:
-                                      readerMarginOffset === DEFAULT_READER_MARGIN_OFFSET
+                                      effectiveMarginOffset === DEFAULT_READER_MARGIN_OFFSET
                                         ? palette.fg
                                         : configAccent,
                                   },
                                 ]}
                               >
-                                {readerMarginOffset > 0
-                                  ? `+${readerMarginOffset}%`
-                                  : `${readerMarginOffset}%`}
+                                {effectiveMarginOffset > 0
+                                  ? `+${effectiveMarginOffset}%`
+                                  : `${effectiveMarginOffset}%`}
                               </Text>
-                            </TouchableOpacity>
+                            </Pressable>
+                          </View>
+                          <View style={styles.sliderRow}>
                             <TouchableOpacity
-                              style={styles.fontStepBtn}
+                              style={[
+                                styles.flankBtn,
+                                { opacity: effectiveMarginOffset <= MIN_READER_MARGIN_OFFSET ? 0.3 : 1 },
+                              ]}
+                              disabled={effectiveMarginOffset <= MIN_READER_MARGIN_OFFSET}
+                              activeOpacity={0.6}
+                              hitSlop={8}
                               onPress={() => {
-                                Haptics.haptic.selection();
-                                setReaderCustomLayout(true);
-                                setReaderMarginOffset(
-                                  Math.min(MAX_READER_MARGIN_OFFSET, readerMarginOffset + 10),
-                                );
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                                applyProjectorMargin(effectiveMarginOffset - 5, false);
                               }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${t.projectorMarginsShort} −`}
                             >
-                              <AppMenuIcon ios="plus" android="add" size={13} containerSize={15} weight="semibold" color={palette.fg} />
+                              <AppMenuIcon
+                                ios="minus"
+                                android="remove"
+                                color={configIconMuted}
+                                size={14}
+                                containerSize={16}
+                                weight="semibold"
+                              />
+                            </TouchableOpacity>
+                            <LiquidGlassSlider
+                              value={effectiveMarginOffset}
+                              min={MIN_READER_MARGIN_OFFSET}
+                              max={MAX_READER_MARGIN_OFFSET}
+                              step={5}
+                              onChange={(val) => applyProjectorMargin(val, true)}
+                              scheme={palette.dark ? 'dark' : 'light'}
+                              accentColor={configAccent}
+                              trackMaxTint={configTrackMaxTint}
+                              isIOS={Platform.OS === 'ios'}
+                            />
+                            <TouchableOpacity
+                              style={[
+                                styles.flankBtn,
+                                { opacity: effectiveMarginOffset >= MAX_READER_MARGIN_OFFSET ? 0.3 : 1 },
+                              ]}
+                              disabled={effectiveMarginOffset >= MAX_READER_MARGIN_OFFSET}
+                              activeOpacity={0.6}
+                              hitSlop={8}
+                              onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                                applyProjectorMargin(effectiveMarginOffset + 5, false);
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${t.projectorMarginsShort} +`}
+                            >
+                              <AppMenuIcon
+                                ios="plus"
+                                android="add"
+                                color={configAccent}
+                                size={14}
+                                containerSize={16}
+                                weight="semibold"
+                              />
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -2962,28 +3148,8 @@ const styles = StyleSheet.create({
     ...fonts.sansSemiBold,
     fontSize: 12.5,
   },
-  advancedSteppersWrap: {
-    gap: 6,
-  },
-  advancedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  advancedRowLabel: {
-    ...fonts.sansMedium,
-    fontSize: 12,
-    flex: 1,
-  },
-  advancedStepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 11,
-    padding: 3,
-    gap: 4,
-    minWidth: 118,
-    justifyContent: 'space-between',
+  advancedSlidersWrap: {
+    gap: 8,
   },
   displayResetText: {
     ...fonts.sansSemiBold,
