@@ -810,39 +810,31 @@ export default function CustomizeReadingSheet({
               showsVerticalScrollIndicator
               indicatorStyle={previewDark ? 'white' : 'black'}
             >
-              {/* Printed-Hymnal Title Row: bold number on the left margin + hanging title */}
-              <View style={styles.previewTitleRow}>
-                <Text
-                  style={[
-                    styles.previewTitleNumber,
-                    readerFonts.title,
-                    {
-                      color: previewTitleColor,
-                      fontSize: Math.min(30, Math.max(16, Math.round(previewFontSize * 1.06))),
-                      letterSpacing: previewLetterSpacing,
-                      fontWeight: '800',
-                    },
-                  ]}
-                >
-                  {sampleNumber}
-                </Text>
-                <Text
-                  numberOfLines={2}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.72}
-                  style={[
-                    styles.previewTitle,
-                    readerFonts.title,
-                    {
-                      color: previewTitleColor,
-                      fontSize: Math.min(30, Math.max(16, Math.round(previewFontSize * 1.06))),
-                      letterSpacing: previewLetterSpacing,
-                    },
-                  ]}
-                >
-                  {sampleTitle}
-                </Text>
-              </View>
+              {/* Single-line printed-hymnal number+title ONLY in Himnario; centered title in Centrado/Bloque */}
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={previewVerseNumStyle === 'margin' ? 0.45 : 0.68}
+                style={[
+                  styles.previewTitle,
+                  previewVerseNumStyle === 'margin' && styles.previewTitleHymnal,
+                  readerFonts.title,
+                  {
+                    color: previewTitleColor,
+                    fontSize: Math.min(30, Math.max(16, Math.round(previewFontSize * 1.06))),
+                    letterSpacing: previewLetterSpacing,
+                  },
+                ]}
+              >
+                {previewVerseNumStyle === 'margin' ? (
+                  <>
+                    <Text style={styles.previewTitleInlineNum}>{`${sampleNumber}   `}</Text>
+                    {sampleTitle}
+                  </>
+                ) : (
+                  sampleTitle
+                )}
+              </Text>
               <View
                 style={
                   previewCenterBlock
@@ -2129,21 +2121,18 @@ const styles = StyleSheet.create({
     paddingBottom: 42,
     alignItems: 'center',
   },
-  previewTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 10,
+  previewTitle: {
+    textAlign: 'center',
+    marginBottom: 4,
     width: '100%',
+  },
+  previewTitleHymnal: {
+    textAlign: 'left',
     marginBottom: 8,
   },
-  previewTitleNumber: {
+  previewTitleInlineNum: {
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
-    flexShrink: 0,
-  },
-  previewTitle: {
-    textAlign: 'left',
-    flex: 1,
-    minWidth: 0,
   },
   previewLyricsColumnFull: {
     width: '100%',

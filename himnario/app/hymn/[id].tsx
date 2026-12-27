@@ -775,6 +775,15 @@ export default function HymnDetail() {
     reactToHymn(-1);
   };
 
+  const numberLabel = useCallback(
+    (h: { id: string | number; number: string | number }) =>
+      (String(h.id).startsWith('E') ? t.chorusNumberLabel : t.hymnNumberLabel).replace(
+        '{n}',
+        String(h.number),
+      ),
+    [t],
+  );
+
   const handleShare = (_h: any) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShareSheetVisible(true);
@@ -928,6 +937,7 @@ export default function HymnDetail() {
   // Proportional editorial vertical rhythm scaling smoothly across 0.85× -> 1.65× -> 2.60×
   const compactT = Math.max(0, Math.min(1, (effectiveLineHeightMultiplier - 0.85) / (1.65 - 0.85)));
   const spaciousT = Math.max(0, (effectiveLineHeightMultiplier - 1.65) / (2.6 - 1.65));
+  const numberMarginBottom = Math.round(2 + compactT * 4 + spaciousT * 4);
   const headerMarginBottom = Math.round(8 + compactT * 12 + spaciousT * 10);
   const stanzaLabelMarginBottom = Math.round(2 + compactT * 4 + spaciousT * 4);
   const stanzaMarginBottom = Math.round(8 + compactT * 14 + spaciousT * 16);
@@ -944,6 +954,7 @@ export default function HymnDetail() {
   const isBlockCentered =
     readerCustomLayout &&
     ((readerTextAlign === 'left' && readerCenterBlock) || hasMarginNumbers || hasMarginChorus);
+  const isHymnalLayout = readerCustomLayout && readerVerseNumberStyle === 'margin';
   const effectiveAlignItems = effectiveTextAlign === 'left' ? ('flex-start' as const) : ('center' as const);
   // Theme-reactive coro label colour: Sacred Ink burgundy in light, warm cream-white in dark
   const CORO_COLOR = isDarkMode ? '#FCF9F2' : '#6e1619';
@@ -1164,44 +1175,65 @@ export default function HymnDetail() {
 
       const innerContent = (
         <>
-          <View style={[styles.hymnHeader, { marginBottom: headerMarginBottom }]}>
-            <View style={styles.hymnTitleRow}>
+          <View
+            style={[
+              styles.hymnHeader,
+              isHymnalLayout && styles.hymnHeaderHymnal,
+              { marginBottom: headerMarginBottom },
+            ]}
+          >
+            {isHymnalLayout ? (
               <Text
-                style={[
-                  styles.hymnTitleNumber,
-                  readerFonts.title,
-                  {
-                    color: TITLE_COLOR,
-                    fontSize: previewTitleSize,
-                    lineHeight: Math.round(previewTitleSize * 1.18),
-                    fontWeight: '800',
-                  },
-                ]}
-              >
-                {String(localizedPreview.number)}
-              </Text>
-              <Text
-                numberOfLines={2}
+                numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.68}
+                minimumFontScale={0.45}
                 style={[
                   styles.hymnTitle,
+                  styles.hymnTitleHymnal,
                   readerFonts.title,
                   {
                     color: TITLE_COLOR,
                     fontSize: previewTitleSize,
-                    lineHeight: Math.round(previewTitleSize * 1.18),
+                    lineHeight: Math.round(previewTitleSize * 1.2),
                   },
                 ]}
               >
+                <Text style={styles.hymnTitleInlineNum}>{`${localizedPreview.number}   `}</Text>
                 {localizedPreview.title}
               </Text>
-            </View>
+            ) : (
+              <>
+                <Text
+                  style={[
+                    styles.hymnNumber,
+                    { color: theme.onSurfaceVariant, marginBottom: numberMarginBottom },
+                  ]}
+                >
+                  {numberLabel(localizedPreview)}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.58}
+                  style={[
+                    styles.hymnTitle,
+                    readerFonts.title,
+                    {
+                      color: TITLE_COLOR,
+                      fontSize: previewTitleSize,
+                      lineHeight: Math.round(previewTitleSize * 1.2),
+                    },
+                  ]}
+                >
+                  {localizedPreview.title}
+                </Text>
+              </>
+            )}
 
             {(localizedPreview.author || localizedPreview.reference) ? (
-              <View style={styles.metaRow}>
+              <View style={[styles.metaRow, isHymnalLayout && styles.metaRowHymnal]}>
                 {localizedPreview.author ? (
-                  <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
+                  <Text style={[styles.metaText, isHymnalLayout && styles.metaTextHymnal, { color: theme.onSurfaceVariant }]}>
                     {localizedPreview.author.toUpperCase()}
                   </Text>
                 ) : null}
@@ -1214,7 +1246,7 @@ export default function HymnDetail() {
                   />
                 ) : null}
                 {localizedPreview.reference ? (
-                  <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
+                  <Text style={[styles.metaText, isHymnalLayout && styles.metaTextHymnal, { color: theme.onSurfaceVariant }]}>
                     {localizedPreview.reference.toUpperCase()}
                   </Text>
                 ) : null}
@@ -1288,8 +1320,11 @@ export default function HymnDetail() {
       hymn,
       hymnLanguage,
       isBlockCentered,
+      isHymnalLayout,
       lyricFontSize,
       manualLyricFontSize,
+      numberLabel,
+      numberMarginBottom,
       readerAutoFitWidth,
       readerAvailableWidth,
       readerBoldText,
@@ -1855,45 +1890,66 @@ export default function HymnDetail() {
             scrollEventThrottle={32}
           >
           <Pressable onPress={toggleFullscreen} accessible={false} style={{ flexGrow: 1 }}>
-            {/* ─── Printed-Hymnal Title Row (Bold Number Left + Hanging Title Right) ─── */}
-            <View style={[styles.hymnHeader, { marginBottom: headerMarginBottom }]}>
-              <View style={styles.hymnTitleRow}>
+            {/* ─── Editorial Header (Printed-Hymnal single-line number+title in Himnario; centered eyebrow+title in Centrado/Bloque) ─── */}
+            <View
+              style={[
+                styles.hymnHeader,
+                isHymnalLayout && styles.hymnHeaderHymnal,
+                { marginBottom: headerMarginBottom },
+              ]}
+            >
+              {isHymnalLayout ? (
                 <Text
-                  style={[
-                    styles.hymnTitleNumber,
-                    readerFonts.title,
-                    {
-                      color: TITLE_COLOR,
-                      fontSize: activeTitleSize,
-                      lineHeight: Math.round(activeTitleSize * 1.18),
-                      fontWeight: '800',
-                    },
-                  ]}
-                >
-                  {String(hymn.number)}
-                </Text>
-                <Text
-                  numberOfLines={2}
+                  numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.68}
+                  minimumFontScale={0.45}
                   style={[
                     styles.hymnTitle,
+                    styles.hymnTitleHymnal,
                     readerFonts.title,
                     {
                       color: TITLE_COLOR,
                       fontSize: activeTitleSize,
-                      lineHeight: Math.round(activeTitleSize * 1.18),
+                      lineHeight: Math.round(activeTitleSize * 1.2),
                     },
                   ]}
                 >
+                  <Text style={styles.hymnTitleInlineNum}>{`${hymn.number}   `}</Text>
                   {hymn.title}
                 </Text>
-              </View>
+              ) : (
+                <>
+                  <Text
+                    style={[
+                      styles.hymnNumber,
+                      { color: theme.onSurfaceVariant, marginBottom: numberMarginBottom },
+                    ]}
+                  >
+                    {numberLabel(hymn)}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.58}
+                    style={[
+                      styles.hymnTitle,
+                      readerFonts.title,
+                      {
+                        color: TITLE_COLOR,
+                        fontSize: activeTitleSize,
+                        lineHeight: Math.round(activeTitleSize * 1.2),
+                      },
+                    ]}
+                  >
+                    {hymn.title}
+                  </Text>
+                </>
+              )}
 
               {(hymn.author || hymn.reference) ? (
-                <View style={styles.metaRow}>
+                <View style={[styles.metaRow, isHymnalLayout && styles.metaRowHymnal]}>
                   {hymn.author ? (
-                    <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
+                    <Text style={[styles.metaText, isHymnalLayout && styles.metaTextHymnal, { color: theme.onSurfaceVariant }]}>
                       {hymn.author.toUpperCase()}
                     </Text>
                   ) : null}
@@ -1906,7 +1962,7 @@ export default function HymnDetail() {
                     />
                   ) : null}
                   {hymn.reference ? (
-                    <Text style={[styles.metaText, { color: theme.onSurfaceVariant }]}>
+                    <Text style={[styles.metaText, isHymnalLayout && styles.metaTextHymnal, { color: theme.onSurfaceVariant }]}>
                       {hymn.reference.toUpperCase()}
                     </Text>
                   ) : null}
@@ -2873,50 +2929,63 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   hymnHeader: {
+    alignItems: 'center',
+    paddingTop: 10,
+    marginBottom: 24,
+  },
+  hymnHeaderHymnal: {
     width: '100%',
     maxWidth: 680,
     alignSelf: 'center',
     alignItems: 'flex-start',
-    paddingTop: 10,
-    marginBottom: 24,
   },
-  hymnTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 12,
-    width: '100%',
-  },
-  hymnTitleNumber: {
-    ...fonts.extraBold,
-    fontSize: 32,
-    lineHeight: 38,
-    letterSpacing: -0.4,
-    fontVariant: ['tabular-nums'],
-    flexShrink: 0,
+  hymnNumber: {
+    ...fonts.sansSemiBold,
+    fontSize: 11.5,
+    letterSpacing: 2.6,
+    paddingLeft: 2.6, // Exact compensation for iOS CoreText trailing kerning
+    textAlign: 'center',
+    marginBottom: 8,
+    opacity: 0.78,
   },
   hymnTitle: {
     ...fonts.bold,
     fontSize: 32,
     lineHeight: 38,
     letterSpacing: -0.5,
+    textAlign: 'center',
+    width: '100%',
+    maxWidth: 680,
+  },
+  hymnTitleHymnal: {
     textAlign: 'left',
-    flex: 1,
-    minWidth: 0,
+  },
+  hymnTitleInlineNum: {
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   metaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
     gap: 10,
     marginTop: 10,
+  },
+  metaRowHymnal: {
+    justifyContent: 'flex-start',
   },
   metaText: {
     ...fonts.sansMedium,
     fontSize: 11,
     letterSpacing: 1.8,
-    textAlign: 'left',
+    paddingLeft: 1.8, // Exact trailing kerning compensation
+    textAlign: 'center',
     opacity: 0.68,
+  },
+  metaTextHymnal: {
+    paddingLeft: 0,
+    textAlign: 'left',
   },
   metaDot: {
     width: 4,

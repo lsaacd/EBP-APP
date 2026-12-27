@@ -327,6 +327,7 @@
     const hymn = window.EBPApp?.getCurrentHymn?.();
     if (!hymn || !hymn.lyrics) {
       return {
+        eyebrow: c.fallbackEyebrow,
         number: '111',
         title: c.fallbackTitle,
         stanzas: c.fallbackStanzas,
@@ -346,7 +347,10 @@
         text: m ? block.replace(coro, '').trim() : block,
       };
     });
+    const isChorus = String(hymn.id || '').startsWith('E');
+    const eyebrow = `${isChorus ? 'ESTRIBILLO' : 'HIMNO'} ${hymn.number ?? ''}`.trim();
     return {
+      eyebrow,
       number: String(hymn.number ?? ''),
       title: hymn.title || c.fallbackTitle,
       stanzas: stanzas.length ? stanzas : c.fallbackStanzas,
@@ -655,6 +659,7 @@
           <section class="cr-preview-desk" id="cr-preview-desk" aria-label="Vista previa en vivo">
             <div class="cr-preview-stage" id="cr-preview-stage">
               <div class="cr-preview-canvas" id="cr-preview-canvas">
+                <p class="cr-preview-eyebrow" id="cr-preview-eyebrow"></p>
                 <div class="cr-preview-title-row" id="cr-preview-title-row">
                   <span class="cr-preview-num" id="cr-preview-num"></span>
                   <h3 class="cr-preview-hymn-title" id="cr-preview-title"></h3>
@@ -1053,12 +1058,13 @@
     const sample = extractPreviewSample();
     dialog.querySelector('#cr-subtitle').textContent = `${sample.title} · ${paperName} · ${fontDisplayName}`;
 
+    const previewEyebrowEl = dialog.querySelector('#cr-preview-eyebrow');
     const previewTitleRowEl = dialog.querySelector('#cr-preview-title-row');
     const previewNumEl = dialog.querySelector('#cr-preview-num');
     const previewTitleEl = dialog.querySelector('#cr-preview-title');
     const stanzasWrap = dialog.querySelector('#cr-preview-stanzas');
 
-    const sampleKey = `${lang}|${sample.number}|${sample.title}|${sample.stanzas.length}`;
+    const sampleKey = `${lang}|${sample.eyebrow}|${sample.number}|${sample.title}|${sample.stanzas.length}`;
     if (lastSampleKey !== sampleKey) {
       lastSampleKey = sampleKey;
       stanzasWrap.replaceChildren();
@@ -1146,24 +1152,46 @@
     const ratioLeading = (activeLeading - LIMITS.minLeading) / (LIMITS.maxLeading - LIMITS.minLeading);
     const stanzaGapPx = Math.round((8 + ratioLeading * 34) * Math.max(0.55, Math.min(1.25, previewPx / 21)));
 
-    const titleFontSize = isDesktop
-      ? `${clamp(Math.round(previewPx * 1.24), 21, 34)}px`
-      : `${clamp(Math.round(previewPx * 1.12), 17, 25)}px`;
+    const isPreviewHymnal = activeVerseNumStyle === 'margin';
+    const baseTitlePx = isDesktop
+      ? clamp(Math.round(previewPx * 1.24), 21, 34)
+      : clamp(Math.round(previewPx * 1.12), 17, 25);
+    if (previewEyebrowEl) {
+      previewEyebrowEl.textContent = sample.eyebrow;
+      previewEyebrowEl.hidden = isPreviewHymnal;
+    }
     if (previewTitleRowEl) {
-      previewTitleRowEl.style.maxWidth = stanzasMaxW;
+      previewTitleRowEl.classList.toggle('is-hymnal', isPreviewHymnal);
+      previewTitleRowEl.style.maxWidth = isPreviewHymnal ? stanzasMaxW : '560px';
     }
     if (previewNumEl) {
+      previewNumEl.hidden = !isPreviewHymnal;
       previewNumEl.textContent = sample.number;
       previewNumEl.style.fontFamily = fontObj.stack;
-      previewNumEl.style.fontSize = titleFontSize;
+      previewNumEl.style.fontSize = `${baseTitlePx}px`;
       previewNumEl.style.fontWeight = '800';
       previewNumEl.style.letterSpacing = `${activeLetterEm}em`;
     }
     previewTitleEl.textContent = sample.title;
     previewTitleEl.style.fontFamily = fontObj.stack;
-    previewTitleEl.style.fontSize = titleFontSize;
+    previewTitleEl.style.fontSize = `${baseTitlePx}px`;
     previewTitleEl.style.fontWeight = draft.boldText ? '800' : '700';
     previewTitleEl.style.letterSpacing = `${activeLetterEm}em`;
+
+    if (isPreviewHymnal && previewTitleRowEl) {
+      const availRowW = previewTitleRowEl.clientWidth || Math.max(180, (previewCanvasEl?.clientWidth || (isDesktop ? 540 : 360)) - 68);
+      if (availRowW > 100 && previewTitleRowEl.scrollWidth > availRowW + 1) {
+        let fitPx = Math.max(11, Math.floor(baseTitlePx * (availRowW / Math.max(previewTitleRowEl.scrollWidth, 1))));
+        if (previewNumEl) previewNumEl.style.fontSize = `${fitPx}px`;
+        previewTitleEl.style.fontSize = `${fitPx}px`;
+        let guard = 0;
+        while (previewTitleRowEl.scrollWidth > availRowW + 1 && fitPx > 11 && guard++ < 24) {
+          fitPx -= 1;
+          if (previewNumEl) previewNumEl.style.fontSize = `${fitPx}px`;
+          previewTitleEl.style.fontSize = `${fitPx}px`;
+        }
+      }
+    }
 
     stanzasWrap.classList.toggle('is-center-block', activeCenterBlock);
     stanzasWrap.classList.toggle('is-verse-margin', activeVerseNumStyle === 'margin');
