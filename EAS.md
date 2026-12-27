@@ -1,5 +1,22 @@
 # Native builds and updates
 
+## December 27, 2026 — Church Pin Dot Contrast, Form Pills & Phone Preservation (`2.1.0-sdk58-2` iOS OTA #8, Worker `dd563d52`) + 28 New Hymn Audios (`683` Total) & Lyric Fixes for `v2.0.0` (`2.0.0-sdk58-1` iOS OTA #13 & Android OTA #9)
+
+- **Changes (`760389c` for `v2.1.0` + Worker; isolated `2.0.0-sdk58-1` worktree for `v2.0.0`):**
+  - **Map Crosshair Pin Dot (`himnario/app/churches.tsx`):** Locked the pin-picker anchor dot to Sacred Ink crimson (`#8B1E24`, `12×12`) with a `2.5px` `#FFFFFF` ring and drop shadow so it remains clearly visible on light/standard, dark, and satellite maps in both Light and Dark Mode.
+  - **Church Form Pills & Simpler Layout (`himnario/app/churches.tsx`, `himnario/context/LanguageContext.tsx`):** Fixed clipped top jump pills via `flexShrink: 0` + `minHeight: 34` with active tap/scroll highlighting, collapsed the 5 manual address inputs, search box, and admin coordinates paste toggle behind a clean `Editar dirección` toggle whenever a location is already set, and hid redundant `"Se mostrará como:"` previews when identical to the entered name.
+  - **Submitted Phone Preservation (`workers/ebp-auth-sync/community.js`, `himnario/app/churches.tsx`, `himnario/components/screens/ModerationScreen.{ios,android}.tsx`, `scripts/test-web-forms.cjs`):** Legacy `v2.0.0` `POST /churches/submit` requests (omitting `publicPhone`) now auto-promote a valid phone in `contactInfo` to `public_phone` (keeping emails and `v2.1.0` explicit `publicPhone: null` private); `PUT /mod/churches/:id` preserves existing `contact_info` when omitted; Admin `Editar iglesia` and iOS/Android Moderation cards now display submitted `contactInfo` with a 1-tap `Usar como teléfono público` action.
+  - **Live `v2.0.0` Audio & Lyric Parity (`2.0.0-sdk58-1`):** Backported all 28 new Cloudflare R2 audios (`655 → 683` in `audioRegistry.native.ts`), 612 trimmed `v2` revisions with safe 2-worker throttled `offline-audio.ts`, and verified lyric fixes (`#63`, `E14`/`E21` sung refrains, `E24`/`#284` `Todo Poderoso`, `#274` `/:/` chorus marks) onto the isolated `aa2ce66` + OTA #11 `2.0.0` base.
+- **Published:**
+  - **Cloudflare Worker (`ebp-himnario-sync`):** Deployed Version **`dd563d52-b86a-47a0-bf4c-8577e45b3d7c`** (`https://ebp-himnario-sync.himnario.workers.dev`, `GET /churches` verified `200 OK`).
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #8 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-2"` — Build #54; `2.0.0-sdk58-1` & `2.1.0-sdk58-1` untouched):**
+    - **Update ID:** `01a2b759-12cf-7d45-a948-34ea9bc7e072` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/0324442e-1e22-4fc6-afd5-235ca885400a`, group `0324442e-1e22-4fc6-afd5-235ca885400a`, commit `760389c`)
+  - **Live App Store SDK 58 `2.0.0` iOS OTA #13 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.0.0-sdk58-1"` — Build #49; isolated detached worktree from `aa2ce66` + OTA #11 backports + `683` audios + lyric fixes):**
+    - **Update ID:** `01a2b75b-9566-7462-a513-2fdd758a1d09` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/1ec6b2aa-5f35-478c-9dc8-8bcdc279f558`, group `1ec6b2aa-5f35-478c-9dc8-8bcdc279f558`)
+  - **Live Google Play SDK 58 `2.0.0` Android OTA #9 (`--branch production --environment production --platform android`, `runtimeVersion: "2.0.0-sdk58-1"` — `versionCode 5`; same isolated `2.0.0` worktree):**
+    - **Update ID:** `01a2b75c-c20b-7de0-8dd0-f1ebb1f3bd9b` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/58bbfc28-9a15-4645-8f5d-891942ab7f0f`, group `58bbfc28-9a15-4645-8f5d-891942ab7f0f`)
+- **Verification:** `tsc --noEmit` (`0` errors on both `main` and isolated `2.0.0` worktree), `eslint --quiet` (`0` errors), `test-web-forms.cjs` (`10/10`), core `node --test` suites (`107/107`), `audit-secrets.py` (`0` findings), and Metro exports (`2.1.0` iOS `2,707` modules / `8.6 MB` HBC / `144` assets; `2.0.0` iOS `2,655` modules / `132` assets + Android `2,724` modules / `7.9 MB` HBC / `112` assets).
+
 ## December 25, 2026 — 4.5s (`4500 ms`) Splash Lapse & Post-Splash Timer Sync (`2.1.0-sdk58-2` iOS OTA #7)
 
 - **Changes (`himnario/components/LaunchSplashOverlay.tsx`, `himnario/app/_layout.tsx`, `himnario/components/AppIntentHandler.tsx`, commit `74de0a6`):**
