@@ -45,11 +45,11 @@ window.EBPAudio = {
     const prefetchEl = typeof Audio !== 'undefined' ? new Audio() : null;
     if (prefetchEl) prefetchEl.preload = 'auto';
 
-    function audioUrlFor(h) {
+    function audioUrlFor(h, { bypassRev = false } = {}) {
       const rawBase = window.EBP_AUDIO_BASE_URL || '/audio/';
       const base = new URL(rawBase.endsWith('/') ? rawBase : `${rawBase}/`, location.origin).href;
       const url = new URL(encodeURIComponent(h.audioFile), base);
-      if (AUDIO_ASSET_REV > 1 && /^https?:/i.test(rawBase)) {
+      if (!bypassRev && AUDIO_ASSET_REV > 1 && /^https?:/i.test(rawBase)) {
         url.searchParams.set('v', String(AUDIO_ASSET_REV));
       }
       return url.href;
@@ -764,12 +764,23 @@ window.EBPAudio = {
       if (ids) queue = [...new Set(ids)].filter(x => byId.get(x)?.hasAudio);
       if (!queue.includes(id)) queue = [id];
 
-      if (current !== id) {
+      const needsReload =
+        current !== id ||
+        Boolean(audio.error) ||
+        !audio.currentSrc ||
+        audio.networkState === HTMLMediaElement.NETWORK_NO_SOURCE;
+
+      if (needsReload) {
         audio.pause();
         current = id;
-        audio.src = audioUrlFor(h);
+        const targetUrl = audioUrlFor(h);
+        const sameSrc = audio.src === targetUrl;
+        audio.src = targetUrl;
         audio.playbackRate = playbackRate;
-        audio.load();
+        // Setting audio.src already runs the HTML5 resource load; calling load()
+        // right after can race with play() in Safari. Only call load() when retrying
+        // the exact same URL after an earlier error.
+        if (sameSrc) audio.load();
         seek.value = '0';
         progFill.style.setProperty('--seek-progress', '0%');
         seek.disabled = true;
@@ -789,18 +800,41 @@ window.EBPAudio = {
 
       sync();
       syncTime();
-      try {
+      const attemptPlay = async () => {
         await audio.play();
         if (version !== playVersion) return false;
+        message.textContent = '';
+        const errBanner = $('audio-error');
+        if (errBanner) errBanner.hidden = true;
         audio.playbackRate = playbackRate;
         sync();
         scheduleWebPrefetch(id);
         return true;
+      };
+      try {
+        return await attemptPlay();
       } catch (e) {
         if (version !== playVersion || e.name === 'AbortError') return false;
-        message.textContent = e.name === 'NotAllowedError'
-          ? 'Pulsa reproducir para escuchar.'
-          : 'No se pudo reproducir la grabación. Intenta de nuevo.';
+        if (e.name === 'NotAllowedError') {
+          message.textContent = 'Pulsa reproducir para escuchar.';
+          sync();
+          return false;
+        }
+        // Retry once cleanly with the unversioned R2 URL in case Safari/CDN had a
+        // transient range hiccup or stale cached response on ?v=2.
+        const fallbackUrl = audioUrlFor(h, { bypassRev: true });
+        if (version === playVersion && fallbackUrl) {
+          try {
+            const sameFallback = audio.src === fallbackUrl;
+            audio.src = fallbackUrl;
+            audio.playbackRate = playbackRate;
+            if (sameFallback) audio.load();
+            return await attemptPlay();
+          } catch (retryErr) {
+            if (version !== playVersion || retryErr.name === 'AbortError') return false;
+          }
+        }
+        message.textContent = 'No se pudo reproducir la grabación. Intenta de nuevo.';
         sync();
         return false;
       }

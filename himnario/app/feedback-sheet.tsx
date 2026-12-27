@@ -102,12 +102,24 @@ export default function FeedbackSheetScreen() {
       found = ALL_HYMNS.find((h) => String(h.id) === hymnIdParam);
     }
     if (!found && hymnNumber) {
-      found =
-        hymnsData.find((h: any) => String(h.number) === hymnNumber) ??
-        estribillosData.find((h: any) => String(h.number) === hymnNumber);
+      const hymnMatch = hymnsData.find((h: any) => String(h.number) === hymnNumber);
+      const chorusMatch = estribillosData.find((h: any) => String(h.number) === hymnNumber);
+      if (hymnTitle && chorusMatch) {
+        const norm = (v: string) =>
+          v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        const target = norm(hymnTitle);
+        const chorusTitle = norm(String(chorusMatch.title || ''));
+        const hymnTitleNorm = norm(String(hymnMatch?.title || ''));
+        if (chorusTitle && chorusTitle === target && hymnTitleNorm !== target) {
+          found = chorusMatch;
+        }
+      }
+      if (!found) {
+        found = hymnMatch ?? chorusMatch;
+      }
     }
     return found ? getLocalizedHymn(found, hymnLanguage) : undefined;
-  }, [hymnIdParam, hymnLanguage, hymnNumber, isHymnContext]);
+  }, [hymnIdParam, hymnLanguage, hymnNumber, hymnTitle, isHymnContext]);
 
   const effectiveHymnId = resolvedHymn ? String(resolvedHymn.id) : hymnIdParam;
   const isEstribillo = effectiveHymnId.startsWith('E');

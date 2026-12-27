@@ -895,17 +895,54 @@
     return hymnLookupMap;
   }
 
+  function normalizeHymnTitle(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
   function lookupHymn(rawRef) {
     if (!rawRef) return null;
-    let s = String(rawRef).trim();
-    if (!s) return null;
-    s = s.replace(/^(?:hymn|himno|estribillo|chorus)\s*[:#-]?\s*/i, '').replace(/^#/, '').trim();
-    const m = s.match(/^(E)?\s*(\d{1,4})(?:\s*[- ]?\s*([AB]))?\b/i);
+    const raw = String(rawRef).trim();
+    if (!raw) return null;
+    const explicitChorusWord = /^(?:estribillo|est\.?|corito|chorus)\b/i.test(raw);
+    const s = raw
+      .replace(/^(?:hymn|himno|estribillo|est\.?|corito|chorus)\s*[:#-]?\s*/i, '')
+      .replace(/^#/, '')
+      .trim();
+    const m = s.match(/^(E)?\s*(\d{1,4})(?:\s*[- ]?\s*([AB]))?\b(.*)$/i);
     if (!m) return null;
-    const id = `${m[1] ? 'E' : ''}${Number(m[2])}${m[3] ? ` ${m[3].toUpperCase()}` : ''}`;
+    const numPart = `${Number(m[2])}${m[3] ? ` ${m[3].toUpperCase()}` : ''}`;
+    let isChorus = Boolean(m[1]) || explicitChorusWord;
     const map = getHymnMap();
+
+    // Legacy v2.0.0 mobile reports formatted estribillos without the "E" prefix
+    // (e.g. "#18 · El Espíritu De Dios Está En Este Lugar"). When a trailing title
+    // is present, disambiguate between Hymn #N and Estribillo EN by title match.
+    const trailingTitle = normalizeHymnTitle((m[4] || '').replace(/^[\s·—–:\-]+/, ''));
+    if (!isChorus && trailingTitle.length >= 4 && map) {
+      const hymnCandidate = map.get(numPart.toUpperCase()) || null;
+      const chorusCandidate = map.get(`E${numPart}`.toUpperCase()) || null;
+      if (chorusCandidate) {
+        const hymnNorm = normalizeHymnTitle(hymnCandidate?.title);
+        const chorusNorm = normalizeHymnTitle(chorusCandidate.title);
+        const matchesChorus =
+          Boolean(chorusNorm) &&
+          (chorusNorm.includes(trailingTitle) || trailingTitle.includes(chorusNorm));
+        const matchesHymn =
+          Boolean(hymnNorm) &&
+          (hymnNorm.includes(trailingTitle) || trailingTitle.includes(hymnNorm));
+        if (matchesChorus && !matchesHymn) {
+          isChorus = true;
+        }
+      }
+    }
+
+    const id = `${isChorus ? 'E' : ''}${numPart}`;
     const h = map?.get(id.toUpperCase()) || null;
-    const isChorus = id.startsWith('E');
     const numStr = isChorus ? id.slice(1) : id;
     const prefix = getLang() === 'en' ? (isChorus ? 'Chorus' : 'Hymn') : (isChorus ? 'Estribillo' : 'Himno');
     return {
