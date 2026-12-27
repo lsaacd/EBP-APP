@@ -1,5 +1,20 @@
 # Native builds and updates
 
+## December 27, 2026 — Hymn #622 (*Jesús Es Mi Refugio*) Missing Estrofa 3 Ending & Estrofa 4 Fix Across `v2.1.0`, `v2.0.0` & Web (`2.1.0-sdk58-3` iOS OTA #1, `2.0.0-sdk58-1` iOS OTA #14 & Android OTA #10, Pages `v72`)
+
+- **Changes (reported via App Feedback `1a2b8dbd11f5fa89` from iOS `v2.0.0`, verified against printed hymnal pp. 521–522; commit `87e7ccb`):**
+  - Completed Hymn #622 (*Jesús Es Mi Refugio*) Estrofa 3 (added final 3 lines: *"Jesús es el Amigo, / Jesús es el Amigo / De la humanidad."*) and added the complete missing Estrofa 4 (*"Jesús está llamando / Él es el Capitán … Su voz te dice, ven."*) in Spanish ([himnario/data/alabanzasPaginas.js](himnario/data/alabanzasPaginas.js)) and matching English ([himnario/data/alabanzasEnglish.ts](himnario/data/alabanzasEnglish.ts)).
+  - Regenerated `docs/data/hymns-data.js`, `docs/hymn/622/index.html`, and `docs/himno/622/index.html`, and bumped `/data/hymns-data.js?v=20261227-v72` across `docs/{index,login,comunidad/index}.html`.
+- **Published:**
+  - **Cloudflare Pages (`ebp-himnario` → `https://himnarioebp.com/`, `v72`, `-SkipAudioUpload`):** Deploy **`6768b4e5`** (`https://6768b4e5.ebp-himnario.pages.dev`, verified live `200 OK` on `/hymn/622/`).
+  - **TestFlight SDK 58 `2.1.0` iOS OTA #1 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-3"` — Build #56):**
+    - **Update ID:** `01a2b97f-6c5e-7848-bdcb-2ca994575997` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/1c666a76-ee2b-43ef-a56e-1deefbb87072`, group `1c666a76-ee2b-43ef-a56e-1deefbb87072`, commit `87e7ccb`)
+  - **Live App Store SDK 58 `2.0.0` iOS OTA #14 (`--branch production --environment production --platform ios`, `runtimeVersion: "2.0.0-sdk58-1"` — Build #49; isolated detached worktree from `aa2ce66` + OTA #11 backports + `683` audios + all lyric fixes incl. #622):**
+    - **Update ID:** `01a2b980-9b59-79ef-aca7-d8e18071844e` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/3cf1d91b-6724-48da-b195-7579200679df`, group `3cf1d91b-6724-48da-b195-7579200679df`)
+  - **Live Google Play SDK 58 `2.0.0` Android OTA #10 (`--branch production --environment production --platform android`, `runtimeVersion: "2.0.0-sdk58-1"` — `versionCode 5`; same isolated `2.0.0` worktree):**
+    - **Update ID:** `01a2b981-8ffe-7a67-80fe-787c136c6f63` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/378492ca-e917-48c9-9bdb-717fd30c920c`, group `378492ca-e917-48c9-9bdb-717fd30c920c`)
+- **Verification:** `tsc --noEmit` (`0` errors on both `main` and isolated `2.0.0` worktree), `test-web-search.js` (`761/761`), `audit-secrets.py` (`0` findings across `3,576` files), live Pages `/hymn/622/` `200 OK` smoke check, and clean Metro exports (`2.1.0` iOS `2,702` modules / `138` assets; `2.0.0` iOS `2,655` modules / `131` assets + Android `2,724` modules / `112` assets).
+
 ## December 27, 2026 — iOS `v2.1.0` Native Build #56 (`2.1.0-sdk58-3`, Native `ReaderOrientation` for Hymns & Proyector + Swipe-Down Snackbar + OTA #10–#14 Baked In)
 
 - **EAS iOS Production Build #56 (`2.1.0`, runtime `2.1.0-sdk58-3`, Xcode 27 / Expo SDK 58) — `FINISHED` & Submitted to TestFlight (`EAS_NO_VCS=1`):**
