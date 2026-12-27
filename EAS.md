@@ -1,5 +1,17 @@
 # Native builds and updates
 
+## December 27, 2026 — iOS `v2.1.0` Native Build #56 (`2.1.0-sdk58-3`, Native `ReaderOrientation` for Hymns & Proyector + Swipe-Down Snackbar + OTA #10–#14 Baked In)
+
+- **EAS iOS Production Build #56 (`2.1.0`, runtime `2.1.0-sdk58-3`, Xcode 27 / Expo SDK 58) — `FINISHED` & Submitted to TestFlight (`EAS_NO_VCS=1`):**
+  - **Build ID:** `fb75aa43-6566-4e6e-9a13-a6c18afb9c8e` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/fb75aa43-6566-4e6e-9a13-a6c18afb9c8e`, commit `4969eeb`)
+  - **Auto-Submission ID (TestFlight / App Store Connect):** `7885554c-b943-4626-ac48-90658ba1ca5c` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/submissions/7885554c-b943-4626-ac48-90658ba1ca5c`) — **do not run manual `eas submit`**.
+  - **Bundled Native & UI Changes (`4d94246`..`4969eeb` + OTA #10–#14):**
+    - **New Local Native Module (`himnario/modules/reader-orientation/`):** Minimal, crash-free Swift (`ReaderOrientationAppDelegate.swift` + `ReaderOrientationModule.swift`) and Kotlin (`ReaderOrientationModule.kt`) per-screen orientation controller using iOS 16+ `UIWindowScene.requestGeometryUpdate` + `setNeedsUpdateOfSupportedInterfaceOrientations` and Android `Activity.requestedOrientation`. Replaced and uninstalled `expo-screen-orientation` (eliminating `EXScreenOrientationRegistry` crashes and `ExpoAppDelegateSubscriber` mask intersection). Keeps iPhone strictly portrait everywhere outside focused Hymns/Proyector while leaving iPad `.all` for Split View / Apple Review compliance.
+    - **True Native Sideways Hymns & Proyector (`app/hymn/[id].tsx`, `components/TextSizeSheet.tsx`, `components/ProjectorModal.tsx`, `app/_layout.tsx`, `context/LanguageContext.tsx`):** When `Modo horizontal en himnos` is toggled ON, focused hymns auto-rotate natively when physically tilted or switching back from a sideways Bible/notes app, plus provide a 1-tap `rotate.right` / `180°` / `Vertical` control that works even when iOS Rotation Lock is ON; `TextSizeSheet` adapts its compact 3-column horizontal layout cleanly in native landscape; `MiniPlayer` clears landscape safe-area insets; `ProjectorModal` upgraded to native rotation on both iOS and Android (`supportedOrientations` expanded to portrait + landscape).
+    - **Swipe-Down Modal Snackbar (`4d94246`, `ToastCapsule.tsx`, `AddHymnsPickerModal.tsx`, `AddToPlaylistModal.tsx`):** 120 Hz Reanimated `Gesture.Pan()` downward swipe-to-dismiss on inline `Agregado`/`Eliminado` Undo snackbars while yielding taps to `Deshacer`.
+    - **All Build #54 OTA #10–#14 refinements baked in:** 4-tab bar (`Iglesia` + `⚙️ Ajustes` merge), `1 línea` label, centered single-line `Himnario` title, aligned `Coro` gutter, `Iglesia` title descender fix, and black hymnal cover dark-mode halo fix.
+- **Verification:** `npx expo-modules-autolinking resolve --platform ios|android`, `npx expo config --type introspect` (`runtimeVersion=2.1.0-sdk58-3`, `EXDefaultScreenOrientationMask` cleared, landscape orientations enabled), `tsc --noEmit` (`0`), `eslint --quiet` (`0`), all 22 `scripts/test-*.cjs` suites + `761/761` `test-web-search.js` passed, `audit-secrets.py` (`0` findings), and clean Xcode 27 EAS cloud archive + App Store Connect submission.
+
 ## December 27, 2026 — Projector Sliders, Modern SF Pro Iglesia Hero, Liquid Glass Prev/Next Hymn Pills & Printed-Hymnal Title Header (`2.1.0-sdk58-2` iOS OTA #9 & Cloudflare Pages `v69`)
 
 - **Changes (commits `8c7a0ad`, `dd58307`, `695e055`, `3fefb48`):**
