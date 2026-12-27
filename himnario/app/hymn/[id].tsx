@@ -588,7 +588,7 @@ export default function HymnDetail() {
         ANDROID_BOTTOM_BAR_HEIGHT +
         (miniPlayerVisible ? resolvedMiniPlayerHeight : 0)
       : Math.max(insets.bottom, 22) + (miniPlayerVisible ? 55 + resolvedMiniPlayerHeight : 54);
-  const navBtnBottom = dockTop + 4;
+  const navBtnBottom = dockTop + 8;
 
   const hymnAudio = (h: any) => hasHymnAudio(String(h?.id ?? ''));
 
@@ -2412,47 +2412,93 @@ export default function HymnDetail() {
         </Animated.View>
       )}
 
-      {/* ── Prev / Next hymn navigation buttons (smoothly fade with Fullscreen Focus) ── */}
+      {/* ── Prev / Next hymn Liquid Glass navigation pills (fade smoothly in Fullscreen Focus) ── */}
       {!isPreview && (prevHymn || nextHymn) ? (
         <Animated.View
           pointerEvents={isFullscreen ? 'none' : 'box-none'}
           style={[StyleSheet.absoluteFill, fsBottomAnimStyle]}
         >
           {prevHymn ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t.projectorPrev}
-              style={({ pressed }) => [
-                styles.hymnNavBtn,
+            <GlassSurface
+              intensity={62}
+              isInteractive
+              glassEffectStyle="regular"
+              tonalColor={theme.surfaceVariants.containerLow}
+              style={[
+                styles.hymnNavPill,
                 styles.hymnNavBtnLeft,
-                { bottom: navBtnBottom, opacity: pressed ? 0.35 : 0.55 },
+                {
+                  bottom: navBtnBottom,
+                  shadowColor: '#000000',
+                  borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)',
+                },
               ]}
-              onPress={goToPrev}
-              hitSlop={{ top: 14, bottom: 12, left: 14, right: 14 }}
             >
-              <MaterialIcons name="chevron-left" size={20} color={theme.onSurfaceVariant} />
-              <Text style={[styles.hymnNavBtnText, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
-                {prevHymn.number}
-              </Text>
-            </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.projectorPrev}
+                style={({ pressed }) => [
+                  styles.hymnNavPillHit,
+                  styles.hymnNavPillHitLeft,
+                  pressed && { opacity: 0.65 },
+                ]}
+                onPress={goToPrev}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <AppMenuIcon
+                  ios="chevron.left"
+                  android="chevron-left"
+                  size={13}
+                  containerSize={15}
+                  weight="semibold"
+                  color={theme.primary}
+                />
+                <Text style={[styles.hymnNavBtnText, { color: theme.onSurface }]} numberOfLines={1}>
+                  {prevHymn.number}
+                </Text>
+              </Pressable>
+            </GlassSurface>
           ) : null}
           {nextHymn ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t.projectorNext}
-              style={({ pressed }) => [
-                styles.hymnNavBtn,
+            <GlassSurface
+              intensity={62}
+              isInteractive
+              glassEffectStyle="regular"
+              tonalColor={theme.surfaceVariants.containerLow}
+              style={[
+                styles.hymnNavPill,
                 styles.hymnNavBtnRight,
-                { bottom: navBtnBottom, opacity: pressed ? 0.35 : 0.55 },
+                {
+                  bottom: navBtnBottom,
+                  shadowColor: '#000000',
+                  borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)',
+                },
               ]}
-              onPress={goToNext}
-              hitSlop={{ top: 14, bottom: 12, left: 14, right: 14 }}
             >
-              <Text style={[styles.hymnNavBtnText, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
-                {nextHymn.number}
-              </Text>
-              <MaterialIcons name="chevron-right" size={20} color={theme.onSurfaceVariant} />
-            </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.projectorNext}
+                style={({ pressed }) => [
+                  styles.hymnNavPillHit,
+                  styles.hymnNavPillHitRight,
+                  pressed && { opacity: 0.65 },
+                ]}
+                onPress={goToNext}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Text style={[styles.hymnNavBtnText, { color: theme.onSurface }]} numberOfLines={1}>
+                  {nextHymn.number}
+                </Text>
+                <AppMenuIcon
+                  ios="chevron.right"
+                  android="chevron-right"
+                  size={13}
+                  containerSize={15}
+                  weight="semibold"
+                  color={theme.primary}
+                />
+              </Pressable>
+            </GlassSurface>
           ) : null}
         </Animated.View>
       ) : null}
@@ -2526,24 +2572,40 @@ const styles = StyleSheet.create({
   previewTransparent: { backgroundColor: 'transparent' },
   container: { flex: 1 },
 
-  // Prev / Next hymn tappable navigation buttons
-  hymnNavBtn: {
+  // Prev / Next hymn Liquid Glass floating pills
+  hymnNavPill: {
     position: 'absolute',
     bottom: 100,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: Platform.OS === 'ios' ? 0 : StyleSheet.hairlineWidth,
+    zIndex: 55,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  hymnNavBtnLeft: { left: 16 },
+  hymnNavBtnRight: { right: 16 },
+  hymnNavPillHit: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    paddingVertical: 2,
-    paddingHorizontal: 6,
-    zIndex: 55,
-    opacity: 0.55,
+    justifyContent: 'center',
+    gap: 3,
   },
-  hymnNavBtnLeft: { left: 8 },
-  hymnNavBtnRight: { right: 8 },
+  hymnNavPillHitLeft: {
+    paddingLeft: 10,
+    paddingRight: 13,
+  },
+  hymnNavPillHitRight: {
+    paddingLeft: 13,
+    paddingRight: 10,
+  },
   hymnNavBtnText: {
-    ...fonts.sansBold,
-    fontSize: 13,
-    letterSpacing: 0.3,
+    ...fonts.sansSemiBold,
+    fontSize: 13.5,
+    letterSpacing: 0.15,
     fontVariant: ['tabular-nums'],
   },
   // Floating Transparent 3-Zone Header (overlaid over full-bleed lyrics canvas)
