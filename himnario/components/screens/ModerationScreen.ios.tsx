@@ -1106,6 +1106,17 @@ export default function ModerationScreenIOS({
                             .join(' · ')}
                         </Text>
                       ) : null}
+                      {ch.contactInfo && ch.contactInfo.trim() !== (ch.publicPhone || '').trim() ? (
+                        <Text
+                          modifiers={[
+                            font({ textStyle: 'caption' }),
+                            foregroundStyle(secondaryStyle),
+                            lineLimit(2),
+                          ]}
+                        >
+                          {`${t.modPrivateContactPrefix}: ${ch.contactInfo}`}
+                        </Text>
+                      ) : null}
                       <HStack alignment="center" spacing={8} modifiers={[padding({ top: 4 })]}>
                         <Button
                           modifiers={[

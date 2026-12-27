@@ -401,6 +401,10 @@ export default function ChurchesScreen() {
   const [formError, setFormError] = useState("");
   const [showAddressFields, setShowAddressFields] = useState(false);
   const [showCoordsInput, setShowCoordsInput] = useState(false);
+  const [activeJumpSection, setActiveJumpSection] = useState<
+    "location" | "schedule" | "contact" | "photos"
+  >("location");
+  const editingHasContactInfoRef = useRef(false);
   const [secScheduleOpen, setSecScheduleOpen] = useState(false);
   const [secContactOpen, setSecContactOpen] = useState(false);
   const [secPhotosOpen, setSecPhotosOpen] = useState(false);
@@ -1305,6 +1309,8 @@ export default function ChurchesScreen() {
 
   const resetFormFields = useCallback(() => {
     initialEditSnapshotRef.current = null;
+    editingHasContactInfoRef.current = false;
+    setActiveJumpSection("location");
     setEditingChurch(null);
     setSuggestUpdateChurch(null);
     setFormName("");
@@ -1388,6 +1394,8 @@ export default function ChurchesScreen() {
     };
     setSuggestUpdateChurch(null);
     setEditingChurch(church);
+    editingHasContactInfoRef.current = church.contactInfo !== undefined;
+    setActiveJumpSection("location");
     setFormName(church.name || "");
     // The field holds only the name; "SDD Hno" is added when it is shown.
     setFormPastor(initialPastor);
@@ -1410,7 +1418,7 @@ export default function ChurchesScreen() {
     setFormUpdateReason("");
     setFormPhotosMode("keep");
     setFormError("");
-    setShowAddressFields(true);
+    setShowAddressFields(false);
     setShowCoordsInput(false);
     setSecScheduleOpen(true);
     setSecContactOpen(true);
@@ -1466,6 +1474,8 @@ export default function ChurchesScreen() {
     };
     setEditingChurch(null);
     setSuggestUpdateChurch(church);
+    editingHasContactInfoRef.current = false;
+    setActiveJumpSection("location");
     setFormName(church.name || "");
     setFormPastor(initialPastor);
     setFormAddress(church.address || "");
@@ -1487,7 +1497,7 @@ export default function ChurchesScreen() {
     setFormUpdateReason("");
     setFormPhotosMode("keep");
     setFormError("");
-    setShowAddressFields(true);
+    setShowAddressFields(false);
     setShowCoordsInput(false);
     setSecScheduleOpen(true);
     setSecContactOpen(true);
@@ -1699,7 +1709,6 @@ export default function ChurchesScreen() {
       lastPastedCoordsRef.current = formatted;
       setFormCoordsInput(formatted);
       setLocationChanged(true);
-      setShowAddressFields(true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showFormToast(
         t.churchLocationUpdatedToast,
@@ -1740,7 +1749,6 @@ export default function ChurchesScreen() {
       lastPastedCoordsRef.current = formatted;
       setFormCoordsInput(formatted);
       setLocationChanged(true);
-      setShowAddressFields(true);
       setFormAddrSearch("");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showFormToast(
@@ -1918,6 +1926,8 @@ export default function ChurchesScreen() {
         return;
       }
 
+      const includeContactInfo =
+        !(isAdmin && editingChurch && !editingHasContactInfoRef.current && !formContact.trim());
       const payload = {
         name,
         pastorName: servantBareName(formPastor) || null,
@@ -1929,7 +1939,7 @@ export default function ChurchesScreen() {
         lat,
         lng,
         serviceTimes: formSchedule.trim() || null,
-        contactInfo: formContact.trim() || null,
+        ...(includeContactInfo ? { contactInfo: formContact.trim() || null } : {}),
         publicPhone: publicPhoneVal,
         publicWhatsapp: publicWhatsappVal,
         publicEmail: publicEmailVal,
@@ -2279,12 +2289,18 @@ export default function ChurchesScreen() {
         )
       : null;
 
+  const hasRequiredAddress = Boolean(
+    formAddress.trim() && formCity.trim() && formCountry.trim(),
+  );
   const addressVisible =
     showAddressFields ||
-    Boolean(parsedFormCoords) ||
-    Boolean(editingChurch) ||
-    Boolean(suggestUpdateChurch) ||
-    Platform.OS === "web";
+    Platform.OS === "web" ||
+    (Boolean(parsedFormCoords) && !hasRequiredAddress);
+  const formContactLooksLikePhone = useMemo(() => {
+    const s = formContact.trim();
+    if (!s || s.includes("@")) return false;
+    return /^[+0-9()\s.-]{5,32}$/.test(s) && s.replace(/\D/g, "").length >= 7;
+  }, [formContact]);
 
   // Opaque editorial surfaces for the full-height Church Form modal (zero satellite bleed-through).
   const formSheetBg = isDarkMode ? "#141213" : "#F4EFE7";
@@ -2395,6 +2411,7 @@ export default function ChurchesScreen() {
   const scrollToFormSection = useCallback(
     (key: "location" | "schedule" | "contact" | "photos") => {
       Haptics.selectionAsync();
+      setActiveJumpSection(key);
       if (key === "schedule") setSecScheduleOpen(true);
       if (key === "contact") setSecContactOpen(true);
       if (key === "photos") setSecPhotosOpen(true);
@@ -2600,13 +2617,18 @@ export default function ChurchesScreen() {
               />
               <View
                 style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: 5,
-                  backgroundColor: theme.primary,
-                  borderWidth: 2,
+                  width: 12,
+                  height: 12,
+                  borderRadius: 6,
+                  backgroundColor: "#8B1E24",
+                  borderWidth: 2.5,
                   borderColor: "#FFFFFF",
-                  marginTop: -2,
+                  marginTop: -1,
+                  shadowColor: "#000000",
+                  shadowOpacity: 0.42,
+                  shadowRadius: 3,
+                  shadowOffset: { width: 0, height: 1 },
+                  elevation: 4,
                 }}
               />
             </View>
@@ -4880,38 +4902,57 @@ export default function ChurchesScreen() {
 
               {/* Quick Section Jump Pills (Edit / Suggest-Update) */}
               {!isCreateMode && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={{ flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: formDivider }}
-                  contentContainerStyle={styles.jumpStrip}
+                <View
+                  style={[
+                    styles.jumpStripWrap,
+                    { borderBottomColor: formDivider },
+                  ]}
                 >
-                  {(
-                    [
-                      { key: "location", label: t.churchJumpLocation },
-                      { key: "schedule", label: scheduleCount > 0 ? `${t.churchJumpSchedule} (${scheduleCount})` : t.churchJumpSchedule },
-                      { key: "contact", label: publicContactCount > 0 ? `${t.churchJumpContact} (${publicContactCount})` : t.churchJumpContact },
-                      { key: "photos", label: formPhotos.length > 0 ? `${t.churchJumpPhotos} (${formPhotos.length})` : t.churchJumpPhotos },
-                    ] as const
-                  ).map((pill) => (
-                    <Pressable
-                      key={pill.key}
-                      onPress={() => scrollToFormSection(pill.key)}
-                      style={({ pressed }) => [
-                        styles.jumpPill,
-                        {
-                          backgroundColor: formSubtleBg,
-                          borderColor: formCardBorder,
-                          opacity: pressed ? 0.72 : 1,
-                        },
-                      ]}
-                    >
-                      <Text style={{ color: theme.onSurface, ...fonts.sansMedium, fontSize: 12.5 }}>
-                        {pill.label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={{ flexGrow: 0, flexShrink: 0 }}
+                    contentContainerStyle={styles.jumpStrip}
+                  >
+                    {(
+                      [
+                        { key: "location", label: t.churchJumpLocation },
+                        { key: "schedule", label: scheduleCount > 0 ? `${t.churchJumpSchedule} (${scheduleCount})` : t.churchJumpSchedule },
+                        { key: "contact", label: publicContactCount > 0 ? `${t.churchJumpContact} (${publicContactCount})` : t.churchJumpContact },
+                        { key: "photos", label: formPhotos.length > 0 ? `${t.churchJumpPhotos} (${formPhotos.length})` : t.churchJumpPhotos },
+                      ] as const
+                    ).map((pill) => {
+                      const active = activeJumpSection === pill.key;
+                      return (
+                        <Pressable
+                          key={pill.key}
+                          onPress={() => scrollToFormSection(pill.key)}
+                          accessibilityRole="tab"
+                          accessibilityState={{ selected: active }}
+                          style={({ pressed }) => [
+                            styles.jumpPill,
+                            {
+                              backgroundColor: active ? theme.primary : formSubtleBg,
+                              borderColor: active ? theme.primary : formCardBorder,
+                              opacity: pressed ? 0.78 : 1,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: active ? theme.onPrimary : theme.onSurface,
+                              ...(active ? fonts.sansSemiBold : fonts.sansMedium),
+                              fontSize: 13,
+                              lineHeight: 16,
+                            }}
+                          >
+                            {pill.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
               )}
 
               {/* Admin Direct-Publish Pop-Up Bar whenever Admin adds/reorders photos */}
@@ -4969,6 +5010,17 @@ export default function ChurchesScreen() {
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode={isIOS ? "interactive" : "on-drag"}
+                scrollEventThrottle={64}
+                onScroll={(e) => {
+                  if (isCreateMode) return;
+                  const y = e.nativeEvent.contentOffset.y + 44;
+                  const ys = sectionYRef.current;
+                  let next: "location" | "schedule" | "contact" | "photos" = "location";
+                  if (ys.photos > 0 && y >= ys.photos) next = "photos";
+                  else if (ys.contact > 0 && y >= ys.contact) next = "contact";
+                  else if (ys.schedule > 0 && y >= ys.schedule) next = "schedule";
+                  if (next !== activeJumpSection) setActiveJumpSection(next);
+                }}
                 contentContainerStyle={{
                   paddingHorizontal: 18,
                   paddingTop: 14,
@@ -5007,22 +5059,24 @@ export default function ChurchesScreen() {
                       ? () => formAddressRef.current?.focus()
                       : undefined,
                   })}
-                  {!!formName.trim() && (
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: mutedText,
-                        ...fonts.sansRegular,
-                        fontSize: 12,
-                        marginLeft: 4,
-                      }}
-                    >
-                      {t.churchShownAsPreview}:{" "}
-                      <Text style={{ color: theme.onSurface, ...fonts.sansSemiBold }}>
-                        {churchDisplayName(formName.trim(), formCity.trim())}
+                  {!!formName.trim() &&
+                    churchDisplayName(formName.trim(), formCity.trim()) !==
+                      formName.trim() && (
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: mutedText,
+                          ...fonts.sansRegular,
+                          fontSize: 12,
+                          marginLeft: 4,
+                        }}
+                      >
+                        {t.churchShownAsPreview}:{" "}
+                        <Text style={{ color: theme.onSurface, ...fonts.sansSemiBold }}>
+                          {churchDisplayName(formName.trim(), formCity.trim())}
+                        </Text>
                       </Text>
-                    </Text>
-                  )}
+                    )}
                 </View>
 
                 {/* Location Pin Card */}
@@ -5060,7 +5114,13 @@ export default function ChurchesScreen() {
                           }}
                         >
                           {parsedFormCoords
-                            ? [formAddress.trim(), formCity.trim(), formState.trim()]
+                            ? [
+                                formAddress.trim(),
+                                formCity.trim(),
+                                [formState.trim(), formPostal.trim()]
+                                  .filter(Boolean)
+                                  .join(" "),
+                              ]
                                 .filter(Boolean)
                                 .join(", ") || t.churchLocationSet
                             : t.churchLocationRequired}
@@ -5151,8 +5211,8 @@ export default function ChurchesScreen() {
                     )}
                   </View>
 
-                  {/* Concise inline address search for fast pin placement */}
-                  {Platform.OS !== "web" && (
+                  {/* Concise inline address search (shown when setting or editing address) */}
+                  {Platform.OS !== "web" && (!parsedFormCoords || showAddressFields) && (
                     <View style={styles.addrSearchRow}>
                       <TextInput
                         value={formAddrSearch}
@@ -5190,7 +5250,7 @@ export default function ChurchesScreen() {
                   )}
 
                   {/* Admin-only collapsible coordinates / Maps link paste field */}
-                  {isAdmin && (
+                  {isAdmin && (!parsedFormCoords || showAddressFields) && (
                     <View style={{ gap: 8 }}>
                       <Pressable
                         hitSlop={6}
@@ -5252,24 +5312,42 @@ export default function ChurchesScreen() {
                     </View>
                   )}
 
-                  {!addressVisible && (
+                  {Platform.OS !== "web" && (!parsedFormCoords || hasRequiredAddress) && (
                     <Pressable
                       hitSlop={8}
                       accessibilityRole="button"
+                      accessibilityState={{ expanded: addressVisible }}
                       onPress={() => {
                         Haptics.selectionAsync();
-                        setShowAddressFields(true);
+                        setShowAddressFields((v) => !v);
                       }}
+                      style={[
+                        styles.addressToggleRow,
+                        { borderTopColor: formDivider },
+                      ]}
                     >
                       <Text
                         style={{
-                          color: theme.primary,
-                          ...fonts.sansSemiBold,
+                          color: parsedFormCoords ? mutedText : theme.primary,
+                          ...(parsedFormCoords ? fonts.sansMedium : fonts.sansSemiBold),
                           fontSize: 13,
                         }}
                       >
-                        {t.churchTypeAddressInstead}
+                        {!parsedFormCoords
+                          ? addressVisible
+                            ? t.churchHideAddressToggle
+                            : t.churchTypeAddressInstead
+                          : addressVisible
+                            ? t.churchHideAddressToggle
+                            : t.churchEditAddressToggle}
                       </Text>
+                      <AppMenuIcon
+                        ios={addressVisible ? "chevron.up" : "chevron.down"}
+                        android={addressVisible ? "expand-less" : "expand-more"}
+                        color={parsedFormCoords ? mutedText : theme.primary}
+                        size={12}
+                        weight="semibold"
+                      />
                     </Pressable>
                   )}
                 </View>
@@ -5528,6 +5606,81 @@ export default function ChurchesScreen() {
                           </View>
                         )}
                       </View>
+
+                      {isAdmin &&
+                        editingChurch &&
+                        !!formContact.trim() &&
+                        formContact.trim() !== formPublicPhone.trim() && (
+                          <View
+                            style={[
+                              styles.adminSubmittedContactCard,
+                              {
+                                backgroundColor: formSubtleBg,
+                                borderColor: formCardBorder,
+                              },
+                            ]}
+                          >
+                            <View style={styles.privateVerifyHeader}>
+                              <AppMenuIcon
+                                ios="person.text.rectangle"
+                                android="contact-phone"
+                                color={theme.primary}
+                                size={14}
+                              />
+                              <Text
+                                style={{
+                                  color: mutedText,
+                                  ...fonts.sansSemiBold,
+                                  fontSize: 12,
+                                }}
+                              >
+                                {t.churchAdminSubmittedContact}
+                              </Text>
+                            </View>
+                            <Text
+                              selectable
+                              style={{
+                                color: theme.onSurface,
+                                ...fonts.sansSemiBold,
+                                fontSize: 14,
+                              }}
+                            >
+                              {formContact.trim()}
+                            </Text>
+                            {!formPublicPhone.trim() && formContactLooksLikePhone && (
+                              <Pressable
+                                disabled={submitting}
+                                onPress={() => {
+                                  Haptics.notificationAsync(
+                                    Haptics.NotificationFeedbackType.Success,
+                                  );
+                                  const nextPhone = formContact.trim();
+                                  setFormPublicPhone(nextPhone);
+                                  if (whatsappSameAsPhone) {
+                                    setFormPublicWhatsapp(nextPhone);
+                                  }
+                                }}
+                                style={({ pressed }) => [
+                                  styles.useSubmittedPhoneBtn,
+                                  {
+                                    backgroundColor: theme.primary,
+                                    opacity: pressed ? 0.82 : 1,
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={{
+                                    color: theme.onPrimary,
+                                    ...fonts.sansSemiBold,
+                                    fontSize: 12.5,
+                                  }}
+                                >
+                                  {t.churchUseAsPublicPhone}
+                                </Text>
+                              </Pressable>
+                            )}
+                          </View>
+                        )}
 
                       <View
                         style={[
@@ -6860,17 +7013,44 @@ const styles = StyleSheet.create({
     ...fonts.sansSemiBold,
     fontSize: 11,
   },
+  jumpStripWrap: {
+    flexShrink: 0,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   jumpStrip: {
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    gap: 7,
+    paddingVertical: 10,
+    gap: 8,
     alignItems: "center",
   },
   jumpPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    minHeight: 34,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  addressToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 9,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  adminSubmittedContactCard: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 12,
+    gap: 6,
+  },
+  useSubmittedPhoneBtn: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    marginTop: 2,
   },
   adminDirectBar: {
     flexDirection: "row",

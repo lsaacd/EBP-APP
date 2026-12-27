@@ -120,6 +120,7 @@ type ModChurch = {
   publicWhatsapp?: string | null;
   publicEmail?: string | null;
   publicWebsite?: string | null;
+  contactInfo?: string | null;
   submittedByName: string | null;
   status: 'pending' | 'approved' | 'rejected';
 };
@@ -801,6 +802,11 @@ export default function ModerationScreenAndroid({
                                 {[ch.publicPhone, ch.publicWhatsapp, ch.publicEmail, ch.publicWebsite]
                                   .filter(Boolean)
                                   .join(' · ')}
+                              </Text>
+                            ) : null}
+                            {ch.contactInfo && ch.contactInfo.trim() !== (ch.publicPhone || '').trim() ? (
+                              <Text color={materialColors.onSurfaceVariant} style={{ typography: 'bodySmall' }}>
+                                {`${t.modPrivateContactPrefix}: ${ch.contactInfo}`}
                               </Text>
                             ) : null}
                             <Row horizontalArrangement={{ spacedBy: 8 }}>

@@ -2949,12 +2949,31 @@ export async function handleCommunity(
       201,
     );
   }
+  const extractValidPhone = (v) => {
+    if (typeof v !== "string") return null;
+    const s = v.replace(/\s+/g, " ").trim().slice(0, 32);
+    if (!s || s.includes("@")) return null;
+    if (!/^[+0-9()\s.-]{5,32}$/.test(s) || s.replace(/\D/g, "").length < 7) {
+      return null;
+    }
+    return s;
+  };
   if (path === "/churches/submit" && method === "POST") {
     if (!user) fail(401, "unauthorized");
     if (!user.email_verified_at) fail(403, "email_unverified");
     await quota(env, `church-submit:${user.id}`, 5, 86400000);
     await quota(env, `church-submit-ip:${ip}`, 10, 86400000);
-    const parsed = parseChurchInput(await bodyOf(request), admin);
+    const rawBody = await bodyOf(request);
+    const parsed = parseChurchInput(rawBody, admin);
+    // Legacy v2.0.0 mobile clients only had a single contactInfo field and omit publicPhone.
+    // Promote a valid phone number from contactInfo so it appears publicly once approved.
+    if (
+      !Object.prototype.hasOwnProperty.call(rawBody, "publicPhone") &&
+      !parsed.publicPhone
+    ) {
+      const promotedPhone = extractValidPhone(parsed.contactInfo);
+      if (promotedPhone) parsed.publicPhone = promotedPhone;
+    }
     const id = crypto.randomUUID();
     await env.DB.prepare(
       "INSERT INTO churches(id,name,pastor_name,address,city,state,country,postal_code,lat,lng,service_times,contact_info,public_phone,public_whatsapp,public_email,public_website,photo_url,photos_json,verified,status,submitted_by,created_at,verified_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,0,'pending',?19,?20,NULL)",
@@ -3255,10 +3274,13 @@ export async function handleCommunity(
     const parsed = parseChurchInput(body, true);
     const approveNow = body.approve === true;
     const existing = await env.DB.prepare(
-      "SELECT photo_url,photos_json FROM churches WHERE id=?1",
+      "SELECT photo_url,photos_json,contact_info FROM churches WHERE id=?1",
     )
       .bind(churchId)
       .first();
+    const nextContactInfo = Object.prototype.hasOwnProperty.call(body, "contactInfo")
+      ? parsed.contactInfo
+      : (existing?.contact_info ?? null);
     await env.DB.prepare(
       approveNow
         ? "UPDATE churches SET name=?2,pastor_name=?3,address=?4,city=?5,state=?6,country=?7,postal_code=?8,lat=?9,lng=?10,service_times=?11,contact_info=?12,public_phone=?13,public_whatsapp=?14,public_email=?15,public_website=?16,photo_url=?17,photos_json=?18,verified=1,status='approved',verified_at=COALESCE(verified_at,?19) WHERE id=?1"
@@ -3276,7 +3298,7 @@ export async function handleCommunity(
         parsed.lat,
         parsed.lng,
         parsed.serviceTimes,
-        parsed.contactInfo,
+        nextContactInfo,
         parsed.publicPhone,
         parsed.publicWhatsapp,
         parsed.publicEmail,

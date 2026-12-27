@@ -59,6 +59,9 @@ function createMockDb() {
           if (sql.includes('FROM web_feedback')) {
             return { results: [...feedbackRows].sort((a, b) => b.created_at - a.created_at) };
           }
+          if (sql.includes("FROM churches WHERE status='approved' AND verified=1")) {
+            return { results: churchRows.filter((c) => c.status === 'approved' && c.verified === 1) };
+          }
           return { results: [] };
         },
         async first() {
@@ -138,7 +141,7 @@ function createMockDb() {
               photos_json: this.args[17],
               verified: 0,
               status: 'pending',
-              created_at: this.args[18],
+              created_at: this.args[19] ?? this.args[18],
             });
             return { meta: { changes: 1 } };
           }
@@ -158,6 +161,43 @@ function createMockDb() {
               reviewed_at: null,
             });
             return { meta: { changes: 1 } };
+          }
+          if (sql.includes("UPDATE churches SET verified=1,status='approved',verified_at=?2")) {
+            const row = churchRows.find((c) => c.id === this.args[0]);
+            if (row) {
+              row.verified = 1;
+              row.status = 'approved';
+              row.verified_at = this.args[1];
+            }
+            return { meta: { changes: row ? 1 : 0 } };
+          }
+          if (sql.includes('UPDATE churches SET name=?2') && sql.includes('contact_info=?12')) {
+            const row = churchRows.find((c) => c.id === this.args[0]);
+            if (row) {
+              row.name = this.args[1];
+              row.pastor_name = this.args[2];
+              row.address = this.args[3];
+              row.city = this.args[4];
+              row.state = this.args[5];
+              row.country = this.args[6];
+              row.postal_code = this.args[7];
+              row.lat = this.args[8];
+              row.lng = this.args[9];
+              row.service_times = this.args[10];
+              row.contact_info = this.args[11];
+              row.public_phone = this.args[12];
+              row.public_whatsapp = this.args[13];
+              row.public_email = this.args[14];
+              row.public_website = this.args[15];
+              row.photo_url = this.args[16];
+              row.photos_json = this.args[17];
+              if (sql.includes("status='approved'")) {
+                row.verified = 1;
+                row.status = 'approved';
+                row.verified_at = row.verified_at || this.args[18];
+              }
+            }
+            return { meta: { changes: row ? 1 : 0 } };
           }
           if (sql.includes('UPDATE churches SET name=?2')) {
             const row = churchRows.find((c) => c.id === this.args[0]);
@@ -918,7 +958,123 @@ async function run() {
     passed++;
   }
 
-  console.log(`PASS: ${passed}/9 web-forms & church-updates unit tests passed`);
+  // ── Test 10: Legacy v2.0.0 church submit promotes phone & admin PUT preserves contact_info ──
+  {
+    const db = createMockDb();
+    const env = { DB: db };
+    const memberUser = {
+      id: 'usr-member-1',
+      email: 'miembro@example.com',
+      name: 'Jahdiel',
+      role: 'member',
+      email_verified_at: Date.now() - 1000,
+      suspended_at: null,
+    };
+    const adminUser = {
+      id: 'usr-admin-1',
+      email: 'isaacduran167@gmail.com',
+      name: 'Isaac',
+      role: 'admin',
+      email_verified_at: Date.now() - 1000,
+      suspended_at: null,
+    };
+    const baseChurch = {
+      name: 'Santa Clara',
+      pastorName: 'Juan Padilla',
+      address: '1566 McKee Rd',
+      city: 'San Jose',
+      state: 'CA',
+      country: 'United States',
+      postalCode: '95116',
+      lat: 37.3596,
+      lng: -121.8559,
+      serviceTimes: 'Martes 7:00 PM–9:00 PM',
+    };
+
+    // (a) Legacy v2.0.0 client omits publicPhone and sends phone in contactInfo -> auto-promotes to public_phone
+    const legacyRes = await handleCommunity(
+      new Request('https://ebp-himnario-sync.himnario.workers.dev/churches/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...baseChurch, contactInfo: '+1 (408) 590-7466' }),
+      }),
+      env,
+      null,
+      { path: '/churches/submit', authenticate: async () => memberUser, serializeUser: (u) => u, json: makeJsonRes, getClientIp: () => '198.51.100.70' },
+    );
+    assert.strictEqual(legacyRes.status, 201);
+    const legacyId = (await legacyRes.json()).id;
+    assert.strictEqual(db.churchRows[0].public_phone, '+1 (408) 590-7466');
+    assert.strictEqual(db.churchRows[0].contact_info, '+1 (408) 590-7466');
+
+    // Approve and verify GET /churches exposes publicPhone
+    const appRes = await handleCommunity(
+      new Request(`https://ebp-himnario-sync.himnario.workers.dev/mod/churches/${legacyId}/approve`, { method: 'POST', body: '{}' }),
+      env,
+      null,
+      { path: `/mod/churches/${legacyId}/approve`, authenticate: async () => adminUser, serializeUser: (u) => u, json: makeJsonRes, getClientIp: () => '198.51.100.70' },
+    );
+    assert.strictEqual(appRes.status, 200);
+    const listRes = await handleCommunity(
+      new Request('https://ebp-himnario-sync.himnario.workers.dev/churches', { method: 'GET' }),
+      env,
+      null,
+      { path: '/churches', authenticate: async () => null, serializeUser: (u) => u, json: makeJsonRes, getClientIp: () => '198.51.100.70' },
+    );
+    const listData = await listRes.json();
+    assert.strictEqual(listData.churches.length, 1);
+    assert.strictEqual(listData.churches[0].publicPhone, '+1 (408) 590-7466');
+
+    // (b) Legacy v2.0.0 client sending email in contactInfo must NOT leak into public_phone
+    const emailRes = await handleCommunity(
+      new Request('https://ebp-himnario-sync.himnario.workers.dev/churches/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...baseChurch, name: 'Fresno', contactInfo: 'pastor@example.com' }),
+      }),
+      env,
+      null,
+      { path: '/churches/submit', authenticate: async () => memberUser, serializeUser: (u) => u, json: makeJsonRes, getClientIp: () => '198.51.100.71' },
+    );
+    assert.strictEqual(emailRes.status, 201);
+    assert.strictEqual(db.churchRows[1].public_phone, null);
+    assert.strictEqual(db.churchRows[1].contact_info, 'pastor@example.com');
+
+    // (c) Modern v2.1.0 client explicitly sends publicPhone: null + private contactInfo -> stays private
+    const modernRes = await handleCommunity(
+      new Request('https://ebp-himnario-sync.himnario.workers.dev/churches/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...baseChurch, name: 'Modesto', publicPhone: null, contactInfo: '+1 (209) 555-0199' }),
+      }),
+      env,
+      null,
+      { path: '/churches/submit', authenticate: async () => memberUser, serializeUser: (u) => u, json: makeJsonRes, getClientIp: () => '198.51.100.72' },
+    );
+    assert.strictEqual(modernRes.status, 201);
+    const modernId = (await modernRes.json()).id;
+    assert.strictEqual(db.churchRows[2].public_phone, null);
+    assert.strictEqual(db.churchRows[2].contact_info, '+1 (209) 555-0199');
+
+    // (d) Admin PUT /mod/churches/:id omitting contactInfo preserves existing contact_info
+    const putRes = await handleCommunity(
+      new Request(`https://ebp-himnario-sync.himnario.workers.dev/mod/churches/${modernId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...baseChurch, name: 'Modesto Norte', publicPhone: '+1 (209) 555-0199', approve: true }),
+      }),
+      env,
+      null,
+      { path: `/mod/churches/${modernId}`, authenticate: async () => adminUser, serializeUser: (u) => u, json: makeJsonRes, getClientIp: () => '198.51.100.72' },
+    );
+    assert.strictEqual(putRes.status, 200);
+    assert.strictEqual(db.churchRows[2].name, 'Modesto Norte');
+    assert.strictEqual(db.churchRows[2].public_phone, '+1 (209) 555-0199');
+    assert.strictEqual(db.churchRows[2].contact_info, '+1 (209) 555-0199');
+    passed++;
+  }
+
+  console.log(`PASS: ${passed}/10 web-forms & church-updates unit tests passed`);
 }
 
 run().catch((err) => {
