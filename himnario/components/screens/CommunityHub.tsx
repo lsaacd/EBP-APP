@@ -211,6 +211,8 @@ export default function CommunityHub() {
   const hasMiniPlayer = Boolean(currentHymnId) && !showFullPlayer;
   const bottomClearance = Math.max(insets.bottom, 20) + (hasMiniPlayer ? 148 : 104);
   const ipadTopOffset = IS_IPAD ? 48 : 0;
+  // Dedicated top header container height (Iglesia title + bell + settings) kept strictly outside Lema tap area
+  const heroHeaderHeight = insets.top + ipadTopOffset + 54;
   // Tall, airy hero leaves generous open sky above the Templo Mayor roof crown
   const heroHeight = Math.max(516, Math.round(insets.top + ipadTopOffset + 456));
 
@@ -600,14 +602,14 @@ export default function CommunityHub() {
             />
           </View>
 
-          {/* Full-hero tappable layer (building, glowing windows, open Bible, steps, sky & motto) */}
+          {/* Tappable Lema & Templo Mayor area — starts strictly below the top header container */}
           <Pressable
             onPressIn={handleHeroPressIn}
             onPressOut={handleHeroPressOut}
             onPress={openChurchIdentity}
             accessibilityRole="button"
             accessibilityLabel={`${t.doctrineCardTitle} — ${t.churchMottoText}`}
-            style={styles.heroTapSurface}
+            style={[styles.heroTapSurface, { top: heroHeaderHeight }]}
           >
             {/* Centered Motto & Identity Pill positioned strictly above the Templo Mayor roof */}
             <Reanimated.View
@@ -615,7 +617,7 @@ export default function CommunityHub() {
               style={[
                 styles.heroMottoOverlay,
                 IS_IPAD && styles.tabletCenter,
-                { paddingTop: insets.top + ipadTopOffset + 56 },
+                { paddingTop: 2 },
                 heroOverlayAnimStyle,
               ]}
             >
@@ -678,19 +680,21 @@ export default function CommunityHub() {
             </Reanimated.View>
           </Pressable>
 
-          {/* Sibling Top Header (Title + Notification Bell) — zero nested Pressables */}
+          {/* Isolated Top Header Container (Title + Bell + Settings) — absorbs taps so tapping top bar never opens Lema */}
           <Reanimated.View
-            pointerEvents="box-none"
+            pointerEvents="auto"
             style={[
               styles.heroHeaderOverlay,
               IS_IPAD && styles.tabletCenter,
-              { paddingTop: insets.top + ipadTopOffset + 6 },
+              {
+                height: heroHeaderHeight,
+                paddingTop: insets.top + ipadTopOffset + 6,
+              },
               heroOverlayAnimStyle,
             ]}
           >
-            <View style={styles.heroTopBar} pointerEvents="box-none">
+            <View style={styles.heroTopBar}>
               <Text
-                pointerEvents="none"
                 style={[
                   styles.heroScreenTitle,
                   isDarkMode ? styles.heroTextDark : styles.heroTextLight,
@@ -699,11 +703,12 @@ export default function CommunityHub() {
               >
                 {t.tabChurch}
               </Text>
-              <View style={styles.heroTopActions} pointerEvents="box-none">
+              <View style={styles.heroTopActions}>
                 {user ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t.notificationsTitle}
+                    hitSlop={6}
                     onPress={() => {
                       Haptics.selectionAsync().catch(() => {});
                       openProfileSection('notifications');
@@ -741,6 +746,7 @@ export default function CommunityHub() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t.tabSettings}
+                  hitSlop={6}
                   onPress={() => {
                     Haptics.selectionAsync().catch(() => {});
                     router.push('/settings' as any);
@@ -1163,7 +1169,10 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   heroTapSurface: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   heroArtClip: {
     position: 'absolute',
@@ -1196,6 +1205,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
+    zIndex: 4,
     paddingHorizontal: 20,
     alignItems: 'stretch',
   },
