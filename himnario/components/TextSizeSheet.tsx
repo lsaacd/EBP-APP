@@ -143,12 +143,15 @@ export interface TextSizeSheetProps {
   onClose: () => void;
   /** Optional handler opening the full CustomizeReadingSheet studio directly from the reader. */
   onOpenCustomize?: () => void;
+  /** When set (iOS transformed sideways hymn mode), rotates the floating popover to match the reader. */
+  landscapeSide?: 'right' | 'left' | null;
 }
 
 export default function TextSizeSheet({
   visible,
   onClose,
   onOpenCustomize,
+  landscapeSide = null,
 }: TextSizeSheetProps) {
   const {
     theme,
@@ -285,16 +288,26 @@ export default function TextSizeSheet({
     }
   };
 
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isRotatedLandscape = isIOS && (landscapeSide === 'right' || landscapeSide === 'left');
+  const sheetRotation: 0 | 90 | -90 = isRotatedLandscape
+    ? landscapeSide === 'left'
+      ? -90
+      : 90
+    : 0;
+  const landscapeSideInset = Math.max(insets.top, insets.bottom, 22);
   const [popoverHeight, setPopoverHeight] = useState(0);
   const [isClosing, setIsClosing] = useState(false);
   const closingRef = useRef(false);
   const pendingCustomizeRef = useRef(false);
   const customizeFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const effectivePopoverBottom = isRotatedLandscape ? 10 : iosPopoverBottom;
   const travel = popoverHeight > 0
-    ? Math.max(260, Math.round(popoverHeight + (isIOS ? iosPopoverBottom + 16 : 24)))
-    : Math.max(320, Math.round(windowHeight * 0.44));
+    ? Math.max(220, Math.round(popoverHeight + (isIOS ? effectivePopoverBottom + 16 : 24)))
+    : isRotatedLandscape
+      ? Math.max(240, Math.round(windowWidth * 0.65))
+      : Math.max(320, Math.round(windowHeight * 0.44));
   const progress = useSharedValue(1);
   const dragOrigin = useSharedValue(0);
 
@@ -372,8 +385,9 @@ export default function TextSizeSheet({
         collapseRatio: 0.42,
         enabled: !isClosing,
         reduceMotion,
+        rotation: sheetRotation,
       }),
-    [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, travel],
+    [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, sheetRotation, travel],
   );
 
   const headerPan = useMemo(
@@ -387,8 +401,9 @@ export default function TextSizeSheet({
         collapseRatio: 0.42,
         enabled: !isClosing,
         reduceMotion,
+        rotation: sheetRotation,
       }),
-    [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, travel],
+    [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, sheetRotation, travel],
   );
 
   const grabberPan = useMemo(
@@ -402,28 +417,33 @@ export default function TextSizeSheet({
         collapseRatio: 0.42,
         enabled: !isClosing,
         reduceMotion,
+        rotation: sheetRotation,
       }),
-    [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, travel],
+    [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, sheetRotation, travel],
   );
 
   // Downward-only swipe anywhere in the middle/left body (font tiles, Tamaño, Interlineado)
   // while immediately yielding horizontal drags to the slider & DialRuler.
-  const bodyPan = useMemo(
-    () =>
-      buildSheetPanGesture({
-        progress,
-        dragOrigin,
-        travel,
-        onCommitDismiss: markClosing,
-        onFinishDismiss: finishClose,
-        collapseRatio: 0.42,
-        enabled: !isClosing,
-        reduceMotion,
-      })
-        .activeOffsetY(10)
-        .failOffsetX([-14, 14]),
-    [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, travel],
-  );
+  const bodyPan = useMemo(() => {
+    const pan = buildSheetPanGesture({
+      progress,
+      dragOrigin,
+      travel,
+      onCommitDismiss: markClosing,
+      onFinishDismiss: finishClose,
+      collapseRatio: 0.42,
+      enabled: !isClosing,
+      reduceMotion,
+      rotation: sheetRotation,
+    });
+    if (sheetRotation === 90) {
+      return pan.activeOffsetX(-10).failOffsetY([-14, 14]);
+    }
+    if (sheetRotation === -90) {
+      return pan.activeOffsetX(10).failOffsetY([-14, 14]);
+    }
+    return pan.activeOffsetY(10).failOffsetX([-14, 14]);
+  }, [dragOrigin, finishClose, isClosing, markClosing, progress, reduceMotion, sheetRotation, travel]);
 
   const backdropAnimStyle = useAnimatedStyle(() => ({
     opacity: Math.max(0, Math.min(1, 1 - progress.value)),
@@ -506,16 +526,329 @@ export default function TextSizeSheet({
     [applyBrightness],
   );
 
+  const fontTilesNode = (
+    <View style={styles.fontTilesRow}>
+      {fontOptions.map((opt) => {
+        const active = readerFontStyle === opt.id;
+        const sampleFont = getReaderFonts(opt.id, readerBoldText).sample;
+        return (
+          <Pressable
+            key={opt.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={opt.label}
+            onPress={() => {
+              if (readerFontStyle === opt.id) return;
+              Haptics.haptic.selection();
+              setReaderFontStyle(opt.id);
+            }}
+            style={({ pressed }) => [
+              styles.fontTile,
+              isRotatedLandscape && styles.fontTileLandscape,
+              {
+                backgroundColor: active
+                  ? isDarkMode
+                    ? 'rgba(255,255,255,0.13)'
+                    : 'rgba(110,22,25,0.08)'
+                  : trackBg,
+                borderColor: active ? accentColor : trackBorder,
+                borderWidth: active ? 2 : StyleSheet.hairlineWidth,
+                opacity: pressed ? 0.78 : 1,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.fontTileSample,
+                isRotatedLandscape && styles.fontTileSampleLandscape,
+                sampleFont,
+                { color: active ? accentColor : theme.onSurface },
+              ]}
+              numberOfLines={1}
+            >
+              Aa
+            </Text>
+            <Text
+              style={[
+                styles.fontTileLabel,
+                { color: active ? theme.onSurface : labelMuted },
+              ]}
+              numberOfLines={1}
+            >
+              {opt.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  const customizeMoreBtnNode = onOpenCustomize ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t.customizeMoreButton}
+      onPress={() => {
+        if (closingRef.current) return;
+        Haptics.haptic.tap();
+        commitDraftPx();
+        Keyboard.dismiss();
+        pendingCustomizeRef.current = true;
+        closingRef.current = true;
+        setIsClosing(true);
+        // Safety fallback in case iOS/Android doesn't deliver onDismiss
+        if (customizeFallbackTimerRef.current) clearTimeout(customizeFallbackTimerRef.current);
+        customizeFallbackTimerRef.current = setTimeout(() => {
+          triggerPendingCustomize();
+        }, isIOS ? 260 : 140);
+        onClose();
+      }}
+      style={({ pressed }) => [
+        styles.customizeMoreBtn,
+        isRotatedLandscape && styles.customizeMoreBtnLandscape,
+        {
+          backgroundColor: trackBg,
+          borderColor: isExtraFontActive ? accentColor : trackBorder,
+          opacity: pressed ? 0.72 : 1,
+        },
+      ]}
+    >
+      <AppMenuIcon
+        ios="slider.horizontal.3"
+        android="tune"
+        size={15}
+        containerSize={18}
+        weight="semibold"
+        color={accentColor}
+      />
+      <Text style={[styles.customizeMoreText, { color: theme.onSurface }]} numberOfLines={1}>
+        {isExtraFontActive
+          ? `${t.customizeMoreButton} · ${activeFontName}`
+          : t.customizeMoreButton}
+      </Text>
+    </Pressable>
+  ) : null;
+
+  const slidersStackNode = (
+    <>
+      {/* 1. Font Size (`Tamaño`) */}
+      <View style={[styles.rowBlock, isRotatedLandscape && styles.rowBlockLandscape]}>
+        <View style={styles.rowHeader}>
+          <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
+            {t.textTabSize}
+          </Text>
+          <View style={styles.pxInlineWrap}>
+            <Pressable
+              onPress={() => {
+                Haptics.haptic.selection();
+                setReaderAutoFitWidth(!readerAutoFitWidth);
+              }}
+              hitSlop={6}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: readerAutoFitWidth }}
+              accessibilityLabel={t.customizeAutoFitRow}
+              style={({ pressed }) => [
+                styles.autoChip,
+                {
+                  backgroundColor: readerAutoFitWidth ? accentColor : trackBg,
+                  borderColor: readerAutoFitWidth ? accentColor : trackBorder,
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.autoChipText,
+                  { color: readerAutoFitWidth ? accentInk : labelMuted },
+                ]}
+                numberOfLines={1}
+              >
+                {t.customizeAutoBadge}
+              </Text>
+            </Pressable>
+            {!readerAutoFitWidth ? (
+              <>
+                <TextInput
+                  value={inputText}
+                  onChangeText={setDraftPx}
+                  onFocus={() => setDraftPx(String(currentPx))}
+                  onBlur={handleInputCommit}
+                  onSubmitEditing={handleInputCommit}
+                  keyboardType="number-pad"
+                  returnKeyType="done"
+                  maxLength={2}
+                  selectTextOnFocus
+                  style={[styles.rowValueInput, { color: theme.onSurface }]}
+                  accessibilityLabel={t.textSizeTitle}
+                />
+                <Text style={[styles.rowValueUnit, { color: labelMuted }]}>px</Text>
+              </>
+            ) : null}
+          </View>
+        </View>
+
+        <View style={styles.sliderRow}>
+          <TouchableOpacity
+            style={[styles.flankBtn, { opacity: currentPx <= MIN_PX ? 0.3 : 1 }]}
+            disabled={currentPx <= MIN_PX}
+            activeOpacity={0.6}
+            hitSlop={8}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              applyPx(currentPx - 1, false);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t.textSizeDecrease}
+          >
+            <AppMenuIcon
+              ios="textformat.size.smaller"
+              android="remove"
+              color={iconMuted}
+              size={15}
+              containerSize={17}
+              weight="semibold"
+            />
+          </TouchableOpacity>
+
+          <LiquidGlassSlider
+            value={currentPx}
+            min={MIN_PX}
+            max={MAX_PX}
+            step={1}
+            onChange={handleSizeSliderChange}
+            scheme={scheme}
+            accentColor={accentColor}
+            trackMaxTint={trackMaxTint}
+            isIOS={isIOS}
+          />
+
+          <TouchableOpacity
+            style={[styles.flankBtn, { opacity: currentPx >= MAX_PX ? 0.3 : 1 }]}
+            disabled={currentPx >= MAX_PX}
+            activeOpacity={0.6}
+            hitSlop={8}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              applyPx(currentPx + 1, false);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t.textSizeIncrease}
+          >
+            <AppMenuIcon
+              ios="textformat.size.larger"
+              android="add"
+              color={accentColor}
+              size={17}
+              containerSize={19}
+              weight="semibold"
+            />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: dividerColor }]} />
+
+      {/* 2. Line Spacing (`Interlineado`) — Strictly horizontal tactile magnifying DialRuler */}
+      <View style={[styles.rowBlock, isRotatedLandscape && styles.rowBlockLandscape]}>
+        <View style={styles.rowHeader}>
+          <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
+            {t.lineSpacingTitle}
+          </Text>
+          <Pressable
+            onPress={() => {
+              if (isDefaultLeading) return;
+              Haptics.haptic.selection();
+              applyLeading(DEFAULT_LINE_HEIGHT_MULTIPLIER, false);
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t.textSizeReset}
+          >
+            <Text
+              style={[
+                styles.rowValue,
+                { color: isDefaultLeading ? theme.onSurface : accentColor },
+              ]}
+            >
+              {`${lineHeightMultiplier.toFixed(2)}×`}
+            </Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.sliderRow}>
+          <TouchableOpacity
+            style={[styles.flankBtn, { opacity: canDecreaseLeading ? 1 : 0.3 }]}
+            disabled={!canDecreaseLeading}
+            activeOpacity={0.6}
+            hitSlop={8}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              applyLeading(lineHeightMultiplier - 0.05, false);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t.lineSpacingDecrease}
+          >
+            <AppMenuIcon
+              ios="minus"
+              android="remove"
+              color={iconMuted}
+              size={15}
+              containerSize={16}
+              weight="semibold"
+            />
+          </TouchableOpacity>
+
+          <DialRuler
+            value={lineHeightMultiplier}
+            min={MIN_LINE_HEIGHT_MULTIPLIER}
+            max={MAX_LINE_HEIGHT_MULTIPLIER}
+            step={0.05}
+            majorStep={0.2}
+            onChange={handleLeadingRulerChange}
+            accentColor={accentColor}
+            tickColor={tickColor}
+            trackBackgroundColor={trackBg}
+            trackBorderColor={trackBorder}
+            accessibilityLabel={t.lineSpacingTitle}
+            accessibilityValueText={`${lineHeightMultiplier.toFixed(2)}×`}
+            reduceMotion={reduceMotion}
+          />
+
+          <TouchableOpacity
+            style={[styles.flankBtn, { opacity: canIncreaseLeading ? 1 : 0.3 }]}
+            disabled={!canIncreaseLeading}
+            activeOpacity={0.6}
+            hitSlop={8}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              applyLeading(lineHeightMultiplier + 0.05, false);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t.lineSpacingIncrease}
+          >
+            <AppMenuIcon
+              ios="plus"
+              android="add"
+              color={accentColor}
+              size={15}
+              containerSize={16}
+              weight="semibold"
+            />
+          </TouchableOpacity>
+        </View>
+      </View>
+    </>
+  );
+
   const content = (
-    <View style={styles.inner}>
+    <View style={[styles.inner, isRotatedLandscape && styles.innerLandscape]}>
       {/* Apple Books–style header row: native Liquid Glass circular `✕` left + `Configurar Texto` + `Restablecer` */}
       <GestureDetector gesture={headerPan}>
-        <View style={styles.headerRow}>
+        <View style={[styles.headerRow, isRotatedLandscape && styles.headerRowLandscape]}>
           <View style={styles.headerLeft}>
             <GlassCloseButton
               onPress={animateClose}
               accessibilityLabel={t.close}
-              size={36}
+              size={isRotatedLandscape ? 32 : 36}
             />
             <Text style={[styles.headerTitle, { color: theme.onSurface }]} numberOfLines={1}>
               {t.textConfigTitle}
@@ -539,341 +872,154 @@ export default function TextSizeSheet({
 
       <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
-      {/* Main 2-column body: Left (3 Apple Books Aa font tiles + Tamaño + Interlineado) | Right (Tall Control Center Brillo pillar) */}
-      <View style={styles.bodySplit}>
-        <GestureDetector gesture={bodyPan}>
-          <View style={styles.leftColumn}>
-            {/* 0. Apple Books–style 3 Font Preset Tiles (`Clásica`, `Palatino`, `Suave`) */}
-            <View style={styles.fontTilesRow}>
-              {fontOptions.map((opt) => {
-                const active = readerFontStyle === opt.id;
-                const sampleFont = getReaderFonts(opt.id, readerBoldText).sample;
-                return (
-                  <Pressable
-                    key={opt.id}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={opt.label}
-                    onPress={() => {
-                      if (readerFontStyle === opt.id) return;
-                      Haptics.haptic.selection();
-                      setReaderFontStyle(opt.id);
-                    }}
-                    style={({ pressed }) => [
-                      styles.fontTile,
-                      {
-                        backgroundColor: active
-                          ? isDarkMode
-                            ? 'rgba(255,255,255,0.13)'
-                            : 'rgba(110,22,25,0.08)'
-                          : trackBg,
-                        borderColor: active ? accentColor : trackBorder,
-                        borderWidth: active ? 2 : StyleSheet.hairlineWidth,
-                        opacity: pressed ? 0.78 : 1,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.fontTileSample,
-                        sampleFont,
-                        { color: active ? accentColor : theme.onSurface },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      Aa
-                    </Text>
-                    <Text
-                      style={[
-                        styles.fontTileLabel,
-                        { color: active ? theme.onSurface : labelMuted },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+      {isRotatedLandscape ? (
+        /* Compact wide 3-column sideways layout leaves the upper half of rotated lyrics open live */
+        <View style={styles.bodySplit}>
+          <GestureDetector gesture={bodyPan}>
+            <View style={styles.landscapeLeftPane}>
+              {fontTilesNode}
+              {customizeMoreBtnNode}
             </View>
+          </GestureDetector>
 
-          {/* 1. Font Size (`Tamaño`) */}
-          <View style={styles.rowBlock}>
-            <View style={styles.rowHeader}>
-              <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
-                {t.textTabSize}
-              </Text>
-              <View style={styles.pxInlineWrap}>
-                <Pressable
-                  onPress={() => {
-                    Haptics.haptic.selection();
-                    setReaderAutoFitWidth(!readerAutoFitWidth);
-                  }}
-                  hitSlop={6}
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: readerAutoFitWidth }}
-                  accessibilityLabel={t.customizeAutoFitRow}
-                  style={({ pressed }) => [
-                    styles.autoChip,
-                    {
-                      backgroundColor: readerAutoFitWidth ? accentColor : trackBg,
-                      borderColor: readerAutoFitWidth ? accentColor : trackBorder,
-                      opacity: pressed ? 0.72 : 1,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.autoChipText,
-                      { color: readerAutoFitWidth ? accentInk : labelMuted },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {t.customizeAutoBadge}
-                  </Text>
-                </Pressable>
-                {!readerAutoFitWidth ? (
-                  <>
-                    <TextInput
-                      value={inputText}
-                      onChangeText={setDraftPx}
-                      onFocus={() => setDraftPx(String(currentPx))}
-                      onBlur={handleInputCommit}
-                      onSubmitEditing={handleInputCommit}
-                      keyboardType="number-pad"
-                      returnKeyType="done"
-                      maxLength={2}
-                      selectTextOnFocus
-                      style={[styles.rowValueInput, { color: theme.onSurface }]}
-                      accessibilityLabel={t.textSizeTitle}
-                    />
-                    <Text style={[styles.rowValueUnit, { color: labelMuted }]}>px</Text>
-                  </>
-                ) : null}
+          <View style={[styles.verticalDivider, { backgroundColor: dividerColor }]} />
+
+          <GestureDetector gesture={bodyPan}>
+            <View style={styles.landscapeMidPane}>
+              {slidersStackNode}
+            </View>
+          </GestureDetector>
+
+          {showBrightness ? (
+            <>
+              <View style={[styles.verticalDivider, { backgroundColor: dividerColor }]} />
+              <View style={styles.brightnessColumn}>
+                <BrightnessPillBar
+                  value={brightnessPct ?? 50}
+                  min={8}
+                  max={100}
+                  onChange={handleBrightnessBarChange}
+                  fillColor={accentColor}
+                  fillIconColor={accentInk}
+                  trackColor={trackBg}
+                  trackBorderColor={trackBorder}
+                  trackIconColor={iconMuted}
+                  accessibilityLabel={t.brightnessTitle}
+                  reduceMotion={reduceMotion}
+                />
               </View>
-            </View>
+            </>
+          ) : null}
+        </View>
+      ) : (
+        <>
+          {/* Main 2-column portrait body: Left (3 Apple Books Aa font tiles + Tamaño + Interlineado) | Right (Tall Control Center Brillo pillar) */}
+          <View style={styles.bodySplit}>
+            <GestureDetector gesture={bodyPan}>
+              <View style={styles.leftColumn}>
+                {fontTilesNode}
+                {slidersStackNode}
+              </View>
+            </GestureDetector>
 
-            <View style={styles.sliderRow}>
-              <TouchableOpacity
-                style={[styles.flankBtn, { opacity: currentPx <= MIN_PX ? 0.3 : 1 }]}
-                disabled={currentPx <= MIN_PX}
-                activeOpacity={0.6}
-                hitSlop={8}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  applyPx(currentPx - 1, false);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t.textSizeDecrease}
-              >
-                <AppMenuIcon
-                  ios="textformat.size.smaller"
-                  android="remove"
-                  color={iconMuted}
-                  size={15}
-                  containerSize={17}
-                  weight="semibold"
-                />
-              </TouchableOpacity>
-
-              <LiquidGlassSlider
-                value={currentPx}
-                min={MIN_PX}
-                max={MAX_PX}
-                step={1}
-                onChange={handleSizeSliderChange}
-                scheme={scheme}
-                accentColor={accentColor}
-                trackMaxTint={trackMaxTint}
-                isIOS={isIOS}
-              />
-
-              <TouchableOpacity
-                style={[styles.flankBtn, { opacity: currentPx >= MAX_PX ? 0.3 : 1 }]}
-                disabled={currentPx >= MAX_PX}
-                activeOpacity={0.6}
-                hitSlop={8}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  applyPx(currentPx + 1, false);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t.textSizeIncrease}
-              >
-                <AppMenuIcon
-                  ios="textformat.size.larger"
-                  android="add"
-                  color={accentColor}
-                  size={17}
-                  containerSize={19}
-                  weight="semibold"
-                />
-              </TouchableOpacity>
-            </View>
+            {/* 3. Reading Brightness (`Brillo`) — Sleek, full-height Apple Control Center vertical pillar */}
+            {showBrightness ? (
+              <>
+                <View style={[styles.verticalDivider, { backgroundColor: dividerColor }]} />
+                <View style={styles.brightnessColumn}>
+                  <BrightnessPillBar
+                    value={brightnessPct ?? 50}
+                    min={8}
+                    max={100}
+                    onChange={handleBrightnessBarChange}
+                    fillColor={accentColor}
+                    fillIconColor={accentInk}
+                    trackColor={trackBg}
+                    trackBorderColor={trackBorder}
+                    trackIconColor={iconMuted}
+                    accessibilityLabel={t.brightnessTitle}
+                    reduceMotion={reduceMotion}
+                  />
+                </View>
+              </>
+            ) : null}
           </View>
 
-          <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-
-          {/* 2. Line Spacing (`Interlineado`) — Strictly horizontal tactile magnifying DialRuler */}
-          <View style={styles.rowBlock}>
-            <View style={styles.rowHeader}>
-              <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
-                {t.lineSpacingTitle}
-              </Text>
-              <Pressable
-                onPress={() => {
-                  if (isDefaultLeading) return;
-                  Haptics.haptic.selection();
-                  applyLeading(DEFAULT_LINE_HEIGHT_MULTIPLIER, false);
-                }}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t.textSizeReset}
-              >
-                <Text
-                  style={[
-                    styles.rowValue,
-                    { color: isDefaultLeading ? theme.onSurface : accentColor },
-                  ]}
-                >
-                  {`${lineHeightMultiplier.toFixed(2)}×`}
-                </Text>
-              </Pressable>
-            </View>
-
-            <View style={styles.sliderRow}>
-              <TouchableOpacity
-                style={[styles.flankBtn, { opacity: canDecreaseLeading ? 1 : 0.3 }]}
-                disabled={!canDecreaseLeading}
-                activeOpacity={0.6}
-                hitSlop={8}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  applyLeading(lineHeightMultiplier - 0.05, false);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t.lineSpacingDecrease}
-              >
-                <AppMenuIcon
-                  ios="minus"
-                  android="remove"
-                  color={iconMuted}
-                  size={15}
-                  containerSize={16}
-                  weight="semibold"
-                />
-              </TouchableOpacity>
-
-              <DialRuler
-                value={lineHeightMultiplier}
-                min={MIN_LINE_HEIGHT_MULTIPLIER}
-                max={MAX_LINE_HEIGHT_MULTIPLIER}
-                step={0.05}
-                majorStep={0.2}
-                onChange={handleLeadingRulerChange}
-                accentColor={accentColor}
-                tickColor={tickColor}
-                trackBackgroundColor={trackBg}
-                trackBorderColor={trackBorder}
-                accessibilityLabel={t.lineSpacingTitle}
-                accessibilityValueText={`${lineHeightMultiplier.toFixed(2)}×`}
-                reduceMotion={reduceMotion}
-              />
-
-              <TouchableOpacity
-                style={[styles.flankBtn, { opacity: canIncreaseLeading ? 1 : 0.3 }]}
-                disabled={!canIncreaseLeading}
-                activeOpacity={0.6}
-                hitSlop={8}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  applyLeading(lineHeightMultiplier + 0.05, false);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t.lineSpacingIncrease}
-              >
-                <AppMenuIcon
-                  ios="plus"
-                  android="add"
-                  color={accentColor}
-                  size={15}
-                  containerSize={16}
-                  weight="semibold"
-                />
-              </TouchableOpacity>
-            </View>
-          </View>
-          </View>
-        </GestureDetector>
-
-        {/* 3. Reading Brightness (`Brillo`) — Sleek, full-height Apple Control Center vertical pillar */}
-        {showBrightness ? (
-          <>
-            <View style={[styles.verticalDivider, { backgroundColor: dividerColor }]} />
-            <View style={styles.brightnessColumn}>
-              <BrightnessPillBar
-                value={brightnessPct ?? 50}
-                min={8}
-                max={100}
-                onChange={handleBrightnessBarChange}
-                fillColor={accentColor}
-                fillIconColor={accentInk}
-                trackColor={trackBg}
-                trackBorderColor={trackBorder}
-                trackIconColor={iconMuted}
-                accessibilityLabel={t.brightnessTitle}
-                reduceMotion={reduceMotion}
-              />
-            </View>
-          </>
-        ) : null}
-      </View>
-
-      {/* 4. Bottom Customize More Pill (Apple Books–style link into full CustomizeReadingSheet) */}
-      {onOpenCustomize ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.customizeMoreButton}
-          onPress={() => {
-            if (closingRef.current) return;
-            Haptics.haptic.tap();
-            commitDraftPx();
-            Keyboard.dismiss();
-            pendingCustomizeRef.current = true;
-            closingRef.current = true;
-            setIsClosing(true);
-            // Safety fallback in case iOS/Android doesn't deliver onDismiss
-            if (customizeFallbackTimerRef.current) clearTimeout(customizeFallbackTimerRef.current);
-            customizeFallbackTimerRef.current = setTimeout(() => {
-              triggerPendingCustomize();
-            }, isIOS ? 260 : 140);
-            onClose();
-          }}
-          style={({ pressed }) => [
-            styles.customizeMoreBtn,
-            {
-              backgroundColor: trackBg,
-              borderColor: isExtraFontActive ? accentColor : trackBorder,
-              opacity: pressed ? 0.72 : 1,
-            },
-          ]}
-        >
-          <AppMenuIcon
-            ios="slider.horizontal.3"
-            android="tune"
-            size={15}
-            containerSize={18}
-            weight="semibold"
-            color={accentColor}
-          />
-          <Text style={[styles.customizeMoreText, { color: theme.onSurface }]} numberOfLines={1}>
-            {isExtraFontActive
-              ? `${t.customizeMoreButton} · ${activeFontName}`
-              : t.customizeMoreButton}
-          </Text>
-        </Pressable>
-      ) : null}
+          {/* 4. Bottom Customize More Pill (Apple Books–style link into full CustomizeReadingSheet) */}
+          {customizeMoreBtnNode}
+        </>
+      )}
     </View>
+  );
+
+  const modalBody = (
+    <KeyboardAvoidingView
+      behavior={isIOS && !isRotatedLandscape ? 'padding' : undefined}
+      style={styles.overlay}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          isIOS ? styles.iosBackdropBg : styles.androidBackdropBg,
+          backdropAnimStyle,
+        ]}
+      />
+      <GestureDetector gesture={backdropPan}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
+      </GestureDetector>
+
+      <Animated.View pointerEvents="box-none" style={[styles.sheetHost, sheetAnimStyle]}>
+        {isIOS ? (
+          <View
+            pointerEvents="box-none"
+            onLayout={(e) => {
+              const h = Math.round(e.nativeEvent.layout.height);
+              if (h > 0 && Math.abs(h - popoverHeight) > 2) setPopoverHeight(h);
+            }}
+            style={[
+              styles.iosPopoverWrap,
+              isRotatedLandscape && { marginHorizontal: landscapeSideInset },
+              { marginBottom: effectivePopoverBottom },
+            ]}
+          >
+            <GestureDetector gesture={grabberPan}>
+              <View style={styles.grabberFloatHit}>
+                <SheetGrabber inline interactive />
+              </View>
+            </GestureDetector>
+            <GlassSurface
+              stableBackdrop
+              intensity={86}
+              style={[styles.iosPopover, isRotatedLandscape && styles.iosPopoverLandscape]}
+            >
+              {content}
+            </GlassSurface>
+          </View>
+        ) : (
+          <View
+            onLayout={(e) => {
+              const h = Math.round(e.nativeEvent.layout.height);
+              if (h > 0 && Math.abs(h - popoverHeight) > 2) setPopoverHeight(h);
+            }}
+            style={[
+              styles.androidSheet,
+              {
+                backgroundColor: theme.surfaceVariants.containerLow,
+                paddingBottom: Math.max(insets.bottom, 20) + 12,
+              },
+            ]}
+          >
+            <GestureDetector gesture={grabberPan}>
+              <View style={styles.grabberFloatHit}>
+                <SheetGrabber inline interactive />
+              </View>
+            </GestureDetector>
+            {content}
+          </View>
+        )}
+      </Animated.View>
+    </KeyboardAvoidingView>
   );
 
   return (
@@ -889,67 +1035,22 @@ export default function TextSizeSheet({
     >
       <GestureHandlerRootView
         pointerEvents={isClosing ? 'none' : 'auto'}
-        style={styles.gestureRoot}
+        style={[styles.gestureRoot, isRotatedLandscape && styles.rotatedModalCenter]}
       >
-        <KeyboardAvoidingView behavior={isIOS ? 'padding' : undefined} style={styles.overlay}>
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              isIOS ? styles.iosBackdropBg : styles.androidBackdropBg,
-              backdropAnimStyle,
-            ]}
-          />
-          <GestureDetector gesture={backdropPan}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
-          </GestureDetector>
-
-          <Animated.View pointerEvents="box-none" style={[styles.sheetHost, sheetAnimStyle]}>
-            {isIOS ? (
-              <View
-                pointerEvents="box-none"
-                onLayout={(e) => {
-                  const h = Math.round(e.nativeEvent.layout.height);
-                  if (h > 0 && Math.abs(h - popoverHeight) > 2) setPopoverHeight(h);
-                }}
-                style={[
-                  styles.iosPopoverWrap,
-                  { marginBottom: iosPopoverBottom },
-                ]}
-              >
-                <GestureDetector gesture={grabberPan}>
-                  <View style={styles.grabberFloatHit}>
-                    <SheetGrabber inline interactive />
-                  </View>
-                </GestureDetector>
-                <GlassSurface stableBackdrop intensity={86} style={styles.iosPopover}>
-                  {content}
-                </GlassSurface>
-              </View>
-            ) : (
-              <View
-                onLayout={(e) => {
-                  const h = Math.round(e.nativeEvent.layout.height);
-                  if (h > 0 && Math.abs(h - popoverHeight) > 2) setPopoverHeight(h);
-                }}
-                style={[
-                  styles.androidSheet,
-                  {
-                    backgroundColor: theme.surfaceVariants.containerLow,
-                    paddingBottom: Math.max(insets.bottom, 20) + 12,
-                  },
-                ]}
-              >
-                <GestureDetector gesture={grabberPan}>
-                  <View style={styles.grabberFloatHit}>
-                    <SheetGrabber inline interactive />
-                  </View>
-                </GestureDetector>
-                {content}
-              </View>
-            )}
-          </Animated.View>
-        </KeyboardAvoidingView>
+        {isRotatedLandscape ? (
+          <View
+            style={{
+              width: windowHeight,
+              height: windowWidth,
+              overflow: 'hidden',
+              transform: [{ rotate: landscapeSide === 'left' ? '-90deg' : '90deg' }],
+            }}
+          >
+            {modalBody}
+          </View>
+        ) : (
+          modalBody
+        )}
       </GestureHandlerRootView>
     </Modal>
   );
@@ -958,6 +1059,11 @@ export default function TextSizeSheet({
 const styles = StyleSheet.create({
   gestureRoot: {
     flex: 1,
+  },
+  rotatedModalCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
   overlay: {
     flex: 1,
@@ -995,6 +1101,13 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  iosPopoverLandscape: {
+    borderRadius: 24,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 12,
+    maxWidth: 660,
+  },
   androidSheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
@@ -1008,12 +1121,18 @@ const styles = StyleSheet.create({
   inner: {
     gap: 12,
   },
+  innerLandscape: {
+    gap: 8,
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
     minHeight: 36,
+  },
+  headerRowLandscape: {
+    minHeight: 32,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -1047,6 +1166,18 @@ const styles = StyleSheet.create({
     gap: 13,
     justifyContent: 'space-between',
   },
+  landscapeLeftPane: {
+    flex: 0.92,
+    minWidth: 0,
+    gap: 8,
+    justifyContent: 'space-between',
+  },
+  landscapeMidPane: {
+    flex: 1.25,
+    minWidth: 0,
+    gap: 8,
+    justifyContent: 'space-between',
+  },
   verticalDivider: {
     width: StyleSheet.hairlineWidth,
     alignSelf: 'stretch',
@@ -1066,6 +1197,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
     paddingHorizontal: 14,
+  },
+  customizeMoreBtnLandscape: {
+    height: 36,
+    borderRadius: 18,
   },
   customizeMoreText: {
     ...fonts.sansSemiBold,
@@ -1102,10 +1237,20 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 5,
   },
+  fontTileLandscape: {
+    height: 64,
+    borderRadius: 14,
+    paddingVertical: 6,
+    gap: 3,
+  },
   fontTileSample: {
     fontSize: 25,
     lineHeight: 28,
     letterSpacing: -0.3,
+  },
+  fontTileSampleLandscape: {
+    fontSize: 22,
+    lineHeight: 25,
   },
   fontTileLabel: {
     ...fonts.sansMedium,
@@ -1115,6 +1260,9 @@ const styles = StyleSheet.create({
   },
   rowBlock: {
     gap: 7,
+  },
+  rowBlockLandscape: {
+    gap: 4,
   },
   rowHeader: {
     flexDirection: 'row',

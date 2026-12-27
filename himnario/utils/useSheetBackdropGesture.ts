@@ -66,6 +66,8 @@ export interface SheetBackdropGestureOptions {
   enabled?: boolean;
   /** Skip closing animation when Reduce Motion is enabled. */
   reduceMotion?: boolean;
+  /** Optional stage rotation in degrees (0, 90, -90) when hosted inside a rotated iOS sideways modal. */
+  rotation?: 0 | 90 | -90;
 }
 
 /**
@@ -86,19 +88,24 @@ export function buildSheetPanGesture({
   collapseRatio = 0.45,
   enabled = true,
   reduceMotion = false,
+  rotation = 0,
 }: Omit<SheetBackdropGestureOptions, 'onTapClose'>) {
-  return Gesture.Pan()
-    .enabled(enabled)
-    .activeOffsetY([-8, 8])
-    .failOffsetX([-24, 24])
-    .maxPointers(1)
+  const isRotated = rotation !== 0;
+  const rotSign = rotation === -90 ? 1 : -1;
+  const base = Gesture.Pan().enabled(enabled).maxPointers(1);
+  const axisConfigured = isRotated
+    ? base.activeOffsetX([-8, 8]).failOffsetY([-24, 24])
+    : base.activeOffsetY([-8, 8]).failOffsetX([-24, 24]);
+
+  return axisConfigured
     .onStart(() => {
       cancelAnimation(progress);
       dragOrigin.value = progress.value;
       if (onDragStart) runOnJS(onDragStart)();
     })
     .onUpdate((event) => {
-      const raw = dragOrigin.value + event.translationY / travel;
+      const localTy = isRotated ? event.translationX * rotSign : event.translationY;
+      const raw = dragOrigin.value + localTy / travel;
       if (raw < 0) {
         progress.value = Math.max(-0.045, raw * 0.16);
       } else {
@@ -106,12 +113,13 @@ export function buildSheetPanGesture({
       }
     })
     .onEnd((event, success) => {
+      const localVy = isRotated ? event.velocityX * rotSign : event.velocityY;
       const collapse =
         success &&
         progress.value > 0 &&
         shouldCollapsePlayer(
           progress.value * travel,
-          event.velocityY,
+          localVy,
           travel * collapseRatio,
         );
       if (collapse && onInterceptDismiss) {
@@ -122,7 +130,7 @@ export function buildSheetPanGesture({
         if (onCommitDismiss) runOnJS(onCommitDismiss)();
         const duration = reduceMotion
           ? 0
-          : sheetDismissDurationMs(progress.value, travel, event.velocityY);
+          : sheetDismissDurationMs(progress.value, travel, localVy);
         if (duration <= 0) {
           progress.value = 1;
           runOnJS(onFinishDismiss)();
@@ -137,7 +145,7 @@ export function buildSheetPanGesture({
         );
         return;
       }
-      progress.value = withSpring(0, { ...DEFAULT_SPRING, velocity: event.velocityY / travel });
+      progress.value = withSpring(0, { ...DEFAULT_SPRING, velocity: localVy / travel });
     });
 }
 

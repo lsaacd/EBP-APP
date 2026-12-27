@@ -679,16 +679,18 @@ export default function HymnDetail() {
   ]);
 
   useEffect(() => {
-    const hideGlobalChrome =
-      isFocused &&
-      !isPreview &&
-      !showFullPlayer &&
+    const hideForFullscreen =
+      isFullscreen &&
       !textSizeSheetVisible &&
       !customizeReadingVisible &&
       !projectorVisible &&
       !shareSheetVisible &&
-      !playlistModalVisible &&
-      (isFullscreen || useTransformLandscape);
+      !playlistModalVisible;
+    const hideGlobalChrome =
+      isFocused &&
+      !isPreview &&
+      !showFullPlayer &&
+      (useTransformLandscape || hideForFullscreen);
     setReaderFullscreen(hideGlobalChrome);
   }, [
     customizeReadingVisible,
@@ -2754,8 +2756,12 @@ export default function HymnDetail() {
         </Animated.View>
       ) : (
         <Animated.View
-          pointerEvents={isFullscreen ? 'none' : 'box-none'}
-          style={[StyleSheet.absoluteFill, fsBottomAnimStyle]}
+          pointerEvents={isFullscreen || (useTransformLandscape && textSizeSheetVisible) ? 'none' : 'box-none'}
+          style={[
+            StyleSheet.absoluteFill,
+            fsBottomAnimStyle,
+            useTransformLandscape && textSizeSheetVisible && { opacity: 0 },
+          ]}
         >
           <LinearGradient
             pointerEvents="none"
@@ -2917,11 +2923,15 @@ export default function HymnDetail() {
         </Animated.View>
       )}
 
-      {/* ── Prev / Next hymn Liquid Glass navigation pills (fade smoothly in Fullscreen Focus) ── */}
+      {/* ── Prev / Next hymn Liquid Glass navigation pills (fade smoothly in Fullscreen Focus or sideways Configurar Texto) ── */}
       {!isPreview && (prevHymn || nextHymn) ? (
         <Animated.View
-          pointerEvents={isFullscreen ? 'none' : 'box-none'}
-          style={[StyleSheet.absoluteFill, fsBottomAnimStyle]}
+          pointerEvents={isFullscreen || (useTransformLandscape && textSizeSheetVisible) ? 'none' : 'box-none'}
+          style={[
+            StyleSheet.absoluteFill,
+            fsBottomAnimStyle,
+            useTransformLandscape && textSizeSheetVisible && { opacity: 0 },
+          ]}
         >
           {prevHymn ? (
             <GlassSurface
@@ -3037,6 +3047,7 @@ export default function HymnDetail() {
             visible={textSizeSheetVisible}
             onClose={() => setTextSizeSheetVisible(false)}
             onOpenCustomize={() => setCustomizeReadingVisible(true)}
+            landscapeSide={useTransformLandscape ? readerLandscapeSide : null}
           />
 
           {/* ─── Full Customize Reading Studio (live-previewing this exact hymn) ── */}
