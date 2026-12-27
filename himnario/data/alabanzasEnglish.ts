@@ -2500,7 +2500,7 @@ export const ALABANZAS_ENGLISH: Record<string, HymnTranslation> = {
   },
   "622": {
     "title": "Jesus Is My Refuge",
-    "lyrics": "Jesus is my refuge\nIn every tempest wild,\nAnd He is the firm Rock\nOf all eternity.\nThe wind shall never move me,\nNor snatch me from His hand;\nJesus is my refuge,\nJesus is my refuge,\nNothing shall I lack.\n\nThe turbulent, wild billows\nCast themselves over me,\nAnd darkest nights of sorrow\nBegin to cover me;\nMy bark is sailing onward,\nUnto the haven drawn;\nJesus is my Pilot,\nJesus is my Pilot,\nNo harm shall come to me.\n\nJesus is the Friend\nWho giveth quiet rest,\nAnd He is the medicine\nFor every malady.\nI will not fear the battle,\nFor He will keep my soul."
+    "lyrics": "Jesus is my refuge\nIn every tempest wild,\nAnd He is the firm Rock\nOf all eternity.\nThe wind shall never move me,\nNor snatch me from His hand;\nJesus is my refuge,\nJesus is my refuge,\nNothing shall I lack.\n\nThe turbulent, wild billows\nCast themselves over me,\nAnd darkest nights of sorrow\nBegin to cover me;\nMy bark is sailing onward,\nUnto the haven drawn;\nJesus is my Pilot,\nJesus is my Pilot,\nNo harm shall come to me.\n\nJesus is the Friend\nWho giveth quiet rest,\nAnd He is the medicine\nFor every malady.\nI will not fear the battle,\nFor He will keep my soul;\nJesus is the Friend,\nJesus is the Friend\nOf all humanity.\n\nJesus now is calling,\nHe is the Captain true;\nIf thou art His soldier,\nPrepare thyself today.\nHe calleth to the battle,\nCome quickly to defend;\n'Tis Christ who calleth thee,\n'Tis Christ who calleth thee,\nHis voice saith unto thee, come."
   },
   "623": {
     "title": "I Only Await That Day",
