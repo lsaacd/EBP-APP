@@ -40,6 +40,8 @@ const BASE_DIR =
 const DIR = `${BASE_DIR}hymn-audio/`;
 const CONCURRENCY = 3;
 const STALE_REFRESH_CONCURRENCY = 2;
+// Reject empty / truncated error stubs; captive-portal HTML pages of any size are rejected by Content-Type.
+const MIN_VALID_AUDIO_BYTES = 512;
 const fileBaseFor = (id: string) => {
   const rev = getHymnAudioRevision(id);
   const revSuffix = rev > 1 ? `_v${rev}` : '';
@@ -116,8 +118,28 @@ function ensureDir() {
 }
 
 async function savedSize(id: string): Promise<number> {
-  const info = await FileSystem.getInfoAsync(fileFor(id));
-  return info.exists && !info.isDirectory && (info.size ?? 0) > 0 ? info.size ?? 0 : 0;
+  const path = fileFor(id);
+  const info = await FileSystem.getInfoAsync(path);
+  if (!info.exists || info.isDirectory) return 0;
+  const size = info.size ?? 0;
+  if (size < MIN_VALID_AUDIO_BYTES) {
+    // Discard empty or captive-portal truncated files so playback streams cleanly from R2.
+    await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => {});
+    return 0;
+  }
+  return size;
+}
+
+function isValidAudioContentType(headers?: Record<string, string>): boolean {
+  if (!headers) return true;
+  const entry = Object.entries(headers).find(([k]) => k.toLowerCase() === 'content-type');
+  if (!entry || !entry[1]) return true;
+  const ct = entry[1].toLowerCase().trim();
+  return (
+    ct.startsWith('audio/') ||
+    ct.startsWith('video/mp4') ||
+    ct.startsWith('application/octet-stream')
+  );
 }
 
 /** True when a recording is known to be saved locally on this device. */
@@ -146,9 +168,18 @@ export function saveHymnAudio(id: string): Promise<boolean> {
     try {
       const result = await FileSystem.downloadAsync(remote, partial);
       if (result.status !== 200) throw new Error(`HTTP ${result.status} for ${remote}`);
+      if (!isValidAudioContentType(result.headers)) {
+        throw new Error(`Invalid content-type for ${remote}`);
+      }
+      const partInfo = await FileSystem.getInfoAsync(partial);
+      const partSize = partInfo.exists && !partInfo.isDirectory ? partInfo.size ?? 0 : 0;
+      if (partSize < MIN_VALID_AUDIO_BYTES) {
+        throw new Error(`Truncated audio download (${partSize} B) for ${remote}`);
+      }
       await FileSystem.deleteAsync(target, { idempotent: true });
       await FileSystem.moveAsync({ from: partial, to: target });
       const size = await savedSize(id);
+      if (!size) throw new Error(`Audio file failed post-move validation for ${remote}`);
       const wasCounted = savedIdSet.has(id);
       savedIdSet.add(id);
       update({

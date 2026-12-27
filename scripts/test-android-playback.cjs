@@ -347,6 +347,48 @@ test('a failed save leaves no partial file and playback still streams', async ()
   assert.equal(await offline.resolvePlaybackUri('2'), 'https://audio.example/hymn_2.m4a');
 });
 
+test('captive-portal HTML or truncated downloads are rejected and never cached', async () => {
+  const files = new Map();
+  let mode = 'html';
+  const fsMock = {
+    documentDirectory: 'file:///docs/',
+    cacheDirectory: 'file:///caches/',
+    async makeDirectoryAsync() {},
+    async getInfoAsync(p) {
+      if (p.endsWith('/')) return { exists: true, isDirectory: true };
+      return files.has(p) ? { exists: true, isDirectory: false, size: files.get(p) } : { exists: false };
+    },
+    async downloadAsync(_url, p) {
+      if (mode === 'html') {
+        files.set(p, 12000);
+        return { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } };
+      }
+      files.set(p, 128);
+      return { status: 200, headers: { 'Content-Type': 'audio/mp4' } };
+    },
+    async deleteAsync(p) { files.delete(p); },
+    async moveAsync({ from, to }) { files.set(to, files.get(from)); files.delete(from); },
+    async writeAsStringAsync(p, text) { files.set(p, text.length); },
+    async readDirectoryAsync(dir) {
+      return [...files.keys()].filter(k => k.startsWith(dir)).map(k => k.slice(dir.length));
+    },
+  };
+  const offline = loadTS('audio/offline-audio.ts', {
+    'react-native': { Platform: { OS: 'ios' } },
+    'expo-file-system/legacy': fsMock,
+    '../data/audioRegistry.native': {
+      getAllAudioIds: () => ['18'],
+      getHymnAudio: id => (id === '18' ? 'https://audio.example/hymn_18.m4a' : null),
+      getHymnAudioRevision: () => 1,
+    },
+  });
+  assert.equal(await offline.saveHymnAudio('18'), false);
+  assert.equal(files.size, 0);
+  mode = 'tiny';
+  assert.equal(await offline.saveHymnAudio('18'), false);
+  assert.equal(files.size, 0);
+});
+
 test('download all saves each recording once, reports failures, and delete clears everything', async () => {
   const { offline, downloads } = offlineFixture({ failIds: ['3'] });
   await offline.saveHymnAudio('1');

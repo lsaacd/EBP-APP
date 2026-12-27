@@ -43,14 +43,28 @@ window.EBPAudio = {
     let prefetchTimer = null;
     let prefetchedUrl = '';
     const prefetchEl = typeof Audio !== 'undefined' ? new Audio() : null;
-    if (prefetchEl) prefetchEl.preload = 'auto';
+    if (prefetchEl) prefetchEl.preload = 'metadata';
 
-    function audioUrlFor(h, { bypassRev = false } = {}) {
+    function releaseWebPrefetch() {
+      if (prefetchTimer) { clearTimeout(prefetchTimer); prefetchTimer = null; }
+      if (prefetchEl && prefetchedUrl) {
+        prefetchedUrl = '';
+        try {
+          prefetchEl.removeAttribute('src');
+          prefetchEl.load();
+        } catch {}
+      }
+    }
+
+    function audioUrlFor(h, { bypassRev = false, cacheBust = 0 } = {}) {
       const rawBase = window.EBP_AUDIO_BASE_URL || '/audio/';
       const base = new URL(rawBase.endsWith('/') ? rawBase : `${rawBase}/`, location.origin).href;
       const url = new URL(encodeURIComponent(h.audioFile), base);
       if (!bypassRev && AUDIO_ASSET_REV > 1 && /^https?:/i.test(rawBase)) {
         url.searchParams.set('v', String(AUDIO_ASSET_REV));
+      }
+      if (cacheBust && /^https?:/i.test(rawBase)) {
+        url.searchParams.set('r', String(cacheBust));
       }
       return url.href;
     }
@@ -771,6 +785,7 @@ window.EBPAudio = {
         audio.networkState === HTMLMediaElement.NETWORK_NO_SOURCE;
 
       if (needsReload) {
+        releaseWebPrefetch();
         audio.pause();
         current = id;
         const targetUrl = audioUrlFor(h);
@@ -820,11 +835,12 @@ window.EBPAudio = {
           sync();
           return false;
         }
-        // Retry once cleanly with the unversioned R2 URL in case Safari/CDN had a
-        // transient range hiccup or stale cached response on ?v=2.
-        const fallbackUrl = audioUrlFor(h, { bypassRev: true });
+        // Retry once cleanly with a cache-busted R2 URL in case Chrome/Safari had a
+        // locked/partial disk cache entry or transient range hiccup on ?v=2.
+        const fallbackUrl = audioUrlFor(h, { bypassRev: true, cacheBust: Date.now() });
         if (version === playVersion && fallbackUrl) {
           try {
+            releaseWebPrefetch();
             const sameFallback = audio.src === fallbackUrl;
             audio.src = fallbackUrl;
             audio.playbackRate = playbackRate;
