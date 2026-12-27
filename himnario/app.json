@@ -101,12 +101,6 @@
     "plugins": [
       "expo-router",
       [
-        "expo-screen-orientation",
-        {
-          "initialOrientation": "PORTRAIT_UP"
-        }
-      ],
-      [
         "expo-splash-screen",
         {
           "image": "./assets/images/EBP-LOGO1.png",
@@ -256,7 +250,7 @@
       }
     },
     "owner": "isaacduran",
-    "runtimeVersion": "2.1.0-sdk58-2",
+    "runtimeVersion": "2.1.0-sdk58-3",
     "locales": {
       "en": "./locales/en.json",
       "es": "./locales/es.json"

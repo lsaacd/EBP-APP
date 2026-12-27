@@ -8,7 +8,8 @@
  * - Top 2.5 pt Sacred Ink slide-progress hairline + inherited `Personalizar Texto` font
  * - Operator-only "Siguiente" next-stanza whisper inside the floating dock
  * - Quick Hymn Jump search sheet right inside the modal (zero AirPlay/HDMI drop!)
- * - Pure 90deg view transform for landscape on iOS (never calls ScreenOrientation.lockAsync on iOS)
+ * - Native hardware landscape rotation on both iOS & Android via `ReaderOrientation`
+ *   (auto-rotates with phone + 1-tap Rotate button even when iOS Rotation Lock is ON)
  * - AirPlay / HDMI ExternalProjector native mirroring & `expo-keep-awake`
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -35,7 +36,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as ScreenOrientation from 'expo-screen-orientation';
+import {
+  isReaderOrientationSupported,
+  setReaderOrientationMode,
+} from '../modules/reader-orientation';
 import * as Haptics from '../utils/haptics';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -394,26 +398,28 @@ export default function ProjectorModal({
     visible,
   ]);
 
-  // Android orientation management only; iOS uses pure 90deg view transform (never ScreenOrientation.lockAsync on iOS)
+  const nativeOrientationAvailable = isReaderOrientationSupported();
+
+  // Native iOS & Android orientation management via ReaderOrientation
   useEffect(() => {
-    if (Platform.OS !== 'android') {
+    if (!nativeOrientationAvailable) {
       if (!visible) setManualLandscape(false);
       return;
     }
     clearOrientationUnlockTimer();
     if (visible) {
-      ScreenOrientation.unlockAsync().catch(() => {});
+      void setReaderOrientationMode('auto');
     } else {
       setManualLandscape(false);
-      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+      void setReaderOrientationMode('portrait');
     }
     return () => {
       clearOrientationUnlockTimer();
       if (visible) {
-        ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+        void setReaderOrientationMode('portrait');
       }
     };
-  }, [clearOrientationUnlockTimer, visible]);
+  }, [clearOrientationUnlockTimer, nativeOrientationAvailable, visible]);
 
   // Initialize state cleanly whenever opened
   useEffect(() => {
@@ -501,7 +507,7 @@ export default function ProjectorModal({
 
   const isNativeLandscape = windowDims.width > windowDims.height;
   const isLandscape = isNativeLandscape || manualLandscape;
-  const useTransformLandscape = manualLandscape && !isNativeLandscape;
+  const useTransformLandscape = !nativeOrientationAvailable && manualLandscape && !isNativeLandscape;
 
   const handleToggleOrientation = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -509,24 +515,19 @@ export default function ProjectorModal({
     scheduleAutoHide();
     if (isLandscape) {
       setManualLandscape(false);
-      if (Platform.OS === 'android') {
-        try {
-          await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
-          orientationUnlockTimerRef.current = setTimeout(() => {
-            orientationUnlockTimerRef.current = null;
-            if (visible) ScreenOrientation.unlockAsync().catch(() => {});
-          }, 800);
-        } catch {}
+      if (nativeOrientationAvailable) {
+        await setReaderOrientationMode('portrait');
+        orientationUnlockTimerRef.current = setTimeout(() => {
+          orientationUnlockTimerRef.current = null;
+          if (visible) void setReaderOrientationMode('auto');
+        }, 800);
       }
+    } else if (nativeOrientationAvailable) {
+      await setReaderOrientationMode('landscapeRight');
     } else {
       setManualLandscape(true);
-      if (Platform.OS === 'android') {
-        try {
-          await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
-        } catch {}
-      }
     }
-  }, [clearOrientationUnlockTimer, isLandscape, scheduleAutoHide, visible]);
+  }, [clearOrientationUnlockTimer, isLandscape, nativeOrientationAvailable, scheduleAutoHide, visible]);
 
   const handleClose = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -536,8 +537,8 @@ export default function ProjectorModal({
     setJumpOpen(false);
     setTextConfigOpen(false);
     setDisplayConfigOpen(false);
-    if (Platform.OS === 'android') {
-      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    if (nativeOrientationAvailable) {
+      void setReaderOrientationMode('portrait');
     }
     const jumpedId = overrideHymn && String(overrideHymn.hymn.id) !== String(hymn.id)
       ? String(overrideHymn.hymn.id)
@@ -546,7 +547,7 @@ export default function ProjectorModal({
     if (jumpedId && onSelectHymn) {
       onSelectHymn(jumpedId);
     }
-  }, [clearAutoHide, clearOrientationUnlockTimer, hymn.id, onClose, onSelectHymn, overrideHymn]);
+  }, [clearAutoHide, clearOrientationUnlockTimer, hymn.id, nativeOrientationAvailable, onClose, onSelectHymn, overrideHymn]);
 
   const triggerTapHint = useCallback(() => {
     setShowTapHint(true);
@@ -959,7 +960,7 @@ export default function ProjectorModal({
       animationType="fade"
       presentationStyle="fullScreen"
       statusBarTranslucent
-      supportedOrientations={['portrait']}
+      supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
       onRequestClose={handleClose}
     >
       <GestureHandlerRootView style={{ flex: 1 }}>

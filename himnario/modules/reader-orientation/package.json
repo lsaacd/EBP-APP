@@ -1,0 +1,7 @@
+{
+  "name": "reader-orientation",
+  "version": "1.0.0",
+  "description": "Native iOS & Android per-screen orientation controller for Himnario El Buen Pastor",
+  "main": "index.ts",
+  "types": "index.ts"
+}

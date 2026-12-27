@@ -290,23 +290,31 @@ export default function TextSizeSheet({
 
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isRotatedLandscape = isIOS && (landscapeSide === 'right' || landscapeSide === 'left');
+  const isNativeLandscapePhone = windowWidth > windowHeight && windowHeight < 520;
+  const isCompactLandscape = isRotatedLandscape || isNativeLandscapePhone;
   const sheetRotation: 0 | 90 | -90 = isRotatedLandscape
     ? landscapeSide === 'left'
       ? -90
       : 90
     : 0;
-  const landscapeSideInset = Math.max(insets.top, insets.bottom, 22);
+  const landscapeSideInset = isRotatedLandscape
+    ? Math.max(insets.top, insets.bottom, 22)
+    : Math.max(insets.left, insets.right, 16);
   const [popoverHeight, setPopoverHeight] = useState(0);
   const [isClosing, setIsClosing] = useState(false);
   const closingRef = useRef(false);
   const pendingCustomizeRef = useRef(false);
   const customizeFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const effectivePopoverBottom = isRotatedLandscape ? 10 : iosPopoverBottom;
+  const effectivePopoverBottom = isRotatedLandscape
+    ? 10
+    : isNativeLandscapePhone
+      ? Math.max(insets.bottom, 8)
+      : iosPopoverBottom;
   const travel = popoverHeight > 0
     ? Math.max(220, Math.round(popoverHeight + (isIOS ? effectivePopoverBottom + 16 : 24)))
-    : isRotatedLandscape
-      ? Math.max(240, Math.round(windowWidth * 0.65))
+    : isCompactLandscape
+      ? Math.max(240, Math.round(Math.min(windowWidth, windowHeight) * 0.65))
       : Math.max(320, Math.round(windowHeight * 0.44));
   const progress = useSharedValue(1);
   const dragOrigin = useSharedValue(0);
@@ -544,7 +552,7 @@ export default function TextSizeSheet({
             }}
             style={({ pressed }) => [
               styles.fontTile,
-              isRotatedLandscape && styles.fontTileLandscape,
+              isCompactLandscape && styles.fontTileLandscape,
               {
                 backgroundColor: active
                   ? isDarkMode
@@ -560,7 +568,7 @@ export default function TextSizeSheet({
             <Text
               style={[
                 styles.fontTileSample,
-                isRotatedLandscape && styles.fontTileSampleLandscape,
+                isCompactLandscape && styles.fontTileSampleLandscape,
                 sampleFont,
                 { color: active ? accentColor : theme.onSurface },
               ]}
@@ -604,7 +612,7 @@ export default function TextSizeSheet({
       }}
       style={({ pressed }) => [
         styles.customizeMoreBtn,
-        isRotatedLandscape && styles.customizeMoreBtnLandscape,
+        isCompactLandscape && styles.customizeMoreBtnLandscape,
         {
           backgroundColor: trackBg,
           borderColor: isExtraFontActive ? accentColor : trackBorder,
@@ -631,7 +639,7 @@ export default function TextSizeSheet({
   const slidersStackNode = (
     <>
       {/* 1. Font Size (`Tamaño`) */}
-      <View style={[styles.rowBlock, isRotatedLandscape && styles.rowBlockLandscape]}>
+      <View style={[styles.rowBlock, isCompactLandscape && styles.rowBlockLandscape]}>
         <View style={styles.rowHeader}>
           <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
             {t.textTabSize}
@@ -748,7 +756,7 @@ export default function TextSizeSheet({
       <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
       {/* 2. Line Spacing (`Interlineado`) — Strictly horizontal tactile magnifying DialRuler */}
-      <View style={[styles.rowBlock, isRotatedLandscape && styles.rowBlockLandscape]}>
+      <View style={[styles.rowBlock, isCompactLandscape && styles.rowBlockLandscape]}>
         <View style={styles.rowHeader}>
           <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
             {t.lineSpacingTitle}
@@ -840,15 +848,15 @@ export default function TextSizeSheet({
   );
 
   const content = (
-    <View style={[styles.inner, isRotatedLandscape && styles.innerLandscape]}>
+    <View style={[styles.inner, isCompactLandscape && styles.innerLandscape]}>
       {/* Apple Books–style header row: native Liquid Glass circular `✕` left + `Configurar Texto` + `Restablecer` */}
       <GestureDetector gesture={headerPan}>
-        <View style={[styles.headerRow, isRotatedLandscape && styles.headerRowLandscape]}>
+        <View style={[styles.headerRow, isCompactLandscape && styles.headerRowLandscape]}>
           <View style={styles.headerLeft}>
             <GlassCloseButton
               onPress={animateClose}
               accessibilityLabel={t.close}
-              size={isRotatedLandscape ? 32 : 36}
+              size={isCompactLandscape ? 32 : 36}
             />
             <Text style={[styles.headerTitle, { color: theme.onSurface }]} numberOfLines={1}>
               {t.textConfigTitle}
@@ -872,8 +880,8 @@ export default function TextSizeSheet({
 
       <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
-      {isRotatedLandscape ? (
-        /* Compact wide 3-column sideways layout leaves the upper half of rotated lyrics open live */
+      {isCompactLandscape ? (
+        /* Compact wide 3-column landscape layout leaves the upper half of lyrics open live */
         <View style={styles.bodySplit}>
           <GestureDetector gesture={bodyPan}>
             <View style={styles.landscapeLeftPane}>
@@ -954,7 +962,7 @@ export default function TextSizeSheet({
 
   const modalBody = (
     <KeyboardAvoidingView
-      behavior={isIOS && !isRotatedLandscape ? 'padding' : undefined}
+      behavior={isIOS && !isCompactLandscape ? 'padding' : undefined}
       style={styles.overlay}
     >
       <Animated.View
@@ -979,7 +987,7 @@ export default function TextSizeSheet({
             }}
             style={[
               styles.iosPopoverWrap,
-              isRotatedLandscape && { marginHorizontal: landscapeSideInset },
+              isCompactLandscape && { marginHorizontal: landscapeSideInset },
               { marginBottom: effectivePopoverBottom },
             ]}
           >
@@ -991,7 +999,7 @@ export default function TextSizeSheet({
             <GlassSurface
               stableBackdrop
               intensity={86}
-              style={[styles.iosPopover, isRotatedLandscape && styles.iosPopoverLandscape]}
+              style={[styles.iosPopover, isCompactLandscape && styles.iosPopoverLandscape]}
             >
               {content}
             </GlassSurface>
@@ -1028,6 +1036,7 @@ export default function TextSizeSheet({
       transparent
       animationType="none"
       presentationStyle="overFullScreen"
+      supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
       statusBarTranslucent
       navigationBarTranslucent
       onDismiss={triggerPendingCustomize}

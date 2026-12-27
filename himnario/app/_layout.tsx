@@ -41,7 +41,7 @@ import {
   PublicSans_800ExtraBold,
 } from '@expo-google-fonts/public-sans';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, View, Image, StyleSheet, useColorScheme, Platform, Linking } from 'react-native';
+import { AppState, View, Image, StyleSheet, useColorScheme, Platform, Linking, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { PressablesConfig } from 'pressto';
@@ -66,8 +66,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as SplashScreen from 'expo-splash-screen';
 import TrackPlayer from 'react-native-track-player';
 import * as NavigationBar from 'expo-navigation-bar';
-import * as ScreenOrientation from 'expo-screen-orientation';
 import * as Updates from 'expo-updates';
+import { setReaderOrientationMode } from '../modules/reader-orientation';
 import MiniPlayer from '../components/MiniPlayer';
 import { ANDROID_BOTTOM_BAR_HEIGHT, androidBottomInset } from '../components/androidBottomLayout';
 import MusicPlayer from '../components/MusicPlayer';
@@ -150,6 +150,7 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
     readerFullscreen,
   } = useNowPlaying();
   const insets = useSafeAreaInsets();
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
   const checkingUpdateRef = useRef(false);
@@ -424,8 +425,8 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
   }, []);
 
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    if (Platform.OS === 'web') return;
+    void setReaderOrientationMode('portrait');
   }, []);
 
   useEffect(() => {
@@ -436,7 +437,10 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
     return () => listener.remove();
   }, []);
 
-  const pillBottom = isIOS ? Math.max(insets.bottom, 22) : androidBottomInset(insets.bottom);
+  const isLandscapePhone = !isPad && winWidth > winHeight;
+  const pillBottom = isIOS
+    ? Math.max(insets.bottom, isLandscapePhone ? 10 : 22)
+    : androidBottomInset(insets.bottom);
   const pillHeight = isIOS ? 55 : ANDROID_BOTTOM_BAR_HEIGHT;
 
   let computedMiniPlayerBottom: number;
@@ -684,8 +688,8 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
           onLayout={event => setMiniPlayerHeight(event.nativeEvent.layout.height)}
           style={{
             position: 'absolute',
-            left: 0,
-            right: 0,
+            left: insets.left,
+            right: insets.right,
             bottom: miniPlayerBottom,
             zIndex: 50,
             opacity: readerFullscreen || isCommunityChat ? 0 : isIOS ? 1 : (showFullPlayer ? 0 : 1),

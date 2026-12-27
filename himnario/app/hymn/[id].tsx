@@ -54,8 +54,13 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Stack, useIsFocused, useIsPreview, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import * as ScreenOrientation from 'expo-screen-orientation';
 import { MaterialIcons } from '@expo/vector-icons';
+import {
+  getCurrentReaderOrientation,
+  isReaderOrientationSupported,
+  setReaderOrientationMode,
+  type ReaderOrientationMode,
+} from '../../modules/reader-orientation';
 import { DEFAULT_LINE_HEIGHT_MULTIPLIER, useTheme } from '../../theme/ThemeContext';
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../../data/alabanzasEnglish';
@@ -229,6 +234,7 @@ export default function HymnDetail() {
     readerLandscapeMode,
     setReaderLandscapeMode,
     readerLandscapeSide,
+    setReaderLandscapeSide,
     toggleReaderLandscapeSide,
     toggleTheme,
   } = useTheme();
@@ -243,15 +249,22 @@ export default function HymnDetail() {
   const { user, isSyncing, syncBlocked, openAuthSheet, syncNow, resolveSyncConflict } = useAuth();
   const insets = useSafeAreaInsets();
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
+  const nativeOrientationAvailable = isReaderOrientationSupported();
+  const [manualOrientation, setManualOrientation] = useState<ReaderOrientationMode>('auto');
   const isNativeLandscape = viewportWidth > viewportHeight;
+  const isNativeLandscapePhone = isNativeLandscape && !IS_IPAD;
   const isLandscapeReader = readerLandscapeMode && !isPreview;
-  // Option A (OTA-safe): iOS uses a pure ±90deg view transform (never ScreenOrientation.lockAsync
-  // on iOS, which triggers EXScreenOrientationRegistry crash); Android uses native landscape lock.
+  // Option B (Native Build #55+): Uses crash-free local ReaderOrientation module (UIWindowScene.requestGeometryUpdate
+  // on iOS 16+ / Activity.requestedOrientation on Android). Falls back to pure ±90deg transform only if
+  // running on an older binary without the native module.
   const useTransformLandscape =
-    isLandscapeReader && !isNativeLandscape && Platform.OS !== 'android';
-  const landscapeSideInset = Math.max(insets.top, insets.bottom, 22);
-  const landscapeTopInset = 10;
-  const landscapeBottomInset = 14;
+    isLandscapeReader && !isNativeLandscape && !nativeOrientationAvailable && Platform.OS !== 'android';
+  const isCompactLandscape = useTransformLandscape || isNativeLandscapePhone;
+  const landscapeSideInset = useTransformLandscape
+    ? Math.max(insets.top, insets.bottom, 22)
+    : Math.max(insets.left, insets.right, 16);
+  const landscapeTopInset = useTransformLandscape ? 10 : Math.max(insets.top, 6);
+  const landscapeBottomInset = useTransformLandscape ? 14 : Math.max(insets.bottom, 10);
   const effectiveViewportWidth = useTransformLandscape ? viewportHeight : viewportWidth;
 
   const allHymns = useMemo(() => {
@@ -690,12 +703,15 @@ export default function HymnDetail() {
       isFocused &&
       !isPreview &&
       !showFullPlayer &&
-      (useTransformLandscape || hideForFullscreen);
+      (useTransformLandscape ||
+        (isNativeLandscapePhone && textSizeSheetVisible) ||
+        hideForFullscreen);
     setReaderFullscreen(hideGlobalChrome);
   }, [
     customizeReadingVisible,
     isFocused,
     isFullscreen,
+    isNativeLandscapePhone,
     isPreview,
     playlistModalVisible,
     projectorVisible,
@@ -706,24 +722,83 @@ export default function HymnDetail() {
     useTransformLandscape,
   ]);
 
-  // Android native landscape orientation when Modo horizontal is toggled ON (never iOS).
+  // Option B: True native iOS & Android orientation controller for focused Hymn Reader.
+  // - Portrait-locked whenever toggle is OFF or outside the hymn screen.
+  // - When toggle is ON: defaults to `'auto'` (follows physical tilt / switching from a sideways app)
+  //   plus supports 1-tap manual landscape / 180° flip / portrait even when iOS Rotation Lock is ON.
   useEffect(() => {
-    if (Platform.OS !== 'android' || isPreview || projectorVisible) return;
-    if (isFocused && isLandscapeReader) {
-      const targetLock =
-        readerLandscapeSide === 'left'
-          ? ScreenOrientation.OrientationLock.LANDSCAPE_RIGHT
-          : ScreenOrientation.OrientationLock.LANDSCAPE_LEFT;
-      ScreenOrientation.lockAsync(targetLock).catch(() => {});
-    } else {
-      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    if (!nativeOrientationAvailable || isPreview || projectorVisible) return;
+    if (!isFocused) {
+      setManualOrientation('auto');
+      void setReaderOrientationMode('portrait');
+      return;
     }
+    if (showFullPlayer || customizeReadingVisible || shareSheetVisible || playlistModalVisible) {
+      void setReaderOrientationMode('portrait');
+      return;
+    }
+    if (!isLandscapeReader) {
+      setManualOrientation('auto');
+      void setReaderOrientationMode('portrait');
+      return;
+    }
+    void setReaderOrientationMode(manualOrientation);
+  }, [
+    customizeReadingVisible,
+    isFocused,
+    isLandscapeReader,
+    isPreview,
+    manualOrientation,
+    nativeOrientationAvailable,
+    playlistModalVisible,
+    projectorVisible,
+    shareSheetVisible,
+    showFullPlayer,
+  ]);
+
+  useEffect(() => {
+    if (!nativeOrientationAvailable) return;
     return () => {
-      if (isLandscapeReader && !projectorVisible) {
-        ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+      if (!projectorVisible) {
+        void setReaderOrientationMode('portrait');
       }
     };
-  }, [isFocused, isLandscapeReader, isPreview, projectorVisible, readerLandscapeSide]);
+  }, [nativeOrientationAvailable, projectorVisible]);
+
+  const handleManualRotateToLandscape = useCallback(() => {
+    Haptics.haptic.selection();
+    setQuickMenuOpen(false);
+    if (!readerLandscapeMode) {
+      setReaderLandscapeMode(true);
+    }
+    if (nativeOrientationAvailable) {
+      const target: ReaderOrientationMode =
+        readerLandscapeSide === 'left' ? 'landscapeLeft' : 'landscapeRight';
+      setManualOrientation(target);
+    }
+  }, [nativeOrientationAvailable, readerLandscapeMode, readerLandscapeSide, setQuickMenuOpen, setReaderLandscapeMode]);
+
+  const handleFlipLandscape180 = useCallback(() => {
+    Haptics.haptic.selection();
+    if (nativeOrientationAvailable) {
+      const current = getCurrentReaderOrientation();
+      const next: 'landscapeLeft' | 'landscapeRight' =
+        current === 'landscapeLeft' ? 'landscapeRight' : 'landscapeLeft';
+      setReaderLandscapeSide(next === 'landscapeLeft' ? 'left' : 'right');
+      setManualOrientation(next);
+    } else {
+      toggleReaderLandscapeSide();
+    }
+  }, [nativeOrientationAvailable, setReaderLandscapeSide, toggleReaderLandscapeSide]);
+
+  const handleReturnToPortrait = useCallback(() => {
+    Haptics.haptic.selection();
+    if (nativeOrientationAvailable) {
+      setManualOrientation('portrait');
+    } else {
+      setReaderLandscapeMode(false);
+    }
+  }, [nativeOrientationAvailable, setReaderLandscapeMode]);
 
   useEffect(() => {
     return () => {
@@ -1116,18 +1191,18 @@ export default function HymnDetail() {
     ? (lyricFontSize * readerLetterSpacing) / 100
     : 0;
   // Clear top padding beneath the frosted Liquid Glass header container (full-bleed in Fullscreen Focus)
-  const headerTopPad = useTransformLandscape ? landscapeTopInset : insets.top;
-  const headerSidePad = useTransformLandscape ? landscapeSideInset : 10;
+  const headerTopPad = isCompactLandscape ? landscapeTopInset : insets.top;
+  const headerSidePad = isCompactLandscape ? landscapeSideInset : 10;
   const effectiveScrollPaddingH = useTransformLandscape
     ? landscapeSideInset + effectivePaddingH
     : effectivePaddingH;
   const readerTopPad = isPreview
     ? 0
     : isFullscreen
-      ? useTransformLandscape
+      ? isCompactLandscape
         ? 16
         : Math.max(insets.top, 18) + 8
-      : headerTopPad + (useTransformLandscape ? 54 : 60);
+      : headerTopPad + (isCompactLandscape ? 50 : 60);
   const effectiveTextAlign = readerCustomLayout ? readerTextAlign : 'center';
   const isBlockCentered =
     readerCustomLayout &&
@@ -1585,7 +1660,7 @@ export default function HymnDetail() {
   const menuChipActiveBg = isDarkMode ? 'rgba(252,249,242,0.18)' : 'rgba(110,22,25,0.12)';
   const menuPressedBg = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(23,18,17,0.06)';
 
-  const compactMenu = useTransformLandscape;
+  const compactMenu = isCompactLandscape;
   const quickMenuContent = (
     <View style={[styles.quickMenuInner, compactMenu && styles.quickMenuInnerCompact]}>
       {/* 1. Quiet Flush Cloud Sync Header (1-tap sync at top, zero nested box clutter) */}
@@ -1898,7 +1973,17 @@ export default function HymnDetail() {
           onPress={() => {
             Haptics.haptic.selection();
             setQuickMenuOpen(false);
-            setReaderLandscapeMode(!readerLandscapeMode);
+            if (readerLandscapeMode) {
+              setManualOrientation('auto');
+              setReaderLandscapeMode(false);
+            } else {
+              setReaderLandscapeMode(true);
+              if (nativeOrientationAvailable && !isNativeLandscape) {
+                setManualOrientation(
+                  readerLandscapeSide === 'left' ? 'landscapeLeft' : 'landscapeRight',
+                );
+              }
+            }
           }}
           style={({ pressed }) => [
             styles.quickActionItem,
@@ -2198,7 +2283,7 @@ export default function HymnDetail() {
         </TouchableOpacity>
       </View>
 
-      <View style={{ height: useTransformLandscape ? 110 : 180 }} />
+      <View style={{ height: isCompactLandscape ? 110 : 180 }} />
     </Pressable>
   );
 
@@ -2350,7 +2435,7 @@ export default function HymnDetail() {
             </View>
 
             <View style={styles.headerRightGroup}>
-              {isLandscapeReader ? (
+              {isCompactLandscape ? (
                 <>
                   {Platform.OS === 'ios' ? (
                     <GlassSurface
@@ -2360,10 +2445,7 @@ export default function HymnDetail() {
                       style={styles.headerFlipPill}
                     >
                       <Pressable
-                        onPress={() => {
-                          Haptics.haptic.selection();
-                          toggleReaderLandscapeSide();
-                        }}
+                        onPress={handleFlipLandscape180}
                         hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t.readerFlipLandscapeSide}
@@ -2385,10 +2467,7 @@ export default function HymnDetail() {
                     </GlassSurface>
                   ) : (
                     <Pressable
-                      onPress={() => {
-                        Haptics.haptic.selection();
-                        toggleReaderLandscapeSide();
-                      }}
+                      onPress={handleFlipLandscape180}
                       hitSlop={8}
                       accessibilityRole="button"
                       accessibilityLabel={t.readerFlipLandscapeSide}
@@ -2430,10 +2509,7 @@ export default function HymnDetail() {
                       style={styles.headerExitLandscapePill}
                     >
                       <Pressable
-                        onPress={() => {
-                          Haptics.haptic.selection();
-                          setReaderLandscapeMode(false);
-                        }}
+                        onPress={handleReturnToPortrait}
                         hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t.readerExitLandscape}
@@ -2463,10 +2539,7 @@ export default function HymnDetail() {
                     </GlassSurface>
                   ) : (
                     <Pressable
-                      onPress={() => {
-                        Haptics.haptic.selection();
-                        setReaderLandscapeMode(false);
-                      }}
+                      onPress={handleReturnToPortrait}
                       hitSlop={8}
                       accessibilityRole="button"
                       accessibilityLabel={t.readerExitLandscape}
@@ -2503,6 +2576,63 @@ export default function HymnDetail() {
                     </Pressable>
                   )}
                 </>
+              ) : isLandscapeReader && nativeOrientationAvailable && !IS_IPAD ? (
+                Platform.OS === 'ios' ? (
+                  <GlassSurface
+                    isInteractive
+                    glassEffectStyle="regular"
+                    intensity={65}
+                    style={styles.cloudGlassCircle}
+                  >
+                    <Pressable
+                      onPress={handleManualRotateToLandscape}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.readerRotateToLandscape}
+                      style={({ pressed }) => [
+                        styles.cloudGlassHit,
+                        { opacity: pressed ? 0.65 : 1 },
+                      ]}
+                    >
+                      <AppMenuIcon
+                        ios="rotate.right"
+                        android="screen-rotation"
+                        size={17}
+                        containerSize={19}
+                        weight="medium"
+                        color={isDarkMode ? '#FFFFFF' : theme.primary}
+                      />
+                    </Pressable>
+                  </GlassSurface>
+                ) : (
+                  <Pressable
+                    onPress={handleManualRotateToLandscape}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.readerRotateToLandscape}
+                    style={({ pressed }) => [
+                      styles.cloudFallbackCircle,
+                      {
+                        backgroundColor: isDarkMode
+                          ? 'rgba(255,255,255,0.14)'
+                          : 'rgba(23,18,17,0.08)',
+                        borderColor: isDarkMode
+                          ? 'rgba(255,255,255,0.16)'
+                          : 'rgba(23,18,17,0.10)',
+                        opacity: pressed ? 0.68 : 1,
+                      },
+                    ]}
+                  >
+                    <AppMenuIcon
+                      ios="rotate.right"
+                      android="screen-rotation"
+                      size={17}
+                      containerSize={19}
+                      weight="medium"
+                      color={isDarkMode ? '#FFFFFF' : theme.primary}
+                    />
+                  </Pressable>
+                )
               ) : null}
 
             <View style={styles.cloudGlassWrap}>
@@ -2603,8 +2733,8 @@ export default function HymnDetail() {
           style={[
             styles.fullscreenExitWrap,
             {
-              top: useTransformLandscape ? 12 : Math.max(insets.top, 16) + 4,
-              right: useTransformLandscape ? landscapeSideInset : 14,
+              top: isCompactLandscape ? 12 : Math.max(insets.top, 16) + 4,
+              right: isCompactLandscape ? landscapeSideInset : 14,
             },
             fsExitPillAnimStyle,
           ]}
@@ -2685,8 +2815,8 @@ export default function HymnDetail() {
             style={[
               styles.quickMenuAnchor,
               {
-                top: useTransformLandscape ? headerTopPad + 40 : headerTopPad + 48,
-                right: useTransformLandscape ? landscapeSideInset : 12,
+                top: isCompactLandscape ? headerTopPad + 42 : headerTopPad + 48,
+                right: isCompactLandscape ? landscapeSideInset : 12,
               },
               quickMenuPopoverStyle,
             ]}
@@ -2759,11 +2889,11 @@ export default function HymnDetail() {
         </Animated.View>
       ) : (
         <Animated.View
-          pointerEvents={isFullscreen || (useTransformLandscape && textSizeSheetVisible) ? 'none' : 'box-none'}
+          pointerEvents={isFullscreen || (isCompactLandscape && textSizeSheetVisible) ? 'none' : 'box-none'}
           style={[
             StyleSheet.absoluteFill,
             fsBottomAnimStyle,
-            useTransformLandscape && textSizeSheetVisible && { opacity: 0 },
+            isCompactLandscape && textSizeSheetVisible && { opacity: 0 },
           ]}
         >
           <LinearGradient
@@ -2777,7 +2907,7 @@ export default function HymnDetail() {
             style={[
               styles.bottomScrim,
               {
-                height: useTransformLandscape
+                height: isCompactLandscape
                   ? 82
                   : Math.max(insets.bottom, 22) + 96,
               },
@@ -2788,11 +2918,11 @@ export default function HymnDetail() {
             style={[
               styles.floatWrap,
               {
-                bottom: useTransformLandscape
+                bottom: isCompactLandscape
                   ? landscapeBottomInset
                   : Math.max(insets.bottom, 22),
               },
-              useTransformLandscape && {
+              isCompactLandscape && {
                 paddingHorizontal: landscapeSideInset + 76,
               },
             ]}
@@ -2801,7 +2931,7 @@ export default function HymnDetail() {
               spacing={10}
               style={[
                 styles.readerGlassGroup,
-                useTransformLandscape && styles.readerGlassGroupLandscape,
+                isCompactLandscape && styles.readerGlassGroupLandscape,
               ]}
             >
               {/* Left/Center Frosted Liquid Glass Reading Controls Capsule */}
@@ -2929,11 +3059,11 @@ export default function HymnDetail() {
       {/* ── Prev / Next hymn Liquid Glass navigation pills (fade smoothly in Fullscreen Focus or sideways Configurar Texto) ── */}
       {!isPreview && (prevHymn || nextHymn) ? (
         <Animated.View
-          pointerEvents={isFullscreen || (useTransformLandscape && textSizeSheetVisible) ? 'none' : 'box-none'}
+          pointerEvents={isFullscreen || (isCompactLandscape && textSizeSheetVisible) ? 'none' : 'box-none'}
           style={[
             StyleSheet.absoluteFill,
             fsBottomAnimStyle,
-            useTransformLandscape && textSizeSheetVisible && { opacity: 0 },
+            isCompactLandscape && textSizeSheetVisible && { opacity: 0 },
           ]}
         >
           {prevHymn ? (
@@ -2946,8 +3076,8 @@ export default function HymnDetail() {
                 styles.hymnNavPill,
                 styles.hymnNavBtnLeft,
                 {
-                  bottom: useTransformLandscape ? landscapeBottomInset + 10 : navBtnBottom,
-                  left: useTransformLandscape ? landscapeSideInset : 16,
+                  bottom: isCompactLandscape ? landscapeBottomInset + 10 : navBtnBottom,
+                  left: isCompactLandscape ? landscapeSideInset : 16,
                   shadowColor: '#000000',
                   borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)',
                 },
@@ -2988,8 +3118,8 @@ export default function HymnDetail() {
                 styles.hymnNavPill,
                 styles.hymnNavBtnRight,
                 {
-                  bottom: useTransformLandscape ? landscapeBottomInset + 10 : navBtnBottom,
-                  right: useTransformLandscape ? landscapeSideInset : 16,
+                  bottom: isCompactLandscape ? landscapeBottomInset + 10 : navBtnBottom,
+                  right: isCompactLandscape ? landscapeSideInset : 16,
                   shadowColor: '#000000',
                   borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)',
                 },

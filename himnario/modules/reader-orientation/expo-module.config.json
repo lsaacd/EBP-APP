@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "appDelegateSubscribers": ["ReaderOrientationAppDelegate"],
+    "modules": ["ReaderOrientationModule"]
+  },
+  "android": {
+    "modules": ["com.elbuenpastor.readerorientation.ReaderOrientationModule"]
+  }
+}
