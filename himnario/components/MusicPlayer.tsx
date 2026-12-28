@@ -63,6 +63,10 @@ import { getLocalizedHymn } from '../data/alabanzasEnglish';
 import { hasHymnAudio } from '../data/audioRegistry';
 import { offlineAudio } from '../audio/offline-audio';
 import { nativePlayer } from '../audio/native-player';
+import {
+  AirplayRoutePicker,
+  isAirplayRoutePickerAvailable,
+} from '../modules/airplay-route-picker';
 import AddToPlaylistModal from './AddToPlaylistModal';
 import ProjectorModal, {
   parseHymnStanzas,
@@ -1298,6 +1302,19 @@ function MusicPlayerInner({ visible, hymnId, onClose, onViewLyrics, miniPlayerBo
                 </View>
               </MenuView>
 
+              {/* Native Apple AirPlay / Bluetooth Output Picker (iOS Build #57+) */}
+              {Platform.OS === 'ios' && isAirplayRoutePickerAvailable() && (
+                <View style={styles.bottomAction}>
+                  <AirplayRoutePicker
+                    style={styles.airplayPicker}
+                    tintColor="rgba(255,255,255,0.9)"
+                    activeTintColor="#F87171"
+                    prioritizesVideoDevices={false}
+                    accessibilityLabelText={t.playerAirPlay}
+                  />
+                </View>
+              )}
+
               {/* Share */}
               <TouchableOpacity
                 style={styles.bottomAction}
@@ -1604,25 +1621,29 @@ const styles = StyleSheet.create({
     }),
   },
 
-  // Restored Bottom Action Bar — 4 evenly spaced larger animated icons
+  // Restored Bottom Action Bar — evenly spaced animated icons + native AirPlay
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     paddingTop: 2,
   },
   bottomAction: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 46,
+    height: 48,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  airplayPicker: {
+    width: 46,
+    height: 48,
+  },
   sleepActionWrap: {
-    minWidth: 52,
-    height: 52,
-    borderRadius: 26,
+    minWidth: 46,
+    height: 48,
+    borderRadius: 23,
     paddingHorizontal: 2,
     alignItems: 'center',
     justifyContent: 'center',

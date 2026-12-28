@@ -3,6 +3,7 @@ import UIKit
 
 internal struct NativeHymnItemRecord: Record {
   @Field var id: String = ""
+  @Field var kind: String = "hymn"
   @Field var number: String = ""
   @Field var title: String = ""
   @Field var subtitle: String = ""
@@ -34,6 +35,10 @@ public final class NativeHymnListModule: Module {
         "onMenuAction",
         "onHeaderScroll"
       )
+
+      Prop("mode") { (view: NativeHymnListView, mode: String?) in
+        view.setMode(mode ?? "catalog")
+      }
 
       Prop("items") { (view: NativeHymnListView, items: [NativeHymnItemRecord]) in
         view.setItems(items)
@@ -69,6 +74,10 @@ public final class NativeHymnListModule: Module {
         view.setBottomInset(CGFloat(inset))
       }
 
+      Prop("scrubberTopInset") { (view: NativeHymnListView, inset: Double?) in
+        view.setScrubberTopInset(inset.map { CGFloat($0) })
+      }
+
       Prop("scrubberBottomInset") { (view: NativeHymnListView, inset: Double) in
         view.setScrubberBottomInset(CGFloat(inset))
       }
@@ -84,6 +93,12 @@ public final class NativeHymnListModule: Module {
       Prop("primaryColor") { (view: NativeHymnListView, color: UIColor?) in
         if let color {
           view.setPrimaryColor(color)
+        }
+      }
+
+      Prop("onPrimaryColor") { (view: NativeHymnListView, color: UIColor?) in
+        if let color {
+          view.setOnPrimaryColor(color)
         }
       }
 
@@ -108,6 +123,18 @@ public final class NativeHymnListModule: Module {
       Prop("outlineColor") { (view: NativeHymnListView, color: UIColor?) in
         if let color {
           view.setOutlineColor(color)
+        }
+      }
+
+      Prop("indexLetterColor") { (view: NativeHymnListView, color: UIColor?) in
+        if let color {
+          view.setIndexLetterColor(color)
+        }
+      }
+
+      Prop("indexDotColor") { (view: NativeHymnListView, color: UIColor?) in
+        if let color {
+          view.setIndexDotColor(color)
         }
       }
 

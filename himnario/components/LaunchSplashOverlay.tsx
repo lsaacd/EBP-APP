@@ -50,10 +50,31 @@ const EXIT_DURATION_MS = 280;
 const TAP_EXIT_DURATION_MS = 210;
 
 let hasCompletedColdLaunchSplash = false;
+let launchRedirectHandled = false;
 const dismissListeners = new Set<() => void>();
+let externalDismissHandler: ((skipDefaultHomeRedirect: boolean) => void) | null = null;
 
 export function isLaunchSplashDone(): boolean {
   return hasCompletedColdLaunchSplash;
+}
+
+export function isLaunchRedirectHandled(): boolean {
+  return launchRedirectHandled;
+}
+
+/**
+ * Dismisses the cold-launch splash veil early when a Home Screen Quick Action
+ * or Siri App Intent routes directly to a specific destination.
+ */
+export function requestDismissLaunchSplash(options?: {
+  skipDefaultHomeRedirect?: boolean;
+}): void {
+  const skipHome = options?.skipDefaultHomeRedirect ?? false;
+  if (skipHome) {
+    launchRedirectHandled = true;
+  }
+  if (hasCompletedColdLaunchSplash) return;
+  externalDismissHandler?.(skipHome);
 }
 
 /** Subscribe to early-tap / auto-dismiss start so `/` can swap straight to `/home` without delay. */
@@ -124,11 +145,13 @@ function LaunchSplashOverlayInner({ onReady }: LaunchSplashOverlayProps) {
   }, []);
 
   const triggerExit = useCallback(
-    (fromTap: boolean) => {
+    (fromTap: boolean, skipNotifyDefaultHome = false) => {
       if (exitStartedRef.current) return;
       exitStartedRef.current = true;
       setExiting(true);
-      notifyDismissStart();
+      if (!skipNotifyDefaultHome) {
+        notifyDismissStart();
+      }
 
       const rm = reduceMotionRef.current;
       const exitMs = rm ? 150 : fromTap ? TAP_EXIT_DURATION_MS : EXIT_DURATION_MS;
@@ -151,6 +174,16 @@ function LaunchSplashOverlayInner({ onReady }: LaunchSplashOverlayProps) {
     },
     [finishDismiss, overlayOpacity, overlayScale],
   );
+
+  useEffect(() => {
+    if (!mounted) return;
+    externalDismissHandler = (skipDefaultHomeRedirect: boolean) => {
+      triggerExit(true, skipDefaultHomeRedirect);
+    };
+    return () => {
+      externalDismissHandler = null;
+    };
+  }, [mounted, triggerExit]);
 
   const startEntrance = useCallback(() => {
     if (entranceStartedRef.current) return;

@@ -176,6 +176,8 @@ test('All local iOS Swift Expo modules exist with valid autolinking metadata and
     { dir: 'external-projector', pod: 'ExternalProjector.podspec', swift: 'ExternalProjectorModule.swift', modName: 'ExternalProjectorModule' },
     { dir: 'reader-orientation', pod: 'ReaderOrientation.podspec', swift: 'ReaderOrientationModule.swift', modName: 'ReaderOrientationModule' },
     { dir: 'native-hymn-list', pod: 'NativeHymnList.podspec', swift: 'NativeHymnListModule.swift', modName: 'NativeHymnListModule' },
+    { dir: 'airplay-route-picker', pod: 'AirplayRoutePicker.podspec', swift: 'AirplayRoutePickerModule.swift', modName: 'AirplayRoutePickerModule' },
+    { dir: 'home-quick-actions', pod: 'HomeQuickActions.podspec', swift: 'HomeQuickActionsModule.swift', modName: 'HomeQuickActionsModule' },
   ];
   for (const m of modules) {
     const base = path.join(__dirname, '../himnario/modules', m.dir);

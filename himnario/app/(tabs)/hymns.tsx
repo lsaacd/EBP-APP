@@ -377,6 +377,7 @@ export default function HymnListScreen() {
 
   const flatListRef = useRef<any>(null);
   const nativeListRef = useRef<NativeHymnListHandle | null>(null);
+  const nativeIndiceListRef = useRef<NativeHymnListHandle | null>(null);
   const indiceListRef = useRef<any>(null);
   const useNativeIosList = Platform.OS === 'ios' && isNativeHymnListAvailable();
   const { favoriteIds, isFavorite, addFavorite, removeFavorite } = useFavorites();
@@ -1117,11 +1118,12 @@ export default function HymnListScreen() {
     chipsScrollRef.current?.scrollTo({ x: 0, y: 0, animated: false });
     indiceChipsScrollRef.current?.scrollTo({ x: 0, y: 0, animated: false });
     nativeListRef.current?.scrollToTop(false);
+    nativeIndiceListRef.current?.scrollToTop(false);
+    indiceScrollY.value = 0;
     if (flatListRef.current) {
       flatListRef.current.scrollToOffset({ offset: 0, animated: false });
     }
     if (indiceListRef.current) {
-      indiceScrollY.value = 0;
       indiceListRef.current.scrollToOffset({ offset: 0, animated: false });
     }
   };
@@ -1401,6 +1403,7 @@ export default function HymnListScreen() {
     if (!useNativeIosList) return [];
     return filtered.map((h: any, idx: number) => ({
       id: String(h.id),
+      kind: 'hymn',
       number: String(h.number),
       title: String(h.title),
       subtitle: translateCategories(h.categories, language),
@@ -1408,6 +1411,56 @@ export default function HymnListScreen() {
       hasAudio: hasHymnAudio(String(h.id)),
     }));
   }, [filtered, hymnSort, language, useNativeIosList]);
+
+  const nativeIndiceItems = useMemo<NativeHymnListItem[]>(() => {
+    if (!useNativeIosList) return [];
+    const showChorusPrefix = indiceSection === 'todos';
+    return indiceData.map((entry: any, idx: number) => {
+      if (entry.type === 'main_header') {
+        return {
+          id: `main_header_${indiceSection}`,
+          kind: 'mainHeader',
+          number: '',
+          title: String(entry.title),
+          subtitle: '',
+          pillLabel: '#',
+          hasAudio: false,
+        };
+      }
+      if (entry.type === 'header') {
+        return {
+          id: `letter_${indiceSection}_${entry.letter}_${idx}`,
+          kind: 'letterHeader',
+          number: '',
+          title: `--${entry.letter}--`,
+          subtitle: '',
+          pillLabel: String(entry.letter),
+          hasAudio: false,
+        };
+      }
+      const idStr = String(entry.hymn.id);
+      const numberLabel =
+        showChorusPrefix && idStr.startsWith('E')
+          ? `E${entry.hymn.number}`
+          : String(entry.hymn.number);
+      return {
+        id: idStr,
+        kind: 'hymn',
+        number: numberLabel,
+        title: String(entry.hymn.title),
+        subtitle: '',
+        pillLabel: '',
+        hasAudio: hasHymnAudio(idStr),
+      };
+    });
+  }, [indiceData, indiceSection, useNativeIosList]);
+
+  const handleNativeIndiceHeaderScroll = useCallback(
+    (offsetY: number) => {
+      indiceScrollY.value = offsetY;
+    },
+    [indiceScrollY],
+  );
 
   const nativePlaylists = useMemo<NativeHymnListPlaylist[]>(
     () =>
@@ -1775,6 +1828,7 @@ export default function HymnListScreen() {
                   setIndiceSection(opt.key);
                   indiceScrollY.value = 0;
                   setTimeout(() => {
+                    nativeIndiceListRef.current?.scrollToTop(false);
                     indiceListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
                   }, 20);
                 }}
@@ -1854,6 +1908,50 @@ export default function HymnListScreen() {
         </ScrollView>
       </View>
     );
+
+    if (useNativeIosList) {
+      return (
+        <View style={[styles.flex1, { overflow: 'hidden' }]}>
+          <NativeHymnList
+            ref={nativeIndiceListRef}
+            style={styles.flex1}
+            mode="index"
+            items={nativeIndiceItems}
+            favoriteIds={favoriteIds}
+            playlists={nativePlaylists}
+            menuLabels={nativeMenuLabels}
+            rowHeight={44 * fontScale}
+            fontScale={fontScale}
+            topInset={INDICE_PILL_BAR_HEIGHT}
+            bottomInset={
+              bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 12 : 0)
+            }
+            scrubberTopInset={scrubberTopClearance}
+            scrubberBottomInset={scrubberBottomClearance}
+            showScrubber={!isSearchActive}
+            isDarkMode={isDarkMode}
+            primaryColor={theme.primary}
+            onPrimaryColor={theme.onPrimary}
+            onSurfaceColor={theme.onSurface}
+            onSurfaceVariantColor={theme.onSurfaceVariant}
+            dividerColor={hymnDividerColor}
+            outlineColor={theme.outline}
+            indexLetterColor={isDarkMode ? '#fdf9f2' : '#4a3533'}
+            indexDotColor={isDarkMode ? 'rgba(255,255,255,0.22)' : '#cbb8b2'}
+            footerQuoteText={t.footerQuoteText}
+            footerQuoteAuthor={t.footerQuoteAuthor}
+            onSelectHymn={handleNativeSelectHymn}
+            onMenuAction={handleNativeMenuAction}
+            onHeaderScroll={handleNativeIndiceHeaderScroll}
+          />
+          <Reanimated.View
+            style={[styles.indiceFloatingBar, indicePillBarAnimStyle]}
+          >
+            {indiceToggleHeader}
+          </Reanimated.View>
+        </View>
+      );
+    }
 
     return (
       <View style={styles.flex1}>

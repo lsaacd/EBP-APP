@@ -1,0 +1,7 @@
+{
+  "name": "home-quick-actions",
+  "version": "1.0.0",
+  "description": "Native iOS Home Screen Quick Actions (UIApplicationShortcutItem) for Himnario El Buen Pastor",
+  "main": "index.ts",
+  "types": "index.ts"
+}

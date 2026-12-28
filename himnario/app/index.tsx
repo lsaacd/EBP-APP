@@ -14,7 +14,10 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
 import { useLanguage } from '../context/LanguageContext';
-import { onLaunchSplashDismissStart } from '../components/LaunchSplashOverlay';
+import {
+  isLaunchRedirectHandled,
+  onLaunchSplashDismissStart,
+} from '../components/LaunchSplashOverlay';
 
 const EBP_CREST = require('../assets/images/EBP-LOGO1.png');
 
@@ -37,7 +40,7 @@ export default function AppSplashScreen() {
     if (!isFocused) return;
     let navigated = false;
     const goHome = () => {
-      if (navigated) return;
+      if (navigated || isLaunchRedirectHandled()) return;
       navigated = true;
       router.replace('/home');
     };

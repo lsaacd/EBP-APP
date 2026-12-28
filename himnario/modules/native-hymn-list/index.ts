@@ -2,8 +2,12 @@ import React, { forwardRef, useImperativeHandle, useRef } from 'react';
 import { Platform, type StyleProp, type ViewStyle } from 'react-native';
 import { requireNativeView, requireOptionalNativeModule } from 'expo';
 
+export type NativeHymnListMode = 'catalog' | 'index';
+export type NativeHymnListItemKind = 'hymn' | 'mainHeader' | 'letterHeader';
+
 export interface NativeHymnListItem {
   id: string;
+  kind?: NativeHymnListItemKind;
   number: string;
   title: string;
   subtitle: string;
@@ -37,6 +41,7 @@ export interface NativeHymnListHandle {
 
 export interface NativeHymnListProps {
   style?: StyleProp<ViewStyle>;
+  mode?: NativeHymnListMode;
   items: NativeHymnListItem[];
   favoriteIds: string[];
   playlists: NativeHymnListPlaylist[];
@@ -45,14 +50,18 @@ export interface NativeHymnListProps {
   fontScale: number;
   topInset: number;
   bottomInset: number;
+  scrubberTopInset?: number;
   scrubberBottomInset: number;
   showScrubber: boolean;
   isDarkMode: boolean;
   primaryColor: string;
+  onPrimaryColor?: string;
   onSurfaceColor: string;
   onSurfaceVariantColor: string;
   dividerColor: string;
   outlineColor: string;
+  indexLetterColor?: string;
+  indexDotColor?: string;
   footerQuoteText: string;
   footerQuoteAuthor: string;
   onSelectHymn: (hymnId: string) => void;

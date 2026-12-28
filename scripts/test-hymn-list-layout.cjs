@@ -143,10 +143,16 @@ test('native-hymn-list Swift module uses UITableView cell recycling, synchronous
 
   assert.match(modSwift, /Name\("NativeHymnList"\)/);
   assert.match(modSwift, /View\(NativeHymnListView\.self\)/);
+  assert.match(modSwift, /Prop\("mode"\)/);
   assert.match(modSwift, /AsyncFunction\("scrollToTop"\)/);
 
   assert.match(viewSwift, /UITableView\(/);
   assert.match(viewSwift, /dequeueReusableCell\(withIdentifier:/);
+  assert.match(viewSwift, /IndiceMainHeaderCell/);
+  assert.match(viewSwift, /IndiceLetterHeaderCell/);
+  assert.match(viewSwift, /IndiceHymnTableViewCell/);
+  assert.match(viewSwift, /DottedLeaderView/);
+  assert.match(viewSwift, /handleAlphabetScrub/);
   assert.match(viewSwift, /contextMenuConfigurationForRowAt/);
   assert.match(viewSwift, /previewProvider:\s*nil/);
   assert.match(viewSwift, /tableView\.setContentOffset\(CGPoint\(x:\s*0,\s*y:\s*targetY\),\s*animated:\s*false\)/);
@@ -154,4 +160,61 @@ test('native-hymn-list Swift module uses UITableView cell recycling, synchronous
 
   assert.match(indexTs, /requireOptionalNativeModule\('NativeHymnList'\)/);
   assert.match(indexTs, /requireNativeView<NativeHymnListInternalProps>\('NativeHymnList',\s*'NativeHymnListView'\)/);
+
+  const hymnsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'himnario', 'app', '(tabs)', 'hymns.tsx'),
+    'utf8',
+  );
+  assert.match(hymnsSrc, /mode="index"/);
+  assert.match(hymnsSrc, /nativeIndiceListRef/);
+});
+
+test('airplay-route-picker Swift module wraps AVRoutePickerView (audio-first) and integrates safely in MusicPlayer', () => {
+  const modDir = path.join(__dirname, '..', 'himnario', 'modules', 'airplay-route-picker');
+  const viewSwift = fs.readFileSync(path.join(modDir, 'ios', 'AirplayRoutePickerView.swift'), 'utf8');
+  const podspec = fs.readFileSync(path.join(modDir, 'ios', 'AirplayRoutePicker.podspec'), 'utf8');
+  const indexTs = fs.readFileSync(path.join(modDir, 'index.ts'), 'utf8');
+  const playerSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'himnario', 'components', 'MusicPlayer.tsx'),
+    'utf8',
+  );
+
+  assert.match(podspec, /AVKit/);
+  assert.match(viewSwift, /AVRoutePickerView/);
+  assert.match(viewSwift, /prioritizesVideoDevices\s*=\s*false/);
+  assert.match(indexTs, /requireOptionalNativeModule\('AirplayRoutePicker'\)/);
+  assert.match(playerSrc, /isAirplayRoutePickerAvailable\(\)/);
+  assert.match(playerSrc, /<AirplayRoutePicker\b/);
+});
+
+test('home-quick-actions Swift module hooks AppDelegate cold & warm launch, stays cross-free, and coordinates with splash handoff', () => {
+  const modDir = path.join(__dirname, '..', 'himnario', 'modules', 'home-quick-actions');
+  const appDelegateSwift = fs.readFileSync(
+    path.join(modDir, 'ios', 'HomeQuickActionsAppDelegate.swift'),
+    'utf8',
+  );
+  const modSwift = fs.readFileSync(path.join(modDir, 'ios', 'HomeQuickActionsModule.swift'), 'utf8');
+  const cfg = JSON.parse(fs.readFileSync(path.join(modDir, 'expo-module.config.json'), 'utf8'));
+  const handlerSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'himnario', 'components', 'AppIntentHandler.tsx'),
+    'utf8',
+  );
+  const indexSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'himnario', 'app', 'index.tsx'),
+    'utf8',
+  );
+
+  assert.ok(cfg.apple.appDelegateSubscribers.includes('HomeQuickActionsAppDelegate'));
+  assert.match(appDelegateSwift, /didFinishLaunchingWithOptions/);
+  assert.match(appDelegateSwift, /performActionFor\s+shortcutItem:/);
+  assert.match(appDelegateSwift, /UIApplicationShortcutIcon\(systemImageName:/);
+  assert.doesNotMatch(appDelegateSwift, /systemImageName:\s*"[^"]*cross[^"]*"/i);
+  assert.match(modSwift, /Events\("onQuickAction"\)/);
+  assert.match(modSwift, /Function\("consumePendingAction"\)/);
+  assert.match(modSwift, /AsyncFunction\("setShortcutItems"\)/);
+  assert.match(handlerSrc, /isHomeQuickActionsAvailable\(\)/);
+  assert.match(handlerSrc, /consumePendingHomeQuickAction\(\)/);
+  assert.match(handlerSrc, /requestDismissLaunchSplash\(\{ skipDefaultHomeRedirect: true \}\)/);
+  assert.doesNotMatch(handlerSrc, /symbolName:\s*'[^']*cross[^']*'/i);
+  assert.match(indexSrc, /isLaunchRedirectHandled\(\)/);
 });
