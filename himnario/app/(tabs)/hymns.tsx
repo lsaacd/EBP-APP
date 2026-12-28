@@ -12,7 +12,9 @@
  * @returns {React.JSX.Element} The rendered Hymn List screen.
  */
 import React, {
+  forwardRef,
   startTransition,
+  useImperativeHandle,
   useState,
   useMemo,
   useRef,
@@ -44,7 +46,6 @@ import Reanimated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../../theme/ThemeContext';
@@ -78,6 +79,14 @@ import {
 } from '../../utils/search-engine';
 import { getHymnScrollerLabel } from '../../utils/hymnScrollerLabel';
 import {
+  HYMN_LIST_HEADER_HEIGHT,
+  SCRUB_JUMP_THROTTLE_MS,
+  computeHymnRowHeight,
+  computeScrollProgress,
+  computeScrubTarget,
+  getHymnListItemLayout,
+} from '../../utils/hymnListLayout';
+import {
   RECENT_SEARCHES_STORAGE_KEY,
   parseStoredRecentSearches,
   recordRecentHymnEntry,
@@ -89,6 +98,136 @@ import {
 const ALPHABET = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
 const INDICE_PILL_BAR_HEIGHT = 52;
 const SYSTEM_FONT = Platform.OS === 'ios' ? undefined : 'sans-serif';
+
+const HymnListRow = React.memo(function HymnListRow({
+  hymn,
+  rowContainerStyle,
+  rowLinkStyle,
+  language,
+  primaryColor,
+  onSurfaceColor,
+  onSurfaceVariantColor,
+  dividerColor,
+}: {
+  hymn: any;
+  rowContainerStyle: { height: number };
+  rowLinkStyle: readonly [any, { height: number }];
+  language: 'es' | 'en';
+  primaryColor: string;
+  onSurfaceColor: string;
+  onSurfaceVariantColor: string;
+  dividerColor: string;
+}) {
+  return (
+    <View style={rowContainerStyle}>
+      <HymnRowLink
+        hymn={hymn}
+        href={`/hymn/${hymn.id}`}
+        style={rowLinkStyle}
+        activeOpacity={0.8}
+      >
+        <Text
+          style={[styles.listNum, { color: primaryColor }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
+          {hymn.number}
+        </Text>
+        <View style={styles.listTextCol}>
+          <Text
+            style={[styles.listTitle, { color: onSurfaceColor }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.81}
+            ellipsizeMode="tail"
+          >
+            {hymn.title}
+          </Text>
+          <Text
+            style={[styles.listTags, { color: onSurfaceVariantColor, opacity: 0.7 }]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {translateCategories(hymn.categories, language)}
+          </Text>
+        </View>
+      </HymnRowLink>
+      <View style={[styles.divider, { backgroundColor: dividerColor }]} />
+    </View>
+  );
+});
+
+interface ScrubberPositionPillHandle {
+  setLabel: (next: string) => void;
+}
+
+const ScrubberPositionPill = React.memo(
+  forwardRef<
+    ScrubberPositionPillHandle,
+    {
+      initialLabel: string;
+      isDarkMode: boolean;
+      primaryColor: string;
+      androidBg: string;
+    }
+  >(function ScrubberPositionPill(
+    { initialLabel, isDarkMode, primaryColor, androidBg },
+    ref,
+  ) {
+    const [label, setLabelState] = useState(initialLabel);
+    const labelRef = useRef(initialLabel);
+
+    useEffect(() => {
+      labelRef.current = initialLabel;
+      setLabelState(initialLabel);
+    }, [initialLabel]);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        setLabel: (next: string) => {
+          if (next !== labelRef.current) {
+            labelRef.current = next;
+            setLabelState(next);
+          }
+        },
+      }),
+      [],
+    );
+
+    if (Platform.OS === 'ios') {
+      return (
+        <GlassSurface
+          isInteractive
+          glassEffectStyle="regular"
+          intensity={55}
+          style={styles.sliderPositionGlassPill}
+        >
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={[
+              styles.sliderPositionPillText,
+              { color: isDarkMode ? '#ffffff' : '#6e1619' },
+            ]}
+          >
+            {label}
+          </Text>
+        </GlassSurface>
+      );
+    }
+
+    return (
+      <View style={[styles.sliderPositionAndroidPill, { backgroundColor: androidBg }]}>
+        <Text style={[styles.sliderPositionPillText, { color: primaryColor }]}>
+          {label}
+        </Text>
+      </View>
+    );
+  }),
+);
 
 const IndiceHymnRow = React.memo(function IndiceHymnRow({
   hymn,
@@ -367,27 +506,18 @@ export default function HymnListScreen() {
     return [allLabel, TOP_HYMNS_FILTER, ...sorted];
   }, [t, activeSubTab, language, searchFilter]);
 
-  // ── Vertical scroll-position slider state ──────────────────────────────
-  const [scrollFraction, setScrollFraction] = useState(0);
-  const [sliderVisible, setSliderVisible] = useState(false);
+  // ── Zero-rerender Reanimated vertical fast-scrubber state ─────────────
+  const hymnRowHeight = useMemo(() => computeHymnRowHeight(fontScale), [fontScale]);
+  const listHeaderHeightRef = useRef(HYMN_LIST_HEADER_HEIGHT);
+  const scrollFractionSV = useSharedValue(0);
+  const sliderTrackHeightSV = useSharedValue(0);
+  const sliderOpacitySV = useSharedValue(0.35);
+  const sliderTrackHeightRef = useRef(0);
   const sliderTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [sliderTrackHeight, setSliderTrackHeight] = useState(0);
   const isDragging = useRef(false);
   const sliderTrackY = useRef(0);
-
-  const handleScroll = useCallback((event: any) => {
-    const currentOffset = event.nativeEvent.contentOffset.y;
-    const maxY = contentHeight.current - scrollViewHeight.current;
-    if (maxY > 0) {
-      if (!isDragging.current) setScrollFraction(previous => Math.abs(previous - currentOffset / maxY) > 0.002 ? Math.min(1, Math.max(0, currentOffset / maxY)) : previous);
-    }
-
-    setSliderVisible(true);
-    if (sliderTimeout.current) clearTimeout(sliderTimeout.current);
-    if (!isDragging.current) {
-      sliderTimeout.current = setTimeout(() => setSliderVisible(false), 2000);
-    }
-  }, []);
+  const scrollerPillRef = useRef<ScrubberPositionPillHandle | null>(null);
+  const lastReportedIndexRef = useRef(0);
 
   const filtered = useMemo(() => {
     const base = activeSubTab === 'estribillos' ? localizedEstribillosData : localizedHymnsData;
@@ -404,52 +534,164 @@ export default function HymnListScreen() {
     return base;
   }, [activeSubTab, localizedEstribillosData, localizedHymnsData, hymnSort]);
 
-  const scrubFrame = useRef<number | null>(null);
-  const latestScrubFraction = useRef(0);
-  const flushScrub = useCallback(() => {
-    scrubFrame.current = null;
-    const fraction = latestScrubFraction.current;
-    setScrollFraction(fraction);
-    const maxY = Math.max(0, contentHeight.current - scrollViewHeight.current);
-    flatListRef.current?.scrollToOffset({ offset: fraction * maxY, animated: false });
+  const filteredRef = useRef(filtered);
+  filteredRef.current = filtered;
+  const hymnSortRef = useRef(hymnSort);
+  hymnSortRef.current = hymnSort;
+  const hymnRowHeightRef = useRef(hymnRowHeight);
+  hymnRowHeightRef.current = hymnRowHeight;
+
+  const updatePillForIndex = useCallback((nextIndex: number) => {
+    if (nextIndex === lastReportedIndexRef.current) return;
+    lastReportedIndexRef.current = nextIndex;
+    const label = getHymnScrollerLabel(
+      filteredRef.current,
+      nextIndex,
+      hymnSortRef.current,
+    );
+    scrollerPillRef.current?.setLabel(label);
   }, []);
-  const queueScrub = useCallback((pageY: number) => {
-    if (sliderTrackHeight <= 0) return;
-    latestScrubFraction.current = Math.min(1, Math.max(0, (pageY - sliderTrackY.current) / sliderTrackHeight));
-    if (scrubFrame.current === null) scrubFrame.current = requestAnimationFrame(flushScrub);
-  }, [sliderTrackHeight, flushScrub]);
+
+  const revealSliderBriefly = useCallback(() => {
+    sliderOpacitySV.value = withTiming(1, { duration: 120 });
+    if (sliderTimeout.current) clearTimeout(sliderTimeout.current);
+    if (!isDragging.current) {
+      sliderTimeout.current = setTimeout(() => {
+        sliderOpacitySV.value = withTiming(0.35, { duration: 240 });
+      }, 2000);
+    }
+  }, [sliderOpacitySV]);
+
+  const handleScroll = useCallback(
+    (event: any) => {
+      if (!isDragging.current) {
+        const currentOffset = event.nativeEvent.contentOffset.y;
+        const { fraction, index } = computeScrollProgress({
+          offsetY: currentOffset,
+          itemCount: filteredRef.current.length,
+          rowHeight: hymnRowHeightRef.current,
+          headerHeight: listHeaderHeightRef.current,
+          viewportHeight: scrollViewHeight.current,
+          measuredContentHeight: contentHeight.current,
+        });
+        scrollFractionSV.value = fraction;
+        updatePillForIndex(index);
+      }
+      revealSliderBriefly();
+    },
+    [revealSliderBriefly, scrollFractionSV, updatePillForIndex],
+  );
+
+  const scrubThrottleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastScrubJumpAt = useRef(0);
+  const latestScrubFraction = useRef(0);
+
+  const commitScrubJump = useCallback(() => {
+    if (scrubThrottleTimer.current) {
+      clearTimeout(scrubThrottleTimer.current);
+      scrubThrottleTimer.current = null;
+    }
+    lastScrubJumpAt.current = Date.now();
+    const target = computeScrubTarget({
+      fraction: latestScrubFraction.current,
+      itemCount: filteredRef.current.length,
+      rowHeight: hymnRowHeightRef.current,
+      headerHeight: listHeaderHeightRef.current,
+      viewportHeight: scrollViewHeight.current,
+      measuredContentHeight: contentHeight.current,
+    });
+    updatePillForIndex(target.index);
+    flatListRef.current?.scrollToOffset({ offset: target.offset, animated: false });
+  }, [updatePillForIndex]);
+
+  const queueScrub = useCallback(
+    (pageY: number) => {
+      const trackH = sliderTrackHeightRef.current;
+      if (trackH <= 0) return;
+      const fraction = Math.min(1, Math.max(0, (pageY - sliderTrackY.current) / trackH));
+      latestScrubFraction.current = fraction;
+      // UI-thread 120Hz thumb & live label update (zero HymnsScreen re-renders)
+      scrollFractionSV.value = fraction;
+      const itemCount = filteredRef.current.length;
+      if (itemCount > 0) {
+        const idx = Math.max(0, Math.min(itemCount - 1, Math.round(fraction * (itemCount - 1))));
+        updatePillForIndex(idx);
+      }
+      // Throttle actual FlashList jumps so recycled cells paint live without blank frames
+      const elapsed = Date.now() - lastScrubJumpAt.current;
+      if (elapsed >= SCRUB_JUMP_THROTTLE_MS) {
+        commitScrubJump();
+      } else if (!scrubThrottleTimer.current) {
+        scrubThrottleTimer.current = setTimeout(
+          commitScrubJump,
+          SCRUB_JUMP_THROTTLE_MS - elapsed,
+        );
+      }
+    },
+    [commitScrubJump, scrollFractionSV, updatePillForIndex],
+  );
+
   const finishScrub = useCallback(() => {
-    if (scrubFrame.current !== null) { cancelAnimationFrame(scrubFrame.current); flushScrub(); }
+    commitScrubJump();
     isDragging.current = false;
     if (sliderTimeout.current) clearTimeout(sliderTimeout.current);
-    sliderTimeout.current = setTimeout(() => setSliderVisible(false), 2000);
-  }, [flushScrub]);
-  useEffect(() => () => { if (scrubFrame.current !== null) cancelAnimationFrame(scrubFrame.current); }, []);
-  const panResponder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: () => true,
-    onPanResponderGrant: event => {
-      isDragging.current = true;
-      setSliderVisible(true);
-      if (sliderTimeout.current) clearTimeout(sliderTimeout.current);
-      queueScrub(event.nativeEvent.pageY);
+    sliderTimeout.current = setTimeout(() => {
+      sliderOpacitySV.value = withTiming(0.35, { duration: 240 });
+    }, 2000);
+  }, [commitScrubJump, sliderOpacitySV]);
+
+  useEffect(
+    () => () => {
+      if (scrubThrottleTimer.current) clearTimeout(scrubThrottleTimer.current);
     },
-    onPanResponderMove: event => queueScrub(event.nativeEvent.pageY),
-    onPanResponderRelease: finishScrub,
-    onPanResponderTerminate: finishScrub,
-  }), [queueScrub, finishScrub]);
+    [],
+  );
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (event) => {
+          isDragging.current = true;
+          sliderOpacitySV.value = withTiming(1, { duration: 100 });
+          if (sliderTimeout.current) clearTimeout(sliderTimeout.current);
+          queueScrub(event.nativeEvent.pageY);
+        },
+        onPanResponderMove: (event) => queueScrub(event.nativeEvent.pageY),
+        onPanResponderRelease: finishScrub,
+        onPanResponderTerminate: finishScrub,
+      }),
+    [queueScrub, finishScrub, sliderOpacitySV],
+  );
+
+  const sliderContainerAnimStyle = useAnimatedStyle(() => ({
+    opacity: sliderOpacitySV.value,
+  }));
+
+  const sliderActiveLineAnimStyle = useAnimatedStyle(() => ({
+    height: Math.max(12, scrollFractionSV.value * sliderTrackHeightSV.value),
+  }));
 
   const measureSliderTrack = useCallback(() => {
     sliderTrackRef.current?.measure((_x, _y, _width, height, _pageX, pageY) => {
-      if (height !== undefined && height > 0) setSliderTrackHeight(height);
+      if (height !== undefined && height > 0) {
+        sliderTrackHeightRef.current = height;
+        sliderTrackHeightSV.value = height;
+      }
       if (pageY !== undefined) sliderTrackY.current = pageY;
     });
-  }, []);
+  }, [sliderTrackHeightSV]);
 
-  const onSliderTrackLayout = useCallback((e: LayoutChangeEvent) => {
-    setSliderTrackHeight(e.nativeEvent.layout.height);
-    setTimeout(measureSliderTrack, 100);
-  }, [measureSliderTrack]);
+  const onSliderTrackLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const h = e.nativeEvent.layout.height;
+      sliderTrackHeightRef.current = h;
+      sliderTrackHeightSV.value = h;
+      setTimeout(measureSliderTrack, 100);
+    },
+    [measureSliderTrack, sliderTrackHeightSV],
+  );
 
   const handleFilterChange = useCallback(
     (f: string) => {
@@ -843,7 +1085,8 @@ export default function HymnListScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setActiveSubTab(nextKey);
     setSearchFilter('Todos');
-    setScrollFraction(0);
+    scrollFractionSV.value = 0;
+    lastReportedIndexRef.current = 0;
     latestScrubFraction.current = 0;
     chipsScrollRef.current?.scrollTo({ x: 0, y: 0, animated: false });
     indiceChipsScrollRef.current?.scrollTo({ x: 0, y: 0, animated: false });
@@ -911,26 +1154,232 @@ export default function HymnListScreen() {
     return () => clearTimeout(timer);
   }, [activeSubTab, hymnsScrollerBottom, measureSliderTrack]);
 
+  const hymnDividerColor = `${theme.outlineVariant}1A`;
+  const hymnListContentStyle = useMemo(
+    () => [styles.scroll, { paddingRight: 28 }],
+    [],
+  );
+  const hymnRowContainerStyle = useMemo(
+    () => ({ height: hymnRowHeight }),
+    [hymnRowHeight],
+  );
+  const hymnRowLinkStyle = useMemo(
+    () => [styles.listItem, { height: hymnRowHeight - 1 }] as const,
+    [hymnRowHeight],
+  );
+  const hymnKeyExtractor = useCallback((item: any) => String(item.id), []);
+  const getHymnItemLayout = useCallback(
+    (_data: ArrayLike<any> | null | undefined, index: number) =>
+      getHymnListItemLayout(index, hymnRowHeight, HYMN_LIST_HEADER_HEIGHT),
+    [hymnRowHeight],
+  );
+
+  const renderHymnItem = useCallback(
+    ({ item }: { item: any }) => (
+      <HymnListRow
+        hymn={item}
+        rowContainerStyle={hymnRowContainerStyle}
+        rowLinkStyle={hymnRowLinkStyle}
+        language={language}
+        primaryColor={theme.primary}
+        onSurfaceColor={theme.onSurface}
+        onSurfaceVariantColor={theme.onSurfaceVariant}
+        dividerColor={hymnDividerColor}
+      />
+    ),
+    [
+      hymnDividerColor,
+      hymnRowContainerStyle,
+      hymnRowLinkStyle,
+      language,
+      theme.onSurface,
+      theme.onSurfaceVariant,
+      theme.primary,
+    ],
+  );
+
+  const hymnListHeader = useMemo(
+    () => (
+      <View
+        style={[styles.searchCluster, { marginTop: 0 }]}
+        onLayout={(e) => {
+          const h = e.nativeEvent.layout.height;
+          if (h > 0) listHeaderHeightRef.current = h;
+        }}
+      >
+        <ScrollView
+          ref={chipsScrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+        >
+          <ListSortMenu
+            pill
+            value={hymnSort}
+            onChange={(nextSort) => {
+              setHymnSort(nextSort);
+              scrollFractionSV.value = 0;
+              lastReportedIndexRef.current = 0;
+              latestScrubFraction.current = 0;
+              flatListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
+            }}
+            options={hymnSortOptions}
+            menuTitle={t.sortMenuTitle}
+          />
+          {currentFilters.map((f) => {
+            const isAll = f === 'Todos' || f === 'All';
+            const activeIsAll = searchFilter === 'Todos' || searchFilter === 'All';
+            const active = f === searchFilter || (isAll && activeIsAll);
+            const displayLabel = isAll
+              ? t.filterAll
+              : f === TOP_HYMNS_FILTER
+                ? t.hymnsMostLiked
+                : translateCategory(f, language);
+            return (
+              <Pressable
+                key={f}
+                onPress={() => handleFilterChange(f)}
+                style={({ pressed }) => [
+                  styles.amazonChipWrap,
+                  pressed && { opacity: 0.78, transform: [{ scale: 0.97 }] },
+                ]}
+              >
+                {active ? (
+                  <View
+                    style={[
+                      styles.chip,
+                      styles.chipActiveSolid,
+                      {
+                        backgroundColor: theme.primary,
+                        borderColor: theme.primary,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.chipText, { color: theme.onPrimary }]}>
+                      {displayLabel}
+                    </Text>
+                  </View>
+                ) : Platform.OS === 'ios' ? (
+                  <GlassSurface
+                    isInteractive
+                    glassEffectStyle="regular"
+                    intensity={56}
+                    tonalColor={
+                      isDarkMode
+                        ? 'rgba(255,255,255,0.09)'
+                        : theme.surfaceVariants.containerHigh
+                    }
+                    style={[
+                      styles.chip,
+                      styles.chipIosGlass,
+                      {
+                        borderColor: isAll
+                          ? theme.primary + '55'
+                          : isDarkMode
+                            ? 'rgba(255,255,255,0.16)'
+                            : theme.outlineVariant + '44',
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.chipText, { color: theme.onSurface }]}>
+                      {displayLabel}
+                    </Text>
+                  </GlassSurface>
+                ) : (
+                  <View
+                    style={[
+                      styles.chip,
+                      styles.chipAndroidNative,
+                      {
+                        backgroundColor: theme.surfaceVariants.containerHighest,
+                        borderColor: isAll
+                          ? theme.primary + '55'
+                          : theme.outlineVariant + '38',
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.chipText, { color: theme.onSurface }]}>
+                      {displayLabel}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    ),
+    [
+      currentFilters,
+      handleFilterChange,
+      hymnSort,
+      hymnSortOptions,
+      isDarkMode,
+      language,
+      scrollFractionSV,
+      searchFilter,
+      t.filterAll,
+      t.hymnsMostLiked,
+      t.sortMenuTitle,
+      theme.onPrimary,
+      theme.onSurface,
+      theme.outlineVariant,
+      theme.primary,
+      theme.surfaceVariants.containerHigh,
+      theme.surfaceVariants.containerHighest,
+    ],
+  );
+
+  const hymnListFooter = useMemo(
+    () => (
+      <View style={styles.quoteBlock}>
+        <View style={{ marginBottom: 16 }}>
+          <AppMenuIcon
+            ios="sparkles"
+            android="auto-awesome"
+            size={30}
+            color={theme.primary}
+          />
+        </View>
+        <Text style={[styles.quoteText, { color: theme.onSurface }]}>
+          {t.footerQuoteText}
+        </Text>
+        <Text style={[styles.quoteAuthor, { color: theme.outline }]}>
+          {t.footerQuoteAuthor}
+        </Text>
+        <View
+          style={{ height: Math.max(32, insets.bottom + (currentHymnId ? 100 : 20)) }}
+        />
+      </View>
+    ),
+    [
+      currentHymnId,
+      insets.bottom,
+      t.footerQuoteAuthor,
+      t.footerQuoteText,
+      theme.onSurface,
+      theme.outline,
+      theme.primary,
+    ],
+  );
+
+  const initialScrollerLabel = useMemo(
+    () => getHymnScrollerLabel(filtered, 0, hymnSort),
+    [filtered, hymnSort],
+  );
+
   const renderHimnos = () => {
     const totalHymns = filtered.length;
-    const currentIndex = Math.max(
-      0,
-      Math.min(totalHymns - 1, Math.round(scrollFraction * (totalHymns - 1)))
-    );
-    const scrollerLabel = getHymnScrollerLabel(
-      filtered,
-      currentIndex,
-      hymnSort,
-    );
 
     return (
       <View style={styles.flex1}>
-        <FlashList
+        <FlatList
           ref={flatListRef}
           data={filtered}
-          extraData={`${language}-${hymnSort}`}
-          keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={[styles.scroll, { paddingRight: 28 }]}
+          extraData={`${language}-${hymnSort}-${hymnRowHeight}-${isDarkMode}`}
+          keyExtractor={hymnKeyExtractor}
+          getItemLayout={getHymnItemLayout}
+          contentContainerStyle={hymnListContentStyle}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -942,199 +1391,26 @@ export default function HymnListScreen() {
           onLayout={(e) => {
             scrollViewHeight.current = e.nativeEvent.layout.height;
           }}
-          // @ts-ignore
-          estimatedItemSize={93}
-          drawDistance={800}
-          ListHeaderComponent={
-            <View style={[styles.searchCluster, { marginTop: 0 }]}>
-              <ScrollView
-                ref={chipsScrollRef}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chips}
-              >
-                <ListSortMenu
-                  pill
-                  value={hymnSort}
-                  onChange={(nextSort) => {
-                    setHymnSort(nextSort);
-                    setScrollFraction(0);
-                    latestScrubFraction.current = 0;
-                    flatListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
-                  }}
-                  options={hymnSortOptions}
-                  menuTitle={t.sortMenuTitle}
-                />
-                {currentFilters.map((f) => {
-                  const isAll = f === 'Todos' || f === 'All';
-                  const activeIsAll = searchFilter === 'Todos' || searchFilter === 'All';
-                  const active = f === searchFilter || (isAll && activeIsAll);
-                  const displayLabel = isAll
-                    ? t.filterAll
-                    : f === TOP_HYMNS_FILTER
-                      ? t.hymnsMostLiked
-                      : translateCategory(f, language);
-                  return (
-                    <Pressable
-                      key={f}
-                      onPress={() => handleFilterChange(f)}
-                      style={({ pressed }) => [
-                        styles.amazonChipWrap,
-                        pressed && { opacity: 0.78, transform: [{ scale: 0.97 }] },
-                      ]}
-                    >
-                      {active ? (
-                        <View
-                          style={[
-                            styles.chip,
-                            styles.chipActiveSolid,
-                            {
-                              backgroundColor: theme.primary,
-                              borderColor: theme.primary,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.chipText,
-                              { color: theme.onPrimary },
-                            ]}
-                          >
-                            {displayLabel}
-                          </Text>
-                        </View>
-                      ) : Platform.OS === 'ios' ? (
-                        <GlassSurface
-                          isInteractive
-                          glassEffectStyle="regular"
-                          intensity={56}
-                          tonalColor={
-                            isDarkMode
-                              ? 'rgba(255,255,255,0.09)'
-                              : theme.surfaceVariants.containerHigh
-                          }
-                          style={[
-                            styles.chip,
-                            styles.chipIosGlass,
-                            {
-                              borderColor: isAll
-                                ? theme.primary + '55'
-                                : isDarkMode
-                                  ? 'rgba(255,255,255,0.16)'
-                                  : theme.outlineVariant + '44',
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.chipText,
-                              { color: theme.onSurface },
-                            ]}
-                          >
-                            {displayLabel}
-                          </Text>
-                        </GlassSurface>
-                      ) : (
-                        <View
-                          style={[
-                            styles.chip,
-                            styles.chipAndroidNative,
-                            {
-                              backgroundColor: theme.surfaceVariants.containerHighest,
-                              borderColor: isAll
-                                ? theme.primary + '55'
-                                : theme.outlineVariant + '38',
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.chipText,
-                              { color: theme.onSurface },
-                            ]}
-                          >
-                            {displayLabel}
-                          </Text>
-                        </View>
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          }
-          renderItem={({ item: hymn }) => (
-            <View key={hymn.id}>
-              <HymnRowLink
-                hymn={hymn}
-                href={`/hymn/${hymn.id}`}
-                style={styles.listItem}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[styles.listNum, { color: theme.primary }]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.6}
-                >
-                  {hymn.number}
-                </Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.listTitle, { color: theme.onSurface }]}>
-                    {hymn.title}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.listTags,
-                      { color: theme.onSurfaceVariant, opacity: 0.7 },
-                    ]}
-                  >
-                    {translateCategories(hymn.categories, language)}
-                  </Text>
-                </View>
-              </HymnRowLink>
-              <View
-                style={[styles.divider, { backgroundColor: theme.outlineVariant + '1A' }]}
-              />
-            </View>
-          )}
-          ListFooterComponent={
-            <View style={styles.quoteBlock}>
-              <View style={{ marginBottom: 16 }}>
-                <AppMenuIcon
-                  ios="sparkles"
-                  android="auto-awesome"
-                  size={30}
-                  color={theme.primary}
-                />
-              </View>
-              <Text style={[styles.quoteText, { color: theme.onSurface }]}>
-                {t.footerQuoteText}
-              </Text>
-              <Text style={[styles.quoteAuthor, { color: theme.outline }]}>
-                {t.footerQuoteAuthor}
-              </Text>
-              <View
-                style={{ height: Math.max(32, insets.bottom + (currentHymnId ? 100 : 20)) }}
-              />
-            </View>
-          }
+          initialNumToRender={16}
+          maxToRenderPerBatch={20}
+          updateCellsBatchingPeriod={16}
+          windowSize={9}
+          removeClippedSubviews={false}
+          ListHeaderComponent={hymnListHeader}
+          renderItem={renderHymnItem}
+          ListFooterComponent={hymnListFooter}
         />
 
         {totalHymns > 10 && !isSearchActive && (
-          <View
+          <Reanimated.View
             accessible
             accessibilityRole="adjustable"
-            accessibilityLabel={
-              t.hymnsHymnNumberScroller
-            }
-            accessibilityValue={{ text: scrollerLabel }}
+            accessibilityLabel={t.hymnsHymnNumberScroller}
+            accessibilityValue={{ text: initialScrollerLabel }}
             style={[
               styles.sliderContainer,
-              {
-                bottom: hymnsScrollerBottom,
-                opacity: sliderVisible ? 1 : 0.35,
-              },
+              { bottom: hymnsScrollerBottom },
+              sliderContainerAnimStyle,
             ]}
           >
             <View
@@ -1149,53 +1425,22 @@ export default function HymnListScreen() {
                   { backgroundColor: isDarkMode ? '#ffffff22' : '#6e161922' },
                 ]}
               />
-              <View
+              <Reanimated.View
                 style={[
                   styles.sliderActiveLine,
-                  {
-                    backgroundColor: isDarkMode ? '#ffffff' : '#6e1619',
-                    height: Math.max(12, scrollFraction * sliderTrackHeight),
-                  },
+                  { backgroundColor: isDarkMode ? '#ffffff' : '#6e1619' },
+                  sliderActiveLineAnimStyle,
                 ]}
               />
             </View>
-            {Platform.OS === 'ios' ? (
-              <GlassSurface
-                isInteractive
-                glassEffectStyle="regular"
-                intensity={55}
-                style={styles.sliderPositionGlassPill}
-              >
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.8}
-                  style={[
-                    styles.sliderPositionPillText,
-                    { color: isDarkMode ? '#ffffff' : '#6e1619' },
-                  ]}
-                >
-                  {scrollerLabel}
-                </Text>
-              </GlassSurface>
-            ) : (
-              <View
-                style={[
-                  styles.sliderPositionAndroidPill,
-                  { backgroundColor: theme.surfaceVariants.containerHighest },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.sliderPositionPillText,
-                    { color: theme.primary },
-                  ]}
-                >
-                  {scrollerLabel}
-                </Text>
-              </View>
-            )}
-          </View>
+            <ScrubberPositionPill
+              ref={scrollerPillRef}
+              initialLabel={initialScrollerLabel}
+              isDarkMode={isDarkMode}
+              primaryColor={theme.primary}
+              androidBg={theme.surfaceVariants.containerHighest}
+            />
+          </Reanimated.View>
         )}
       </View>
     );
@@ -1749,8 +1994,8 @@ const styles = StyleSheet.create({
   },
 
   // ── Himnos List ────────────────────────────────────────────
-  scroll: { paddingHorizontal: 16, paddingTop: 8 },
-  searchCluster: { marginBottom: 30 },
+  scroll: { paddingHorizontal: 16, paddingTop: 0 },
+  searchCluster: { height: HYMN_LIST_HEADER_HEIGHT, paddingTop: 8, justifyContent: 'flex-start' },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1796,27 +2041,31 @@ const styles = StyleSheet.create({
   listItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 18,
     paddingLeft: 10,
     paddingRight: 12,
     gap: 14,
   },
+  listTextCol: {
+    flex: 1,
+    justifyContent: 'center',
+  },
   listNum: {
     ...fonts.bold,
-    fontSize: 24,
+    fontSize: 22,
     width: 46,
     fontVariant: ['tabular-nums'],
   },
   listTitle: {
     ...fonts.regularItalic,
-    fontSize: 20,
-    marginBottom: 4,
-    lineHeight: 26,
+    fontSize: 18.5,
+    marginBottom: 3,
+    lineHeight: 24,
   },
   listTags: {
     ...fonts.sansRegular,
-    fontSize: 12,
-    letterSpacing: 1.5,
+    fontSize: 11.5,
+    lineHeight: 15,
+    letterSpacing: 1.4,
     textTransform: 'uppercase',
   },
   divider: { height: 1, width: '100%' },
