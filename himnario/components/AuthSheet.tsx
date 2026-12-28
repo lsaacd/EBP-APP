@@ -997,16 +997,6 @@ export function AuthSheet({
       ]}
     >
       {renderMenuRow(
-        t.accountScanQrCode,
-        'qrcode.viewfinder',
-        'qr-code-scanner',
-        () => {
-          pendingPostCloseRef.current = 'scan-qr';
-          animateClose();
-        }
-      )}
-      <View style={{ height: StyleSheet.hairlineWidth, marginLeft: 53, backgroundColor: dividerColor }} />
-      {renderMenuRow(
         t.tabSettings || (t.tabSettings),
         'gearshape',
         'settings',
@@ -2467,10 +2457,6 @@ export function AuthSheet({
           pendingPostCloseRef.current = 'churches';
           animateClose();
         }}
-        onOpenScanQr={() => {
-          pendingPostCloseRef.current = 'scan-qr';
-          animateClose();
-        }}
         onOpenSettings={() => {
           pendingPostCloseRef.current = 'settings';
           animateClose();
@@ -2601,10 +2587,6 @@ export function AuthSheet({
           }}
           onOpenChurches={() => {
             pendingPostCloseRef.current = 'churches';
-            animateClose();
-          }}
-          onOpenScanQr={() => {
-            pendingPostCloseRef.current = 'scan-qr';
             animateClose();
           }}
           onOpenSettings={() => {

@@ -78,7 +78,6 @@ export interface AuthSheetSwiftUIProps {
   onOpenFriends: () => void;
   onSyncNow: () => void;
   onOpenChurches: () => void;
-  onOpenScanQr: () => void;
   onOpenSettings: () => void;
   onOpenShareApp: () => void;
   onOpenHelp: () => void;
@@ -135,7 +134,6 @@ function AuthSheetSwiftUIContent({
   onOpenFriends,
   onSyncNow,
   onOpenChurches,
-  onOpenScanQr,
   onOpenSettings,
   onOpenShareApp,
   onOpenHelp,
@@ -422,7 +420,6 @@ function AuthSheetSwiftUIContent({
 
   const appMenuSection = (
     <Section title={t.authQuickAccessTitle}>
-      {renderMenuButtonRow(t.accountScanQrCode, 'qrcode.viewfinder', onOpenScanQr)}
       {renderMenuButtonRow(t.tabSettings, 'gearshape', onOpenSettings)}
       {renderMenuButtonRow(t.accountShareApp, 'square.and.arrow.up', onOpenShareApp)}
       {renderMenuButtonRow(t.accountHelp, 'questionmark.circle', onOpenHelp)}
