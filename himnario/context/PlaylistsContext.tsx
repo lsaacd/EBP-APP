@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { pruneOrphanPlaylistCovers } from '../utils/playlistCovers';
+import { preserveLocalPlaylistCovers } from '../utils/playlistSyncMerge';
 
 const STORAGE_KEY = '@himnario_playlists';
 
@@ -19,6 +20,11 @@ interface PlaylistsContextType {
   restorePlaylist: (playlist: Playlist) => void;
   deletePlaylist: (id: string) => void;
   updatePlaylistName: (id: string, name: string) => void;
+  updatePlaylistCover: (id: string, coverUri?: string) => void;
+  updatePlaylistDetails: (
+    id: string,
+    updates: { name?: string; coverUri?: string | null },
+  ) => void;
   addHymnToPlaylist: (playlistId: string, hymnId: string) => void;
   addHymnsToPlaylist: (playlistId: string, hymnIds: string[]) => string[];
   removeHymnFromPlaylist: (playlistId: string, hymnId: string) => void;
@@ -35,6 +41,8 @@ const PlaylistsContext = createContext<PlaylistsContextType>({
   restorePlaylist: () => {},
   deletePlaylist: () => {},
   updatePlaylistName: () => {},
+  updatePlaylistCover: () => {},
+  updatePlaylistDetails: () => {},
   addHymnToPlaylist: () => {},
   addHymnsToPlaylist: () => [],
   removeHymnFromPlaylist: () => {},
@@ -131,6 +139,47 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
     commitPlaylists(prev => prev.map(p => p.id === id ? { ...p, name: cleanName } : p));
   }, [commitPlaylists]);
 
+  const updatePlaylistCover = useCallback((id: string, coverUri?: string) => {
+    const cleanUri = typeof coverUri === 'string' ? coverUri.trim() : '';
+    commitPlaylists(prev =>
+      prev.map(p => {
+        if (p.id !== id) return p;
+        if (!cleanUri) {
+          const { coverUri: _removed, ...rest } = p;
+          return rest;
+        }
+        return { ...p, coverUri: cleanUri };
+      }),
+    );
+  }, [commitPlaylists]);
+
+  const updatePlaylistDetails = useCallback(
+    (id: string, updates: { name?: string; coverUri?: string | null }) => {
+      commitPlaylists(prev =>
+        prev.map(p => {
+          if (p.id !== id) return p;
+          let next: Playlist = { ...p };
+          if (typeof updates.name === 'string') {
+            const cleanName = updates.name.trim().slice(0, 100);
+            if (cleanName) next.name = cleanName;
+          }
+          if (updates.coverUri !== undefined) {
+            const cleanUri =
+              typeof updates.coverUri === 'string' ? updates.coverUri.trim() : '';
+            if (cleanUri) {
+              next.coverUri = cleanUri;
+            } else {
+              const { coverUri: _removed, ...rest } = next;
+              next = rest;
+            }
+          }
+          return next;
+        }),
+      );
+    },
+    [commitPlaylists],
+  );
+
   const addHymnToPlaylist = useCallback((playlistId: string, hymnId: string) => {
     commitPlaylists(prev => prev.map(p => {
       if (p.id === playlistId && !p.hymnIds.includes(hymnId)) {
@@ -207,7 +256,9 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
   }, [playlists]);
 
   const setAllPlaylists = useCallback((next: Playlist[]) => {
-    commitPlaylists(() => Array.isArray(next) ? next : []);
+    commitPlaylists(prev =>
+      preserveLocalPlaylistCovers(Array.isArray(next) ? next : [], prev),
+    );
   }, [commitPlaylists]);
 
   return (
@@ -218,6 +269,8 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
       restorePlaylist,
       deletePlaylist,
       updatePlaylistName,
+      updatePlaylistCover,
+      updatePlaylistDetails,
       addHymnToPlaylist,
       addHymnsToPlaylist,
       removeHymnFromPlaylist,

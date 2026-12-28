@@ -49,7 +49,12 @@ const IS_IOS = Platform.OS === 'ios';
 export interface CreatePlaylistModalProps {
   visible: boolean;
   onClose: () => void;
-  onCreate: (name: string, coverUri?: string) => void;
+  onCreate?: (name: string, coverUri?: string) => void;
+  /** Optional edit-mode handler; when `mode="edit"` saves both name and local cover atomically. */
+  onSave?: (name: string, coverUri?: string) => void;
+  mode?: 'create' | 'edit';
+  initialName?: string;
+  initialCoverUri?: string;
   /** Optional pill badge shown under the title field (e.g. "5 selected" when creating from Favorites multi-select). */
   subtitle?: string | null;
 }
@@ -58,21 +63,26 @@ export default function CreatePlaylistModal({
   visible,
   onClose,
   onCreate,
+  onSave,
+  mode = 'create',
+  initialName,
+  initialCoverUri,
   subtitle,
 }: CreatePlaylistModalProps) {
   const insets = useSafeAreaInsets();
   const { theme, isDarkMode } = useTheme();
   const { t } = useLanguage();
+  const isEdit = mode === 'edit';
 
   const [mounted, setMounted] = useState(visible);
-  const [name, setName] = useState('');
-  const [coverUri, setCoverUri] = useState<string | undefined>(undefined);
+  const [name, setName] = useState(initialName ?? '');
+  const [coverUri, setCoverUri] = useState<string | undefined>(initialCoverUri);
   const progress = useSharedValue(0);
 
   useEffect(() => {
     if (visible) {
-      setName('');
-      setCoverUri(undefined);
+      setName(isEdit ? (initialName ?? '') : '');
+      setCoverUri(isEdit ? initialCoverUri : undefined);
       setMounted(true);
       progress.value = 0;
       requestAnimationFrame(() => {
@@ -92,7 +102,7 @@ export default function CreatePlaylistModal({
         },
       );
     }
-  }, [mounted, progress, visible]);
+  }, [initialCoverUri, initialName, isEdit, mounted, progress, visible]);
 
   const handleDismiss = useCallback(() => {
     Haptics.selectionAsync().catch(() => {});
@@ -105,9 +115,13 @@ export default function CreatePlaylistModal({
     if (!trimmed) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     Keyboard.dismiss();
-    onCreate(trimmed, coverUri);
+    if (isEdit && onSave) {
+      onSave(trimmed, coverUri);
+    } else {
+      onCreate?.(trimmed, coverUri);
+    }
     onClose();
-  }, [coverUri, name, onClose, onCreate]);
+  }, [coverUri, isEdit, name, onClose, onCreate, onSave]);
 
   const pickFromLibrary = useCallback(async () => {
     try {
@@ -227,6 +241,7 @@ export default function CreatePlaylistModal({
       transparent
       animationType="none"
       presentationStyle="overFullScreen"
+      supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
       statusBarTranslucent
       onRequestClose={handleDismiss}
     >
@@ -280,14 +295,14 @@ export default function CreatePlaylistModal({
               </GlassSurface>
 
               <Text style={[styles.barTitle, { color: primaryInk }]} numberOfLines={1}>
-                {t.playlistsNewTitle}
+                {isEdit ? t.playlistEditTitle : t.playlistsNewTitle}
               </Text>
 
               <Pressable
                 onPress={handleConfirm}
                 disabled={!canCreate}
                 accessibilityRole="button"
-                accessibilityLabel={t.playlistsCreateButton}
+                accessibilityLabel={isEdit ? t.playlistSaveAction : t.playlistsCreateButton}
                 style={({ pressed }) => [
                   styles.roundBtnHit,
                   {
@@ -323,11 +338,23 @@ export default function CreatePlaylistModal({
                 ]}
               >
                 {coverUri ? (
-                  <Image
-                    source={{ uri: coverUri }}
-                    style={StyleSheet.absoluteFill}
-                    resizeMode="cover"
-                  />
+                  <>
+                    <Image
+                      source={{ uri: coverUri }}
+                      style={StyleSheet.absoluteFill}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.editPhotoCornerBadge}>
+                      <AppMenuIcon
+                        ios="camera.fill"
+                        android="photo-camera"
+                        size={14}
+                        containerSize={18}
+                        weight="semibold"
+                        color="#FFFFFF"
+                      />
+                    </View>
+                  </>
                 ) : (
                   <View
                     style={[
@@ -474,6 +501,17 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editPhotoCornerBadge: {
+    position: 'absolute',
+    right: 10,
+    bottom: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(18,18,20,0.72)',
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -8,6 +8,7 @@
  */
 import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import {
+  ActionSheetIOS,
   View,
   Text,
   StyleSheet,
@@ -17,11 +18,10 @@ import {
   Image,
   Platform,
   Alert,
-  Modal,
   TextInput,
-  KeyboardAvoidingView,
   useWindowDimensions,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -52,6 +52,7 @@ import { getLocalizedHymn } from '../../data/alabanzasEnglish';
 import { hasHymnAudio } from '../../data/audioRegistry';
 import { fonts } from '../../theme/theme';
 import * as Haptics from '../../utils/haptics';
+import { persistPlaylistCover } from '../../utils/playlistCovers';
 import { showInfoToast, showSuccessToast, showUndoToast } from '../../utils/toast';
 import { useAccessibilityPrefs } from '../../utils/useAccessibilityPrefs';
 import AppMenuIcon from '../AppMenuIcon';
@@ -147,7 +148,8 @@ export default function PlaylistDetailScreen() {
     createPlaylist,
     deletePlaylist,
     restorePlaylist,
-    updatePlaylistName,
+    updatePlaylistCover,
+    updatePlaylistDetails,
     addHymnToPlaylist,
     addHymnsToPlaylist,
     removeHymnFromPlaylist,
@@ -174,9 +176,8 @@ export default function PlaylistDetailScreen() {
     : insets.bottom + 64;
   const selectionBarBottom = baseBottomClear + (currentHymnId ? 72 : 10);
 
-  // Rename sheet state
-  const [renameOpen, setRenameOpen] = useState(false);
-  const [renameValue, setRenameValue] = useState('');
+  // Edit sheet state (Apple Music cover + title editor)
+  const [editOpen, setEditOpen] = useState(false);
   const [playlistSort, setPlaylistSort] = useState<'manual' | 'number' | 'az'>('manual');
 
   const playlistSortOptions = useMemo<readonly ListSortOption<'manual' | 'number' | 'az'>[]>(
@@ -190,6 +191,10 @@ export default function PlaylistDetailScreen() {
 
   const playlist = playlists.find((p) => p.id === id);
   const displayHymnLang = hymnLanguage;
+
+  useEffect(() => {
+    setCoverFailed(false);
+  }, [playlist?.coverUri]);
 
   const allLocalizedHymns = useMemo(() => {
     const combined = [...hymnsData, ...estribillosData];
@@ -290,18 +295,130 @@ export default function PlaylistDetailScreen() {
     ]);
   };
 
-  const handleOpenRename = () => {
+  const handleOpenEdit = useCallback(() => {
     if (!playlist) return;
-    setRenameValue(playlist.name);
-    setRenameOpen(true);
-  };
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setEditOpen(true);
+  }, [playlist]);
 
-  const handleSaveRename = () => {
-    if (!playlist || !renameValue.trim()) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    updatePlaylistName(playlist.id, renameValue.trim());
-    setRenameOpen(false);
-  };
+  const handleSaveEdit = useCallback(
+    (nextName: string, nextCoverUri?: string) => {
+      if (!playlist) return;
+      const trimmed = nextName.trim();
+      if (!trimmed) return;
+      setCoverFailed(false);
+      updatePlaylistDetails(playlist.id, {
+        name: trimmed,
+        coverUri: nextCoverUri ?? null,
+      });
+    },
+    [playlist, updatePlaylistDetails],
+  );
+
+  const pickCoverFromLibrary = useCallback(async () => {
+    if (!playlist) return;
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) return;
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        const durableUri = await persistPlaylistCover(result.assets[0].uri);
+        setCoverFailed(false);
+        updatePlaylistCover(playlist.id, durableUri);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+    } catch {
+      // Ignore picker cancellation/errors
+    }
+  }, [playlist, updatePlaylistCover]);
+
+  const pickCoverFromCamera = useCallback(async () => {
+    if (!playlist) return;
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) return;
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        const durableUri = await persistPlaylistCover(result.assets[0].uri);
+        setCoverFailed(false);
+        updatePlaylistCover(playlist.id, durableUri);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+    } catch {
+      // Ignore camera cancellation/errors
+    }
+  }, [playlist, updatePlaylistCover]);
+
+  const handleEditCoverTap = useCallback(() => {
+    if (!playlist) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    const hasCustomCover = Boolean(playlist.coverUri && !coverFailed);
+
+    if (IS_IOS) {
+      const options = hasCustomCover
+        ? [
+            t.playlistCoverTakePhoto,
+            t.playlistCoverChoosePhoto,
+            t.playlistCoverRemovePhoto,
+            t.cancel,
+          ]
+        : [t.playlistCoverTakePhoto, t.playlistCoverChoosePhoto, t.cancel];
+      const cancelButtonIndex = options.length - 1;
+      const destructiveButtonIndex = hasCustomCover ? 2 : undefined;
+
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options, cancelButtonIndex, destructiveButtonIndex },
+        (idx) => {
+          if (idx === 0) void pickCoverFromCamera();
+          else if (idx === 1) void pickCoverFromLibrary();
+          else if (hasCustomCover && idx === 2) {
+            setCoverFailed(false);
+            updatePlaylistCover(playlist.id, undefined);
+            Haptics.selectionAsync().catch(() => {});
+          }
+        },
+      );
+      return;
+    }
+
+    Alert.alert(t.playlistEditTitle, undefined, [
+      { text: t.playlistCoverTakePhoto, onPress: () => void pickCoverFromCamera() },
+      { text: t.playlistCoverChoosePhoto, onPress: () => void pickCoverFromLibrary() },
+      ...(hasCustomCover
+        ? [
+            {
+              text: t.playlistCoverRemovePhoto,
+              style: 'destructive' as const,
+              onPress: () => {
+                setCoverFailed(false);
+                updatePlaylistCover(playlist.id, undefined);
+              },
+            },
+          ]
+        : []),
+      { text: t.cancel, style: 'cancel' },
+    ]);
+  }, [
+    coverFailed,
+    pickCoverFromCamera,
+    pickCoverFromLibrary,
+    playlist,
+    t.cancel,
+    t.playlistCoverChoosePhoto,
+    t.playlistCoverRemovePhoto,
+    t.playlistCoverTakePhoto,
+    t.playlistEditTitle,
+    updatePlaylistCover,
+  ]);
 
   const handleRemoveHymn = (hymnId: string, hymnTitle?: string) => {
     if (!id) return;
@@ -779,7 +896,7 @@ export default function PlaylistDetailScreen() {
                         <SwiftButton label={t.playlistReorderAction} systemImage="arrow.up.arrow.down" onPress={openReorderSheet} />
                       ) : null}
                       <SwiftButton label={t.playlistAddHymns} systemImage="plus" onPress={openAddHymnsSheet} />
-                      <SwiftButton label={t.playlistRenameAction} systemImage="pencil" onPress={handleOpenRename} />
+                      <SwiftButton label={t.playlistEditAction} systemImage="pencil" onPress={handleOpenEdit} />
                       <SwiftSection>
                         <SwiftButton role="destructive" label={t.deletePlaylist} systemImage="trash" onPress={handleDeletePlaylist} />
                       </SwiftSection>
@@ -798,14 +915,14 @@ export default function PlaylistDetailScreen() {
                       ? [{ id: 'reorder', title: t.playlistReorderAction, image: IS_IOS ? 'arrow.up.arrow.down' : undefined, imageColor: primaryInk }]
                       : []),
                     { id: 'add', title: t.playlistAddHymns, image: IS_IOS ? 'plus' : undefined, imageColor: primaryInk },
-                    { id: 'rename', title: t.playlistRenameAction, image: IS_IOS ? 'pencil' : undefined, imageColor: primaryInk },
+                    { id: 'edit', title: t.playlistEditAction, image: IS_IOS ? 'pencil' : undefined, imageColor: primaryInk },
                     { id: 'delete', title: t.deletePlaylist, attributes: { destructive: true }, image: IS_IOS ? 'trash' : undefined, imageColor: '#FF453A' },
                   ]}
                   onPressAction={({ nativeEvent }) => {
                     if (nativeEvent.event === 'select') enterSelectionEmpty();
                     else if (nativeEvent.event === 'reorder') openReorderSheet();
                     else if (nativeEvent.event === 'add') openAddHymnsSheet();
-                    else if (nativeEvent.event === 'rename') handleOpenRename();
+                    else if (nativeEvent.event === 'edit') handleOpenEdit();
                     else if (nativeEvent.event === 'delete') handleDeletePlaylist();
                   }}
                 >
@@ -837,8 +954,28 @@ export default function PlaylistDetailScreen() {
         {/* ── Centered Apple Music Hero Artwork + Title + 3-Button Cluster ── */}
         <View style={[styles.heroSection, { paddingHorizontal: 20 }]}>
           <Reanimated.View style={[styles.heroArtworkOuter, heroCoverAnimStyle]}>
-            {IS_IOS ? (
-              <Link.AppleZoomTarget>
+            <Pressable
+              onPress={handleEditCoverTap}
+              accessibilityRole="button"
+              accessibilityLabel={t.playlistCoverChoosePhoto}
+              style={({ pressed }) => ({ opacity: pressed ? 0.88 : 1 })}
+            >
+              {IS_IOS ? (
+                <Link.AppleZoomTarget>
+                  <View style={styles.heroArtworkTarget}>
+                    <Image
+                      source={
+                        playlist.coverUri && !coverFailed
+                          ? { uri: playlist.coverUri }
+                          : EBP_HYMN_COVER
+                      }
+                      style={styles.heroArtworkImg}
+                      resizeMode="cover"
+                      onError={playlist.coverUri && !coverFailed ? () => setCoverFailed(true) : undefined}
+                    />
+                  </View>
+                </Link.AppleZoomTarget>
+              ) : (
                 <View style={styles.heroArtworkTarget}>
                   <Image
                     source={
@@ -851,21 +988,8 @@ export default function PlaylistDetailScreen() {
                     onError={playlist.coverUri && !coverFailed ? () => setCoverFailed(true) : undefined}
                   />
                 </View>
-              </Link.AppleZoomTarget>
-            ) : (
-              <View style={styles.heroArtworkTarget}>
-                <Image
-                  source={
-                    playlist.coverUri && !coverFailed
-                      ? { uri: playlist.coverUri }
-                      : EBP_HYMN_COVER
-                  }
-                  style={styles.heroArtworkImg}
-                  resizeMode="cover"
-                  onError={playlist.coverUri && !coverFailed ? () => setCoverFailed(true) : undefined}
-                />
-              </View>
-            )}
+              )}
+            </Pressable>
           </Reanimated.View>
 
           <Text style={[styles.heroTitle, { color: primaryInk }]}>{playlist.name}</Text>
@@ -1512,66 +1636,15 @@ export default function PlaylistDetailScreen() {
         }}
       />
 
-      {/* ── Rename Playlist Modal ── */}
-      <Modal
-        visible={renameOpen}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setRenameOpen(false)}
-      >
-        <KeyboardAvoidingView behavior={IS_IOS ? 'padding' : undefined} style={styles.renameOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setRenameOpen(false)} />
-          <View
-            style={[
-              styles.renameCard,
-              { backgroundColor: theme.surfaceVariants.containerLow, borderColor: cardBorder },
-            ]}
-          >
-            <Text style={[styles.shareSheetTitle, { color: theme.onSurface, marginBottom: 12 }]}>
-              {t.playlistRenameTitle}
-            </Text>
-            <TextInput
-              value={renameValue}
-              onChangeText={setRenameValue}
-              placeholder={t.playlistsNamePlaceholder}
-              placeholderTextColor={theme.onSurfaceVariant + '88'}
-              maxLength={80}
-              autoFocus
-              returnKeyType="done"
-              onSubmitEditing={handleSaveRename}
-              style={[
-                styles.renameInput,
-                {
-                  color: theme.onSurface,
-                  backgroundColor: isDarkMode ? 'rgba(255,255,255,0.07)' : '#FFFFFF',
-                  borderColor: cardBorder,
-                },
-              ]}
-            />
-            <View style={styles.renameButtons}>
-              <TouchableOpacity
-                onPress={() => setRenameOpen(false)}
-                style={[styles.renameBtnSecondary, { backgroundColor: subtlePillBg }]}
-              >
-                <Text style={[styles.renameBtnSecondaryText, { color: theme.onSurface }]}>{t.cancel}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                disabled={!renameValue.trim()}
-                onPress={handleSaveRename}
-                style={[
-                  styles.renameBtnPrimary,
-                  { backgroundColor: theme.primary, opacity: renameValue.trim() ? 1 : 0.45 },
-                ]}
-              >
-                <Text style={[styles.renameBtnPrimaryText, { color: theme.onPrimary }]}>
-                  {t.playlistSaveAction}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      {/* ── Unified Apple Music Edit Playlist Sheet (On-Device Cover + Title) ── */}
+      <CreatePlaylistModal
+        visible={editOpen}
+        mode="edit"
+        initialName={playlist.name}
+        initialCoverUri={playlist.coverUri && !coverFailed ? playlist.coverUri : undefined}
+        onClose={() => setEditOpen(false)}
+        onSave={handleSaveEdit}
+      />
     </View>
   );
 }
@@ -1853,53 +1926,6 @@ const styles = StyleSheet.create({
     flex: 1,
     ...fonts.regularItalic,
     fontSize: 16.5,
-  },
-  renameOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.52)',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  renameCard: {
-    borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 20,
-  },
-  renameInput: {
-    ...fonts.sansRegular,
-    fontSize: 16,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 16,
-  },
-  renameButtons: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  renameBtnSecondary: {
-    flex: 1,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  renameBtnSecondaryText: {
-    ...fonts.sansSemiBold,
-    fontSize: 15,
-  },
-  renameBtnPrimary: {
-    flex: 1,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  renameBtnPrimaryText: {
-    ...fonts.sansSemiBold,
-    fontSize: 15,
-    color: '#FFFFFF',
   },
   modalBackdrop: {
     flex: 1,

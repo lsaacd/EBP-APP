@@ -7,6 +7,11 @@ const source = fs.readFileSync('himnario/context/AuthContext.tsx', 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React, esModuleInterop: false,
 } }).outputText;
+const playlistSyncMergeMod = { exports: {} };
+new Function('module', 'exports', ts.transpileModule(
+  fs.readFileSync('himnario/utils/playlistSyncMerge.ts', 'utf8'),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } },
+).outputText)(playlistSyncMergeMod, playlistSyncMergeMod.exports);
 const deferred = () => { let resolve, reject; const promise = new Promise((a,b) => { resolve=a; reject=b; }); return { promise, resolve, reject }; };
 const prefs = {
   language:'es', hymnLanguage:'es', isDarkMode:false, fontSizeMultiplier:1,
@@ -56,6 +61,7 @@ function fixture(raw=null, readGate=null) {
     '../utils/oauthClient':{performAppleSignIn:async()=>{throw new Error('auth_cancelled');},performGoogleSignIn:async()=>{throw new Error('auth_cancelled');}},
     './FavoritesContext':{useFavorites:()=>({favoriteIds:local.favorites,setAllFavorites})},
     './PlaylistsContext':{usePlaylists:()=>({playlists:local.playlists,setAllPlaylists})},
+    '../utils/playlistSyncMerge':playlistSyncMergeMod.exports,
     './RecentHymnsContext':{useRecentHymns:()=>({recentIds:local.recents,setAllRecents})},
     './LanguageContext':{useLanguage:()=>({...local.preferences,setLanguage,setHymnLanguage})},
     '../theme/ThemeContext':{useTheme:()=>({...local.preferences,toggleTheme,setFontSizeMultiplier})},

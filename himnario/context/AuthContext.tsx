@@ -12,6 +12,7 @@ import { performAppleSignIn, performGoogleSignIn } from '../utils/oauthClient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFavorites } from './FavoritesContext';
 import { usePlaylists, Playlist } from './PlaylistsContext';
+import { stripLocalPlaylistCovers } from '../utils/playlistSyncMerge';
 import { useRecentHymns } from './RecentHymnsContext';
 import { useLanguage, Language } from './LanguageContext';
 import { useTheme } from '../theme/ThemeContext';
@@ -280,7 +281,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const snapshotRef = useRef<SyncPayload>(null!);
   snapshotRef.current = {
     favorites: favoriteIds,
-    playlists,
+    playlists: stripLocalPlaylistCovers(playlists),
     recents: recentIds,
     preferences: {
       language,
