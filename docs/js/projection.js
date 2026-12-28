@@ -283,6 +283,12 @@ document.addEventListener('DOMContentLoaded', () => {
     fontTileBtns[opt.id] = tile;
     fontStrip.append(tile);
   });
+  fontStrip.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && fontStrip.scrollWidth > fontStrip.clientWidth) {
+      e.preventDefault();
+      fontStrip.scrollLeft += e.deltaY;
+    }
+  }, { passive: false });
 
   // 4 Labeled Paper Theme Tiles inside Configurar Texto
   const themeTilesRow = document.createElement('div');
@@ -512,7 +518,16 @@ document.addEventListener('DOMContentLoaded', () => {
   blankHeroBtn.type = 'button';
   blankHeroBtn.className = 'proj-blank-hero';
   blankHeroBtn.setAttribute('role', 'switch');
-  blankHeroBtn.onclick = () => {
+  const blankHeroIco = document.createElement('span');
+  blankHeroIco.className = 'proj-eye-ico';
+  blankHeroIco.setAttribute('aria-hidden', 'true');
+  const blankHeroLbl = document.createElement('span');
+  const blankHeroKbd = document.createElement('kbd');
+  blankHeroKbd.textContent = 'O';
+  blankHeroBtn.append(blankHeroIco, blankHeroLbl, blankHeroKbd);
+  let lastBlankHeroState = null;
+  blankHeroBtn.onclick = (e) => {
+    e?.stopPropagation?.();
     cancelTurn();
     blank = !blank;
     render();
@@ -584,7 +599,8 @@ document.addEventListener('DOMContentLoaded', () => {
   navGroup.append(prevBtn, tabs, nextBtn);
 
   // Sleek Aa Configurar Texto button in Dock
-  const textCfgBtn = makeBtn('<span class="proj-aa-glyph">Aa</span><span class="proj-aa-px">48</span>', 'Configurar texto', 'Configurar texto · T', () => {
+  const textCfgBtn = makeBtn('<span class="proj-aa-glyph">Aa</span><span class="proj-aa-px">48</span>', 'Configurar texto', 'Configurar texto · T', (e) => {
+    e?.stopPropagation?.();
     setTextPopOpen(textPop.hidden);
   }, 'proj-aa-btn');
   const textCfgPx = textCfgBtn.querySelector('.proj-aa-px');
@@ -611,7 +627,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const actionsGroup = document.createElement('div');
   actionsGroup.className = 'proj-group';
   const jumpBtn = makeBtn(svg('search'), 'Cambiar himno', 'Cambiar himno · G', () => openJump());
-  const eyeBtn = makeBtn(`${svg('eye')}<span class="proj-eye-dot" hidden aria-hidden="true"></span>`, 'Pantalla y visibilidad', 'Pantalla · D (Shift+clic / O para ocultar letra)', (e) => {
+  const eyeBtn = makeBtn(`<span class="proj-eye-ico" aria-hidden="true">${svg('eye')}</span><span class="proj-eye-dot" hidden aria-hidden="true"></span>`, 'Pantalla y visibilidad', 'Pantalla · D (Shift+clic / O para ocultar letra)', (e) => {
+    e?.stopPropagation?.();
     if (e && e.shiftKey) {
       cancelTurn();
       blank = !blank;
@@ -621,8 +638,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     setDisplayPopOpen(displayPop.hidden);
   }, 'proj-eye-btn');
+  const eyeIconSlot = eyeBtn.querySelector('.proj-eye-ico');
+  const eyeDotEl = eyeBtn.querySelector('.proj-eye-dot');
+  let lastEyeBlankState = false;
   const fsBtn = makeBtn(svg('expand'), 'Pantalla completa', 'Pantalla completa · F / P', () => toggleFullscreen());
-  const helpBtn = makeBtn(svg('help'), 'Atajos de teclado', 'Atajos · ?', () => {
+  const helpBtn = makeBtn(svg('help'), 'Atajos de teclado', 'Atajos · ?', (e) => {
+    e?.stopPropagation?.();
     const nextOpen = shortcutsPop.hidden;
     if (nextOpen) {
       setTextPopOpen(false);
@@ -747,7 +768,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     blankHeroBtn.setAttribute('aria-checked', String(blank));
     blankHeroBtn.classList.toggle('is-active', blank);
-    blankHeroBtn.innerHTML = `${svg(blank ? 'eye' : 'eyeOff')}<span>${blank ? (en ? 'Show lyrics' : 'Mostrar letra') : (en ? 'Hide lyrics' : 'Ocultar letra')}</span><kbd>O</kbd>`;
+    if (lastBlankHeroState !== blank) {
+      blankHeroIco.innerHTML = svg(blank ? 'eye' : 'eyeOff');
+      lastBlankHeroState = blank;
+    }
+    blankHeroLbl.textContent = blank
+      ? (en ? 'Show lyrics' : 'Mostrar letra')
+      : (en ? 'Hide lyrics' : 'Ocultar letra');
 
     DISPLAY_ROWS.forEach((item) => {
       const ctrl = displayRowControls[item.key];
@@ -760,7 +787,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const eyeCustomized = hasCustomDisplayPrefs(displayPrefs);
     const eyeOpen = !displayPop.hidden;
-    eyeBtn.innerHTML = `${svg(blank ? 'eyeOff' : 'eye')}<span class="proj-eye-dot"${(!eyeOpen && !blank && eyeCustomized) ? '' : ' hidden'} aria-hidden="true"></span>`;
+    if (eyeIconSlot && lastEyeBlankState !== blank) {
+      eyeIconSlot.innerHTML = svg(blank ? 'eyeOff' : 'eye');
+      lastEyeBlankState = blank;
+    }
+    if (eyeDotEl) {
+      eyeDotEl.hidden = !(!eyeOpen && !blank && eyeCustomized);
+    }
     eyeBtn.setAttribute('aria-pressed', String(eyeOpen || blank));
     eyeBtn.setAttribute('aria-expanded', String(eyeOpen));
     eyeBtn.setAttribute('aria-label', en ? 'Display options' : 'Pantalla y visibilidad');
@@ -781,6 +814,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     textPop.hidden = !open;
     textCfgBtn.setAttribute('aria-pressed', String(open));
+    if (open) {
+      const activeTile = fontTileBtns[projFontId];
+      if (activeTile) {
+        requestAnimationFrame(() => activeTile.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+      }
+    }
     applyDisplayPrefsToDOM();
     pokeIdle();
   }
@@ -1063,6 +1102,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (
       view.hidden ||
       !jumpBackdrop.hidden ||
+      !(e.target instanceof Element) ||
+      !e.target.isConnected ||
       e.target.closest('button,a,input,select,textarea,.proj-dock-wrap,.proj-exit,.proj-reveal')
     ) {
       return;

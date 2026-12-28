@@ -567,9 +567,20 @@ body.projecting { overflow: hidden; scrollbar-gutter: auto; }
 .proj-aa-btn[aria-pressed="true"] .proj-aa-px { opacity: 0.85; }
 
 /* ── Inline Floating Configurar Texto & Pantalla Popovers (mirrors mobile ProjectorModal) ── */
+.proj-btn svg,
+.proj-eye-ico,
+.proj-eye-dot {
+  pointer-events: none;
+}
+.proj-eye-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
 .proj-text-pop {
   width: min(428px, calc(100vw - 24px));
-  max-height: min(68vh, 470px);
+  max-height: min(74vh, 520px);
   background: var(--proj-glass-strong);
   backdrop-filter: blur(28px) saturate(1.25);
   -webkit-backdrop-filter: blur(28px) saturate(1.25);
@@ -591,10 +602,14 @@ body.projecting { overflow: hidden; scrollbar-gutter: auto; }
   flex-direction: column;
   gap: 10px;
   overflow-y: auto;
+  overflow-x: hidden;
   min-height: 0;
   padding-right: 2px;
   scrollbar-width: thin;
   scrollbar-color: var(--proj-border) transparent;
+}
+.proj-pop-scroll > * {
+  flex-shrink: 0;
 }
 .proj-text-head {
   display: flex;
@@ -632,24 +647,43 @@ body.projecting { overflow: hidden; scrollbar-gutter: auto; }
 .proj-pop-close svg { width: 13px; height: 13px; }
 .proj-font-strip {
   display: flex;
+  flex: 0 0 auto;
   align-items: stretch;
   gap: 7px;
   overflow-x: auto;
-  padding-bottom: 3px;
+  overflow-y: hidden;
+  padding: 2px 1px 6px;
   scrollbar-width: thin;
   scrollbar-color: var(--proj-border) transparent;
 }
+.proj-font-strip::-webkit-scrollbar {
+  height: 4px;
+}
+.proj-font-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+.proj-font-strip::-webkit-scrollbar-thumb {
+  background: var(--proj-border);
+  border-radius: 999px;
+}
+.proj-font-strip::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
 .proj-font-tile {
-  flex: 0 0 76px;
+  flex: 0 0 78px;
+  min-height: 54px;
   appearance: none;
   border: 1px solid var(--proj-border);
   background: var(--proj-surface);
   border-radius: 14px;
-  padding: 9px 6px 7px;
+  padding: 8px 6px 7px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
+  gap: 4px;
   color: var(--proj-ink);
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
