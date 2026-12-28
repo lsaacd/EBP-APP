@@ -355,7 +355,7 @@ export const strings = {
     signatureQuote: '"Alaba a Dios con todo tu corazón"',
     // Bottom nav
     splashTitle: 'Himnario El Buen Pastor',
-    splashSubtitle: 'Alaba al Señor con alegría',
+    splashSubtitle: 'Alaba al Señor con júbilo',
     splashEdition: 'EDICIÓN DIGITAL 2026',
     splashTapToContinue: 'Toca para continuar',
     tabHome: 'Inicio',
