@@ -16,12 +16,24 @@ import {
   isValidRepeatMarkStyle,
   type ReaderRepeatMarkStyle,
 } from '../utils/repeatMarks';
+import {
+  DEFAULT_READER_MARGIN_OFFSET,
+  MAX_READER_MARGIN_OFFSET,
+  MIN_READER_MARGIN_OFFSET,
+  clampMarginOffset,
+  normalizeStoredMarginOffset,
+} from '../utils/readerMargins';
 
 // Infer the theme type from lightTheme
 type Theme = typeof lightTheme;
 export type AppearanceMode = 'system' | 'light' | 'dark';
 export type { ReaderFontStyle, ReaderRepeatMarkStyle };
-export { DEFAULT_READER_REPEAT_MARK_STYLE };
+export {
+  DEFAULT_READER_MARGIN_OFFSET,
+  MAX_READER_MARGIN_OFFSET,
+  MIN_READER_MARGIN_OFFSET,
+  DEFAULT_READER_REPEAT_MARK_STYLE,
+};
 
 export const DEFAULT_LINE_HEIGHT_MULTIPLIER = 1.65;
 export const MIN_LINE_HEIGHT_MULTIPLIER = 0.85;
@@ -33,9 +45,6 @@ export const MAX_READER_LETTER_SPACING = 20;
 export const DEFAULT_READER_WORD_SPACING = 0; // percent (-20% to +20%)
 export const MIN_READER_WORD_SPACING = -20;
 export const MAX_READER_WORD_SPACING = 20;
-export const DEFAULT_READER_MARGIN_OFFSET = 0; // percent (-50% to +80% around 24pt base)
-export const MIN_READER_MARGIN_OFFSET = -50;
-export const MAX_READER_MARGIN_OFFSET = 80;
 export type ReaderTextAlign = 'center' | 'left';
 export const DEFAULT_READER_TEXT_ALIGN: ReaderTextAlign = 'center';
 export const DEFAULT_READER_AUTO_FIT_WIDTH = false;
@@ -231,9 +240,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         if (storedMarginOffset !== null && storedMarginOffset !== undefined) {
           const parsedMo = parseFloat(storedMarginOffset);
           if (Number.isFinite(parsedMo)) {
-            setReaderMarginOffsetState(
-              Math.min(MAX_READER_MARGIN_OFFSET, Math.max(MIN_READER_MARGIN_OFFSET, Math.round(parsedMo))),
-            );
+            setReaderMarginOffsetState(normalizeStoredMarginOffset(parsedMo));
           }
         }
         if (storedTextAlign === 'center' || storedTextAlign === 'left') {
@@ -456,11 +463,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
   const setReaderMarginOffset = useCallback((pct: number) => {
     if (!Number.isFinite(pct)) return;
-    const clamped = Math.min(
-      MAX_READER_MARGIN_OFFSET,
-      Math.max(MIN_READER_MARGIN_OFFSET, Math.round(pct)),
-    );
-    setReaderMarginOffsetState(clamped);
+    setReaderMarginOffsetState(clampMarginOffset(pct));
   }, []);
 
   const setReaderTextAlign = useCallback((align: ReaderTextAlign) => {

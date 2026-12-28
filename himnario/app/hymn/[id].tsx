@@ -63,6 +63,7 @@ import {
 } from '../../modules/reader-orientation';
 import { DEFAULT_LINE_HEIGHT_MULTIPLIER, useTheme } from '../../theme/ThemeContext';
 import { formatRepeatMarks } from '../../utils/repeatMarks';
+import { computeReaderHorizontalPadding } from '../../utils/readerMargins';
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../../data/alabanzasEnglish';
 import { fonts } from '../../theme/theme';
@@ -1082,9 +1083,6 @@ export default function HymnDetail() {
     : DEFAULT_LINE_HEIGHT_MULTIPLIER;
   const effectiveLetterSpacingPct = readerCustomLayout ? readerLetterSpacing : 0;
   const effectiveWordSpacing = readerCustomLayout ? readerWordSpacing : 0;
-  const effectivePaddingH = readerCustomLayout
-    ? Math.max(12, Math.min(48, Math.round(24 * (1 + readerMarginOffset / 100))))
-    : 24;
   const effectiveVerseNumberStyle = readerCustomLayout ? readerVerseNumberStyle : 'top';
   const effectiveChorusStyle = readerCustomLayout ? readerChorusStyle : 'match';
   const hasMarginChorus = effectiveChorusStyle === 'margin';
@@ -1096,6 +1094,11 @@ export default function HymnDetail() {
   const readerContentWidth = IS_IPAD
     ? Math.min(effectiveViewportWidth - sideSafeWidth, 780)
     : effectiveViewportWidth - sideSafeWidth;
+  const effectivePaddingH = computeReaderHorizontalPadding(
+    readerContentWidth,
+    readerMarginOffset,
+    readerCustomLayout,
+  );
   const readerAvailableWidth = Math.max(
     160,
     readerContentWidth - effectivePaddingH * 2 - (marginGutterWidth > 0 ? marginGutterWidth + 10 : 0),

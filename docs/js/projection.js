@@ -455,13 +455,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const advMargin = buildAdvSlider(
     'margins',
     'Márgenes',
-    -50,
-    150,
-    5,
+    -10,
+    10,
+    1,
     (v) => setProjMargin(v),
-    () => nudgeProjMargin(-5),
+    () => nudgeProjMargin(-1),
     () => setProjMargin(0),
-    () => nudgeProjMargin(5),
+    () => nudgeProjMargin(1),
   );
   advBody.append(advLetter.row, advWord.row, advMargin.row);
 
@@ -885,11 +885,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // Apply layout custom properties to stage
     const letterEm = projCustomLayout ? projLetterSpacing / 100 : 0;
     const wordEm = projCustomLayout ? (projWordSpacing / 100) * 0.42 : 0;
+    const clampedMargin = Math.max(-10, Math.min(10, Math.round(projMarginOffset)));
     const maxW = projCustomLayout
-      ? (projMarginOffset <= 0
-          ? Math.round(1340 - projMarginOffset * 5.2)
-          : Math.round(Math.max(420, 1340 - projMarginOffset * 5.4)))
-      : 1340;
+      ? (clampedMargin <= 0
+          ? Math.round(1120 + (-clampedMargin / 10) * 360)
+          : Math.round(1120 - (clampedMargin / 10) * 600))
+      : 1120;
     view.style.setProperty('--proj-letter-spacing', letterEm === 0 ? '0px' : `${letterEm.toFixed(4)}em`);
     view.style.setProperty('--proj-word-spacing', wordEm === 0 ? 'normal' : `${wordEm.toFixed(4)}em`);
     view.style.setProperty('--proj-align', effectiveAlign);
@@ -974,7 +975,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function nudgeProjWord(delta) { setProjWord(projWordSpacing + delta); }
 
   function setProjMargin(next) {
-    projMarginOffset = Math.max(-50, Math.min(150, Math.round(next)));
+    projMarginOffset = Math.max(-10, Math.min(10, Math.round(next)));
     if (projMarginOffset !== 0) projCustomLayout = true;
     window.EBPApp?.setTypography?.({ customLayout: projCustomLayout, marginOffset: projMarginOffset });
     syncTextControlsUI();

@@ -383,7 +383,8 @@
  const rawWs=Number(read('ebp-word-spacing',0));
  let wordSpacing=Number.isFinite(rawWs)?Math.max(-20,Math.min(20,Math.round(rawWs))):0;
  const rawMargin=Number(read('ebp-margin-offset',0));
- let marginOffset=Number.isFinite(rawMargin)?Math.max(-50,Math.min(150,Math.round(rawMargin))):0;
+ const normalizeMarginOffset=v=>{if(!Number.isFinite(v))return 0;if(v<-10)return Math.max(-10,Math.round((v/50)*10));if(v>10)return Math.min(10,Math.round((v/150)*10));return Math.round(v);};
+ let marginOffset=normalizeMarginOffset(rawMargin);
  let textAlign=read('ebp-text-align','center')==='left'?'left':'center';
  let autoFitWidth=read('ebp-auto-fit-width',false)===true;
  let centerBlock=read('ebp-center-block',false)===true;
@@ -755,12 +756,20 @@
   const activeVerseNumStyle=customLayout?verseNumberStyle:'top';
   const activeChorusStyle=customLayout?chorusStyle:'match';
   const activeCenterBlock=customLayout&&((textAlign==='left'&&centerBlock)||activeVerseNumStyle==='margin'||activeChorusStyle==='margin');
-  const activeMaxW=customLayout
-   ?(marginOffset<=0?Math.round(1180-(marginOffset*7.6)):Math.round(Math.max(320,1180-(marginOffset*5.73))))
-   :1180;
-  const activeCanvasW=customLayout
-   ?(marginOffset<0?Math.max(1480,activeMaxW+180):1480)
-   :1480;
+  const activeMargin=customLayout?Math.max(-10,Math.min(10,Math.round(marginOffset))):0;
+  const isWideViewport=window.innerWidth>=768;
+  const activeMaxW=isWideViewport
+   ?(activeMargin<=0
+     ?Math.round(740+(-activeMargin/10)*400)
+     :Math.round(740-(activeMargin/10)*380))
+   :Math.max(180,Math.round(window.innerWidth-2*(
+     activeMargin<=0
+       ?(26-((-activeMargin/10)*16))
+       :(26+((Math.max(50,Math.min(Math.round(window.innerWidth*0.215),Math.floor((window.innerWidth-176)/2)))-26)*(activeMargin/10)))
+   )));
+  const activeCanvasW=isWideViewport
+   ?(activeMargin<0?Math.max(1180,activeMaxW+180):1180)
+   :window.innerWidth;
   let effectiveSize=size;
   if(autoFitWidth){
    const lyricsEl=$('lyrics');
@@ -1000,7 +1009,7 @@
   if(patch.boldText!=null)boldText=Boolean(patch.boldText);
   if(patch.letterSpacing!=null&&Number.isFinite(Number(patch.letterSpacing)))letterSpacing=Math.max(-10,Math.min(20,Math.round(Number(patch.letterSpacing))));
   if(patch.wordSpacing!=null&&Number.isFinite(Number(patch.wordSpacing)))wordSpacing=Math.max(-20,Math.min(20,Math.round(Number(patch.wordSpacing))));
-  if(patch.marginOffset!=null&&Number.isFinite(Number(patch.marginOffset)))marginOffset=Math.max(-50,Math.min(150,Math.round(Number(patch.marginOffset))));
+  if(patch.marginOffset!=null&&Number.isFinite(Number(patch.marginOffset)))marginOffset=Math.max(-10,Math.min(10,Math.round(Number(patch.marginOffset))));
   if(patch.textAlign!=null){textAlign=patch.textAlign==='left'?'left':'center';if(textAlign!=='left')centerBlock=false;}
   if(patch.autoFitWidth!=null)autoFitWidth=Boolean(patch.autoFitWidth);
   if(patch.centerBlock!=null){centerBlock=Boolean(patch.centerBlock);if(centerBlock)textAlign='left';}

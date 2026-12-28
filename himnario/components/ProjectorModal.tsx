@@ -57,6 +57,7 @@ import {
   useTheme,
 } from '../theme/ThemeContext';
 import { formatRepeatMarks } from '../utils/repeatMarks';
+import { computeProjectorHorizontalPadding } from '../utils/readerMargins';
 import { fonts } from '../theme/theme';
 import {
   READER_FONT_IDS,
@@ -316,7 +317,7 @@ export default function ProjectorModal({
   const lastHapticPxRef = useRef<number>(28);
   const lastHapticLetterRef = useRef<number>(readerLetterSpacing);
   const lastHapticWordRef = useRef<number>(readerWordSpacing);
-  const lastHapticMarginRef = useRef<number>(Math.round(readerMarginOffset / 5));
+  const lastHapticMarginRef = useRef<number>(readerMarginOffset);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [windowDims, setWindowDims] = useState(() => Dimensions.get('window'));
   const [manualLandscape, setManualLandscape] = useState(false);
@@ -625,9 +626,11 @@ export default function ProjectorModal({
   const effectiveLetterSpacingPct = readerCustomLayout ? readerLetterSpacing : 0;
   const effectiveWordSpacing = readerCustomLayout ? readerWordSpacing : 0;
   const effectiveMarginOffset = readerCustomLayout ? readerMarginOffset : 0;
-  const effectiveStagePadH = readerCustomLayout
-    ? Math.max(12, Math.min(54, Math.round(22 * (1 + readerMarginOffset / 100))))
-    : 22;
+  const effectiveStagePadH = computeProjectorHorizontalPadding(
+    stageLayout.width || windowDims.width,
+    readerMarginOffset,
+    readerCustomLayout,
+  );
   const effectiveAlign = readerCustomLayout ? readerTextAlign : 'center';
   const isBlockCentered =
     readerCustomLayout && readerTextAlign === 'left' && readerCenterBlock;
@@ -773,14 +776,12 @@ export default function ProjectorModal({
 
   const applyProjectorMargin = useCallback(
     (nextVal: number, withHaptic = true) => {
-      const snapped = Math.round(nextVal / 5) * 5;
       const clamped = Math.min(
         MAX_READER_MARGIN_OFFSET,
-        Math.max(MIN_READER_MARGIN_OFFSET, snapped),
+        Math.max(MIN_READER_MARGIN_OFFSET, Math.round(nextVal)),
       );
-      const tick = Math.round(clamped / 5);
-      if (withHaptic && tick !== lastHapticMarginRef.current) {
-        lastHapticMarginRef.current = tick;
+      if (withHaptic && clamped !== lastHapticMarginRef.current) {
+        lastHapticMarginRef.current = clamped;
         Haptics.haptic.selection();
       }
       if (clamped !== DEFAULT_READER_MARGIN_OFFSET) {
@@ -2089,7 +2090,7 @@ export default function ProjectorModal({
                               onPress={() => {
                                 if (effectiveMarginOffset === DEFAULT_READER_MARGIN_OFFSET) return;
                                 Haptics.haptic.selection();
-                                lastHapticMarginRef.current = Math.round(DEFAULT_READER_MARGIN_OFFSET / 5);
+                                lastHapticMarginRef.current = DEFAULT_READER_MARGIN_OFFSET;
                                 setReaderMarginOffset(DEFAULT_READER_MARGIN_OFFSET);
                               }}
                               hitSlop={8}
@@ -2124,7 +2125,7 @@ export default function ProjectorModal({
                               hitSlop={8}
                               onPress={() => {
                                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                                applyProjectorMargin(effectiveMarginOffset - 5, false);
+                                applyProjectorMargin(effectiveMarginOffset - 1, false);
                               }}
                               accessibilityRole="button"
                               accessibilityLabel={`${t.projectorMarginsShort} −`}
@@ -2142,7 +2143,7 @@ export default function ProjectorModal({
                               value={effectiveMarginOffset}
                               min={MIN_READER_MARGIN_OFFSET}
                               max={MAX_READER_MARGIN_OFFSET}
-                              step={5}
+                              step={1}
                               onChange={(val) => applyProjectorMargin(val, true)}
                               scheme={palette.dark ? 'dark' : 'light'}
                               accentColor={configAccent}
@@ -2159,7 +2160,7 @@ export default function ProjectorModal({
                               hitSlop={8}
                               onPress={() => {
                                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                                applyProjectorMargin(effectiveMarginOffset + 5, false);
+                                applyProjectorMargin(effectiveMarginOffset + 1, false);
                               }}
                               accessibilityRole="button"
                               accessibilityLabel={`${t.projectorMarginsShort} +`}

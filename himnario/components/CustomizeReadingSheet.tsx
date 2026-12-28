@@ -69,6 +69,7 @@ import {
 } from '../theme/fonts';
 import { renderWordSpacedLine } from '../utils/wordSpacing';
 import { formatRepeatMarks, REPEAT_MARK_SYMBOLS } from '../utils/repeatMarks';
+import { computeReaderHorizontalPadding } from '../utils/readerMargins';
 import {
   MAX_AUTO_FIT_PHONE_PX,
   MAX_AUTO_FIT_TABLET_PX,
@@ -285,7 +286,7 @@ export default function CustomizeReadingSheet({
   const lastHapticPx = useRef(baseSnapshot.fontPx);
   const lastHapticLs = useRef(baseSnapshot.letterSpacing);
   const lastHapticWs = useRef(baseSnapshot.wordSpacing);
-  const lastHapticMargin = useRef(Math.round(baseSnapshot.marginOffset / 5));
+  const lastHapticMargin = useRef(baseSnapshot.marginOffset);
 
   const handleSave = useCallback(() => {
     Haptics.haptic.success();
@@ -490,9 +491,11 @@ export default function CustomizeReadingSheet({
 
   const previewLetterSpacingPct = draft.customLayout ? draft.letterSpacing : 0;
   const previewWordSpacing = draft.customLayout ? draft.wordSpacing : 0;
-  const previewPaddingH = draft.customLayout
-    ? Math.max(12, Math.min(48, Math.round(24 * (1 + draft.marginOffset / 100))))
-    : 24;
+  const previewPaddingH = computeReaderHorizontalPadding(
+    previewCanvasWidth,
+    draft.marginOffset,
+    draft.customLayout,
+  );
   const previewVerseNumStyle: ReaderVerseNumberStyle = draft.customLayout
     ? draft.verseNumberStyle
     : 'top';
@@ -672,7 +675,7 @@ export default function CustomizeReadingSheet({
       );
       if (next === draft.marginOffset) return;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      lastHapticMargin.current = Math.round(next / 5);
+      lastHapticMargin.current = next;
       patchDraft({ marginOffset: next });
     },
     [draft.marginOffset, patchDraft],
@@ -1644,7 +1647,7 @@ export default function CustomizeReadingSheet({
 
                 <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
 
-                {/* MARGINS (-50% to +80%, ±5% nudges & tap value to reset) */}
+                {/* MARGINS (-10% to +10%, 0% dead center, ±1% nudges & tap value to reset) */}
                 <View style={styles.sliderBlock}>
                   <View style={styles.sliderLabelRow}>
                     <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
@@ -1665,16 +1668,11 @@ export default function CustomizeReadingSheet({
                         style={[
                           styles.sliderValue,
                           {
-                            color:
-                              previewCenterBlock || draft.marginOffset !== 0
-                                ? sacredAccent
-                                : subtleInk,
+                            color: draft.marginOffset !== 0 ? sacredAccent : subtleInk,
                           },
                         ]}
                       >
-                        {previewCenterBlock
-                          ? `${t.customizeCenteredHint} · ${formatSignedPct(draft.marginOffset)}`
-                          : formatSignedPct(draft.marginOffset)}
+                        {formatSignedPct(draft.marginOffset)}
                       </Text>
                     </Pressable>
                   </View>
@@ -1684,7 +1682,7 @@ export default function CustomizeReadingSheet({
                       disabled={!canDecreaseMargin}
                       activeOpacity={0.6}
                       hitSlop={10}
-                      onPress={() => nudgeMarginOffset(-5)}
+                      onPress={() => nudgeMarginOffset(-1)}
                       accessibilityRole="button"
                       accessibilityLabel={`${t.customizeMarginsLabel} -`}
                     >
@@ -1701,15 +1699,14 @@ export default function CustomizeReadingSheet({
                       value={draft.marginOffset}
                       min={MIN_READER_MARGIN_OFFSET}
                       max={MAX_READER_MARGIN_OFFSET}
-                      step={5}
+                      step={1}
                       onChange={(val) => {
                         const next = Math.min(
                           MAX_READER_MARGIN_OFFSET,
-                          Math.max(MIN_READER_MARGIN_OFFSET, Math.round(val / 5) * 5),
+                          Math.max(MIN_READER_MARGIN_OFFSET, Math.round(val)),
                         );
-                        const tick = Math.round(next / 5);
-                        if (tick !== lastHapticMargin.current) {
-                          lastHapticMargin.current = tick;
+                        if (next !== lastHapticMargin.current) {
+                          lastHapticMargin.current = next;
                           if (isIOS) Haptics.selectionAsync().catch(() => {});
                         }
                         patchDraft({ marginOffset: next });
@@ -1724,7 +1721,7 @@ export default function CustomizeReadingSheet({
                       disabled={!canIncreaseMargin}
                       activeOpacity={0.6}
                       hitSlop={10}
-                      onPress={() => nudgeMarginOffset(5)}
+                      onPress={() => nudgeMarginOffset(1)}
                       accessibilityRole="button"
                       accessibilityLabel={`${t.customizeMarginsLabel} +`}
                     >

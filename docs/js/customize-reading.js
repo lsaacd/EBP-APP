@@ -182,8 +182,8 @@
     maxLetterSpacing: 20,
     minWordSpacing: -20,
     maxWordSpacing: 20,
-    minMarginOffset: -50,
-    maxMarginOffset: 150,
+    minMarginOffset: -10,
+    maxMarginOffset: 10,
   });
 
   const COPY = {
@@ -584,7 +584,7 @@
                   </div>
                   <div class="cr-slider-row">
                     <button type="button" class="cr-step-btn" id="cr-margin-dec" aria-label="Reducir márgenes">−</button>
-                    <input type="range" class="cr-range" id="cr-range-margins" min="${LIMITS.minMarginOffset}" max="${LIMITS.maxMarginOffset}" step="5">
+                    <input type="range" class="cr-range" id="cr-range-margins" min="${LIMITS.minMarginOffset}" max="${LIMITS.maxMarginOffset}" step="1">
                     <button type="button" class="cr-step-btn" id="cr-margin-inc" aria-label="Aumentar márgenes">+</button>
                   </div>
                 </div>
@@ -998,11 +998,11 @@
       renderDialog();
     });
     d.querySelector('#cr-margin-dec').addEventListener('click', () => {
-      draft.marginOffset = clamp(draft.marginOffset - 5, LIMITS.minMarginOffset, LIMITS.maxMarginOffset);
+      draft.marginOffset = clamp(draft.marginOffset - 1, LIMITS.minMarginOffset, LIMITS.maxMarginOffset);
       renderDialog();
     });
     d.querySelector('#cr-margin-inc').addEventListener('click', () => {
-      draft.marginOffset = clamp(draft.marginOffset + 5, LIMITS.minMarginOffset, LIMITS.maxMarginOffset);
+      draft.marginOffset = clamp(draft.marginOffset + 1, LIMITS.minMarginOffset, LIMITS.maxMarginOffset);
       renderDialog();
     });
     d.querySelector('#cr-val-margins').addEventListener('click', () => {
@@ -1177,25 +1177,25 @@
           ? 'block'
           : 'center';
 
-    const stanzasMaxWNum = draft.customLayout
-      ? isDesktop
-        ? draft.marginOffset <= 0
-          ? 560
-          : Math.round(Math.max(210, 560 - draft.marginOffset * 2.33))
-        : draft.marginOffset <= 0
-          ? 380
-          : Math.round(Math.max(165, 380 - draft.marginOffset * 1.43))
-      : isDesktop
-        ? 560
-        : 380;
-    const stanzasMaxW = draft.customLayout && draft.marginOffset > 0 ? `${stanzasMaxWNum}px` : '100%';
-
     const previewCanvasEl = dialog.querySelector('#cr-preview-canvas');
+    const stageW = previewCanvasEl?.clientWidth || (isDesktop ? 560 : 360);
+    const activeMargin = draft.customLayout ? clamp(draft.marginOffset, LIMITS.minMarginOffset, LIMITS.maxMarginOffset) : 0;
+    const basePadH = isDesktop ? 34 : 26;
+    const previewPadH =
+      activeMargin === 0
+        ? basePadH
+        : activeMargin < 0
+          ? Math.round(basePadH - ((basePadH - 10) * (-activeMargin / 10)))
+          : Math.round(basePadH + ((Math.max(basePadH + 24, Math.min(Math.round(stageW * 0.22), Math.floor((stageW - 180) / 2))) - basePadH) * (activeMargin / 10)));
+    if (previewCanvasEl) {
+      previewCanvasEl.style.paddingLeft = `${previewPadH}px`;
+      previewCanvasEl.style.paddingRight = `${previewPadH}px`;
+    }
+    const stanzasMaxWNum = Math.max(180, stageW - previewPadH * 2);
+    const stanzasMaxW = `${stanzasMaxWNum}px`;
+
     const gutterReserve = activeChorusStyle === 'margin' ? 72 : activeVerseNumStyle === 'margin' ? 36 : 0;
-    const previewAvailW = Math.min(
-      stanzasMaxWNum,
-      Math.max(180, (previewCanvasEl?.clientWidth || (isDesktop ? 540 : 360)) - 68 - gutterReserve),
-    );
+    const previewAvailW = Math.max(160, stanzasMaxWNum - gutterReserve);
     const previewSampleLines = [];
     sample.stanzas.forEach((st) => {
       formatRepeatMarks(String(st.text || ''), draft.repeatMarkStyle)
