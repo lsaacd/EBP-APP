@@ -71,7 +71,7 @@
       faq2_q: '¿Se pierden mis favoritos al actualizar o cambiar de teléfono?',
       faq2_a: 'Si actualizas desde el App Store sin borrar la app, tus favoritos siguen ahí. Si además inicias sesión con Apple o Google en la versión 2.0, quedan guardados en tu cuenta para que nunca los pierdas aunque cambies de teléfono.',
       faq3_q: '¿Cómo la instalo en Android?',
-      faq3_a: 'La versión para Android está disponible en prueba cerrada de Google Play. Solo únete al grupo de evaluadores con tu cuenta de Google y descárgala desde la tienda.',
+      faq3_a: 'La versión para Android ya está publicada gratis en Google Play. Solo abre el enlace de Google Play e instálala directo en tu teléfono.',
       faq3_btn: 'Ver pasos →',
       faq4_q: '¿Cómo puedo reportar un error en una letra o enviar una grabación?',
       faq4_a: 'Desde nuestra página de comentarios puedes avisarnos sobre cualquier corrección de letra o compartir grabaciones de tu congregación.',
@@ -175,7 +175,7 @@
       faq2_q: 'Will I lose my favorites if I update or switch phones?',
       faq2_a: 'Updating from the App Store keeps your saved favorites intact. Signing in with Apple or Google in version 2.0 also backs them up to your account so they stay safe if you reinstall or change devices.',
       faq3_q: 'How do I install it on Android?',
-      faq3_a: 'The Android release is currently in Google Play closed testing. Join our official tester group with your Google account and then install from Google Play.',
+      faq3_a: 'The Android app is now live and free on Google Play. Just open the Google Play link and install it directly on your device.',
       faq3_btn: 'View steps →',
       faq4_q: 'How can I report a lyric typo or contribute a recording?',
       faq4_a: 'Use our feedback page to send lyric corrections or share choir recordings from your congregation.',
@@ -401,7 +401,7 @@
     document.addEventListener('click', e => {
       const target = e.target;
       if (!(target instanceof Element)) return;
-      if (target.closest('.google-play-badge-link') || target.closest('.android-guide-link') || target.closest('.tester-badge-caption')) {
+      if (target.closest('.android-guide-link') || target.closest('.tester-badge-caption')) {
         openModal(e);
       } else if (target.closest('.tester-dialog-close')) {
         e.preventDefault();

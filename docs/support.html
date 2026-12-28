@@ -31,7 +31,7 @@
     <link rel="stylesheet" href="/css/unified.css?v=20261223-v64">
     <script defer src="/js/web-auth.js?v=20261208-v47"></script>
     <script defer src="/js/unified.js?v=20261223-v64"></script>
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Cómo cargo o respaldo mis favoritos y listas de la web en la nube?","acceptedAnswer":{"@type":"Answer","text":"Abre himnarioebp.com/login e inicia sesión con Apple, Google o correo electrónico. Los favoritos y listas guardados en tu navegador se combinan automáticamente con tu cuenta en la nube (sin borrar ninguno de los dos lados) y quedan sincronizados con iPhone, iPad y Android."}},{"@type":"Question","name":"¿Qué cambios puedo hacer en la web y cuáles requieren la aplicación móvil?","acceptedAnswer":{"@type":"Answer","text":"En la web (Mi cuenta) puedes sincronizar favoritos y listas, editar tu nombre, ministerio, coro, iglesia vinculada, ubicación, preferencias de privacidad y notificaciones, enviar y responder solicitudes de amistad, dar Me gusta en alabanzas y participar en Comunidad y Testimonios. Subir o quitar foto de perfil, eliminar la cuenta permanentemente, bloquear cuentas, sugerir nuevos coros, descargar audio sin conexión y activar notificaciones push requieren la aplicación oficial de iOS o Android."}},{"@type":"Question","name":"¿Cómo descargo grabaciones para escucharlas sin conexión?","acceptedAnswer":{"@type":"Answer","text":"Abre cualquier alabanza con audio en la aplicación móvil y toca el botón de descarga junto al reproductor, o usa Descargar todo en Ajustes para escuchar sin señal."}},{"@type":"Question","name":"¿Cómo instalo la aplicación en Android?","acceptedAnswer":{"@type":"Answer","text":"Android está en prueba cerrada oficial de Google Play. Únete al grupo oficial de evaluadores en Google Groups con tu cuenta de Google y luego instala la app desde el enlace de Google Play."}},{"@type":"Question","name":"¿Cómo sugiero o actualizo una iglesia en el mapa?","acceptedAnswer":{"@type":"Answer","text":"Puedes sugerir una nueva congregación o proponer correcciones de horarios, dirección o fotos desde el mapa de Iglesias en himnarioebp.com/churches/ o desde la app móvil."}}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://himnarioebp.com/"},{"@type":"ListItem","position":2,"name":"Soporte","item":"https://himnarioebp.com/support"}]}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Cómo cargo o respaldo mis favoritos y listas de la web en la nube?","acceptedAnswer":{"@type":"Answer","text":"Abre himnarioebp.com/login e inicia sesión con Apple, Google o correo electrónico. Los favoritos y listas guardados en tu navegador se combinan automáticamente con tu cuenta en la nube (sin borrar ninguno de los dos lados) y quedan sincronizados con iPhone, iPad y Android."}},{"@type":"Question","name":"¿Qué cambios puedo hacer en la web y cuáles requieren la aplicación móvil?","acceptedAnswer":{"@type":"Answer","text":"En la web (Mi cuenta) puedes sincronizar favoritos y listas, editar tu nombre, ministerio, coro, iglesia vinculada, ubicación, preferencias de privacidad y notificaciones, enviar y responder solicitudes de amistad, dar Me gusta en alabanzas y participar en Comunidad y Testimonios. Subir o quitar foto de perfil, eliminar la cuenta permanentemente, bloquear cuentas, sugerir nuevos coros, descargar audio sin conexión y activar notificaciones push requieren la aplicación oficial de iOS o Android."}},{"@type":"Question","name":"¿Cómo descargo grabaciones para escucharlas sin conexión?","acceptedAnswer":{"@type":"Answer","text":"Abre cualquier alabanza con audio en la aplicación móvil y toca el botón de descarga junto al reproductor, o usa Descargar todo en Ajustes para escuchar sin señal."}},{"@type":"Question","name":"¿Cómo instalo la aplicación en Android?","acceptedAnswer":{"@type":"Answer","text":"La aplicación oficial para Android ya está disponible públicamente y gratis en Google Play Store (https://play.google.com/store/apps/details?id=com.aistudio.himnario.ebpzqk) en colaboración con Dios Vivo EBP."}},{"@type":"Question","name":"¿Cómo sugiero o actualizo una iglesia en el mapa?","acceptedAnswer":{"@type":"Answer","text":"Puedes sugerir una nueva congregación o proponer correcciones de horarios, dirección o fotos desde el mapa de Iglesias en himnarioebp.com/churches/ o desde la app móvil."}}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://himnarioebp.com/"},{"@type":"ListItem","position":2,"name":"Soporte","item":"https://himnarioebp.com/support"}]}]}</script>
 </head>
 <body>
     <div class="cwb-nav-shell">
@@ -145,7 +145,7 @@
 
                 <nav class="sup-desk-meta" aria-label="Accesos rápidos">
                     <a href="/login"><span id="m-login">Mi cuenta y sincronización en la nube</span><span>→</span></a>
-                    <button type="button" id="sup-android-open"><span id="m-and">Instalar en Android (2 pasos)</span><span>→</span></button>
+                    <a href="https://play.google.com/store/apps/details?id=com.aistudio.himnario.ebpzqk" target="_blank" rel="noopener noreferrer"><span id="m-and">Descargar en Google Play</span><span>↗</span></a>
                     <a href="/churches/"><span id="m-ch">Directorio y sugerir iglesia</span><span>→</span></a>
                     <a href="/account"><span id="m-acc">Verificación y restablecimiento</span><span>→</span></a>
                     <a href="/identidad"><span id="m-id">Nuestra identidad</span><span>→</span></a>
@@ -159,38 +159,6 @@
             </section>
         </div>
     </main>
-
-    <!-- Android 2-Step Closed Testing Modal -->
-    <dialog id="support-android-dialog" class="android-tester-dialog">
-        <div class="tester-dialog-content">
-            <div class="tester-dialog-header">
-                <div><p class="eyebrow">GOOGLE PLAY · ANDROID</p><h2 id="and-title">Cómo instalar en Android</h2></div>
-                <button type="button" class="tester-dialog-close" id="sup-android-close" aria-label="Cerrar">×</button>
-            </div>
-            <p class="tester-dialog-intro" id="and-intro">La aplicación para Android está en prueba cerrada oficial de Google Play. Solo toma dos pasos:</p>
-            <div class="tester-steps">
-                <div class="tester-step-card">
-                    <span class="tester-step-num">1</span>
-                    <div class="tester-step-body">
-                        <h3 id="and-s1-t">Únete al grupo de evaluadores</h3>
-                        <p id="and-s1-p">Inicia sesión con el mismo correo de Google que usas en Play Store y pulsa «Unirse al grupo».</p>
-                        <a id="and-s1-btn" class="tester-step-btn tester-step-btn-primary" href="https://groups.google.com/g/verificadores-himnario-ebp" target="_blank" rel="noopener noreferrer">Unirse al grupo ↗</a>
-                    </div>
-                </div>
-                <div class="tester-step-card">
-                    <span class="tester-step-num">2</span>
-                    <div class="tester-step-body">
-                        <h3 id="and-s2-t">Descárgala en Google Play</h3>
-                        <p id="and-s2-p">Una vez dentro del grupo, abre el enlace de Google Play y pulsa «Instalar».</p>
-                        <a id="and-s2-btn" class="tester-step-btn tester-step-btn-secondary" href="https://play.google.com/apps/testing/com.aistudio.himnario.ebpzqk" target="_blank" rel="noopener noreferrer">Abrir Google Play ↗</a>
-                    </div>
-                </div>
-            </div>
-            <div class="tester-dialog-note">
-                <div id="and-contact-note">Soporte de Android (Dios Vivo EBP): <a href="mailto:diosvivoebp@gmail.com" style="color:var(--accent);font-weight:600">diosvivoebp@gmail.com</a></div>
-            </div>
-        </div>
-    </dialog>
 
     <footer class="v2-footer">
         <div class="v2-footer-left">
@@ -231,7 +199,7 @@
           andContactPrefix: 'Soporte de Android (Dios Vivo EBP): ',
           fb: 'Reportar letra o fallo →',
           mLogin: 'Mi cuenta y sincronización en la nube',
-          mAnd: 'Instalar en Android (2 pasos)',
+          mAnd: 'Descargar en Google Play',
           mCh: 'Directorio y sugerir iglesia',
           mAcc: 'Verificación y restablecimiento',
           mId: 'Nuestra identidad',
@@ -243,7 +211,7 @@
             ['¿Cómo cambio mi contraseña o elimino mi cuenta desde la web?', 'Para cambiar tu contraseña en la web, entra a ', { text: 'Iniciar sesión →', href: '/login' }, ' y pulsa «Restablecer contraseña» para recibir un enlace seguro por correo. La eliminación permanente de cuenta y datos sincronizados se realiza desde Ajustes → Cuenta → «Eliminar cuenta» dentro de la aplicación móvil; si ya no tienes acceso a la app, escríbenos desde tu correo registrado a ', { text: 'isaacduran167@gmail.com', href: 'mailto:isaacduran167@gmail.com?subject=Eliminaci%C3%B3n%20de%20cuenta%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, ' o revisa nuestra ', { text: 'Política de privacidad →', href: '/privacy' }, '.'],
             ['¿Cómo descargo grabaciones para escucharlas sin conexión?', 'Abre cualquier alabanza con audio en la aplicación móvil y toca el botón de descarga junto al reproductor, o usa «Descargar todo» en Ajustes para escuchar sin señal. En la web las grabaciones se reproducen en línea al instante.'],
             ['¿Cómo sincronizo mis favoritos entre iPhone, iPad, Android y la web?', 'Inicia sesión con la misma cuenta (Apple, Google o correo) en la app (versión 2.0) y en ', { text: 'himnarioebp.com/login →', href: '/login' }, '. Tus favoritos, listas, ministerio, coro e iglesia se respaldan y mantienen al día automáticamente.'],
-            ['¿Cómo instalo la aplicación en Android?', 'Android está en prueba cerrada oficial de Google Play en colaboración con Dios Vivo EBP. Sigue los 2 pasos desde el enlace «Instalar en Android» o únete directo al ', { text: 'grupo oficial de evaluadores ↗', href: 'https://groups.google.com/g/verificadores-himnario-ebp', ext: true }, ' y descárgala en ', { text: 'Google Play ↗', href: 'https://play.google.com/apps/testing/com.aistudio.himnario.ebpzqk', ext: true }, '. Para soporte sobre la versión de Android, escribe a ', { text: 'diosvivoebp@gmail.com', href: 'mailto:diosvivoebp@gmail.com?subject=Soporte%20Android%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, '.'],
+            ['¿Cómo instalo la aplicación en Android?', 'La aplicación oficial para Android ya está disponible públicamente y gratis en ', { text: 'Google Play ↗', href: 'https://play.google.com/store/apps/details?id=com.aistudio.himnario.ebpzqk', ext: true }, ' en colaboración con Dios Vivo EBP. No requiere registro previo ni grupo de pruebas. Para soporte sobre la versión de Android, escribe a ', { text: 'diosvivoebp@gmail.com', href: 'mailto:diosvivoebp@gmail.com?subject=Soporte%20Android%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, '.'],
             ['¿Cómo sugiero o actualizo una iglesia en el mapa?', 'Puedes sugerir una nueva congregación o proponer correcciones de horarios, dirección o fotos desde ', { text: 'el mapa de Iglesias →', href: '/churches/' }, ' o desde la pestaña de Iglesias dentro de la app móvil. Todas se revisan antes de publicarse.'],
             ['¿Cómo reporto un error en una letra o envío una grabación?', 'Usa nuestro formulario en ', { text: 'Comentarios y colaboración →', href: '/feedback' }, ' o toca «Reportar un error» al final de cualquier alabanza en el lector web.'],
           ],
@@ -258,7 +226,7 @@
           andContactPrefix: 'Android support (Dios Vivo EBP): ',
           fb: 'Report lyrics or issue →',
           mLogin: 'My account & cloud sync',
-          mAnd: 'Install on Android (2 steps)',
+          mAnd: 'Download on Google Play',
           mCh: 'Churches & submit a church',
           mAcc: 'Verification & reset links',
           mId: 'Our church identity',
@@ -270,7 +238,7 @@
             ['How do I change my password or delete my account from the web?', 'To change your password from the web, open ', { text: 'Sign in →', href: '/login' }, ' and select “Reset password” to receive a secure reset link by email. Permanent account deletion is handled inside the mobile app under Settings → Account → “Delete Account”; if you cannot access the app, email us from your registered address at ', { text: 'isaacduran167@gmail.com', href: 'mailto:isaacduran167@gmail.com?subject=Account%20Deletion%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, ' or review full details in our ', { text: 'Privacy Policy →', href: '/privacy' }, '.'],
             ['How do I download recordings for offline playback?', 'Open any hymn with audio in the mobile app and tap the download button next to the player, or use “Download all” in Settings to listen without signal. On the web, recordings stream on demand.'],
             ['How do I sync favorites across iPhone, iPad, Android, and Web?', 'Sign in with the same account (Apple, Google, or email) in the mobile app (version 2.0) and at ', { text: 'himnarioebp.com/login →', href: '/login' }, '. Your favorites, playlists, ministry, choir, and church stay backed up and synced automatically.'],
-            ['How do I install the app on Android?', 'Android is in official Google Play closed testing in collaboration with Dios Vivo EBP. Follow the 2-step guide via "Install on Android" or join the ', { text: 'official testers Google Group ↗', href: 'https://groups.google.com/g/verificadores-himnario-ebp', ext: true }, ' and install from ', { text: 'Google Play ↗', href: 'https://play.google.com/apps/testing/com.aistudio.himnario.ebpzqk', ext: true }, '. For Android app support, email ', { text: 'diosvivoebp@gmail.com', href: 'mailto:diosvivoebp@gmail.com?subject=Android%20Support%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, '.'],
+            ['How do I install the app on Android?', 'The official Android app is now publicly available for free on ', { text: 'Google Play ↗', href: 'https://play.google.com/store/apps/details?id=com.aistudio.himnario.ebpzqk', ext: true }, ' in collaboration with Dios Vivo EBP—no tester group required. For Android app support, email ', { text: 'diosvivoebp@gmail.com', href: 'mailto:diosvivoebp@gmail.com?subject=Android%20Support%20%E2%80%94%20Himnario%20El%20Buen%20Pastor' }, '.'],
             ['How do I suggest or update a church on the map?', 'You can submit a congregation or propose updates to hours, address, or photos directly on the ', { text: 'Churches map →', href: '/churches/' }, ' or from the Churches tab in the mobile app. All submissions are verified before publishing.'],
             ['How do I report a lyrics typo or share a recording?', 'Use our native form on ', { text: 'Feedback & reports →', href: '/feedback' }, ' or tap "Report an error" at the bottom of any hymn in the web reader.'],
           ],
@@ -278,12 +246,6 @@
       };
 
       let lang = 'es';
-      const dlg = document.getElementById('support-android-dialog');
-      document.getElementById('sup-android-open')?.addEventListener('click', () => dlg?.showModal());
-      document.getElementById('sup-android-close')?.addEventListener('click', () => dlg?.close());
-      dlg?.addEventListener('click', e => {
-        if (e.target === dlg) dlg.close();
-      });
 
       const copyBtn = document.getElementById('sup-copy-mail');
       copyBtn?.addEventListener('click', async () => {

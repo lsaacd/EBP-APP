@@ -62,7 +62,7 @@
       faq2_q: '¿Se pierden mis favoritos al cambiar de teléfono?',
       faq2_a: 'No. Si inicias sesión con Apple o Google en la versión 2.0, tus favoritos y listas quedan respaldados en tu cuenta.',
       faq3_q: '¿Cómo la instalo en Android?',
-      faq3_a: 'Android está en prueba cerrada de Google Play. Únete al grupo oficial de evaluadores y descárgala desde la tienda.',
+      faq3_a: 'Ya está disponible en Google Play. Solo toca el botón de Google Play y descárgala gratis en tu teléfono o tableta Android.',
       faq4_q: '¿Tiene anuncios o algún costo?',
       faq4_a: 'Es completamente gratuita y sin anuncios. Tampoco hace falta crear cuenta para leer o escuchar.',
       closing_title: 'Gratis, sin anuncios y listo sin conexión.',
@@ -141,7 +141,7 @@
       faq2_q: 'Will I lose my favorites if I switch phones?',
       faq2_a: 'No. Signing in with Apple or Google in version 2.0 keeps your favorites and playlists backed up.',
       faq3_q: 'How do I install it on Android?',
-      faq3_a: 'Android is in Google Play closed testing. Join the official tester group and install from Google Play.',
+      faq3_a: 'It is now available directly on Google Play. Just tap the Google Play button to download it free on any Android phone or tablet.',
       faq4_q: 'Are there ads or subscriptions?',
       faq4_a: 'It is completely free with zero ads. No account is required to read or listen.',
       closing_title: 'Free, ad-free, and ready offline.',
@@ -300,7 +300,7 @@
       document.addEventListener('click', e => {
         const t = e.target;
         if (!(t instanceof Element)) return;
-        if (t.closest('.google-play-badge-link') || t.closest('.android-guide-link')) {
+        if (t.closest('.android-guide-link')) {
           e.preventDefault();
           dialog.showModal ? dialog.showModal() : dialog.setAttribute('open', '');
         } else if (t.closest('.tester-dialog-close') || t === dialog) {
