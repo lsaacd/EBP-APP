@@ -153,6 +153,8 @@ test('native-hymn-list Swift module uses UITableView cell recycling, synchronous
   assert.match(viewSwift, /IndiceHymnTableViewCell/);
   assert.match(viewSwift, /DottedLeaderView/);
   assert.match(viewSwift, /handleAlphabetScrub/);
+  assert.match(viewSwift, /alphabetCurrentPillContainer/);
+  assert.match(viewSwift, /syncCurrentIndexLetter/);
   assert.match(viewSwift, /contextMenuConfigurationForRowAt/);
   assert.match(viewSwift, /previewProvider:\s*nil/);
   assert.match(viewSwift, /tableView\.setContentOffset\(CGPoint\(x:\s*0,\s*y:\s*targetY\),\s*animated:\s*false\)/);

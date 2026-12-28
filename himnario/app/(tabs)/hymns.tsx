@@ -357,6 +357,8 @@ export default function HymnListScreen() {
   const params = useLocalSearchParams<{ tab?: string; t?: string; focusSearch?: string }>();
 
   const [draggingLetter, setDraggingLetter] = useState<string | null>(null);
+  const [currentIndiceLetter, setCurrentIndiceLetter] = useState<string>('A');
+  const currentIndiceLetterRef = useRef<string>('A');
   const [indiceSection, setIndiceSection] = useState<'todos' | 'himnos' | 'estribillos' | 'coritos'>('todos');
   const [indiceBodyHeight, setIndiceBodyHeight] = useState(0);
   const [hymnSort, setHymnSort] = useState<'number' | 'az' | 'audio'>('number');
@@ -1030,6 +1032,47 @@ export default function HymnListScreen() {
     });
     return indices;
   }, [indiceData]);
+
+  const indiceLetterOffsets = useMemo(() => {
+    const sections: { offset: number; letter: string }[] = [];
+    indiceData.forEach((item, idx) => {
+      if (item.type === 'header' && indexLayouts[idx]) {
+        sections.push({ offset: indexLayouts[idx].offset, letter: item.letter });
+      }
+    });
+    return sections;
+  }, [indiceData, indexLayouts]);
+
+  useEffect(() => {
+    const first = indiceLetterOffsets[0]?.letter || 'A';
+    currentIndiceLetterRef.current = first;
+    setCurrentIndiceLetter(first);
+  }, [indiceLetterOffsets]);
+
+  const updateCurrentIndiceLetterFromScroll = useCallback(
+    (offsetY: number) => {
+      if (indiceLetterOffsets.length === 0) return;
+      const probeY = offsetY + 24;
+      let lo = 0;
+      let hi = indiceLetterOffsets.length - 1;
+      let found = 0;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (indiceLetterOffsets[mid].offset <= probeY) {
+          found = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      const next = indiceLetterOffsets[found].letter;
+      if (next !== currentIndiceLetterRef.current) {
+        currentIndiceLetterRef.current = next;
+        setCurrentIndiceLetter(next);
+      }
+    },
+    [indiceLetterOffsets],
+  );
 
   // ── Alphabet Sidebar Drag Logic (Workstream F) ──────────────────────────────
   const sidebarTrackY = useRef(0);
@@ -1750,8 +1793,8 @@ export default function HymnListScreen() {
     bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 14 : 10);
   const scrubberAvailableHeight =
     indiceBodyHeight > 0
-      ? Math.max(240, indiceBodyHeight - scrubberTopClearance - scrubberBottomClearance)
-      : 480;
+      ? Math.max(240, indiceBodyHeight - scrubberTopClearance - scrubberBottomClearance - 36)
+      : 444;
   const scrubberCapsuleHeight = Math.min(580, scrubberAvailableHeight);
 
   const measureSidebarTrack = useCallback(() => {
@@ -1978,7 +2021,11 @@ export default function HymnListScreen() {
               }
               contentContainerStyle={{ paddingTop: INDICE_PILL_BAR_HEIGHT }}
               onScroll={(e) => {
-                indiceScrollY.value = e.nativeEvent.contentOffset.y;
+                const y = e.nativeEvent.contentOffset.y;
+                indiceScrollY.value = y;
+                if (!draggingLetter) {
+                  updateCurrentIndiceLetterFromScroll(y);
+                }
               }}
               scrollEventThrottle={16}
               keyboardShouldPersistTaps="handled"
@@ -2134,6 +2181,57 @@ export default function HymnListScreen() {
                   })}
                 </View>
               </GlassSurface>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.hymnsAlphabeticalIndex}
+                accessibilityValue={{ text: draggingLetter || currentIndiceLetter }}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  const targetIdx = letterIndices[currentIndiceLetter];
+                  if (targetIdx !== undefined && indiceListRef.current) {
+                    indiceListRef.current.scrollToIndex({
+                      index: targetIdx,
+                      animated: true,
+                      viewPosition: 0,
+                    });
+                  }
+                }}
+                style={styles.alphabetCurrentPillWrap}
+              >
+                {Platform.OS === 'ios' ? (
+                  <GlassSurface
+                    isInteractive
+                    glassEffectStyle="regular"
+                    intensity={65}
+                    tonalColor={theme.surfaceVariants.containerHighest}
+                    style={styles.alphabetCurrentGlassPill}
+                  >
+                    <Text
+                      allowFontScaling={false}
+                      style={[
+                        styles.alphabetCurrentPillText,
+                        { color: isDarkMode ? '#ffffff' : theme.primary },
+                      ]}
+                    >
+                      {draggingLetter === '#' ? currentIndiceLetter : draggingLetter || currentIndiceLetter}
+                    </Text>
+                  </GlassSurface>
+                ) : (
+                  <View
+                    style={[
+                      styles.alphabetCurrentAndroidPill,
+                      { backgroundColor: theme.surfaceVariants.containerHighest },
+                    ]}
+                  >
+                    <Text
+                      allowFontScaling={false}
+                      style={[styles.alphabetCurrentPillText, { color: theme.primary }]}
+                    >
+                      {draggingLetter === '#' ? currentIndiceLetter : draggingLetter || currentIndiceLetter}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
             </View>
           )}
 
@@ -2598,6 +2696,38 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingLeft: 2,
     justifyContent: 'center',
+    alignItems: 'center',
+  },
+  alphabetCurrentPillWrap: {
+    marginTop: 8,
+  },
+  alphabetCurrentGlassPill: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.22)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+  },
+  alphabetCurrentAndroidPill: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 2,
+  },
+  alphabetCurrentPillText: {
+    ...fonts.bold,
+    fontSize: 13.5,
+    lineHeight: 16,
+    textAlign: 'center',
+    includeFontPadding: false,
   },
   alphabetGlassCapsule: {
     width: 28,

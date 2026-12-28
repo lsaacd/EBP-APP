@@ -454,18 +454,24 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
   private var lastScrubFraction: CGFloat = 0
   private var lastScrubIndex: Int = 0
 
-  // Index mode: Right-edge 120Hz Liquid Glass A–Z capsule + centered 82x82 Glass letter bubble
+  // Index mode: Right-edge 120Hz Liquid Glass A–Z capsule + current-letter Glass badge + centered 82x82 Glass bubble
   private let alphabetCapsuleContainer = UIView()
   private let alphabetCapsuleEffectView = UIVisualEffectView()
   private let alphabetStack = UIStackView()
   private var alphabetLabels: [UILabel] = []
   private let alphabetTrackControl = HymnScrubberTrackControl()
+  private let alphabetCurrentPillContainer = UIView()
+  private let alphabetCurrentPillEffectView = UIVisualEffectView()
+  private let alphabetCurrentPillLabel = UILabel()
+  private let alphabetCurrentPillControl = UIControl()
   private let alphabetBubbleContainer = UIView()
   private let alphabetBubbleEffectView = UIVisualEffectView()
   private let alphabetBubbleLabel = UILabel()
   private var alphabetBubbleFadeWorkItem: DispatchWorkItem?
   private var activeAlphabetLetter: String?
+  private var currentScrollLetter: String = "A"
   private var indexLetterRowMap: [String: Int] = ["#": 0]
+  private var indexLetterSections: [(offset: CGFloat, letter: String)] = []
   private var indexRowOffsets: [CGFloat] = []
   private var indexTotalRowsHeight: CGFloat = 0
 
@@ -695,6 +701,35 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
     alphabetCapsuleContainer.addSubview(alphabetTrackControl)
     addSubview(alphabetCapsuleContainer)
 
+    // Floating 28x28 Liquid Glass current-letter badge directly beneath the A–Z capsule
+    alphabetCurrentPillContainer.backgroundColor = .clear
+    alphabetCurrentPillContainer.layer.shadowColor = UIColor.black.cgColor
+    alphabetCurrentPillContainer.layer.shadowOffset = CGSize(width: 0, height: 3)
+    alphabetCurrentPillContainer.layer.shadowOpacity = 0.12
+    alphabetCurrentPillContainer.layer.shadowRadius = 8
+
+    alphabetCurrentPillEffectView.translatesAutoresizingMaskIntoConstraints = false
+    alphabetCurrentPillEffectView.clipsToBounds = true
+    alphabetCurrentPillEffectView.layer.cornerRadius = 14
+    alphabetCurrentPillEffectView.layer.borderWidth = 1.0 / UIScreen.main.scale
+    alphabetCurrentPillEffectView.isUserInteractionEnabled = false
+
+    alphabetCurrentPillLabel.translatesAutoresizingMaskIntoConstraints = false
+    alphabetCurrentPillLabel.font = Self.makeSerifFont(size: 13.5, weight: .bold, italic: false, tabular: false)
+    alphabetCurrentPillLabel.textAlignment = .center
+    alphabetCurrentPillLabel.numberOfLines = 1
+    alphabetCurrentPillLabel.text = currentScrollLetter
+
+    alphabetCurrentPillControl.translatesAutoresizingMaskIntoConstraints = false
+    alphabetCurrentPillControl.backgroundColor = .clear
+    alphabetCurrentPillControl.accessibilityTraits = .button
+    alphabetCurrentPillControl.addTarget(self, action: #selector(handleCurrentLetterPillTap), for: .touchUpInside)
+
+    alphabetCurrentPillEffectView.contentView.addSubview(alphabetCurrentPillLabel)
+    alphabetCurrentPillContainer.addSubview(alphabetCurrentPillEffectView)
+    alphabetCurrentPillContainer.addSubview(alphabetCurrentPillControl)
+    addSubview(alphabetCurrentPillContainer)
+
     NSLayoutConstraint.activate([
       alphabetCapsuleEffectView.topAnchor.constraint(equalTo: alphabetCapsuleContainer.topAnchor),
       alphabetCapsuleEffectView.bottomAnchor.constraint(equalTo: alphabetCapsuleContainer.bottomAnchor),
@@ -710,6 +745,19 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
       alphabetTrackControl.bottomAnchor.constraint(equalTo: alphabetCapsuleContainer.bottomAnchor),
       alphabetTrackControl.leadingAnchor.constraint(equalTo: alphabetCapsuleContainer.leadingAnchor),
       alphabetTrackControl.trailingAnchor.constraint(equalTo: alphabetCapsuleContainer.trailingAnchor),
+
+      alphabetCurrentPillEffectView.topAnchor.constraint(equalTo: alphabetCurrentPillContainer.topAnchor),
+      alphabetCurrentPillEffectView.bottomAnchor.constraint(equalTo: alphabetCurrentPillContainer.bottomAnchor),
+      alphabetCurrentPillEffectView.leadingAnchor.constraint(equalTo: alphabetCurrentPillContainer.leadingAnchor),
+      alphabetCurrentPillEffectView.trailingAnchor.constraint(equalTo: alphabetCurrentPillContainer.trailingAnchor),
+
+      alphabetCurrentPillLabel.centerXAnchor.constraint(equalTo: alphabetCurrentPillEffectView.contentView.centerXAnchor),
+      alphabetCurrentPillLabel.centerYAnchor.constraint(equalTo: alphabetCurrentPillEffectView.contentView.centerYAnchor),
+
+      alphabetCurrentPillControl.topAnchor.constraint(equalTo: alphabetCurrentPillContainer.topAnchor),
+      alphabetCurrentPillControl.bottomAnchor.constraint(equalTo: alphabetCurrentPillContainer.bottomAnchor),
+      alphabetCurrentPillControl.leadingAnchor.constraint(equalTo: alphabetCurrentPillContainer.leadingAnchor),
+      alphabetCurrentPillControl.trailingAnchor.constraint(equalTo: alphabetCurrentPillContainer.trailingAnchor),
     ])
 
     // Centered 82x82 Liquid Glass floating letter bubble
@@ -783,6 +831,7 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
   private func applyGlassEffects() {
     applyGlassEffect(to: scrubberPillEffectView)
     applyGlassEffect(to: alphabetCapsuleEffectView)
+    applyGlassEffect(to: alphabetCurrentPillEffectView)
     applyGlassEffect(to: alphabetBubbleEffectView)
   }
 
@@ -791,6 +840,7 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
     if newWindow == nil {
       scrubberPillEffectView.effect = UIVisualEffect()
       alphabetCapsuleEffectView.effect = UIVisualEffect()
+      alphabetCurrentPillEffectView.effect = UIVisualEffect()
       alphabetBubbleEffectView.effect = UIVisualEffect()
     }
   }
@@ -801,6 +851,7 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
     scrubberTrackLine.backgroundColor = accent.withAlphaComponent(0.14)
     scrubberActiveLine.backgroundColor = accent
     scrubberPillLabel.textColor = accent
+    alphabetCurrentPillLabel.textColor = accent
     alphabetBubbleLabel.textColor = primaryColor
     applyAlphabetLabelTheme()
     if isGlassEffectsInstalled {
@@ -855,18 +906,33 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
     guard bounds.width > 0, bounds.height > 0 else { return }
     let topPad = customScrubberTopInset ?? (topInset + 8)
     let bottomPad = scrubberBottomInset
-    let availableH = max(240, bounds.height - topPad - bottomPad)
-    let capsuleH = min(580, availableH)
-    let clampedH = min(capsuleH, max(120, bounds.height - topPad - 8))
-    let capsuleY = topPad + max(0, (availableH - clampedH) * 0.5)
-    let frame = CGRect(
-      x: max(0, bounds.width - 6 - 28),
-      y: max(topPad, min(bounds.height - clampedH - 4, capsuleY)),
+    let badgeSize: CGFloat = 28
+    let badgeGap: CGFloat = 8
+    let badgeReserved = badgeSize + badgeGap
+    let availableGroupH = max(240, bounds.height - topPad - bottomPad)
+    let maxCapsuleH = max(120, availableGroupH - badgeReserved)
+    let capsuleH = min(580, maxCapsuleH)
+    let clampedH = min(capsuleH, max(120, bounds.height - topPad - badgeReserved - 4))
+    let totalGroupH = clampedH + badgeReserved
+    let groupY = topPad + max(0, (availableGroupH - totalGroupH) * 0.5)
+    let x = max(0, bounds.width - 6 - 28)
+    let capsuleFrame = CGRect(
+      x: x,
+      y: max(topPad, min(bounds.height - totalGroupH - 4, groupY)),
       width: 28,
       height: clampedH
     )
-    if alphabetCapsuleContainer.frame != frame {
-      alphabetCapsuleContainer.frame = frame
+    if alphabetCapsuleContainer.frame != capsuleFrame {
+      alphabetCapsuleContainer.frame = capsuleFrame
+    }
+    let badgeFrame = CGRect(
+      x: x,
+      y: capsuleFrame.maxY + badgeGap,
+      width: badgeSize,
+      height: badgeSize
+    )
+    if alphabetCurrentPillContainer.frame != badgeFrame {
+      alphabetCurrentPillContainer.frame = badgeFrame
     }
   }
 
@@ -1109,6 +1175,7 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
       if mode == .catalog {
         syncScrubberToCurrentOffset()
       } else {
+        syncCurrentIndexLetter(for: tableView.contentOffset.y)
         setNeedsLayout()
       }
     } else if needsVisualRefresh {
@@ -1127,6 +1194,8 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
       if let first = items.first {
         scrubberPillLabel.text = first.pillLabel
       }
+    } else {
+      syncCurrentIndexLetter(for: target.y)
     }
     lastSentHeaderY = -1
     emitHeaderScrollIfNeeded(for: target.y)
@@ -1186,11 +1255,13 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
   private func rebuildIndexLookup() {
     guard mode == .index else {
       indexLetterRowMap = ["#": 0]
+      indexLetterSections = []
       indexRowOffsets = []
       indexTotalRowsHeight = 0
       return
     }
     var map: [String: Int] = ["#": 0]
+    var sections: [(offset: CGFloat, letter: String)] = []
     var offsets: [CGFloat] = []
     offsets.reserveCapacity(items.count)
     var y: CGFloat = 0
@@ -1200,13 +1271,20 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
         let key = item.pillLabel.uppercased()
         if !key.isEmpty && map[key] == nil {
           map[key] = idx
+          sections.append((offset: y, letter: key))
         }
       }
       y += heightForRow(item)
     }
     indexLetterRowMap = map
+    indexLetterSections = sections
     indexRowOffsets = offsets
     indexTotalRowsHeight = y
+    if let firstLetter = sections.first?.letter {
+      currentScrollLetter = firstLetter
+      alphabetCurrentPillLabel.text = firstLetter
+      alphabetCurrentPillControl.accessibilityValue = firstLetter
+    }
     applyAlphabetLabelTheme()
   }
 
@@ -1337,6 +1415,7 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
     let showIndex = mode == .index && showScrubber && !items.isEmpty
     scrubberContainer.isHidden = !showCatalog
     alphabetCapsuleContainer.isHidden = !showIndex
+    alphabetCurrentPillContainer.isHidden = !showIndex
     if !showIndex {
       alphabetBubbleContainer.isHidden = true
       alphabetBubbleContainer.alpha = 0
@@ -1496,12 +1575,56 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
       tableView.setContentOffset(CGPoint(x: 0, y: targetY), animated: false)
       emitHeaderScrollIfNeeded(for: targetY)
 
+      let displayLetter = targetLetter == "#" ? (indexLetterSections.first?.letter ?? "#") : targetLetter
+      setCurrentScrollLetter(displayLetter)
+
       alphabetBubbleFadeWorkItem?.cancel()
       alphabetBubbleLabel.text = targetLetter
       alphabetTrackControl.accessibilityValue = targetLetter
       alphabetBubbleContainer.isHidden = false
       alphabetBubbleContainer.alpha = 1
     }
+  }
+
+  private func setCurrentScrollLetter(_ letter: String) {
+    if letter != currentScrollLetter {
+      currentScrollLetter = letter
+      alphabetCurrentPillLabel.text = letter
+      alphabetCurrentPillControl.accessibilityValue = letter
+    }
+  }
+
+  private func syncCurrentIndexLetter(for offsetY: CGFloat) {
+    guard mode == .index, !indexLetterSections.isEmpty else { return }
+    let probeY = offsetY + 24
+    // Binary search across ~24 letter headers (O(log N), zero allocations per frame)
+    var lo = 0
+    var hi = indexLetterSections.count - 1
+    var found = 0
+    while lo <= hi {
+      let mid = (lo + hi) >> 1
+      if indexLetterSections[mid].offset <= probeY {
+        found = mid
+        lo = mid + 1
+      } else {
+        hi = mid - 1
+      }
+    }
+    setCurrentScrollLetter(indexLetterSections[found].letter)
+  }
+
+  @objc private func handleCurrentLetterPillTap() {
+    guard mode == .index else { return }
+    selectionFeedback.selectionChanged()
+    let (minY, maxY) = scrollBounds()
+    if let rowIdx = indexLetterRowMap[currentScrollLetter], rowIdx < indexRowOffsets.count {
+      let headerY = min(maxY, max(minY, indexRowOffsets[rowIdx]))
+      if abs(tableView.contentOffset.y - headerY) > 12 {
+        tableView.setContentOffset(CGPoint(x: 0, y: headerY), animated: true)
+        return
+      }
+    }
+    scrollToTop(animated: true)
   }
 
   private func syncScrubberToCurrentOffset() {
@@ -1713,6 +1836,8 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
     if mode == .catalog && !isScrubbing {
       syncScrubberToCurrentOffset()
       revealScrubberBriefly()
+    } else if mode == .index && activeAlphabetLetter == nil {
+      syncCurrentIndexLetter(for: scrollView.contentOffset.y)
     }
   }
 }
