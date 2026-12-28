@@ -158,6 +158,63 @@ test('findMaxOnePageSize fits Hymn 1 onto 1 page and sanitizePdfOptions rejects 
   assert.equal(clean.includeRule, false);
 });
 
+test('Himnario, Bloque, repeat marks, bold text, letter spacing, and margins render accurately in PDF ops', () => {
+  const HYMN_REPEAT = {
+    ...HYMN_1,
+    lyrics: '1\n/:/ Santo, Santo, Santo /: /\nEn la patria celestial\n\nCORO\n/:/ Gloria al Cordero /:/\nPor toda la eternidad',
+  };
+
+  // 1. Himnario layout: inline hymn number on title + hanging verse/CORO: gutter + :: repeat marks + bold
+  const hymnalOpts = pdfLayout.sanitizePdfOptions({
+    stanzaLayout: 'hymnal',
+    align: 'left',
+    verseNumberStyle: 'margin',
+    chorusStyle: 'margin',
+    repeatMarkStyle: 'colons',
+    boldText: true,
+    letterSpacingPct: 10,
+    marginOffset: 6,
+  });
+  const hymnalPlan = pdfLayout.buildPdfPlan(HYMN_REPEAT, hymnalOpts);
+  assert.equal(hymnalPlan.showInlineTitleNumber, true);
+  assert.ok(hymnalPlan.gutterW > 0, 'Expected non-zero hanging gutter width in Himnario mode');
+  assert.ok(hymnalPlan.page.padX > 44, 'Positive marginOffset should widen horizontal margins');
+  const hymnalPayload = pdfLayout.buildNativePdfPayload(HYMN_REPEAT, hymnalPlan, hymnalOpts, 'es');
+  const ops = hymnalPayload.pages[0].ops;
+  assert.ok(
+    ops.some((o) => o.kind === 'text' && o.text.startsWith('1\u00A0\u00A0He Aquí')),
+    'Himnario title should include inline hymn number to the left',
+  );
+  assert.ok(
+    ops.some((o) => o.kind === 'text' && o.text === 'CORO:' && o.align === 'right'),
+    'Himnario chorus should render right-aligned hanging CORO: label',
+  );
+  assert.ok(
+    ops.some((o) => o.kind === 'text' && o.text.includes('::') && o.bold === true),
+    'Repeat marks should convert to :: and honor boldText',
+  );
+
+  // 2. Bloque layout with slashes (//) and centered chorus
+  const blockOpts = pdfLayout.sanitizePdfOptions({
+    stanzaLayout: 'block',
+    align: 'left',
+    verseNumberStyle: 'top',
+    chorusStyle: 'center',
+    repeatMarkStyle: 'slashes',
+    marginOffset: -5,
+  });
+  const blockPlan = pdfLayout.buildPdfPlan(HYMN_REPEAT, blockOpts);
+  assert.equal(blockPlan.useBlockCenter, true);
+  assert.ok(blockPlan.blockOffsetX > 0, 'Bloque layout should optically center the stanza block');
+  assert.ok(blockPlan.page.padX < 44, 'Negative marginOffset should tighten horizontal margins');
+  const blockPayload = pdfLayout.buildNativePdfPayload(HYMN_REPEAT, blockPlan, blockOpts, 'es');
+  const blockOps = blockPayload.pages[0].ops;
+  assert.ok(
+    blockOps.some((o) => o.kind === 'text' && o.text.includes('//') && o.italic === true && o.align === 'center'),
+    'Centered chorus with slashes should emit centered italic // lines',
+  );
+});
+
 test('Mobile security hardening enforces trusted R2 avatar allowlist and safe deep-link IDs', () => {
   const avatarSrc = fs.readFileSync(path.join(__dirname, '../himnario/components/UserAvatar.tsx'), 'utf8');
   assert.ok(avatarSrc.includes("https://audio.himnarioebp.com/"), 'UserAvatar must allowlist R2 CDN origin');

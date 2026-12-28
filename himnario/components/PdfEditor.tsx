@@ -1,15 +1,14 @@
 /**
- * PdfEditor — Editorial Print & PDF Studio for iPhone, iPad, and Android
- * (100% visual & functional parity with desktop `docs/js/pdf-export.js` v46 + `docs/css/sharing.css`).
+ * PdfEditor — Editorial Print & PDF Studio for iPhone, iPad, and Android.
  *
- * - iOS (Build #50+): Real vector PDF generated via Apple `UIGraphicsPDFRenderer` (~15ms),
- *   framed inside a crisp darkroom studio mat so all 4 page boundaries pop in both Light & Dark mode,
- *   with compact corner `QLPreviewController` Quick Look / Apple Pencil Markup pill,
- *   native AirPrint (`UIPrintInteractionController`), and native Share Sheet (`UIActivityViewController`).
- * - Android / pre-Build #50 fallback: Multi-page `SvgXml` preview + `expo-print` HTML export.
- * - Cohesive Sacred Ink Light (`#FAF6EF` / `#FFFFFF` cards) & Dark Studio (`#111010` / `#1A1818` cards)
- *   visual controls tailored to phone & tablet width — zero cold `#F2F2F7` grouped Form boxes.
- * - Rendered inside `ShareSheet`'s modal (zero nested modals) so it works from reader & player.
+ * - iOS: Real vector PDF rendered live via Apple `UIGraphicsPDFRenderer` (~15 ms) inside
+ *   an elevated studio preview stage, with full-screen `QLPreviewController` Quick Look /
+ *   Apple Pencil Markup, native AirPrint (`UIPrintInteractionController`), and Share Sheet.
+ * - Android / fallback: Multi-page `SvgXml` preview + `expo-print` HTML export.
+ * - Organized into 3 calm, scannable tabs (`Texto` · `Diseño` · `Página`) right underneath
+ *   the pinned live PDF preview, with full `Personalizar Texto` parity:
+ *   Centrado / Bloque / Himnario, hanging verse numbers & `CORO:`, repeat mark styles
+ *   (`/:/`, `//`, `::`), bold text, letter spacing, margins, and 1-tap `Como lector` sync.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -18,6 +17,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
   useWindowDimensions,
@@ -29,11 +29,14 @@ import { SvgXml } from 'react-native-svg';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as Haptics from '../utils/haptics';
-import { useTheme } from '../theme/ThemeContext';
+import { showSuccessToast } from '../utils/toast';
+import { useTheme, type ReaderFontStyle } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { fonts } from '../theme/theme';
+import { REPEAT_MARK_SYMBOLS } from '../utils/repeatMarks';
 import AppMenuIcon from './AppMenuIcon';
 import GlassCloseButton from './GlassCloseButton';
+import LiquidGlassSegmented from './LiquidGlassSegmented';
 import {
   generateNativePdf,
   getNativePdfPreviewView,
@@ -42,11 +45,17 @@ import {
   printNativePdf,
 } from '../modules/native-pdf-kit';
 import {
+  PDF_DEFAULT_FONT,
+  PDF_DEFAULT_LEADING,
   PDF_DEFAULT_OPTIONS,
   PDF_MAX_FONT,
   PDF_MAX_LEADING,
+  PDF_MAX_LETTER_SPACING,
+  PDF_MAX_MARGIN_OFFSET,
   PDF_MIN_FONT,
   PDF_MIN_LEADING,
+  PDF_MIN_LETTER_SPACING,
+  PDF_MIN_MARGIN_OFFSET,
   PDF_PREFS_STORAGE_KEY,
   buildNativePdfPayload,
   buildPdfHtml,
@@ -57,15 +66,20 @@ import {
   paperDimensionsNote,
   pdfStatusText,
   sanitizePdfOptions,
-  type PdfAlign,
+  type PdfChorusStyle,
   type PdfFontFamily,
   type PdfFormat,
   type PdfHymn,
   type PdfInk,
   type PdfOptions,
   type PdfPaper,
+  type PdfRepeatMarkStyle,
+  type PdfStanzaLayout,
+  type PdfVerseNumberStyle,
   type SvgFonts,
 } from '../utils/pdfLayout';
+
+type StudioTab = 'text' | 'design' | 'page';
 
 const PREVIEW_SVG_FONTS: SvgFonts =
   Platform.OS === 'ios'
@@ -94,6 +108,8 @@ interface StudioPalette {
   fontActiveBorder: string;
   fontActiveFg: string;
   fontActiveSub: string;
+  tileBg: string;
+  tileActiveBg: string;
   accent: string;
   onAccent: string;
   ink: string;
@@ -102,8 +118,7 @@ interface StudioPalette {
   borderStrong: string;
   divider: string;
   trackInactive: string;
-  checkOffBg: string;
-  checkOffBorder: string;
+  switchOn: string;
   stageMatBg: string;
   stageBorder: string;
   secondaryBtnBg: string;
@@ -121,26 +136,27 @@ const LIGHT_STUDIO_PALETTE: StudioPalette = {
   fontActiveBorder: '#6E1619',
   fontActiveFg: '#6E1619',
   fontActiveSub: '#7B3436',
+  tileBg: 'rgba(23,18,17,0.032)',
+  tileActiveBg: 'rgba(110,22,25,0.08)',
   accent: '#6E1619',
   onAccent: '#FCF9F2',
   ink: '#1C1917',
   muted: '#655A53',
-  border: '#E2DBD0',
+  border: '#E4DDD2',
   borderStrong: '#D3C9BC',
   divider: '#EDE7DD',
   trackInactive: '#DDD5C8',
-  checkOffBg: '#FAF6EF',
-  checkOffBorder: '#C7BDB0',
-  stageMatBg: '#171414',
-  stageBorder: 'rgba(28, 25, 23, 0.16)',
+  switchOn: '#6E1619',
+  stageMatBg: '#ECE5DA',
+  stageBorder: 'rgba(28, 25, 23, 0.10)',
   secondaryBtnBg: '#FFFFFF',
   secondaryBtnBorder: '#D5CCBF',
 };
 
 const DARK_STUDIO_PALETTE: StudioPalette = {
   studioBg: '#111010',
-  cardBg: '#1A1818',
-  wellBg: '#252222',
+  cardBg: '#1B1919',
+  wellBg: '#262323',
   segTrackBg: '#141212',
   segActiveBg: '#FCF9F2',
   segActiveFg: '#171211',
@@ -148,6 +164,8 @@ const DARK_STUDIO_PALETTE: StudioPalette = {
   fontActiveBorder: '#FCF9F2',
   fontActiveFg: '#171211',
   fontActiveSub: '#5F5650',
+  tileBg: 'rgba(255,255,255,0.045)',
+  tileActiveBg: 'rgba(253,249,242,0.11)',
   accent: '#FCF9F2',
   onAccent: '#171211',
   ink: '#FCF9F2',
@@ -156,13 +174,22 @@ const DARK_STUDIO_PALETTE: StudioPalette = {
   borderStrong: 'rgba(252, 249, 242, 0.18)',
   divider: 'rgba(252, 249, 242, 0.08)',
   trackInactive: 'rgba(252, 249, 242, 0.20)',
-  checkOffBg: 'rgba(252, 249, 242, 0.04)',
-  checkOffBorder: 'rgba(252, 249, 242, 0.28)',
-  stageMatBg: '#0D0C0C',
-  stageBorder: 'rgba(252, 249, 242, 0.12)',
+  switchOn: '#9E2F34',
+  stageMatBg: '#0B0A0A',
+  stageBorder: 'rgba(252, 249, 242, 0.10)',
   secondaryBtnBg: '#221F1F',
   secondaryBtnBorder: 'rgba(252, 249, 242, 0.16)',
 };
+
+function mapReaderFontToPdfFont(style: ReaderFontStyle): PdfFontFamily {
+  if (style === 'sans' || style === 'rounded' || style === 'avenir' || style === 'seravek') {
+    return 'modern';
+  }
+  if (style === 'georgia' || style === 'palatino' || style === 'iowan') {
+    return 'classic';
+  }
+  return 'editorial';
+}
 
 function shallowEqualOpts(a: PdfOptions, b: PdfOptions): boolean {
   return (
@@ -172,7 +199,14 @@ function shallowEqualOpts(a: PdfOptions, b: PdfOptions): boolean {
     a.font === b.font &&
     a.fontSize === b.fontSize &&
     a.leading === b.leading &&
+    a.boldText === b.boldText &&
+    a.letterSpacingPct === b.letterSpacingPct &&
+    a.marginOffset === b.marginOffset &&
     a.align === b.align &&
+    a.stanzaLayout === b.stanzaLayout &&
+    a.verseNumberStyle === b.verseNumberStyle &&
+    a.chorusStyle === b.chorusStyle &&
+    a.repeatMarkStyle === b.repeatMarkStyle &&
     a.ink === b.ink &&
     a.fitOnePage === b.fitOnePage &&
     a.includeTitle === b.includeTitle &&
@@ -183,6 +217,11 @@ function shallowEqualOpts(a: PdfOptions, b: PdfOptions): boolean {
   );
 }
 
+function formatSignedPct(val: number): string {
+  if (val > 0) return `+${val}%`;
+  return `${val}%`;
+}
+
 export interface PdfEditorProps {
   hymn: PdfHymn;
   onBack: () => void;
@@ -190,16 +229,35 @@ export interface PdfEditorProps {
 }
 
 export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
-  const { theme, isDarkMode, fontSizeMultiplier, lineHeightMultiplier } = useTheme();
+  const {
+    theme,
+    isDarkMode,
+    fontSizeMultiplier,
+    lineHeightMultiplier,
+    readerFontStyle,
+    readerBoldText,
+    readerLetterSpacing,
+    readerMarginOffset,
+    readerTextAlign,
+    readerCenterBlock,
+    readerVerseNumberStyle,
+    readerChorusStyle,
+    readerRepeatMarkStyle,
+  } = useTheme();
   const { language, hymnLanguage, t } = useLanguage();
   const lang: 'es' | 'en' = language === 'en' ? 'en' : 'es';
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isTablet = windowWidth >= 768;
+  const isIOS = Platform.OS === 'ios';
 
   const palette = isDarkMode ? DARK_STUDIO_PALETTE : LIGHT_STUDIO_PALETTE;
   const hasNativePdfKit = HAS_NATIVE_PDF_KIT;
 
-  const [opts, setOpts] = useState<PdfOptions>(PDF_DEFAULT_OPTIONS);
+  const [activeTab, setActiveTab] = useState<StudioTab>('text');
+  const [opts, setOpts] = useState<PdfOptions>(() => ({
+    ...PDF_DEFAULT_OPTIONS,
+    repeatMarkStyle: readerRepeatMarkStyle,
+  }));
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [nativePdfUri, setNativePdfUri] = useState<string | null>(null);
   const [busy, setBusy] = useState<'share' | 'print' | 'quicklook' | null>(null);
@@ -210,8 +268,10 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
 
   const renderSeqRef = useRef(0);
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastSizeTickRef = useRef(PDF_DEFAULT_OPTIONS.fontSize);
-  const lastLeadTickRef = useRef(PDF_DEFAULT_OPTIONS.leading);
+  const lastSizeTickRef = useRef(PDF_DEFAULT_FONT);
+  const lastLeadTickRef = useRef(PDF_DEFAULT_LEADING);
+  const lastTrackTickRef = useRef(0);
+  const lastMarginTickRef = useRef(0);
 
   // Hydrate persisted PDF Studio preferences
   useEffect(() => {
@@ -224,6 +284,8 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
             const hydrated = sanitizePdfOptions(JSON.parse(raw));
             lastSizeTickRef.current = hydrated.fontSize;
             lastLeadTickRef.current = hydrated.leading;
+            lastTrackTickRef.current = hydrated.letterSpacingPct;
+            lastMarginTickRef.current = hydrated.marginOffset;
             setOpts(hydrated);
           } catch {
             // Keep defaults
@@ -259,7 +321,7 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
 
   const plan = useMemo(() => buildPdfPlan(hymn, opts), [hymn, opts]);
 
-  // Live Native PDFKit generation (~15ms on background queue) so inline PDFView is always real vector PDF
+  // Live Native PDFKit generation (~15 ms on background queue)
   useEffect(() => {
     if (!hasNativePdfKit || !prefsLoaded) return;
     const seq = ++renderSeqRef.current;
@@ -276,7 +338,7 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
     return () => clearTimeout(timer);
   }, [hasNativePdfKit, prefsLoaded, hymn, plan, opts, hymnLanguage]);
 
-  // Fallback SVG previews (used when NativePdfKit is unavailable, e.g., Android or older iOS binary)
+  // Fallback SVG previews (Android or pre-Build #50 iOS)
   const fallbackSvgs = useMemo(() => {
     if (hasNativePdfKit && NativePdfView) return [];
     return buildPdfPageSvgs(hymn, plan, opts, PREVIEW_SVG_FONTS, hymnLanguage);
@@ -378,27 +440,73 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
     });
   }, [hymn, tap, updateOpts]);
 
+  /** Copies ALL active reader customizations (font, bold, layout preset, verse numbers, chorus, repeat marks, spacing). */
   const handleMatchReader = useCallback(() => {
-    tap();
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     const readerPx = Math.round(22 * fontSizeMultiplier);
     const mappedPt = Math.max(8, Math.min(32, Math.round(readerPx * 0.56 * 2) / 2));
     const mappedLead = Math.max(
       PDF_MIN_LEADING,
       Math.min(PDF_MAX_LEADING, Math.round(lineHeightMultiplier * 20) / 20),
     );
+    const mappedLayout: PdfStanzaLayout =
+      readerVerseNumberStyle === 'margin'
+        ? 'hymnal'
+        : readerTextAlign === 'left' || readerCenterBlock
+          ? 'block'
+          : 'center';
+
     lastSizeTickRef.current = mappedPt;
     lastLeadTickRef.current = mappedLead;
-    updateOpts({ font: 'editorial', fontSize: mappedPt, leading: mappedLead });
-  }, [fontSizeMultiplier, lineHeightMultiplier, tap, updateOpts]);
+    lastTrackTickRef.current = readerLetterSpacing;
+    lastMarginTickRef.current = readerMarginOffset;
+
+    updateOpts({
+      font: mapReaderFontToPdfFont(readerFontStyle),
+      fontSize: mappedPt,
+      leading: mappedLead,
+      boldText: readerBoldText,
+      letterSpacingPct: readerLetterSpacing,
+      marginOffset: readerMarginOffset,
+      align: mappedLayout === 'center' ? 'center' : 'left',
+      stanzaLayout: mappedLayout,
+      verseNumberStyle: readerVerseNumberStyle,
+      chorusStyle: readerChorusStyle,
+      repeatMarkStyle: readerRepeatMarkStyle,
+    });
+    showSuccessToast(t.pdfSyncedWithReader);
+  }, [
+    fontSizeMultiplier,
+    lineHeightMultiplier,
+    readerBoldText,
+    readerCenterBlock,
+    readerChorusStyle,
+    readerFontStyle,
+    readerLetterSpacing,
+    readerMarginOffset,
+    readerRepeatMarkStyle,
+    readerTextAlign,
+    readerVerseNumberStyle,
+    t.pdfSyncedWithReader,
+    updateOpts,
+  ]);
 
   const handleReset = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     lastSizeTickRef.current = PDF_DEFAULT_OPTIONS.fontSize;
     lastLeadTickRef.current = PDF_DEFAULT_OPTIONS.leading;
+    lastTrackTickRef.current = 0;
+    lastMarginTickRef.current = 0;
     updateOpts({ ...PDF_DEFAULT_OPTIONS });
   }, [updateOpts]);
 
-  // Derived compact labels from LanguageContext keys (zero hardcoded locale conditionals)
+  const activeLayoutPreset: PdfStanzaLayout =
+    opts.verseNumberStyle === 'margin' || opts.stanzaLayout === 'hymnal'
+      ? 'hymnal'
+      : opts.stanzaLayout === 'block' || opts.align === 'left'
+        ? 'block'
+        : 'center';
+
   const singlePageShort = useMemo(
     () => t.pdfOnePage.replace(/^(Una|One)\b/i, '1'),
     [t.pdfOnePage],
@@ -412,32 +520,28 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
   const statusSummary = pdfStatusText(plan, opts, lang);
   const pageCountBadge = useMemo(() => statusSummary.split(' · ')[0] ?? '', [statusSummary]);
 
-  // Adapt cleanly whether parent ShareSheet provides horizontal padding (20pt) or renders full-bleed
   const measuredRootW = containerWidth > 0 ? containerWidth : Math.max(280, windowWidth - 40);
   const needsOuterPad = containerWidth > windowWidth - 16;
   const outerPadX = needsOuterPad ? 18 : 0;
 
-  const phoneStageHeight = Math.max(198, Math.min(240, Math.round(windowHeight * 0.275)));
+  const phoneStageHeight = Math.max(210, Math.min(268, Math.round(windowHeight * 0.295)));
   const fallbackStageW = isTablet
-    ? Math.max(260, measuredRootW - 356)
+    ? Math.max(260, measuredRootW - 366)
     : Math.max(240, measuredRootW - outerPadX * 2);
   const fallbackStageH = isTablet
-    ? Math.max(300, Math.round(windowHeight * 0.92) - 180)
+    ? Math.max(300, Math.round(windowHeight * 0.90) - 180)
     : phoneStageHeight;
 
   const effStageW = stageBox.width > 0 ? stageBox.width : fallbackStageW;
   const effStageH = stageBox.height > 0 ? stageBox.height : fallbackStageH;
 
-  // Compute exact paper sheet frame inside the dark studio mat so all 4 page edges pop cleanly
-  const matPadX = isTablet ? 28 : 20;
-  const matPadY = isTablet ? 24 : 18;
+  const matPadX = isTablet ? 26 : 18;
+  const matPadY = isTablet ? 22 : 16;
   const availSheetW = Math.max(120, effStageW - matPadX * 2);
   const availSheetH = Math.max(120, effStageH - matPadY * 2);
   const pageAspect = plan.page.w / plan.page.h;
   const sheetW = Math.floor(Math.min(availSheetW, availSheetH * pageAspect));
   const sheetH = Math.floor(sheetW / pageAspect);
-
-  // NativePdfPreviewView uses PDFKit pageBreakMargins = 6pt on each side (trimmed inside paperClip)
 
   const fontCards: {
     key: PdfFontFamily;
@@ -500,7 +604,7 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
     ],
   );
 
-  // ── Live Darkroom Paper Preview Stage ──
+  // ── Live Elevated Paper Preview Stage ──
   const paperStage = (
     <View
       onLayout={(e) => {
@@ -520,12 +624,7 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
     >
       {hasNativePdfKit && NativePdfView ? (
         <View style={styles.stageCenter}>
-          <View
-            style={[
-              styles.paperShadow,
-              { width: sheetW, height: sheetH },
-            ]}
-          >
+          <View style={[styles.paperShadow, { width: sheetW, height: sheetH }]}>
             <View style={styles.paperClip}>
               {nativePdfUri ? (
                 <NativePdfView
@@ -566,14 +665,14 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
         </ScrollView>
       )}
 
-      {/* Subtle multi-page badge in bottom-left corner of the dark studio mat */}
-      {plan.pages.length > 1 && (
-        <View pointerEvents="none" style={styles.pageCountPill}>
-          <Text style={styles.pageCountText}>{pageCountBadge}</Text>
-        </View>
-      )}
+      {/* Subtle page count / fit pill in bottom-left */}
+      <View pointerEvents="none" style={styles.pageCountPill}>
+        <Text style={styles.pageCountText}>
+          {`${pageCountBadge} · ${plan.fontSize} pt`}
+        </Text>
+      </View>
 
-      {/* Compact Quick Look / Apple Pencil Markup pill in bottom-right corner of the dark mat */}
+      {/* Compact Quick Look / Apple Pencil Markup pill in bottom-right */}
       {hasNativePdfKit && (
         <Pressable
           onPress={handleQuickLook}
@@ -601,84 +700,195 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
     </View>
   );
 
-  // ── Desktop-Style Visual Editorial Controls ──
-  const studioControls = (
-    <ScrollView
-      style={isTablet ? styles.controlsTablet : styles.controlsFlex}
-      contentContainerStyle={styles.controlsContent}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
-      {/* ── SECTION 1: TIPOGRAFÍA ── */}
-      <View style={styles.sectionBlock}>
-        <Text style={[styles.sectionEyebrow, { color: palette.muted }]}>{t.pdfSecType}</Text>
+  // ── 3-Tab Studio Switcher (Texto | Diseño | Página) ──
+  const studioTabsBar = (
+    <View style={styles.studioTabBarWrap}>
+      {isIOS ? (
+        <LiquidGlassSegmented<StudioTab>
+          compact
+          value={activeTab}
+          onChange={setActiveTab}
+          items={[
+            { key: 'text', label: t.pdfTabText },
+            { key: 'design', label: t.pdfTabDesign },
+            { key: 'page', label: t.pdfTabPage },
+          ]}
+        />
+      ) : (
+        <StudioSeg<StudioTab>
+          fullWidth
+          value={activeTab}
+          palette={palette}
+          onChange={(v) => {
+            tap();
+            setActiveTab(v);
+          }}
+          options={[
+            { value: 'text', label: t.pdfTabText },
+            { value: 'design', label: t.pdfTabDesign },
+            { value: 'page', label: t.pdfTabPage },
+          ]}
+        />
+      )}
+    </View>
+  );
 
-        {/* 3 Visual Aa Font Cards in a single row */}
-        <View style={styles.fontGrid} accessibilityRole="radiogroup">
-          {fontCards.map((fc) => {
-            const active = opts.font === fc.key;
-            return (
-              <Pressable
-                key={fc.key}
-                onPress={() => {
-                  if (!active) {
-                    tap();
-                    updateOpts({ font: fc.key });
-                  }
-                }}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: active }}
-                style={({ pressed }) => [
-                  styles.fontCard,
-                  {
-                    backgroundColor: active ? palette.fontActiveBg : palette.cardBg,
-                    borderColor: active ? palette.fontActiveBorder : palette.border,
-                    borderWidth: active ? 1.5 : 1,
-                    opacity: pressed ? 0.85 : 1,
-                  },
+  // ── TAB 1: TEXTO (Fonts, Bold, Presets, Size, Leading, Letter Spacing, Margins) ──
+  const textTabContent = (
+    <>
+      {/* 3 Visual Aa Font Cards */}
+      <View style={styles.fontGrid} accessibilityRole="radiogroup">
+        {fontCards.map((fc) => {
+          const active = opts.font === fc.key;
+          return (
+            <Pressable
+              key={fc.key}
+              onPress={() => {
+                if (!active) {
+                  tap();
+                  updateOpts({ font: fc.key });
+                }
+              }}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              style={({ pressed }) => [
+                styles.fontCard,
+                {
+                  backgroundColor: active ? palette.fontActiveBg : palette.cardBg,
+                  borderColor: active ? palette.fontActiveBorder : palette.border,
+                  borderWidth: active ? 1.5 : 1,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  fc.sampleStyle,
+                  { color: active ? palette.fontActiveFg : palette.ink },
                 ]}
               >
-                <Text
-                  style={[
-                    fc.sampleStyle,
-                    { color: active ? palette.fontActiveFg : palette.ink },
-                  ]}
-                >
-                  Aa
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.fontCardTitle,
-                    { color: active ? palette.fontActiveFg : palette.ink },
-                  ]}
-                >
-                  {fc.title}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.fontCardSub,
-                    { color: active ? palette.fontActiveSub : palette.muted },
-                  ]}
-                >
-                  {fc.sub}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                Aa
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.fontCardTitle,
+                  { color: active ? palette.fontActiveFg : palette.ink },
+                ]}
+              >
+                {fc.title}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.fontCardSub,
+                  { color: active ? palette.fontActiveSub : palette.muted },
+                ]}
+              >
+                {fc.sub}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
-        {/* Compact Tamaño Card (− slider +, pt badge, Máximo 1 pág. & Como lector) */}
-        <View
-          style={[
-            styles.studioCard,
-            { backgroundColor: palette.cardBg, borderColor: palette.border },
+      {/* Quick 1-tap actions: Máximo 1 pág. & Como lector (syncs all reader customizations) */}
+      <View style={styles.quickChipsRow}>
+        <Pressable
+          onPress={handleAutoFit}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.quickChip,
+            {
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+              opacity: pressed ? 0.74 : 1,
+            },
           ]}
         >
+          <AppMenuIcon
+            ios="arrow.up.left.and.arrow.down.right"
+            android="fit-screen"
+            size={12.5}
+            color={palette.accent}
+          />
+          <Text numberOfLines={1} style={[styles.quickChipText, { color: palette.ink }]}>
+            {t.pdfMaxOnePage}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={handleMatchReader}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.quickChip,
+            {
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+              opacity: pressed ? 0.74 : 1,
+            },
+          ]}
+        >
+          <AppMenuIcon
+            ios="sparkles"
+            android="auto-awesome"
+            size={12.5}
+            color={palette.accent}
+          />
+          <Text numberOfLines={1} style={[styles.quickChipText, { color: palette.ink }]}>
+            {t.pdfMatchReader}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Inset-Grouped Typography & Spacing Sliders + Bold Toggle */}
+      <View
+        style={[
+          styles.studioCardGrouped,
+          { backgroundColor: palette.cardBg, borderColor: palette.border },
+        ]}
+      >
+        {/* Bold Text Toggle */}
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: opts.boldText }}
+          onPress={() => {
+            tap();
+            updateOpts({ boldText: !opts.boldText });
+          }}
+          style={styles.switchRow}
+        >
+          <View style={styles.labelWithIcon}>
+            <Text style={[styles.boldGlyph, { color: palette.accent }]}>B</Text>
+            <Text style={[styles.rowLabel, { color: palette.ink }]}>
+              {t.customizeBoldTextRow}
+            </Text>
+          </View>
+          <Switch
+            value={opts.boldText}
+            onValueChange={(next) => {
+              tap();
+              updateOpts({ boldText: next });
+            }}
+            trackColor={{ false: palette.trackInactive, true: palette.switchOn }}
+            thumbColor="#FFFFFF"
+          />
+        </Pressable>
+
+        <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
+
+        {/* Tamaño (pt) */}
+        <View style={styles.sliderSection}>
           <View style={styles.sliderHeader}>
             <Text style={[styles.rowLabel, { color: palette.ink }]}>{t.pdfSizeLabel}</Text>
-            <View
+            <Pressable
+              onPress={() => {
+                if (opts.fontSize === PDF_DEFAULT_FONT) return;
+                tap();
+                lastSizeTickRef.current = PDF_DEFAULT_FONT;
+                updateOpts({ fontSize: PDF_DEFAULT_FONT });
+              }}
+              hitSlop={8}
               style={[
                 styles.valueBadge,
                 { backgroundColor: palette.wellBg, borderColor: palette.border },
@@ -688,9 +898,8 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
                 {plan.fontSize}
               </Text>
               <Text style={[styles.valueBadgeUnit, { color: palette.muted }]}>pt</Text>
-            </View>
+            </Pressable>
           </View>
-
           <View style={styles.sliderTrackRow}>
             <Pressable
               onPress={() => {
@@ -708,13 +917,12 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
                 {
                   backgroundColor: palette.wellBg,
                   borderColor: palette.border,
-                  opacity: plan.fontSize <= PDF_MIN_FONT ? 0.38 : pressed ? 0.72 : 1,
+                  opacity: plan.fontSize <= PDF_MIN_FONT ? 0.36 : pressed ? 0.72 : 1,
                 },
               ]}
             >
               <Text style={[styles.stepBtnGlyph, { color: palette.ink }]}>−</Text>
             </Pressable>
-
             <Slider
               style={styles.sliderFlex}
               minimumValue={PDF_MIN_FONT}
@@ -733,7 +941,6 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
               maximumTrackTintColor={palette.trackInactive}
               thumbTintColor={palette.accent}
             />
-
             <Pressable
               onPress={() => {
                 const next = Math.min(PDF_MAX_FONT, Math.round((opts.fontSize + 0.5) * 2) / 2);
@@ -750,69 +957,29 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
                 {
                   backgroundColor: palette.wellBg,
                   borderColor: palette.border,
-                  opacity: opts.fontSize >= PDF_MAX_FONT ? 0.38 : pressed ? 0.72 : 1,
+                  opacity: opts.fontSize >= PDF_MAX_FONT ? 0.36 : pressed ? 0.72 : 1,
                 },
               ]}
             >
               <Text style={[styles.stepBtnGlyph, { color: palette.ink }]}>+</Text>
             </Pressable>
           </View>
-
-          <View style={styles.quickChipsRow}>
-            <Pressable
-              onPress={handleAutoFit}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.quickChip,
-                {
-                  backgroundColor: palette.wellBg,
-                  borderColor: palette.border,
-                  opacity: pressed ? 0.74 : 1,
-                },
-              ]}
-            >
-              <Text numberOfLines={1} style={[styles.quickChipText, { color: palette.ink }]}>
-                {t.pdfMaxOnePage}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={handleMatchReader}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.quickChip,
-                {
-                  backgroundColor: palette.wellBg,
-                  borderColor: palette.border,
-                  opacity: pressed ? 0.74 : 1,
-                },
-              ]}
-            >
-              <Text numberOfLines={1} style={[styles.quickChipText, { color: palette.ink }]}>
-                {t.pdfMatchReader}
-              </Text>
-            </Pressable>
-          </View>
         </View>
 
-        {/* Compact Interlineado Card (− slider + with 1.65× badge) */}
-        <View
-          style={[
-            styles.studioCard,
-            { backgroundColor: palette.cardBg, borderColor: palette.border },
-          ]}
-        >
+        <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
+
+        {/* Interlineado (×) */}
+        <View style={styles.sliderSection}>
           <View style={styles.sliderHeader}>
-            <View style={styles.labelWithIcon}>
-              <AppMenuIcon
-                ios="arrow.up.and.down.text.horizontal"
-                android="format-line-spacing"
-                size={14}
-                color={palette.muted}
-              />
-              <Text style={[styles.rowLabel, { color: palette.ink }]}>{t.pdfLeadingLabel}</Text>
-            </View>
-            <View
+            <Text style={[styles.rowLabel, { color: palette.ink }]}>{t.pdfLeadingLabel}</Text>
+            <Pressable
+              onPress={() => {
+                if (Math.abs(opts.leading - PDF_DEFAULT_LEADING) < 0.01) return;
+                tap();
+                lastLeadTickRef.current = PDF_DEFAULT_LEADING;
+                updateOpts({ leading: PDF_DEFAULT_LEADING });
+              }}
+              hitSlop={8}
               style={[
                 styles.valueBadge,
                 { backgroundColor: palette.wellBg, borderColor: palette.border },
@@ -821,16 +988,12 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
               <Text style={[styles.valueBadgeNum, { color: palette.ink }]}>
                 {`${opts.leading.toFixed(2)}×`}
               </Text>
-            </View>
+            </Pressable>
           </View>
-
           <View style={styles.sliderTrackRow}>
             <Pressable
               onPress={() => {
-                const next = Math.max(
-                  PDF_MIN_LEADING,
-                  Math.round((opts.leading - 0.05) * 20) / 20,
-                );
+                const next = Math.max(PDF_MIN_LEADING, Math.round((opts.leading - 0.05) * 20) / 20);
                 lastLeadTickRef.current = next;
                 tap();
                 updateOpts({ leading: next });
@@ -844,13 +1007,12 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
                 {
                   backgroundColor: palette.wellBg,
                   borderColor: palette.border,
-                  opacity: opts.leading <= PDF_MIN_LEADING + 0.005 ? 0.38 : pressed ? 0.72 : 1,
+                  opacity: opts.leading <= PDF_MIN_LEADING + 0.005 ? 0.36 : pressed ? 0.72 : 1,
                 },
               ]}
             >
               <Text style={[styles.stepBtnGlyph, { color: palette.ink }]}>−</Text>
             </Pressable>
-
             <Slider
               style={styles.sliderFlex}
               minimumValue={PDF_MIN_LEADING}
@@ -869,13 +1031,9 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
               maximumTrackTintColor={palette.trackInactive}
               thumbTintColor={palette.accent}
             />
-
             <Pressable
               onPress={() => {
-                const next = Math.min(
-                  PDF_MAX_LEADING,
-                  Math.round((opts.leading + 0.05) * 20) / 20,
-                );
+                const next = Math.min(PDF_MAX_LEADING, Math.round((opts.leading + 0.05) * 20) / 20);
                 lastLeadTickRef.current = next;
                 tap();
                 updateOpts({ leading: next });
@@ -889,7 +1047,187 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
                 {
                   backgroundColor: palette.wellBg,
                   borderColor: palette.border,
-                  opacity: opts.leading >= PDF_MAX_LEADING - 0.005 ? 0.38 : pressed ? 0.72 : 1,
+                  opacity: opts.leading >= PDF_MAX_LEADING - 0.005 ? 0.36 : pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.stepBtnGlyph, { color: palette.ink }]}>+</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
+
+        {/* Espaciado de letras (%) */}
+        <View style={styles.sliderSection}>
+          <View style={styles.sliderHeader}>
+            <Text style={[styles.rowLabel, { color: palette.ink }]}>
+              {t.customizeCharSpacingLabel}
+            </Text>
+            <Pressable
+              onPress={() => {
+                if (opts.letterSpacingPct === 0) return;
+                tap();
+                lastTrackTickRef.current = 0;
+                updateOpts({ letterSpacingPct: 0 });
+              }}
+              hitSlop={8}
+              style={[
+                styles.valueBadge,
+                { backgroundColor: palette.wellBg, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.valueBadgeNum, { color: palette.ink }]}>
+                {formatSignedPct(opts.letterSpacingPct)}
+              </Text>
+            </Pressable>
+          </View>
+          <View style={styles.sliderTrackRow}>
+            <Pressable
+              onPress={() => {
+                const next = Math.max(PDF_MIN_LETTER_SPACING, opts.letterSpacingPct - 1);
+                lastTrackTickRef.current = next;
+                tap();
+                updateOpts({ letterSpacingPct: next });
+              }}
+              disabled={opts.letterSpacingPct <= PDF_MIN_LETTER_SPACING}
+              hitSlop={6}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.stepBtn,
+                {
+                  backgroundColor: palette.wellBg,
+                  borderColor: palette.border,
+                  opacity: opts.letterSpacingPct <= PDF_MIN_LETTER_SPACING ? 0.36 : pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.stepBtnGlyph, { color: palette.ink }]}>−</Text>
+            </Pressable>
+            <Slider
+              style={styles.sliderFlex}
+              minimumValue={PDF_MIN_LETTER_SPACING}
+              maximumValue={PDF_MAX_LETTER_SPACING}
+              step={1}
+              value={opts.letterSpacingPct}
+              onValueChange={(v) => {
+                const next = Math.round(v);
+                if (next !== lastTrackTickRef.current) {
+                  lastTrackTickRef.current = next;
+                  tap();
+                }
+                updateOpts({ letterSpacingPct: next });
+              }}
+              minimumTrackTintColor={palette.accent}
+              maximumTrackTintColor={palette.trackInactive}
+              thumbTintColor={palette.accent}
+            />
+            <Pressable
+              onPress={() => {
+                const next = Math.min(PDF_MAX_LETTER_SPACING, opts.letterSpacingPct + 1);
+                lastTrackTickRef.current = next;
+                tap();
+                updateOpts({ letterSpacingPct: next });
+              }}
+              disabled={opts.letterSpacingPct >= PDF_MAX_LETTER_SPACING}
+              hitSlop={6}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.stepBtn,
+                {
+                  backgroundColor: palette.wellBg,
+                  borderColor: palette.border,
+                  opacity: opts.letterSpacingPct >= PDF_MAX_LETTER_SPACING ? 0.36 : pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.stepBtnGlyph, { color: palette.ink }]}>+</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
+
+        {/* Márgenes (%) */}
+        <View style={styles.sliderSection}>
+          <View style={styles.sliderHeader}>
+            <Text style={[styles.rowLabel, { color: palette.ink }]}>
+              {t.customizeMarginsLabel}
+            </Text>
+            <Pressable
+              onPress={() => {
+                if (opts.marginOffset === 0) return;
+                tap();
+                lastMarginTickRef.current = 0;
+                updateOpts({ marginOffset: 0 });
+              }}
+              hitSlop={8}
+              style={[
+                styles.valueBadge,
+                { backgroundColor: palette.wellBg, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.valueBadgeNum, { color: palette.ink }]}>
+                {formatSignedPct(opts.marginOffset)}
+              </Text>
+            </Pressable>
+          </View>
+          <View style={styles.sliderTrackRow}>
+            <Pressable
+              onPress={() => {
+                const next = Math.max(PDF_MIN_MARGIN_OFFSET, opts.marginOffset - 1);
+                lastMarginTickRef.current = next;
+                tap();
+                updateOpts({ marginOffset: next });
+              }}
+              disabled={opts.marginOffset <= PDF_MIN_MARGIN_OFFSET}
+              hitSlop={6}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.stepBtn,
+                {
+                  backgroundColor: palette.wellBg,
+                  borderColor: palette.border,
+                  opacity: opts.marginOffset <= PDF_MIN_MARGIN_OFFSET ? 0.36 : pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.stepBtnGlyph, { color: palette.ink }]}>−</Text>
+            </Pressable>
+            <Slider
+              style={styles.sliderFlex}
+              minimumValue={PDF_MIN_MARGIN_OFFSET}
+              maximumValue={PDF_MAX_MARGIN_OFFSET}
+              step={1}
+              value={opts.marginOffset}
+              onValueChange={(v) => {
+                const next = Math.round(v);
+                if (next !== lastMarginTickRef.current) {
+                  lastMarginTickRef.current = next;
+                  tap();
+                }
+                updateOpts({ marginOffset: next });
+              }}
+              minimumTrackTintColor={palette.accent}
+              maximumTrackTintColor={palette.trackInactive}
+              thumbTintColor={palette.accent}
+            />
+            <Pressable
+              onPress={() => {
+                const next = Math.min(PDF_MAX_MARGIN_OFFSET, opts.marginOffset + 1);
+                lastMarginTickRef.current = next;
+                tap();
+                updateOpts({ marginOffset: next });
+              }}
+              disabled={opts.marginOffset >= PDF_MAX_MARGIN_OFFSET}
+              hitSlop={6}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.stepBtn,
+                {
+                  backgroundColor: palette.wellBg,
+                  borderColor: palette.border,
+                  opacity: opts.marginOffset >= PDF_MAX_MARGIN_OFFSET ? 0.36 : pressed ? 0.72 : 1,
                 },
               ]}
             >
@@ -898,220 +1236,560 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
           </View>
         </View>
       </View>
+    </>
+  );
 
-      {/* ── SECTION 2: DISEÑO DE PÁGINA ── */}
-      <View style={styles.sectionBlock}>
-        <Text style={[styles.sectionEyebrow, { color: palette.muted }]}>{t.pdfSecLayout}</Text>
-
-        <View
-          style={[
-            styles.studioCardCompact,
-            { backgroundColor: palette.cardBg, borderColor: palette.border },
-          ]}
-        >
-          {/* Formato */}
-          <View style={styles.segRow}>
-            <Text numberOfLines={1} style={[styles.rowLabel, { color: palette.ink }]}>
-              {t.pdfFormat}
-            </Text>
-            <StudioSeg<PdfFormat>
-              value={opts.format}
-              palette={palette}
-              onChange={(v) => {
-                tap();
-                updateOpts({ format: v });
-              }}
-              options={[
-                { value: 'single', label: singlePageShort },
-                { value: 'two-up', label: t.pdfTwoCopiesShort },
-              ]}
-            />
-          </View>
-
-          <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
-
-          {/* Columnas */}
-          <View style={styles.segRow}>
-            <Text numberOfLines={1} style={[styles.rowLabel, { color: palette.ink }]}>
-              {t.pdfColumns}
-            </Text>
-            <StudioSeg<1 | 2>
-              value={opts.columns}
-              palette={palette}
-              onChange={(v) => {
-                tap();
-                updateOpts({ columns: v });
-              }}
-              options={[
-                { value: 1, label: t.pdfColOneShort },
-                { value: 2, label: t.pdfColTwoShort },
-              ]}
-            />
-          </View>
-
-          <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
-
-          {/* Papel + Inches / Millimeters note */}
-          <View style={styles.paperGroup}>
-            <View style={styles.segRow}>
-              <Text numberOfLines={1} style={[styles.rowLabel, { color: palette.ink }]}>
-                {t.pdfPaper}
-              </Text>
-              <StudioSeg<PdfPaper>
-                value={opts.paper}
-                palette={palette}
-                onChange={(v) => {
+  // ── TAB 2: DISEÑO (Visual Mini-Diagram Cards matching Personalizar Texto!) ──
+  const designTabContent = (
+    <View
+      style={[
+        styles.studioCardGrouped,
+        { backgroundColor: palette.cardBg, borderColor: palette.border },
+      ]}
+    >
+      {/* 1. DISEÑO DE ESTROFAS: Centrado | Bloque | Himnario */}
+      <View style={styles.diagramSection}>
+        <Text style={[styles.sectionEyebrow, { color: palette.muted }]}>
+          {t.customizeStanzaLayoutLabel}
+        </Text>
+        <View style={styles.diagramRow}>
+          {(
+            [
+              {
+                key: 'center' as PdfStanzaLayout,
+                label: t.customizeLayoutCentered,
+                onPress: () => {
                   tap();
-                  updateOpts({ paper: v });
-                }}
-                options={[
-                  { value: 'letter', label: t.pdfPaperLetter },
-                  { value: 'a4', label: t.pdfPaperA4 },
-                ]}
-              />
-            </View>
-            <Text style={[styles.paperNote, { color: palette.muted }]}>{paperNote}</Text>
-          </View>
-
-          <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
-
-          {/* Alineación */}
-          <View style={styles.segRow}>
-            <Text numberOfLines={1} style={[styles.rowLabel, { color: palette.ink }]}>
-              {t.pdfAlignLabel}
-            </Text>
-            <StudioSeg<PdfAlign>
-              value={opts.align}
-              palette={palette}
-              onChange={(v) => {
-                tap();
-                updateOpts({ align: v });
-              }}
-              options={[
-                {
-                  value: 'center',
-                  label: t.pdfAlignCenter,
-                  iosIcon: 'text.aligncenter',
-                  androidIcon: 'format-align-center',
+                  updateOpts({
+                    align: 'center',
+                    stanzaLayout: 'center',
+                    verseNumberStyle: 'top',
+                    chorusStyle: 'match',
+                  });
                 },
-                {
-                  value: 'left',
-                  label: t.pdfAlignLeft,
-                  iosIcon: 'text.alignleft',
-                  androidIcon: 'format-align-left',
+              },
+              {
+                key: 'block' as PdfStanzaLayout,
+                label: t.customizeLayoutBlock,
+                onPress: () => {
+                  tap();
+                  updateOpts({
+                    align: 'left',
+                    stanzaLayout: 'block',
+                    verseNumberStyle: 'top',
+                    chorusStyle: opts.chorusStyle === 'margin' ? 'center' : opts.chorusStyle,
+                  });
                 },
-              ]}
-            />
-          </View>
-
-          <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
-
-          {/* Tinta */}
-          <View style={styles.segRow}>
-            <Text numberOfLines={1} style={[styles.rowLabel, { color: palette.ink }]}>
-              {t.pdfInkLabel}
-            </Text>
-            <StudioSeg<PdfInk>
-              value={opts.ink}
-              palette={palette}
-              onChange={(v) => {
-                tap();
-                updateOpts({ ink: v });
-              }}
-              options={[
-                { value: 'classic', label: t.pdfInkClassic },
-                { value: 'mono', label: t.pdfInkMono },
-              ]}
-            />
-          </View>
-        </View>
-      </View>
-
-      {/* ── SECTION 3: ESTILO Y CONTENIDO ── */}
-      <View style={styles.sectionBlock}>
-        <Text style={[styles.sectionEyebrow, { color: palette.muted }]}>{t.pdfSecStyle}</Text>
-
-        <View
-          style={[
-            styles.studioCardCompact,
-            { backgroundColor: palette.cardBg, borderColor: palette.border },
-          ]}
-        >
-          {contentChecks.map(([key, label], idx) => {
-            const checked = Boolean(opts[key]);
+              },
+              {
+                key: 'hymnal' as PdfStanzaLayout,
+                label: t.customizeLayoutHymnal,
+                onPress: () => {
+                  tap();
+                  updateOpts({
+                    align: 'left',
+                    stanzaLayout: 'hymnal',
+                    verseNumberStyle: 'margin',
+                    chorusStyle: 'margin',
+                  });
+                },
+              },
+            ] as const
+          ).map((preset) => {
+            const selected = activeLayoutPreset === preset.key;
+            const barInk = selected ? palette.accent : palette.muted;
             return (
-              <React.Fragment key={key}>
-                {idx > 0 && (
-                  <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
-                )}
-                <Pressable
-                  onPress={() => {
-                    tap();
-                    updateOpts({ [key]: !checked } as Partial<PdfOptions>);
-                  }}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked }}
-                  style={({ pressed }) => [
-                    styles.checkRow,
-                    pressed && { opacity: 0.74 },
+              <Pressable
+                key={preset.key}
+                onPress={preset.onPress}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  styles.diagramCard,
+                  {
+                    backgroundColor: selected ? palette.tileActiveBg : palette.tileBg,
+                    borderColor: selected ? palette.accent : palette.border,
+                    borderWidth: selected ? 1.6 : 1,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.layoutDiagram}>
+                  {preset.key === 'center' ? (
+                    <View style={styles.diagCenter}>
+                      <View style={[styles.diagNumDot, { backgroundColor: barInk }]} />
+                      <View style={[styles.diagLine, { width: '88%', backgroundColor: barInk }]} />
+                      <View style={[styles.diagLine, { width: '68%', backgroundColor: barInk, opacity: 0.72 }]} />
+                      <View style={[styles.diagLine, { width: '78%', backgroundColor: barInk, opacity: 0.72 }]} />
+                    </View>
+                  ) : preset.key === 'block' ? (
+                    <View style={styles.diagBlock}>
+                      <View style={[styles.diagNumDot, { alignSelf: 'center', backgroundColor: barInk }]} />
+                      <View style={[styles.diagLine, { width: '92%', backgroundColor: barInk }]} />
+                      <View style={[styles.diagLine, { width: '66%', backgroundColor: barInk, opacity: 0.72 }]} />
+                      <View style={[styles.diagLine, { width: '80%', backgroundColor: barInk, opacity: 0.72 }]} />
+                    </View>
+                  ) : (
+                    <View style={styles.diagHymnal}>
+                      <View style={styles.diagHymnalRow}>
+                        <Text style={[styles.diagMiniNum, { color: barInk }]}>1</Text>
+                        <View style={styles.diagHymnalLines}>
+                          <View style={[styles.diagLine, { width: '94%', backgroundColor: barInk }]} />
+                          <View style={[styles.diagLine, { width: '72%', backgroundColor: barInk, opacity: 0.72 }]} />
+                        </View>
+                      </View>
+                      <View style={styles.diagHymnalRow}>
+                        <Text style={[styles.diagMiniNum, { color: palette.accent }]}>C</Text>
+                        <View style={styles.diagHymnalLines}>
+                          <View style={[styles.diagLine, { width: '82%', backgroundColor: palette.accent, opacity: 0.85 }]} />
+                          <View style={[styles.diagLine, { width: '60%', backgroundColor: palette.accent, opacity: 0.58 }]} />
+                        </View>
+                      </View>
+                    </View>
+                  )}
+                </View>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
+                  style={[
+                    styles.diagramLabel,
+                    { color: selected ? palette.accent : palette.ink },
+                    selected && fonts.sansSemiBold,
                   ]}
                 >
-                  <View
-                    style={[
-                      styles.checkboxBox,
-                      checked
-                        ? {
-                            backgroundColor: palette.accent,
-                            borderColor: palette.accent,
-                          }
-                        : {
-                            backgroundColor: palette.checkOffBg,
-                            borderColor: palette.checkOffBorder,
-                          },
-                    ]}
-                  >
-                    {checked && (
-                      <AppMenuIcon
-                        ios="checkmark"
-                        android="check"
-                        size={11}
-                        weight="bold"
-                        color={palette.onAccent}
-                      />
-                    )}
-                  </View>
-                  <Text style={[styles.checkLabel, { color: palette.ink }]}>{label}</Text>
-                </Pressable>
-              </React.Fragment>
+                  {preset.label}
+                </Text>
+              </Pressable>
             );
           })}
         </View>
-
-        {/* Subtle Restablecer valores button */}
-        <Pressable
-          onPress={handleReset}
-          hitSlop={6}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.resetLinkBtn,
-            {
-              borderColor: palette.borderStrong,
-              opacity: pressed ? 0.7 : 1,
-            },
-          ]}
-        >
-          <AppMenuIcon
-            ios="arrow.counterclockwise"
-            android="restart-alt"
-            size={12}
-            color={palette.muted}
-          />
-          <Text style={[styles.resetLinkText, { color: palette.muted }]}>
-            {t.pdfResetDefaults}
-          </Text>
-        </Pressable>
       </View>
-    </ScrollView>
+
+      <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
+
+      {/* 2. NÚMEROS DE ESTROFA: Arriba | Al lado */}
+      <View style={styles.diagramSection}>
+        <Text style={[styles.sectionEyebrow, { color: palette.muted }]}>
+          {t.customizeVerseNumbersLabel}
+        </Text>
+        <View style={styles.diagramRow}>
+          {(
+            [
+              { key: 'top' as PdfVerseNumberStyle, label: t.customizeNumbersTop },
+              { key: 'margin' as PdfVerseNumberStyle, label: t.customizeNumbersMargin },
+            ] as const
+          ).map((opt) => {
+            const selected = opts.verseNumberStyle === opt.key;
+            const numInk = selected ? palette.accent : palette.ink;
+            const lineInk = selected ? palette.accent : palette.muted;
+            return (
+              <Pressable
+                key={opt.key}
+                onPress={() => {
+                  tap();
+                  if (opt.key === 'margin') {
+                    updateOpts({
+                      align: 'left',
+                      stanzaLayout: 'hymnal',
+                      verseNumberStyle: 'margin',
+                    });
+                  } else {
+                    updateOpts({
+                      verseNumberStyle: 'top',
+                      stanzaLayout: opts.align === 'left' ? 'block' : 'center',
+                    });
+                  }
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  styles.diagramCard,
+                  {
+                    backgroundColor: selected ? palette.tileActiveBg : palette.tileBg,
+                    borderColor: selected ? palette.accent : palette.border,
+                    borderWidth: selected ? 1.6 : 1,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.subDiagram}>
+                  {opt.key === 'top' ? (
+                    <View style={styles.diagNumTopWrap}>
+                      <Text style={[styles.diagHighlightBadge, { color: numInk }]}>1</Text>
+                      <View style={[styles.diagLine, { width: '78%', backgroundColor: lineInk, opacity: 0.45 }]} />
+                      <View style={[styles.diagLine, { width: '62%', backgroundColor: lineInk, opacity: 0.35 }]} />
+                    </View>
+                  ) : (
+                    <View style={styles.diagNumSideWrap}>
+                      <Text style={[styles.diagHighlightBadge, styles.diagSideBadge, { color: numInk }]}>1</Text>
+                      <View style={styles.diagSideLines}>
+                        <View style={[styles.diagLine, { width: '92%', backgroundColor: lineInk, opacity: 0.45 }]} />
+                        <View style={[styles.diagLine, { width: '70%', backgroundColor: lineInk, opacity: 0.35 }]} />
+                      </View>
+                    </View>
+                  )}
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.diagramLabel,
+                    { color: selected ? palette.accent : palette.ink },
+                    selected && fonts.sansSemiBold,
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
+
+      {/* 3. CORO: Igual | Centrado | Al lado */}
+      <View style={styles.diagramSection}>
+        <Text style={[styles.sectionEyebrow, { color: palette.muted }]}>
+          {t.customizeChorusStyleLabel}
+        </Text>
+        <View style={styles.diagramRow}>
+          {(
+            [
+              { key: 'match' as PdfChorusStyle, label: t.customizeChorusMatch },
+              { key: 'center' as PdfChorusStyle, label: t.customizeChorusCentered },
+              { key: 'margin' as PdfChorusStyle, label: t.customizeChorusMargin },
+            ] as const
+          ).map((opt) => {
+            const selected = opts.chorusStyle === opt.key;
+            const coroInk = selected ? palette.accent : palette.ink;
+            const lineInk = selected ? palette.accent : palette.muted;
+            const matchCentered = activeLayoutPreset === 'center';
+            return (
+              <Pressable
+                key={opt.key}
+                onPress={() => {
+                  tap();
+                  if (opt.key === 'margin') {
+                    updateOpts({
+                      align: 'left',
+                      stanzaLayout: opts.verseNumberStyle === 'margin' ? 'hymnal' : 'block',
+                      chorusStyle: 'margin',
+                    });
+                  } else {
+                    updateOpts({ chorusStyle: opt.key });
+                  }
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  styles.diagramCard,
+                  {
+                    backgroundColor: selected ? palette.tileActiveBg : palette.tileBg,
+                    borderColor: selected ? palette.accent : palette.border,
+                    borderWidth: selected ? 1.6 : 1,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.subDiagram}>
+                  {opt.key === 'match' ? (
+                    <View style={matchCentered ? styles.diagNumTopWrap : styles.diagBlockSmall}>
+                      <Text style={[styles.diagChorusTag, { color: coroInk, alignSelf: 'center' }]}>C</Text>
+                      <View style={[styles.diagLine, { width: '86%', backgroundColor: lineInk, opacity: 0.45 }]} />
+                      <View style={[styles.diagLine, { width: '64%', backgroundColor: lineInk, opacity: 0.35 }]} />
+                    </View>
+                  ) : opt.key === 'center' ? (
+                    <View style={styles.diagNumTopWrap}>
+                      <Text style={[styles.diagChorusTag, { color: coroInk }]}>
+                        {t.customizeChorusStyleLabel}
+                      </Text>
+                      <View style={[styles.diagLine, { width: '84%', backgroundColor: coroInk, opacity: 0.72 }]} />
+                      <View style={[styles.diagLine, { width: '60%', backgroundColor: coroInk, opacity: 0.5 }]} />
+                    </View>
+                  ) : (
+                    <View style={styles.diagNumSideWrap}>
+                      <Text style={[styles.diagHighlightBadge, styles.diagSideBadge, { color: coroInk }]}>C</Text>
+                      <View style={styles.diagSideLines}>
+                        <View style={[styles.diagLine, { width: '90%', backgroundColor: coroInk, opacity: 0.72 }]} />
+                        <View style={[styles.diagLine, { width: '68%', backgroundColor: coroInk, opacity: 0.5 }]} />
+                      </View>
+                    </View>
+                  )}
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.diagramLabel,
+                    { color: selected ? palette.accent : palette.ink },
+                    selected && fonts.sansSemiBold,
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
+
+      {/* 4. REPETICIONES: Clásico (/:/ ) | Diagonales (//) | Himnario (::) */}
+      <View style={styles.diagramSection}>
+        <Text style={[styles.sectionEyebrow, { color: palette.muted }]}>
+          {t.customizeRepeatMarksLabel}
+        </Text>
+        <View style={styles.diagramRow}>
+          {(
+            [
+              { key: 'slash-colon' as PdfRepeatMarkStyle, label: t.customizeRepeatSlashColon },
+              { key: 'slashes' as PdfRepeatMarkStyle, label: t.customizeRepeatSlashes },
+              { key: 'colons' as PdfRepeatMarkStyle, label: t.customizeRepeatColons },
+            ] as const
+          ).map((opt) => {
+            const selected = opts.repeatMarkStyle === opt.key;
+            const sym = REPEAT_MARK_SYMBOLS[opt.key];
+            const symInk = selected ? palette.accent : palette.ink;
+            const lineInk = selected ? palette.accent : palette.muted;
+            return (
+              <Pressable
+                key={opt.key}
+                onPress={() => {
+                  tap();
+                  updateOpts({ repeatMarkStyle: opt.key });
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  styles.diagramCard,
+                  {
+                    backgroundColor: selected ? palette.tileActiveBg : palette.tileBg,
+                    borderColor: selected ? palette.accent : palette.border,
+                    borderWidth: selected ? 1.6 : 1,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.subDiagram}>
+                  <View style={styles.diagRepeatWrap}>
+                    <View
+                      style={[
+                        styles.diagLine,
+                        { width: '68%', backgroundColor: lineInk, opacity: 0.34 },
+                      ]}
+                    />
+                    <View style={styles.diagRepeatRow}>
+                      <Text style={[styles.diagRepeatSym, { color: symInk }]} numberOfLines={1}>
+                        {sym}
+                      </Text>
+                      <View
+                        style={[
+                          styles.diagLine,
+                          styles.diagRepeatBar,
+                          { backgroundColor: symInk, opacity: selected ? 0.85 : 0.55 },
+                        ]}
+                      />
+                      <Text style={[styles.diagRepeatSym, { color: symInk }]} numberOfLines={1}>
+                        {sym}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.diagramLabel,
+                    { color: selected ? palette.accent : palette.ink },
+                    selected && fonts.sansSemiBold,
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+
+  // ── TAB 3: PÁGINA (Paper, Copies, Columns, Ink, Content Switches, Reset) ──
+  const pageTabContent = (
+    <>
+      <View
+        style={[
+          styles.studioCardCompact,
+          { backgroundColor: palette.cardBg, borderColor: palette.border },
+        ]}
+      >
+        {/* Formato */}
+        <View style={styles.segRow}>
+          <Text numberOfLines={1} style={[styles.rowLabel, { color: palette.ink }]}>
+            {t.pdfFormat}
+          </Text>
+          <StudioSeg<PdfFormat>
+            value={opts.format}
+            palette={palette}
+            onChange={(v) => {
+              tap();
+              updateOpts({ format: v });
+            }}
+            options={[
+              { value: 'single', label: singlePageShort },
+              { value: 'two-up', label: t.pdfTwoCopiesShort },
+            ]}
+          />
+        </View>
+
+        <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
+
+        {/* Columnas */}
+        <View style={styles.segRow}>
+          <Text numberOfLines={1} style={[styles.rowLabel, { color: palette.ink }]}>
+            {t.pdfColumns}
+          </Text>
+          <StudioSeg<1 | 2>
+            value={opts.columns}
+            palette={palette}
+            onChange={(v) => {
+              tap();
+              updateOpts({ columns: v });
+            }}
+            options={[
+              { value: 1, label: t.pdfColOneShort },
+              { value: 2, label: t.pdfColTwoShort },
+            ]}
+          />
+        </View>
+
+        <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
+
+        {/* Papel + Dimensions */}
+        <View style={styles.paperGroup}>
+          <View style={styles.segRow}>
+            <Text numberOfLines={1} style={[styles.rowLabel, { color: palette.ink }]}>
+              {t.pdfPaper}
+            </Text>
+            <StudioSeg<PdfPaper>
+              value={opts.paper}
+              palette={palette}
+              onChange={(v) => {
+                tap();
+                updateOpts({ paper: v });
+              }}
+              options={[
+                { value: 'letter', label: t.pdfPaperLetter },
+                { value: 'a4', label: t.pdfPaperA4 },
+              ]}
+            />
+          </View>
+          <Text style={[styles.paperNote, { color: palette.muted }]}>{paperNote}</Text>
+        </View>
+
+        <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
+
+        {/* Tinta */}
+        <View style={styles.segRow}>
+          <Text numberOfLines={1} style={[styles.rowLabel, { color: palette.ink }]}>
+            {t.pdfInkLabel}
+          </Text>
+          <StudioSeg<PdfInk>
+            value={opts.ink}
+            palette={palette}
+            onChange={(v) => {
+              tap();
+              updateOpts({ ink: v });
+            }}
+            options={[
+              { value: 'classic', label: t.pdfInkClassic, swatchColor: '#6E1619' },
+              { value: 'mono', label: t.pdfInkMono, swatchColor: '#111111' },
+            ]}
+          />
+        </View>
+      </View>
+
+      {/* Content Elements Card (crisp native switches) */}
+      <View
+        style={[
+          styles.studioCardCompact,
+          { backgroundColor: palette.cardBg, borderColor: palette.border },
+        ]}
+      >
+        {contentChecks.map(([key, label], idx) => {
+          const checked = Boolean(opts[key]);
+          return (
+            <React.Fragment key={key}>
+              {idx > 0 && (
+                <View style={[styles.rowHairline, { backgroundColor: palette.divider }]} />
+              )}
+              <Pressable
+                onPress={() => {
+                  tap();
+                  updateOpts({ [key]: !checked } as Partial<PdfOptions>);
+                }}
+                accessibilityRole="switch"
+                accessibilityState={{ checked }}
+                style={styles.switchRowCompact}
+              >
+                <Text style={[styles.checkLabel, { color: palette.ink }]}>{label}</Text>
+                <Switch
+                  value={checked}
+                  onValueChange={(next) => {
+                    tap();
+                    updateOpts({ [key]: next } as Partial<PdfOptions>);
+                  }}
+                  trackColor={{ false: palette.trackInactive, true: palette.switchOn }}
+                  thumbColor="#FFFFFF"
+                />
+              </Pressable>
+            </React.Fragment>
+          );
+        })}
+      </View>
+
+      {/* Subtle Restablecer valores button */}
+      <Pressable
+        onPress={handleReset}
+        hitSlop={6}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.resetLinkBtn,
+          {
+            borderColor: palette.borderStrong,
+            opacity: pressed ? 0.7 : 1,
+          },
+        ]}
+      >
+        <AppMenuIcon
+          ios="arrow.counterclockwise"
+          android="restart-alt"
+          size={12}
+          color={palette.muted}
+        />
+        <Text style={[styles.resetLinkText, { color: palette.muted }]}>
+          {t.pdfResetDefaults}
+        </Text>
+      </Pressable>
+    </>
+  );
+
+  const studioControls = (
+    <View style={isTablet ? styles.controlsTablet : styles.controlsFlex}>
+      {studioTabsBar}
+      <ScrollView
+        style={styles.controlsScroll}
+        contentContainerStyle={styles.controlsContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {activeTab === 'text'
+          ? textTabContent
+          : activeTab === 'design'
+            ? designTabContent
+            : pageTabContent}
+      </ScrollView>
+    </View>
   );
 
   return (
@@ -1139,6 +1817,7 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
           },
         ]}
       />
+
       {/* Centered Editorial Studio Header */}
       <View
         style={[
@@ -1182,7 +1861,7 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
         />
       </View>
 
-      {/* Responsive Split (iPad) or Live-Stage-Over-Controls Stack (iPhone) */}
+      {/* Responsive Split (iPad) or Pinned-Preview-Over-Tabs Stack (iPhone) */}
       <View style={isTablet ? styles.bodyTablet : styles.bodyPhone}>
         {isTablet ? (
           <>
@@ -1273,8 +1952,7 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
 interface SegOption<T extends string | number> {
   value: T;
   label: string;
-  iosIcon?: React.ComponentProps<typeof AppMenuIcon>['ios'];
-  androidIcon?: React.ComponentProps<typeof AppMenuIcon>['android'];
+  swatchColor?: string;
 }
 
 function StudioSeg<T extends string | number>({
@@ -1282,17 +1960,20 @@ function StudioSeg<T extends string | number>({
   onChange,
   options,
   palette,
+  fullWidth = false,
 }: {
   value: T;
   onChange: (value: T) => void;
   options: SegOption<T>[];
   palette: StudioPalette;
+  fullWidth?: boolean;
 }) {
   return (
     <View
       accessibilityRole="radiogroup"
       style={[
         styles.segTrack,
+        fullWidth && styles.segTrackFull,
         {
           backgroundColor: palette.segTrackBg,
           borderColor: palette.border,
@@ -1312,6 +1993,7 @@ function StudioSeg<T extends string | number>({
             accessibilityState={{ checked: active }}
             style={({ pressed }) => [
               styles.segPill,
+              fullWidth && styles.segPillFull,
               active && [
                 styles.segPillActive,
                 {
@@ -1321,8 +2003,16 @@ function StudioSeg<T extends string | number>({
               pressed && !active && { opacity: 0.72 },
             ]}
           >
-            {o.iosIcon && o.androidIcon ? (
-              <AppMenuIcon ios={o.iosIcon} android={o.androidIcon} size={11.5} color={fg} />
+            {o.swatchColor ? (
+              <View
+                style={[
+                  styles.inkSwatchDot,
+                  {
+                    backgroundColor: o.swatchColor,
+                    borderColor: active ? 'rgba(0,0,0,0.16)' : 'rgba(128,128,128,0.35)',
+                  },
+                ]}
+              />
             ) : null}
             <Text numberOfLines={1} style={[styles.segPillText, { color: fg }]}>
               {o.label}
@@ -1398,8 +2088,9 @@ const styles = StyleSheet.create({
   stageWrap: {
     position: 'relative',
     marginTop: 10,
-    borderRadius: 15,
-    borderWidth: 1,
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
   stageTablet: {
@@ -1421,47 +2112,47 @@ const styles = StyleSheet.create({
   },
   paperShadow: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 3.5,
+    borderRadius: 4,
     shadowColor: '#000',
-    shadowOpacity: 0.48,
-    shadowRadius: 16,
+    shadowOpacity: 0.24,
+    shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
     elevation: 6,
   },
   paperClip: {
     flex: 1,
-    borderRadius: 3.5,
+    borderRadius: 4,
     overflow: 'hidden',
     backgroundColor: '#FFFFFF',
   },
   pageCountPill: {
     position: 'absolute',
-    left: 8,
-    bottom: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    left: 9,
+    bottom: 9,
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
     borderRadius: 999,
-    backgroundColor: 'rgba(24, 21, 20, 0.84)',
+    backgroundColor: 'rgba(24, 21, 20, 0.78)',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(252, 249, 242, 0.20)',
+    borderColor: 'rgba(252, 249, 242, 0.18)',
   },
   pageCountText: {
     ...fonts.sansSemiBold,
     fontSize: 10.5,
-    color: 'rgba(252, 249, 242, 0.86)',
+    color: 'rgba(252, 249, 242, 0.92)',
     fontVariant: ['tabular-nums'],
   },
   quickLookPill: {
     position: 'absolute',
-    right: 8,
-    bottom: 8,
+    right: 9,
+    bottom: 9,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4.5,
-    paddingHorizontal: 9,
-    paddingVertical: 5.5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: 'rgba(24, 21, 20, 0.86)',
+    backgroundColor: 'rgba(24, 21, 20, 0.84)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(252, 249, 242, 0.24)',
   },
@@ -1470,81 +2161,131 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#FCF9F2',
   },
+  studioTabBarWrap: {
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
   controlsFlex: {
     flex: 1,
     minHeight: 0,
   },
   controlsTablet: {
-    width: 342,
+    width: 352,
     minHeight: 0,
     flexGrow: 0,
   },
-  controlsContent: {
-    paddingTop: 12,
-    paddingBottom: 16,
-    gap: 13,
+  controlsScroll: {
+    flex: 1,
+    minHeight: 0,
   },
-  sectionBlock: {
-    gap: 7,
+  controlsContent: {
+    paddingTop: 4,
+    paddingBottom: 16,
+    gap: 10,
   },
   sectionEyebrow: {
     ...fonts.sansBold,
     fontSize: 10.5,
     textTransform: 'uppercase',
-    letterSpacing: 1.05,
-    paddingHorizontal: 2,
+    letterSpacing: 0.9,
   },
   fontGrid: {
     flexDirection: 'row',
-    gap: 7,
+    gap: 8,
   },
   fontCard: {
     flex: 1,
     minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 5,
-    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    borderCurve: 'continuous',
     gap: 1,
   },
   aaEditorial: {
     ...fonts.regular,
-    fontSize: 20,
-    lineHeight: 23,
+    fontSize: 21,
+    lineHeight: 24,
   },
   aaClassic: {
     ...fonts.bold,
-    fontSize: 18.5,
-    lineHeight: 23,
+    fontSize: 19,
+    lineHeight: 24,
   },
   aaModern: {
     ...fonts.sansSemiBold,
-    fontSize: 18.5,
-    lineHeight: 23,
+    fontSize: 19,
+    lineHeight: 24,
   },
   fontCardTitle: {
     ...fonts.sansBold,
-    fontSize: 11.5,
-    lineHeight: 14.5,
+    fontSize: 12,
+    lineHeight: 15,
   },
   fontCardSub: {
     ...fonts.sansRegular,
     fontSize: 10,
     lineHeight: 12.5,
   },
-  studioCard: {
+  quickChipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  quickChip: {
+    flex: 1,
+    height: 36,
     borderRadius: 12,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    paddingHorizontal: 11,
-    paddingVertical: 8.5,
-    gap: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+  },
+  quickChipText: {
+    ...fonts.sansSemiBold,
+    fontSize: 12.5,
+  },
+  studioCardGrouped: {
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 4,
   },
   studioCardCompact: {
-    borderRadius: 12,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    paddingHorizontal: 11,
+    paddingHorizontal: 13,
     paddingVertical: 4,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    gap: 10,
+  },
+  switchRowCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 7,
+    gap: 10,
+  },
+  boldGlyph: {
+    ...fonts.bold,
+    fontSize: 16,
+    width: 20,
+    textAlign: 'center',
+  },
+  sliderSection: {
+    paddingVertical: 8,
+    gap: 4,
   },
   sliderHeader: {
     flexDirection: 'row',
@@ -1555,11 +2296,11 @@ const styles = StyleSheet.create({
   labelWithIcon: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
   },
   rowLabel: {
     ...fonts.sansSemiBold,
-    fontSize: 13,
+    fontSize: 13.5,
     flexShrink: 1,
   },
   valueBadge: {
@@ -1568,7 +2309,7 @@ const styles = StyleSheet.create({
     gap: 3,
     paddingHorizontal: 8,
     paddingVertical: 2.5,
-    borderRadius: 7,
+    borderRadius: 8,
     borderWidth: 1,
   },
   valueBadgeNum: {
@@ -1600,132 +2341,241 @@ const styles = StyleSheet.create({
   },
   stepBtnGlyph: {
     ...fonts.sansBold,
-    fontSize: 15,
-    lineHeight: 17,
+    fontSize: 16,
+    lineHeight: 18,
   },
-  quickChipsRow: {
+  rowHairline: {
+    height: StyleSheet.hairlineWidth,
+    width: '100%',
+  },
+
+  // ── Visual Mini-Diagram Cards (matching Personalizar Texto) ──
+  diagramSection: {
+    paddingVertical: 10,
+    gap: 8,
+  },
+  diagramRow: {
     flexDirection: 'row',
-    gap: 7,
-    marginTop: 1,
+    gap: 8,
   },
-  quickChip: {
+  diagramCard: {
     flex: 1,
-    paddingVertical: 6.5,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    borderWidth: 1,
+    minWidth: 0,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    paddingVertical: 9,
+    paddingHorizontal: 7,
+    alignItems: 'center',
+    gap: 6,
+  },
+  diagramLabel: {
+    ...fonts.sansMedium,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  layoutDiagram: {
+    width: '100%',
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 4,
   },
-  quickChipText: {
-    ...fonts.sansSemiBold,
-    fontSize: 11.5,
+  subDiagram: {
+    width: '100%',
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
+  diagCenter: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 3.5,
+  },
+  diagBlock: {
+    width: '86%',
+    alignItems: 'flex-start',
+    gap: 3.5,
+  },
+  diagBlockSmall: {
+    width: '80%',
+    alignItems: 'flex-start',
+    gap: 3,
+  },
+  diagHymnal: {
+    width: '100%',
+    gap: 4.5,
+  },
+  diagHymnalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  diagMiniNum: {
+    ...fonts.sansBold,
+    fontSize: 9,
+    width: 10,
+    textAlign: 'right',
+    lineHeight: 11,
+  },
+  diagHymnalLines: {
+    flex: 1,
+    gap: 2.5,
+  },
+  diagNumDot: {
+    width: 8,
+    height: 2.5,
+    borderRadius: 2,
+    marginBottom: 1,
+  },
+  diagLine: {
+    height: 2.5,
+    borderRadius: 2,
+  },
+  diagNumTopWrap: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 3,
+  },
+  diagNumSideWrap: {
+    width: '82%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  diagSideLines: {
+    flex: 1,
+    gap: 3,
+  },
+  diagHighlightBadge: {
+    ...fonts.sansBold,
+    fontSize: 10.5,
+    lineHeight: 12,
+  },
+  diagSideBadge: {
+    width: 11,
+    textAlign: 'right',
+  },
+  diagChorusTag: {
+    ...fonts.sansBold,
+    fontSize: 8.5,
+    letterSpacing: 0.6,
+    lineHeight: 10,
+  },
+  diagRepeatWrap: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 4,
+  },
+  diagRepeatRow: {
+    width: '92%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3.5,
+  },
+  diagRepeatSym: {
+    ...fonts.sansBold,
+    fontSize: 9.5,
+    lineHeight: 11,
+  },
+  diagRepeatBar: {
+    flex: 1,
+  },
+
+  // ── Page Tab Controls ──
   segRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    paddingVertical: 5.5,
+    paddingVertical: 8,
   },
   paperGroup: {
-    paddingBottom: 4,
+    paddingBottom: 7,
   },
   paperNote: {
     ...fonts.sansRegular,
     fontSize: 11,
-    lineHeight: 14,
-    textAlign: 'right',
+    marginTop: -2,
     fontVariant: ['tabular-nums'],
-    marginTop: -1,
-  },
-  rowHairline: {
-    height: StyleSheet.hairlineWidth,
   },
   segTrack: {
     flexDirection: 'row',
-    width: 204,
-    maxWidth: '64%',
-    borderRadius: 9,
-    borderWidth: 1,
     padding: 2.5,
-    gap: 2.5,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 2,
+  },
+  segTrackFull: {
+    width: '100%',
   },
   segPill: {
-    flex: 1,
-    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 5,
+    paddingHorizontal: 10,
     paddingVertical: 5.5,
-    paddingHorizontal: 6,
-    borderRadius: 6.5,
+    borderRadius: 7.5,
+  },
+  segPillFull: {
+    flex: 1,
   },
   segPillActive: {
     shadowColor: '#000',
-    shadowOpacity: 0.11,
+    shadowOpacity: 0.10,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
+    elevation: 1,
   },
   segPillText: {
     ...fonts.sansSemiBold,
-    fontSize: 11.5,
+    fontSize: 12,
   },
-  checkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8.5,
-  },
-  checkboxBox: {
-    width: 18,
-    height: 18,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
+  inkSwatchDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   checkLabel: {
     ...fonts.sansMedium,
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 13.5,
     flex: 1,
   },
   resetLinkBtn: {
-    alignSelf: 'flex-start',
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 8,
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
     borderWidth: 1,
     marginTop: 2,
   },
   resetLinkText: {
     ...fonts.sansSemiBold,
-    fontSize: 11.5,
+    fontSize: 12,
   },
+
+  // ── Sticky Footer ──
   footerWrap: {
-    paddingTop: 9,
-    paddingBottom: 2,
     borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
+    gap: 8,
   },
   statusLine: {
     ...fonts.sansMedium,
     fontSize: 11.5,
     textAlign: 'center',
-    marginBottom: 8,
     fontVariant: ['tabular-nums'],
   },
   errorLine: {
     ...fonts.sansMedium,
-    fontSize: 11.5,
+    fontSize: 12,
     textAlign: 'center',
-    marginBottom: 8,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -1733,31 +2583,31 @@ const styles = StyleSheet.create({
   },
   secondaryBtn: {
     flex: 1,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 44,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
+    gap: 7,
+    paddingHorizontal: 14,
   },
   secondaryTxt: {
     ...fonts.sansBold,
-    fontSize: 13.5,
+    fontSize: 14.5,
   },
   primaryBtn: {
-    flex: 1.25,
+    flex: 1.35,
+    height: 46,
+    borderRadius: 23,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 44,
-    paddingHorizontal: 14,
-    borderRadius: 999,
+    gap: 7,
+    paddingHorizontal: 16,
   },
   primaryTxt: {
     ...fonts.sansBold,
-    fontSize: 13.5,
+    fontSize: 14.5,
   },
 });

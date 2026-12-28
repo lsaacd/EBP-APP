@@ -1,25 +1,32 @@
 /**
  * pdfLayout — Unified pure TypeScript layout engine for the native iOS & Android
- * "Preparar PDF e Imprimir" studio (100% parity with website `docs/js/pdf-export.js` v46).
+ * "Preparar PDF e Imprimir" studio (100% parity with website `docs/js/pdf-export.js`
+ * + full Personalizar Texto customization: Centrado / Bloque / Himnario,
+ * hanging verse numbers & CORO:, repeat mark styles, bold text, tracking & margins).
  *
  * Single source of truth driving:
  *  1. Apple Native `PDFKit` (`UIGraphicsPDFRenderer` + `PDFView` + `QLPreviewController` + AirPrint)
  *  2. Fallback `react-native-svg` multi-page preview
  *  3. Fallback `expo-print` multi-page HTML export
- *
- * Defaults (v46 parity):
- *  - Paper: Letter (`8.5 × 11 in`, `215.9 × 279.4 mm`) or A4 (`8.27 × 11.69 in`, `210 × 297 mm`)
- *  - Columns: strictly `1 col.` by default (never auto-switches to 2); balances cleanly when user picks `2 col.`
- *  - Content: ONLY `fitOnePage` + `includeTitle` checked by default (Title + Lyrics only, no divider line)
  */
 import type { NativePdfDrawOp, NativePdfPayload } from '../modules/native-pdf-kit';
 import { parseHymnStanzas } from './hymnChorus';
+import {
+  DEFAULT_READER_REPEAT_MARK_STYLE,
+  formatRepeatMarks,
+  isValidRepeatMarkStyle,
+  type ReaderRepeatMarkStyle,
+} from './repeatMarks';
 
 export type PdfFormat = 'single' | 'two-up';
 export type PdfPaper = 'letter' | 'a4';
 export type PdfFontFamily = 'editorial' | 'classic' | 'modern';
 export type PdfAlign = 'center' | 'left';
 export type PdfInk = 'classic' | 'mono';
+export type PdfStanzaLayout = 'center' | 'block' | 'hymnal';
+export type PdfVerseNumberStyle = 'top' | 'margin';
+export type PdfChorusStyle = 'match' | 'center' | 'margin';
+export type PdfRepeatMarkStyle = ReaderRepeatMarkStyle;
 
 export interface PdfHymn {
   id: string | number;
@@ -38,7 +45,14 @@ export interface PdfOptions {
   font: PdfFontFamily;
   fontSize: number;
   leading: number;
+  boldText: boolean;
+  letterSpacingPct: number;
+  marginOffset: number;
   align: PdfAlign;
+  stanzaLayout: PdfStanzaLayout;
+  verseNumberStyle: PdfVerseNumberStyle;
+  chorusStyle: PdfChorusStyle;
+  repeatMarkStyle: PdfRepeatMarkStyle;
   ink: PdfInk;
   fitOnePage: boolean;
   includeTitle: boolean;
@@ -60,6 +74,9 @@ export interface PageGeometry {
 export interface PdfPlacedStanza {
   chorus: boolean;
   label: string;
+  gutterLabel: string;
+  isMarginRow: boolean;
+  isCenteredChorus: boolean;
   lines: string[];
   y: number;
   labelY: number;
@@ -92,6 +109,13 @@ export interface PdfPlan {
   labelSize: number;
   labelStep: number;
   stanzaGap: number;
+  gutterW: number;
+  gutterGap: number;
+  useBlockCenter: boolean;
+  blockOffsetX: number;
+  blockTextW: number;
+  letterSpacingPt: number;
+  showInlineTitleNumber: boolean;
   titleSize: number;
   titleLineH: number;
   eyebrowSize: number;
@@ -121,6 +145,10 @@ export const PDF_DEFAULT_FONT = 13.5;
 export const PDF_MIN_LEADING = 0.85;
 export const PDF_MAX_LEADING = 2.80;
 export const PDF_DEFAULT_LEADING = 1.38;
+export const PDF_MIN_LETTER_SPACING = -10;
+export const PDF_MAX_LETTER_SPACING = 20;
+export const PDF_MIN_MARGIN_OFFSET = -10;
+export const PDF_MAX_MARGIN_OFFSET = 10;
 
 export const PDF_DEFAULT_OPTIONS: PdfOptions = {
   format: 'single',
@@ -129,7 +157,14 @@ export const PDF_DEFAULT_OPTIONS: PdfOptions = {
   font: 'editorial',
   fontSize: PDF_DEFAULT_FONT,
   leading: PDF_DEFAULT_LEADING,
+  boldText: false,
+  letterSpacingPct: 0,
+  marginOffset: 0,
   align: 'center',
+  stanzaLayout: 'center',
+  verseNumberStyle: 'top',
+  chorusStyle: 'match',
+  repeatMarkStyle: DEFAULT_READER_REPEAT_MARK_STYLE,
   ink: 'classic',
   fitOnePage: true,
   includeTitle: true,
@@ -153,7 +188,28 @@ export function sanitizePdfOptions(raw: unknown): PdfOptions {
   if (r.font === 'editorial' || r.font === 'classic' || r.font === 'modern') out.font = r.font;
   if (Number.isFinite(Number(r.fontSize))) out.fontSize = clamp(roundHalf(Number(r.fontSize)), PDF_MIN_FONT, PDF_MAX_FONT);
   if (Number.isFinite(Number(r.leading))) out.leading = clamp(roundStep05(Number(r.leading)), PDF_MIN_LEADING, PDF_MAX_LEADING);
+  if (typeof r.boldText === 'boolean') out.boldText = r.boldText;
+  if (Number.isFinite(Number(r.letterSpacingPct))) {
+    out.letterSpacingPct = clamp(Math.round(Number(r.letterSpacingPct)), PDF_MIN_LETTER_SPACING, PDF_MAX_LETTER_SPACING);
+  }
+  if (Number.isFinite(Number(r.marginOffset))) {
+    out.marginOffset = clamp(Math.round(Number(r.marginOffset)), PDF_MIN_MARGIN_OFFSET, PDF_MAX_MARGIN_OFFSET);
+  }
   if (r.align === 'center' || r.align === 'left') out.align = r.align;
+  if (r.stanzaLayout === 'center' || r.stanzaLayout === 'block' || r.stanzaLayout === 'hymnal') {
+    out.stanzaLayout = r.stanzaLayout;
+  } else if (out.align === 'left') {
+    out.stanzaLayout = 'block';
+  }
+  if (r.verseNumberStyle === 'top' || r.verseNumberStyle === 'margin') {
+    out.verseNumberStyle = r.verseNumberStyle;
+  }
+  if (r.chorusStyle === 'match' || r.chorusStyle === 'center' || r.chorusStyle === 'margin') {
+    out.chorusStyle = r.chorusStyle;
+  }
+  if (isValidRepeatMarkStyle(r.repeatMarkStyle)) {
+    out.repeatMarkStyle = r.repeatMarkStyle;
+  }
   if (r.ink === 'classic' || r.ink === 'mono') out.ink = r.ink;
   if (typeof r.fitOnePage === 'boolean') out.fitOnePage = r.fitOnePage;
   if (typeof r.includeTitle === 'boolean') out.includeTitle = r.includeTitle;
@@ -164,15 +220,29 @@ export function sanitizePdfOptions(raw: unknown): PdfOptions {
   return out;
 }
 
-export function pageGeometry(format: PdfFormat, paper: PdfPaper = 'letter'): PageGeometry {
-  if (paper === 'a4') {
-    return format === 'two-up'
-      ? { w: 841.89, h: 595.28, copyW: 420.945, padX: 24, padTop: 26, padBot: 26 }
-      : { w: 595.28, h: 841.89, copyW: 595.28, padX: 42, padTop: 38, padBot: 36 };
-  }
-  return format === 'two-up'
-    ? { w: 792, h: 612, copyW: 396, padX: 24, padTop: 26, padBot: 26 }
-    : { w: 612, h: 792, copyW: 612, padX: 44, padTop: 38, padBot: 36 };
+export function pageGeometry(
+  format: PdfFormat,
+  paper: PdfPaper = 'letter',
+  marginOffset = 0,
+): PageGeometry {
+  const twoUp = format === 'two-up';
+  const base: PageGeometry =
+    paper === 'a4'
+      ? twoUp
+        ? { w: 841.89, h: 595.28, copyW: 420.945, padX: 24, padTop: 26, padBot: 26 }
+        : { w: 595.28, h: 841.89, copyW: 595.28, padX: 42, padTop: 38, padBot: 36 }
+      : twoUp
+        ? { w: 792, h: 612, copyW: 396, padX: 24, padTop: 26, padBot: 26 }
+        : { w: 612, h: 792, copyW: 612, padX: 44, padTop: 38, padBot: 36 };
+
+  if (!marginOffset) return base;
+  const deltaX = marginOffset * (twoUp ? 1.5 : 3.2);
+  const minX = twoUp ? 12 : 18;
+  const maxX = twoUp ? 42 : 84;
+  return {
+    ...base,
+    padX: Math.round(clamp(base.padX + deltaX, minX, maxX) * 10) / 10,
+  };
 }
 
 export function paperDimensionsNote(
@@ -240,9 +310,12 @@ export function estimateTextWidth(
   bold = false,
   italic = false,
   font: PdfFontFamily = 'editorial',
+  letterSpacingPt = 0,
 ): number {
   let units = 0;
+  let charCount = 0;
   for (const ch of text) {
+    charCount += 1;
     if (ch === ' ') units += 0.27;
     else if (NARROW.has(ch)) units += 0.30;
     else if (WIDE.has(ch)) units += 0.84;
@@ -253,7 +326,8 @@ export function estimateTextWidth(
   const familyScale = font === 'modern' ? 1.03 : font === 'classic' ? 1.02 : 1.0;
   const weight = bold ? 1.08 : 1.0;
   const slant = italic ? 0.98 : 1.0;
-  return units * size * familyScale * weight * slant;
+  const tracking = charCount > 1 && letterSpacingPt > 0 ? (charCount - 1) * letterSpacingPt : 0;
+  return units * size * familyScale * weight * slant + tracking;
 }
 
 function wrapLines(
@@ -263,14 +337,15 @@ function wrapLines(
   bold = false,
   italic = false,
   font: PdfFontFamily = 'editorial',
+  letterSpacingPt = 0,
 ): string[] {
-  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const words = String(text || '').split(/[ \t\r\n]+/).filter(Boolean);
   if (!words.length) return [''];
   const lines: string[] = [];
   let cur = '';
   for (const w of words) {
     const cand = cur ? `${cur} ${w}` : w;
-    if (cur && estimateTextWidth(cand, size, bold, italic, font) > maxWidth) {
+    if (cur && estimateTextWidth(cand, size, bold, italic, font, letterSpacingPt) > maxWidth) {
       lines.push(cur);
       cur = w;
     } else {
@@ -287,8 +362,9 @@ interface ParsedStanza {
   lines: string[];
 }
 
-function parseStanzas(hymn: PdfHymn): ParsedStanza[] {
-  const parsed = parseHymnStanzas(hymn.lyrics);
+function parseStanzas(hymn: PdfHymn, repeatMarkStyle: PdfRepeatMarkStyle): ParsedStanza[] {
+  const formattedLyrics = formatRepeatMarks(hymn.lyrics || '', repeatMarkStyle);
+  const parsed = parseHymnStanzas(formattedLyrics);
   const stanzas: ParsedStanza[] = [];
   for (const st of parsed) {
     const lines = st.text
@@ -306,7 +382,7 @@ function parseStanzas(hymn: PdfHymn): ParsedStanza[] {
 }
 
 function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfPlan {
-  const page = pageGeometry(opts.format, opts.paper);
+  const page = pageGeometry(opts.format, opts.paper, opts.marginOffset);
   const isTwoUp = opts.format === 'two-up';
   const colCount: 1 | 2 = opts.columns === 2 ? 2 : 1;
   const colGap = isTwoUp ? 14 : 24;
@@ -315,6 +391,17 @@ function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfP
   const footerReserve = opts.includeFooter ? 28 : 4;
   const limitY = page.h - page.padBot - footerReserve;
 
+  const letterSpacingPt =
+    opts.letterSpacingPct > 0
+      ? Math.round((opts.letterSpacingPct / 100) * fontSizePt * 0.24 * 100) / 100
+      : 0;
+
+  const showInlineTitleNumber =
+    opts.includeTitle && (opts.verseNumberStyle === 'margin' || opts.stanzaLayout === 'hymnal');
+  const titleText = showInlineTitleNumber
+    ? `${hymn.number}\u00A0\u00A0${hymn.title || ''}`
+    : hymn.title || '';
+
   const titleSize = isTwoUp ? 16 : 21;
   const titleLineH = titleSize * 1.18;
   const eyebrowSize = isTwoUp ? 7.5 : 8.5;
@@ -322,7 +409,7 @@ function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfP
   const metaText = opts.includeMeta ? hymnMetaLine(hymn) : '';
 
   const titleLines = opts.includeTitle
-    ? wrapLines(hymn.title || '', innerW - 4, titleSize, true, false, opts.font)
+    ? wrapLines(titleText, innerW - 4, titleSize, true, false, opts.font)
     : [];
   const metaLines = metaText
     ? wrapLines(metaText, innerW - 8, metaSize, false, false, 'modern')
@@ -343,7 +430,66 @@ function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfP
   const labelStep = labelSize + Math.max(2.5, fontSizePt * (0.24 + Math.max(0, opts.leading - 0.9) * 0.22));
   const stanzaGap = Math.max(5.5, fontSizePt * (0.50 + Math.max(0, opts.leading - 0.9) * 0.48));
 
-  const stanzas = parseStanzas(hymn);
+  const hasMarginChorus = opts.chorusStyle === 'margin';
+  const hasMarginVerse = opts.verseNumberStyle === 'margin';
+  const useBlockCenter =
+    opts.stanzaLayout === 'block' ||
+    opts.stanzaLayout === 'hymnal' ||
+    hasMarginVerse ||
+    hasMarginChorus;
+
+  const stanzas = parseStanzas(hymn, opts.repeatMarkStyle);
+
+  // Measure hanging gutter width cleanly for `1`, `2`, `CORO:`, `2º CORO:`
+  let gutterW = 0;
+  if (hasMarginChorus) {
+    let maxCoroLabelW = estimateTextWidth('CORO:', labelSize, true, false, 'modern', 0.8);
+    for (const st of stanzas) {
+      if (st.chorus) {
+        const w = estimateTextWidth(`${st.label}:`, labelSize, true, false, 'modern', 0.8);
+        if (w > maxCoroLabelW) maxCoroLabelW = w;
+      }
+    }
+    gutterW = Math.ceil(Math.max(maxCoroLabelW + 2, fontSizePt * 2.4));
+  } else if (hasMarginVerse) {
+    gutterW = Math.ceil(Math.max(estimateTextWidth('12', labelSize, true, false, 'modern', 0.5) + 2, fontSizePt * 1.15));
+  }
+  const gutterGap = gutterW > 0 ? Math.max(6, Math.round(fontSizePt * 0.5)) : 0;
+  const blockMaxLineW = Math.max(60, colW - gutterW - gutterGap - 6);
+
+  // Pre-wrap stanzas so we know the exact widest line for optical block centering
+  const wrappedStanzas = stanzas.map((st) => {
+    const isCenteredChorus = st.chorus && opts.chorusStyle === 'center';
+    const isMarginRow =
+      (!st.chorus && hasMarginVerse) || (st.chorus && hasMarginChorus);
+    const wrapW = isCenteredChorus || (!useBlockCenter && !isMarginRow) ? colW - 6 : blockMaxLineW;
+    const wrapped = st.lines.flatMap((l) =>
+      wrapLines(l, wrapW, fontSizePt, opts.boldText, st.chorus, opts.font, letterSpacingPt),
+    );
+    return {
+      ...st,
+      isCenteredChorus,
+      isMarginRow,
+      gutterLabel: st.chorus ? `${st.label}:` : st.label,
+      wrapped,
+    };
+  });
+
+  // Compute optical horizontal centering offset for `Bloque` & `Himnario`
+  let maxBlockLineW = 0;
+  if (useBlockCenter) {
+    for (const st of wrappedStanzas) {
+      if (st.isCenteredChorus) continue;
+      for (const line of st.wrapped) {
+        const w = estimateTextWidth(line, fontSizePt, opts.boldText, st.chorus, opts.font, letterSpacingPt);
+        if (w > maxBlockLineW) maxBlockLineW = w;
+      }
+    }
+  }
+  const blockTextW = useBlockCenter ? Math.min(blockMaxLineW, Math.max(40, maxBlockLineW + 4)) : colW;
+  const totalBlockW = Math.min(colW, gutterW + gutterGap + blockTextW);
+  const blockOffsetX = useBlockCenter ? Math.max(0, (colW - totalBlockW) * 0.5) : 0;
+
   const pages: PdfPage[] = [{ cols: Array.from({ length: colCount }, () => []) }];
   let pageIdx = 0;
   let colIdx = 0;
@@ -362,9 +508,9 @@ function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfP
     y = colTopForPage(pageIdx);
   }
 
-  for (const st of stanzas) {
-    const wrapped = st.lines.flatMap((l) => wrapLines(l, colW - 6, fontSizePt, false, st.chorus, opts.font));
-    const blockH = labelStep + wrapped.length * lineStep;
+  for (const st of wrappedStanzas) {
+    const headerH = st.isMarginRow ? 0 : labelStep;
+    const blockH = headerH + st.wrapped.length * lineStep;
     const colStart = colTopForPage(pageIdx);
     const avail = limitY - colStart;
 
@@ -377,33 +523,39 @@ function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfP
       pages[pageIdx].cols[colIdx].push({
         chorus: st.chorus,
         label: st.label,
-        lines: wrapped,
+        gutterLabel: st.gutterLabel,
+        isMarginRow: st.isMarginRow,
+        isCenteredChorus: st.isCenteredChorus,
+        lines: st.wrapped,
         y: startY,
         labelY: startY,
-        linesStartY: startY + labelStep,
+        linesStartY: startY + headerH,
       });
       y = startY + blockH + stanzaGap;
     } else {
-      let remaining = wrapped.slice();
+      let remaining = st.wrapped.slice();
       let firstChunk = true;
       while (remaining.length) {
         const curStart = colTopForPage(pageIdx);
-        if (y > curStart + 0.5 && y + (firstChunk ? labelStep : 0) + lineStep > limitY) {
+        const chunkHeaderH = firstChunk ? headerH : 0;
+        if (y > curStart + 0.5 && y + chunkHeaderH + lineStep > limitY) {
           advanceColumn();
         }
         const startY = y;
-        const headerH = firstChunk ? labelStep : 0;
-        const maxLines = Math.max(1, Math.floor((limitY - startY - headerH) / lineStep));
+        const maxLines = Math.max(1, Math.floor((limitY - startY - chunkHeaderH) / lineStep));
         const chunk = remaining.splice(0, maxLines);
         pages[pageIdx].cols[colIdx].push({
           chorus: st.chorus,
           label: firstChunk ? st.label : '',
+          gutterLabel: firstChunk ? st.gutterLabel : '',
+          isMarginRow: st.isMarginRow,
+          isCenteredChorus: st.isCenteredChorus,
           lines: chunk,
           y: startY,
           labelY: startY,
-          linesStartY: startY + headerH,
+          linesStartY: startY + chunkHeaderH,
         });
-        y = startY + headerH + chunk.length * lineStep + (remaining.length ? 0 : stanzaGap);
+        y = startY + chunkHeaderH + chunk.length * lineStep + (remaining.length ? 0 : stanzaGap);
         firstChunk = false;
         if (remaining.length) advanceColumn();
       }
@@ -413,7 +565,8 @@ function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfP
   // When user intentionally chooses 2 columns and everything fit in col 1, balance evenly across both columns
   if (colCount === 2 && pages.length === 1 && pages[0].cols[0].length >= 2 && pages[0].cols[1].length === 0) {
     const items = pages[0].cols[0];
-    const itemH = (it: PdfPlacedStanza) => (it.label ? labelStep : 0) + it.lines.length * lineStep;
+    const itemH = (it: PdfPlacedStanza) =>
+      (!it.isMarginRow && it.label ? labelStep : 0) + it.lines.length * lineStep;
     const sumH = (list: PdfPlacedStanza[]) =>
       list.reduce((acc, it, i) => acc + itemH(it) + (i > 0 ? stanzaGap : 0), 0);
     let bestSplit = 1;
@@ -429,7 +582,7 @@ function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfP
     const rightItems = items.slice(bestSplit).map((it) => ({ ...it }));
     let ry = headerBottomY;
     for (const it of rightItems) {
-      const hh = it.label ? labelStep : 0;
+      const hh = !it.isMarginRow && it.label ? labelStep : 0;
       it.y = ry;
       it.labelY = ry;
       it.linesStartY = ry + hh;
@@ -453,6 +606,13 @@ function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfP
     labelSize,
     labelStep,
     stanzaGap,
+    gutterW,
+    gutterGap,
+    useBlockCenter,
+    blockOffsetX,
+    blockTextW,
+    letterSpacingPt,
+    showInlineTitleNumber,
     titleSize,
     titleLineH,
     eyebrowSize,
@@ -555,7 +715,7 @@ function pushCopyDrawOps(
   language: 'es' | 'en',
 ) {
   const pal = getInkPalette(opts.ink);
-  const align = opts.align;
+  const headerAlign: PdfAlign = plan.useBlockCenter ? 'center' : opts.align;
   const xBase = offsetX + plan.page.padX;
   const innerW = plan.innerW;
   const kind = hymnKindLabel(hymn, language);
@@ -573,7 +733,7 @@ function pushCopyDrawOps(
         size: plan.eyebrowSize,
         family: 'ui',
         bold: false,
-        align,
+        align: headerAlign,
         letterSpacing: 1.1,
         color: pal.muted,
       });
@@ -591,7 +751,7 @@ function pushCopyDrawOps(
           size: plan.titleSize,
           family: opts.font,
           bold: true,
-          align,
+          align: headerAlign,
           color: pal.accent,
         });
         y += plan.titleLineH;
@@ -609,7 +769,7 @@ function pushCopyDrawOps(
           boxWidth: innerW,
           size: plan.metaSize,
           family: 'ui',
-          align,
+          align: headerAlign,
           color: pal.muted,
         });
         y += plan.metaSize * 1.32;
@@ -671,7 +831,126 @@ function pushCopyDrawOps(
 
   pageObj.cols.forEach((colStanzas, colIdx) => {
     const colLeft = xBase + colIdx * (plan.colW + plan.colGap);
+    const blockLeft = colLeft + plan.blockOffsetX;
+    const textLeft = blockLeft + plan.gutterW + plan.gutterGap;
+    const textBoxW = Math.max(40, colLeft + plan.colW - textLeft);
+
     for (const st of colStanzas) {
+      if (st.isCenteredChorus) {
+        if (st.label) {
+          ops.push({
+            kind: 'text',
+            text: st.label,
+            x: colLeft,
+            y: st.labelY,
+            boxWidth: plan.colW,
+            size: plan.labelSize,
+            family: 'ui',
+            bold: true,
+            align: 'center',
+            letterSpacing: 0.8,
+            color: pal.accent,
+          });
+        }
+        let ly = st.linesStartY;
+        for (const line of st.lines) {
+          ops.push({
+            kind: 'text',
+            text: line,
+            x: colLeft,
+            y: ly,
+            boxWidth: plan.colW,
+            size: plan.fontSize,
+            family: opts.font,
+            bold: opts.boldText,
+            italic: true,
+            align: 'center',
+            letterSpacing: plan.letterSpacingPt || undefined,
+            color: pal.accent,
+          });
+          ly += plan.lineStep;
+        }
+        continue;
+      }
+
+      if (st.isMarginRow) {
+        // Printed church hymnal layout: hanging verse number / CORO: aligned to line 1 baseline
+        if (st.gutterLabel) {
+          const baselineShift = Math.max(0, (plan.fontSize - plan.labelSize) * 0.42);
+          ops.push({
+            kind: 'text',
+            text: st.gutterLabel,
+            x: blockLeft,
+            y: st.linesStartY + baselineShift,
+            boxWidth: plan.gutterW,
+            size: plan.labelSize,
+            family: 'ui',
+            bold: true,
+            align: 'right',
+            letterSpacing: st.chorus ? 0.8 : 0.3,
+            color: st.chorus ? pal.accent : pal.muted,
+          });
+        }
+        let ly = st.linesStartY;
+        for (const line of st.lines) {
+          ops.push({
+            kind: 'text',
+            text: line,
+            x: textLeft,
+            y: ly,
+            boxWidth: textBoxW,
+            size: plan.fontSize,
+            family: opts.font,
+            bold: opts.boldText,
+            italic: st.chorus,
+            align: 'left',
+            letterSpacing: plan.letterSpacingPt || undefined,
+            color: st.chorus ? pal.accent : pal.ink,
+          });
+          ly += plan.lineStep;
+        }
+        continue;
+      }
+
+      if (plan.useBlockCenter) {
+        // Centered block of left-aligned lines (`Bloque` preset or top-numbered verses with margin chorus)
+        if (st.label) {
+          ops.push({
+            kind: 'text',
+            text: st.label,
+            x: textLeft,
+            y: st.labelY,
+            boxWidth: plan.blockTextW,
+            size: plan.labelSize,
+            family: 'ui',
+            bold: true,
+            align: 'center',
+            letterSpacing: 0.8,
+            color: st.chorus ? pal.accent : pal.muted,
+          });
+        }
+        let ly = st.linesStartY;
+        for (const line of st.lines) {
+          ops.push({
+            kind: 'text',
+            text: line,
+            x: textLeft,
+            y: ly,
+            boxWidth: textBoxW,
+            size: plan.fontSize,
+            family: opts.font,
+            bold: opts.boldText,
+            italic: st.chorus,
+            align: 'left',
+            letterSpacing: plan.letterSpacingPt || undefined,
+            color: st.chorus ? pal.accent : pal.ink,
+          });
+          ly += plan.lineStep;
+        }
+        continue;
+      }
+
+      // Classic centered / plain left-aligned layout
       if (st.label) {
         ops.push({
           kind: 'text',
@@ -682,7 +961,7 @@ function pushCopyDrawOps(
           size: plan.labelSize,
           family: 'ui',
           bold: true,
-          align,
+          align: opts.align,
           letterSpacing: 0.8,
           color: st.chorus ? pal.accent : pal.muted,
         });
@@ -697,8 +976,10 @@ function pushCopyDrawOps(
           boxWidth: plan.colW,
           size: plan.fontSize,
           family: opts.font,
+          bold: opts.boldText,
           italic: st.chorus,
-          align,
+          align: opts.align,
+          letterSpacing: plan.letterSpacingPt || undefined,
           color: st.chorus ? pal.accent : pal.ink,
         });
         ly += plan.lineStep;
@@ -741,7 +1022,7 @@ function pushCopyDrawOps(
         boxWidth: innerW,
         size: 8,
         family: 'ui',
-        align,
+        align: headerAlign,
         color: pal.muted,
       });
     }
