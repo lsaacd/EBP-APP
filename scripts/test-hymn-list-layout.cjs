@@ -118,7 +118,7 @@ test('computeScrollProgress maps contentOffset.y accurately back to [0..1] fract
   assert.equal(atBottom.index, 636);
 });
 
-test('hymns.tsx uses FlatList + exact getItemLayout + fixed single-line rows + Reanimated fast-scrubber (no FlashList velocity projection blackout)', () => {
+test('hymns.tsx wires native Swift UITableView on iOS with safe FlatList + getItemLayout fallback (no FlashList velocity blackout)', () => {
   const src = fs.readFileSync(
     path.join(__dirname, '..', 'himnario', 'app', '(tabs)', 'hymns.tsx'),
     'utf8',
@@ -128,7 +128,30 @@ test('hymns.tsx uses FlatList + exact getItemLayout + fixed single-line rows + R
   assert.match(src, /scrollFractionSV = useSharedValue\(0\)/);
   assert.match(src, /getItemLayout=\{getHymnItemLayout\}/);
   assert.match(src, /removeClippedSubviews=\{false\}/);
+  assert.match(src, /isNativeHymnListAvailable\(\)/);
+  assert.match(src, /<NativeHymnList\b/);
   assert.doesNotMatch(src, /<FlashList\b/);
   assert.doesNotMatch(src, /<View key=\{hymn\.id\}>/);
   assert.doesNotMatch(src, /const \[scrollFraction, setScrollFraction\]/);
+});
+
+test('native-hymn-list Swift module uses UITableView cell recycling, synchronous scrubber, lazy crash-safe UIMenu, and cross-free symbols', () => {
+  const modDir = path.join(__dirname, '..', 'himnario', 'modules', 'native-hymn-list');
+  const modSwift = fs.readFileSync(path.join(modDir, 'ios', 'NativeHymnListModule.swift'), 'utf8');
+  const viewSwift = fs.readFileSync(path.join(modDir, 'ios', 'NativeHymnListView.swift'), 'utf8');
+  const indexTs = fs.readFileSync(path.join(modDir, 'index.ts'), 'utf8');
+
+  assert.match(modSwift, /Name\("NativeHymnList"\)/);
+  assert.match(modSwift, /View\(NativeHymnListView\.self\)/);
+  assert.match(modSwift, /AsyncFunction\("scrollToTop"\)/);
+
+  assert.match(viewSwift, /UITableView\(/);
+  assert.match(viewSwift, /dequeueReusableCell\(withIdentifier:/);
+  assert.match(viewSwift, /contextMenuConfigurationForRowAt/);
+  assert.match(viewSwift, /previewProvider:\s*nil/);
+  assert.match(viewSwift, /tableView\.setContentOffset\(CGPoint\(x:\s*0,\s*y:\s*targetY\),\s*animated:\s*false\)/);
+  assert.doesNotMatch(viewSwift, /systemName:\s*"[^"]*cross[^"]*"/i);
+
+  assert.match(indexTs, /requireOptionalNativeModule\('NativeHymnList'\)/);
+  assert.match(indexTs, /requireNativeView<NativeHymnListInternalProps>\('NativeHymnList',\s*'NativeHymnListView'\)/);
 });

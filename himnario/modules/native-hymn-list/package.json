@@ -1,0 +1,7 @@
+{
+  "name": "native-hymn-list",
+  "version": "1.0.0",
+  "description": "Native iOS 120Hz UITableView hymn list with synchronous right-edge scrubber and lazy Liquid Glass UIMenu for Himnario El Buen Pastor",
+  "main": "index.ts",
+  "types": "index.ts"
+}

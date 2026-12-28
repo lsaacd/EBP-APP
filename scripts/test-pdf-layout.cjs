@@ -169,11 +169,13 @@ test('Mobile security hardening enforces trusted R2 avatar allowlist and safe de
   assert.equal(deepLinks.resolveDeepLinkPath('https://himnarioebp.com/churches/?id=church-riverbank-ca'), '/churches?id=church-riverbank-ca');
 });
 
-test('All three local iOS Swift Expo modules exist with valid autolinking metadata and are included by .easignore', () => {
+test('All local iOS Swift Expo modules exist with valid autolinking metadata and are included by .easignore', () => {
   const modules = [
     { dir: 'apple-look-around', pod: 'AppleLookAround.podspec', swift: 'AppleLookAroundModule.swift', modName: 'AppleLookAroundModule' },
     { dir: 'native-pdf-kit', pod: 'NativePdfKit.podspec', swift: 'NativePdfKitModule.swift', modName: 'NativePdfKitModule' },
     { dir: 'external-projector', pod: 'ExternalProjector.podspec', swift: 'ExternalProjectorModule.swift', modName: 'ExternalProjectorModule' },
+    { dir: 'reader-orientation', pod: 'ReaderOrientation.podspec', swift: 'ReaderOrientationModule.swift', modName: 'ReaderOrientationModule' },
+    { dir: 'native-hymn-list', pod: 'NativeHymnList.podspec', swift: 'NativeHymnListModule.swift', modName: 'NativeHymnListModule' },
   ];
   for (const m of modules) {
     const base = path.join(__dirname, '../himnario/modules', m.dir);
@@ -182,7 +184,8 @@ test('All three local iOS Swift Expo modules exist with valid autolinking metada
     assert.ok(fs.existsSync(path.join(base, 'ios', m.pod)), `${m.dir} missing ${m.pod}`);
     assert.ok(fs.existsSync(path.join(base, 'ios', m.swift)), `${m.dir} missing ${m.swift}`);
     const cfg = JSON.parse(fs.readFileSync(path.join(base, 'expo-module.config.json'), 'utf8'));
-    assert.ok(cfg.ios.modules.includes(m.modName), `${m.dir} config must export ${m.modName}`);
+    const iosCfg = cfg.ios || cfg.apple;
+    assert.ok(iosCfg && iosCfg.modules.includes(m.modName), `${m.dir} config must export ${m.modName}`);
   }
   const easignore = fs.readFileSync(path.join(__dirname, '../.easignore'), 'utf8');
   assert.ok(easignore.includes('/ios/'), '.easignore /ios/ rule must remain anchored');

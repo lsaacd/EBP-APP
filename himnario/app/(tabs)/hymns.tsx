@@ -35,6 +35,7 @@ import {
   LayoutChangeEvent,
   Keyboard,
   Pressable,
+  Share,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Reanimated, {
@@ -55,7 +56,19 @@ import { getLocalizedHymns } from '../../data/alabanzasEnglish';
 import { fonts } from '../../theme/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from '../../utils/haptics';
+import { showUndoToast } from '../../utils/toast';
+import { useFavorites } from '../../context/FavoritesContext';
+import { usePlaylists } from '../../context/PlaylistsContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
+import {
+  NativeHymnList,
+  isNativeHymnListAvailable,
+  type NativeHymnListHandle,
+  type NativeHymnListItem,
+  type NativeHymnListMenuLabels,
+  type NativeHymnListPlaylist,
+  type NativeHymnMenuActionPayload,
+} from '../../modules/native-hymn-list';
 import { useHymnFilter } from '../../context/HymnFilterContext';
 import { TOP_HYMNS_FILTER, rankByLikes, useTopHymns } from '../../utils/topHymns';
 import { hasHymnAudio } from '../../data/audioRegistry';
@@ -359,10 +372,15 @@ export default function HymnListScreen() {
 
   const bubbleOpacity = useSharedValue(0);
   const indiceScrollY = useSharedValue(0);
+  const hymnsHeaderScrollY = useSharedValue(0);
   const bubbleFadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flatListRef = useRef<any>(null);
+  const nativeListRef = useRef<NativeHymnListHandle | null>(null);
   const indiceListRef = useRef<any>(null);
+  const useNativeIosList = Platform.OS === 'ios' && isNativeHymnListAvailable();
+  const { favoriteIds, isFavorite, addFavorite, removeFavorite } = useFavorites();
+  const { playlists, addHymnToPlaylist, removeHymnFromPlaylist } = usePlaylists();
   const searchBarRef = useRef<HymnSearchBarHandle>(null);
   const chipsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const indiceChipsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -380,6 +398,13 @@ export default function HymnListScreen() {
     return {
       transform: [{ translateY: -Math.min(y, INDICE_PILL_BAR_HEIGHT) }],
       opacity: interpolate(y, [0, 38], [1, 0], Extrapolation.CLAMP),
+    };
+  });
+  const hymnsFloatingHeaderStyle = useAnimatedStyle(() => {
+    const y = Math.max(0, hymnsHeaderScrollY.value);
+    return {
+      transform: [{ translateY: -Math.min(y, HYMN_LIST_HEADER_HEIGHT) }],
+      opacity: interpolate(y, [0, 42], [1, 0], Extrapolation.CLAMP),
     };
   });
   const blurOverlayAnimStyle = useAnimatedStyle(() => ({ opacity: blurAnim.value }));
@@ -1086,10 +1111,12 @@ export default function HymnListScreen() {
     setActiveSubTab(nextKey);
     setSearchFilter('Todos');
     scrollFractionSV.value = 0;
+    hymnsHeaderScrollY.value = 0;
     lastReportedIndexRef.current = 0;
     latestScrubFraction.current = 0;
     chipsScrollRef.current?.scrollTo({ x: 0, y: 0, animated: false });
     indiceChipsScrollRef.current?.scrollTo({ x: 0, y: 0, animated: false });
+    nativeListRef.current?.scrollToTop(false);
     if (flatListRef.current) {
       flatListRef.current.scrollToOffset({ offset: 0, animated: false });
     }
@@ -1219,8 +1246,10 @@ export default function HymnListScreen() {
             onChange={(nextSort) => {
               setHymnSort(nextSort);
               scrollFractionSV.value = 0;
+              hymnsHeaderScrollY.value = 0;
               lastReportedIndexRef.current = 0;
               latestScrubFraction.current = 0;
+              nativeListRef.current?.scrollToTop(false);
               flatListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
             }}
             options={hymnSortOptions}
@@ -1368,8 +1397,223 @@ export default function HymnListScreen() {
     [filtered, hymnSort],
   );
 
+  const nativeHymnItems = useMemo<NativeHymnListItem[]>(() => {
+    if (!useNativeIosList) return [];
+    return filtered.map((h: any, idx: number) => ({
+      id: String(h.id),
+      number: String(h.number),
+      title: String(h.title),
+      subtitle: translateCategories(h.categories, language),
+      pillLabel: getHymnScrollerLabel(filtered, idx, hymnSort),
+      hasAudio: hasHymnAudio(String(h.id)),
+    }));
+  }, [filtered, hymnSort, language, useNativeIosList]);
+
+  const nativePlaylists = useMemo<NativeHymnListPlaylist[]>(
+    () =>
+      useNativeIosList
+        ? playlists.map((pl) => ({ id: pl.id, name: pl.name, hymnIds: pl.hymnIds }))
+        : [],
+    [playlists, useNativeIosList],
+  );
+
+  const nativeMenuLabels = useMemo<NativeHymnListMenuLabels>(
+    () => ({
+      play: t.favoritesPlay,
+      saveFavorite: t.contextSaveFavorite,
+      removeFavorite: t.contextRemoveFavorite,
+      addToPlaylist: t.addToPlaylist,
+      share: t.shareHymnTitle,
+    }),
+    [
+      t.addToPlaylist,
+      t.contextRemoveFavorite,
+      t.contextSaveFavorite,
+      t.favoritesPlay,
+      t.shareHymnTitle,
+    ],
+  );
+
+  const handleNativeSelectHymn = useCallback(
+    (id: string) => {
+      router.push(`/hymn/${id}` as any);
+    },
+    [router],
+  );
+
+  const handleNativeHeaderScroll = useCallback(
+    (offsetY: number) => {
+      hymnsHeaderScrollY.value = offsetY;
+    },
+    [hymnsHeaderScrollY],
+  );
+
+  const handleNativeMenuAction = useCallback(
+    (payload: NativeHymnMenuActionPayload) => {
+      const idStr = String(payload.hymnId);
+      const hymn =
+        localizedHymnsById.get(idStr) ?? localizedEstribillosById.get(idStr);
+      const hymnTitle = hymn?.title ?? '';
+
+      if (payload.action === 'play') {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        openPlayer(idStr);
+        return;
+      }
+
+      if (payload.action === 'toggleFavorite') {
+        const wasSaved = isFavorite(idStr);
+        if (wasSaved) {
+          removeFavorite(idStr);
+          showUndoToast(
+            t.removedFromFavorites,
+            t.undoAction,
+            () => addFavorite(idStr),
+            hymnTitle,
+            {
+              variant: 'undo',
+              reversedMessage: t.restoredToFavorites,
+              reversedVariant: 'success',
+              onRedo: () => removeFavorite(idStr),
+            },
+          );
+        } else {
+          addFavorite(idStr);
+          showUndoToast(
+            t.addedToFavorites,
+            t.undoAction,
+            () => removeFavorite(idStr),
+            hymnTitle,
+            {
+              variant: 'success',
+              reversedMessage: t.removedFromFavorites,
+              reversedVariant: 'undo',
+              onRedo: () => addFavorite(idStr),
+            },
+          );
+        }
+        return;
+      }
+
+      if (payload.action === 'togglePlaylist' && payload.playlistId) {
+        const pl = playlists.find((p) => p.id === payload.playlistId);
+        if (!pl) return;
+        const inList = pl.hymnIds.includes(idStr);
+        if (inList) {
+          removeHymnFromPlaylist(pl.id, idStr);
+          showUndoToast(
+            t.removedFromPlaylist,
+            t.undoAction,
+            () => addHymnToPlaylist(pl.id, idStr),
+            pl.name,
+            {
+              variant: 'undo',
+              reversedMessage: t.addedToPlaylist,
+              reversedVariant: 'success',
+              onRedo: () => removeHymnFromPlaylist(pl.id, idStr),
+            },
+          );
+        } else {
+          addHymnToPlaylist(pl.id, idStr);
+          showUndoToast(
+            t.addedToPlaylist,
+            t.undoAction,
+            () => removeHymnFromPlaylist(pl.id, idStr),
+            pl.name,
+            {
+              variant: 'success',
+              reversedMessage: t.removedFromPlaylist,
+              reversedVariant: 'undo',
+              onRedo: () => addHymnToPlaylist(pl.id, idStr),
+            },
+          );
+        }
+        return;
+      }
+
+      if (payload.action === 'share' && hymn) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        const isChorus = idStr.startsWith('E');
+        const prefix = (isChorus ? t.chorusNumberLabel : t.hymnNumberLabel).replace(
+          '{n}',
+          String(hymn.number),
+        );
+        const publicUrl = `https://himnarioebp.com/hymn/${encodeURIComponent(idStr)}/`;
+        const titleLine = `${prefix} · ${hymn.title}`;
+        void Share.share(
+          {
+            title: titleLine,
+            message: `${titleLine}\n${t.appName}`,
+            url: publicUrl,
+          },
+          { dialogTitle: t.shareHymnTitle },
+        ).catch(() => {});
+      }
+    },
+    [
+      addFavorite,
+      addHymnToPlaylist,
+      isFavorite,
+      localizedEstribillosById,
+      localizedHymnsById,
+      openPlayer,
+      playlists,
+      removeFavorite,
+      removeHymnFromPlaylist,
+      t.addedToFavorites,
+      t.addedToPlaylist,
+      t.appName,
+      t.chorusNumberLabel,
+      t.hymnNumberLabel,
+      t.removedFromFavorites,
+      t.removedFromPlaylist,
+      t.restoredToFavorites,
+      t.shareHymnTitle,
+      t.undoAction,
+    ],
+  );
+
   const renderHimnos = () => {
     const totalHymns = filtered.length;
+
+    if (useNativeIosList) {
+      return (
+        <View style={[styles.flex1, { overflow: 'hidden' }]}>
+          <NativeHymnList
+            ref={nativeListRef}
+            style={styles.flex1}
+            items={nativeHymnItems}
+            favoriteIds={favoriteIds}
+            playlists={nativePlaylists}
+            menuLabels={nativeMenuLabels}
+            rowHeight={hymnRowHeight}
+            fontScale={fontScale}
+            topInset={HYMN_LIST_HEADER_HEIGHT}
+            bottomInset={
+              bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 12 : 0)
+            }
+            scrubberBottomInset={hymnsScrollerBottom}
+            showScrubber={!isSearchActive}
+            isDarkMode={isDarkMode}
+            primaryColor={theme.primary}
+            onSurfaceColor={theme.onSurface}
+            onSurfaceVariantColor={theme.onSurfaceVariant}
+            dividerColor={hymnDividerColor}
+            outlineColor={theme.outline}
+            footerQuoteText={t.footerQuoteText}
+            footerQuoteAuthor={t.footerQuoteAuthor}
+            onSelectHymn={handleNativeSelectHymn}
+            onMenuAction={handleNativeMenuAction}
+            onHeaderScroll={handleNativeHeaderScroll}
+          />
+          <Reanimated.View
+            style={[styles.hymnsFloatingHeader, hymnsFloatingHeaderStyle]}
+          >
+            {hymnListHeader}
+          </Reanimated.View>
+        </View>
+      );
+    }
 
     return (
       <View style={styles.flex1}>
@@ -1996,6 +2240,14 @@ const styles = StyleSheet.create({
   // ── Himnos List ────────────────────────────────────────────
   scroll: { paddingHorizontal: 16, paddingTop: 0 },
   searchCluster: { height: HYMN_LIST_HEADER_HEIGHT, paddingTop: 8, justifyContent: 'flex-start' },
+  hymnsFloatingHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 16,
+    zIndex: 10,
+  },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
