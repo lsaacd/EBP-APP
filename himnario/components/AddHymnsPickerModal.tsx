@@ -6,8 +6,8 @@
  * - Crisp title, single-line count (no echoed subtitle), and native `Done` pill.
  * - Borderless system-style search field.
  * - Calm rows: neutral tabular number, full-width title, title-aligned hairline divider,
- *   and a single trailing `checkmark.circle.fill` / `circle` control (zero micro-badges).
- * - Concise, non-truncating Undo snackbar (`Agregado` / `Eliminado` + hymn title).
+ *   and a single trailing animated `checkmark.circle.fill` / `circle` control (zero micro-badges,
+ *   zero Reachability-conflicting bottom toast).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -22,17 +22,14 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import {
-  initialWindowMetrics,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, {
-  FadeIn,
-  FadeInDown,
-  FadeOut,
-  FadeOutDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/theme';
 import { useLanguage } from '../context/LanguageContext';
@@ -41,10 +38,59 @@ import { getLocalizedHymn } from '../data/alabanzasEnglish';
 import * as Haptics from '../utils/haptics';
 import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
 import AppMenuIcon from './AppMenuIcon';
-import ToastCapsule from './ToastCapsule';
 
 const IS_IOS = Platform.OS === 'ios';
-const SNACKBAR_DURATION_MS = 4200;
+
+interface PickerCheckIconProps {
+  checked: boolean;
+  selectedColor: string;
+  unselectedColor: string;
+  reduceMotion: boolean;
+}
+
+const PickerCheckIcon = React.memo(function PickerCheckIcon({
+  checked,
+  selectedColor,
+  unselectedColor,
+  reduceMotion,
+}: PickerCheckIconProps) {
+  const scale = useSharedValue(1);
+  const prevCheckedRef = useRef(checked);
+
+  useEffect(() => {
+    const prev = prevCheckedRef.current;
+    prevCheckedRef.current = checked;
+    if (prev === checked || reduceMotion) return;
+    if (checked) {
+      scale.value = withSequence(
+        withTiming(0.8, { duration: 60 }),
+        withSpring(1, { damping: 14, stiffness: 420, mass: 0.6 }),
+      );
+    } else {
+      scale.value = withSequence(
+        withTiming(0.88, { duration: 55 }),
+        withSpring(1, { damping: 18, stiffness: 380, mass: 0.65 }),
+      );
+    }
+  }, [checked, reduceMotion, scale]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <Reanimated.View style={[styles.checkWrap, animStyle]}>
+      <AppMenuIcon
+        ios={checked ? 'checkmark.circle.fill' : 'circle'}
+        android={checked ? 'check-circle' : 'radio-button-unchecked'}
+        size={22}
+        containerSize={24}
+        weight="regular"
+        color={checked ? selectedColor : unselectedColor}
+      />
+    </Reanimated.View>
+  );
+});
 
 function fold(str: string): string {
   return str
@@ -69,13 +115,6 @@ export interface AddHymnsPickerModalProps {
   onToggleHymn: (hymnId: string, currentlyIncluded: boolean) => void;
 }
 
-interface FeedbackState {
-  id: number;
-  hymnId: string;
-  added: boolean;
-  title: string;
-}
-
 export default function AddHymnsPickerModal({
   visible,
   onClose,
@@ -91,19 +130,7 @@ export default function AddHymnsPickerModal({
   const { t, hymnLanguage } = useLanguage();
   const displayLang = hymnLanguage;
 
-  // Modals mounted inside NativeTabs inherit the tab bar's bottom safe area (~83pt on iOS 26)
-  // even though a pageSheet has no tab bar. Read the physical window inset so the snackbar
-  // stays grounded right above the home indicator (or lifts above the keyboard when open).
-  const rawBottomInset = IS_IOS
-    ? (initialWindowMetrics?.insets.bottom ?? Math.min(insets.bottom, 34))
-    : insets.bottom;
   const [keyboardOverlap, setKeyboardOverlap] = useState(0);
-  const snackbarBottom =
-    keyboardOverlap > 0
-      ? keyboardOverlap + 10
-      : IS_IOS
-        ? Math.max(rawBottomInset - 6, 14)
-        : Math.max(rawBottomInset, 14) + 6;
 
   useEffect(() => {
     if (!visible) {
@@ -131,26 +158,12 @@ export default function AddHymnsPickerModal({
   }, [visible, windowHeight]);
 
   const [query, setQuery] = useState('');
-  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
-  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const feedbackSeqRef = useRef(0);
 
   useEffect(() => {
     if (!visible) {
       setQuery('');
-      setFeedback(null);
-      if (feedbackTimerRef.current) {
-        clearTimeout(feedbackTimerRef.current);
-        feedbackTimerRef.current = null;
-      }
     }
   }, [visible]);
-
-  useEffect(() => {
-    return () => {
-      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
-    };
-  }, []);
 
   const allLocalizedHymns = useMemo(
     () =>
@@ -171,34 +184,8 @@ export default function AddHymnsPickerModal({
     );
   }, [allLocalizedHymns, query]);
 
-  const showFeedbackSnackbar = useCallback(
-    (hymnId: string, added: boolean, hymnTitle: string) => {
-      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
-      feedbackSeqRef.current += 1;
-      setFeedback({
-        id: feedbackSeqRef.current,
-        hymnId,
-        added,
-        title: hymnTitle,
-      });
-      feedbackTimerRef.current = setTimeout(() => {
-        setFeedback(null);
-        feedbackTimerRef.current = null;
-      }, SNACKBAR_DURATION_MS);
-    },
-    [],
-  );
-
-  const dismissFeedback = useCallback(() => {
-    if (feedbackTimerRef.current) {
-      clearTimeout(feedbackTimerRef.current);
-      feedbackTimerRef.current = null;
-    }
-    setFeedback(null);
-  }, []);
-
   const handleRowPress = useCallback(
-    (hymnId: string, hymnTitle: string) => {
+    (hymnId: string) => {
       const included = selectedIds.has(hymnId);
       if (included) {
         Haptics.selectionAsync().catch(() => {});
@@ -206,24 +193,9 @@ export default function AddHymnsPickerModal({
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       }
       onToggleHymn(hymnId, included);
-      showFeedbackSnackbar(hymnId, !included, hymnTitle);
     },
-    [onToggleHymn, selectedIds, showFeedbackSnackbar],
+    [onToggleHymn, selectedIds],
   );
-
-  const handleUndoFeedback = useCallback(() => {
-    if (!feedback) return;
-    const { hymnId, added, title: hymnTitle } = feedback;
-    const isCurrentlyIncluded = selectedIds.has(hymnId);
-    Haptics.haptic.tap();
-
-    if (added && isCurrentlyIncluded) {
-      onToggleHymn(hymnId, true);
-    } else if (!added && !isCurrentlyIncluded) {
-      onToggleHymn(hymnId, false);
-    }
-    showFeedbackSnackbar(hymnId, !added, hymnTitle);
-  }, [feedback, onToggleHymn, selectedIds, showFeedbackSnackbar]);
 
   const sheetBg = isDarkMode ? '#121214' : '#FCF9F2';
   const primaryInk = isDarkMode ? '#FFFFFF' : '#18181B';
@@ -251,9 +223,9 @@ export default function AddHymnsPickerModal({
       visible={visible}
       animationType="slide"
       presentationStyle={IS_IOS ? 'pageSheet' : 'fullScreen'}
+      supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
       onRequestClose={onClose}
     >
-      <GestureHandlerRootView style={styles.root}>
       <View
         style={[
           styles.root,
@@ -345,8 +317,8 @@ export default function AddHymnsPickerModal({
           contentContainerStyle={{
             paddingBottom:
               keyboardOverlap > 0
-                ? (IS_IOS ? 76 : keyboardOverlap + 84)
-                : Math.max(rawBottomInset, 20) + 84,
+                ? (IS_IOS ? 24 : keyboardOverlap + 24)
+                : Math.max(insets.bottom, 20) + 16,
           }}
           ItemSeparatorComponent={() => (
             <View style={[styles.separator, { backgroundColor: hairline }]} />
@@ -359,7 +331,7 @@ export default function AddHymnsPickerModal({
               : String(item.number);
             return (
               <Pressable
-                onPress={() => handleRowPress(hId, item.title)}
+                onPress={() => handleRowPress(hId)}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: included }}
                 accessibilityLabel={`${numberLabel} ${item.title}`}
@@ -394,51 +366,17 @@ export default function AddHymnsPickerModal({
                   {item.title}
                 </Text>
 
-                <View style={styles.checkWrap}>
-                  <AppMenuIcon
-                    ios={included ? 'checkmark.circle.fill' : 'circle'}
-                    android={included ? 'check-circle' : 'radio-button-unchecked'}
-                    size={22}
-                    containerSize={24}
-                    weight="regular"
-                    color={included ? selectedIconColor : unselectedIconColor}
-                  />
-                </View>
+                <PickerCheckIcon
+                  checked={included}
+                  selectedColor={selectedIconColor}
+                  unselectedColor={unselectedIconColor}
+                  reduceMotion={reduceMotion}
+                />
               </Pressable>
             );
           }}
         />
-
-        {/* Concise Non-Truncating Undo Snackbar */}
-        {feedback ? (
-          <Reanimated.View
-            key="picker-snackbar"
-            entering={
-              reduceMotion
-                ? FadeIn.duration(140)
-                : FadeInDown.springify().damping(24).stiffness(320).mass(0.72)
-            }
-            exiting={reduceMotion ? FadeOut.duration(120) : FadeOutDown.duration(160)}
-            pointerEvents="box-none"
-            style={[styles.feedbackWrap, { bottom: snackbarBottom }]}
-          >
-            <ToastCapsule
-              variant={feedback.added ? 'success' : 'undo'}
-              message={feedback.added ? t.hymnAddedBanner : t.hymnRemovedBanner}
-              description={feedback.title}
-              durationMs={SNACKBAR_DURATION_MS}
-              toastKey={feedback.id}
-              horizontalInset={14}
-              onDismiss={dismissFeedback}
-              action={{
-                label: t.undoAction,
-                onPress: handleUndoFeedback,
-              }}
-            />
-          </Reanimated.View>
-        ) : null}
       </View>
-      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -529,12 +467,5 @@ const styles = StyleSheet.create({
   separator: {
     height: StyleSheet.hairlineWidth,
     marginLeft: 66,
-  },
-  feedbackWrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 50,
   },
 });
