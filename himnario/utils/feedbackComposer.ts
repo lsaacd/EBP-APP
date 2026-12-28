@@ -23,40 +23,33 @@ export type FeedbackSubmitCategory =
   | 'projector'
   | 'other';
 
+import { formatChorusSectionTag, parseHymnStanzas } from './hymnChorus';
+
 export const MIN_FEEDBACK_MESSAGE_LEN = 10;
 
-const CORO_RE =
-  /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
-
 /**
- * Extracts crisp section chips from a hymn's raw lyrics (`Título`, `Estrofa 1`, `Coro`, ...).
+ * Extracts crisp section chips from a hymn's raw lyrics (`Título`, `Estrofa 1`, `Coro`, `2° Coro`, ...).
  */
 export function extractHymnSectionTags(
   lyrics: string | undefined,
   lang: 'es' | 'en',
 ): string[] {
   const titleTag = lang === 'en' ? 'Title' : 'Título';
-  const chorusTag = lang === 'en' ? 'Chorus' : 'Coro';
   const tags: string[] = [titleTag];
   if (!lyrics || !lyrics.trim()) return tags;
 
-  const blocks = lyrics
-    .split(/\n\s*\n/)
-    .map((b) => b.trim())
-    .filter(Boolean);
-
-  let verseNum = 0;
-  let hasChorus = false;
-  for (const block of blocks) {
-    if (CORO_RE.test(block)) {
-      if (!hasChorus) {
-        tags.push(chorusTag);
-        hasChorus = true;
-      }
-      continue;
+  const seenTags = new Set<string>([titleTag]);
+  const stanzas = parseHymnStanzas(lyrics, lang);
+  for (const stanza of stanzas) {
+    const tag = stanza.isCoro
+      ? formatChorusSectionTag(stanza.coroOrdinal, lang)
+      : lang === 'en'
+        ? `Verse ${stanza.verseNum}`
+        : `Estrofa ${stanza.verseNum}`;
+    if (!seenTags.has(tag)) {
+      seenTags.add(tag);
+      tags.push(tag);
     }
-    verseNum += 1;
-    tags.push(lang === 'en' ? `Verse ${verseNum}` : `Estrofa ${verseNum}`);
   }
   return tags;
 }

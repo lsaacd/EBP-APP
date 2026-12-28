@@ -57,6 +57,10 @@ import {
   useTheme,
 } from '../theme/ThemeContext';
 import { formatRepeatMarks } from '../utils/repeatMarks';
+import {
+  formatChorusChipLabel,
+  parseHymnStanzas as parseSharedHymnStanzas,
+} from '../utils/hymnChorus';
 import { computeProjectorHorizontalPadding } from '../utils/readerMargins';
 import { fonts } from '../theme/theme';
 import {
@@ -92,6 +96,7 @@ export interface ProjectorStanza {
   text: string;
   verseNum: number;
   coroLabel?: string;
+  coroOrdinal?: number | null;
 }
 
 export interface ProjectorModalProps {
@@ -203,7 +208,6 @@ const QUICK_FONT_IDS: readonly ReaderFontStyle[] = ['serif', 'palatino', 'rounde
 
 const THEME_STORAGE_KEY = '@himnario_projector_theme_v1';
 const AUTO_HIDE_MS = 4000;
-const CORO_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
 const ALL_HYMNS_LIST: readonly any[] = [...hymnsData, ...estribillosData];
 
 function normalizeSearch(value: string): string {
@@ -214,32 +218,7 @@ function normalizeSearch(value: string): string {
 }
 
 export function parseHymnStanzas(lyrics: string | undefined, hymnLanguage: 'es' | 'en'): ProjectorStanza[] {
-  if (!lyrics) return [];
-  const raw = lyrics
-    .split(/\n\s*\n/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  let verseNum = 0;
-  return raw.map((block) => {
-    const match = block.match(CORO_RE);
-    if (match) {
-      const cleaned = block.replace(CORO_RE, '').trim();
-      const rawLabel = match[1]?.trim();
-      return {
-        isCoro: true,
-        text: cleaned || block,
-        verseNum: 0,
-        coroLabel: rawLabel ? rawLabel.toUpperCase() : hymnLanguage === 'en' ? 'CHORUS' : 'CORO',
-      };
-    }
-    verseNum += 1;
-    const stripped = block.replace(/^\d+[.)\s-]+/, '').trim();
-    return {
-      isCoro: false,
-      text: stripped || block,
-      verseNum,
-    };
-  });
+  return parseSharedHymnStanzas(lyrics, hymnLanguage, { stripLeadingVerseNumbers: true });
 }
 
 function KeepAwakeGuard() {
@@ -2401,7 +2380,9 @@ export default function ProjectorModal({
                   >
                     {activeStanzas.map((s, idx) => {
                       const active = idx === index;
-                      const chipLabel = s.isCoro ? 'C' : String(s.verseNum);
+                      const chipLabel = s.isCoro
+                        ? formatChorusChipLabel(s.coroOrdinal)
+                        : String(s.verseNum);
                       return (
                         <TouchableOpacity
                           key={`stanza-chip-${idx}`}
@@ -2420,7 +2401,7 @@ export default function ProjectorModal({
                           accessibilityState={{ selected: active }}
                           accessibilityLabel={
                             s.isCoro
-                              ? t.projectorChorus
+                              ? s.coroLabel || t.projectorChorus
                               : t.projectorStanza.replace('{n}', String(s.verseNum))
                           }
                         >

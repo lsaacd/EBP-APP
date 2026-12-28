@@ -1220,7 +1220,7 @@ document.addEventListener('DOMContentLoaded', () => {
     text.classList.toggle('is-chorus', isChorus);
     metaLabel.classList.toggle('is-chorus', isChorus);
     metaLabel.textContent = isChorus
-      ? (isEn() ? 'CHORUS' : 'CORO')
+      ? (cur?.label || (isEn() ? 'CHORUS' : 'CORO'))
       : (isEn() ? `VERSE ${cur?.label || index + 1}` : `ESTROFA ${cur?.label || index + 1}`);
 
     numberLabel.textContent = document.querySelector('#number')?.dataset.fullLabel || document.querySelector('#number')?.textContent || '';
@@ -1240,7 +1240,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (nextSlide) {
       const firstLine = (nextSlide.text || '').split('\n')[0].trim();
       const tag = nextSlide.chorus
-        ? (isEn() ? 'Chorus' : 'Coro')
+        ? (nextSlide.label || (isEn() ? 'Chorus' : 'Coro'))
         : (isEn() ? `Verse ${nextSlide.label}` : `Estrofa ${nextSlide.label}`);
       nextWhisper.innerHTML = `<strong>${isEn() ? 'Next' : 'Siguiente'}</strong><span>${tag} — ${firstLine.replace(/[<>&]/g, '')}</span>`;
       nextWhisper.hidden = false;
@@ -1260,16 +1260,18 @@ document.addEventListener('DOMContentLoaded', () => {
     slides = [...document.querySelectorAll('#lyrics .stanza')].map((s) => ({
       label: s.querySelector('h3')?.textContent?.trim() || '',
       chorus: s.classList.contains('chorus'),
+      coroOrdinal: s.dataset.coroOrdinal ? Number(s.dataset.coroOrdinal) : null,
       text: s.querySelector('p')?.textContent || '',
     }));
     if (!slides.length) return false;
     tabs.replaceChildren();
     slides.forEach((s, i) => {
-      const lbl = s.chorus ? 'C' : s.label;
+      const lbl = s.chorus ? (s.coroOrdinal ? `C${s.coroOrdinal}` : 'C') : s.label;
+      const coroTitle = s.label || (isEn() ? 'Chorus' : 'Coro');
       const b = makeBtn(
         lbl,
-        s.chorus ? 'Mostrar coro' : `Mostrar estrofa ${s.label}`,
-        s.chorus ? 'Coro · C' : `Estrofa ${s.label}`,
+        s.chorus ? `Mostrar ${coroTitle}` : `Mostrar estrofa ${s.label}`,
+        s.chorus ? `${coroTitle} · C` : `Estrofa ${s.label}`,
         () => showSlide(i),
         s.chorus ? 'is-chorus' : '',
       );
@@ -1496,8 +1498,14 @@ document.addEventListener('DOMContentLoaded', () => {
       else if (key === 'm') applyTheme(THEMES[(THEMES.indexOf(projTheme) + 1) % THEMES.length], true);
       else if (key === 'arrowright' || key === ' ') showSlide(index + 1);
       else if (key === 'arrowleft') showSlide(index - 1);
-      else {
-        const i = slides.findIndex((s) => (key === 'c' ? s.chorus : s.label.toLowerCase() === key));
+      else if (key === 'c') {
+        const chorusIndices = slides.reduce((acc, s, idx) => (s.chorus ? [...acc, idx] : acc), []);
+        if (chorusIndices.length) {
+          const nextIdx = chorusIndices.find((idx) => idx > index) ?? chorusIndices[0];
+          showSlide(nextIdx);
+        }
+      } else {
+        const i = slides.findIndex((s) => !s.chorus && s.label.toLowerCase() === key);
         if (i >= 0) showSlide(i);
       }
     }

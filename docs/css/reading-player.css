@@ -876,6 +876,15 @@ body.dark #reader :is(#number, .flip-number, #title, .flip-title) {
 #reader :is(#lyrics, .flip-lyrics).is-chorus-margin {
   --reader-gutter-w: 4.1em;
 }
+#reader :is(#lyrics, .flip-lyrics).is-chorus-margin.has-numbered-chorus {
+  --reader-gutter-w: 5.5em;
+}
+#reader :is(#lyrics, .flip-lyrics).is-chorus-margin.is-en-chorus {
+  --reader-gutter-w: 5.2em;
+}
+#reader :is(#lyrics, .flip-lyrics).is-chorus-margin.is-en-chorus.has-numbered-chorus {
+  --reader-gutter-w: 7.1em;
+}
 #reader :is(#lyrics, .flip-lyrics).is-verse-margin .stanza:not(.chorus),
 #reader :is(#lyrics, .flip-lyrics).is-chorus-margin .stanza.chorus {
   display: grid;
@@ -1845,6 +1854,15 @@ body.dark .cr-preview-desk {
 }
 .cr-preview-stanzas.is-chorus-margin {
   --cr-gutter-w: 4.1em;
+}
+.cr-preview-stanzas.is-chorus-margin.has-numbered-chorus {
+  --cr-gutter-w: 5.5em;
+}
+.cr-preview-stanzas.is-chorus-margin.is-en-chorus {
+  --cr-gutter-w: 5.2em;
+}
+.cr-preview-stanzas.is-chorus-margin.is-en-chorus.has-numbered-chorus {
+  --cr-gutter-w: 7.1em;
 }
 .cr-preview-stanzas.is-verse-margin .cr-pv-stanza:not(.is-chorus),
 .cr-preview-stanzas.is-chorus-margin .cr-pv-stanza.is-chorus {

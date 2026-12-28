@@ -9,7 +9,8 @@
 'use strict';
 (() => {
   const PREFS_KEY = 'ebp-pdf-prefs-v2';
-  const CORO_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|er\.|do\.|ro\.|to\.)?\s*)?coro)[:\s]*/i;
+  const CORO_RE =
+    /^((?:(?:\d+\s*(?:[º°ª]|er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*|(?:primer[oa]?|segund[oa]|tercer[oa]?|first|second|third)\s+))?(?:coro|chorus)(?:\s*:?\s*\(\d+\)|\s+\d+)?)(?=\s*[:\n]|\s+$|$|\s+)(?:\s*:)?[ \t]*(?:\r?\n)?/i;
 
   const FONTS = {
     newsreader: {
@@ -247,12 +248,20 @@
 
   function parseStanzas(h) {
     const stanzas = [];
-    let verse = 0;
     const repeatStyle = window.EBPApp?.getTypography?.()?.repeatMarkStyle || 'slash-colon';
     const rawLyrics = window.EBPCustomizeReading?.formatRepeatMarks
       ? window.EBPCustomizeReading.formatRepeatMarks(String(h?.lyrics || ''), repeatStyle)
       : String(h?.lyrics || '');
-    const rawBlocks = rawLyrics.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    if (window.EBPCustomizeReading?.parseHymnStanzas) {
+      for (const st of window.EBPCustomizeReading.parseHymnStanzas(rawLyrics)) {
+        const lines = String(st.text || '').split('\n').map(l => l.trim()).filter(Boolean);
+        if (!lines.length) continue;
+        stanzas.push({ chorus: st.chorus, label: st.label, lines });
+      }
+      return stanzas;
+    }
+    let verse = 0;
+    const rawBlocks = rawLyrics.split(/\r?\n\s*\r?\n/).map(s => s.trim()).filter(Boolean);
     for (const block of rawBlocks) {
       const m = block.match(CORO_RE);
       const chorus = Boolean(m);

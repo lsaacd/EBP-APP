@@ -13,6 +13,7 @@
  *  - Content: ONLY `fitOnePage` + `includeTitle` checked by default (Title + Lyrics only, no divider line)
  */
 import type { NativePdfDrawOp, NativePdfPayload } from '../modules/native-pdf-kit';
+import { parseHymnStanzas } from './hymnChorus';
 
 export type PdfFormat = 'single' | 'two-up';
 export type PdfPaper = 'letter' | 'a4';
@@ -280,8 +281,6 @@ function wrapLines(
   return lines;
 }
 
-const CHORUS_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
-
 interface ParsedStanza {
   chorus: boolean;
   label: string;
@@ -289,25 +288,17 @@ interface ParsedStanza {
 }
 
 function parseStanzas(hymn: PdfHymn): ParsedStanza[] {
+  const parsed = parseHymnStanzas(hymn.lyrics);
   const stanzas: ParsedStanza[] = [];
-  let verse = 0;
-  const blocks = String(hymn.lyrics || '')
-    .split(/\n\s*\n/)
-    .map((b) => b.trim())
-    .filter(Boolean);
-
-  for (const block of blocks) {
-    const m = block.match(CHORUS_RE);
-    const chorus = Boolean(m);
-    const body = m ? block.slice(m[0].length).trim() : block;
-    const lines = body
+  for (const st of parsed) {
+    const lines = st.text
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean);
     if (!lines.length) continue;
     stanzas.push({
-      chorus,
-      label: chorus && m ? m[1].toUpperCase() : String(++verse),
+      chorus: st.isCoro,
+      label: st.isCoro ? st.coroLabel || 'CORO' : String(st.verseNum),
       lines,
     });
   }

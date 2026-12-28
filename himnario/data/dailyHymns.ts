@@ -13,10 +13,10 @@ import { hymnsData } from './alabanzasPaginas';
 import { getLocalizedHymn } from './alabanzasEnglish';
 import { hasHymnAudio } from './audioRegistry';
 import { getLocalDayNumber } from './dailyVerses';
+import { CORO_RE } from '../utils/hymnChorus';
 import type { DailyHymnWidgetProps } from '../widgets/DailyHymnWidget';
 
-const CORO_HEADER_RE =
-  /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
+const CORO_HEADER_RE = CORO_RE;
 const LEADING_VERSE_NUM_RE = /^\d+[.)\s-]+/;
 const REPEAT_MARKERS_RE = /\/:\/|\/:|:\//g;
 

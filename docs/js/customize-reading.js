@@ -173,6 +173,76 @@
     );
   }
 
+  const CORO_RE =
+    /^((?:(?:\d+\s*(?:[º°ª]|er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*|(?:primer[oa]?|segund[oa]|tercer[oa]?|first|second|third)\s+))?(?:coro|chorus)(?:\s*:?\s*\(\d+\)|\s+\d+)?)(?=\s*[:\n]|\s+$|$|\s+)(?:\s*:)?[ \t]*(?:\r?\n)?/i;
+
+  function extractChorusOrdinal(rawLabel) {
+    if (!rawLabel) return null;
+    const s = String(rawLabel).trim();
+    const numMatch = s.match(/(\d+)/);
+    if (numMatch) {
+      const n = parseInt(numMatch[1], 10);
+      if (n >= 1 && n <= 9) return n;
+    }
+    if (/^(?:primer[oa]?|first)\b/i.test(s)) return 1;
+    if (/^(?:segund[oa]|second)\b/i.test(s)) return 2;
+    if (/^(?:tercer[oa]?|third)\b/i.test(s)) return 3;
+    return null;
+  }
+
+  function formatChorusLabel(rawLabel, hymnLang, fallbackOrdinal) {
+    const lang = hymnLang || (rawLabel && /\bchorus\b/i.test(rawLabel) ? 'en' : 'es');
+    const ord = extractChorusOrdinal(rawLabel) ?? fallbackOrdinal ?? null;
+    if (lang === 'en') {
+      if (!ord) return 'CHORUS';
+      const suf = ord === 1 ? 'ST' : ord === 2 ? 'ND' : ord === 3 ? 'RD' : 'TH';
+      return `${ord}${suf} CHORUS`;
+    }
+    if (!ord) return 'CORO';
+    return `${ord}° CORO`;
+  }
+
+  function parseHymnStanzas(lyrics, hymnLang) {
+    if (!lyrics) return [];
+    const blocks = String(lyrics)
+      .split(/\r?\n\s*\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    let verse = 0;
+    let chorusCount = 0;
+    let firstChorusNorm = null;
+    return blocks.map((block) => {
+      const m = block.match(CORO_RE);
+      if (m) {
+        chorusCount += 1;
+        const body = block.slice(m[0].length).trim() || block;
+        const normBody = body.toLowerCase().replace(/\s+/g, ' ');
+        if (firstChorusNorm === null) firstChorusNorm = normBody;
+        const explicitOrd = extractChorusOrdinal(m[1]);
+        const inferredOrd =
+          explicitOrd === null && chorusCount >= 2 && normBody !== firstChorusNorm
+            ? chorusCount
+            : null;
+        const coroOrdinal = explicitOrd ?? inferredOrd;
+        return {
+          chorus: true,
+          coroOrdinal,
+          label: formatChorusLabel(m[1], hymnLang, inferredOrd),
+          verseNum: 0,
+          text: body,
+        };
+      }
+      verse += 1;
+      return {
+        chorus: false,
+        coroOrdinal: null,
+        label: String(verse),
+        verseNum: verse,
+        text: block,
+      };
+    });
+  }
+
   const LIMITS = Object.freeze({
     minSize: 8,
     maxSize: 96,
@@ -364,20 +434,7 @@
         stanzas: c.fallbackStanzas,
       };
     }
-    const coro = /^((?:\d+\s*(?:er|do|ro|to|ndo|er\.|do\.|ro\.|to\.)?\s*)?coro)[:\s]*/i;
-    const rawBlocks = String(hymn.lyrics)
-      .split(/\n\s*\n/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    let verse = 0;
-    const stanzas = rawBlocks.slice(0, 3).map((block) => {
-      const m = block.match(coro);
-      return {
-        label: m ? m[1].toUpperCase() : String(++verse),
-        chorus: Boolean(m),
-        text: m ? block.replace(coro, '').trim() : block,
-      };
-    });
+    const stanzas = parseHymnStanzas(hymn.lyrics).slice(0, 3);
     const isChorus = String(hymn.id || '').startsWith('E');
     const eyebrow = `${isChorus ? 'ESTRIBILLO' : 'HIMNO'} ${hymn.number ?? ''}`.trim();
     return {
@@ -1273,6 +1330,14 @@
     stanzasWrap.classList.toggle('is-verse-margin', activeVerseNumStyle === 'margin');
     stanzasWrap.classList.toggle('is-chorus-center', activeChorusStyle === 'center');
     stanzasWrap.classList.toggle('is-chorus-margin', activeChorusStyle === 'margin');
+    stanzasWrap.classList.toggle(
+      'has-numbered-chorus',
+      sample.stanzas.some((s) => s.chorus && Boolean(s.coroOrdinal)),
+    );
+    stanzasWrap.classList.toggle(
+      'is-en-chorus',
+      sample.stanzas.some((s) => s.chorus && /\bCHORUS\b/.test(s.label || '')),
+    );
     stanzasWrap.style.fontFamily = fontObj.stack;
     stanzasWrap.style.fontSize = `${previewPx}px`;
     stanzasWrap.style.fontWeight = draft.boldText ? '600' : '400';
@@ -1486,6 +1551,10 @@
     REPEAT_MARK_SYMBOLS,
     isValidRepeatMarkStyle,
     formatRepeatMarks,
+    CORO_RE,
+    extractChorusOrdinal,
+    formatChorusLabel,
+    parseHymnStanzas,
     getFont,
     getFontName,
     isValidFont,

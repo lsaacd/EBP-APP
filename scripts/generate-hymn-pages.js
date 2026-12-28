@@ -32,10 +32,29 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+const CORO_HEADER_RE =
+  /^((?:(?:\d+\s*(?:[º°ª]|er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*|(?:primer[oa]?|segund[oa]|tercer[oa]?|first|second|third)\s+))?(?:coro|chorus)(?:\s*:?\s*\(\d+\)|\s+\d+)?)(?=\s*[:\n]|\s+$|$|\s+)(?:\s*:)?[ \t]*(?:\r?\n)?/i;
+
+function extractChorusOrdinal(rawLabel) {
+  if (!rawLabel) return null;
+  const s = String(rawLabel).trim();
+  const numMatch = s.match(/(\d+)/);
+  if (numMatch) {
+    const n = parseInt(numMatch[1], 10);
+    if (n >= 1 && n <= 9) return n;
+  }
+  if (/^(?:primer[oa]?|first)\b/i.test(s)) return 1;
+  if (/^(?:segund[oa]|second)\b/i.test(s)) return 2;
+  if (/^(?:tercer[oa]?|third)\b/i.test(s)) return 3;
+  return null;
+}
+
 function cleanExcerpt(lyrics) {
   if (!lyrics) return 'Himnario El Buen Pastor — 637 himnos y 124 estribillos con letra y audio.';
   const cleaned = lyrics
-    .replace(/^((?:\d+\s*(?:er|do|ro|to|ndo|er\.|do\.|ro\.|to\.)?\s*)?coro)[:\s]*/gim, '')
+    .split(/\r?\n\s*\r?\n/)
+    .map(b => b.trim().replace(CORO_HEADER_RE, '').trim())
+    .join(' ')
     .replace(/[\/\:\*\#]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -44,15 +63,32 @@ function cleanExcerpt(lyrics) {
 
 function formatLyricsHtml(lyrics) {
   if (!lyrics) return '      <div class="hymn-share-stanza"><p>Letra disponible próximamente.</p></div>';
-  const coroRegex = /^((?:\d+\s*(?:er|do|ro|to|ndo|er\.|do\.|ro\.|to\.)?\s*)?coro)[:\s]*/i;
-  const stanzas = lyrics.split(/\n\s*\n/).filter(Boolean);
+  const stanzas = lyrics.split(/\r?\n\s*\r?\n/).map(s => s.trim()).filter(Boolean);
   let verseNum = 0;
+  let chorusCount = 0;
+  let firstChorusNorm = null;
 
-  return stanzas.map(rawStanza => {
-    const trimmed = rawStanza.trim();
-    const isChorus = coroRegex.test(trimmed);
-    const label = isChorus ? 'CORO' : String(++verseNum);
-    const lines = isChorus ? trimmed.replace(coroRegex, '').trim() : trimmed;
+  return stanzas.map(trimmed => {
+    const match = trimmed.match(CORO_HEADER_RE);
+    const isChorus = Boolean(match);
+    let label;
+    let lines;
+    if (isChorus) {
+      chorusCount += 1;
+      lines = trimmed.slice(match[0].length).trim() || trimmed;
+      const normBody = lines.toLowerCase().replace(/\s+/g, ' ');
+      if (firstChorusNorm === null) firstChorusNorm = normBody;
+      const explicitOrd = extractChorusOrdinal(match[1]);
+      const inferredOrd =
+        explicitOrd === null && chorusCount >= 2 && normBody !== firstChorusNorm
+          ? chorusCount
+          : null;
+      const ord = explicitOrd ?? inferredOrd;
+      label = ord ? `${ord}° CORO` : 'CORO';
+    } else {
+      label = String(++verseNum);
+      lines = trimmed;
+    }
     const escapedLines = escapeHtml(lines);
 
     return `      <div class="hymn-share-stanza${isChorus ? ' is-chorus' : ''}">

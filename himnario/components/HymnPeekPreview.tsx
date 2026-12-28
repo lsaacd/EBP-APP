@@ -19,10 +19,10 @@ import { getReaderFonts } from '../theme/fonts';
 import { useLanguage } from '../context/LanguageContext';
 import { renderWordSpacedLine } from '../utils/wordSpacing';
 import { estimateAutoFitFontSize, type AutoFitLineCandidate } from '../utils/readerLayoutFit';
+import { formatChorusLabel, parseHymnStanzas } from '../utils/hymnChorus';
 
 const HEADER_LOGO_LIGHT = require('../assets/images/ebp-logo-light-header.png');
 const HEADER_LOGO_DARK = require('../assets/images/ebp-logo-dark-header.png');
-const CORO_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
 
 const ALL_HYMNS_BY_ID = new Map<string, any>(
   [...(hymnsData as any[]), ...(estribillosData as any[])].map((item) => [
@@ -31,34 +31,8 @@ const ALL_HYMNS_BY_ID = new Map<string, any>(
   ]),
 );
 
-function formatChorusLabel(rawLabel: string | undefined, hymnLanguage: 'es' | 'en'): string {
-  const fallback = hymnLanguage === 'en' ? 'CHORUS' : 'CORO';
-  if (!rawLabel) return fallback;
-  const upper = rawLabel.trim().toUpperCase();
-  if (hymnLanguage === 'en') {
-    return upper
-      .replace(/\b1\s*ER\.?\s*CORO\b/, '1ST CHORUS')
-      .replace(/\b2\s*DO\.?\s*CORO\b/, '2ND CHORUS')
-      .replace(/\b3\s*ER\.?\s*CORO\b/, '3RD CHORUS')
-      .replace(/\bCORO\b/, 'CHORUS');
-  }
-  return upper.replace(/\bCHORUS\b/, 'CORO');
-}
-
 function parsePreviewStanzas(lyrics: string, hymnLanguage: 'es' | 'en') {
-  let verseCounter = 0;
-  return lyrics
-    .split('\n\n')
-    .slice(0, 4)
-    .map((raw) => {
-      const trimmed = raw.trimStart();
-      const match = trimmed.match(CORO_RE);
-      const isCoro = Boolean(match);
-      const coroLabel = isCoro ? formatChorusLabel(match![1], hymnLanguage) : undefined;
-      const text = isCoro ? trimmed.replace(CORO_RE, '').trim() : trimmed;
-      if (!isCoro) verseCounter += 1;
-      return { isCoro, text, verseNum: isCoro ? 0 : verseCounter, coroLabel };
-    });
+  return parseHymnStanzas(lyrics, hymnLanguage).slice(0, 4);
 }
 
 function computePreviewTitleSize(title: string, width: number): number {

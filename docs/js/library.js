@@ -784,7 +784,9 @@
    const readingW=readingEl?.clientWidth||Math.min(window.innerWidth-48,activeCanvasW);
    const cs=readingEl?getComputedStyle(readingEl):null;
    const padH=cs?(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0):48;
-   const gutterReserve=activeChorusStyle==='margin'?92:(activeVerseNumStyle==='margin'?48:0);
+   const hasNumCoro=Boolean(lyricsEl?.classList.contains('has-numbered-chorus'));
+   const hasEnCoro=Boolean(lyricsEl?.classList.contains('is-en-chorus'));
+   const gutterReserve=activeChorusStyle==='margin'?(hasEnCoro?(hasNumCoro?138:108):(hasNumCoro?112:92)):(activeVerseNumStyle==='margin'?48:0);
    const availW=Math.min(activeMaxW,Math.max(220,readingW-padH-gutterReserve));
    effectiveSize=computeAutoFitPx(lines,availW,{
     fontStack:fontObj.stack,
@@ -830,7 +832,22 @@
   }
   requestAnimationFrame(()=>{fitHymnalTitleRow();updateReaderProgress();});
  }
- function fillLyrics(target,h){target.replaceChildren();let verse=0;const coro=/^((?:\d+\s*(?:er|do|ro|to|ndo|er\.|do\.|ro\.|to\.)?\s*)?coro)[:\s]*/i;const formatted=window.EBPCustomizeReading?.formatRepeatMarks?window.EBPCustomizeReading.formatRepeatMarks(h.lyrics,repeatMarkStyle):h.lyrics;formatted.split(/\n\s*\n/).filter(Boolean).forEach(s=>{const match=s.trim().match(coro),block=make('section',match?'stanza chorus':'stanza');block.append(make('h3','stanza-label',match?match[1].toUpperCase():String(++verse)),make('p','stanza-lines',match?s.trim().replace(coro,''):s));target.append(block);});applyReaderTypography();}
+ function fillLyrics(target,h){
+  target.replaceChildren();
+  const formatted=window.EBPCustomizeReading?.formatRepeatMarks?window.EBPCustomizeReading.formatRepeatMarks(h.lyrics,repeatMarkStyle):h.lyrics;
+  const parsed=window.EBPCustomizeReading?.parseHymnStanzas?window.EBPCustomizeReading.parseHymnStanzas(formatted):(()=>{let verse=0;const coro=/^((?:(?:\d+\s*(?:[º°ª]|er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*|(?:primer[oa]?|segund[oa]|tercer[oa]?|first|second|third)\s+))?(?:coro|chorus)(?:\s*:?\s*\(\d+\)|\s+\d+)?)(?=\s*[:\n]|\s+$|$|\s+)(?:\s*:)?[ \t]*(?:\r?\n)?/i;return String(formatted||'').split(/\r?\n\s*\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.match(coro);return m?{chorus:true,coroOrdinal:null,label:m[1].toUpperCase(),text:s.slice(m[0].length).trim()||s}:{chorus:false,coroOrdinal:null,label:String(++verse),text:s};});})();
+  let hasNumCoro=false,hasEnCoro=false;
+  parsed.forEach(st=>{
+   if(st.chorus){if(st.coroOrdinal)hasNumCoro=true;if(/\bCHORUS\b/.test(st.label||''))hasEnCoro=true;}
+   const block=make('section',st.chorus?'stanza chorus':'stanza');
+   if(st.chorus&&st.coroOrdinal)block.dataset.coroOrdinal=String(st.coroOrdinal);
+   block.append(make('h3','stanza-label',st.label),make('p','stanza-lines',st.text));
+   target.append(block);
+  });
+  target.classList.toggle('has-numbered-chorus',hasNumCoro);
+  target.classList.toggle('is-en-chorus',hasEnCoro);
+  applyReaderTypography();
+ }
  function readingPreview(id=active){const h=byId.get(id),copy=document.querySelector('#reader .reading').cloneNode(true);copy.classList.add('flip-reading');copy.querySelector('.reader-end-nav')?.remove();copy.querySelector('.end-verse')?.remove();copy.querySelector('#feedback')?.remove();copy.querySelector('#report')?.remove();copy.querySelector('#audio-status')?.remove();copy.querySelector('#hymn-community-section')?.remove();if(id!==active){copy.querySelector('#number').textContent=String(h.number);copy.querySelector('#title').textContent=h.title;copy.querySelector('#meta').textContent=[h.author,h.reference,...h.categories].filter(Boolean).join(' · ');fillLyrics(copy.querySelector('#lyrics'),h);}for(const name of ['number','title','meta','lyrics'])copy.querySelector(`#${name}`).classList.add(`flip-${name}`);copy.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));copy.removeAttribute('id');return copy;}
  function shortHymnTag(id){const h=byId.get(id);if(!h)return '';return `${id.startsWith('E')?'Est.':'#'} ${h.number}`;}
  let mobMenuOpen=false;

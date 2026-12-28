@@ -63,6 +63,11 @@ import {
 } from '../../modules/reader-orientation';
 import { DEFAULT_LINE_HEIGHT_MULTIPLIER, useTheme } from '../../theme/ThemeContext';
 import { formatRepeatMarks } from '../../utils/repeatMarks';
+import {
+  formatChorusLabel,
+  parseHymnStanzas,
+  type ParsedHymnStanza,
+} from '../../utils/hymnChorus';
 import { computeReaderHorizontalPadding } from '../../utils/readerMargins';
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../../data/alabanzasEnglish';
@@ -114,24 +119,9 @@ import PageFlipTransition, {
 } from '../../components/PageFlipTransition';
 
 // Module-level constants — defined outside the component so they are never
-// recreated on each render. CORO_RE detects chorus stanzas by their prefix.
-const CORO_RE = /^((?:\d+\s*(?:er|do|ro|to|ndo|st|nd|rd|th)?\.?\s*)?(?:coro|chorus))[:\s]*/i;
+// recreated on each render.
 const HAS_NATIVE_MENU =
   Platform.OS !== 'web' && Boolean(UIManager.hasViewManagerConfig?.('MenuView'));
-
-function formatChorusLabel(rawLabel: string | undefined, hymnLanguage: 'es' | 'en'): string {
-  const fallback = hymnLanguage === 'en' ? 'CHORUS' : 'CORO';
-  if (!rawLabel) return fallback;
-  const upper = rawLabel.trim().toUpperCase();
-  if (hymnLanguage === 'en') {
-    return upper
-      .replace(/\b1\s*ER\.?\s*CORO\b/, '1ST CHORUS')
-      .replace(/\b2\s*DO\.?\s*CORO\b/, '2ND CHORUS')
-      .replace(/\b3\s*ER\.?\s*CORO\b/, '3RD CHORUS')
-      .replace(/\bCORO\b/, 'CHORUS');
-  }
-  return upper.replace(/\bCHORUS\b/, 'CORO');
-}
 
 const IS_IPAD = Platform.OS === 'ios' && Boolean((Platform as any).isPad);
 const HEADER_LOGO_LIGHT = require('../../assets/images/ebp-logo-light-header.png');
@@ -145,20 +135,7 @@ function computeSingleLineTitleSize(title: string, canvasWidth: number): number 
   return Math.min(34, Math.max(17, estimated));
 }
 
-type Stanza = { isCoro: boolean; text: string; verseNum: number; coroLabel?: string };
-
-function parseHymnStanzas(lyrics: string, hymnLanguage: 'es' | 'en'): Stanza[] {
-  let verseCounter = 0;
-  return lyrics.split('\n\n').map((raw: string) => {
-    const trimmed = raw.trimStart();
-    const match = trimmed.match(CORO_RE);
-    const isCoro = Boolean(match);
-    const coroLabel = isCoro ? formatChorusLabel(match![1], hymnLanguage) : undefined;
-    const text = isCoro ? trimmed.replace(CORO_RE, '').trim() : trimmed;
-    if (!isCoro) verseCounter += 1;
-    return { isCoro, text, verseNum: isCoro ? 0 : verseCounter, coroLabel };
-  });
-}
+type Stanza = ParsedHymnStanza;
 
 const ALL_COMBINED_HYMNS = [...hymnsData, ...estribillosData];
 const ALL_HYMNS_BY_ID = new Map<string, any>(
@@ -1087,7 +1064,21 @@ export default function HymnDetail() {
   const effectiveChorusStyle = readerCustomLayout ? readerChorusStyle : 'match';
   const hasMarginChorus = effectiveChorusStyle === 'margin';
   const hasMarginNumbers = effectiveVerseNumberStyle === 'margin';
-  const marginGutterWidth = hasMarginChorus ? 58 : hasMarginNumbers ? 30 : 0;
+  const hasNumberedChorus = useMemo(
+    () => stanzas.some((s) => s.isCoro && Boolean(s.coroOrdinal)),
+    [stanzas],
+  );
+  const marginGutterWidth = hasMarginChorus
+    ? hymnLanguage === 'en'
+      ? hasNumberedChorus
+        ? 88
+        : 70
+      : hasNumberedChorus
+        ? 72
+        : 58
+    : hasMarginNumbers
+      ? 30
+      : 0;
   const sideSafeWidth = useTransformLandscape
     ? landscapeSideInset * 2
     : insets.left + insets.right;
