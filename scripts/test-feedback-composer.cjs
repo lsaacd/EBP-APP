@@ -23,6 +23,14 @@ function loadTsModule(relPath) {
     module: mod,
     exports: mod.exports,
     require: (id) => {
+      if (id.startsWith('.')) {
+        const resolved = path.resolve(path.dirname(fullPath), id);
+        for (const candidate of [resolved, `${resolved}.ts`]) {
+          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile() && candidate.endsWith('.ts')) {
+            return loadTsModule(path.relative(path.join(__dirname, '..'), candidate));
+          }
+        }
+      }
       throw new Error(`Unexpected runtime require in pure module: ${id}`);
     },
   };

@@ -16,11 +16,16 @@ function loadTs(relPath, deps = {}) {
   const mod = { exports: {} };
   const req = (name) => {
     if (Object.prototype.hasOwnProperty.call(deps, name)) return deps[name];
-    return require(
-      name.startsWith('.')
-        ? path.join(path.dirname(full), name)
-        : path.join(__dirname, '../himnario/node_modules', name),
-    );
+    if (name.startsWith('.')) {
+      const resolved = path.resolve(path.dirname(full), name);
+      for (const candidate of [resolved, `${resolved}.ts`]) {
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile() && candidate.endsWith('.ts')) {
+          return loadTs(path.relative(path.join(__dirname, '..'), candidate), deps);
+        }
+      }
+      return require(resolved);
+    }
+    return require(path.join(__dirname, '../himnario/node_modules', name));
   };
   new Function('require', 'module', 'exports', compiled)(req, mod, mod.exports);
   return mod.exports;
