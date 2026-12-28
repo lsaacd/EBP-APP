@@ -9,7 +9,7 @@
  *   and a single trailing animated `checkmark.circle.fill` / `circle` control (zero micro-badges,
  *   zero Reachability-conflicting bottom toast).
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Keyboard,
@@ -106,6 +106,91 @@ function isRedundantSubtitle(title: string, subtitle?: string): boolean {
   return Boolean(normSub) && normTitle.includes(normSub);
 }
 
+interface IndexedPickerHymn {
+  id: string;
+  numberLabel: string;
+  title: string;
+  searchId: string;
+  searchNum: string;
+  searchTitle: string;
+}
+
+const PickerHymnRow = React.memo(function PickerHymnRow({
+  item,
+  included,
+  rowHeight,
+  isDarkMode,
+  primaryInk,
+  mutedSub,
+  selectedIconColor,
+  unselectedIconColor,
+  hairline,
+  reduceMotion,
+  onPress,
+}: {
+  item: IndexedPickerHymn;
+  included: boolean;
+  rowHeight: number;
+  isDarkMode: boolean;
+  primaryInk: string;
+  mutedSub: string;
+  selectedIconColor: string;
+  unselectedIconColor: string;
+  hairline: string;
+  reduceMotion: boolean;
+  onPress: (hymnId: string) => void;
+}) {
+  return (
+    <View style={{ height: rowHeight }}>
+      <Pressable
+        onPress={() => onPress(item.id)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: included }}
+        accessibilityLabel={`${item.numberLabel} ${item.title}`}
+        style={({ pressed }) => [
+          styles.row,
+          { height: rowHeight - StyleSheet.hairlineWidth },
+          pressed && {
+            backgroundColor: isDarkMode
+              ? 'rgba(255,255,255,0.05)'
+              : 'rgba(0,0,0,0.035)',
+          },
+        ]}
+      >
+        <Text
+          style={[styles.rowNum, { color: mutedSub }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+        >
+          {item.numberLabel}
+        </Text>
+
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.rowTitle,
+            {
+              color: primaryInk,
+              ...(included ? fonts.sansSemiBold : fonts.sansRegular),
+            },
+          ]}
+        >
+          {item.title}
+        </Text>
+
+        <PickerCheckIcon
+          checked={included}
+          selectedColor={selectedIconColor}
+          unselectedColor={unselectedIconColor}
+          reduceMotion={reduceMotion}
+        />
+      </Pressable>
+      <View style={[styles.separator, { backgroundColor: hairline }]} />
+    </View>
+  );
+});
+
 export interface AddHymnsPickerModalProps {
   visible: boolean;
   onClose: () => void;
@@ -124,7 +209,8 @@ export default function AddHymnsPickerModal({
   onToggleHymn,
 }: AddHymnsPickerModalProps) {
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, fontScale } = useWindowDimensions();
+  const rowHeight = Math.round(52 * Math.min(Math.max(fontScale, 1), 1.6));
   const { reduceMotion } = useAccessibilityPrefs();
   const { theme, isDarkMode } = useTheme();
   const { t, hymnLanguage } = useLanguage();
@@ -158,6 +244,7 @@ export default function AddHymnsPickerModal({
   }, [visible, windowHeight]);
 
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
 
   useEffect(() => {
     if (!visible) {
@@ -165,24 +252,45 @@ export default function AddHymnsPickerModal({
     }
   }, [visible]);
 
-  const allLocalizedHymns = useMemo(
+  const indexedHymns = useMemo<IndexedPickerHymn[]>(
     () =>
-      [...hymnsData, ...estribillosData].map((raw) =>
-        getLocalizedHymn(raw as any, displayLang),
-      ),
+      [...hymnsData, ...estribillosData].map((raw) => {
+        const h = getLocalizedHymn(raw as any, displayLang);
+        const id = String(h.id);
+        const numberLabel = id.startsWith('E') ? `E${h.number}` : String(h.number);
+        const title = String(h.title);
+        return {
+          id,
+          numberLabel,
+          title,
+          searchId: fold(id),
+          searchNum: fold(String(h.number)),
+          searchTitle: fold(title),
+        };
+      }),
     [displayLang],
   );
 
   const filteredHymns = useMemo(() => {
-    const q = fold(query.trim());
-    if (!q) return allLocalizedHymns;
-    return allLocalizedHymns.filter(
+    const q = fold(deferredQuery.trim());
+    if (!q) return indexedHymns;
+    return indexedHymns.filter(
       (h) =>
-        fold(String(h.id)).includes(q) ||
-        fold(String(h.number)).includes(q) ||
-        fold(h.title).includes(q),
+        h.searchId.includes(q) ||
+        h.searchNum.includes(q) ||
+        h.searchTitle.includes(q),
     );
-  }, [allLocalizedHymns, query]);
+  }, [deferredQuery, indexedHymns]);
+
+  const keyExtractor = useCallback((item: IndexedPickerHymn) => item.id, []);
+  const getItemLayout = useCallback(
+    (_data: ArrayLike<IndexedPickerHymn> | null | undefined, index: number) => ({
+      length: rowHeight,
+      offset: rowHeight * index,
+      index,
+    }),
+    [rowHeight],
+  );
 
   const handleRowPress = useCallback(
     (hymnId: string) => {
@@ -304,77 +412,41 @@ export default function AddHymnsPickerModal({
 
         <View style={[styles.topRule, { backgroundColor: hairline }]} />
 
-        {/* Calm Full-Width Hymn Rows (Zero Micro-Badges) */}
+        {/* Calm Full-Width Hymn Rows (Zero Micro-Badges, O(1) getItemLayout) */}
         <FlatList
           data={filteredHymns}
-          keyExtractor={(item) => String(item.id)}
+          keyExtractor={keyExtractor}
+          getItemLayout={getItemLayout}
+          extraData={selectedIds}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           automaticallyAdjustKeyboardInsets={IS_IOS}
           showsVerticalScrollIndicator={false}
           initialNumToRender={18}
           maxToRenderPerBatch={24}
+          windowSize={9}
+          removeClippedSubviews={false}
           contentContainerStyle={{
             paddingBottom:
               keyboardOverlap > 0
                 ? (IS_IOS ? 24 : keyboardOverlap + 24)
                 : Math.max(insets.bottom, 20) + 16,
           }}
-          ItemSeparatorComponent={() => (
-            <View style={[styles.separator, { backgroundColor: hairline }]} />
+          renderItem={({ item }) => (
+            <PickerHymnRow
+              item={item}
+              included={selectedIds.has(item.id)}
+              rowHeight={rowHeight}
+              isDarkMode={isDarkMode}
+              primaryInk={primaryInk}
+              mutedSub={mutedSub}
+              selectedIconColor={selectedIconColor}
+              unselectedIconColor={unselectedIconColor}
+              hairline={hairline}
+              reduceMotion={reduceMotion}
+              onPress={handleRowPress}
+            />
           )}
-          renderItem={({ item }) => {
-            const hId = String(item.id);
-            const included = selectedIds.has(hId);
-            const numberLabel = hId.startsWith('E')
-              ? `E${item.number}`
-              : String(item.number);
-            return (
-              <Pressable
-                onPress={() => handleRowPress(hId)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: included }}
-                accessibilityLabel={`${numberLabel} ${item.title}`}
-                style={({ pressed }) => [
-                  styles.row,
-                  pressed && {
-                    backgroundColor: isDarkMode
-                      ? 'rgba(255,255,255,0.05)'
-                      : 'rgba(0,0,0,0.035)',
-                  },
-                ]}
-              >
-                <Text
-                  style={[styles.rowNum, { color: mutedSub }]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                >
-                  {numberLabel}
-                </Text>
-
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.rowTitle,
-                    {
-                      color: primaryInk,
-                      ...(included ? fonts.sansSemiBold : fonts.sansRegular),
-                    },
-                  ]}
-                >
-                  {item.title}
-                </Text>
-
-                <PickerCheckIcon
-                  checked={included}
-                  selectedColor={selectedIconColor}
-                  unselectedColor={unselectedIconColor}
-                  reduceMotion={reduceMotion}
-                />
-              </Pressable>
-            );
-          }}
         />
       </View>
     </Modal>
