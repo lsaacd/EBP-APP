@@ -38,6 +38,9 @@ window.EBPAudio = {
     // trimmed (leading + trailing silence) and remuxed with +faststart (v2), so ?v=2
     // busts browser/CDN caches cleanly and tracks start directly on byte 0 (no JS seek).
     const AUDIO_ASSET_REV = 2;
+    // Per-hymn revision bumps for recordings replaced after the Dec 10 v2 batch.
+    // • '459' (Dec 28, 2026): Replaced duplicate #460 audio with authentic #459 "Los Malos Tiempos".
+    const AUDIO_TRACK_REVISIONS = { '459': 3 };
     let shuffleDeck = [];
     let shuffleKey = '';
     let prefetchTimer = null;
@@ -60,8 +63,9 @@ window.EBPAudio = {
       const rawBase = window.EBP_AUDIO_BASE_URL || '/audio/';
       const base = new URL(rawBase.endsWith('/') ? rawBase : `${rawBase}/`, location.origin).href;
       const url = new URL(encodeURIComponent(h.audioFile), base);
-      if (!bypassRev && AUDIO_ASSET_REV > 1 && /^https?:/i.test(rawBase)) {
-        url.searchParams.set('v', String(AUDIO_ASSET_REV));
+      const rev = AUDIO_TRACK_REVISIONS[String(h.id)] ?? AUDIO_ASSET_REV;
+      if (!bypassRev && rev > 1 && /^https?:/i.test(rawBase)) {
+        url.searchParams.set('v', String(rev));
       }
       if (cacheBust && /^https?:/i.test(rawBase)) {
         url.searchParams.set('r', String(cacheBust));

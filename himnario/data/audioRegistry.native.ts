@@ -141,14 +141,19 @@ const TRIMMED_AUDIO_V2_IDS: readonly string[] = [
 ];
 
 /**
- * Per-hymn cache-busting revision numbers (e.g. { '1': 2 }).
+ * Per-hymn cache-busting revision numbers (e.g. { '1': 2, '459': 3 }).
  * When a recording on Cloudflare R2 is replaced/trimmed, bump its revision here
  * and push an OTA update: devices that already downloaded an older revision
  * automatically swap to the new file via offline-audio.ts (throttled to 2 workers).
+ *
+ * Revision 3 overrides:
+ * • '459' (Dec 28, 2026): Replaced duplicate #460 recording with authentic #459
+ *   "Los Malos Tiempos" (+faststart, trailing dead-air trimmed).
  */
-export const AUDIO_REVISIONS: Record<string, number> = Object.fromEntries(
-  TRIMMED_AUDIO_V2_IDS.map(id => [id, 2] as const),
-);
+export const AUDIO_REVISIONS: Record<string, number> = {
+  ...Object.fromEntries(TRIMMED_AUDIO_V2_IDS.map(id => [id, 2] as const)),
+  '459': 3,
+};
 
 /** Current revision number for a hymn's audio recording (defaults to 1). */
 export const getHymnAudioRevision = (hymnId: string): number =>

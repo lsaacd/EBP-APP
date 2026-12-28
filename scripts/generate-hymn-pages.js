@@ -10,6 +10,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const DATA_FILE = path.join(REPO_ROOT, 'docs', 'data', 'hymns-data.js');
 const DOCS_DIR = path.join(REPO_ROOT, 'docs');
 const R2_AUDIO_BASE = 'https://audio.himnarioebp.com/';
+const AUDIO_TRACK_REVISIONS = { '459': 3 };
 const SITE_ORIGIN = 'https://himnarioebp.com';
 const CACHE_VER = '20261223-v64';
 
@@ -114,7 +115,10 @@ function renderPage(hymn, prevHymn, nextHymn) {
   const isChorus = String(hymn.id).startsWith('E');
   const label = isChorus ? `Estribillo ${hymn.number}` : `Himno ${hymn.number}`;
   const fullTitle = `${label} · ${hymn.title}`;
-  const audioUrl = hymn.hasAudio && hymn.audioFile ? `${R2_AUDIO_BASE}${encodeURIComponent(hymn.audioFile)}` : null;
+  const audioRev = AUDIO_TRACK_REVISIONS[String(hymn.id)] || 1;
+  const audioUrl = hymn.hasAudio && hymn.audioFile
+    ? `${R2_AUDIO_BASE}${encodeURIComponent(hymn.audioFile)}${audioRev > 1 ? `?v=${audioRev}` : ''}`
+    : null;
   const seoTitle = `${fullTitle} — Letra${audioUrl ? ' y Audio' : ''} | Himnario El Buen Pastor`;
   const excerpt = cleanExcerpt(hymn.lyrics);
   const metaDescRaw = `Letra${audioUrl ? ' y grabación de audio' : ''} del ${label} «${hymn.title}» del Himnario El Buen Pastor. ${excerpt}`;
