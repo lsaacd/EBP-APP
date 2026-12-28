@@ -56,6 +56,7 @@ import {
   type ReaderFontStyle,
   useTheme,
 } from '../theme/ThemeContext';
+import { formatRepeatMarks } from '../utils/repeatMarks';
 import { fonts } from '../theme/theme';
 import {
   READER_FONT_IDS,
@@ -265,6 +266,7 @@ export default function ProjectorModal({
     readerTextAlign,
     readerAutoFitWidth,
     readerCenterBlock,
+    readerRepeatMarkStyle,
     setReaderFontStyle,
     setReaderBoldText,
     setReaderCustomLayout,
@@ -287,7 +289,15 @@ export default function ProjectorModal({
     stanzas: ProjectorStanza[];
   } | null>(null);
   const activeHymn = overrideHymn?.hymn ?? hymn;
-  const activeStanzas = overrideHymn?.stanzas ?? stanzas;
+  const rawActiveStanzas = overrideHymn?.stanzas ?? stanzas;
+  const activeStanzas = useMemo(
+    () =>
+      rawActiveStanzas.map((st) => ({
+        ...st,
+        text: formatRepeatMarks(st.text, readerRepeatMarkStyle),
+      })),
+    [rawActiveStanzas, readerRepeatMarkStyle],
+  );
 
   const [index, setIndex] = useState(0);
   const [blank, setBlank] = useState(false);

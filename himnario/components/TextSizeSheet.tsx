@@ -40,6 +40,7 @@ import {
   DEFAULT_READER_FONT_STYLE,
   DEFAULT_READER_LETTER_SPACING,
   DEFAULT_READER_MARGIN_OFFSET,
+  DEFAULT_READER_REPEAT_MARK_STYLE,
   DEFAULT_READER_TEXT_ALIGN,
   DEFAULT_READER_VERSE_NUMBER_STYLE,
   DEFAULT_READER_WORD_SPACING,
@@ -173,6 +174,7 @@ export default function TextSizeSheet({
     readerCenterBlock,
     readerVerseNumberStyle,
     readerChorusStyle,
+    readerRepeatMarkStyle,
     resetReaderTypography,
   } = useTheme();
   const { t } = useLanguage();
@@ -469,6 +471,7 @@ export default function TextSizeSheet({
   const hasCustomAccessibility =
     readerBoldText ||
     readerAutoFitWidth ||
+    readerRepeatMarkStyle !== DEFAULT_READER_REPEAT_MARK_STYLE ||
     (readerCustomLayout &&
       (readerLetterSpacing !== DEFAULT_READER_LETTER_SPACING ||
         readerWordSpacing !== DEFAULT_READER_WORD_SPACING ||

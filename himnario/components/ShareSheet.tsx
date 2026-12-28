@@ -50,6 +50,7 @@ import GlassCloseButton from './GlassCloseButton';
 import HymnQrPanel from './HymnQrPanel';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
+import { formatRepeatMarks } from '../utils/repeatMarks';
 import { useLanguage } from '../context/LanguageContext';
 import { fonts } from '../theme/theme';
 import GlassSurface from './GlassSurface';
@@ -85,7 +86,7 @@ export interface ShareSheetProps {
 }
 
 export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' }: ShareSheetProps) {
-  const { theme, isDarkMode } = useTheme();
+  const { theme, isDarkMode, readerRepeatMarkStyle } = useTheme();
   const { t, hymnLanguage } = useLanguage();
   const hymnEn = hymnLanguage === 'en';
   const insets = useSafeAreaInsets();
@@ -149,11 +150,13 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
   const label = `${isChorus ? (hymnEn ? 'Chorus' : 'Estribillo') : (hymnEn ? 'Hymn' : 'Himno')} ${hymn.number}`;
   const publicUrl = `https://himnarioebp.com/hymn/${encodeURIComponent(String(hymn.id))}/`;
   const linkMessage = `${label} · ${hymn.title}\nHimnario El Buen Pastor\n\n${publicUrl}`;
+  const formattedLyrics = formatRepeatMarks(hymn.lyrics || '', readerRepeatMarkStyle);
+  const formattedHymn: ShareableHymn = { ...hymn, lyrics: formattedLyrics };
   const fullLyricsText = [
     `${label} · ${hymn.title}`,
     'Himnario El Buen Pastor',
     '',
-    hymn.lyrics || '',
+    formattedLyrics,
     hymn.author ? `\n${hymnEn ? 'Author' : 'Autor'}: ${hymn.author}` : '',
     hymn.reference ? `${hymnEn ? 'Reference' : 'Referencia'}: ${hymn.reference}` : '',
     `\n${publicUrl}`,
@@ -431,7 +434,7 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
 
   const sheetBody = isPdf ? (
     <View style={styles.pdfInner}>
-      <PdfEditor hymn={hymn} onBack={() => setMode('menu')} onClose={onClose} />
+      <PdfEditor hymn={formattedHymn} onBack={() => setMode('menu')} onClose={onClose} />
     </View>
   ) : mode === 'qr' ? (
     <View style={styles.inner}>

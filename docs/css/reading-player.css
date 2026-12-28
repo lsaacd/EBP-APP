@@ -2092,6 +2092,36 @@ body.dark .cr-layout-preset.is-selected .cr-diag-bar.is-coro {
 .cr-layout-preset.is-selected .cr-diag-bar.is-coro.is-soft {
   opacity: 0.52;
 }
+.cr-diag.cr-diag-repeat {
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  max-width: 66px;
+}
+.cr-diag-repeat-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+}
+.cr-diag-repeat-sym {
+  font: 800 10px/11px var(--font-sans);
+  letter-spacing: -0.02em;
+  color: currentColor;
+  flex-shrink: 0;
+}
+.cr-layout-preset.is-selected .cr-diag-repeat-sym {
+  color: #6e1619;
+}
+body.dark .cr-layout-preset.is-selected .cr-diag-repeat-sym {
+  color: #fdf9f2;
+}
+.cr-diag-repeat-bar {
+  flex: 1;
+  min-width: 14px;
+}
 .cr-layout-preset {
   appearance: none;
   border: 1px solid rgba(23, 18, 17, 0.1);

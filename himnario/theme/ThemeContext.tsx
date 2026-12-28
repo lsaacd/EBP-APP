@@ -11,11 +11,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Appearance, Platform, useColorScheme } from 'react-native';
 import { lightTheme, darkTheme } from './theme';
 import { isValidReaderFontStyle, type ReaderFontStyle } from './fonts';
+import {
+  DEFAULT_READER_REPEAT_MARK_STYLE,
+  isValidRepeatMarkStyle,
+  type ReaderRepeatMarkStyle,
+} from '../utils/repeatMarks';
 
 // Infer the theme type from lightTheme
 type Theme = typeof lightTheme;
 export type AppearanceMode = 'system' | 'light' | 'dark';
-export type { ReaderFontStyle };
+export type { ReaderFontStyle, ReaderRepeatMarkStyle };
+export { DEFAULT_READER_REPEAT_MARK_STYLE };
 
 export const DEFAULT_LINE_HEIGHT_MULTIPLIER = 1.65;
 export const MIN_LINE_HEIGHT_MULTIPLIER = 0.85;
@@ -75,6 +81,8 @@ interface ThemeContextType {
   setReaderVerseNumberStyle: (style: ReaderVerseNumberStyle) => void;
   readerChorusStyle: ReaderChorusStyle;
   setReaderChorusStyle: (style: ReaderChorusStyle) => void;
+  readerRepeatMarkStyle: ReaderRepeatMarkStyle;
+  setReaderRepeatMarkStyle: (style: ReaderRepeatMarkStyle) => void;
   readerLandscapeMode: boolean;
   setReaderLandscapeMode: (enabled: boolean) => void;
   readerLandscapeSide: ReaderLandscapeSide;
@@ -109,6 +117,9 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const [readerChorusStyle, setReaderChorusStyleState] = useState<ReaderChorusStyle>(
     DEFAULT_READER_CHORUS_STYLE,
   );
+  const [readerRepeatMarkStyle, setReaderRepeatMarkStyleState] = useState<ReaderRepeatMarkStyle>(
+    DEFAULT_READER_REPEAT_MARK_STYLE,
+  );
   const [readerLandscapeMode, setReaderLandscapeModeState] = useState<boolean>(
     DEFAULT_READER_LANDSCAPE_MODE,
   );
@@ -142,6 +153,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           'readerCenterBlock',
           'readerVerseNumberStyle',
           'readerChorusStyle',
+          'readerRepeatMarkStyle',
           'readerLandscapeMode',
           'readerLandscapeSide',
         ]);
@@ -160,8 +172,9 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         const storedCenterBlock = entries[12]?.[1];
         const storedVerseNumberStyle = entries[13]?.[1];
         const storedChorusStyle = entries[14]?.[1];
-        const storedLandscapeMode = entries[15]?.[1];
-        const storedLandscapeSide = entries[16]?.[1];
+        const storedRepeatMarkStyle = entries[15]?.[1];
+        const storedLandscapeMode = entries[16]?.[1];
+        const storedLandscapeSide = entries[17]?.[1];
 
         if (storedMode === 'system' || storedMode === 'light' || storedMode === 'dark') {
           setAppearanceModeState(storedMode);
@@ -241,6 +254,9 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
           storedChorusStyle === 'margin'
         ) {
           setReaderChorusStyleState(storedChorusStyle);
+        }
+        if (isValidRepeatMarkStyle(storedRepeatMarkStyle)) {
+          setReaderRepeatMarkStyleState(storedRepeatMarkStyle);
         }
         if (storedLandscapeMode === 'true') {
           setReaderLandscapeModeState(true);
@@ -356,6 +372,11 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
   useEffect(() => {
     if (!isLoaded) return;
+    AsyncStorage.setItem('readerRepeatMarkStyle', readerRepeatMarkStyle).catch(console.error);
+  }, [readerRepeatMarkStyle, isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
     AsyncStorage.setItem('readerLandscapeMode', readerLandscapeMode ? 'true' : 'false').catch(
       console.error,
     );
@@ -468,6 +489,12 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     }
   }, []);
 
+  const setReaderRepeatMarkStyle = useCallback((style: ReaderRepeatMarkStyle) => {
+    if (isValidRepeatMarkStyle(style)) {
+      setReaderRepeatMarkStyleState(style);
+    }
+  }, []);
+
   const setReaderLandscapeMode = useCallback((enabled: boolean) => {
     setReaderLandscapeModeState(Boolean(enabled));
   }, []);
@@ -496,6 +523,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     setReaderCenterBlockState(DEFAULT_READER_CENTER_BLOCK);
     setReaderVerseNumberStyleState(DEFAULT_READER_VERSE_NUMBER_STYLE);
     setReaderChorusStyleState(DEFAULT_READER_CHORUS_STYLE);
+    setReaderRepeatMarkStyleState(DEFAULT_READER_REPEAT_MARK_STYLE);
   }, []);
 
   // ── Memoize theme object so consumers don't re-render on unrelated changes ─
@@ -539,6 +567,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setReaderVerseNumberStyle,
       readerChorusStyle,
       setReaderChorusStyle,
+      readerRepeatMarkStyle,
+      setReaderRepeatMarkStyle,
       readerLandscapeMode,
       setReaderLandscapeMode,
       readerLandscapeSide,
@@ -579,6 +609,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       setReaderVerseNumberStyle,
       readerChorusStyle,
       setReaderChorusStyle,
+      readerRepeatMarkStyle,
+      setReaderRepeatMarkStyle,
       readerLandscapeMode,
       setReaderLandscapeMode,
       readerLandscapeSide,

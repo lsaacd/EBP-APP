@@ -11,7 +11,8 @@
  dialog.addEventListener('close',()=>opener?.focus({preventScroll:true}));
  const label=h=>`${String(h.id).startsWith('E')?'Estribillo':'Himno'} ${h.number}`;
  const publicURL=h=>`https://himnarioebp.com/hymn/${encodeURIComponent(h.id)}/`;
- const text=h=>`${label(h)} · ${h.title}\nHimnario El Buen Pastor\n\n${h.lyrics}${h.author?'\n\nAutor: '+h.author:''}${h.reference?'\nReferencia: '+h.reference:''}\n\n${publicURL(h)}`;
+ const formatLyrics=raw=>{const style=window.EBPApp?.getTypography?.()?.repeatMarkStyle||'slash-colon';return window.EBPCustomizeReading?.formatRepeatMarks?window.EBPCustomizeReading.formatRepeatMarks(raw,style):raw;};
+ const text=h=>`${label(h)} · ${h.title}\nHimnario El Buen Pastor\n\n${formatLyrics(h.lyrics)}${h.author?'\n\nAutor: '+h.author:''}${h.reference?'\nReferencia: '+h.reference:''}\n\n${publicURL(h)}`;
  const filename=h=>`${label(h)} - ${h.title}`.normalize('NFC').replace(/[<>:"/\\|?*\x00-\x1f]/g,'').slice(0,150);
  const iconPaths={
   'Copiar enlace':'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',

@@ -147,8 +147,31 @@
     centerBlock: false,
     verseNumberStyle: 'top',
     chorusStyle: 'match',
+    repeatMarkStyle: 'slash-colon',
     paperTheme: 'ivory',
   });
+
+  const REPEAT_MARK_SYMBOLS = Object.freeze({
+    'slash-colon': '/:/',
+    slashes: '//',
+    colons: '::',
+  });
+
+  const REPEAT_TOKEN_RE =
+    /https?:\/\/|\b(?:coro|chorus)[ \t]*:|\/{3,}|:{3,}|\/:\/|\/\/:|:[ \t]?\/\/|\/\/|::|\/:|:[ \t]?\//gi;
+  const PRESERVE_TOKEN_RE = /^(?:https?:\/\/|\/{3,}|:{3,}|(?:coro|chorus)[ \t]*:)$/i;
+
+  function isValidRepeatMarkStyle(val) {
+    return val === 'slash-colon' || val === 'slashes' || val === 'colons';
+  }
+
+  function formatRepeatMarks(text, style = DEFAULTS.repeatMarkStyle) {
+    if (!text) return text;
+    const sym = REPEAT_MARK_SYMBOLS[style] || REPEAT_MARK_SYMBOLS[DEFAULTS.repeatMarkStyle];
+    return String(text).replace(REPEAT_TOKEN_RE, (tok) =>
+      PRESERVE_TOKEN_RE.test(tok) ? tok : sym,
+    );
+  }
 
   const LIMITS = Object.freeze({
     minSize: 8,
@@ -193,6 +216,10 @@
       chorusMatch: 'Igual',
       chorusCentered: 'Centrado',
       chorusMargin: 'Al margen',
+      repeatMarksLabel: 'REPETICIONES',
+      repeatSlashColon: 'Clásico',
+      repeatSlashes: 'Diagonales',
+      repeatColons: 'Himnario',
       resetBtn: 'Restablecer estilo',
       resetShort: 'Restablecer',
       saveBtn: 'Guardar',
@@ -252,6 +279,10 @@
       chorusMatch: 'Match',
       chorusCentered: 'Centered',
       chorusMargin: 'Left Margin',
+      repeatMarksLabel: 'REPEAT MARKS',
+      repeatSlashColon: 'Classic',
+      repeatSlashes: 'Slashes',
+      repeatColons: 'Hymnal',
       resetBtn: 'Reset Style',
       resetShort: 'Reset',
       saveBtn: 'Save',
@@ -651,6 +682,35 @@
                   </button>
                 </div>
               </div>
+
+              <div class="cr-full-div"></div>
+
+              <div class="cr-layout-block">
+                <span class="cr-eyebrow" id="cr-lbl-repeat-marks">REPETICIONES</span>
+                <div class="cr-layout-cards" id="cr-repeat-marks-seg" role="radiogroup" aria-label="Repeticiones">
+                  <button type="button" class="cr-layout-preset" data-repeat-style="slash-colon" role="radio" aria-checked="true">
+                    <span class="cr-diag cr-diag-sub cr-diag-repeat" aria-hidden="true">
+                      <span class="cr-diag-bar is-soft" style="width:68%"></span>
+                      <span class="cr-diag-repeat-row"><span class="cr-diag-repeat-sym">/:/</span><span class="cr-diag-bar cr-diag-repeat-bar is-coro"></span><span class="cr-diag-repeat-sym">/:/</span></span>
+                    </span>
+                    <span class="cr-layout-lbl" id="cr-lbl-repeat-slash-colon">Clásico</span>
+                  </button>
+                  <button type="button" class="cr-layout-preset" data-repeat-style="slashes" role="radio" aria-checked="false">
+                    <span class="cr-diag cr-diag-sub cr-diag-repeat" aria-hidden="true">
+                      <span class="cr-diag-bar is-soft" style="width:68%"></span>
+                      <span class="cr-diag-repeat-row"><span class="cr-diag-repeat-sym">//</span><span class="cr-diag-bar cr-diag-repeat-bar is-coro"></span><span class="cr-diag-repeat-sym">//</span></span>
+                    </span>
+                    <span class="cr-layout-lbl" id="cr-lbl-repeat-slashes">Diagonales</span>
+                  </button>
+                  <button type="button" class="cr-layout-preset" data-repeat-style="colons" role="radio" aria-checked="false">
+                    <span class="cr-diag cr-diag-sub cr-diag-repeat" aria-hidden="true">
+                      <span class="cr-diag-bar is-soft" style="width:68%"></span>
+                      <span class="cr-diag-repeat-row"><span class="cr-diag-repeat-sym">::</span><span class="cr-diag-bar cr-diag-repeat-bar is-coro"></span><span class="cr-diag-repeat-sym">::</span></span>
+                    </span>
+                    <span class="cr-layout-lbl" id="cr-lbl-repeat-colons">Himnario</span>
+                  </button>
+                </div>
+              </div>
             </div>
 
             <button type="button" class="cr-reset-pill" id="cr-reset">Restablecer estilo</button>
@@ -806,6 +866,17 @@
           draft.chorusStyle = val;
         }
         renderDialog();
+      });
+    });
+
+    // Repeat Marks Visual Diagram Cards (/:/ | // | ::)
+    d.querySelectorAll('#cr-repeat-marks-seg .cr-layout-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.repeatStyle;
+        if (isValidRepeatMarkStyle(val)) {
+          draft.repeatMarkStyle = val;
+          renderDialog();
+        }
       });
     });
 
@@ -969,6 +1040,7 @@
       draft.centerBlock === DEFAULTS.centerBlock &&
       draft.verseNumberStyle === DEFAULTS.verseNumberStyle &&
       draft.chorusStyle === DEFAULTS.chorusStyle &&
+      draft.repeatMarkStyle === DEFAULTS.repeatMarkStyle &&
       draft.paperTheme === defaultPaper
     );
   }
@@ -1015,6 +1087,10 @@
     dialog.querySelector('#cr-lbl-chorus-match').textContent = c.chorusMatch;
     dialog.querySelector('#cr-lbl-chorus-center').textContent = c.chorusCentered;
     dialog.querySelector('#cr-lbl-chorus-margin').textContent = c.chorusMargin;
+    dialog.querySelector('#cr-lbl-repeat-marks').textContent = c.repeatMarksLabel;
+    dialog.querySelector('#cr-lbl-repeat-slash-colon').textContent = c.repeatSlashColon;
+    dialog.querySelector('#cr-lbl-repeat-slashes').textContent = c.repeatSlashes;
+    dialog.querySelector('#cr-lbl-repeat-colons').textContent = c.repeatColons;
     const coroWordEl = dialog.querySelector('#cr-diag-coro-word');
     if (coroWordEl) coroWordEl.textContent = getLang() === 'en' ? 'CHORUS' : 'CORO';
     dialog.querySelector('#cr-reset').textContent = c.resetBtn;
@@ -1064,7 +1140,7 @@
     const previewTitleEl = dialog.querySelector('#cr-preview-title');
     const stanzasWrap = dialog.querySelector('#cr-preview-stanzas');
 
-    const sampleKey = `${lang}|${sample.eyebrow}|${sample.number}|${sample.title}|${sample.stanzas.length}`;
+    const sampleKey = `${lang}|${sample.eyebrow}|${sample.number}|${sample.title}|${sample.stanzas.length}|${draft.repeatMarkStyle}`;
     if (lastSampleKey !== sampleKey) {
       lastSampleKey = sampleKey;
       stanzasWrap.replaceChildren();
@@ -1076,7 +1152,7 @@
         lbl.textContent = st.label;
         const p = document.createElement('p');
         p.className = 'cr-pv-lines';
-        p.textContent = st.text;
+        p.textContent = formatRepeatMarks(st.text, draft.repeatMarkStyle);
         sec.append(lbl, p);
         stanzasWrap.appendChild(sec);
       });
@@ -1122,7 +1198,7 @@
     );
     const previewSampleLines = [];
     sample.stanzas.forEach((st) => {
-      String(st.text || '')
+      formatRepeatMarks(String(st.text || ''), draft.repeatMarkStyle)
         .split('\n')
         .forEach((ln) => {
           const clean = ln.trim();
@@ -1276,6 +1352,11 @@
       btn.classList.toggle('is-selected', selected);
       btn.setAttribute('aria-checked', String(selected));
     });
+    dialog.querySelectorAll('#cr-repeat-marks-seg .cr-layout-preset').forEach((btn) => {
+      const selected = btn.dataset.repeatStyle === draft.repeatMarkStyle;
+      btn.classList.toggle('is-selected', selected);
+      btn.setAttribute('aria-checked', String(selected));
+    });
 
     // Sliders & resettable value pills
     const sizeBlock = dialog.querySelector('#cr-size-block');
@@ -1374,6 +1455,9 @@
         current.chorusStyle === 'center' || current.chorusStyle === 'margin'
           ? current.chorusStyle
           : 'match',
+      repeatMarkStyle: isValidRepeatMarkStyle(current.repeatMarkStyle)
+        ? current.repeatMarkStyle
+        : DEFAULTS.repeatMarkStyle,
       paperTheme: isValidPaperTheme(current.paperTheme) ? current.paperTheme : fallbackPaper,
     };
     fontGridOpen = window.innerWidth >= 860;
@@ -1399,6 +1483,9 @@
     PAPER_THEMES,
     DEFAULTS,
     LIMITS,
+    REPEAT_MARK_SYMBOLS,
+    isValidRepeatMarkStyle,
+    formatRepeatMarks,
     getFont,
     getFontName,
     isValidFont,

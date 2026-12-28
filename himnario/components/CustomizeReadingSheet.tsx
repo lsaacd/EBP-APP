@@ -41,6 +41,7 @@ import {
   DEFAULT_READER_FONT_STYLE,
   DEFAULT_READER_LETTER_SPACING,
   DEFAULT_READER_MARGIN_OFFSET,
+  DEFAULT_READER_REPEAT_MARK_STYLE,
   DEFAULT_READER_TEXT_ALIGN,
   DEFAULT_READER_VERSE_NUMBER_STYLE,
   DEFAULT_READER_WORD_SPACING,
@@ -54,6 +55,7 @@ import {
   MIN_READER_WORD_SPACING,
   type ReaderChorusStyle,
   type ReaderFontStyle,
+  type ReaderRepeatMarkStyle,
   type ReaderTextAlign,
   type ReaderVerseNumberStyle,
   useTheme,
@@ -66,6 +68,7 @@ import {
   getReaderFonts,
 } from '../theme/fonts';
 import { renderWordSpacedLine } from '../utils/wordSpacing';
+import { formatRepeatMarks, REPEAT_MARK_SYMBOLS } from '../utils/repeatMarks';
 import {
   MAX_AUTO_FIT_PHONE_PX,
   MAX_AUTO_FIT_TABLET_PX,
@@ -101,6 +104,7 @@ interface DraftTypography {
   centerBlock: boolean;
   verseNumberStyle: ReaderVerseNumberStyle;
   chorusStyle: ReaderChorusStyle;
+  repeatMarkStyle: ReaderRepeatMarkStyle;
 }
 
 interface SmoothSliderProps {
@@ -217,6 +221,8 @@ export default function CustomizeReadingSheet({
     setReaderVerseNumberStyle,
     readerChorusStyle,
     setReaderChorusStyle,
+    readerRepeatMarkStyle,
+    setReaderRepeatMarkStyle,
   } = useTheme();
   const { t, hymnLanguage } = useLanguage();
   const { reduceMotion } = useAccessibilityPrefs();
@@ -239,6 +245,7 @@ export default function CustomizeReadingSheet({
       centerBlock: readerCenterBlock,
       verseNumberStyle: readerVerseNumberStyle,
       chorusStyle: readerChorusStyle,
+      repeatMarkStyle: readerRepeatMarkStyle,
     }),
     [
       fontSizeMultiplier,
@@ -251,6 +258,7 @@ export default function CustomizeReadingSheet({
       readerFontStyle,
       readerLetterSpacing,
       readerMarginOffset,
+      readerRepeatMarkStyle,
       readerTextAlign,
       readerVerseNumberStyle,
       readerWordSpacing,
@@ -293,6 +301,7 @@ export default function CustomizeReadingSheet({
     setReaderCenterBlock(draft.centerBlock);
     setReaderVerseNumberStyle(draft.verseNumberStyle);
     setReaderChorusStyle(draft.chorusStyle);
+    setReaderRepeatMarkStyle(draft.repeatMarkStyle);
     // Apply master toggle last so setLineHeightMultiplier cannot re-enable it if turned OFF
     setReaderCustomLayout(draft.customLayout);
     setEdits(null);
@@ -312,6 +321,7 @@ export default function CustomizeReadingSheet({
     setReaderFontStyle,
     setReaderLetterSpacing,
     setReaderMarginOffset,
+    setReaderRepeatMarkStyle,
     setReaderTextAlign,
     setReaderVerseNumberStyle,
     setReaderWordSpacing,
@@ -341,6 +351,7 @@ export default function CustomizeReadingSheet({
       centerBlock: DEFAULT_READER_CENTER_BLOCK,
       verseNumberStyle: DEFAULT_READER_VERSE_NUMBER_STYLE,
       chorusStyle: DEFAULT_READER_CHORUS_STYLE,
+      repeatMarkStyle: DEFAULT_READER_REPEAT_MARK_STYLE,
     });
   }, []);
 
@@ -357,7 +368,8 @@ export default function CustomizeReadingSheet({
     !draft.autoFitWidth &&
     !draft.centerBlock &&
     draft.verseNumberStyle === DEFAULT_READER_VERSE_NUMBER_STYLE &&
-    draft.chorusStyle === DEFAULT_READER_CHORUS_STYLE;
+    draft.chorusStyle === DEFAULT_READER_CHORUS_STYLE &&
+    draft.repeatMarkStyle === DEFAULT_READER_REPEAT_MARK_STYLE;
 
   const fontLabel = getReaderFontDisplayName(draft.fontStyle, t);
   const readerFonts = getReaderFonts(draft.fontStyle, draft.boldText);
@@ -447,14 +459,25 @@ export default function CustomizeReadingSheet({
     [hymnLanguage],
   );
   const resolvedPreviewStanzas = useMemo<readonly CustomizePreviewStanza[]>(() => {
-    if (previewStanzas && previewStanzas.length > 0) return previewStanzas;
-    if (previewLines && previewLines.length > 0) {
-      return [{ label: '1', isCoro: false, lines: previewLines }];
-    }
-    return fallbackStanzas;
-  }, [fallbackStanzas, previewLines, previewStanzas]);
+    const base: readonly CustomizePreviewStanza[] =
+      previewStanzas && previewStanzas.length > 0
+        ? previewStanzas
+        : previewLines && previewLines.length > 0
+          ? [{ label: '1', isCoro: false, lines: previewLines }]
+          : fallbackStanzas;
+    return base.map((stanza) => ({
+      ...stanza,
+      lines: stanza.lines.map((line) => formatRepeatMarks(line, draft.repeatMarkStyle)),
+    }));
+  }, [draft.repeatMarkStyle, fallbackStanzas, previewLines, previewStanzas]);
   const autoFitSourceLines = useMemo<readonly (string | AutoFitLineCandidate)[]>(() => {
-    if (allHymnLines && allHymnLines.length > 0) return allHymnLines;
+    if (allHymnLines && allHymnLines.length > 0) {
+      return allHymnLines.map((item) =>
+        typeof item === 'string'
+          ? formatRepeatMarks(item, draft.repeatMarkStyle)
+          : { ...item, text: formatRepeatMarks(item.text, draft.repeatMarkStyle) },
+      );
+    }
     const out: AutoFitLineCandidate[] = [];
     for (const st of resolvedPreviewStanzas) {
       for (const line of st.lines) {
@@ -2042,6 +2065,95 @@ export default function CustomizeReadingSheet({
                 })}
               </View>
             </View>
+
+            <View style={[styles.fullDivider, { backgroundColor: dividerColor }]} />
+
+            {/* Repeat Marks Visual Diagram Cards: /:/ | // | :: */}
+            <View style={styles.layoutBlock}>
+              <Text style={[styles.sliderEyebrow, { color: subtleInk }]}>
+                {t.customizeRepeatMarksLabel}
+              </Text>
+              <View style={styles.layoutCardsRow}>
+                {(
+                  [
+                    { key: 'slash-colon' as const, label: t.customizeRepeatSlashColon },
+                    { key: 'slashes' as const, label: t.customizeRepeatSlashes },
+                    { key: 'colons' as const, label: t.customizeRepeatColons },
+                  ] as const
+                ).map((opt) => {
+                  const selected = draft.repeatMarkStyle === opt.key;
+                  const sym = REPEAT_MARK_SYMBOLS[opt.key];
+                  const symInk = selected ? sacredAccent : theme.onSurface;
+                  const lineInk = selected ? sacredAccent : subtleInk;
+                  const tileBg = selected
+                    ? isDarkMode
+                      ? 'rgba(253,249,242,0.11)'
+                      : 'rgba(110,22,25,0.08)'
+                    : isDarkMode
+                      ? 'rgba(255,255,255,0.05)'
+                      : 'rgba(23,18,17,0.035)';
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      onPress={() => {
+                        Haptics.haptic.selection();
+                        patchDraft({ repeatMarkStyle: opt.key });
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={`${opt.label} ${sym}`}
+                      style={({ pressed }) => [
+                        styles.layoutPresetCard,
+                        {
+                          backgroundColor: tileBg,
+                          borderColor: selected ? sacredAccent : dividerColor,
+                          borderWidth: selected ? 1.75 : StyleSheet.hairlineWidth,
+                          opacity: pressed ? 0.78 : 1,
+                        },
+                      ]}
+                    >
+                      <View style={styles.subDiagram}>
+                        <View style={styles.diagRepeatWrap}>
+                          <View
+                            style={[
+                              styles.diagLine,
+                              { width: '68%', backgroundColor: lineInk, opacity: 0.34 },
+                            ]}
+                          />
+                          <View style={styles.diagRepeatRow}>
+                            <Text style={[styles.diagRepeatSym, { color: symInk }]} numberOfLines={1}>
+                              {sym}
+                            </Text>
+                            <View
+                              style={[
+                                styles.diagLine,
+                                styles.diagRepeatBar,
+                                { backgroundColor: symInk, opacity: selected ? 0.85 : 0.55 },
+                              ]}
+                            />
+                            <Text style={[styles.diagRepeatSym, { color: symInk }]} numberOfLines={1}>
+                              {sym}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.84}
+                        style={[
+                          styles.layoutPresetLabel,
+                          { color: selected ? sacredAccent : theme.onSurface },
+                          selected && fonts.sansSemiBold,
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
           </View>
 
           {/* Full-Width Reset Style Pill Button */}
@@ -2519,5 +2631,28 @@ const styles = StyleSheet.create({
     fontSize: 7.5,
     lineHeight: 9,
     letterSpacing: 0.6,
+  },
+  diagRepeatWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    width: '100%',
+  },
+  diagRepeatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    width: '100%',
+  },
+  diagRepeatSym: {
+    ...fonts.sansBold,
+    fontSize: 10.5,
+    lineHeight: 12,
+    letterSpacing: -0.3,
+  },
+  diagRepeatBar: {
+    flex: 1,
+    minWidth: 14,
   },
 });

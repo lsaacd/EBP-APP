@@ -62,6 +62,7 @@ import {
   type ReaderOrientationMode,
 } from '../../modules/reader-orientation';
 import { DEFAULT_LINE_HEIGHT_MULTIPLIER, useTheme } from '../../theme/ThemeContext';
+import { formatRepeatMarks } from '../../utils/repeatMarks';
 import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../../data/alabanzasEnglish';
 import { fonts } from '../../theme/theme';
@@ -231,6 +232,7 @@ export default function HymnDetail() {
     readerCenterBlock,
     readerVerseNumberStyle,
     readerChorusStyle,
+    readerRepeatMarkStyle,
     readerLandscapeMode,
     setReaderLandscapeMode,
     readerLandscapeSide,
@@ -1043,8 +1045,11 @@ export default function HymnDetail() {
   }, [hymn, addRecent, isFocused, isPreview]);
 
   const stanzas = useMemo(
-    () => (hymn ? parseHymnStanzas(hymn.lyrics, hymnLanguage) : []),
-    [hymn, hymnLanguage],
+    () =>
+      hymn
+        ? parseHymnStanzas(formatRepeatMarks(hymn.lyrics, readerRepeatMarkStyle), hymnLanguage)
+        : [],
+    [hymn, hymnLanguage, readerRepeatMarkStyle],
   );
   const allHymnLineCandidates = useMemo<AutoFitLineCandidate[]>(() => {
     const out: AutoFitLineCandidate[] = [];
@@ -1402,7 +1407,10 @@ export default function HymnDetail() {
     (hymnData: any, options?: { transparentBg?: boolean; syncScroll?: boolean }) => {
       if (!hymnData) return null;
       const localizedPreview = getLocalizedHymn(hymnData, hymnLanguage);
-      const parsedPreviewStanzas = parseHymnStanzas(localizedPreview.lyrics, hymnLanguage);
+      const parsedPreviewStanzas = parseHymnStanzas(
+        formatRepeatMarks(localizedPreview.lyrics, readerRepeatMarkStyle),
+        hymnLanguage,
+      );
       // Non-scrolled underlays always start at y = 0; capping at 5 stanzas overflows any phone/iPad
       // viewport while cutting synchronous preview layout cost in half during fast page turns.
       const previewStanzas = options?.syncScroll
@@ -1603,6 +1611,7 @@ export default function HymnDetail() {
       readerFontStyle,
       readerFonts.title,
       readerLetterSpacing,
+      readerRepeatMarkStyle,
       readerTopPad,
       renderStanzaNode,
       t.appName,

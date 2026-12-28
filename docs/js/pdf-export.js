@@ -248,7 +248,11 @@
   function parseStanzas(h) {
     const stanzas = [];
     let verse = 0;
-    const rawBlocks = String(h?.lyrics || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    const repeatStyle = window.EBPApp?.getTypography?.()?.repeatMarkStyle || 'slash-colon';
+    const rawLyrics = window.EBPCustomizeReading?.formatRepeatMarks
+      ? window.EBPCustomizeReading.formatRepeatMarks(String(h?.lyrics || ''), repeatStyle)
+      : String(h?.lyrics || '');
+    const rawBlocks = rawLyrics.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
     for (const block of rawBlocks) {
       const m = block.match(CORO_RE);
       const chorus = Boolean(m);
