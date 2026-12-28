@@ -19,10 +19,10 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   Share,
   StyleSheet,
   Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -92,7 +92,8 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const travel = Math.max(420, Math.round(windowHeight * 0.82));
-  const pdfHeight = Math.round(windowHeight * 0.92);
+  const safeMaxSheetHeight = Math.max(360, windowHeight - Math.max(insets.top, 44) - 24);
+  const pdfHeight = Math.min(Math.round(windowHeight * 0.90), safeMaxSheetHeight);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [mode, setMode] = useState<'menu' | 'pdf' | 'qr'>('menu');
 
@@ -196,15 +197,15 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
 
   const handleCopyLink = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setStatusMessage(null);
     await Clipboard.setStringAsync(publicUrl);
-    setStatusMessage(t.shareLinkCopiedToast);
     showSuccessToast(t.shareLinkCopiedToast);
   };
 
   const handleCopyLyrics = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setStatusMessage(null);
     await Clipboard.setStringAsync(fullLyricsText);
-    setStatusMessage(t.shareLyricsCopied);
     showSuccessToast(t.toastLyricsCopied);
   };
 
@@ -307,128 +308,154 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
         />
       </View>
 
-          {/* Hymn Preview Card */}
-      <View
-        style={[
-          styles.previewCard,
-          variant === 'player' && styles.playerCard,
-          {
-            backgroundColor: isIOS
-              ? isDarkMode
-                ? 'rgba(255,255,255,0.08)'
-                : 'rgba(255,255,255,0.68)'
-              : isDarkMode
-                ? 'rgba(255,255,255,0.05)'
-                : 'rgba(110,22,25,0.05)',
-            borderColor: isIOS
-              ? isDarkMode
-                ? 'rgba(255,255,255,0.14)'
-                : 'rgba(255,255,255,0.82)'
-              : theme.outlineVariant + '26',
-          },
-        ]}
+      <ScrollView
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.menuScrollContent}
       >
-        <Image source={DEFAULT_COVER} style={variant === 'player' ? styles.playerCover : styles.coverArt} />
-        <View style={[styles.previewTextCol, variant === 'player' && styles.playerText]}>
-          <Text style={[styles.previewBadge, { color: theme.primary }]}>
-            {label.toUpperCase()}
-          </Text>
-          <Text style={[styles.previewTitle, { color: theme.onSurface }]} numberOfLines={2}>
-            {hymn.title}
-          </Text>
-          <Text style={[styles.previewDomain, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
-            himnarioebp.com/hymn/{hymn.id}
-          </Text>
-        </View>
-      </View>
-
-      {/* Status Banner when copied */}
-      {statusMessage && (
+        {/* Sleek Horizontal Hymn Preview Card (never collides with status bar) */}
         <View
           style={[
-            styles.statusBanner,
+            styles.previewCard,
             {
-              backgroundColor: isDarkMode ? '#F8F5F0' : '#1C1C1E',
-              borderColor: isDarkMode
-                ? 'rgba(255,255,255,0.82)'
-                : 'rgba(255,255,255,0.10)',
+              backgroundColor: isIOS
+                ? isDarkMode
+                  ? 'rgba(255,255,255,0.085)'
+                  : 'rgba(255,255,255,0.74)'
+                : isDarkMode
+                  ? 'rgba(255,255,255,0.05)'
+                  : 'rgba(110,22,25,0.05)',
+              borderColor: isIOS
+                ? isDarkMode
+                  ? 'rgba(255,255,255,0.14)'
+                  : 'rgba(255,255,255,0.85)'
+                : theme.outlineVariant + '26',
             },
           ]}
         >
-          <MaterialIcons
-            name="check-circle"
-            size={20}
-            color={isDarkMode ? '#248A3D' : '#30D158'}
+          <Image
+            source={DEFAULT_COVER}
+            style={variant === 'player' ? styles.playerCoverCompact : styles.coverArt}
           />
-          <Text
-            style={[
-              styles.statusText,
-              { color: isDarkMode ? '#141212' : '#FFFFFF' },
-            ]}
-          >
-            {statusMessage}
-          </Text>
+          <View style={styles.previewTextCol}>
+            <Text style={[styles.previewBadge, { color: theme.primary }]}>
+              {label.toUpperCase()}
+            </Text>
+            <Text style={[styles.previewTitle, { color: theme.onSurface }]} numberOfLines={2}>
+              {hymn.title}
+            </Text>
+            <Text style={[styles.previewDomain, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
+              himnarioebp.com/hymn/{hymn.id}
+            </Text>
+          </View>
         </View>
-      )}
 
-      {/* Share Action Rows */}
-      <View style={styles.optionsList}>
-        {options.map((opt) => (
-          <Pressable
-            key={opt.key}
-            android_ripple={{ color: theme.primary + '18' }}
-            style={({ pressed }) => [
-              styles.optionRow,
+        {/* Error-only banner (copy actions use single global toast) */}
+        {statusMessage && (
+          <View
+            style={[
+              styles.statusBanner,
               {
-                backgroundColor: isIOS
-                  ? pressed
-                    ? isDarkMode
-                      ? 'rgba(255,255,255,0.14)'
-                      : 'rgba(255,255,255,0.88)'
-                    : isDarkMode
-                      ? 'rgba(255,255,255,0.085)'
-                      : 'rgba(255,255,255,0.72)'
-                  : theme.surfaceVariants.containerLowest,
-                borderColor: isIOS
-                  ? isDarkMode
-                    ? 'rgba(255,255,255,0.13)'
-                    : 'rgba(255,255,255,0.82)'
-                  : theme.outlineVariant + '22',
+                backgroundColor: isDarkMode ? 'rgba(255,69,58,0.16)' : 'rgba(185,28,28,0.09)',
+                borderColor: isDarkMode
+                  ? 'rgba(255,69,58,0.32)'
+                  : 'rgba(185,28,28,0.20)',
               },
             ]}
-            onPress={opt.onPress}
           >
-            <View style={[styles.optionIconWrap, { backgroundColor: 'transparent' }]}>
-              {opt.iconImage ? (
-                <Image source={opt.iconImage} style={styles.optionIconImg} resizeMode="contain" />
-              ) : (
-                <View style={[styles.optionIconFallback, { backgroundColor: opt.iconBg }]}>
-                  <AppMenuIcon
-                    ios={opt.iosIcon}
-                    android={opt.androidIcon}
-                    size={20}
-                    color={opt.iconColor}
-                  />
-                </View>
-              )}
-            </View>
-            <View style={styles.optionTextCol}>
-              <Text style={[styles.optionTitle, { color: theme.onSurface }]}>
-                {opt.title}
-              </Text>
-              <Text style={[styles.optionSub, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
-                {opt.subtitle}
-              </Text>
-            </View>
             <MaterialIcons
-              name="chevron-right"
-              size={20}
-              color={theme.onSurfaceVariant}
-              style={{ opacity: 0.45 }}
+              name="error-outline"
+              size={18}
+              color={isDarkMode ? '#FF6961' : '#B91C1C'}
             />
-          </Pressable>
-        ))}
-      </View>
+            <Text
+              style={[
+                styles.statusText,
+                { color: isDarkMode ? '#FFD2CF' : '#7F1D1D' },
+              ]}
+            >
+              {statusMessage}
+            </Text>
+          </View>
+        )}
+
+        {/* Inset-Grouped Native Share Action Card */}
+        <View
+          style={[
+            styles.optionsGroup,
+            {
+              backgroundColor: isIOS
+                ? isDarkMode
+                  ? 'rgba(255,255,255,0.085)'
+                  : 'rgba(255,255,255,0.78)'
+                : theme.surfaceVariants.containerLowest,
+              borderColor: isIOS
+                ? isDarkMode
+                  ? 'rgba(255,255,255,0.13)'
+                  : 'rgba(255,255,255,0.85)'
+                : theme.outlineVariant + '22',
+            },
+          ]}
+        >
+          {options.map((opt, idx) => (
+            <React.Fragment key={opt.key}>
+              {idx > 0 && (
+                <View
+                  style={[
+                    styles.optionDivider,
+                    {
+                      backgroundColor: isDarkMode
+                        ? 'rgba(255,255,255,0.10)'
+                        : 'rgba(36,37,31,0.09)',
+                    },
+                  ]}
+                />
+              )}
+              <Pressable
+                android_ripple={{ color: theme.primary + '18' }}
+                style={({ pressed }) => [
+                  styles.optionRow,
+                  pressed && {
+                    backgroundColor: isDarkMode
+                      ? 'rgba(255,255,255,0.08)'
+                      : 'rgba(36,37,31,0.05)',
+                  },
+                ]}
+                onPress={opt.onPress}
+              >
+                <View style={[styles.optionIconWrap, { backgroundColor: 'transparent' }]}>
+                  {opt.iconImage ? (
+                    <Image source={opt.iconImage} style={styles.optionIconImg} resizeMode="contain" />
+                  ) : (
+                    <View style={[styles.optionIconFallback, { backgroundColor: opt.iconBg }]}>
+                      <AppMenuIcon
+                        ios={opt.iosIcon}
+                        android={opt.androidIcon}
+                        size={19}
+                        color={opt.iconColor}
+                      />
+                    </View>
+                  )}
+                </View>
+                <View style={styles.optionTextCol}>
+                  <Text style={[styles.optionTitle, { color: theme.onSurface }]} numberOfLines={1}>
+                    {opt.title}
+                  </Text>
+                  <Text style={[styles.optionSub, { color: theme.onSurfaceVariant }]} numberOfLines={1}>
+                    {opt.subtitle}
+                  </Text>
+                </View>
+                <MaterialIcons
+                  name="chevron-right"
+                  size={19}
+                  color={theme.onSurfaceVariant}
+                  style={{ opacity: 0.42 }}
+                />
+              </Pressable>
+            </React.Fragment>
+          ))}
+        </View>
+      </ScrollView>
     </View>
   );
 
@@ -481,11 +508,12 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
                 stableBackdrop
                 style={[
                   styles.iosSheet,
+                  { maxHeight: safeMaxSheetHeight },
                   isPdf && [styles.pdfSheet, { height: pdfHeight }],
                   {
                     paddingBottom: isPdf
                       ? Math.max(insets.bottom, 16)
-                      : Math.max(insets.bottom, 20) + 12,
+                      : Math.max(insets.bottom, 18) + 10,
                   },
                 ]}
               >
@@ -495,12 +523,13 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
               <View
                 style={[
                   styles.androidSheet,
+                  { maxHeight: safeMaxSheetHeight },
                   isPdf && [styles.pdfSheet, { height: pdfHeight }],
                   {
                     backgroundColor: theme.surfaceVariants.containerLow,
                     paddingBottom: isPdf
                       ? Math.max(insets.bottom, 16)
-                      : Math.max(insets.bottom, 20) + 14,
+                      : Math.max(insets.bottom, 18) + 12,
                   },
                 ]}
               >
@@ -549,11 +578,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   inner: {
-    gap: 14,
+    gap: 12,
+    flexShrink: 1,
+  },
+  menuScrollContent: {
+    gap: 12,
   },
   headerRow: {
     position: 'relative',
-    minHeight: 34,
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -598,29 +631,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    borderRadius: 16,
+    borderRadius: 18,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     gap: 12,
   },
-  playerCard: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    padding: 18,
-  },
-  playerCover: {
-    width: 200,
-    height: 200,
+  playerCoverCompact: {
+    width: 60,
+    height: 60,
     borderRadius: 12,
   },
-  playerText: {
-    flex: 0,
-    alignItems: 'center',
-    gap: 6,
-  },
   coverArt: {
-    width: 52,
-    height: 52,
-    borderRadius: 10,
+    width: 54,
+    height: 54,
+    borderRadius: 11,
   },
   previewTextCol: {
     flex: 1,
@@ -643,48 +667,51 @@ const styles = StyleSheet.create({
   statusBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    minHeight: 48,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderRadius: 14,
+    gap: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
   },
   statusText: {
-    ...fonts.sansSemiBold,
-    fontSize: 15,
+    ...fonts.sansMedium,
+    fontSize: 13.5,
     flex: 1,
   },
-  optionsList: {
-    gap: 8,
+  optionsGroup: {
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  optionDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 56,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 11,
+    paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
     gap: 12,
-    overflow: 'hidden',
   },
   optionIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   optionIconImg: {
-    width: 38,
-    height: 38,
+    width: 34,
+    height: 34,
   },
   optionIconFallback: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },

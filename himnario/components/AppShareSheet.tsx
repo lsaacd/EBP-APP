@@ -141,10 +141,8 @@ export function AppShareContent({
 
   const handleCopyLink = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setStatusMessage(null);
     await Clipboard.setStringAsync(SMART_APP_URL);
-    setStatusMessage(
-      t.shareLinkCopied
-    );
     showSuccessToast(t.toastLinkCopied);
   };
 
@@ -160,7 +158,7 @@ export function AppShareContent({
       iconColor: '#34C759',
       icon: 'sms' as const,
       customImage: isIOS ? IMESSAGE_ICON : undefined,
-      customImageSize: 38,
+      customImageSize: 34,
     },
     {
       key: 'whatsapp',
@@ -170,7 +168,7 @@ export function AppShareContent({
       iconBg: 'transparent',
       iconColor: '#25D366',
       customImage: WHATSAPP_ICON,
-      customImageSize: 38,
+      customImageSize: 34,
     },
     {
       key: 'share-image',
@@ -384,28 +382,28 @@ export function AppShareContent({
         </View>
       )}
 
-      {/* Status Banner when copied */}
+      {/* Error Banner (only when OS share/export fails — copy uses global toast only) */}
       {statusMessage && (
         <View
           style={[
             styles.statusBanner,
             {
-              backgroundColor: isDarkMode ? '#F8F5F0' : '#1C1C1E',
+              backgroundColor: isDarkMode ? 'rgba(255,69,58,0.16)' : 'rgba(185,28,28,0.09)',
               borderColor: isDarkMode
-                ? 'rgba(255,255,255,0.82)'
-                : 'rgba(255,255,255,0.10)',
+                ? 'rgba(255,69,58,0.32)'
+                : 'rgba(185,28,28,0.20)',
             },
           ]}
         >
           <MaterialIcons
-            name="check-circle"
-            size={20}
-            color={isDarkMode ? '#248A3D' : '#30D158'}
+            name="error-outline"
+            size={18}
+            color={isDarkMode ? '#FF6961' : '#B91C1C'}
           />
           <Text
             style={[
               styles.statusText,
-              { color: isDarkMode ? '#141212' : '#FFFFFF' },
+              { color: isDarkMode ? '#FFD2CF' : '#7F1D1D' },
             ]}
           >
             {statusMessage}
@@ -413,68 +411,94 @@ export function AppShareContent({
         </View>
       )}
 
-      {/* Share Action Rows */}
-      <View style={styles.optionsList}>
-        {options.map((opt) => (
-          <Pressable
-            key={opt.key}
-            android_ripple={{ color: theme.primary + '18' }}
-            style={({ pressed }) => [
-              styles.optionRow,
-              {
-                backgroundColor:
-                  pressed && isIOS
-                    ? theme.surfaceVariants.containerHighest
-                    : theme.surfaceVariants.containerLowest,
-                borderColor: theme.outlineVariant + '22',
-                transform: [{ scale: pressed ? 0.985 : 1 }],
-              },
-            ]}
-            onPress={opt.onPress}
-          >
-            <View
-              style={[
-                styles.optionIconWrap,
-                { backgroundColor: opt.iconBg },
+      {/* Inset-Grouped Native Share Action Card */}
+      <View
+        style={[
+          styles.optionsGroup,
+          {
+            backgroundColor: isIOS
+              ? isDarkMode
+                ? 'rgba(255,255,255,0.085)'
+                : 'rgba(255,255,255,0.78)'
+              : theme.surfaceVariants.containerLowest,
+            borderColor: isIOS
+              ? isDarkMode
+                ? 'rgba(255,255,255,0.12)'
+                : 'rgba(255,255,255,0.85)'
+              : theme.outlineVariant + '22',
+          },
+        ]}
+      >
+        {options.map((opt, idx) => (
+          <React.Fragment key={opt.key}>
+            {idx > 0 && (
+              <View
+                style={[
+                  styles.optionDivider,
+                  {
+                    backgroundColor: isDarkMode
+                      ? 'rgba(255,255,255,0.10)'
+                      : 'rgba(36,37,31,0.09)',
+                  },
+                ]}
+              />
+            )}
+            <Pressable
+              android_ripple={{ color: theme.primary + '18' }}
+              style={({ pressed }) => [
+                styles.optionRow,
+                pressed && {
+                  backgroundColor: isDarkMode
+                    ? 'rgba(255,255,255,0.08)'
+                    : 'rgba(36,37,31,0.05)',
+                },
               ]}
+              onPress={opt.onPress}
             >
-              {opt.loading ? (
-                <ActivityIndicator size="small" color={opt.iconColor} />
-              ) : opt.customImage ? (
-                <Image
-                  source={opt.customImage}
-                  style={{
-                    width: opt.customImageSize,
-                    height: opt.customImageSize,
-                  }}
-                  resizeMode="contain"
-                />
-              ) : (
-                <MaterialIcons
-                  name={opt.icon!}
-                  size={22}
-                  color={opt.iconColor}
-                />
-              )}
-            </View>
-            <View style={styles.optionTextCol}>
-              <Text style={[styles.optionTitle, { color: theme.onSurface }]}>
-                {opt.title}
-              </Text>
-              <Text
-                style={[styles.optionSub, { color: theme.onSurfaceVariant }]}
-                numberOfLines={1}
+              <View
+                style={[
+                  styles.optionIconWrap,
+                  { backgroundColor: opt.iconBg },
+                ]}
               >
-                {opt.subtitle}
-              </Text>
-            </View>
-            <MaterialIcons
-              name="chevron-right"
-              size={20}
-              color={theme.onSurfaceVariant}
-              style={{ opacity: 0.45 }}
-            />
-          </Pressable>
+                {opt.loading ? (
+                  <ActivityIndicator size="small" color={opt.iconColor} />
+                ) : opt.customImage ? (
+                  <Image
+                    source={opt.customImage}
+                    style={{
+                      width: opt.customImageSize,
+                      height: opt.customImageSize,
+                    }}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <MaterialIcons
+                    name={opt.icon!}
+                    size={20}
+                    color={opt.iconColor}
+                  />
+                )}
+              </View>
+              <View style={styles.optionTextCol}>
+                <Text style={[styles.optionTitle, { color: theme.onSurface }]} numberOfLines={1}>
+                  {opt.title}
+                </Text>
+                <Text
+                  style={[styles.optionSub, { color: theme.onSurfaceVariant }]}
+                  numberOfLines={1}
+                >
+                  {opt.subtitle}
+                </Text>
+              </View>
+              <MaterialIcons
+                name="chevron-right"
+                size={19}
+                color={theme.onSurfaceVariant}
+                style={{ opacity: 0.42 }}
+              />
+            </Pressable>
+          </React.Fragment>
         ))}
       </View>
     </View>
@@ -542,9 +566,6 @@ export default function AppShareSheet({ visible, onClose }: AppShareSheetProps) 
 
   const sheetContent = (
     <View style={styles.inner}>
-      {/* Grabber */}
-      <View style={styles.grabber} />
-
       {/* Header */}
       <View style={styles.headerRow}>
         <Text style={[styles.headerTitle, { color: theme.onSurface }]}>
@@ -641,19 +662,13 @@ const styles = StyleSheet.create({
   },
   inner: {
     width: '100%',
-    gap: 13,
-  },
-  grabber: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    opacity: 0.35,
+    gap: 11,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginTop: 2,
   },
   headerTitle: {
     ...fonts.bold,
@@ -703,8 +718,8 @@ const styles = StyleSheet.create({
   bannerFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
     gap: 10,
   },
@@ -755,36 +770,39 @@ const styles = StyleSheet.create({
   statusBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    minHeight: 48,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderRadius: 14,
+    gap: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
   },
   statusText: {
-    ...fonts.sansSemiBold,
-    fontSize: 15,
+    ...fonts.sansMedium,
+    fontSize: 13.5,
     flex: 1,
   },
-  optionsList: {
-    gap: 8,
+  optionsGroup: {
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  optionDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 58,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 11,
+    paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
     gap: 12,
-    overflow: 'hidden',
   },
   optionIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
