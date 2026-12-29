@@ -815,8 +815,8 @@ internal struct NativeMusicPlayerRootView: View {
   private func landscapeLayout(size: CGSize, safeInsets: EdgeInsets) -> some View {
     let topPad = max(safeInsets.top, 8)
     let bottomPad = max(safeInsets.bottom, 12)
-    let leftPad = max(safeInsets.left, 22)
-    let rightPad = max(safeInsets.right, 22)
+    let leftPad = max(safeInsets.leading, 22)
+    let rightPad = max(safeInsets.trailing, 22)
     let usableW = max(320, size.width - leftPad - rightPad)
     let usableH = max(180, size.height - topPad - bottomPad - 54)
     let leftColW = floor(usableW * 0.38)
