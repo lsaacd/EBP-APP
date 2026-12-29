@@ -21,9 +21,11 @@ import HomeTabIcon from '../../components/HomeTabIcon';
 import { useTheme } from '../../theme/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
+import { useNowPlaying } from '../../context/NowPlayingContext';
 import { useFriends } from '../../utils/friendsStore';
 import { useNotifications } from '../../utils/notificationsStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import MiniPlayer from '../../components/MiniPlayer';
 
 const SwipeTabs = createSwipeTabsNavigator();
 const Tabs = withLayoutContext<BottomTabNavigationOptions, typeof SwipeTabs.Navigator, TabNavigationState<ParamListBase>, BottomTabNavigationEventMap>(SwipeTabs.Navigator);
@@ -238,13 +240,31 @@ const navStyles = StyleSheet.create({
   },
 });
 
+function isIOS26OrLater(): boolean {
+  if (Platform.OS !== 'ios') return false;
+  return parseInt(String(Platform.Version), 10) >= 26;
+}
+
+function NativeTabAccessoryMiniPlayer() {
+  const placement = NativeTabs.BottomAccessory.usePlacement();
+  return (
+    <MiniPlayer
+      variant="accessory"
+      accessoryPlacement={placement}
+      showWhileExpanded
+    />
+  );
+}
+
 function IOSTabs() {
   const { theme, isDarkMode } = useTheme();
   const { t } = useLanguage();
   const { user } = useAuth();
+  const { currentHymnId } = useNowPlaying();
   const { badgeCount: friendsBadge } = useFriends();
   const { unreadCount: notificationsUnread } = useNotifications();
   const communityBadge = user ? friendsBadge + notificationsUnread : 0;
+  const useBottomAccessory = isIOS26OrLater() && Boolean(currentHymnId);
 
   const activeColor = isDarkMode ? '#ffffff' : theme.primary;
   const inactiveColor = isDarkMode ? '#8e8e93' : '#5c5b52';
@@ -256,7 +276,7 @@ function IOSTabs() {
         default: inactiveColor,
         selected: activeColor,
       }}
-      minimizeBehavior="never"
+      minimizeBehavior={useBottomAccessory ? 'onScrollDown' : 'never'}
       titlePositionAdjustment={{ vertical: -2 }}
       screenListeners={{
         tabPress: () => Haptics.haptic.selection(),
@@ -339,6 +359,12 @@ function IOSTabs() {
           </NativeTabs.Trigger.Badge>
         ) : null}
       </NativeTabs.Trigger>
+
+      {useBottomAccessory ? (
+        <NativeTabs.BottomAccessory>
+          <NativeTabAccessoryMiniPlayer />
+        </NativeTabs.BottomAccessory>
+      ) : null}
     </NativeTabs>
   );
 }

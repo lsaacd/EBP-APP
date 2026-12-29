@@ -1,0 +1,7 @@
+{
+  "name": "native-music-player",
+  "version": "1.0.0",
+  "description": "Native iOS 26 SwiftUI Liquid Glass full-screen Music Player (Portrait & 2-Column Landscape) for Himnario El Buen Pastor",
+  "main": "index.ts",
+  "types": "index.ts"
+}

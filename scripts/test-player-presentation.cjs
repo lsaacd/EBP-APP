@@ -39,6 +39,20 @@ test('landscape-reachable modals declare supportedOrientations to prevent iOS UI
     assert.match(src,/supportedOrientations=/,`${rel} must set supportedOrientations on <Modal>`);
   }
 });
+test('NativeMusicPlayer Expo module and NativeTabs.BottomAccessory wiring stay structurally valid',()=>{
+  const modCfg=JSON.parse(fs.readFileSync(path.resolve(__dirname,'..','himnario/modules/native-music-player/expo-module.config.json'),'utf8'));
+  assert.deepEqual(modCfg.platforms,['ios']);
+  assert.deepEqual(modCfg.ios.modules,['NativeMusicPlayerModule']);
+  const swiftUi=fs.readFileSync(path.resolve(__dirname,'..','himnario/modules/native-music-player/ios/NativeMusicPlayerSwiftUI.swift'),'utf8');
+  assert.match(swiftUi,/#available\(iOS 26\.0, \*\)/);
+  assert.match(swiftUi,/#if compiler\(>=6\.2\)/);
+  assert.match(swiftUi,/GlassEffectContainer/);
+  assert.match(swiftUi,/AVRoutePickerView/);
+  const tabsLayout=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/(tabs)/_layout.tsx'),'utf8');
+  assert.match(tabsLayout,/NativeTabs\.BottomAccessory/);
+  const rootLayout=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/_layout.tsx'),'utf8');
+  assert.match(rootLayout,/usesNativeTabAccessory/);
+});
 function provider(snapshot){let full=false;const opens=[],clears=[];const native={open:(...args)=>{opens.push(args);return Promise.resolve();},clear:()=>{clears.push(true);return Promise.resolve();},subscribe:()=>()=>{},getSnapshot:()=>snapshot};const react={createContext:()=>({Provider:{}}),createElement:(type,props)=>({type,props}),useContext:()=>{},useState:initial=>[initial===false?full:initial,v=>{full=v;}],useEffect:()=>{},useSyncExternalStore:(_,get)=>get()};react.default=react;
 const mod=compile('himnario/context/NowPlayingContext.tsx',{react,'@react-native-async-storage/async-storage':{default:{}},'../utils/haptics':{},'../audio/native-player':{nativePlayer:native,setTrackTitleResolver:()=>{}},'../audio/offline-audio':{refreshOfflineAudio:()=>{}},'./LanguageContext':{useLanguage:()=>({hymnLanguage:'es'})},'../data/alabanzasEnglish':{ALABANZAS_ENGLISH:{}}});
 return {value:()=>mod.NowPlayingProvider({children:null}).props.value,opens,clears,full:()=>full};}

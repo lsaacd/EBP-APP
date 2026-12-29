@@ -1,0 +1,123 @@
+import React from 'react';
+import { Platform, type StyleProp, type ViewStyle } from 'react-native';
+import { requireNativeView, requireOptionalNativeModule } from 'expo';
+
+export interface NativePlayerQueueItem {
+  id: string;
+  number: string;
+  title: string;
+  subtitle: string;
+}
+
+export interface NativePlayerLabels {
+  listen: string;
+  read: string;
+  moreOptions: string;
+  stopAndClose: string;
+  flip180: string;
+  switchToPortrait: string;
+  queueTitle: string;
+  queueCountTemplate: string;
+  playlistShort: string;
+  commentShort: string;
+  projectShort: string;
+  savedOffline: string;
+  downloadOffline: string;
+  playbackSpeed: string;
+  normalSpeed: string;
+  sleepTimer: string;
+  sleepOff: string;
+  sleepEndOfHymn: string;
+  sleepMinutesTemplate: string;
+  sleepHour: string;
+  like: string;
+  dislike: string;
+  favorite: string;
+  share: string;
+  close: string;
+  shuffleNextHint: string;
+  audioUnavailable: string;
+  audioError: string;
+  openOfflineSettings: string;
+  airPlay: string;
+}
+
+export interface NativeMusicPlayerViewProps {
+  style?: StyleProp<ViewStyle>;
+  visible: boolean;
+  hymnId: string;
+  hymnBadge: string;
+  title: string;
+  subtitle: string;
+  creditUrl?: string | null;
+  queueLabel: string;
+  coverUri?: string | null;
+  isPlaying: boolean;
+  isLoading: boolean;
+  audioAvailable: boolean;
+  playbackError?: string | null;
+  isFavorite: boolean;
+  isSavedOffline: boolean;
+  isShuffled: boolean;
+  repeatMode: 'off' | 'all' | 'one';
+  playbackRate: number;
+  myReaction: -1 | 0 | 1;
+  likesCount: number;
+  isAdmin: boolean;
+  dislikesCount: number;
+  sleepMode: 'off' | 'endOfHymn' | 'deadline';
+  sleepRemainingLabel?: string | null;
+  hasPrev: boolean;
+  hasNext: boolean;
+  prevCaption?: string | null;
+  nextCaption?: string | null;
+  positionSec: number;
+  durationSec: number;
+  canRotateOrientation: boolean;
+  queueItems: NativePlayerQueueItem[];
+  labels: NativePlayerLabels;
+  onDismiss?: () => void;
+  onStopAndClose?: () => void;
+  onOpenLyrics?: () => void;
+  onTogglePlayPause?: () => void;
+  onSkipPrev?: (e: { nativeEvent: { silent?: boolean } }) => void;
+  onSkipNext?: (e: { nativeEvent: { silent?: boolean } }) => void;
+  onSeek?: (e: { nativeEvent: { seconds: number } }) => void;
+  onToggleShuffle?: () => void;
+  onCycleRepeat?: () => void;
+  onToggleFavorite?: () => void;
+  onShare?: () => void;
+  onReact?: (e: { nativeEvent: { value: number } }) => void;
+  onOpenPlaylist?: () => void;
+  onOpenComments?: () => void;
+  onOpenProjector?: () => void;
+  onSetPlaybackRate?: (e: { nativeEvent: { rate: number } }) => void;
+  onSleepAction?: (e: { nativeEvent: { actionId: string } }) => void;
+  onOpenOfflineSettings?: () => void;
+  onFlip180?: () => void;
+  onSwitchPortrait?: () => void;
+  onSelectQueueTrack?: (e: { nativeEvent: { id: string } }) => void;
+  onOpenCreditUrl?: (e: { nativeEvent: { url: string } }) => void;
+}
+
+const nativeModule =
+  Platform.OS === 'ios' ? requireOptionalNativeModule('NativeMusicPlayer') : null;
+
+const NativeView: React.ComponentType<NativeMusicPlayerViewProps> | null = nativeModule
+  ? requireNativeView<NativeMusicPlayerViewProps>('NativeMusicPlayer', 'NativeMusicPlayerHostView')
+  : null;
+
+/**
+ * True on iOS native binaries containing the SwiftUI NativeMusicPlayer module (Build #58+).
+ * Safely returns false on Android, Web, and older iOS builds (gracefully falling back to RN UI).
+ */
+export function isNativeMusicPlayerAvailable(): boolean {
+  return Boolean(NativeView);
+}
+
+export function NativeMusicPlayerView(
+  props: NativeMusicPlayerViewProps,
+): React.ReactElement | null {
+  if (!NativeView) return null;
+  return React.createElement(NativeView, props);
+}

@@ -344,6 +344,28 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
     pathname === '/auth-sheet' ||
     pathname === '/about-sheet' ||
     pathname === '/feedback-sheet';
+  const isDirectTabRoute =
+    pathname === '/' ||
+    pathname === '/home' ||
+    pathname === '/(tabs)/home' ||
+    pathname === '/hymns' ||
+    pathname === '/(tabs)/hymns' ||
+    pathname === '/favorites' ||
+    pathname === '/(tabs)/favorites' ||
+    pathname.startsWith('/favorites/playlist/') ||
+    pathname.startsWith('/(tabs)/favorites/') ||
+    pathname === '/community' ||
+    pathname === '/(tabs)/community';
+  const [lastWasTabRoute, setLastWasTabRoute] = useState(isDirectTabRoute);
+  useEffect(() => {
+    if (!isFormSheetOverlay) {
+      setLastWasTabRoute(isDirectTabRoute);
+    }
+  }, [isDirectTabRoute, isFormSheetOverlay]);
+  // On iOS 26+, the 4 main tabs host the mini-player natively via `NativeTabs.BottomAccessory`
+  // (Apple Music UITabAccessory capsule), so hide the floating overlay there to prevent duplicates.
+  const usesNativeTabAccessory =
+    isIOS && isIOS26OrLater() && (isFormSheetOverlay ? lastWasTabRoute : isDirectTabRoute);
   const { reduceTransparency } = useAccessibilityPrefs();
   const isIOSLiquidGlass = isIOSLiquidGlassAvailable() && !reduceTransparency;
   const hasSwiftUIAuthSheet = isIOS && Boolean(getExpoSwiftUI());
@@ -679,8 +701,8 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
         />
       </Stack>
 
-      {/* ── Mini Player — floats above all screens (hidden during Reader Fullscreen Focus & Community Chat composer) ── */}
-      {currentHymnId && (
+      {/* ── Mini Player — floats above pushed screens (on iOS 26+ main tabs use NativeTabs.BottomAccessory) ── */}
+      {currentHymnId && !usesNativeTabAccessory && (
         <View
           pointerEvents={showFullPlayer || readerFullscreen || isCommunityChat ? 'none' : 'auto'}
           accessibilityElementsHidden={showFullPlayer || readerFullscreen || isCommunityChat}

@@ -32,7 +32,6 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { MaterialIcons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
@@ -63,13 +62,24 @@ const HYMN_BY_ID = new Map<string, any>(
   [...hymnsData, ...estribillosData].map((h: any) => [String(h.id), h]),
 );
 
-export default function MiniPlayer({ showWhileExpanded = false, transitionPreview = false }: {
+export default function MiniPlayer({
+  showWhileExpanded = false,
+  transitionPreview = false,
+  variant = 'floating',
+  accessoryPlacement = 'regular',
+}: {
   showWhileExpanded?: boolean;
   /** Noninteractive visual endpoint used while the full player collapses. */
   transitionPreview?: boolean;
+  /** `'accessory'` renders transparently inside Apple's native iOS 26 `NativeTabs.BottomAccessory` capsule. */
+  variant?: 'floating' | 'accessory';
+  /** Placement reported by `NativeTabs.BottomAccessory.usePlacement()` (`'regular' | 'inline'`). */
+  accessoryPlacement?: 'regular' | 'inline';
 }) {
   const android = Platform.OS === 'android';
   const ios = Platform.OS === 'ios';
+  const isAccessory = variant === 'accessory' && ios;
+  const isInlineAccessory = isAccessory && accessoryPlacement === 'inline';
   const [surfaceSize, setSurfaceSize] = useState({ width: 360, height: 72 });
   const [slotWidthState, setSlotWidthState] = useState(210);
   const [menuVisible, setMenuVisible] = useState(false);
@@ -443,21 +453,29 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
   const halfY = dy * lineLength / (2 * surfaceSize.height);
 
   const renderTrackSlot = (item: any, isCenter: boolean) => (
-    <View style={[styles.trackSlotInner, android && { gap: 12 }]}>
+    <View style={[styles.trackSlotInner, android && { gap: 12 }, isInlineAccessory && { gap: 8 }]}>
       <Image
         source={DEFAULT_COVER}
         style={[
           styles.cover,
+          isAccessory && (isInlineAccessory ? styles.coverInlineAccessory : styles.coverAccessory),
           android && { width: 48, height: 48, borderRadius: 12 },
           isCenter && transitionPreview && { opacity: 0 },
         ]}
       />
       <View style={styles.textBlock}>
-        <Text style={[styles.subtitle, { color: subtitleColor }]} numberOfLines={1}>
-          {t.nowPlaying}
-        </Text>
+        {!isInlineAccessory ? (
+          <Text style={[styles.subtitle, { color: subtitleColor }]} numberOfLines={1}>
+            {t.nowPlaying}
+          </Text>
+        ) : null}
         <Text
-          style={[styles.title, android && { fontSize: 20 }, { color: textColor }]}
+          style={[
+            styles.title,
+            isInlineAccessory && styles.titleInlineAccessory,
+            android && { fontSize: 20 },
+            { color: textColor },
+          ]}
           numberOfLines={1}
         >
           {item.title}
@@ -466,13 +484,154 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
     </View>
   );
 
+  const playerInnerRow = (
+    <Pressable
+      disabled={transitionPreview}
+      delayLongPress={360}
+      onLongPress={transitionPreview ? undefined : handleOpenContextMenu}
+      onPress={() => {
+        if (Date.now() < suppressTapUntilRef.current) return;
+        openPlayer(String(hymn.id));
+      }}
+      style={[
+        styles.content,
+        isAccessory && (isInlineAccessory ? styles.contentInlineAccessory : styles.contentAccessory),
+        android && { padding: 12, gap: 12 },
+      ]}
+    >
+      {/* Clipped 3-slot YouTube Music track carousel */}
+      <View
+        style={styles.trackViewport}
+        onLayout={({ nativeEvent: { layout } }) => {
+          if (layout.width <= 0) return;
+          slotWidth.value = layout.width;
+          setSlotWidthState(prev => (Math.abs(prev - layout.width) < 1 ? prev : layout.width));
+        }}
+      >
+        <Animated.View style={[styles.trackStrip, trackStripAnimatedStyle]}>
+          {prevHymn && !transitionPreview && (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.neighborSlot, { left: -slotWidthState, width: slotWidthState }, prevSlotAnimStyle]}
+            >
+              {renderTrackSlot(prevHymn, false)}
+            </Animated.View>
+          )}
+          <Animated.View style={centerSlotAnimStyle}>
+            {renderTrackSlot(hymn, true)}
+          </Animated.View>
+          {nextHymn && !transitionPreview && (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.neighborSlot, { left: slotWidthState, width: slotWidthState }, nextSlotAnimStyle]}
+            >
+              {renderTrackSlot(nextHymn, false)}
+            </Animated.View>
+          )}
+        </Animated.View>
+      </View>
+
+      {/* Controls — Native SF Symbols on iOS */}
+      <View
+        style={[styles.controls, isAccessory && styles.controlsAccessory]}
+        onTouchStart={() => {
+          touchInControls.value = true;
+        }}
+        onTouchEnd={() => {
+          touchInControls.value = false;
+        }}
+        onTouchCancel={() => {
+          touchInControls.value = false;
+        }}
+      >
+        {!isInlineAccessory ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Previous hymn"
+            onPress={event => { event.stopPropagation(); skipPrev(); }}
+            hitSlop={8}
+            style={[styles.skipIconHit, android && { padding: 4 }]}
+          >
+            {android ? (
+              <WebIcon name="previous" color={controlColor} />
+            ) : (
+              <AppMenuIcon
+                ios="backward.fill"
+                android="skip-previous"
+                size={15}
+                containerSize={18}
+                weight="semibold"
+                color={controlColor}
+              />
+            )}
+          </TouchableOpacity>
+        ) : null}
+
+        <TouchableOpacity
+          onPress={event => { event.stopPropagation(); togglePlayPause(); }}
+          accessibilityRole="button"
+          accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+          style={[
+            isAccessory ? styles.playBtnAccessory : styles.playBtn,
+            android && { width: 46, height: 46, borderRadius: 14 },
+            !isAccessory && { backgroundColor: playBtnBg },
+          ]}
+        >
+          {android ? (
+            <WebIcon name={isPlaying ? 'pause' : 'play'} color={playBtnIcon} />
+          ) : (
+            <AppMenuIcon
+              ios={isPlaying ? 'pause.fill' : 'play.fill'}
+              android={isPlaying ? 'pause' : 'play-arrow'}
+              size={isAccessory ? 18 : 16}
+              containerSize={isAccessory ? 20 : 18}
+              weight="bold"
+              color={isAccessory ? textColor : playBtnIcon}
+            />
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Next hymn"
+          onPress={event => { event.stopPropagation(); skipNext(); }}
+          hitSlop={8}
+          style={[styles.skipIconHit, android && { padding: 4 }]}
+        >
+          {android ? (
+            <WebIcon name="next" color={controlColor} />
+          ) : (
+            <AppMenuIcon
+              ios="forward.fill"
+              android="skip-next"
+              size={15}
+              containerSize={18}
+              weight="semibold"
+              color={controlColor}
+            />
+          )}
+        </TouchableOpacity>
+      </View>
+    </Pressable>
+  );
+
   return (
     <>
     <GestureDetector gesture={panGesture}>
       <Animated.View
-        style={[styles.wrapper, ios && styles.iosShadow, android && { paddingHorizontal: 12 }, transitionPreview && { paddingHorizontal: 0 }, pulseAnimatedStyle]}
+        style={[
+          !isAccessory && styles.wrapper,
+          !isAccessory && ios && styles.iosShadow,
+          !isAccessory && android && { paddingHorizontal: 12 },
+          transitionPreview && { paddingHorizontal: 0 },
+          isAccessory && styles.accessoryHost,
+          pulseAnimatedStyle,
+        ]}
       >
-        <View ref={barRef} collapsable={false}>
+        <View ref={barRef} collapsable={false} style={isAccessory ? styles.accessoryInner : undefined}>
+        {isAccessory ? (
+          playerInnerRow
+        ) : (
         <GlassSurface
           stableBackdrop={!ios || transitionPreview}
           style={[
@@ -495,83 +654,9 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
               }} />
             <View pointerEvents="none" style={styles.androidHighlight} />
           </>}
-          {/* Content row */}
-          <Pressable
-            disabled={transitionPreview}
-            delayLongPress={360}
-            onLongPress={transitionPreview ? undefined : handleOpenContextMenu}
-            onPress={() => {
-              if (Date.now() < suppressTapUntilRef.current) return;
-              openPlayer(String(hymn.id));
-            }}
-            style={[styles.content, android && { padding: 12, gap: 12 }]}
-          >
-            {/* Clipped 3-slot YouTube Music track carousel */}
-            <View
-              style={styles.trackViewport}
-              onLayout={({ nativeEvent: { layout } }) => {
-                if (layout.width <= 0) return;
-                slotWidth.value = layout.width;
-                setSlotWidthState(prev => (Math.abs(prev - layout.width) < 1 ? prev : layout.width));
-              }}
-            >
-              <Animated.View style={[styles.trackStrip, trackStripAnimatedStyle]}>
-                {prevHymn && !transitionPreview && (
-                  <Animated.View
-                    pointerEvents="none"
-                    style={[styles.neighborSlot, { left: -slotWidthState, width: slotWidthState }, prevSlotAnimStyle]}
-                  >
-                    {renderTrackSlot(prevHymn, false)}
-                  </Animated.View>
-                )}
-                <Animated.View style={centerSlotAnimStyle}>
-                  {renderTrackSlot(hymn, true)}
-                </Animated.View>
-                {nextHymn && !transitionPreview && (
-                  <Animated.View
-                    pointerEvents="none"
-                    style={[styles.neighborSlot, { left: slotWidthState, width: slotWidthState }, nextSlotAnimStyle]}
-                  >
-                    {renderTrackSlot(nextHymn, false)}
-                  </Animated.View>
-                )}
-              </Animated.View>
-            </View>
-
-            {/* Controls */}
-            <View
-              style={styles.controls}
-              onTouchStart={() => {
-                touchInControls.value = true;
-              }}
-              onTouchEnd={() => {
-                touchInControls.value = false;
-              }}
-              onTouchCancel={() => {
-                touchInControls.value = false;
-              }}
-            >
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Previous hymn" onPress={event => { event.stopPropagation(); skipPrev(); }} hitSlop={8} style={android && { padding: 4 }}>
-                {android ? <WebIcon name="previous" color={controlColor} /> : <MaterialIcons name="skip-previous" size={22} color={controlColor} />}
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={event => { event.stopPropagation(); togglePlayPause(); }}
-                accessibilityRole="button"
-                accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
-                style={[styles.playBtn, android && { width: 46, height: 46, borderRadius: 14 }, { backgroundColor: playBtnBg }]}
-              >
-                {android ? <WebIcon name={isPlaying ? 'pause' : 'play'} color={playBtnIcon} /> : <MaterialIcons
-                  name={isPlaying ? 'pause' : 'play-arrow'}
-                  size={22}
-                  color={playBtnIcon}
-                />}
-              </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Next hymn" onPress={event => { event.stopPropagation(); skipNext(); }} hitSlop={8} style={android && { padding: 4 }}>
-                {android ? <WebIcon name="next" color={controlColor} /> : <MaterialIcons name="skip-next" size={22} color={controlColor} />}
-              </TouchableOpacity>
-            </View>
-          </Pressable>
+          {playerInnerRow}
         </GlassSurface>
+        )}
         </View>
       </Animated.View>
     </GestureDetector>
@@ -735,6 +820,15 @@ const styles = StyleSheet.create({
   wrapper: {
     paddingHorizontal: 20,
   },
+  accessoryHost: {
+    flex: 1,
+    width: '100%',
+    justifyContent: 'center',
+  },
+  accessoryInner: {
+    flex: 1,
+    justifyContent: 'center',
+  },
   container: {
     borderRadius: 16,
   },
@@ -747,6 +841,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     gap: 10,
+  },
+  contentAccessory: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    gap: 10,
+  },
+  contentInlineAccessory: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    gap: 8,
   },
   trackViewport: {
     flex: 1,
@@ -772,6 +876,16 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 8,
   },
+  coverAccessory: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+  },
+  coverInlineAccessory: {
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+  },
   textBlock: {
     flex: 1,
     justifyContent: 'center',
@@ -787,15 +901,35 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginTop: 1,
   },
+  titleInlineAccessory: {
+    fontSize: 14,
+    marginTop: 0,
+  },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
+  controlsAccessory: {
+    gap: 2,
+  },
+  skipIconHit: {
+    width: 30,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   playBtn: {
     width: 34,
     height: 34,
     borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playBtnAccessory: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -63,8 +63,16 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { MenuView } from '@react-native-menu/menu';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Asset } from 'expo-asset';
 import TrackPlayer from 'react-native-track-player';
 import { useRouter } from 'expo-router';
+
+import {
+  isNativeMusicPlayerAvailable,
+  NativeMusicPlayerView,
+  type NativePlayerLabels,
+  type NativePlayerQueueItem,
+} from '../modules/native-music-player';
 
 import MiniPlayer from './MiniPlayer';
 import GlassSurface from './GlassSurface';
@@ -1078,6 +1086,7 @@ function MusicPlayerInner({
   const { width, height } = useWindowDimensions();
   const android = Platform.OS === 'android';
   const ios = Platform.OS === 'ios';
+  const useNativeSwiftUIPlayer = isNativeMusicPlayerAvailable();
   const isLandscape = isLandscapePlayerViewport(width, height);
   const nativeOrientationAvailable = isReaderOrientationSupported();
 
@@ -1112,6 +1121,59 @@ function MusicPlayerInner({
   const [showShareModal, setShowShareModal] = useState(false);
   const [projectorVisible, setProjectorVisible] = useState(false);
   const [queueVisible, setQueueVisible] = useState(false);
+  const [resolvedCoverUri, setResolvedCoverUri] = useState<string | null>(null);
+  const [nativeProgress, setNativeProgress] = useState({ position: 0, duration: 0 });
+
+  // Resolve local cover file URI once for the native SwiftUI MusicPlayer
+  useEffect(() => {
+    if (!useNativeSwiftUIPlayer) return;
+    let cancelled = false;
+    try {
+      const asset = Asset.fromModule(DEFAULT_COVER);
+      if (asset.localUri) {
+        setResolvedCoverUri(asset.localUri);
+      } else {
+        void asset
+          .downloadAsync()
+          .then(() => {
+            if (!cancelled) setResolvedCoverUri(asset.localUri || asset.uri || null);
+          })
+          .catch(() => {
+            if (!cancelled && asset.uri) setResolvedCoverUri(asset.uri);
+          });
+      }
+    } catch {
+      // SwiftUI gracefully renders fallback cover if unavailable
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [useNativeSwiftUIPlayer]);
+
+  // Lightweight 500 ms progress sync for SwiftUI (SwiftUI interpolates smoothly at 60/120 FPS)
+  useEffect(() => {
+    if (!useNativeSwiftUIPlayer || !visible) return;
+    let cancelled = false;
+    let busy = false;
+    const poll = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const val = await TrackPlayer.getProgress();
+        if (!cancelled) setNativeProgress(val);
+      } catch {
+        // Player may still be starting
+      } finally {
+        busy = false;
+      }
+    };
+    void poll();
+    const id = setInterval(() => void poll(), 500);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [useNativeSwiftUIPlayer, visible, currentHymnId]);
 
   // Grace-period buffering spinner: only appear if slow network load takes >450 ms
   useEffect(() => {
@@ -1486,9 +1548,9 @@ function MusicPlayerInner({
     };
   }, [currentId, currentQueueIds, activeData, repeatMode, isShuffled, allHymnsById, displayHymnLang]);
 
-  // Build localized queue rows lazily only when Up Next drawer is visible
+  // Build localized queue rows lazily only when Up Next drawer or native SwiftUI player is visible
   const queueTracks = useMemo<QueueTrackEntry[]>(() => {
-    if (!queueVisible) return [];
+    if (!queueVisible && !(useNativeSwiftUIPlayer && visible)) return [];
     const out: QueueTrackEntry[] = [];
     for (const id of activeQueueIds) {
       const raw = allHymnsById.get(id);
@@ -1505,7 +1567,54 @@ function MusicPlayerInner({
       });
     }
     return out;
-  }, [activeQueueIds, allHymnsById, displayHymnLang, queueVisible]);
+  }, [activeQueueIds, allHymnsById, displayHymnLang, queueVisible, useNativeSwiftUIPlayer, visible]);
+
+  const nativeQueueItems = useMemo<NativePlayerQueueItem[]>(
+    () =>
+      queueTracks.map((item) => ({
+        id: item.id,
+        number: String(item.number),
+        title: item.title,
+        subtitle: item.subtitle,
+      })),
+    [queueTracks],
+  );
+
+  const nativeLabels = useMemo<NativePlayerLabels>(
+    () => ({
+      listen: t.playerTabListen,
+      read: t.playerTabRead,
+      moreOptions: t.playerMoreOptions,
+      stopAndClose: t.playerStopAndClose,
+      flip180: t.playerFlip180,
+      switchToPortrait: t.playerSwitchToPortrait,
+      queueTitle: t.playerQueueTitle,
+      queueCountTemplate: t.playerQueueCount,
+      playlistShort: t.playerPlaylistShort,
+      commentShort: t.playerCommentShort,
+      projectShort: t.playerProjectShort,
+      savedOffline: t.playerSavedOffline,
+      downloadOffline: t.playerDownloadOffline,
+      playbackSpeed: t.playerPlaybackSpeed,
+      normalSpeed: t.player1xNormal,
+      sleepTimer: t.sleepTimerTitle,
+      sleepOff: t.sleepTimerOff,
+      sleepEndOfHymn: t.sleepTimerEndOfHymn,
+      sleepMinutesTemplate: t.sleepTimerMinutes,
+      sleepHour: t.playerSleepHour,
+      like: t.playerLike,
+      dislike: t.playerDislike,
+      favorite: t.playerFavorite,
+      share: t.shareModalTitle,
+      close: t.close,
+      shuffleNextHint: t.playerShuffleNextHint,
+      audioUnavailable: t.audioUnavailable,
+      audioError: t.audioPlaybackError,
+      openOfflineSettings: t.offlineAudioOpenSettings,
+      airPlay: t.playerAirPlay,
+    }),
+    [t],
+  );
 
   // Swipeable artwork track switcher
   const artGap = 20;
@@ -1853,6 +1962,130 @@ function MusicPlayerInner({
     '{n}',
     String(activeQueueIds.length),
   )}`;
+  const creditSubtitle = hymn.audioCredit?.name
+    ? `${hymn.author ? `${hymn.author} · ` : ''}@${hymn.audioCredit.name}`
+    : hymn.author || 'Himnario El Buen Pastor';
+
+  // ── Native iOS 26 SwiftUI Music Player (Build #58+) ────────────────────
+  if (useNativeSwiftUIPlayer) {
+    return (
+      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 100 }]}>
+        <NativeMusicPlayerView
+          style={StyleSheet.absoluteFill}
+          visible={visible}
+          hymnId={currentId}
+          hymnBadge={hymnBadge}
+          title={hymn.title}
+          subtitle={creditSubtitle}
+          creditUrl={hymn.audioCredit?.url ?? null}
+          queueLabel={queueLabel || 'Himnario El Buen Pastor'}
+          coverUri={resolvedCoverUri}
+          isPlaying={isPlaying}
+          isLoading={isLoading}
+          audioAvailable={audioAvailable}
+          playbackError={playbackError ?? null}
+          isFavorite={favActive}
+          isSavedOffline={isSavedOffline}
+          isShuffled={isShuffled}
+          repeatMode={repeatMode}
+          playbackRate={playbackRate}
+          myReaction={hymnSummary.myReaction}
+          likesCount={hymnSummary.likesCount}
+          isAdmin={isAdmin}
+          dislikesCount={
+            typeof hymnSummary.dislikesCount === 'number' ? hymnSummary.dislikesCount : 0
+          }
+          sleepMode={sleepTimer.mode}
+          sleepRemainingLabel={sleepRemainingLabel}
+          hasPrev={hasPrevTrack}
+          hasNext={hasNextTrack}
+          prevCaption={
+            prevHymnItem ? `#${prevHymnItem.number} · ${prevHymnItem.title}` : null
+          }
+          nextCaption={
+            nextHymnItem ? `#${nextHymnItem.number} · ${nextHymnItem.title}` : null
+          }
+          positionSec={nativeProgress.position}
+          durationSec={nativeProgress.duration}
+          canRotateOrientation={nativeOrientationAvailable}
+          queueItems={nativeQueueItems}
+          labels={nativeLabels}
+          onDismiss={finishMinimize}
+          onStopAndClose={() => {
+            clearNowPlaying();
+            onClose();
+          }}
+          onOpenLyrics={handleOpenLyrics}
+          onTogglePlayPause={togglePlayPause}
+          onSkipPrev={(e) => skipPrev({ silent: Boolean(e.nativeEvent?.silent) })}
+          onSkipNext={(e) => skipNext({ silent: Boolean(e.nativeEvent?.silent) })}
+          onSeek={(e) => {
+            const secs = e.nativeEvent?.seconds;
+            if (typeof secs === 'number' && Number.isFinite(secs)) {
+              setNativeProgress((prev) => ({ ...prev, position: secs }));
+              void nativePlayer.seek(secs).catch(() => {});
+            }
+          }}
+          onToggleShuffle={toggleShuffle}
+          onCycleRepeat={cycleRepeat}
+          onToggleFavorite={() => toggleFavorite(String(hymn.id))}
+          onShare={() => setShowShareModal(true)}
+          onReact={(e) => {
+            const val = e.nativeEvent?.value;
+            if (val === 1 || val === -1) reactToHymn(val);
+          }}
+          onOpenPlaylist={() => setPlaylistModalVisible(true)}
+          onOpenComments={handleCommentsTap}
+          onOpenProjector={() => setProjectorVisible(true)}
+          onSetPlaybackRate={(e) => {
+            const rate = e.nativeEvent?.rate;
+            if (typeof rate === 'number' && Number.isFinite(rate)) setPlaybackRate(rate);
+          }}
+          onSleepAction={(e) => {
+            const actionId = e.nativeEvent?.actionId;
+            if (actionId) handleSleepTimerAction(actionId);
+          }}
+          onOpenOfflineSettings={() => {
+            closeFullPlayer();
+            onClose();
+            setTimeout(() => router.push('/settings'), 260);
+          }}
+          onFlip180={() => handleTopMoreAction('flip180')}
+          onSwitchPortrait={() => handleTopMoreAction('portrait')}
+          onSelectQueueTrack={(e) => {
+            const id = e.nativeEvent?.id;
+            if (id) setCurrentHymnId(id, currentQueueIds);
+          }}
+          onOpenCreditUrl={(e) => {
+            const url = e.nativeEvent?.url;
+            if (url) Linking.openURL(url).catch(() => {});
+          }}
+        />
+
+        {/* Child Sheets present cleanly on top of NativeMusicPlayerView */}
+        <ShareSheet
+          variant="player"
+          visible={showShareModal}
+          onClose={() => setShowShareModal(false)}
+          hymn={hymn}
+        />
+
+        <AddToPlaylistModal
+          visible={playlistModalVisible}
+          onClose={() => setPlaylistModalVisible(false)}
+          hymnId={currentId}
+        />
+
+        <ProjectorModal
+          visible={projectorVisible}
+          onClose={() => setProjectorVisible(false)}
+          hymn={hymn}
+          stanzas={projectorStanzas}
+          initialDarkMode={true}
+        />
+      </View>
+    );
+  }
 
   // ── Shared Sub-blocks (reused identically across Portrait & Landscape) ──
 
@@ -1890,13 +2123,12 @@ function MusicPlayerInner({
         </Pressable>
       </GlassSurface>
 
-      {/* Center: Dwell-style `Escuchar | Letra` Liquid Glass Segmented Pill */}
+      {/* Center: Dwell-style `Escuchar | Letra` Segmented Pill (single glass layer, zero double-glass) */}
       <View style={styles.topSegmentWrap}>
         <LiquidGlassSegmented
           items={modeSegments}
           value="listen"
           compact
-          glassTrack
           forceDark
           onChange={(next) => {
             if (next === 'read') {
@@ -1955,19 +2187,6 @@ function MusicPlayerInner({
             : [styles.artStage, { height: artSize }]
         }
       >
-        {/* Subtle warm atmospheric halo behind album art */}
-        <View
-          pointerEvents="none"
-          style={[
-            styles.artGlow,
-            {
-              width: Math.round(artSize * 0.92),
-              height: Math.round(artSize * 0.92),
-              borderRadius: Math.round(artSize * 0.46),
-            },
-          ]}
-        />
-
         {/* Peeking Previous Cover Card */}
         {prevHymn && (
           <Animated.View
@@ -2762,19 +2981,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  artGlow: {
-    position: 'absolute',
-    backgroundColor: 'rgba(185, 28, 28, 0.24)',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#B91C1C',
-        shadowOffset: { width: 0, height: 0 },
-        shadowOpacity: 0.55,
-        shadowRadius: 42,
-      },
-      android: {},
-    }),
-  },
   peekCard: {
     position: 'absolute',
     borderRadius: 18,
@@ -2835,11 +3041,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
-  // Lower controls deck
+  // Lower controls deck — intentional compact spacing (no stretched empty voids)
   lowerDeck: {
     flex: 1,
-    justifyContent: 'space-between',
-    paddingBottom: 2,
+    justifyContent: 'flex-end',
+    gap: 14,
+    paddingBottom: 4,
   },
   lowerDeckLandscape: {
     flex: 0,
