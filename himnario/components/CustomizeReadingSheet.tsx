@@ -700,6 +700,7 @@ export default function CustomizeReadingSheet({
       visible={visible}
       animationType="slide"
       presentationStyle={isIOS ? 'pageSheet' : 'fullScreen'}
+      supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
       onRequestClose={handleCancel}
     >
       <View

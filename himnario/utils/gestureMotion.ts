@@ -34,11 +34,26 @@ export function sheetDismissDurationMs(
   return Math.max(150, Math.min(255, rawMs));
 }
 
-export function miniPlayerFrame(width: number, height: number, bottom: number, android: boolean, measuredHeight?: number) {
+export function miniPlayerFrame(
+  width: number,
+  height: number,
+  bottom: number,
+  android: boolean,
+  measuredHeight?: number,
+  safeLeft = 0,
+  safeRight = 0,
+) {
   'worklet';
   const inset = android ? 12 : 20;
   const miniHeight = measuredHeight ?? (android ? 74 : 57);
-  return { x: inset, y: Math.max(0, height - bottom - miniHeight), width: width - inset * 2, height: miniHeight };
+  const left = safeLeft + inset;
+  const right = safeRight + inset;
+  return {
+    x: left,
+    y: Math.max(0, height - bottom - miniHeight),
+    width: Math.max(120, width - left - right),
+    height: miniHeight,
+  };
 }
 
 export function clampMiniPlayerDrag(

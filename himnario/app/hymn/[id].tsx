@@ -61,6 +61,11 @@ import {
   setReaderOrientationMode,
   type ReaderOrientationMode,
 } from '../../modules/reader-orientation';
+import {
+  getReaderManualOrientation,
+  setReaderManualOrientation,
+  subscribeReaderManualOrientation,
+} from '../../utils/readerOrientationSync';
 import { DEFAULT_LINE_HEIGHT_MULTIPLIER, useTheme } from '../../theme/ThemeContext';
 import { formatRepeatMarks } from '../../utils/repeatMarks';
 import {
@@ -230,7 +235,11 @@ export default function HymnDetail() {
   const insets = useSafeAreaInsets();
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
   const nativeOrientationAvailable = isReaderOrientationSupported();
-  const [manualOrientation, setManualOrientation] = useState<ReaderOrientationMode>('auto');
+  const manualOrientation = useSyncExternalStore(
+    subscribeReaderManualOrientation,
+    getReaderManualOrientation,
+  );
+  const setManualOrientation = setReaderManualOrientation;
   const isNativeLandscape = viewportWidth > viewportHeight;
   const isNativeLandscapePhone = isNativeLandscape && !IS_IPAD;
   const isLandscapeReader = readerLandscapeMode && !isPreview;
@@ -713,7 +722,7 @@ export default function HymnDetail() {
       void setReaderOrientationMode('portrait');
       return;
     }
-    if (showFullPlayer || customizeReadingVisible || shareSheetVisible || playlistModalVisible) {
+    if (customizeReadingVisible || shareSheetVisible || playlistModalVisible) {
       void setReaderOrientationMode('portrait');
       return;
     }
@@ -732,8 +741,8 @@ export default function HymnDetail() {
     nativeOrientationAvailable,
     playlistModalVisible,
     projectorVisible,
+    setManualOrientation,
     shareSheetVisible,
-    showFullPlayer,
   ]);
 
   useEffect(() => {

@@ -90,9 +90,12 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
   const { t, hymnLanguage } = useLanguage();
   const hymnEn = hymnLanguage === 'en';
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
-  const travel = Math.max(420, Math.round(windowHeight * 0.82));
-  const safeMaxSheetHeight = Math.max(360, windowHeight - Math.max(insets.top, 44) - 24);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isCompactLandscape = windowWidth > windowHeight && windowHeight < 520;
+  const travel = Math.max(320, Math.round(windowHeight * 0.82));
+  const safeMaxSheetHeight = isCompactLandscape
+    ? Math.max(260, windowHeight - Math.max(insets.top, 12) - 12)
+    : Math.max(360, windowHeight - Math.max(insets.top, 44) - 24);
   const pdfHeight = Math.min(Math.round(windowHeight * 0.90), safeMaxSheetHeight);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [mode, setMode] = useState<'menu' | 'pdf' | 'qr'>('menu');
@@ -484,6 +487,7 @@ export default function ShareSheet({ visible, onClose, hymn, variant = 'reader' 
       presentationStyle="overFullScreen"
       statusBarTranslucent
       navigationBarTranslucent
+      supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
       onRequestClose={() => (mode !== 'menu' ? setMode('menu') : animateClose())}
     >
       <GestureHandlerRootView style={styles.overlay}>

@@ -592,6 +592,7 @@ export default function AppShareSheet({ visible, onClose }: AppShareSheetProps) 
       presentationStyle="overFullScreen"
       statusBarTranslucent
       navigationBarTranslucent
+      supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
       onRequestClose={animateClose}
     >
       <GestureHandlerRootView style={styles.overlay}>

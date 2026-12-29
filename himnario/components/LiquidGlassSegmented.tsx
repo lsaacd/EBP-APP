@@ -82,6 +82,7 @@ export default function LiquidGlassSegmented<K extends string>({
   onChange,
   compact = false,
   glassTrack = false,
+  forceDark,
 }: {
   items: readonly LiquidSegmentItem<K>[];
   value: K;
@@ -89,8 +90,11 @@ export default function LiquidGlassSegmented<K extends string>({
   compact?: boolean;
   /** Wrap the outer capsule track in a real iOS 26 Liquid Glass surface (ideal over maps). */
   glassTrack?: boolean;
+  /** Force dark translucent Liquid Glass appearance (e.g. inside the dark full-screen MusicPlayer). */
+  forceDark?: boolean;
 }) {
   const { theme, isDarkMode } = useTheme();
+  const dark = forceDark ?? isDarkMode;
   const isIOS = Platform.OS === 'ios';
   const count = Math.max(1, items.length);
   const activeIdx = Math.max(
@@ -182,17 +186,18 @@ export default function LiquidGlassSegmented<K extends string>({
     ],
   }));
 
-  const scheme = isDarkMode ? 'dark' : 'light';
+  const scheme = dark ? 'dark' : 'light';
 
   const AnimatedGlass = getAnimatedGlassView();
-  const mutedText = isDarkMode ? 'rgba(235,235,245,0.68)' : theme.onSurfaceVariant;
+  const activeTextColor = forceDark ? '#FFFFFF' : theme.primary;
+  const mutedText = dark ? 'rgba(235,235,245,0.68)' : theme.onSurfaceVariant;
 
-  const trackBg = isDarkMode
-    ? 'rgba(255,255,255,0.08)'
+  const trackBg = dark
+    ? 'rgba(255,255,255,0.10)'
     : isIOS
       ? 'rgba(110,22,25,0.065)'
       : theme.surfaceVariants.containerLow;
-  const trackBorder = isDarkMode ? 'rgba(255,255,255,0.13)' : 'rgba(110,22,25,0.10)';
+  const trackBorder = dark ? 'rgba(255,255,255,0.16)' : 'rgba(110,22,25,0.10)';
 
   const useNativeGlassTrack = isIOS && glassTrack;
 
@@ -230,7 +235,7 @@ export default function LiquidGlassSegmented<K extends string>({
             styles.thumb,
             styles.fallbackClip,
             {
-              borderColor: isDarkMode ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.9)',
+              borderColor: dark ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.9)',
               borderWidth: StyleSheet.hairlineWidth,
             },
             thumbAnimStyle,
@@ -238,15 +243,15 @@ export default function LiquidGlassSegmented<K extends string>({
         >
           <BlurView
             intensity={65}
-            tint={isDarkMode ? 'light' : 'default'}
+            tint={dark ? 'light' : 'default'}
             style={StyleSheet.absoluteFill}
           />
           <View
             style={[
               StyleSheet.absoluteFill,
               {
-                backgroundColor: isDarkMode
-                  ? 'rgba(255,255,255,0.16)'
+                backgroundColor: dark
+                  ? 'rgba(255,255,255,0.18)'
                   : 'rgba(255,255,255,0.88)',
               },
             ]}
@@ -258,9 +263,9 @@ export default function LiquidGlassSegmented<K extends string>({
           style={[
             styles.thumb,
             {
-              backgroundColor: isDarkMode ? '#38383C' : '#FFFFFF',
+              backgroundColor: dark ? 'rgba(255,255,255,0.22)' : '#FFFFFF',
               borderWidth: StyleSheet.hairlineWidth,
-              borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(110,22,25,0.10)',
+              borderColor: dark ? 'rgba(255,255,255,0.18)' : 'rgba(110,22,25,0.10)',
               elevation: 2,
             },
             thumbAnimStyle,
@@ -272,7 +277,7 @@ export default function LiquidGlassSegmented<K extends string>({
       {items.map((item, idx) => {
         const selected = idx === activeIdx;
         const showCount = item.count !== undefined && item.count !== null && item.count > 0;
-        const segmentColor = selected ? theme.primary : mutedText;
+        const segmentColor = selected ? activeTextColor : mutedText;
         return (
           <Pressable
             key={item.key}
@@ -364,6 +369,7 @@ export default function LiquidGlassSegmented<K extends string>({
       {useNativeGlassTrack ? (
         <GlassSurface
           isInteractive
+          forceDark={forceDark}
           glassEffectStyle="regular"
           intensity={62}
           style={styles.glassTrackCapsule}

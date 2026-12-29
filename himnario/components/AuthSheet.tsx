@@ -2932,6 +2932,7 @@ export function AuthSheet({
       presentationStyle="overFullScreen"
       statusBarTranslucent
       navigationBarTranslucent
+      supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
       onRequestClose={handleBackOrClose}
     >
       <GestureHandlerRootView

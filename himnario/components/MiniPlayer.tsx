@@ -20,6 +20,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -48,6 +49,12 @@ import AppMenuIcon from './AppMenuIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 
 const DEFAULT_COVER = require('../assets/images/EBP_HYMN_COVER.png');
+const ALL_MODAL_ORIENTATIONS: ('portrait' | 'landscape' | 'landscape-left' | 'landscape-right')[] = [
+  'portrait',
+  'landscape',
+  'landscape-left',
+  'landscape-right',
+];
 const SWIPE_SPRING = { damping: 30, stiffness: 360, mass: 0.75, overshootClamping: true };
 
 const ALL_HYMN_AUDIO_IDS = hymnsData.map((h: any) => String(h.id)).filter(hasHymnAudio);
@@ -70,7 +77,8 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
   const barRef = useRef<React.ComponentRef<typeof View>>(null);
   const router = useRouter();
   const pathname = usePathname();
-  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const { theme, isDarkMode } = useTheme();
   const { reduceMotion } = useAccessibilityPrefs();
   const { t, hymnLanguage } = useLanguage();
@@ -201,7 +209,10 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
       );
     }
     const showAt = (bottomOffset: number) => {
-      setMenuBottomOffset(Math.max(84, Math.min(windowHeight - 240, bottomOffset)));
+      const isCompactLandscape = windowWidth > windowHeight && windowHeight < 520;
+      const minBottom = isCompactLandscape ? Math.max(68, insets.bottom + 56) : 84;
+      const maxBottom = Math.max(minBottom, windowHeight - (isCompactLandscape ? 210 : 240));
+      setMenuBottomOffset(Math.max(minBottom, Math.min(maxBottom, bottomOffset)));
       setMenuVisible(true);
     };
     if (barRef.current?.measureInWindow) {
@@ -215,7 +226,7 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
     } else {
       showAt(140);
     }
-  }, [currentHymnId, pulseScale, reduceMotion, transitionPreview, windowHeight]);
+  }, [currentHymnId, insets.bottom, pulseScale, reduceMotion, transitionPreview, windowHeight, windowWidth]);
 
   const handleClosePlayer = useCallback(() => {
     setMenuVisible(false);
@@ -571,6 +582,7 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
       transparent
       animationType="fade"
       statusBarTranslucent
+      supportedOrientations={ALL_MODAL_ORIENTATIONS}
       onRequestClose={() => setMenuVisible(false)}
     >
       <View style={styles.menuBackdrop}>
@@ -583,7 +595,11 @@ export default function MiniPlayer({ showWhileExpanded = false, transitionPrevie
           pointerEvents="box-none"
           style={[
             styles.menuAnchor,
-            { bottom: menuBottomOffset },
+            {
+              bottom: menuBottomOffset,
+              left: Math.max(20, insets.left + 16),
+              right: Math.max(20, insets.right + 16),
+            },
           ]}
         >
           <GlassSurface
