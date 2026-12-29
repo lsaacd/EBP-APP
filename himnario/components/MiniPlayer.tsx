@@ -464,22 +464,41 @@ export default function MiniPlayer({
         ]}
       />
       <View style={styles.textBlock}>
-        {!isInlineAccessory ? (
-          <Text style={[styles.subtitle, { color: subtitleColor }]} numberOfLines={1}>
-            {t.nowPlaying}
-          </Text>
-        ) : null}
-        <Text
-          style={[
-            styles.title,
-            isInlineAccessory && styles.titleInlineAccessory,
-            android && { fontSize: 20 },
-            { color: textColor },
-          ]}
-          numberOfLines={1}
-        >
-          {item.title}
-        </Text>
+        {isAccessory ? (
+          <>
+            <Text
+              style={[
+                styles.titleAccessory,
+                isInlineAccessory && styles.titleInlineAccessory,
+                { color: textColor },
+              ]}
+              numberOfLines={1}
+            >
+              {item.title}
+            </Text>
+            {!isInlineAccessory ? (
+              <Text style={[styles.subtitleAccessory, { color: subtitleColor }]} numberOfLines={1}>
+                {String(item.id).startsWith('E') ? `E${item.number}` : `#${item.number}`} · {t.nowPlaying}
+              </Text>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Text style={[styles.subtitle, { color: subtitleColor }]} numberOfLines={1}>
+              {t.nowPlaying}
+            </Text>
+            <Text
+              style={[
+                styles.title,
+                android && { fontSize: 20 },
+                { color: textColor },
+              ]}
+              numberOfLines={1}
+            >
+              {item.title}
+            </Text>
+          </>
+        )}
       </View>
     </View>
   );
@@ -901,8 +920,18 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginTop: 1,
   },
+  titleAccessory: {
+    ...fonts.sansSemiBold,
+    fontSize: 14.5,
+    letterSpacing: -0.2,
+  },
+  subtitleAccessory: {
+    ...fonts.sansMedium,
+    fontSize: 11.5,
+    marginTop: 1,
+  },
   titleInlineAccessory: {
-    fontSize: 14,
+    fontSize: 13.5,
     marginTop: 0,
   },
   controls: {

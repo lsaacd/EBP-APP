@@ -138,14 +138,34 @@ public final class NativeMusicPlayerHostView: ExpoView {
   public override func layoutSubviews() {
     super.layoutSubviews()
     hostingController?.view.frame = bounds
+    syncHostSafeInsets()
+  }
+
+  public override func safeAreaInsetsDidChange() {
+    super.safeAreaInsetsDidChange()
+    syncHostSafeInsets()
   }
 
   public override func didMoveToWindow() {
     super.didMoveToWindow()
     if window != nil {
       attachHostingControllerIfNeeded()
+      syncHostSafeInsets()
     } else {
       detachHostingController()
+    }
+  }
+
+  private func syncHostSafeInsets() {
+    let insets = window?.safeAreaInsets ?? safeAreaInsets
+    let next = EdgeInsets(
+      top: insets.top,
+      leading: insets.left,
+      bottom: insets.bottom,
+      trailing: insets.right
+    )
+    if model.hostSafeInsets != next {
+      model.hostSafeInsets = next
     }
   }
 

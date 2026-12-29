@@ -81,6 +81,7 @@ internal final class NativeMusicPlayerModel: ObservableObject {
   @Published var progressSyncTimestamp: Date = Date()
 
   @Published var canRotateOrientation: Bool = true
+  @Published var hostSafeInsets: EdgeInsets = EdgeInsets()
   @Published var queueItems: [NativePlayerQueueItem] = []
   @Published var labels: NativePlayerLabels = NativePlayerLabels()
 
