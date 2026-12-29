@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 28, 2026 — iOS `v2.1.0` Native Build #61 (`2.1.0-sdk58-5`, `NativeMusicPlayer` Layout Fix & Dwell Visual Polish)
+
+- **EAS iOS Production Build #61 (`2.1.0`, runtime `2.1.0-sdk58-5`, Xcode 27 / Expo SDK 58) — `FINISHED` & Submitted to TestFlight (`EAS_NO_VCS=1`):**
+  - **Build ID:** `8d87c52d-140b-497e-bf52-7aa3cd0200ce` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/8d87c52d-140b-497e-bf52-7aa3cd0200ce`, commit `c655862`)
+  - **Auto-Submission ID (TestFlight / App Store Connect):** `17fafd47-66ec-4f6c-afe0-7e08e1ce083d` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/submissions/17fafd47-66ec-4f6c-afe0-7e08e1ce083d`) — **do not run manual `eas submit`**.
+  - **Changes on top of Build #60 (commits `088ba54`, `c655862`):**
+    - **Fixed `1.25×` SwiftUI `ZStack` Blowout & Dynamic Island Safe Areas (`NativeMusicPlayerSwiftUI.swift`, `NativeMusicPlayerHostView.swift`, `NativeMusicPlayerModel.swift`):** Moved blurred backdrop out of `ZStack` into a clipped `.background(...)` using `.scaleEffect(1.25)` (zero layout expansion, zero horizontal seam), locked `portraitLayout` & `landscapeLayout` to exact screen bounds, and synced real UIKit `window?.safeAreaInsets` (`hostSafeInsets`) directly so top bars and landscape side insets always clear Dynamic Island & home indicator accurately.
+    - **Dwell-Grade Visual Hierarchy & Accessory Polish (`NativeMusicPlayerSwiftUI.swift`, `MiniPlayer.tsx`):** Upgraded top `⌄`/`•••` circles to luminous `.clear` iOS 26 Liquid Glass over a refined velvet wine-charcoal gradient (`#2C1116` → subtle artwork spotlight → `#120609`), replaced loud opaque pills/circles with soft rimless matte-translucent title circles (`Favorito`, `Compartir`, `En cola`) and bottom single-line pill carousel (`[👍|👎]` w/ burst, `Lista`, `Comentar`, `Proyectar`, `1×`, `moon.zzz`, AirPlay), switched Play/Pause to Apple Music / Dwell's pure containerless white `44pt` glyph, placed the 120 FPS elastic scrubber directly beneath the title, and refined `NativeTabs.BottomAccessory` typography.
+- **Verification:** `tsc --noEmit` (`0`), `eslint` (`0`), `test-player-presentation.cjs` (`7/7`), `test-gesture-motion.cjs` (`15/15`), zero `EdgeInsets.left/right`, and clean Xcode 27 EAS cloud archive + App Store Connect submission (`7m 1s`).
+
 ## December 28, 2026 — iOS `v2.1.0` Native Build #60 (`2.1.0-sdk58-5`, 100% Native SwiftUI iOS 26 `NativeMusicPlayer` + `NativeTabs.BottomAccessory` Mini-Player)
 
 - **EAS iOS Production Build #60 (`2.1.0`, runtime `2.1.0-sdk58-5`, Xcode 27 / Expo SDK 58) — `FINISHED` & Submitted to TestFlight (`EAS_NO_VCS=1`):**
