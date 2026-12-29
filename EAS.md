@@ -1,5 +1,16 @@
 # Native builds and updates
 
+## December 28, 2026 — Landscape MiniPlayer Crash Fix, iOS 26 Liquid Glass MusicPlayer Redesign & 2-Column Sideways Mode (`2.1.0-sdk58-4` iOS OTA)
+
+- **Changes (commit `8706667`):**
+  - **Landscape Modal Crash Fix (`himnario/components/MiniPlayer.tsx`, `ShareSheet.tsx`, `CustomizeReadingSheet.tsx`, `AppShareSheet.tsx`, `AuthSheet.tsx`):** Added `supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}` to every landscape-reachable `<Modal>` (fixing the `UIApplicationInvalidInterfaceOrientationException` crash when holding the MiniPlayer in horizontal reading mode), plus Dynamic Island `insets.left`/`insets.right` and landscape height anchoring on the MiniPlayer popover and `ShareSheet`.
+  - **iOS 26 Liquid Glass MusicPlayer Redesign (`himnario/components/MusicPlayer.tsx`, `LiquidGlassSegmented.tsx`, `context/LanguageContext.tsx`):** Added Dwell-style Liquid Glass top bar (circular `⌄` minimize, centered `Escuchar | Letra` segmented toggle w/ `forceDark`, circular `•••` native Liquid Glass menu w/ Stop & Close, Offline status, and landscape `180°` flip / `Vertical` options), title-adjacent circular Liquid Glass Favorite & Share buttons, single-line horizontally scrollable pill carousel (`[👍|👎]` w/ `LikeSparkBurst`, `Lista`, `Comentar`, `Proyectar`, `0.75×`–`2×` Playback Speed menu, Sleep Timer menu, native AirPlay pill), 120 Hz Apple Music / Dwell elastic hairline scrubber, native SF Symbols transport row, and an in-overlay `En cola` / `Up Next` Liquid Glass queue drawer.
+  - **2-Column Sideways Landscape MusicPlayer (`himnario/app/hymn/[id].tsx`, `utils/readerOrientationSync.ts`, `utils/playerPresentation.ts`, `utils/gestureMotion.ts`, `scripts/test-player-presentation.cjs`, `scripts/test-gesture-motion.cjs`):** Kept horizontal orientation active when opening `MusicPlayer` from a horizontal Hymn Reader, synchronized manual orientation across reader and player, added `expandedLandscapeArtworkFrame` 2-column layout math (left artwork, right controls), and updated `miniPlayerFrame` to honor landscape safe-area insets during cover morphing.
+- **Published:**
+  - **TestFlight SDK 58 `2.1.0` iOS OTA (`--branch production --environment production --platform ios`, `runtimeVersion: "2.1.0-sdk58-4"` — Build #57; `2.0.0-sdk58-1` and `2.1.0-sdk58-1..3` untouched):**
+    - **Update ID:** `01a2bfa2-8f57-78c7-84aa-ef51429c47a4` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/updates/cd01fa5d-2c7c-4220-b8b6-ba38f2f2111c`, group `cd01fa5d-2c7c-4220-b8b6-ba38f2f2111c`, commit `8706667`)
+- **Verification:** `tsc --noEmit` (`0` errors), `eslint` (`0` errors), all `scripts/test-*.cjs` suites passed (`test-player-presentation.cjs` `6/6`, `test-gesture-motion.cjs` `15/15`), `audit-secrets.py` (`0` findings across `3,605` files), and clean Metro iOS export (`2,711` modules, `8.6 MB` HBC, `138` assets).
+
 ## December 28, 2026 — Hymn #459 (*Los Malos Tiempos*) Audio Replacement (`v3`), Hymns/Estribillos Zero-Blackout Uniform 1-Line List & Desktop Projector Fixes (`2.1.0-sdk58-3` iOS OTA #4, `2.0.0-sdk58-1` iOS OTA #15 & Android OTA #11, R2 `hymn_459.m4a`, Pages `v75`)
 
 - **Changes (commits `6c546a9`, `dfcdcb5`, `a4c9092`):**
