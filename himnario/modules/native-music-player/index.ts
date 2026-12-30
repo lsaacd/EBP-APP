@@ -21,6 +21,10 @@ export interface NativePlayerLabels {
   playlistShort: string;
   commentShort: string;
   projectShort: string;
+  repeatShort?: string;
+  repeatOneShort?: string;
+  optionsShort?: string;
+  readAlongShort?: string;
   savedOffline: string;
   downloadOffline: string;
   playbackSpeed: string;

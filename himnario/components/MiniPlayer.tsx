@@ -9,6 +9,7 @@
 import { fonts } from '../theme/theme';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   Platform,
   Pressable,
@@ -98,6 +99,7 @@ export default function MiniPlayer({
     currentQueueIds,
     repeatMode,
     isPlaying,
+    isLoading,
     showFullPlayer,
     togglePlayPause,
     skipNext,
@@ -478,7 +480,10 @@ export default function MiniPlayer({
             </Text>
             {!isInlineAccessory ? (
               <Text style={[styles.subtitleAccessory, { color: subtitleColor }]} numberOfLines={1}>
-                {String(item.id).startsWith('E') ? `E${item.number}` : `#${item.number}`} · {t.nowPlaying}
+                {String(item.id).startsWith('E') ? `E${item.number}` : `#${item.number}`} ·{' '}
+                {item.audioCredit?.name
+                  ? `@${item.audioCredit.name}`
+                  : item.author || 'Himnario El Buen Pastor'}
               </Text>
             ) : null}
           </>
@@ -563,7 +568,7 @@ export default function MiniPlayer({
           touchInControls.value = false;
         }}
       >
-        {!isInlineAccessory ? (
+        {!isAccessory ? (
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Previous hymn"
@@ -596,7 +601,9 @@ export default function MiniPlayer({
             !isAccessory && { backgroundColor: playBtnBg },
           ]}
         >
-          {android ? (
+          {isLoading ? (
+            <ActivityIndicator size="small" color={isAccessory ? textColor : playBtnIcon} />
+          ) : android ? (
             <WebIcon name={isPlaying ? 'pause' : 'play'} color={playBtnIcon} />
           ) : (
             <AppMenuIcon
@@ -610,26 +617,28 @@ export default function MiniPlayer({
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Next hymn"
-          onPress={event => { event.stopPropagation(); skipNext(); }}
-          hitSlop={8}
-          style={[styles.skipIconHit, android && { padding: 4 }]}
-        >
-          {android ? (
-            <WebIcon name="next" color={controlColor} />
-          ) : (
-            <AppMenuIcon
-              ios="forward.fill"
-              android="skip-next"
-              size={15}
-              containerSize={18}
-              weight="semibold"
-              color={controlColor}
-            />
-          )}
-        </TouchableOpacity>
+        {!isInlineAccessory ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Next hymn"
+            onPress={event => { event.stopPropagation(); skipNext(); }}
+            hitSlop={8}
+            style={[styles.skipIconHit, android && { padding: 4 }]}
+          >
+            {android ? (
+              <WebIcon name="next" color={controlColor} />
+            ) : (
+              <AppMenuIcon
+                ios="forward.fill"
+                android="skip-next"
+                size={15}
+                containerSize={18}
+                weight="semibold"
+                color={controlColor}
+              />
+            )}
+          </TouchableOpacity>
+        ) : null}
       </View>
     </Pressable>
   );

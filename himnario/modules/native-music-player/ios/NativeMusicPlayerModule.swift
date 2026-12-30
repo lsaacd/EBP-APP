@@ -20,6 +20,10 @@ internal struct NativePlayerLabelsRecord: Record {
   @Field var playlistShort: String = "Lista"
   @Field var commentShort: String = "Comentar"
   @Field var projectShort: String = "Proyectar"
+  @Field var repeatShort: String = "Repetir"
+  @Field var repeatOneShort: String = "Repetir 1"
+  @Field var optionsShort: String = "Opciones"
+  @Field var readAlongShort: String = "Letra"
   @Field var savedOffline: String = "Disponible sin conexión"
   @Field var downloadOffline: String = "Audio sin conexión"
   @Field var playbackSpeed: String = "Velocidad"
@@ -217,6 +221,10 @@ public final class NativeMusicPlayerModule: Module {
           playlistShort: rec.playlistShort,
           commentShort: rec.commentShort,
           projectShort: rec.projectShort,
+          repeatShort: rec.repeatShort,
+          repeatOneShort: rec.repeatOneShort,
+          optionsShort: rec.optionsShort,
+          readAlongShort: rec.readAlongShort,
           savedOffline: rec.savedOffline,
           downloadOffline: rec.downloadOffline,
           playbackSpeed: rec.playbackSpeed,

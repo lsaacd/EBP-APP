@@ -48,6 +48,10 @@ test('NativeMusicPlayer Expo module and NativeTabs.BottomAccessory wiring stay s
   assert.match(swiftUi,/#if compiler\(>=6\.2\)/);
   assert.match(swiftUi,/GlassEffectContainer/);
   assert.match(swiftUi,/AVRoutePickerView/);
+  assert.match(swiftUi,/func bottomActionDock\(/);
+  assert.match(swiftUi,/func centeredActionPillsRow\(/);
+  assert.match(swiftUi,/"text\.quote"/);
+  assert.doesNotMatch(swiftUi,/actionPillCarousel/);
   const tabsLayout=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/(tabs)/_layout.tsx'),'utf8');
   assert.match(tabsLayout,/NativeTabs\.BottomAccessory/);
   const rootLayout=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/_layout.tsx'),'utf8');

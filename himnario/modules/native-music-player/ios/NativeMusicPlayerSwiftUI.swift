@@ -29,16 +29,16 @@ private struct PlayerGlassContainer<Content: View>: View {
 }
 
 private extension View {
-  /// Top-bar luminous iOS 26 circular Liquid Glass (matches Dwell's crisp top `⌄` and `•••` buttons).
+  /// Calm dark obsidian iOS 26 circular Liquid Glass (matches Dwell's poised `⌄` and `•••` buttons without chalky halo).
   @ViewBuilder
   func playerTopGlassCircle(tint: Color? = nil, interactive: Bool = true) -> some View {
     if #available(iOS 26.0, *) {
 #if compiler(>=6.2)
       self
         .background(
-          Circle().fill(tint?.opacity(0.28) ?? Color.white.opacity(0.06))
+          Circle().fill(tint?.opacity(0.30) ?? Color.black.opacity(0.28))
         )
-        .glassEffect(Glass.clear.interactive(interactive).tint(tint?.opacity(0.32)), in: Circle())
+        .glassEffect(Glass.clear.interactive(interactive).tint(tint?.opacity(0.24) ?? Color.black.opacity(0.22)), in: Circle())
 #else
       self.fallbackGlassCircle(tint: tint)
 #endif
@@ -52,16 +52,16 @@ private extension View {
     self
       .background(
         Circle()
-          .fill(active ? Color.white.opacity(0.18) : Color.white.opacity(0.09))
+          .fill(active ? Color.white.opacity(0.18) : Color.white.opacity(0.08))
       )
   }
 
-  /// Calm rimless matte-translucent capsule for bottom single-line carousel pills (matches Dwell's narrator/ambient pills).
+  /// Calm rimless matte-translucent capsule for centered action pills (matches Dwell's narrator/ambient pills).
   func playerSoftCapsule(tint: Color? = nil) -> some View {
     self
       .background(
         Capsule()
-          .fill(tint?.opacity(0.38) ?? Color.white.opacity(0.095))
+          .fill(tint?.opacity(0.38) ?? Color.white.opacity(0.085))
       )
   }
 
@@ -69,9 +69,9 @@ private extension View {
     self
       .background(
         Circle()
-          .fill(tint?.opacity(0.36) ?? Color.white.opacity(0.10))
+          .fill(tint?.opacity(0.34) ?? Color.white.opacity(0.085))
       )
-      .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.6))
+      .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
   }
 
   @ViewBuilder
@@ -278,7 +278,7 @@ private struct NativeCoverArtImage: View {
         Image(uiImage: img)
           .resizable()
           .aspectRatio(contentMode: .fit)
-          .background(Color(red: 0.11, green: 0.10, blue: 0.11))
+          .background(Color(red: 0.065, green: 0.060, blue: 0.068))
       } else {
         ZStack {
           LinearGradient(
@@ -333,16 +333,11 @@ private struct NativeElasticScrubber: View {
     if let rem = model.sleepRemainingLabel, !rem.isEmpty {
       return "☾ \(rem)"
     }
-    if abs(model.playbackRate - 1.0) >= 0.01 {
-      let rateText = formatRate(model.playbackRate)
-      return model.hymnBadge.isEmpty ? rateText : "\(model.hymnBadge) · \(rateText)"
-    }
-    return model.hymnBadge
+    return ""
   }
 
   private var highlightCenter: Bool {
-    (model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true))
-      || abs(model.playbackRate - 1.0) >= 0.01
+    model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
   }
 
   var body: some View {
@@ -367,25 +362,28 @@ private struct NativeElasticScrubber: View {
         ? (showRemaining ? "-\(formatClock(remaining))" : formatClock(duration))
         : "0:00"
 
-      VStack(spacing: compact ? 5 : 8) {
+      VStack(spacing: compact ? 5 : 7) {
         GeometryReader { barGeo in
           let barW = max(1, barGeo.size.width)
-          let barH: CGFloat = isScrubbing ? 10 : 5.5
+          let barH: CGFloat = isScrubbing ? 8.5 : 3.5
+          let fillW: CGFloat = ratio > 0.002 ? max(barH, barW * CGFloat(ratio)) : (isScrubbing ? barH : 0)
 
           ZStack(alignment: .leading) {
             Capsule()
-              .fill(Color.white.opacity(isScrubbing ? 0.24 : 0.16))
+              .fill(Color.white.opacity(isScrubbing ? 0.24 : 0.15))
               .frame(height: barH)
 
-            Capsule()
-              .fill(Color.white.opacity(isScrubbing ? 0.96 : 0.68))
-              .frame(width: max(barH, barW * CGFloat(ratio)), height: barH)
-              .shadow(
-                color: isScrubbing ? Color.white.opacity(0.35) : .clear,
-                radius: 6,
-                x: 0,
-                y: 0
-              )
+            if fillW > 0 {
+              Capsule()
+                .fill(Color.white.opacity(isScrubbing ? 0.96 : 0.72))
+                .frame(width: fillW, height: barH)
+                .shadow(
+                  color: isScrubbing ? Color.white.opacity(0.32) : .clear,
+                  radius: 6,
+                  x: 0,
+                  y: 0
+                )
+            }
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
           .contentShape(Rectangle())
@@ -424,20 +422,20 @@ private struct NativeElasticScrubber: View {
               }
           )
         }
-        .frame(height: compact ? 20 : 24)
+        .frame(height: compact ? 18 : 22)
         .opacity(model.audioAvailable ? 1 : 0.4)
 
         HStack {
           Text(formatClock(livePos))
-            .font(.system(size: 12.5, weight: .regular).monospacedDigit())
-            .foregroundColor(isScrubbing ? .white : .white.opacity(0.55))
+            .font(.system(size: 12, weight: .regular).monospacedDigit())
+            .foregroundColor(isScrubbing ? .white : .white.opacity(0.48))
 
           Spacer(minLength: 8)
 
           if !centerCaption.isEmpty {
             Text(centerCaption)
-              .font(.system(size: 12.5, weight: highlightCenter ? .semibold : .regular).monospacedDigit())
-              .foregroundColor(highlightCenter ? kSoftCoral : .white.opacity(0.52))
+              .font(.system(size: 12, weight: highlightCenter ? .semibold : .regular).monospacedDigit())
+              .foregroundColor(highlightCenter ? kSoftCoral : .white.opacity(0.40))
               .lineLimit(1)
           }
 
@@ -448,8 +446,8 @@ private struct NativeElasticScrubber: View {
             showRemaining.toggle()
           } label: {
             Text(rightLabel)
-              .font(.system(size: 12.5, weight: .regular).monospacedDigit())
-              .foregroundColor(isScrubbing ? .white : .white.opacity(0.55))
+              .font(.system(size: 12, weight: .regular).monospacedDigit())
+              .foregroundColor(isScrubbing ? .white : .white.opacity(0.48))
           }
           .buttonStyle(.plain)
         }
@@ -732,43 +730,43 @@ internal struct NativeMusicPlayerRootView: View {
     }
   }
 
-  // MARK: - Velvety Sacred Ink Atmospheric Backdrop (Zero muddy brown, zero seam)
+  // MARK: - Deep Midnight Obsidian-Wine Backdrop (Dwell contrast, zero muddy brown)
 
   private func atmosphericBackdrop(size: CGSize) -> some View {
     ZStack {
       LinearGradient(
         colors: [
-          Color(red: 0.175, green: 0.072, blue: 0.090), // Deep wine-charcoal under Dynamic Island
-          Color(red: 0.245, green: 0.090, blue: 0.112), // Warm velvet heart behind artwork
-          Color(red: 0.145, green: 0.058, blue: 0.074), // Calm lower deck
-          Color(red: 0.075, green: 0.032, blue: 0.044), // Deep quiet obsidian edge
+          Color(red: 0.095, green: 0.044, blue: 0.058), // Deep velvet obsidian-plum under Dynamic Island
+          Color(red: 0.135, green: 0.054, blue: 0.072), // Quiet burgundy glow behind artwork
+          Color(red: 0.066, green: 0.030, blue: 0.042), // Serene lower deck
+          Color(red: 0.036, green: 0.018, blue: 0.026), // Deep obsidian dock floor
         ],
         startPoint: .top,
         endPoint: .bottom
       )
 
-      // Soft luminous spotlight behind the artwork (Dwell-style atmospheric depth)
+      // Subtle atmospheric halo centered behind the artwork
       RadialGradient(
         colors: [
-          Color(red: 0.42, green: 0.15, blue: 0.19).opacity(0.42),
-          Color(red: 0.28, green: 0.10, blue: 0.13).opacity(0.16),
+          Color(red: 0.34, green: 0.11, blue: 0.15).opacity(0.20),
+          Color(red: 0.20, green: 0.07, blue: 0.10).opacity(0.08),
           Color.clear,
         ],
-        center: UnitPoint(x: 0.5, y: 0.31),
-        startRadius: 20,
-        endRadius: max(size.width, size.height) * 0.54
+        center: UnitPoint(x: 0.5, y: 0.30),
+        startRadius: 24,
+        endRadius: max(size.width, size.height) * 0.52
       )
 
-      // Subtle blurred cover tint wash (visual scale only — never inflates layout!)
+      // Whisper-subtle blurred cover tint (visual only — zero milky wash)
       if let img = NativeCoverImageCache.shared.image(for: model.coverUri) {
         Image(uiImage: img)
           .resizable()
           .aspectRatio(contentMode: .fill)
           .frame(width: size.width, height: size.height)
           .scaleEffect(1.3)
-          .blur(radius: 90)
-          .saturation(1.15)
-          .opacity(0.12)
+          .blur(radius: 95)
+          .saturation(1.1)
+          .opacity(0.05)
           .clipped()
           .allowsHitTesting(false)
       }
@@ -777,18 +775,18 @@ internal struct NativeMusicPlayerRootView: View {
     .clipped()
   }
 
-  // MARK: - Portrait Layout (Exact Dwell Aesthetic Flow: Top → Art → Title+3 Circles → Scrubber → Play → 1-Line Pill Carousel)
+  // MARK: - Portrait Layout (Exact Dwell Flow: Minimal Top → Commanding Art → Title+3 Circles → Scrubber → Transport → Centered Pills → 4-Col Dock)
 
   private func portraitLayout(size: CGSize, safeInsets: EdgeInsets) -> some View {
     let topPad = max(safeInsets.top, 20)
-    let bottomPad = max(safeInsets.bottom, 16)
+    let bottomPad = max(safeInsets.bottom, 14)
     let usableH = max(460, size.height - topPad - bottomPad)
     let errorReserve: CGFloat = model.playbackError != nil ? 52 : 0
-    // Poised Dwell hero square (~300pt on iPhone 16 Pro, ~46pt serene side margins)
+    // Commanding Dwell hero square (~329pt on 393pt iPhone 16 Pro, up to 340pt on Pro Max)
     let artSide = min(
-      size.width - 88,
-      max(180, usableH - 368 - errorReserve),
-      308
+      size.width - 64,
+      max(196, usableH - 418 - errorReserve),
+      340
     )
 
     return VStack(spacing: 0) {
@@ -796,34 +794,40 @@ internal struct NativeMusicPlayerRootView: View {
         .padding(.top, topPad + 6)
         .padding(.horizontal, 20)
 
-      Spacer(minLength: 18)
+      Spacer(minLength: 14)
 
       artworkStage(side: artSide, clipToColumn: false, columnWidth: size.width)
 
-      Spacer(minLength: 22)
+      Spacer(minLength: 18)
 
       VStack(spacing: 0) {
         errorBannerView()
 
-        // 1. Title + Author + 3 soft rimless circles (Favorito · Compartir · En cola)
+        // 1. Single-Line Title + Author + 3 soft rimless circles (Favorito · Compartir · En cola)
         titleAndQuickActionsRow(isLandscape: false)
           .padding(.horizontal, 24)
-          .padding(.bottom, 16)
+          .padding(.bottom, 14)
 
-        // 2. Scrubber directly beneath Title (Dwell & Apple Music golden flow)
+        // 2. Razor-clean Dwell Scrubber directly beneath Title
         NativeElasticScrubber(model: model, compact: false)
+          .padding(.horizontal, 24)
+          .padding(.bottom, 20)
+
+        // 3. Balanced Primary Transport Row (1× · Prev · Large Play · Next · Shuffle)
+        transportControlsRow(isLandscape: false)
+          .padding(.horizontal, 22)
+          .padding(.bottom, 22)
+
+        // 4. Centered Calm Translucent Pills (Like|Dislike · Lista · AirPlay — zero scroll, zero clipping!)
+        centeredActionPillsRow()
           .padding(.horizontal, 24)
           .padding(.bottom, 22)
 
-        // 3. Pure Containerless White Play/Pause Transport Row
-        transportControlsRow(isLandscape: false)
-          .padding(.horizontal, 22)
-          .padding(.bottom, 26)
-
-        // 4. Calm Single-Line Matte-Translucent Pill Carousel (exact Dwell bottom-pill weight)
-        actionPillCarousel(leadingPad: 24, trailingPad: 24)
+        // 5. Dwell 4-Column Fixed Bottom Dock (Repetir · Comentar · Opciones · Letra)
+        bottomActionDock(compact: false)
+          .padding(.horizontal, 12)
       }
-      .padding(.bottom, bottomPad + 10)
+      .padding(.bottom, bottomPad + 6)
     }
     .frame(width: size.width, height: size.height)
   }
@@ -851,8 +855,8 @@ internal struct NativeMusicPlayerRootView: View {
         artworkStage(side: artSide, clipToColumn: true, columnWidth: leftColW)
           .frame(width: leftColW, height: usableH)
 
-        // Right Column: Identical Dwell Hierarchy (Title+3 Circles → Scrubber → Play → 1-Line Carousel)
-        VStack(spacing: 12) {
+        // Right Column: Identical Dwell Hierarchy (Title+3 Circles → Scrubber → Transport → Pills → 4-Col Dock)
+        VStack(spacing: 10) {
           errorBannerView()
 
           titleAndQuickActionsRow(isLandscape: true)
@@ -861,8 +865,9 @@ internal struct NativeMusicPlayerRootView: View {
 
           transportControlsRow(isLandscape: true)
 
-          actionPillCarousel(leadingPad: 0, trailingPad: rightPad)
-            .padding(.trailing, -rightPad)
+          centeredActionPillsRow()
+
+          bottomActionDock(compact: true)
         }
         .frame(maxWidth: .infinity)
       }
@@ -874,64 +879,38 @@ internal struct NativeMusicPlayerRootView: View {
     .frame(width: size.width, height: size.height)
   }
 
-  // MARK: - Top Bar (Dwell iOS 26 Liquid Glass: ⌄ · Escuchar|Letra · •••)
+  // MARK: - Minimal Top Bar (Exact Dwell iOS 26: ⌄ left · clean center · ••• right)
 
   private func topBar(isLandscape: Bool) -> some View {
     let circleSize: CGFloat = isLandscape ? 38 : 44
 
     return PlayerGlassContainer(spacing: 12) {
       HStack(spacing: 10) {
-        // Minimize button (iOS 26 Liquid Glass circle)
+        // Minimize button (dark obsidian Liquid Glass circle)
         Button {
           PlayerHaptics.light()
           dismissInteractive()
         } label: {
           Image(systemName: "chevron.down")
             .font(.system(size: 16, weight: .medium))
-            .foregroundColor(.white.opacity(0.92))
+            .foregroundColor(.white.opacity(0.90))
             .frame(width: circleSize, height: circleSize)
             .playerTopGlassCircle()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(model.labels.close)
 
-        Spacer(minLength: 6)
-
-        // Calm Translucent `Escuchar | Letra` Pill (Dwell Genesis top bar)
-        HStack(spacing: 0) {
-          Text(model.labels.listen)
-            .font(.system(size: 13.5, weight: .semibold))
-            .foregroundColor(.white)
-            .padding(.horizontal, 18)
-            .frame(height: 30)
-            .background(
-              Capsule()
-                .fill(Color.white.opacity(0.22))
-            )
-
-          Button {
-            PlayerHaptics.selection()
-            model.onOpenLyrics?()
-          } label: {
-            Text(model.labels.read)
-              .font(.system(size: 13.5, weight: .medium))
-              .foregroundColor(.white.opacity(0.78))
-              .padding(.horizontal, 18)
-              .frame(height: 30)
-              .contentShape(Capsule())
-          }
-          .buttonStyle(.plain)
-        }
-        .padding(3)
-        .background(
-          Capsule()
-            .fill(Color.black.opacity(0.24))
-        )
-
-        Spacer(minLength: 6)
+        Spacer(minLength: 12)
 
         // Native iOS 26 Liquid Glass `•••` Overflow Menu
         Menu {
+          Button {
+            PlayerHaptics.light()
+            model.onOpenProjector?()
+          } label: {
+            Label(model.labels.projectShort, systemImage: "tv")
+          }
+
           Button {
             PlayerHaptics.light()
             model.onOpenOfflineSettings?()
@@ -969,7 +948,7 @@ internal struct NativeMusicPlayerRootView: View {
         } label: {
           Image(systemName: "ellipsis")
             .font(.system(size: 16, weight: .medium))
-            .foregroundColor(.white.opacity(0.92))
+            .foregroundColor(.white.opacity(0.90))
             .frame(width: circleSize, height: circleSize)
             .playerTopGlassCircle()
         }
@@ -979,12 +958,12 @@ internal struct NativeMusicPlayerRootView: View {
     }
   }
 
-  // MARK: - Hero Artwork Stage (Apple Music Pause-Shrink + Horizontal Swipe-to-Skip)
+  // MARK: - Hero Artwork Stage (Commanding Dwell Scale + Gentle Pause Breath + Swipe-to-Skip)
 
   private func artworkStage(side: CGFloat, clipToColumn: Bool, columnWidth: CGFloat) -> some View {
     let stride = side + 24
-    let playScale: CGFloat = model.isPlaying ? 1.0 : 0.93
-    let dragScale: CGFloat = 1.0 - min(0.05, abs(artworkDragX) / max(stride, 1) * 0.05)
+    let playScale: CGFloat = model.isPlaying ? 1.0 : 0.97
+    let dragScale: CGFloat = 1.0 - min(0.04, abs(artworkDragX) / max(stride, 1) * 0.04)
 
     return ZStack {
       // Peeking previous artwork card
@@ -1025,19 +1004,15 @@ internal struct NativeMusicPlayerRootView: View {
       }
       .frame(width: side, height: side)
       .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-      .overlay(
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-          .strokeBorder(Color.white.opacity(0.09), lineWidth: 0.6)
-      )
       .shadow(
-        color: Color.black.opacity(model.isPlaying ? 0.42 : 0.26),
-        radius: model.isPlaying ? 24 : 12,
+        color: Color.black.opacity(model.isPlaying ? 0.54 : 0.38),
+        radius: model.isPlaying ? 28 : 16,
         x: 0,
-        y: model.isPlaying ? 14 : 6
+        y: model.isPlaying ? 14 : 8
       )
       .scaleEffect(playScale * dragScale)
       .offset(x: artworkDragX)
-      .animation(.spring(response: 0.42, dampingFraction: 0.74), value: model.isPlaying)
+      .animation(.spring(response: 0.42, dampingFraction: 0.78), value: model.isPlaying)
     }
     .frame(width: clipToColumn ? columnWidth : side, height: side)
     .playerClipped(clipToColumn)
@@ -1063,38 +1038,45 @@ internal struct NativeMusicPlayerRootView: View {
     }
     .frame(width: side, height: side)
     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .scaleEffect(0.93)
+    .scaleEffect(0.95)
   }
 
   // MARK: - Title Row + 3 Dwell-Style Soft Rimless Circles (Favorito · Compartir · En cola)
 
   private func titleAndQuickActionsRow(isLandscape: Bool) -> some View {
-    HStack(alignment: .center, spacing: 10) {
-      VStack(alignment: .leading, spacing: 3) {
-        HStack(alignment: .center, spacing: 6) {
-          Text(model.title)
-            .font(.system(size: isLandscape ? 18.5 : 21, weight: .bold))
-            .foregroundColor(.white)
-            .lineLimit(2)
-            .minimumScaleFactor(0.84)
-            .fixedSize(horizontal: false, vertical: true)
+    let displaySubtitle: String = {
+      let badge = model.hymnBadge.trimmingCharacters(in: .whitespacesAndNewlines)
+      let sub = model.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+      if badge.isEmpty { return sub }
+      if sub.isEmpty { return badge }
+      if sub.hasPrefix(badge) { return sub }
+      return "\(badge) · \(sub)"
+    }()
 
-          if model.isSavedOffline {
-            Image(systemName: "arrow.down.circle.fill")
-              .font(.system(size: 13, weight: .medium))
-              .foregroundColor(.white.opacity(0.54))
-          }
-        }
+    return HStack(alignment: .center, spacing: 10) {
+      VStack(alignment: .leading, spacing: 4) {
+        Text(model.title)
+          .font(.system(size: isLandscape ? 18 : 20, weight: .bold))
+          .foregroundColor(.white)
+          .lineLimit(1)
+          .minimumScaleFactor(0.76)
 
         Button {
           if let url = model.creditUrl, !url.isEmpty {
             model.onOpenCreditUrl?(url)
           }
         } label: {
-          Text(model.subtitle)
-            .font(.system(size: isLandscape ? 13.5 : 15, weight: .regular))
-            .foregroundColor(.white.opacity(0.58))
-            .lineLimit(1)
+          HStack(spacing: 5) {
+            if model.isSavedOffline {
+              Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundColor(.white.opacity(0.46))
+            }
+            Text(displaySubtitle)
+              .font(.system(size: isLandscape ? 13 : 14.5, weight: .regular))
+              .foregroundColor(.white.opacity(0.54))
+              .lineLimit(1)
+          }
         }
         .buttonStyle(.plain)
         .disabled(model.creditUrl == nil || (model.creditUrl?.isEmpty ?? true))
@@ -1113,10 +1095,10 @@ internal struct NativeMusicPlayerRootView: View {
           model.onToggleFavorite?()
         } label: {
           Image(systemName: model.isFavorite ? "bookmark.fill" : "bookmark")
-            .font(.system(size: 15, weight: .regular))
-            .foregroundColor(model.isFavorite ? .white.opacity(0.95) : .white.opacity(0.68))
+            .font(.system(size: 14.5, weight: .regular))
+            .foregroundColor(model.isFavorite ? .white.opacity(0.95) : .white.opacity(0.60))
             .playerBounceSymbol(value: model.isFavorite)
-            .frame(width: 36, height: 36)
+            .frame(width: 34, height: 34)
             .playerSoftCircle(active: model.isFavorite)
         }
         .buttonStyle(.plain)
@@ -1127,9 +1109,9 @@ internal struct NativeMusicPlayerRootView: View {
           model.onShare?()
         } label: {
           Image(systemName: "square.and.arrow.up")
-            .font(.system(size: 15, weight: .regular))
-            .foregroundColor(.white.opacity(0.68))
-            .frame(width: 36, height: 36)
+            .font(.system(size: 14.5, weight: .regular))
+            .foregroundColor(.white.opacity(0.60))
+            .frame(width: 34, height: 34)
             .playerSoftCircle()
         }
         .buttonStyle(.plain)
@@ -1140,9 +1122,9 @@ internal struct NativeMusicPlayerRootView: View {
           showQueueSheet = true
         } label: {
           Image(systemName: "list.bullet")
-            .font(.system(size: 15, weight: .regular))
-            .foregroundColor(.white.opacity(0.68))
-            .frame(width: 36, height: 36)
+            .font(.system(size: 14.5, weight: .regular))
+            .foregroundColor(.white.opacity(0.60))
+            .frame(width: 34, height: 34)
             .playerSoftCircle()
         }
         .buttonStyle(.plain)
@@ -1151,30 +1133,37 @@ internal struct NativeMusicPlayerRootView: View {
     }
   }
 
-  // MARK: - Transport Controls Row (Pure Containerless Apple Music / Dwell Play/Pause)
+  // MARK: - Transport Controls Row (Dwell-Aligned: 1× · Prev · Pure White Play · Next · Shuffle)
 
   private func transportControlsRow(isLandscape: Bool) -> some View {
-    let playGlyph: CGFloat = isLandscape ? 36 : 44
-    let skipGlyph: CGFloat = isLandscape ? 23 : 27
+    let playGlyph: CGFloat = isLandscape ? 36 : 46
+    let skipGlyph: CGFloat = isLandscape ? 22 : 25
+    let speedActive = abs(model.playbackRate - 1.0) >= 0.01
 
     return HStack {
-      // Shuffle
-      Button {
-        PlayerHaptics.light()
-        model.onToggleShuffle?()
-      } label: {
-        VStack(spacing: 4) {
-          Image(systemName: "shuffle")
-            .font(.system(size: 18, weight: .regular))
-            .foregroundColor(model.isShuffled ? .white : .white.opacity(0.45))
-          Circle()
-            .fill(model.isShuffled ? kSoftCoral : .clear)
-            .frame(width: 4, height: 4)
+      // Far Left: 1× Playback Speed Menu (Exact Dwell 2× slot)
+      Menu {
+        ForEach(playbackRates, id: \.self) { rate in
+          Button {
+            PlayerHaptics.selection()
+            model.onSetPlaybackRate?(rate)
+          } label: {
+            HStack {
+              Text(abs(rate - 1.0) < 0.01 ? model.labels.normalSpeed : formatRate(rate))
+              if abs(model.playbackRate - rate) < 0.01 {
+                Image(systemName: "checkmark")
+              }
+            }
+          }
         }
-        .frame(width: 42, height: 44)
-        .contentShape(Rectangle())
+      } label: {
+        Text(speedActive ? formatRate(model.playbackRate) : "1×")
+          .font(.system(size: 15.5, weight: .semibold).monospacedDigit())
+          .foregroundColor(speedActive ? kSoftCoral : .white.opacity(0.76))
+          .frame(width: 44, height: 44)
+          .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .accessibilityLabel(model.labels.playbackSpeed)
 
       Spacer(minLength: 4)
 
@@ -1212,7 +1201,7 @@ internal struct NativeMusicPlayerRootView: View {
               .playerSymbolReplaceTransition()
           }
         }
-        .frame(width: isLandscape ? 54 : 64, height: isLandscape ? 48 : 58)
+        .frame(width: isLandscape ? 54 : 66, height: isLandscape ? 48 : 60)
         .contentShape(Rectangle())
       }
       .buttonStyle(PlayPressButtonStyle())
@@ -1237,154 +1226,162 @@ internal struct NativeMusicPlayerRootView: View {
 
       Spacer(minLength: 4)
 
-      // Repeat
+      // Far Right: Shuffle
       Button {
         PlayerHaptics.light()
-        model.onCycleRepeat?()
+        model.onToggleShuffle?()
       } label: {
         VStack(spacing: 4) {
-          Image(systemName: model.repeatMode == "one" ? "repeat.1" : "repeat")
-            .font(.system(size: 18, weight: .regular))
-            .foregroundColor(model.repeatMode != "off" ? .white : .white.opacity(0.45))
+          Image(systemName: "shuffle")
+            .font(.system(size: 17.5, weight: .medium))
+            .foregroundColor(model.isShuffled ? .white : .white.opacity(0.48))
           Circle()
-            .fill(model.repeatMode != "off" ? kSoftCoral : .clear)
-            .frame(width: 4, height: 4)
+            .fill(model.isShuffled ? kSoftCoral : .clear)
+            .frame(width: 3.5, height: 3.5)
         }
-        .frame(width: 42, height: 44)
+        .frame(width: 44, height: 44)
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
     }
   }
 
-  // MARK: - Calm Single-Line Matte-Translucent Pill Carousel (Bottom Row, Exact Dwell Pill Aesthetic)
+  // MARK: - Centered Calm Action Pills (Matches Dwell Narrator/Ambient Row — ZERO Scroll, ZERO Clipping!)
 
-  private func actionPillCarousel(
-    leadingPad: CGFloat,
-    trailingPad: CGFloat
-  ) -> some View {
-    let speedActive = abs(model.playbackRate - 1.0) >= 0.01
-    let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
-
-    return ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 10) {
-        // 1. Joined Like | Dislike Pill w/ Radial Spark Burst
-        HStack(spacing: 0) {
-          Button {
-            let willLike = model.myReaction != 1
-            if willLike {
-              PlayerHaptics.medium()
-              likeBurstTrigger += 1
-            } else {
-              PlayerHaptics.light()
-            }
-            model.onReact?(1)
-          } label: {
-            HStack(spacing: 5) {
-              ZStack {
-                LikeSparkBurstView(trigger: likeBurstTrigger)
-                Image(systemName: model.myReaction == 1 ? "hand.thumbsup.fill" : "hand.thumbsup")
-                  .font(.system(size: 14, weight: .regular))
-                  .foregroundColor(.white.opacity(model.myReaction == 1 ? 0.96 : 0.84))
-                  .playerBounceSymbol(value: model.myReaction == 1)
-              }
-              if model.likesCount > 0 {
-                Text("\(model.likesCount)")
-                  .font(.system(size: 13.5, weight: model.myReaction == 1 ? .semibold : .medium).monospacedDigit())
-                  .foregroundColor(.white.opacity(0.90))
-              }
-            }
-            .padding(.leading, 14)
-            .padding(.trailing, 11)
-            .frame(height: 36)
-            .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(model.labels.like)
-
-          Rectangle()
-            .fill(Color.white.opacity(0.16))
-            .frame(width: 0.75, height: 16)
-
-          Button {
+  private func centeredActionPillsRow() -> some View {
+    HStack(spacing: 10) {
+      // 1. Joined Like | Dislike Pill w/ Radial Spark Burst
+      HStack(spacing: 0) {
+        Button {
+          let willLike = model.myReaction != 1
+          if willLike {
+            PlayerHaptics.medium()
+            likeBurstTrigger += 1
+          } else {
             PlayerHaptics.light()
-            model.onReact?(-1)
-          } label: {
-            HStack(spacing: 4) {
-              Image(systemName: model.myReaction == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+          }
+          model.onReact?(1)
+        } label: {
+          HStack(spacing: 5) {
+            ZStack {
+              LikeSparkBurstView(trigger: likeBurstTrigger)
+              Image(systemName: model.myReaction == 1 ? "hand.thumbsup.fill" : "hand.thumbsup")
                 .font(.system(size: 14, weight: .regular))
-                .foregroundColor(.white.opacity(model.myReaction == -1 ? 0.96 : 0.76))
-              if model.isAdmin && model.dislikesCount > 0 {
-                Text("\(model.dislikesCount)")
-                  .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                  .foregroundColor(kSoftCoral)
-              }
+                .foregroundColor(.white.opacity(model.myReaction == 1 ? 0.96 : 0.84))
+                .playerBounceSymbol(value: model.myReaction == 1)
             }
-            .padding(.leading, 11)
-            .padding(.trailing, 14)
-            .frame(height: 36)
-            .contentShape(Rectangle())
+            if model.likesCount > 0 {
+              Text("\(model.likesCount)")
+                .font(.system(size: 13.5, weight: model.myReaction == 1 ? .semibold : .medium).monospacedDigit())
+                .foregroundColor(.white.opacity(0.90))
+            }
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel(model.labels.dislike)
+          .padding(.leading, 14)
+          .padding(.trailing, 11)
+          .frame(height: 36)
+          .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(model.labels.like)
+
+        Rectangle()
+          .fill(Color.white.opacity(0.15))
+          .frame(width: 0.75, height: 15)
+
+        Button {
+          PlayerHaptics.light()
+          model.onReact?(-1)
+        } label: {
+          HStack(spacing: 4) {
+            Image(systemName: model.myReaction == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+              .font(.system(size: 14, weight: .regular))
+              .foregroundColor(.white.opacity(model.myReaction == -1 ? 0.96 : 0.74))
+            if model.isAdmin && model.dislikesCount > 0 {
+              Text("\(model.dislikesCount)")
+                .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                .foregroundColor(kSoftCoral)
+            }
+          }
+          .padding(.leading, 11)
+          .padding(.trailing, 14)
+          .frame(height: 36)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(model.labels.dislike)
+      }
+      .playerSoftCapsule()
+
+      // 2. Add to Playlist Pill
+      Button {
+        PlayerHaptics.light()
+        model.onOpenPlaylist?()
+      } label: {
+        HStack(spacing: 6) {
+          Image(systemName: "text.badge.plus")
+            .font(.system(size: 14, weight: .regular))
+            .foregroundColor(.white.opacity(0.84))
+          Text(model.labels.playlistShort)
+            .font(.system(size: 13.5, weight: .medium))
+            .foregroundColor(.white.opacity(0.90))
+            .lineLimit(1)
+        }
+        .padding(.horizontal, 15)
+        .frame(height: 36)
+        .contentShape(Capsule())
         .playerSoftCapsule()
+      }
+      .buttonStyle(.plain)
 
-        // 2. Add to Playlist
-        Button {
-          PlayerHaptics.light()
-          model.onOpenPlaylist?()
-        } label: {
-          carouselPillContent(icon: "text.badge.plus", label: model.labels.playlistShort)
-            .playerSoftCapsule()
-        }
-        .buttonStyle(.plain)
+      // 3. Native Apple AirPlay / Bluetooth Speaker Picker Pill
+      NativeAirPlayPickerView(label: model.labels.airPlay)
+        .frame(width: 44, height: 36)
+        .playerSoftCapsule()
+    }
+    .frame(maxWidth: .infinity, alignment: .center)
+  }
 
-        // 3. Community Comments
-        Button {
-          PlayerHaptics.light()
-          model.onOpenComments?()
-        } label: {
-          carouselPillContent(icon: "bubble.left.and.text.bubble.right", label: model.labels.commentShort)
-            .playerSoftCapsule()
-        }
-        .buttonStyle(.plain)
+  // MARK: - Dwell 4-Column Fixed Bottom Action Dock (Repetir · Comentar · Opciones · Letra)
 
-        // 4. Projector
-        Button {
-          PlayerHaptics.light()
-          model.onOpenProjector?()
-        } label: {
-          carouselPillContent(icon: "tv", label: model.labels.projectShort)
-            .playerSoftCapsule()
-        }
-        .buttonStyle(.plain)
+  private func bottomActionDock(compact: Bool) -> some View {
+    let repeatActive = model.repeatMode != "off"
+    let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
+    let iconSize: CGFloat = compact ? 18 : 21
+    let labelSize: CGFloat = compact ? 10 : 11
 
-        // 5. Playback Speed (Native Dwell iOS 26 Liquid Glass Menu)
-        Menu {
-          ForEach(playbackRates, id: \.self) { rate in
-            Button {
-              PlayerHaptics.selection()
-              model.onSetPlaybackRate?(rate)
-            } label: {
-              HStack {
-                Text(abs(rate - 1.0) < 0.01 ? model.labels.normalSpeed : formatRate(rate))
-                if abs(model.playbackRate - rate) < 0.01 {
-                  Image(systemName: "checkmark")
-                }
-              }
-            }
-          }
-        } label: {
-          carouselPillContent(
-            icon: "gauge.with.dots.needle.50percent",
-            label: abs(model.playbackRate - 1.0) < 0.01 ? "1×" : formatRate(model.playbackRate)
-          )
-          .playerSoftCapsule(tint: speedActive ? kCrimsonTint : nil)
-        }
-        .accessibilityLabel(model.labels.playbackSpeed)
+    return HStack(spacing: 0) {
+      // 1. Repeat
+      Button {
+        PlayerHaptics.light()
+        model.onCycleRepeat?()
+      } label: {
+        dockItemContent(
+          icon: model.repeatMode == "one" ? "repeat.1" : "repeat",
+          label: model.repeatMode == "one" ? model.labels.repeatOneShort : model.labels.repeatShort,
+          active: repeatActive,
+          iconSize: iconSize,
+          labelSize: labelSize
+        )
+      }
+      .buttonStyle(.plain)
 
-        // 6. Sleep Timer (Native Dwell iOS 26 Liquid Glass Menu)
+      // 2. Comments (Comunidad → Himnos)
+      Button {
+        PlayerHaptics.light()
+        model.onOpenComments?()
+      } label: {
+        dockItemContent(
+          icon: "bubble.left.and.text.bubble.right",
+          label: model.labels.commentShort,
+          active: false,
+          iconSize: iconSize,
+          labelSize: labelSize
+        )
+      }
+      .buttonStyle(.plain)
+
+      // 3. Options (Native iOS 26 Liquid Glass Menu: Sleep Timer, Projector, Offline)
+      Menu {
         Menu {
           Button {
             PlayerHaptics.selection()
@@ -1427,39 +1424,78 @@ internal struct NativeMusicPlayerRootView: View {
             }
           }
         } label: {
-          carouselPillContent(
-            icon: sleepActive ? "moon.fill" : "moon.zzz",
-            label: model.sleepRemainingLabel ?? model.labels.sleepTimer
+          Label(
+            sleepActive ? "\(model.labels.sleepTimer) (\(model.sleepRemainingLabel ?? ""))" : model.labels.sleepTimer,
+            systemImage: sleepActive ? "moon.fill" : "moon.zzz"
           )
-          .playerSoftCapsule(tint: sleepActive ? kCrimsonTint : nil)
         }
-        .accessibilityLabel(model.labels.sleepTimer)
 
-        // 7. Native Apple AirPlay Output Picker Capsule
-        NativeAirPlayPickerView(label: model.labels.airPlay)
-          .frame(width: 46, height: 36)
-          .playerSoftCapsule()
+        Button {
+          PlayerHaptics.light()
+          model.onOpenProjector?()
+        } label: {
+          Label(model.labels.projectShort, systemImage: "tv")
+        }
+
+        Button {
+          PlayerHaptics.light()
+          model.onOpenOfflineSettings?()
+        } label: {
+          Label(
+            model.isSavedOffline ? model.labels.savedOffline : model.labels.downloadOffline,
+            systemImage: model.isSavedOffline ? "checkmark.circle.fill" : "arrow.down.circle"
+          )
+        }
+      } label: {
+        dockItemContent(
+          icon: sleepActive ? "moon.fill" : "slider.horizontal.3",
+          label: sleepActive ? (model.sleepRemainingLabel ?? model.labels.optionsShort) : model.labels.optionsShort,
+          active: sleepActive,
+          iconSize: iconSize,
+          labelSize: labelSize
+        )
       }
-      .padding(.leading, leadingPad)
-      .padding(.trailing, trailingPad)
-      .padding(.vertical, 10)
+      .accessibilityLabel(model.labels.optionsShort)
+
+      // 4. Read Along / Letra (Exact Dwell column 4)
+      Button {
+        PlayerHaptics.selection()
+        model.onOpenLyrics?()
+      } label: {
+        dockItemContent(
+          icon: "text.quote",
+          label: model.labels.readAlongShort,
+          active: false,
+          iconSize: iconSize,
+          labelSize: labelSize
+        )
+      }
+      .buttonStyle(.plain)
     }
-    .padding(.vertical, -10)
   }
 
-  private func carouselPillContent(icon: String, label: String) -> some View {
-    HStack(spacing: 6) {
+  private func dockItemContent(
+    icon: String,
+    label: String,
+    active: Bool,
+    iconSize: CGFloat,
+    labelSize: CGFloat
+  ) -> some View {
+    VStack(spacing: 5) {
       Image(systemName: icon)
-        .font(.system(size: 14, weight: .regular))
-        .foregroundColor(.white.opacity(0.84))
+        .font(.system(size: iconSize, weight: .regular))
+        .foregroundColor(active ? kSoftCoral : .white.opacity(0.60))
+        .frame(height: iconSize + 3)
+
       Text(label)
-        .font(.system(size: 13.5, weight: .medium).monospacedDigit())
-        .foregroundColor(.white.opacity(0.88))
+        .font(.system(size: labelSize, weight: active ? .semibold : .regular).monospacedDigit())
+        .foregroundColor(active ? kSoftCoral : .white.opacity(0.50))
         .lineLimit(1)
+        .minimumScaleFactor(0.85)
     }
-    .padding(.horizontal, 14)
-    .frame(height: 36)
-    .contentShape(Capsule())
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 4)
+    .contentShape(Rectangle())
   }
 
   @ViewBuilder
