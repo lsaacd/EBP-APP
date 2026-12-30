@@ -135,6 +135,7 @@ import { nativePlayer } from '../audio/native-player';
 // ─────────────────────────────────────────────────────────────
 
 const DEFAULT_COVER = require('../assets/images/EBP_HYMN_COVER.png');
+const NATIVE_CREST_ART = require('../assets/images/EBP-LOGO1.png');
 // On iOS, omitting fontFamily (undefined) resolves to genuine Apple SF Pro with optical sizing.
 // On Android, 'sans-serif' resolves to native Roboto.
 const SYSTEM_FONT = Platform.OS === 'ios' ? undefined : 'sans-serif';
@@ -1132,12 +1133,12 @@ function MusicPlayerInner({
   const [resolvedCoverUri, setResolvedCoverUri] = useState<string | null>(null);
   const [nativeProgress, setNativeProgress] = useState({ position: 0, duration: 0 });
 
-  // Resolve local cover file URI once for the native SwiftUI MusicPlayer
+  // Resolve local transparent crest URI once for the native SwiftUI MusicPlayer editorial artwork card
   useEffect(() => {
     if (!useNativeSwiftUIPlayer) return;
     let cancelled = false;
     try {
-      const asset = Asset.fromModule(DEFAULT_COVER);
+      const asset = Asset.fromModule(NATIVE_CREST_ART);
       if (asset.localUri) {
         setResolvedCoverUri(asset.localUri);
       } else {

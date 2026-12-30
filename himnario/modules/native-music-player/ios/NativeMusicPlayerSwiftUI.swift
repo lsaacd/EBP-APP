@@ -822,25 +822,158 @@ private struct SwiftUIEqualizerView: View {
   }
 }
 
-// MARK: - Cover Artwork View (Cached Local / Remote UIImage)
+// MARK: - Living 3x3 SwiftUI MeshGradient Backdrop (Apple Music iOS 18-26 Standard)
+
+private struct NativeAppleMusicBackdrop: View {
+  let isPlaying: Bool
+  let size: CGSize
+  let reduceMotion: Bool
+
+  var body: some View {
+    ZStack {
+      if #available(iOS 18.0, *) {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying || reduceMotion)) { context in
+          let t = reduceMotion ? 0.0 : context.date.timeIntervalSinceReferenceDate * 0.22
+          let topMidX = Float(0.5 + cos(t * 0.61) * 0.14)
+          let leftMidY = Float(0.48 + sin(t * 0.53) * 0.12)
+          let rightMidY = Float(0.52 + cos(t * 0.47) * 0.12)
+          let centerX = Float(0.5 + sin(t * 0.87) * 0.15)
+          let centerY = Float(0.40 + cos(t * 0.71) * 0.11)
+          let botMidX = Float(0.5 + sin(t * 0.43) * 0.12)
+
+          MeshGradient(
+            width: 3,
+            height: 3,
+            points: [
+              SIMD2<Float>(0.0, 0.0), SIMD2<Float>(topMidX, 0.0), SIMD2<Float>(1.0, 0.0),
+              SIMD2<Float>(0.0, leftMidY), SIMD2<Float>(centerX, centerY), SIMD2<Float>(1.0, rightMidY),
+              SIMD2<Float>(0.0, 1.0), SIMD2<Float>(botMidX, 1.0), SIMD2<Float>(1.0, 1.0),
+            ],
+            colors: [
+              Color(red: 0.072, green: 0.036, blue: 0.062), // Midnight obsidian-plum
+              Color(red: 0.215, green: 0.056, blue: 0.098), // Royal velvet crimson glow
+              Color(red: 0.062, green: 0.042, blue: 0.074), // Deep twilight slate
+              Color(red: 0.135, green: 0.042, blue: 0.078), // Rich sanctuary burgundy
+              Color(red: 0.285, green: 0.082, blue: 0.112), // Warm glowing heart behind crest
+              Color(red: 0.115, green: 0.058, blue: 0.088), // Subtle amethyst shadow
+              Color(red: 0.034, green: 0.018, blue: 0.030), // Deep OLED floor
+              Color(red: 0.068, green: 0.028, blue: 0.046), // Quiet lower rose-ink
+              Color(red: 0.028, green: 0.016, blue: 0.028), // Deep OLED floor
+            ],
+            background: Color(red: 0.032, green: 0.016, blue: 0.026),
+            smoothsColors: true
+          )
+        }
+      } else {
+        LinearGradient(
+          colors: [
+            Color(red: 0.090, green: 0.040, blue: 0.066),
+            Color(red: 0.175, green: 0.056, blue: 0.086),
+            Color(red: 0.064, green: 0.028, blue: 0.044),
+            Color(red: 0.032, green: 0.016, blue: 0.026),
+          ],
+          startPoint: .topLeading,
+          endPoint: .bottomTrailing
+        )
+      }
+
+      // Subtle warm crown-gold halo centered behind the artwork
+      RadialGradient(
+        colors: [
+          Color(red: 0.85, green: 0.64, blue: 0.34).opacity(0.08),
+          Color(red: 0.42, green: 0.10, blue: 0.16).opacity(0.10),
+          Color.clear,
+        ],
+        center: UnitPoint(x: 0.5, y: 0.31),
+        startRadius: 16,
+        endRadius: max(size.width, size.height) * 0.46
+      )
+
+      // Smooth lower readability veil for AAA contrast on scrubber, transport, volume & icons
+      LinearGradient(
+        stops: [
+          .init(color: Color.black.opacity(0.14), location: 0.0),
+          .init(color: Color.clear, location: 0.24),
+          .init(color: Color.black.opacity(0.12), location: 0.62),
+          .init(color: Color.black.opacity(0.42), location: 1.0),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+    }
+    .frame(width: size.width, height: size.height)
+    .clipped()
+    .allowsHitTesting(false)
+  }
+}
+
+// MARK: - Cover Artwork View (Harmonized Royal Editorial Crest Card / Remote Album Art)
 
 private struct NativeCoverArtImage: View {
   let uri: String?
   @State private var loadedImage: UIImage? = nil
 
+  private var isRemotePhoto: Bool {
+    guard let uri else { return false }
+    return uri.hasPrefix("http")
+  }
+
   var body: some View {
     Group {
       if let img = loadedImage ?? NativeCoverImageCache.shared.image(for: uri) {
-        Image(uiImage: img)
-          .resizable()
-          .aspectRatio(contentMode: .fit)
-          .background(Color(red: 0.065, green: 0.060, blue: 0.068))
+        if isRemotePhoto {
+          Image(uiImage: img)
+            .resizable()
+            .aspectRatio(contentMode: .fill)
+        } else {
+          GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            let isCompact = side < 96
+            ZStack {
+              // Deep obsidian-crimson velvet sanctuary card (replaces flat charcoal box)
+              RadialGradient(
+                colors: [
+                  Color(red: 0.168, green: 0.064, blue: 0.092),
+                  Color(red: 0.084, green: 0.034, blue: 0.054),
+                  Color(red: 0.036, green: 0.018, blue: 0.030),
+                ],
+                center: UnitPoint(x: 0.5, y: 0.44),
+                startRadius: side * 0.04,
+                endRadius: side * 0.74
+              )
+
+              // Soft warm antique-gold radial bloom harmonizing with the crest crown
+              RadialGradient(
+                colors: [
+                  Color(red: 0.92, green: 0.74, blue: 0.42).opacity(isCompact ? 0.12 : 0.16),
+                  Color(red: 0.48, green: 0.14, blue: 0.22).opacity(0.11),
+                  Color.clear,
+                ],
+                center: UnitPoint(x: 0.5, y: 0.42),
+                startRadius: 2,
+                endRadius: side * 0.48
+              )
+
+              Image(uiImage: img)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .padding(side * (isCompact ? 0.09 : 0.115))
+                .shadow(
+                  color: Color.black.opacity(isCompact ? 0.36 : 0.50),
+                  radius: isCompact ? 4 : 16,
+                  x: 0,
+                  y: isCompact ? 2 : 8
+                )
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+          }
+        }
       } else {
         ZStack {
           LinearGradient(
             colors: [
-              Color(red: 0.22, green: 0.08, blue: 0.10),
-              Color(red: 0.09, green: 0.04, blue: 0.05),
+              Color(red: 0.20, green: 0.07, blue: 0.10),
+              Color(red: 0.07, green: 0.03, blue: 0.05),
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
@@ -889,11 +1022,15 @@ private struct NativeElasticScrubber: View {
     if let rem = model.sleepRemainingLabel, !rem.isEmpty {
       return "☾ \(rem)"
     }
+    if abs(model.playbackRate - 1.0) >= 0.01 {
+      return formatRate(model.playbackRate)
+    }
     return ""
   }
 
   private var highlightCenter: Bool {
-    model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
+    (model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true))
+      || abs(model.playbackRate - 1.0) >= 0.01
   }
 
   var body: some View {
@@ -918,24 +1055,24 @@ private struct NativeElasticScrubber: View {
         ? (showRemaining ? "-\(formatClock(remaining))" : formatClock(duration))
         : "0:00"
 
-      VStack(spacing: compact ? 5 : 7) {
+      VStack(spacing: compact ? 5 : 8) {
         GeometryReader { barGeo in
           let barW = max(1, barGeo.size.width)
-          let barH: CGFloat = isScrubbing ? 8.5 : 3.5
+          let barH: CGFloat = isScrubbing ? 9.5 : (compact ? 4.0 : 4.5)
           let fillW: CGFloat = ratio > 0.002 ? max(barH, barW * CGFloat(ratio)) : (isScrubbing ? barH : 0)
 
           ZStack(alignment: .leading) {
             Capsule()
-              .fill(Color.white.opacity(isScrubbing ? 0.24 : 0.15))
+              .fill(Color.white.opacity(isScrubbing ? 0.26 : 0.18))
               .frame(height: barH)
 
             if fillW > 0 {
               Capsule()
-                .fill(Color.white.opacity(isScrubbing ? 0.96 : 0.72))
+                .fill(Color.white.opacity(isScrubbing ? 0.98 : 0.78))
                 .frame(width: fillW, height: barH)
                 .shadow(
-                  color: isScrubbing ? Color.white.opacity(0.32) : .clear,
-                  radius: 6,
+                  color: isScrubbing ? Color.white.opacity(0.36) : .clear,
+                  radius: 8,
                   x: 0,
                   y: 0
                 )
@@ -1155,8 +1292,8 @@ private struct NativeUpNextSheetView: View {
     .background(
       LinearGradient(
         colors: [
-          Color(red: 0.19, green: 0.075, blue: 0.095),
-          Color(red: 0.09, green: 0.035, blue: 0.048),
+          Color(red: 0.125, green: 0.048, blue: 0.074),
+          Color(red: 0.046, green: 0.022, blue: 0.036),
         ],
         startPoint: .top,
         endPoint: .bottom
@@ -1178,12 +1315,14 @@ private enum SidewaysCompanionPane: Equatable {
 internal struct NativeMusicPlayerRootView: View {
   @ObservedObject var model: NativeMusicPlayerModel
 
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var presentedProgress: CGFloat = 1 // 0 = open, 1 = dismissed off bottom
   @State private var dismissDragY: CGFloat = 0
   @State private var artworkDragX: CGFloat = 0
   @State private var artworkCrossedThreshold: Bool = false
   @State private var likeBurstTrigger: Int = 0
   @State private var showQueueSheet: Bool = false
+  @State private var portraitShowLyrics: Bool = false
   @State private var companionPane: SidewaysCompanionPane = .lyrics
   @State private var showLoadingSpinner: Bool = false
   @State private var loadingWorkItem: DispatchWorkItem? = nil
@@ -1257,6 +1396,7 @@ internal struct NativeMusicPlayerRootView: View {
         }
       } else {
         showQueueSheet = false
+        portraitShowLyrics = false
         withAnimation(.spring(response: 0.34, dampingFraction: 0.92)) {
           presentedProgress = 1
           dismissDragY = 0
@@ -1269,6 +1409,9 @@ internal struct NativeMusicPlayerRootView: View {
     .onChange(of: model.hymnId) { _ in
       artworkDragX = 0
       artworkCrossedThreshold = false
+      if portraitShowLyrics && model.lyricsStanzas.isEmpty {
+        portraitShowLyrics = false
+      }
     }
     .onChange(of: model.isLoading) { loading in
       loadingWorkItem?.cancel()
@@ -1296,106 +1439,547 @@ internal struct NativeMusicPlayerRootView: View {
     }
   }
 
-  // MARK: - Deep Midnight Obsidian-Wine Backdrop (Dwell contrast, zero muddy brown)
+  // MARK: - Living Apple Music MeshGradient Backdrop
 
   private func atmosphericBackdrop(size: CGSize) -> some View {
-    ZStack {
-      LinearGradient(
-        colors: [
-          Color(red: 0.095, green: 0.044, blue: 0.058), // Deep velvet obsidian-plum under Dynamic Island
-          Color(red: 0.135, green: 0.054, blue: 0.072), // Quiet burgundy glow behind artwork
-          Color(red: 0.066, green: 0.030, blue: 0.042), // Serene lower deck
-          Color(red: 0.036, green: 0.018, blue: 0.026), // Deep obsidian dock floor
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-      )
-
-      // Subtle atmospheric halo centered behind the artwork
-      RadialGradient(
-        colors: [
-          Color(red: 0.34, green: 0.11, blue: 0.15).opacity(0.20),
-          Color(red: 0.20, green: 0.07, blue: 0.10).opacity(0.08),
-          Color.clear,
-        ],
-        center: UnitPoint(x: 0.5, y: 0.30),
-        startRadius: 24,
-        endRadius: max(size.width, size.height) * 0.52
-      )
-
-      // Whisper-subtle blurred cover tint (visual only — zero milky wash)
-      if let img = NativeCoverImageCache.shared.image(for: model.coverUri) {
-        Image(uiImage: img)
-          .resizable()
-          .aspectRatio(contentMode: .fill)
-          .frame(width: size.width, height: size.height)
-          .scaleEffect(1.3)
-          .blur(radius: 95)
-          .saturation(1.1)
-          .opacity(0.05)
-          .clipped()
-          .allowsHitTesting(false)
-      }
-    }
-    .frame(width: size.width, height: size.height)
-    .clipped()
+    NativeAppleMusicBackdrop(
+      isPlaying: model.isPlaying && model.visible,
+      size: size,
+      reduceMotion: reduceMotion
+    )
   }
 
-  // MARK: - Portrait Layout (Exact Dwell Flow: Minimal Top → Commanding Art → Title+3 Circles → Scrubber → Transport → Centered Pills → 4-Col Dock)
+  // MARK: - Portrait Layout (Apple Music iOS 26 Pure: Grabber → Hero Art / Inline Lyrics → Marquee + 2 Circles → Elastic Scrubber → 3-Btn Transport → Volume → 4-Icon Bar)
 
   private func portraitLayout(size: CGSize, safeInsets: EdgeInsets) -> some View {
     let topPad = max(safeInsets.top, 20)
     let bottomPad = max(safeInsets.bottom, 14)
     let usableH = max(460, size.height - topPad - bottomPad)
     let errorReserve: CGFloat = model.playbackError != nil ? 52 : 0
-    // Commanding Dwell hero square (~329pt on 393pt iPhone 16 Pro, up to 340pt on Pro Max)
+    let showingLyrics = portraitShowLyrics && !model.lyricsStanzas.isEmpty
+    // Edge-to-edge commanding Apple Music artwork (~341pt on 393pt iPhone 16 Pro, up to 356pt on Pro Max)
     let artSide = min(
-      size.width - 64,
-      max(196, usableH - 418 - errorReserve),
-      340
+      size.width - 52,
+      max(196, usableH - 404 - errorReserve),
+      356
     )
 
     return VStack(spacing: 0) {
-      topBar(isLandscape: false)
-        .padding(.top, topPad + 6)
-        .padding(.horizontal, 20)
+      // Minimal Apple Music top sheet grabber (tap or drag down anywhere to dismiss)
+      portraitSheetGrabber(containerHeight: size.height)
+        .padding(.top, topPad + 4)
 
-      Spacer(minLength: 14)
+      if showingLyrics {
+        // Compact Apple Music Mini-Header (tap cover to return to Hero Artwork)
+        portraitLyricsHeader()
+          .padding(.horizontal, 24)
+          .padding(.top, 4)
+          .padding(.bottom, 8)
+          .transition(.opacity)
 
-      artworkStage(side: artSide, clipToColumn: false, columnWidth: size.width)
+        // Full-Height Inline Apple Music Lyrics Stage over the living MeshGradient
+        NativePlayerLyricsStage(model: model, isSeated: false)
+          .padding(.horizontal, 14)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .transition(.opacity)
+      } else {
+        Spacer(minLength: 10)
 
-      Spacer(minLength: 18)
+        artworkStage(
+          side: artSide,
+          clipToColumn: false,
+          columnWidth: size.width,
+          isPortraitHero: true
+        )
+        .transition(.opacity)
+
+        Spacer(minLength: 18)
+
+        // 1. Apple Music Marquee Title + Subtitle + 2 Unified Circles (Favorite & ••• Menu)
+        appleMusicMetadataRow()
+          .padding(.horizontal, 26)
+          .padding(.bottom, 16)
+      }
 
       VStack(spacing: 0) {
         errorBannerView()
 
-        // 1. Single-Line Title + Author + 3 soft rimless circles (Favorito · Compartir · En cola)
-        titleAndQuickActionsRow(isLandscape: false)
+        // 2. Apple Music Elastic Scrubber
+        NativeElasticScrubber(model: model, compact: showingLyrics)
+          .padding(.horizontal, 26)
+          .padding(.bottom, showingLyrics ? 14 : 24)
+
+        // 3. Spacious Apple Music 3-Button Transport Core (⏮ · ▶/⏸ · ⏭)
+        appleMusicTransportRow(compact: showingLyrics)
+          .padding(.horizontal, 26)
+          .padding(.bottom, showingLyrics ? 14 : 24)
+
+        // 4. Native Hardware Volume Slider (Apple Music MPVolumeView)
+        NativeSystemVolumeRow(label: model.labels.volume)
+          .padding(.horizontal, 26)
+          .padding(.bottom, showingLyrics ? 10 : 18)
+
+        // 5. Clean 4-Icon Apple Music Bottom Utility Bar (Inline Lyrics · Like · AirPlay · Queue)
+        appleMusicBottomBar()
           .padding(.horizontal, 24)
-          .padding(.bottom, 14)
-
-        // 2. Razor-clean Dwell Scrubber directly beneath Title
-        NativeElasticScrubber(model: model, compact: false)
-          .padding(.horizontal, 24)
-          .padding(.bottom, 20)
-
-        // 3. Balanced Primary Transport Row (1× · Prev · Large Play · Next · Shuffle)
-        transportControlsRow(isLandscape: false)
-          .padding(.horizontal, 22)
-          .padding(.bottom, 22)
-
-        // 4. Centered Calm Translucent Pills (Like|Dislike · Lista · AirPlay — zero scroll, zero clipping!)
-        centeredActionPillsRow()
-          .padding(.horizontal, 24)
-          .padding(.bottom, 22)
-
-        // 5. Dwell 4-Column Fixed Bottom Dock (Repetir · Comentar · Opciones · Letra)
-        bottomActionDock(compact: false)
-          .padding(.horizontal, 12)
       }
-      .padding(.bottom, bottomPad + 6)
+      .padding(.bottom, bottomPad + 4)
     }
     .frame(width: size.width, height: size.height)
+    .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86), value: showingLyrics)
+  }
+
+  private func portraitSheetGrabber(containerHeight: CGFloat) -> some View {
+    Button {
+      PlayerHaptics.light()
+      dismissInteractive()
+    } label: {
+      Capsule()
+        .fill(Color.white.opacity(0.36))
+        .frame(width: 38, height: 5)
+        .frame(maxWidth: .infinity)
+        .frame(height: 24)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(model.labels.close)
+    .highPriorityGesture(
+      DragGesture(minimumDistance: 10)
+        .onChanged { value in
+          let dy = value.translation.height
+          guard dy > 0 else { return }
+          dismissDragY = dy
+        }
+        .onEnded { value in
+          guard dismissDragY > 0 else { return }
+          let predictedY = value.predictedEndTranslation.height
+          let shouldDismiss = dismissDragY > min(120, containerHeight * 0.22)
+            || (dismissDragY > 20 && predictedY > 220)
+          if shouldDismiss {
+            dismissInteractive()
+          } else {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+              dismissDragY = 0
+            }
+          }
+        }
+    )
+  }
+
+  private var formattedPlayerSubtitle: String {
+    let badge = model.hymnBadge.trimmingCharacters(in: .whitespacesAndNewlines)
+    let sub = model.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    if badge.isEmpty { return sub }
+    if sub.isEmpty { return badge }
+    if sub.hasPrefix(badge) { return sub }
+    return "\(badge) · \(sub)"
+  }
+
+  private func portraitLyricsHeader() -> some View {
+    HStack(alignment: .center, spacing: 12) {
+      Button {
+        PlayerHaptics.selection()
+        withAnimation(reduceMotion ? nil : .spring(response: 0.40, dampingFraction: 0.84)) {
+          portraitShowLyrics = false
+        }
+      } label: {
+        NativeCoverArtImage(uri: model.coverUri)
+          .frame(width: 48, height: 48)
+          .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+              .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)
+          )
+          .shadow(color: Color.black.opacity(0.38), radius: 8, x: 0, y: 4)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(model.labels.tabArtwork)
+
+      VStack(alignment: .leading, spacing: 2.5) {
+        NativePlayerMarqueeTitle(
+          title: model.title,
+          font: .system(size: 17, weight: .bold),
+          color: .white,
+          isEnabled: model.visible && !showQueueSheet
+        )
+
+        HStack(spacing: 4) {
+          if model.isSavedOffline {
+            Image(systemName: "arrow.down.circle.fill")
+              .font(.system(size: 11, weight: .medium))
+              .foregroundColor(.white.opacity(0.50))
+          }
+          Text(formattedPlayerSubtitle)
+            .font(.system(size: 13.5, weight: .regular))
+            .foregroundColor(.white.opacity(0.58))
+            .lineLimit(1)
+        }
+      }
+
+      Spacer(minLength: 6)
+
+      appleMusicTitleActionButtons()
+    }
+  }
+
+  private func appleMusicMetadataRow() -> some View {
+    HStack(alignment: .center, spacing: 12) {
+      VStack(alignment: .leading, spacing: 4) {
+        NativePlayerMarqueeTitle(
+          title: model.title,
+          font: .system(size: 22, weight: .bold),
+          color: .white,
+          isEnabled: model.visible && !showQueueSheet
+        )
+
+        Button {
+          if let url = model.creditUrl, !url.isEmpty {
+            model.onOpenCreditUrl?(url)
+          }
+        } label: {
+          HStack(spacing: 5) {
+            if model.isSavedOffline {
+              Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.white.opacity(0.52))
+            }
+            Text(formattedPlayerSubtitle)
+              .font(.system(size: 16, weight: .regular))
+              .foregroundColor(.white.opacity(0.58))
+              .lineLimit(1)
+          }
+        }
+        .buttonStyle(.plain)
+        .disabled(model.creditUrl == nil || (model.creditUrl?.isEmpty ?? true))
+      }
+
+      Spacer(minLength: 8)
+
+      appleMusicTitleActionButtons()
+    }
+  }
+
+  private func appleMusicTitleActionButtons() -> some View {
+    let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
+    let speedActive = abs(model.playbackRate - 1.0) >= 0.01
+
+    return HStack(spacing: 10) {
+      // 1. Favorite Circle
+      Button {
+        if model.isFavorite {
+          PlayerHaptics.light()
+        } else {
+          PlayerHaptics.medium()
+        }
+        model.onToggleFavorite?()
+      } label: {
+        Image(systemName: model.isFavorite ? "bookmark.fill" : "bookmark")
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundColor(model.isFavorite ? .white : .white.opacity(0.84))
+          .playerBounceSymbol(value: model.isFavorite)
+          .frame(width: 32, height: 32)
+          .playerSoftCircle(active: model.isFavorite)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(model.labels.favorite)
+
+      // 2. Unified Apple Music `•••` Overflow Menu (all secondary actions cleanly organized)
+      Menu {
+        Button {
+          PlayerHaptics.light()
+          model.onShare?()
+        } label: {
+          Label(model.labels.share, systemImage: "square.and.arrow.up")
+        }
+
+        Button {
+          PlayerHaptics.light()
+          model.onOpenPlaylist?()
+        } label: {
+          Label(model.labels.playlistShort, systemImage: "text.badge.plus")
+        }
+
+        Button {
+          PlayerHaptics.light()
+          model.onOpenComments?()
+        } label: {
+          Label(model.labels.commentShort, systemImage: "bubble.left.and.text.bubble.right")
+        }
+
+        Button {
+          PlayerHaptics.selection()
+          model.onOpenLyrics?()
+        } label: {
+          Label(model.labels.openFullReader, systemImage: "book")
+        }
+
+        Divider()
+
+        Menu {
+          ForEach(playbackRates, id: \.self) { rate in
+            Button {
+              PlayerHaptics.selection()
+              model.onSetPlaybackRate?(rate)
+            } label: {
+              HStack {
+                Text(abs(rate - 1.0) < 0.01 ? model.labels.normalSpeed : formatRate(rate))
+                if abs(model.playbackRate - rate) < 0.01 {
+                  Image(systemName: "checkmark")
+                }
+              }
+            }
+          }
+        } label: {
+          Label(
+            speedActive ? "\(model.labels.playbackSpeed) (\(formatRate(model.playbackRate)))" : model.labels.playbackSpeed,
+            systemImage: "speedometer"
+          )
+        }
+
+        Menu {
+          Button {
+            PlayerHaptics.selection()
+            model.onSleepAction?("off")
+          } label: {
+            HStack {
+              Text(model.labels.sleepOff)
+              if model.sleepMode == "off" { Image(systemName: "checkmark") }
+            }
+          }
+          Divider()
+          Button {
+            PlayerHaptics.selection()
+            model.onSleepAction?("end")
+          } label: {
+            HStack {
+              Text(model.labels.sleepEndOfHymn)
+              if model.sleepMode == "endOfHymn" { Image(systemName: "checkmark") }
+            }
+          }
+          Divider()
+          ForEach([10, 15, 30, 45, 60], id: \.self) { mins in
+            Button {
+              PlayerHaptics.selection()
+              model.onSleepAction?("\(mins)")
+            } label: {
+              Text(
+                mins == 60
+                  ? model.labels.sleepHour
+                  : model.labels.sleepMinutesTemplate.replacingOccurrences(of: "{n}", with: "\(mins)")
+              )
+            }
+          }
+        } label: {
+          Label(
+            sleepActive ? "\(model.labels.sleepTimer) (\(model.sleepRemainingLabel ?? ""))" : model.labels.sleepTimer,
+            systemImage: sleepActive ? "moon.fill" : "moon.zzz"
+          )
+        }
+
+        Button {
+          PlayerHaptics.light()
+          model.onOpenProjector?()
+        } label: {
+          Label(model.labels.projectShort, systemImage: "tv")
+        }
+
+        Button {
+          PlayerHaptics.light()
+          model.onOpenOfflineSettings?()
+        } label: {
+          Label(
+            model.isSavedOffline ? model.labels.savedOffline : model.labels.downloadOffline,
+            systemImage: model.isSavedOffline ? "checkmark.circle.fill" : "arrow.down.circle"
+          )
+        }
+
+        if model.canRotateOrientation {
+          Button {
+            PlayerHaptics.selection()
+            model.onSwitchLandscape?()
+          } label: {
+            Label(model.labels.switchToLandscape, systemImage: "rotate.right")
+          }
+        }
+
+        Divider()
+
+        Button(role: .destructive) {
+          PlayerHaptics.light()
+          model.onStopAndClose?()
+        } label: {
+          Label(model.labels.stopAndClose, systemImage: "xmark.circle")
+        }
+      } label: {
+        Image(systemName: "ellipsis")
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundColor(.white.opacity(0.84))
+          .frame(width: 32, height: 32)
+          .playerSoftCircle()
+      }
+      .accessibilityLabel(model.labels.moreOptions)
+    }
+  }
+
+  private func appleMusicTransportRow(compact: Bool) -> some View {
+    let playGlyph: CGFloat = compact ? 38 : 48
+    let skipGlyph: CGFloat = compact ? 25 : 29
+
+    return HStack(spacing: compact ? 42 : 52) {
+      // Previous
+      Button {
+        PlayerHaptics.light()
+        model.onSkipPrev?(false)
+      } label: {
+        Image(systemName: "backward.fill")
+          .font(.system(size: skipGlyph, weight: .semibold))
+          .foregroundColor(model.hasPrev ? .white : .white.opacity(0.24))
+          .frame(width: 54, height: 54)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(PlayPressButtonStyle())
+      .disabled(!model.hasPrev)
+
+      // Pure White Apple Music Play / Pause Hero Glyph
+      Button {
+        PlayerHaptics.light()
+        model.onTogglePlayPause?()
+      } label: {
+        ZStack {
+          if showLoadingSpinner {
+            ProgressView()
+              .progressViewStyle(CircularProgressViewStyle(tint: .white))
+              .scaleEffect(1.3)
+          } else {
+            Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+              .font(.system(size: playGlyph, weight: .bold))
+              .foregroundColor(.white)
+              .offset(x: model.isPlaying ? 0 : 2.5)
+              .playerSymbolReplaceTransition()
+          }
+        }
+        .frame(width: 68, height: compact ? 52 : 62)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(PlayPressButtonStyle())
+      .disabled(!model.audioAvailable)
+      .opacity(model.audioAvailable ? 1 : 0.36)
+
+      // Next
+      Button {
+        PlayerHaptics.light()
+        model.onSkipNext?(false)
+      } label: {
+        Image(systemName: "forward.fill")
+          .font(.system(size: skipGlyph, weight: .semibold))
+          .foregroundColor(model.hasNext ? .white : .white.opacity(0.24))
+          .frame(width: 54, height: 54)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(PlayPressButtonStyle())
+      .disabled(!model.hasNext)
+    }
+    .frame(maxWidth: .infinity, alignment: .center)
+  }
+
+  private func appleMusicBottomBar() -> some View {
+    let lyricsActive = portraitShowLyrics && !model.lyricsStanzas.isEmpty
+    let liked = model.myReaction == 1
+
+    return HStack(spacing: 0) {
+      // 1. Inline Portrait Lyrics Toggle (Apple Music quote.bubble)
+      Button {
+        PlayerHaptics.selection()
+        if model.lyricsStanzas.isEmpty {
+          model.onOpenLyrics?()
+        } else {
+          withAnimation(reduceMotion ? nil : .spring(response: 0.40, dampingFraction: 0.85)) {
+            portraitShowLyrics.toggle()
+          }
+        }
+      } label: {
+        Image(systemName: lyricsActive ? "quote.bubble.fill" : "quote.bubble")
+          .font(.system(size: 20, weight: .medium))
+          .foregroundColor(lyricsActive ? .black : .white.opacity(0.68))
+          .frame(width: 44, height: 34)
+          .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+              .fill(lyricsActive ? Color.white.opacity(0.92) : Color.clear)
+          )
+          .frame(maxWidth: .infinity, minHeight: 44)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(model.labels.readAlongShort)
+
+      // 2. Like w/ Spark Burst & Live Count (long-press context menu for Dislike)
+      Button {
+        let willLike = !liked
+        if willLike {
+          PlayerHaptics.medium()
+          likeBurstTrigger += 1
+        } else {
+          PlayerHaptics.light()
+        }
+        model.onReact?(1)
+      } label: {
+        HStack(spacing: 5) {
+          ZStack {
+            LikeSparkBurstView(trigger: likeBurstTrigger)
+            Image(systemName: liked ? "hand.thumbsup.fill" : "hand.thumbsup")
+              .font(.system(size: 19, weight: .medium))
+              .foregroundColor(liked ? .white : .white.opacity(0.68))
+              .playerBounceSymbol(value: liked)
+          }
+          if model.likesCount > 0 {
+            Text("\(model.likesCount)")
+              .font(.system(size: 13.5, weight: liked ? .semibold : .medium).monospacedDigit())
+              .foregroundColor(liked ? .white : .white.opacity(0.64))
+          }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .contextMenu {
+        Button {
+          PlayerHaptics.medium()
+          if !liked { likeBurstTrigger += 1 }
+          model.onReact?(1)
+        } label: {
+          Label(model.labels.like, systemImage: liked ? "hand.thumbsup.fill" : "hand.thumbsup")
+        }
+        Button {
+          PlayerHaptics.light()
+          model.onReact?(-1)
+        } label: {
+          Label(model.labels.dislike, systemImage: model.myReaction == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+        }
+      }
+      .accessibilityLabel(model.labels.like)
+
+      // 3. Native Apple AirPlay / Bluetooth Speaker Picker
+      NativeAirPlayPickerView(label: model.labels.airPlay)
+        .frame(maxWidth: .infinity, minHeight: 44)
+
+      // 4. Up Next Queue Sheet (with Shuffle & Repeat right inside)
+      Button {
+        PlayerHaptics.light()
+        showQueueSheet = true
+      } label: {
+        Image(systemName: "list.bullet")
+          .font(.system(size: 20, weight: .medium))
+          .foregroundColor(
+            (model.isShuffled || model.repeatMode != "off")
+              ? kSoftCoral
+              : .white.opacity(0.68)
+          )
+          .frame(maxWidth: .infinity, minHeight: 44)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(model.labels.queueTitle)
+    }
   }
 
   // MARK: - Adaptive Portrait / Sideways Landscape / iPhone Duo Fold Layout
@@ -1956,11 +2540,19 @@ internal struct NativeMusicPlayerRootView: View {
     }
   }
 
-  // MARK: - Hero Artwork Stage (Commanding Dwell Scale + Gentle Pause Breath + Swipe-to-Skip)
+  // MARK: - Hero Artwork Stage (Apple Music Spring Pause-Shrink + Specular Rim + Swipe-to-Skip)
 
-  private func artworkStage(side: CGFloat, clipToColumn: Bool, columnWidth: CGFloat) -> some View {
+  private func artworkStage(
+    side: CGFloat,
+    clipToColumn: Bool,
+    columnWidth: CGFloat,
+    isPortraitHero: Bool = false
+  ) -> some View {
     let stride = side + 24
-    let playScale: CGFloat = model.isPlaying ? 1.0 : 0.97
+    let corner: CGFloat = isPortraitHero ? 18 : 16
+    let playScale: CGFloat = isPortraitHero
+      ? (model.isPlaying ? 1.0 : 0.86)
+      : (model.isPlaying ? 1.0 : 0.97)
     let dragScale: CGFloat = 1.0 - min(0.04, abs(artworkDragX) / max(stride, 1) * 0.04)
 
     return ZStack {
@@ -2001,16 +2593,34 @@ internal struct NativeMusicPlayerRootView: View {
         }
       }
       .frame(width: side, height: side)
-      .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: corner, style: .continuous)
+          .strokeBorder(
+            LinearGradient(
+              colors: [
+                Color.white.opacity(0.22),
+                Color.white.opacity(0.06),
+                Color.white.opacity(0.02),
+              ],
+              startPoint: .topLeading,
+              endPoint: .bottomTrailing
+            ),
+            lineWidth: 0.6
+          )
+      )
       .shadow(
-        color: Color.black.opacity(model.isPlaying ? 0.54 : 0.38),
-        radius: model.isPlaying ? 28 : 16,
+        color: Color.black.opacity(model.isPlaying ? 0.58 : 0.34),
+        radius: model.isPlaying ? 32 : 14,
         x: 0,
-        y: model.isPlaying ? 14 : 8
+        y: model.isPlaying ? 16 : 6
       )
       .scaleEffect(playScale * dragScale)
       .offset(x: artworkDragX)
-      .animation(.spring(response: 0.42, dampingFraction: 0.78), value: model.isPlaying)
+      .animation(
+        reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.76),
+        value: model.isPlaying
+      )
     }
     .frame(width: clipToColumn ? columnWidth : side, height: side)
     .playerClipped(clipToColumn)
@@ -2039,99 +2649,7 @@ internal struct NativeMusicPlayerRootView: View {
     .scaleEffect(0.95)
   }
 
-  // MARK: - Title Row + 3 Dwell-Style Soft Rimless Circles (Favorito · Compartir · En cola)
-
-  private func titleAndQuickActionsRow(isLandscape: Bool) -> some View {
-    let displaySubtitle: String = {
-      let badge = model.hymnBadge.trimmingCharacters(in: .whitespacesAndNewlines)
-      let sub = model.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
-      if badge.isEmpty { return sub }
-      if sub.isEmpty { return badge }
-      if sub.hasPrefix(badge) { return sub }
-      return "\(badge) · \(sub)"
-    }()
-
-    return HStack(alignment: .center, spacing: 10) {
-      VStack(alignment: .leading, spacing: 4) {
-        Text(model.title)
-          .font(.system(size: isLandscape ? 18 : 20, weight: .bold))
-          .foregroundColor(.white)
-          .lineLimit(1)
-          .minimumScaleFactor(0.76)
-
-        Button {
-          if let url = model.creditUrl, !url.isEmpty {
-            model.onOpenCreditUrl?(url)
-          }
-        } label: {
-          HStack(spacing: 5) {
-            if model.isSavedOffline {
-              Image(systemName: "arrow.down.circle.fill")
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundColor(.white.opacity(0.46))
-            }
-            Text(displaySubtitle)
-              .font(.system(size: isLandscape ? 13 : 14.5, weight: .regular))
-              .foregroundColor(.white.opacity(0.54))
-              .lineLimit(1)
-          }
-        }
-        .buttonStyle(.plain)
-        .disabled(model.creditUrl == nil || (model.creditUrl?.isEmpty ?? true))
-      }
-
-      Spacer(minLength: 6)
-
-      // 3 calm, rimless Dwell circles: Favorite · Share · Up Next Queue
-      HStack(spacing: 8) {
-        Button {
-          if model.isFavorite {
-            PlayerHaptics.light()
-          } else {
-            PlayerHaptics.medium()
-          }
-          model.onToggleFavorite?()
-        } label: {
-          Image(systemName: model.isFavorite ? "bookmark.fill" : "bookmark")
-            .font(.system(size: 14.5, weight: .regular))
-            .foregroundColor(model.isFavorite ? .white.opacity(0.95) : .white.opacity(0.60))
-            .playerBounceSymbol(value: model.isFavorite)
-            .frame(width: 34, height: 34)
-            .playerSoftCircle(active: model.isFavorite)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(model.labels.favorite)
-
-        Button {
-          PlayerHaptics.light()
-          model.onShare?()
-        } label: {
-          Image(systemName: "square.and.arrow.up")
-            .font(.system(size: 14.5, weight: .regular))
-            .foregroundColor(.white.opacity(0.60))
-            .frame(width: 34, height: 34)
-            .playerSoftCircle()
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(model.labels.share)
-
-        Button {
-          PlayerHaptics.light()
-          showQueueSheet = true
-        } label: {
-          Image(systemName: "list.bullet")
-            .font(.system(size: 14.5, weight: .regular))
-            .foregroundColor(.white.opacity(0.60))
-            .frame(width: 34, height: 34)
-            .playerSoftCircle()
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(model.labels.queueTitle)
-      }
-    }
-  }
-
-  // MARK: - Transport Controls Row (Dwell-Aligned: 1× · Prev · Pure White Play · Next · Shuffle)
+  // MARK: - Transport Controls Row (Sideways / iPhone Duo Controls Deck)
 
   private func transportControlsRow(isLandscape: Bool) -> some View {
     let playGlyph: CGFloat = isLandscape ? 36 : 46
@@ -2342,163 +2860,6 @@ internal struct NativeMusicPlayerRootView: View {
     .frame(maxWidth: .infinity, alignment: .center)
   }
 
-  // MARK: - Dwell 4-Column Fixed Bottom Action Dock (Repetir · Comentar · Opciones · Letra)
-
-  private func bottomActionDock(compact: Bool) -> some View {
-    let repeatActive = model.repeatMode != "off"
-    let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
-    let iconSize: CGFloat = compact ? 18 : 21
-    let labelSize: CGFloat = compact ? 10 : 11
-
-    return HStack(spacing: 0) {
-      // 1. Repeat
-      Button {
-        PlayerHaptics.light()
-        model.onCycleRepeat?()
-      } label: {
-        dockItemContent(
-          icon: model.repeatMode == "one" ? "repeat.1" : "repeat",
-          label: model.repeatMode == "one" ? model.labels.repeatOneShort : model.labels.repeatShort,
-          active: repeatActive,
-          iconSize: iconSize,
-          labelSize: labelSize
-        )
-      }
-      .buttonStyle(.plain)
-
-      // 2. Comments (Comunidad → Himnos)
-      Button {
-        PlayerHaptics.light()
-        model.onOpenComments?()
-      } label: {
-        dockItemContent(
-          icon: "bubble.left.and.text.bubble.right",
-          label: model.labels.commentShort,
-          active: false,
-          iconSize: iconSize,
-          labelSize: labelSize
-        )
-      }
-      .buttonStyle(.plain)
-
-      // 3. Options (Native iOS 26 Liquid Glass Menu: Sleep Timer, Projector, Offline)
-      Menu {
-        Menu {
-          Button {
-            PlayerHaptics.selection()
-            model.onSleepAction?("off")
-          } label: {
-            HStack {
-              Text(model.labels.sleepOff)
-              if model.sleepMode == "off" {
-                Image(systemName: "checkmark")
-              }
-            }
-          }
-
-          Divider()
-
-          Button {
-            PlayerHaptics.selection()
-            model.onSleepAction?("end")
-          } label: {
-            HStack {
-              Text(model.labels.sleepEndOfHymn)
-              if model.sleepMode == "endOfHymn" {
-                Image(systemName: "checkmark")
-              }
-            }
-          }
-
-          Divider()
-
-          ForEach([10, 15, 30, 45, 60], id: \.self) { mins in
-            Button {
-              PlayerHaptics.selection()
-              model.onSleepAction?("\(mins)")
-            } label: {
-              Text(
-                mins == 60
-                  ? model.labels.sleepHour
-                  : model.labels.sleepMinutesTemplate.replacingOccurrences(of: "{n}", with: "\(mins)")
-              )
-            }
-          }
-        } label: {
-          Label(
-            sleepActive ? "\(model.labels.sleepTimer) (\(model.sleepRemainingLabel ?? ""))" : model.labels.sleepTimer,
-            systemImage: sleepActive ? "moon.fill" : "moon.zzz"
-          )
-        }
-
-        Button {
-          PlayerHaptics.light()
-          model.onOpenProjector?()
-        } label: {
-          Label(model.labels.projectShort, systemImage: "tv")
-        }
-
-        Button {
-          PlayerHaptics.light()
-          model.onOpenOfflineSettings?()
-        } label: {
-          Label(
-            model.isSavedOffline ? model.labels.savedOffline : model.labels.downloadOffline,
-            systemImage: model.isSavedOffline ? "checkmark.circle.fill" : "arrow.down.circle"
-          )
-        }
-      } label: {
-        dockItemContent(
-          icon: sleepActive ? "moon.fill" : "slider.horizontal.3",
-          label: sleepActive ? (model.sleepRemainingLabel ?? model.labels.optionsShort) : model.labels.optionsShort,
-          active: sleepActive,
-          iconSize: iconSize,
-          labelSize: labelSize
-        )
-      }
-      .accessibilityLabel(model.labels.optionsShort)
-
-      // 4. Read Along / Letra (Exact Dwell column 4)
-      Button {
-        PlayerHaptics.selection()
-        model.onOpenLyrics?()
-      } label: {
-        dockItemContent(
-          icon: "text.quote",
-          label: model.labels.readAlongShort,
-          active: false,
-          iconSize: iconSize,
-          labelSize: labelSize
-        )
-      }
-      .buttonStyle(.plain)
-    }
-  }
-
-  private func dockItemContent(
-    icon: String,
-    label: String,
-    active: Bool,
-    iconSize: CGFloat,
-    labelSize: CGFloat
-  ) -> some View {
-    VStack(spacing: 5) {
-      Image(systemName: icon)
-        .font(.system(size: iconSize, weight: .regular))
-        .foregroundColor(active ? kSoftCoral : .white.opacity(0.60))
-        .frame(height: iconSize + 3)
-
-      Text(label)
-        .font(.system(size: labelSize, weight: active ? .semibold : .regular).monospacedDigit())
-        .foregroundColor(active ? kSoftCoral : .white.opacity(0.50))
-        .lineLimit(1)
-        .minimumScaleFactor(0.85)
-    }
-    .frame(maxWidth: .infinity)
-    .padding(.vertical, 4)
-    .contentShape(Rectangle())
-  }
-
   @ViewBuilder
   private func errorBannerView() -> some View {
     if let err = model.playbackError, !err.isEmpty {
@@ -2593,7 +2954,7 @@ internal struct NativeMusicPlayerRootView: View {
   private func sheetDismissGesture(containerHeight: CGFloat) -> some Gesture {
     DragGesture(minimumDistance: 16)
       .onChanged { value in
-        guard artworkDragX == 0 else { return }
+        guard artworkDragX == 0, !portraitShowLyrics else { return }
         let dy = value.translation.height
         let dx = value.translation.width
         guard dy > 0, dy > abs(dx) * 1.35 else { return }
