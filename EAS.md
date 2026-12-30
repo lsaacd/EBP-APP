@@ -1,5 +1,15 @@
 # Native builds and updates
 
+## December 30, 2026 — iOS `v2.1.0` Native Build #63 (`2.1.0-sdk58-7`, Apple Music iOS 26 Pure SwiftUI Player + `Iglesias · Mapa` in Cuenta Quick Access)
+
+- **EAS iOS Production Build #63 (`2.1.0`, runtime `2.1.0-sdk58-7`, Xcode 27 / Expo SDK 58) — `FINISHED` & Submitted to TestFlight (`EAS_NO_VCS=1`):**
+  - **Build ID:** `02c850fb-1d39-4963-a968-f25c1feceefc` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/builds/02c850fb-1d39-4963-a968-f25c1feceefc`, commit `2cd4626`)
+  - **Auto-Submission ID (TestFlight / App Store Connect):** `6a85ec75-e3d3-49c9-b50a-5c6d0a49178b` (`https://expo.dev/accounts/isaacduran/projects/ElBuenPastorHimnario/submissions/6a85ec75-e3d3-49c9-b50a-5c6d0a49178b`) — **do not run manual `eas submit`**.
+  - **Bundled Native & UI Changes (commits `ac5b290`, `2cd4626`):**
+    - **Apple Music iOS 26 Pure Portrait SwiftUI Player (`NativeMusicPlayerSwiftUI.swift`, `MusicPlayer.tsx`):** Added living 3×3 SwiftUI `MeshGradient` backdrop (iOS 18+, breathing while playing, honoring Reduce Motion, layered fallback on iOS 15–17), harmonized editorial crest artwork using transparent `EBP-LOGO1.png` over a deep radial obsidian-crimson sanctuary card with antique-gold halo, `0.6pt` specular bevel rim, and authentic Apple Music spring pause-shrink (`1.0 ↔ 0.86`), minimal top sheet grabber (`38×5pt`), `22pt` Bold `NativePlayerMarqueeTitle` + 2 unified circles (`Favorito` & `•••` native Menu), elastic scrubber (`4.5pt → 9.5pt`), spacious 3-button transport (`⏮ · ▶/⏸ · ⏭`), native `MPVolumeView` hardware volume slider, 4-icon Apple Music bottom bar (`quote.bubble` Inline Portrait Lyrics morph w/ compact mini-header, `hand.thumbsup` w/ spark burst + count + context menu, native `AVRoutePickerView` AirPlay, and `list.bullet` Up Next queue), while preserving sideways landscape and iPhone Duo 2-pane modes.
+    - **Restored `Iglesias · Mapa` in Home Profile (`Cuenta`) Quick Access (`AuthSheetSwiftUI.tsx`, `AuthSheet.tsx`):** Re-added the `v2.0.0` `Iglesias · Mapa` (`map` icon → `/churches`) shortcut at the top of **Acceso rápido** for signed-in and signed-out users while keeping the 4 bottom tabs (`Inicio · Himnos · Favoritos · Iglesia`).
+- **Verification:** `npx expo-modules-autolinking resolve --platform ios`, `npx expo config --type public` (`runtimeVersion=2.1.0-sdk58-7`), `tsc --noEmit` (`0`), `eslint --quiet` (`0`), Swift syntax/symbol audit (`0` issues), all `31/31` `scripts/test-*.cjs` suites (`test-player-presentation.cjs` `9/9`) + `761/761` `test-web-search.js` passed, `audit-secrets.py` (`0` findings across `3,613` files), and clean Xcode 27 EAS cloud archive + App Store Connect submission.
+
 ## December 29, 2026 — iOS `v2.1.0` Native Build #62 (`2.1.0-sdk58-6`, Dwell SwiftUI MusicPlayer + iPhone Duo Adaptive Player + 3-Tab PDF Studio)
 
 - **EAS iOS Production Build #62 (`2.1.0`, runtime `2.1.0-sdk58-6`, Xcode 27 / Expo SDK 58) — `FINISHED` & Submitted to TestFlight (`EAS_NO_VCS=1`):**
