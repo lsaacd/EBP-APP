@@ -9,7 +9,17 @@ const {
   expandedArtworkFrame,
   expandedLandscapeArtworkFrame,
   isLandscapePlayerViewport,
+  computeSafeCenteredHorizontalFrame,
+  computeSidewaysDualPaneMetrics,
 } = compile('himnario/utils/playerPresentation.ts',{});
+const {
+  resolveEffectiveOrientationMode,
+} = compile('himnario/utils/readerOrientationSync.ts',{
+  '../modules/reader-orientation': {
+    isReaderOrientationSupported: () => false,
+    setReaderOrientationMode: () => Promise.resolve(true),
+  },
+});
 test('lyrics navigation preserves same screen and replaces other hymn routes',()=>{assert.equal(lyricsNavigation('/hymn/5','5'),'none');assert.equal(lyricsNavigation('/hymn/5','14'),'replace');assert.equal(lyricsNavigation('/hymn/123','E123'),'replace');for(const page of ['/home','/playlist/abc','/settings'])assert.equal(lyricsNavigation(page,'14'),'push');});
 test('artwork fits safe portrait controls and shrinks to allow an error banner',()=>{for(const [w,h,t,b] of [[393,852,59,34],[375,667,20,0],[820,1180,24,20]]){const r=expandedArtworkFrame(w,h,t,b,false),error=expandedArtworkFrame(w,h,t,b,true);assert.equal(r.x,(w-r.width)/2);assert.equal(r.y,t+83);assert.equal(r.height,r.width);assert.ok(r.width<=w-56);assert.ok(error.width<=r.width);assert.ok(r.height+474+t+b<=h);}});
 test('landscape viewport detection and 2-column artwork framing fit every phone and iPad cleanly',()=>{
@@ -39,23 +49,84 @@ test('landscape-reachable modals declare supportedOrientations to prevent iOS UI
     assert.match(src,/supportedOrientations=/,`${rel} must set supportedOrientations on <Modal>`);
   }
 });
-test('NativeMusicPlayer Expo module and NativeTabs.BottomAccessory wiring stay structurally valid',()=>{
+test('asymmetric safe-area centering and dual-pane sideways metrics respect iPhone Duo rails and Dynamic Island',()=>{
+  // Standard portrait fills between margins
+  const portrait=computeSafeCenteredHorizontalFrame(393,480,0,0,18);
+  assert.equal(portrait.width,357);
+  assert.equal(portrait.left,18);
+  assert.equal(portrait.right,18);
+
+  // Landscape with asymmetric Dynamic Island on left stays centered and clear of both edges
+  const landscape=computeSafeCenteredHorizontalFrame(852,480,59,21,18);
+  assert.equal(landscape.width,480);
+  assert.ok(landscape.left>=59+18);
+  assert.ok(landscape.right>=21+18);
+  assert.equal(Math.round(landscape.left),Math.round((852-480)/2));
+
+  // iPhone Duo asymmetric vertical rail on right pushes column safely clear without clipping
+  const duoRail=computeSafeCenteredHorizontalFrame(560,480,12,84,16);
+  assert.ok(duoRail.left>=12+16);
+  assert.ok(duoRail.right>=84+16);
+  assert.equal(Math.round(duoRail.left+duoRail.width+duoRail.right),560);
+
+  // Sideways dual-pane metrics fit SE landscape, 16 Pro landscape, and unfolded Duo/iPad
+  for(const [w,h,t,b,l,r] of [[667,375,0,0,0,0],[852,393,0,21,59,21],[1180,820,24,20,0,64]]){
+    const m=computeSidewaysDualPaneMetrics(w,h,t,b,l,r);
+    assert.ok(m.primaryWidth>=250 && m.primaryWidth<=430);
+    assert.ok(m.secondaryWidth>=220);
+    assert.ok(m.padLeft>=Math.max(l,20));
+    assert.ok(m.padRight>=Math.max(r,20));
+    assert.equal(m.primaryWidth+m.gap+m.secondaryWidth,m.usableW);
+  }
+});
+test('orientation priority arbiter unlocks sideways inside MusicPlayer and never lets hidden Projector clobber player',()=>{
+  const base={projectorActive:false,projectorMode:'auto',playerActive:false,playerManualMode:'auto',readerActive:false,readerAllowsLandscape:false,readerManualMode:'auto'};
+  assert.equal(resolveEffectiveOrientationMode(base),'portrait');
+  // Opening MusicPlayer from a tab unlocks auto sideways rotation
+  assert.equal(resolveEffectiveOrientationMode({...base,playerActive:true,playerManualMode:'auto'}),'auto');
+  // Manual landscape override inside MusicPlayer wins over auto
+  assert.equal(resolveEffectiveOrientationMode({...base,playerActive:true,playerManualMode:'landscapeRight'}),'landscapeRight');
+  // Closing MusicPlayer back to a landscape-enabled Hymn Reader preserves reader mode
+  assert.equal(resolveEffectiveOrientationMode({...base,readerActive:true,readerAllowsLandscape:true,readerManualMode:'landscapeLeft'}),'landscapeLeft');
+  // Opening Projector wins while active; closing returns cleanly to MusicPlayer without snapping to portrait
+  assert.equal(resolveEffectiveOrientationMode({...base,playerActive:true,playerManualMode:'landscapeRight',projectorActive:true,projectorMode:'auto'}),'auto');
+  assert.equal(resolveEffectiveOrientationMode({...base,playerActive:true,playerManualMode:'landscapeRight',projectorActive:false}),'landscapeRight');
+});
+test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPlayer wiring stay structurally valid',()=>{
   const modCfg=JSON.parse(fs.readFileSync(path.resolve(__dirname,'..','himnario/modules/native-music-player/expo-module.config.json'),'utf8'));
   assert.deepEqual(modCfg.platforms,['ios']);
   assert.deepEqual(modCfg.ios.modules,['NativeMusicPlayerModule']);
+  const podspec=fs.readFileSync(path.resolve(__dirname,'..','himnario/modules/native-music-player/ios/NativeMusicPlayer.podspec'),'utf8');
+  assert.match(podspec,/MediaPlayer/);
+  assert.match(podspec,/HAS_ARRANGEMENT_VIEW/);
   const swiftUi=fs.readFileSync(path.resolve(__dirname,'..','himnario/modules/native-music-player/ios/NativeMusicPlayerSwiftUI.swift'),'utf8');
   assert.match(swiftUi,/#available\(iOS 26\.0, \*\)/);
   assert.match(swiftUi,/#if compiler\(>=6\.2\)/);
+  assert.match(swiftUi,/#if HAS_ARRANGEMENT_VIEW/);
+  assert.match(swiftUi,/ArrangementView/);
+  assert.match(swiftUi,/reservedRegions\(kind: \.division\)/);
+  assert.match(swiftUi,/MPVolumeView/);
+  assert.match(swiftUi,/NativePlayerLyricsStage/);
+  assert.match(swiftUi,/NativeEmbeddedQueueStage/);
+  assert.match(swiftUi,/NativePlayerMarqueeTitle/);
   assert.match(swiftUi,/GlassEffectContainer/);
   assert.match(swiftUi,/AVRoutePickerView/);
   assert.match(swiftUi,/func bottomActionDock\(/);
   assert.match(swiftUi,/func centeredActionPillsRow\(/);
   assert.match(swiftUi,/"text\.quote"/);
   assert.doesNotMatch(swiftUi,/actionPillCarousel/);
+  assert.doesNotMatch(swiftUi,/\.italic\([^)]+\)/,'Avoid iOS 16+ Text.italic(Bool) on iOS 15.1 deployment target');
+  const miniPlayer=fs.readFileSync(path.resolve(__dirname,'..','himnario/components/MiniPlayer.tsx'),'utf8');
+  assert.match(miniPlayer,/iosCapsule/);
+  assert.match(miniPlayer,/inline-dock/);
+  assert.match(miniPlayer,/MarqueeTitle/);
+  assert.match(miniPlayer,/MiniPlayerProgressHairline/);
   const tabsLayout=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/(tabs)/_layout.tsx'),'utf8');
   assert.match(tabsLayout,/NativeTabs\.BottomAccessory/);
   const rootLayout=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/_layout.tsx'),'utf8');
   assert.match(rootLayout,/usesNativeTabAccessory/);
+  assert.match(rootLayout,/setPlayerOrientationClaim/);
+  assert.match(rootLayout,/usesInlineHymnLandscapeMiniPlayer/);
 });
 function provider(snapshot){let full=false;const opens=[],clears=[];const native={open:(...args)=>{opens.push(args);return Promise.resolve();},clear:()=>{clears.push(true);return Promise.resolve();},subscribe:()=>()=>{},getSnapshot:()=>snapshot};const react={createContext:()=>({Provider:{}}),createElement:(type,props)=>({type,props}),useContext:()=>{},useState:initial=>[initial===false?full:initial,v=>{full=v;}],useEffect:()=>{},useSyncExternalStore:(_,get)=>get()};react.default=react;
 const mod=compile('himnario/context/NowPlayingContext.tsx',{react,'@react-native-async-storage/async-storage':{default:{}},'../utils/haptics':{},'../audio/native-player':{nativePlayer:native,setTrackTitleResolver:()=>{}},'../audio/offline-audio':{refreshOfflineAudio:()=>{}},'./LanguageContext':{useLanguage:()=>({hymnLanguage:'es'})},'../data/alabanzasEnglish':{ALABANZAS_ENGLISH:{}}});

@@ -1,5 +1,24 @@
 # App editing
 
+## December 29, 2026 — Unified iOS 26 Apple Music MiniPlayer, Universal Sideways MusicPlayer Orientation & Oyelo/iPhone Duo 2-Pane Companion Stage (Pending Native iOS Build)
+
+- **Changes:**
+  - **Unified iOS 26 Mini-Player & Hymn Reader Dock (`himnario/components/MiniPlayer.tsx`, `himnario/app/_layout.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/utils/playerPresentation.ts`, `himnario/utils/gestureMotion.ts`):**
+    - Unified `MiniPlayer` (`variant="floating"`, `variant="accessory"`, and new `variant="inline-dock"`) on iOS to share the sleek iOS 26 Apple Music Liquid Glass capsule aesthetic (`borderRadius: 27`, `34×34` rounded artwork, crisp SF Pro title, `#/E · credit` subtitle, borderless `play/pause` + `forward` SF Symbols), adding an Oyelo-inspired `MarqueeTitle` for long hymn names and an isolated `MiniPlayerProgressHairline`.
+    - Centered wide/landscape floating capsules using asymmetric safe-area bounds (`computeSafeCenteredHorizontalFrame`, `maxWidth: 480`) to stay clear of Dynamic Island and iPhone Duo's vertical control rail.
+    - Eliminated the duplicate stacked Play button on Portrait Hymn Reader (`AnimatedEqualizer` when the open hymn is already active in `MiniPlayer`) and replaced the stacked landscape floating bar with a single unified low-profile horizontal `<GlassGroup>` dock (`< prev` · `inline-dock MiniPlayer` · `AA | 🌙` · `next >`).
+  - **Universal Sideways Orientation Coordinator (`himnario/utils/readerOrientationSync.ts`, `himnario/app/_layout.tsx`, `himnario/app/hymn/[id].tsx`, `himnario/components/ProjectorModal.tsx`, `himnario/components/MusicPlayer.tsx`):**
+    - Added single-source-of-truth priority arbiter (`resolveEffectiveOrientationMode`: `ProjectorModal > Full-Screen MusicPlayer > Focused Hymn Reader > Portrait`) so opening the MusicPlayer from any tab or pushed screen unlocks smooth sideways rotation (plus 1-tap *"Girar a horizontal"* in portrait `•••` menu when iOS Rotation Lock is ON) and hidden `<ProjectorModal visible={false} />` mounts never clobber orientation.
+  - **Native SwiftUI Sideways & iPhone Duo Player (`himnario/modules/native-music-player/ios/*`, `himnario/modules/native-music-player/index.ts`, `himnario/components/MusicPlayer.tsx`, `himnario/context/LanguageContext.tsx`):**
+    - Added `lyricsStanzas`, `onSwitchLandscape`, `NativePlayerLyricsStage` (scrollable church-legible serif lyrics with gentle playback stanza highlight, 3.2s user-scroll pause, soft vertical edge mask, and 1-tap `Proyectar` / `Abrir lectura` chips), `NativeEmbeddedQueueStage` (inline Up Next hymn list with live equalizer), `NativePlayerMarqueeTitle`, and `NativeSystemVolumeControl` (`MPVolumeView` hardware volume slider linked via `MediaPlayer`).
+    - Added compile-safe iOS 27.1+ iPhone Duo `ArrangementView` + `reservedRegions(kind: .division)` fold support (`HAS_ARRANGEMENT_VIEW` enabled automatically via `NativeMusicPlayer.podspec` on `iphoneos27.1+` SDKs) for seated/tabletop horizontal folds (lyrics above hinge, controls below) and unfolded book poses, with a seamless 2-pane `HStack` + `.scrollBounceBehavior(.basedOnSize)` controls deck on iOS 26 / standard iPhones.
+    - Brought the React Native fallback (`MusicPlayer.tsx`) to full sideways 2-pane parity (`Letra` / `En cola` / `Portada`) and added bilingual `es`/`en` keys in `LanguageContext.tsx`.
+  - **Tests (`scripts/test-player-presentation.cjs`, `scripts/test-gesture-motion.cjs`):** Added regression tests for asymmetric safe-area centering, dual-pane sideways geometry, orientation priority arbitration, and SwiftUI/podspec Duo structural checks.
+- **Published:** Not yet published — native Swift changes in `himnario/modules/native-music-player/ios/` require a new iOS EAS build (`runtimeVersion` bump if shipping alongside existing TestFlight builds).
+- **Verification:** `tsc --noEmit` (`0` errors), all `scripts/test-*.cjs` suites (`PASS`), `node scripts/test-web-search.js` (`761/761 PASS`), `python scripts/audit-secrets.py` (`PASS`), and `eslint` across all 10 changed TypeScript files (`0` errors). Swift compilation (`NativeMusicPlayer`) and physical device / iPhone Duo Simulator verification remain pending the next iOS native build.
+
+---
+
 ## December 22, 2026 — Exclude Signed-In User from `My church` Friends Tab & Scope `Pending` Badge Strictly to Outgoing Requests (`2.1.0-sdk58-1` iOS OTA #63)
 
 - **Changes (`himnario/components/screens/FriendsScreen.tsx`, `himnario/components/FriendsPanel.tsx`):**

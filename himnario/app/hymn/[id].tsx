@@ -58,12 +58,12 @@ import { MaterialIcons } from '@expo/vector-icons';
 import {
   getCurrentReaderOrientation,
   isReaderOrientationSupported,
-  setReaderOrientationMode,
   type ReaderOrientationMode,
 } from '../../modules/reader-orientation';
 import {
   getReaderManualOrientation,
   setReaderManualOrientation,
+  setReaderOrientationClaim,
   subscribeReaderManualOrientation,
 } from '../../utils/readerOrientationSync';
 import { DEFAULT_LINE_HEIGHT_MULTIPLIER, useTheme } from '../../theme/ThemeContext';
@@ -100,6 +100,8 @@ import GlassCloseButton from '../../components/GlassCloseButton';
 import AutoFitMeasureProbe from '../../components/AutoFitMeasureProbe';
 import HymnPeekPreview from '../../components/HymnPeekPreview';
 import LikeSparkBurst from '../../components/LikeSparkBurst';
+import MiniPlayer from '../../components/MiniPlayer';
+import AnimatedEqualizer from '../../components/AnimatedEqualizer';
 import { useNowPlaying } from '../../context/NowPlayingContext';
 import { useAccessibilityPrefs } from '../../utils/useAccessibilityPrefs';
 import { hasHymnAudio } from '../../data/audioRegistry';
@@ -623,7 +625,7 @@ export default function HymnDetail() {
   ]);
 
   // ── Music Player via global context ──────────────────────────────────
-  const { showFullPlayer, openPlayer, currentHymnId, miniPlayerHeight, setReaderFullscreen } = useNowPlaying();
+  const { showFullPlayer, openPlayer, currentHymnId, isPlaying, miniPlayerHeight, setReaderFullscreen } = useNowPlaying();
   const { reduceMotion, reduceTransparency } = useAccessibilityPrefs();
 
   // ── Distraction-Free Fullscreen Reading Mode (Apple Books style) ─────
@@ -711,27 +713,18 @@ export default function HymnDetail() {
     useTransformLandscape,
   ]);
 
-  // Option B: True native iOS & Android orientation controller for focused Hymn Reader.
-  // - Portrait-locked whenever toggle is OFF or outside the hymn screen.
-  // - When toggle is ON: defaults to `'auto'` (follows physical tilt / switching from a sideways app)
-  //   plus supports 1-tap manual landscape / 180° flip / portrait even when iOS Rotation Lock is ON.
+  // Option B: True native iOS & Android orientation controller for focused Hymn Reader,
+  // coordinated via `readerOrientationSync` so Full-Screen MusicPlayer and ProjectorModal never fight.
   useEffect(() => {
-    if (!nativeOrientationAvailable || isPreview || projectorVisible) return;
+    if (!nativeOrientationAvailable || isPreview) return;
     if (!isFocused) {
-      setManualOrientation('auto');
-      void setReaderOrientationMode('portrait');
+      setReaderOrientationClaim(false, false, 'auto');
       return;
     }
-    if (customizeReadingVisible || shareSheetVisible || playlistModalVisible) {
-      void setReaderOrientationMode('portrait');
-      return;
-    }
-    if (!isLandscapeReader) {
-      setManualOrientation('auto');
-      void setReaderOrientationMode('portrait');
-      return;
-    }
-    void setReaderOrientationMode(manualOrientation);
+    const blockedByPortraitSheet =
+      customizeReadingVisible || shareSheetVisible || playlistModalVisible;
+    const allowsLandscape = isLandscapeReader && !blockedByPortraitSheet;
+    setReaderOrientationClaim(true, allowsLandscape, allowsLandscape ? manualOrientation : 'auto');
   }, [
     customizeReadingVisible,
     isFocused,
@@ -740,19 +733,15 @@ export default function HymnDetail() {
     manualOrientation,
     nativeOrientationAvailable,
     playlistModalVisible,
-    projectorVisible,
-    setManualOrientation,
     shareSheetVisible,
   ]);
 
   useEffect(() => {
     if (!nativeOrientationAvailable) return;
     return () => {
-      if (!projectorVisible) {
-        void setReaderOrientationMode('portrait');
-      }
+      setReaderOrientationClaim(false, false, 'auto');
     };
-  }, [nativeOrientationAvailable, projectorVisible]);
+  }, [nativeOrientationAvailable]);
 
   const handleManualRotateToLandscape = useCallback(() => {
     Haptics.haptic.selection();
@@ -810,17 +799,18 @@ export default function HymnDetail() {
     transform: [{ scale: 0.88 + 0.12 * fsProgress.value }],
   }));
 
-  // Anchor prev/next page numbers flush directly on top of MiniPlayer (or the bottom control bar)
+  // Anchor prev/next page numbers cleanly above the unified iOS 26 MiniPlayer capsule (or the bottom control bar)
   const miniPlayerVisible = Boolean(currentHymnId) && !showFullPlayer;
+  const isCurrentHymnLoaded = Boolean(currentHymnId) && String(currentHymnId) === String(id);
   const resolvedMiniPlayerHeight =
-    miniPlayerHeight > 0 ? miniPlayerHeight : Platform.OS === 'android' ? 74 : 57;
+    miniPlayerHeight > 0 ? miniPlayerHeight : Platform.OS === 'android' ? 74 : 54;
   const dockTop =
     Platform.OS === 'android'
       ? androidBottomInset(insets.bottom) +
         ANDROID_BOTTOM_BAR_HEIGHT +
         (miniPlayerVisible ? resolvedMiniPlayerHeight : 0)
-      : Math.max(insets.bottom, 22) + (miniPlayerVisible ? 55 + resolvedMiniPlayerHeight : 54);
-  const navBtnBottom = dockTop + 8;
+      : Math.max(insets.bottom, 22) + (miniPlayerVisible ? 54 + 10 + resolvedMiniPlayerHeight : 54);
+  const navBtnBottom = dockTop + 10;
 
   const hymnAudio = (h: any) => hasHymnAudio(String(h?.id ?? ''));
 
@@ -2935,10 +2925,72 @@ export default function HymnDetail() {
                   : Math.max(insets.bottom, 22),
               },
               isCompactLandscape && {
-                paddingHorizontal: landscapeSideInset + 76,
+                paddingLeft: Math.max(insets.left, landscapeSideInset) + 74,
+                paddingRight: Math.max(insets.right, landscapeSideInset) + 74,
               },
             ]}
           >
+            {isCompactLandscape && miniPlayerVisible ? (
+              /* ── Sideways Landscape Unified Single-Row Dock: Inline iOS 26 MiniPlayer + Compact AA/Theme Pill ── */
+              <GlassGroup spacing={8} style={styles.landscapeUnifiedDock}>
+                <MiniPlayer variant="inline-dock" showWhileExpanded />
+
+                <GlassSurface
+                  intensity={60}
+                  isInteractive
+                  glassEffectStyle="regular"
+                  tonalColor={theme.surfaceVariants.containerLow}
+                  style={[styles.landscapeCompactControlsPill, { shadowColor: theme.onSurface }]}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t.textSize}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setQuickMenuOpen(false);
+                      setTextSizeSheetVisible(true);
+                    }}
+                    style={({ pressed }) => [
+                      styles.landscapeCompactBtn,
+                      pressed && { opacity: 0.65 },
+                    ]}
+                  >
+                    <AppMenuIcon
+                      ios="textformat.size"
+                      android="format-size"
+                      size={17}
+                      containerSize={20}
+                      weight="medium"
+                      color={theme.primary}
+                    />
+                  </Pressable>
+
+                  <View style={[styles.controlDivider, { height: 20, backgroundColor: theme.outlineVariant }]} />
+
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={isDarkMode ? t.lightMode : t.darkMode}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      toggleTheme();
+                    }}
+                    style={({ pressed }) => [
+                      styles.landscapeCompactBtn,
+                      pressed && { opacity: 0.65 },
+                    ]}
+                  >
+                    <AppMenuIcon
+                      ios={isDarkMode ? 'sun.max.fill' : 'moon.fill'}
+                      android={isDarkMode ? 'light-mode' : 'dark-mode'}
+                      size={16}
+                      containerSize={20}
+                      weight="medium"
+                      color={theme.primary}
+                    />
+                  </Pressable>
+                </GlassSurface>
+              </GlassGroup>
+            ) : (
             <GlassGroup
               spacing={10}
               style={[
@@ -2952,7 +3004,11 @@ export default function HymnDetail() {
                 isInteractive
                 glassEffectStyle="regular"
                 tonalColor={theme.surfaceVariants.containerLow}
-                style={[styles.readerControlsPill, { shadowColor: theme.onSurface }]}
+                style={[
+                  styles.readerControlsPill,
+                  isCompactLandscape && styles.readerControlsPillLandscape,
+                  { shadowColor: theme.onSurface },
+                ]}
               >
                 <Pressable
                   accessibilityRole="button"
@@ -3008,14 +3064,15 @@ export default function HymnDetail() {
                 </Pressable>
               </GlassSurface>
 
-              {/* Right Detached Prominent Play Circle (Sacred Ink Primary) */}
+              {/* Right Detached Prominent Play / Live Equalizer Circle (avoids duplicate static ▶ when this exact hymn is already active in MiniPlayer) */}
               {hymnAudio(hymn) ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={t.audio}
+                  accessibilityLabel={isCurrentHymnLoaded ? t.nowPlaying : t.audio}
                   onPress={() => handlePlayAudio(hymn)}
                   style={({ pressed }) => [
                     styles.readerAudioCircle,
+                    isCompactLandscape && styles.readerAudioCircleLandscape,
                     {
                       backgroundColor: theme.primary,
                       shadowColor: '#000000',
@@ -3023,14 +3080,22 @@ export default function HymnDetail() {
                     },
                   ]}
                 >
-                  <AppMenuIcon
-                    ios="play.fill"
-                    android="play-arrow"
-                    size={20}
-                    containerSize={22}
-                    weight="semibold"
-                    color={theme.onPrimary}
-                  />
+                  {isCurrentHymnLoaded ? (
+                    <AnimatedEqualizer
+                      playing={isPlaying}
+                      color={theme.onPrimary}
+                      size={18}
+                    />
+                  ) : (
+                    <AppMenuIcon
+                      ios="play.fill"
+                      android="play-arrow"
+                      size={20}
+                      containerSize={22}
+                      weight="semibold"
+                      color={theme.onPrimary}
+                    />
+                  )}
                   {offlineSnapshot.savedIds.has(String(hymn.id)) ? (
                     <View
                       style={[
@@ -3049,7 +3114,11 @@ export default function HymnDetail() {
                 <GlassSurface
                   intensity={55}
                   glassEffectStyle="regular"
-                  style={[styles.readerAudioCircle, { opacity: 0.42 }]}
+                  style={[
+                    styles.readerAudioCircle,
+                    isCompactLandscape && styles.readerAudioCircleLandscape,
+                    { opacity: 0.42 },
+                  ]}
                 >
                   <View style={styles.readerAudioDisabledInner}>
                     <AppMenuIcon
@@ -3064,6 +3133,7 @@ export default function HymnDetail() {
                 </GlassSurface>
               )}
             </GlassGroup>
+            )}
           </View>
         </Animated.View>
       )}
@@ -3088,8 +3158,8 @@ export default function HymnDetail() {
                 styles.hymnNavPill,
                 styles.hymnNavBtnLeft,
                 {
-                  bottom: isCompactLandscape ? landscapeBottomInset + 10 : navBtnBottom,
-                  left: isCompactLandscape ? landscapeSideInset : 16,
+                  bottom: isCompactLandscape ? landscapeBottomInset + 7 : navBtnBottom,
+                  left: isCompactLandscape ? Math.max(insets.left, landscapeSideInset) : 16,
                   shadowColor: '#000000',
                   borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)',
                 },
@@ -3130,8 +3200,8 @@ export default function HymnDetail() {
                 styles.hymnNavPill,
                 styles.hymnNavBtnRight,
                 {
-                  bottom: isCompactLandscape ? landscapeBottomInset + 10 : navBtnBottom,
-                  right: isCompactLandscape ? landscapeSideInset : 16,
+                  bottom: isCompactLandscape ? landscapeBottomInset + 7 : navBtnBottom,
+                  right: isCompactLandscape ? Math.max(insets.right, landscapeSideInset) : 16,
                   shadowColor: '#000000',
                   borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)',
                 },
@@ -3877,6 +3947,31 @@ const styles = StyleSheet.create({
     maxWidth: 400,
     alignSelf: 'center',
   },
+  landscapeUnifiedDock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    maxWidth: 430,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  landscapeCompactControlsPill: {
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+  },
+  landscapeCompactBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   readerControlsPill: {
     flex: 1,
     height: 54,
@@ -3888,6 +3983,10 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     shadowOpacity: 0.2,
     shadowRadius: 12,
+  },
+  readerControlsPillLandscape: {
+    height: 48,
+    borderRadius: 24,
   },
   readerControlBtn: {
     flex: 1,
@@ -3913,6 +4012,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.24,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
+  },
+  readerAudioCircleLandscape: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
   },
   readerAudioDisabledInner: {
     width: 54,

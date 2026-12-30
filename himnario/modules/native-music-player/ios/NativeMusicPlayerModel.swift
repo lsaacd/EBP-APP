@@ -9,6 +9,13 @@ internal struct NativePlayerQueueItem: Identifiable, Equatable {
   let subtitle: String
 }
 
+internal struct NativePlayerLyricStanza: Identifiable, Equatable {
+  let id: String
+  let label: String
+  let isCoro: Bool
+  let text: String
+}
+
 internal struct NativePlayerLabels: Equatable {
   var listen: String = "Escuchar"
   var read: String = "Letra"
@@ -16,6 +23,10 @@ internal struct NativePlayerLabels: Equatable {
   var stopAndClose: String = "Detener y cerrar"
   var flip180: String = "Girar 180°"
   var switchToPortrait: String = "Cambiar a vertical"
+  var switchToLandscape: String = "Girar a horizontal"
+  var tabArtwork: String = "Portada"
+  var openFullReader: String = "Abrir lectura"
+  var volume: String = "Volumen"
   var queueTitle: String = "En cola"
   var queueCountTemplate: String = "{n} himnos"
   var playlistShort: String = "Lista"
@@ -87,6 +98,7 @@ internal final class NativeMusicPlayerModel: ObservableObject {
   @Published var canRotateOrientation: Bool = true
   @Published var hostSafeInsets: EdgeInsets = EdgeInsets()
   @Published var queueItems: [NativePlayerQueueItem] = []
+  @Published var lyricsStanzas: [NativePlayerLyricStanza] = []
   @Published var labels: NativePlayerLabels = NativePlayerLabels()
 
   // Action callbacks wired by NativeMusicPlayerHostView -> Expo EventDispatchers
@@ -110,6 +122,7 @@ internal final class NativeMusicPlayerModel: ObservableObject {
   var onOpenOfflineSettings: (() -> Void)?
   var onFlip180: (() -> Void)?
   var onSwitchPortrait: (() -> Void)?
+  var onSwitchLandscape: (() -> Void)?
   var onSelectQueueTrack: ((String) -> Void)?
   var onOpenCreditUrl: ((String) -> Void)?
   var onVisibilityAnimationDone: ((Bool) -> Void)?

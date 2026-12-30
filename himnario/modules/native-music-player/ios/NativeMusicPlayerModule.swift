@@ -8,6 +8,13 @@ internal struct NativePlayerQueueRecord: Record {
   @Field var subtitle: String = ""
 }
 
+internal struct NativePlayerLyricStanzaRecord: Record {
+  @Field var id: String = ""
+  @Field var label: String = ""
+  @Field var isCoro: Bool = false
+  @Field var text: String = ""
+}
+
 internal struct NativePlayerLabelsRecord: Record {
   @Field var listen: String = "Escuchar"
   @Field var read: String = "Letra"
@@ -15,6 +22,10 @@ internal struct NativePlayerLabelsRecord: Record {
   @Field var stopAndClose: String = "Detener y cerrar"
   @Field var flip180: String = "Girar 180°"
   @Field var switchToPortrait: String = "Cambiar a vertical"
+  @Field var switchToLandscape: String = "Girar a horizontal"
+  @Field var tabArtwork: String = "Portada"
+  @Field var openFullReader: String = "Abrir lectura"
+  @Field var volume: String = "Volumen"
   @Field var queueTitle: String = "En cola"
   @Field var queueCountTemplate: String = "{n} himnos"
   @Field var playlistShort: String = "Lista"
@@ -71,6 +82,7 @@ public final class NativeMusicPlayerModule: Module {
         "onOpenOfflineSettings",
         "onFlip180",
         "onSwitchPortrait",
+        "onSwitchLandscape",
         "onSelectQueueTrack",
         "onOpenCreditUrl"
       )
@@ -207,6 +219,17 @@ public final class NativeMusicPlayerModule: Module {
         }
       }
 
+      Prop("lyricsStanzas") { (view: NativeMusicPlayerHostView, records: [NativePlayerLyricStanzaRecord]) in
+        view.model.lyricsStanzas = records.map {
+          NativePlayerLyricStanza(
+            id: $0.id,
+            label: $0.label,
+            isCoro: $0.isCoro,
+            text: $0.text
+          )
+        }
+      }
+
       Prop("labels") { (view: NativeMusicPlayerHostView, rec: NativePlayerLabelsRecord?) in
         guard let rec else { return }
         view.model.labels = NativePlayerLabels(
@@ -216,6 +239,10 @@ public final class NativeMusicPlayerModule: Module {
           stopAndClose: rec.stopAndClose,
           flip180: rec.flip180,
           switchToPortrait: rec.switchToPortrait,
+          switchToLandscape: rec.switchToLandscape,
+          tabArtwork: rec.tabArtwork,
+          openFullReader: rec.openFullReader,
+          volume: rec.volume,
           queueTitle: rec.queueTitle,
           queueCountTemplate: rec.queueCountTemplate,
           playlistShort: rec.playlistShort,

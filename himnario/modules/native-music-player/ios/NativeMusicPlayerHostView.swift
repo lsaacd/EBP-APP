@@ -25,6 +25,7 @@ public final class NativeMusicPlayerHostView: ExpoView {
   let onOpenOfflineSettings = EventDispatcher()
   let onFlip180 = EventDispatcher()
   let onSwitchPortrait = EventDispatcher()
+  let onSwitchLandscape = EventDispatcher()
   let onSelectQueueTrack = EventDispatcher()
   let onOpenCreditUrl = EventDispatcher()
 
@@ -120,6 +121,9 @@ public final class NativeMusicPlayerHostView: ExpoView {
     model.onSwitchPortrait = { [weak self] in
       self?.onSwitchPortrait([:])
     }
+    model.onSwitchLandscape = { [weak self] in
+      self?.onSwitchLandscape([:])
+    }
     model.onSelectQueueTrack = { [weak self] id in
       self?.onSelectQueueTrack(["id": id])
     }
@@ -143,6 +147,11 @@ public final class NativeMusicPlayerHostView: ExpoView {
 
   public override func safeAreaInsetsDidChange() {
     super.safeAreaInsetsDidChange()
+    syncHostSafeInsets()
+  }
+
+  public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
     syncHostSafeInsets()
   }
 

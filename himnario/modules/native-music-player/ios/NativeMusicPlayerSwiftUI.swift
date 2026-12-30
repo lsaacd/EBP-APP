@@ -1,4 +1,5 @@
 import AVKit
+import MediaPlayer
 import SwiftUI
 import UIKit
 
@@ -100,6 +101,15 @@ private extension View {
       self
     }
   }
+
+  @ViewBuilder
+  func playerScrollBounceBasedOnSize() -> some View {
+    if #available(iOS 16.4, *) {
+      self.scrollBounceBehavior(.basedOnSize)
+    } else {
+      self
+    }
+  }
 }
 
 // MARK: - Formatting & Haptics
@@ -196,6 +206,552 @@ private struct NativeAirPlayPickerView: UIViewRepresentable {
 
   func updateUIView(_ uiView: TappableAirPlayContainer, context: Context) {
     uiView.accessibilityLabel = label
+  }
+}
+
+// MARK: - Native Hardware Volume Slider (Oyelo MPVolumeView Pattern)
+
+private final class NativePlayerVolumeView: MPVolumeView {
+  private static let trackHeight: CGFloat = 5
+  private static let minimumTrack = trackImage(color: .white, height: trackHeight)
+  private static let maximumTrack = trackImage(
+    color: UIColor.white.withAlphaComponent(0.24),
+    height: trackHeight
+  )
+  private weak var styledSlider: UISlider?
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    backgroundColor = .clear
+    tintColor = .white
+    setContentHuggingPriority(.defaultLow, for: .horizontal)
+    setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  override func volumeSliderRect(forBounds bounds: CGRect) -> CGRect {
+    CGRect(origin: .zero, size: bounds.size)
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    applyTrackStyle()
+  }
+
+  func applyTrackStyle() {
+    guard let slider = findSlider(in: self) else { return }
+    slider.minimumTrackTintColor = .white
+    slider.maximumTrackTintColor = UIColor.white.withAlphaComponent(0.24)
+    slider.thumbTintColor = .white
+    guard styledSlider !== slider else { return }
+    styledSlider = slider
+    for state: UIControl.State in [.normal, .highlighted] {
+      slider.setMinimumTrackImage(Self.minimumTrack, for: state)
+      slider.setMaximumTrackImage(Self.maximumTrack, for: state)
+    }
+  }
+
+  private func findSlider(in view: UIView) -> UISlider? {
+    if let slider = view as? UISlider { return slider }
+    for subview in view.subviews {
+      if let slider = findSlider(in: subview) { return slider }
+    }
+    return nil
+  }
+
+  private static func trackImage(color: UIColor, height: CGFloat) -> UIImage {
+    let size = CGSize(width: height * 2, height: height)
+    let image = UIGraphicsImageRenderer(size: size).image { _ in
+      color.setFill()
+      UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: height / 2).fill()
+    }
+    let cap = height / 2
+    return image.resizableImage(
+      withCapInsets: UIEdgeInsets(top: 0, left: cap, bottom: 0, right: cap),
+      resizingMode: .stretch
+    )
+  }
+}
+
+private struct NativeSystemVolumeControl: UIViewRepresentable {
+  func makeUIView(context: Context) -> MPVolumeView {
+    NativePlayerVolumeView(frame: CGRect(x: 0, y: 0, width: 220, height: 32))
+  }
+
+  func updateUIView(_ view: MPVolumeView, context: Context) {
+    (view as? NativePlayerVolumeView)?.applyTrackStyle()
+  }
+
+  @available(iOS 16.0, *)
+  func sizeThatFits(
+    _ proposal: ProposedViewSize,
+    uiView: MPVolumeView,
+    context: Context
+  ) -> CGSize? {
+    CGSize(width: proposal.width ?? 220, height: 30)
+  }
+}
+
+private struct NativeSystemVolumeRow: View {
+  let label: String
+
+  var body: some View {
+    #if !targetEnvironment(simulator)
+    HStack(spacing: 8) {
+      Image(systemName: "speaker.fill")
+        .font(.system(size: 11, weight: .medium))
+        .foregroundColor(.white.opacity(0.46))
+        .accessibilityHidden(true)
+
+      NativeSystemVolumeControl()
+        .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 30)
+        .accessibilityLabel(label)
+
+      Image(systemName: "speaker.wave.3.fill")
+        .font(.system(size: 11, weight: .medium))
+        .foregroundColor(.white.opacity(0.46))
+        .accessibilityHidden(true)
+    }
+    #else
+    EmptyView()
+    #endif
+  }
+}
+
+// MARK: - Smooth Marquee Title (Oyelo Pattern, iOS 15.1+ Compatible)
+
+private struct MarqueeViewportWidthKey: PreferenceKey {
+  static var defaultValue: CGFloat = 0
+  static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+    value = nextValue()
+  }
+}
+
+private struct MarqueeTextWidthKey: PreferenceKey {
+  static var defaultValue: CGFloat = 0
+  static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+    value = nextValue()
+  }
+}
+
+private struct NativePlayerMarqueeTitle: View {
+  let title: String
+  let font: Font
+  let color: Color
+  let isEnabled: Bool
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var viewportWidth: CGFloat = 0
+  @State private var textWidth: CGFloat = 0
+  @State private var startedAt: Date = Date()
+
+  private let gap: CGFloat = 34
+  private let pointsPerSecond: Double = 24
+  private let restDuration: TimeInterval = 1.8
+
+  private var isMoving: Bool {
+    isEnabled && !reduceMotion && viewportWidth > 0 && textWidth > viewportWidth + 2
+  }
+
+  var body: some View {
+    Text(verbatim: title)
+      .font(font)
+      .foregroundColor(color)
+      .lineLimit(1)
+      .opacity(isMoving ? 0 : 1)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(
+        GeometryReader { geo in
+          Color.clear.preference(key: MarqueeViewportWidthKey.self, value: geo.size.width)
+        }
+      )
+      .onPreferenceChange(MarqueeViewportWidthKey.self) { width in
+        if abs(width - viewportWidth) > 1 {
+          viewportWidth = width
+          startedAt = Date()
+        }
+      }
+      .background(alignment: .leading) {
+        Text(verbatim: title)
+          .font(font)
+          .lineLimit(1)
+          .fixedSize()
+          .hidden()
+          .background(
+            GeometryReader { geo in
+              Color.clear.preference(key: MarqueeTextWidthKey.self, value: geo.size.width)
+            }
+          )
+          .onPreferenceChange(MarqueeTextWidthKey.self) { width in
+            if abs(width - textWidth) > 1 {
+              textWidth = width
+              startedAt = Date()
+            }
+          }
+      }
+      .overlay(alignment: .leading) {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isMoving)) { context in
+          if isMoving {
+            let displacement = marqueeOffset(at: context.date)
+            HStack(spacing: gap) {
+              Text(verbatim: title).font(font).foregroundColor(color).fixedSize()
+              Text(verbatim: title).font(font).foregroundColor(color).fixedSize()
+            }
+            .offset(x: -displacement)
+            .frame(width: viewportWidth, alignment: .leading)
+            .mask(
+              LinearGradient(
+                stops: [
+                  .init(color: displacement > 1 ? .clear : .black, location: 0),
+                  .init(color: .black, location: min(10 / max(1, viewportWidth), 0.18)),
+                  .init(color: .black, location: 1 - min(10 / max(1, viewportWidth), 0.18)),
+                  .init(color: .clear, location: 1),
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+              )
+            )
+          }
+        }
+      }
+      .clipped()
+      .onAppear { startedAt = Date() }
+      .onChange(of: title) { _ in startedAt = Date() }
+  }
+
+  private func marqueeOffset(at date: Date) -> CGFloat {
+    let travel = textWidth + gap
+    let duration = Double(travel) / pointsPerSecond
+    let elapsed = max(0, date.timeIntervalSince(startedAt))
+    let phase = elapsed.truncatingRemainder(dividingBy: restDuration + duration)
+    return CGFloat(max(0, phase - restDuration) * pointsPerSecond)
+  }
+}
+
+// MARK: - Sideways / iPhone Duo Companion Stage: Live Scrollable Hymn Lyrics (Oyelo-Inspired)
+
+private struct NativePlayerLyricsStage: View {
+  @ObservedObject var model: NativeMusicPlayerModel
+  let isSeated: Bool
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var manualFocusedIndex: Int? = nil
+  @State private var isUserBrowsing: Bool = false
+  @State private var browseResetTask: DispatchWorkItem? = nil
+
+  private func estimatedStanzaIndex(at date: Date) -> Int? {
+    let count = model.lyricsStanzas.count
+    guard count > 0 else { return nil }
+    if let manual = manualFocusedIndex, manual < count {
+      return manual
+    }
+    guard model.durationSec > 1 else { return 0 }
+    let progress = min(0.999, max(0, model.livePosition(at: date) / model.durationSec))
+    // Keep intro cushion modest (~6%) before advancing past Stanza 1
+    let adjusted = max(0, (progress - 0.06) / 0.94)
+    return min(count - 1, max(0, Int(adjusted * Double(count))))
+  }
+
+  private func markUserBrowsing() {
+    isUserBrowsing = true
+    browseResetTask?.cancel()
+    let item = DispatchWorkItem {
+      isUserBrowsing = false
+      manualFocusedIndex = nil
+    }
+    browseResetTask = item
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3.2, execute: item)
+  }
+
+  var body: some View {
+    ZStack(alignment: .topTrailing) {
+      TimelineView(.periodic(from: .now, by: 1.0)) { context in
+        let activeIdx = estimatedStanzaIndex(at: context.date)
+
+        ScrollViewReader { proxy in
+          ScrollView(.vertical, showsIndicators: false) {
+            LazyVStack(alignment: .leading, spacing: isSeated ? 16 : 22) {
+              if model.lyricsStanzas.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                  Text(model.title)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundColor(.white)
+                  Text(model.subtitle)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(.white.opacity(0.56))
+                }
+                .padding(.top, 24)
+              } else {
+                ForEach(Array(model.lyricsStanzas.enumerated()), id: \.element.id) { idx, stanza in
+                  let isCurrent = activeIdx == idx
+
+                  Button {
+                    PlayerHaptics.selection()
+                    manualFocusedIndex = idx
+                    markUserBrowsing()
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
+                      proxy.scrollTo(stanza.id, anchor: .center)
+                    }
+                  } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                      Text(stanza.isCoro ? stanza.label.uppercased() : stanza.label)
+                        .font(.system(size: 11.5, weight: .bold).monospacedDigit())
+                        .tracking(stanza.isCoro ? 1.8 : 0.4)
+                        .foregroundColor(
+                          stanza.isCoro
+                            ? kSoftCoral.opacity(isCurrent ? 1.0 : 0.82)
+                            : Color.white.opacity(isCurrent ? 0.68 : 0.42)
+                        )
+
+                      (stanza.isCoro ? Text(stanza.text).italic() : Text(stanza.text))
+                        .font(
+                          .system(
+                            size: isSeated ? 18 : 20.5,
+                            weight: isCurrent ? .semibold : .regular,
+                            design: .serif
+                          )
+                        )
+                        .lineSpacing(5)
+                        .foregroundColor(.white.opacity(isCurrent ? 0.98 : 0.72))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(
+                      RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.white.opacity(isCurrent ? 0.065 : 0.0))
+                    )
+                    .contentShape(Rectangle())
+                  }
+                  .buttonStyle(.plain)
+                  .id(stanza.id)
+                  .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: isCurrent)
+                }
+              }
+            }
+            .padding(.top, isSeated ? 18 : 42)
+            .padding(.bottom, isSeated ? 26 : 56)
+            .padding(.horizontal, 8)
+          }
+          .simultaneousGesture(
+            DragGesture(minimumDistance: 8).onChanged { _ in
+              markUserBrowsing()
+            }
+          )
+          .onChange(of: activeIdx) { nextIdx in
+            guard !isUserBrowsing, let nextIdx, model.lyricsStanzas.indices.contains(nextIdx) else {
+              return
+            }
+            let targetId = model.lyricsStanzas[nextIdx].id
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.55)) {
+              proxy.scrollTo(targetId, anchor: .center)
+            }
+          }
+          .onChange(of: model.hymnId) { _ in
+            manualFocusedIndex = nil
+            isUserBrowsing = false
+            browseResetTask?.cancel()
+            if let first = model.lyricsStanzas.first {
+              proxy.scrollTo(first.id, anchor: .top)
+            }
+          }
+        }
+      }
+      .mask(
+        LinearGradient(
+          stops: [
+            .init(color: .clear, location: 0.0),
+            .init(color: .black, location: 0.08),
+            .init(color: .black, location: 0.90),
+            .init(color: .clear, location: 1.0),
+          ],
+          startPoint: .top,
+          endPoint: .bottom
+        )
+      )
+
+      // Subtle quick-jump pills floating above top edge fade (Proyector + Abrir lectura)
+      HStack(spacing: 8) {
+        Button {
+          PlayerHaptics.light()
+          model.onOpenProjector?()
+        } label: {
+          HStack(spacing: 5) {
+            Image(systemName: "tv")
+              .font(.system(size: 11.5, weight: .semibold))
+            Text(model.labels.projectShort)
+              .font(.system(size: 11.5, weight: .semibold))
+          }
+          .foregroundColor(.white.opacity(0.88))
+          .padding(.horizontal, 10)
+          .padding(.vertical, 6)
+          .playerSoftCapsule()
+        }
+        .buttonStyle(.plain)
+
+        Button {
+          PlayerHaptics.selection()
+          model.onOpenLyrics?()
+        } label: {
+          HStack(spacing: 5) {
+            Image(systemName: "book")
+              .font(.system(size: 11.5, weight: .semibold))
+            Text(model.labels.openFullReader)
+              .font(.system(size: 11.5, weight: .semibold))
+          }
+          .foregroundColor(.white.opacity(0.88))
+          .padding(.horizontal, 10)
+          .padding(.vertical, 6)
+          .playerSoftCapsule()
+        }
+        .buttonStyle(.plain)
+      }
+      .padding(.top, 2)
+      .padding(.trailing, 6)
+    }
+    .onDisappear {
+      browseResetTask?.cancel()
+    }
+  }
+}
+
+// MARK: - Sideways / iPhone Duo Companion Stage: Inline Embedded Up Next Queue (Oyelo Pattern)
+
+private struct NativeEmbeddedQueueStage: View {
+  @ObservedObject var model: NativeMusicPlayerModel
+
+  private var subtitleText: String {
+    let countText = model.labels.queueCountTemplate.replacingOccurrences(
+      of: "{n}",
+      with: "\(model.queueItems.count)"
+    )
+    return "\(model.queueLabel) · \(countText)"
+  }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(model.labels.queueTitle)
+            .font(.system(size: 16.5, weight: .bold))
+            .foregroundColor(.white)
+          Text(subtitleText)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundColor(.white.opacity(0.54))
+            .lineLimit(1)
+        }
+
+        Spacer(minLength: 6)
+
+        HStack(spacing: 8) {
+          Button {
+            PlayerHaptics.light()
+            model.onToggleShuffle?()
+          } label: {
+            Image(systemName: "shuffle")
+              .font(.system(size: 13.5, weight: .medium))
+              .foregroundColor(model.isShuffled ? .white : .white.opacity(0.65))
+              .frame(width: 32, height: 32)
+              .playerSoftCircle(active: model.isShuffled)
+          }
+          .buttonStyle(.plain)
+
+          Button {
+            PlayerHaptics.light()
+            model.onCycleRepeat?()
+          } label: {
+            Image(systemName: model.repeatMode == "one" ? "repeat.1" : "repeat")
+              .font(.system(size: 13.5, weight: .medium))
+              .foregroundColor(model.repeatMode != "off" ? .white : .white.opacity(0.65))
+              .frame(width: 32, height: 32)
+              .playerSoftCircle(active: model.repeatMode != "off")
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      .padding(.horizontal, 12)
+      .padding(.top, 4)
+      .padding(.bottom, 10)
+
+      Divider().overlay(Color.white.opacity(0.10))
+
+      ScrollViewReader { proxy in
+        ScrollView(.vertical, showsIndicators: false) {
+          LazyVStack(spacing: 4) {
+            ForEach(model.queueItems) { item in
+              let isCurrent = item.id == model.hymnId
+              let badge = item.id.hasPrefix("E") ? "E\(item.number)" : "#\(item.number)"
+
+              Button {
+                PlayerHaptics.selection()
+                model.onSelectQueueTrack?(item.id)
+              } label: {
+                HStack(spacing: 10) {
+                  ZStack {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                      .fill(isCurrent ? kCrimsonTint : Color.white.opacity(0.085))
+                      .frame(width: 38, height: 38)
+                    if isCurrent {
+                      SwiftUIEqualizerView(isPlaying: model.isPlaying)
+                    } else {
+                      Text(badge)
+                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                        .foregroundColor(.white.opacity(0.76))
+                        .lineLimit(1)
+                    }
+                  }
+
+                  VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                      .font(.system(size: 14.5, weight: isCurrent ? .bold : .semibold))
+                      .foregroundColor(.white)
+                      .lineLimit(1)
+                    Text(item.subtitle)
+                      .font(.system(size: 12, weight: .regular))
+                      .foregroundColor(.white.opacity(0.52))
+                      .lineLimit(1)
+                  }
+
+                  Spacer(minLength: 6)
+
+                  if isCurrent {
+                    Image(systemName: "waveform")
+                      .font(.system(size: 13.5, weight: .semibold))
+                      .foregroundColor(kSoftCoral)
+                  }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(
+                  RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(isCurrent ? kCrimsonTint.opacity(0.28) : Color.clear)
+                )
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .id(item.id)
+            }
+          }
+          .padding(.horizontal, 4)
+          .padding(.vertical, 8)
+        }
+        .onAppear {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            proxy.scrollTo(model.hymnId, anchor: .center)
+          }
+        }
+        .onChange(of: model.hymnId) { nextId in
+          withAnimation(.easeInOut(duration: 0.3)) {
+            proxy.scrollTo(nextId, anchor: .center)
+          }
+        }
+      }
+    }
   }
 }
 
@@ -613,6 +1169,12 @@ private struct NativeUpNextSheetView: View {
 
 // MARK: - Main Native SwiftUI Music Player View
 
+private enum SidewaysCompanionPane: Equatable {
+  case lyrics
+  case queue
+  case artwork
+}
+
 internal struct NativeMusicPlayerRootView: View {
   @ObservedObject var model: NativeMusicPlayerModel
 
@@ -622,10 +1184,18 @@ internal struct NativeMusicPlayerRootView: View {
   @State private var artworkCrossedThreshold: Bool = false
   @State private var likeBurstTrigger: Int = 0
   @State private var showQueueSheet: Bool = false
+  @State private var companionPane: SidewaysCompanionPane = .lyrics
   @State private var showLoadingSpinner: Bool = false
   @State private var loadingWorkItem: DispatchWorkItem? = nil
 
   private let playbackRates: [Double] = [2.0, 1.75, 1.5, 1.25, 1.15, 1.0, 0.85, 0.75]
+
+  private var effectiveCompanionPane: SidewaysCompanionPane {
+    if companionPane == .lyrics && model.lyricsStanzas.isEmpty {
+      return .artwork
+    }
+    return companionPane
+  }
 
   var body: some View {
     GeometryReader { geo in
@@ -651,11 +1221,7 @@ internal struct NativeMusicPlayerRootView: View {
 
         // Full-Screen Player Sheet — strictly constrained to screen bounds
         Group {
-          if isLandscape {
-            landscapeLayout(size: size, safeInsets: safe)
-          } else {
-            portraitLayout(size: size, safeInsets: safe)
-          }
+          playerContainerLayout(size: size, safeInsets: safe, isLandscape: isLandscape)
         }
         .frame(width: size.width, height: size.height)
         .background(
@@ -832,17 +1398,106 @@ internal struct NativeMusicPlayerRootView: View {
     .frame(width: size.width, height: size.height)
   }
 
-  // MARK: - 2-Column Sideways Landscape Layout
+  // MARK: - Adaptive Portrait / Sideways Landscape / iPhone Duo Fold Layout
+
+  @ViewBuilder
+  private func playerContainerLayout(
+    size: CGSize,
+    safeInsets: EdgeInsets,
+    isLandscape: Bool
+  ) -> some View {
+    #if HAS_ARRANGEMENT_VIEW
+    if #available(iOS 27.1, *) {
+      // Native iPhone Duo fold & Split View arrangement (Oyelo pattern):
+      // • Seated / horizontal fold -> Companion Stage (Lyrics/Queue/Artwork) above hinge, Controls below hinge.
+      // • Vertical fold / wide unfolded -> Horizontal 2-pane split with system hinge clearance.
+      // • Compact folded outer display -> Standard Dwell portrait layout.
+      GeometryReader { available in
+        let bounds = CGRect(origin: .zero, size: available.size)
+        let divisions = available.reservedRegions(kind: .division).filter {
+          $0.frame.intersects(bounds)
+        }
+        let hasHorizontalDivision = divisions.contains { $0.frame.width > $0.frame.height }
+        let hasVerticalDivision = divisions.contains { $0.frame.height > $0.frame.width }
+
+        if hasHorizontalDivision {
+          ArrangementView {
+            VStack(spacing: 0) {
+              topBar(isLandscape: true)
+                .padding(.top, max(safeInsets.top, 8) + 4)
+                .padding(.leading, max(safeInsets.leading, 20))
+                .padding(.trailing, max(safeInsets.trailing, 20))
+
+              secondaryCompanionPane(
+                availableWidth: max(240, size.width - max(safeInsets.leading, 20) - max(safeInsets.trailing, 20)),
+                availableHeight: max(160, size.height * 0.44),
+                isSeated: true
+              )
+              .padding(.leading, max(safeInsets.leading, 16))
+              .padding(.trailing, max(safeInsets.trailing, 16))
+            }
+          } secondary: {
+            primarySidewaysControlsPane(isSeated: true, compactWidth: false)
+              .padding(.leading, max(safeInsets.leading, 22))
+              .padding(.trailing, max(safeInsets.trailing, 22))
+              .padding(.bottom, max(safeInsets.bottom, 10))
+          }
+          .arrangementViewStyle(.split.axes(.vertical))
+        } else if hasVerticalDivision || isLandscape {
+          VStack(spacing: 0) {
+            topBar(isLandscape: true)
+              .padding(.top, max(safeInsets.top, 8) + 4)
+              .padding(.leading, max(safeInsets.leading, 20))
+              .padding(.trailing, max(safeInsets.trailing, 20))
+
+            ArrangementView {
+              primarySidewaysControlsPane(isSeated: false, compactWidth: size.width < 700)
+                .padding(.leading, max(safeInsets.leading, 20))
+                .padding(.trailing, 10)
+                .padding(.bottom, max(safeInsets.bottom, 10))
+            } secondary: {
+              secondaryCompanionPane(
+                availableWidth: max(240, size.width * 0.48),
+                availableHeight: max(180, size.height - max(safeInsets.top, 8) - max(safeInsets.bottom, 10) - 56),
+                isSeated: false
+              )
+              .padding(.leading, 10)
+              .padding(.trailing, max(safeInsets.trailing, 20))
+              .padding(.bottom, max(safeInsets.bottom, 10))
+            }
+            .arrangementViewStyle(.split.axes(.horizontal))
+          }
+        } else {
+          portraitLayout(size: size, safeInsets: safeInsets)
+        }
+      }
+    } else if isLandscape {
+      landscapeLayout(size: size, safeInsets: safeInsets)
+    } else {
+      portraitLayout(size: size, safeInsets: safeInsets)
+    }
+    #else
+    if isLandscape {
+      landscapeLayout(size: size, safeInsets: safeInsets)
+    } else {
+      portraitLayout(size: size, safeInsets: safeInsets)
+    }
+    #endif
+  }
+
+  // MARK: - 2-Pane Sideways Landscape & iPhone Duo Layout (Oyelo + Dwell Synthesis)
 
   private func landscapeLayout(size: CGSize, safeInsets: EdgeInsets) -> some View {
     let topPad = max(safeInsets.top, 8)
     let bottomPad = max(safeInsets.bottom, 10)
-    let leftPad = max(safeInsets.leading, 22)
-    let rightPad = max(safeInsets.trailing, 22)
+    // Preserve asymmetric safe-area insets independently (Dynamic Island vs Duo vertical rail)
+    let leftPad = max(safeInsets.leading, 20)
+    let rightPad = max(safeInsets.trailing, 20)
     let usableW = max(320, size.width - leftPad - rightPad)
-    let usableH = max(180, size.height - topPad - bottomPad - 50)
-    let leftColW = floor(usableW * 0.37)
-    let artSide = max(144, min(leftColW - 12, usableH - 16, 284))
+    let usableH = max(180, size.height - topPad - bottomPad - 48)
+    let gutter: CGFloat = usableW >= 720 ? 22 : 16
+    let primaryColW = max(255, min(420, floor((usableW - gutter) * 0.44)))
+    let secondaryColW = max(210, usableW - gutter - primaryColW)
 
     return VStack(spacing: 0) {
       topBar(isLandscape: true)
@@ -850,26 +1505,25 @@ internal struct NativeMusicPlayerRootView: View {
         .padding(.leading, leftPad)
         .padding(.trailing, rightPad)
 
-      HStack(alignment: .center, spacing: 26) {
-        // Left Column: Hero Swipeable Square Artwork
-        artworkStage(side: artSide, clipToColumn: true, columnWidth: leftColW)
-          .frame(width: leftColW, height: usableH)
+      HStack(alignment: .center, spacing: 0) {
+        // Left Primary Pane: Scroll-safe Dwell/Oyelo Playback Deck
+        primarySidewaysControlsPane(isSeated: false, compactWidth: primaryColW < 300)
+          .frame(width: primaryColW, height: usableH)
 
-        // Right Column: Identical Dwell Hierarchy (Title+3 Circles → Scrubber → Transport → Pills → 4-Col Dock)
-        VStack(spacing: 10) {
-          errorBannerView()
+        // Subtle atmospheric hairline separating controls & live companion stage
+        Rectangle()
+          .fill(Color.white.opacity(0.08))
+          .frame(width: 0.75)
+          .padding(.vertical, 14)
+          .padding(.horizontal, gutter * 0.5)
 
-          titleAndQuickActionsRow(isLandscape: true)
-
-          NativeElasticScrubber(model: model, compact: true)
-
-          transportControlsRow(isLandscape: true)
-
-          centeredActionPillsRow()
-
-          bottomActionDock(compact: true)
-        }
-        .frame(maxWidth: .infinity)
+        // Right Secondary Pane: Live Hymn Lyrics · Inline Queue · Full Swipeable Artwork
+        secondaryCompanionPane(
+          availableWidth: secondaryColW,
+          availableHeight: usableH,
+          isSeated: false
+        )
+        .frame(width: secondaryColW, height: usableH)
       }
       .padding(.leading, leftPad)
       .padding(.trailing, rightPad)
@@ -877,6 +1531,341 @@ internal struct NativeMusicPlayerRootView: View {
       .frame(maxHeight: .infinity)
     }
     .frame(width: size.width, height: size.height)
+  }
+
+  private func primarySidewaysControlsPane(isSeated: Bool, compactWidth: Bool) -> some View {
+    GeometryReader { paneGeo in
+      ScrollView(.vertical, showsIndicators: false) {
+        VStack(spacing: isSeated ? 8 : 11) {
+          Spacer(minLength: 0)
+
+          errorBannerView()
+
+          // Compact Horizontal Header (thumbnail automatically omitted when Full Artwork is active on the right)
+          sidewaysHeaderRow(
+            showThumbnail: effectiveCompanionPane != .artwork,
+            compactWidth: compactWidth
+          )
+
+          NativeElasticScrubber(model: model, compact: true)
+
+          transportControlsRow(isLandscape: true)
+
+          NativeSystemVolumeRow(label: model.labels.volume)
+
+          centeredActionPillsRow(compact: true)
+
+          sidewaysCompanionDock(compact: compactWidth || isSeated)
+
+          Spacer(minLength: 0)
+        }
+        .frame(minHeight: paneGeo.size.height)
+      }
+      .playerScrollBounceBasedOnSize()
+    }
+  }
+
+  private func sidewaysHeaderRow(showThumbnail: Bool, compactWidth: Bool) -> some View {
+    let displaySubtitle: String = {
+      let badge = model.hymnBadge.trimmingCharacters(in: .whitespacesAndNewlines)
+      let sub = model.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+      if badge.isEmpty { return sub }
+      if sub.isEmpty { return badge }
+      if sub.hasPrefix(badge) { return sub }
+      return "\(badge) · \(sub)"
+    }()
+
+    return HStack(alignment: .center, spacing: 10) {
+      if showThumbnail {
+        Button {
+          PlayerHaptics.selection()
+          withAnimation(.easeInOut(duration: 0.28)) {
+            companionPane = .artwork
+          }
+        } label: {
+          NativeCoverArtImage(uri: model.coverUri)
+            .frame(width: compactWidth ? 42 : 48, height: compactWidth ? 42 : 48)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .shadow(color: Color.black.opacity(0.36), radius: 8, x: 0, y: 4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(model.labels.tabArtwork)
+      }
+
+      VStack(alignment: .leading, spacing: 3) {
+        NativePlayerMarqueeTitle(
+          title: model.title,
+          font: .system(size: compactWidth ? 16.5 : 18, weight: .bold),
+          color: .white,
+          isEnabled: model.visible && !showQueueSheet
+        )
+
+        Button {
+          if let url = model.creditUrl, !url.isEmpty {
+            model.onOpenCreditUrl?(url)
+          }
+        } label: {
+          HStack(spacing: 4) {
+            if model.isSavedOffline {
+              Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(.white.opacity(0.46))
+            }
+            Text(displaySubtitle)
+              .font(.system(size: 12.5, weight: .regular))
+              .foregroundColor(.white.opacity(0.54))
+              .lineLimit(1)
+          }
+        }
+        .buttonStyle(.plain)
+        .disabled(model.creditUrl == nil || (model.creditUrl?.isEmpty ?? true))
+      }
+
+      Spacer(minLength: 4)
+
+      HStack(spacing: 7) {
+        Button {
+          if model.isFavorite {
+            PlayerHaptics.light()
+          } else {
+            PlayerHaptics.medium()
+          }
+          model.onToggleFavorite?()
+        } label: {
+          Image(systemName: model.isFavorite ? "bookmark.fill" : "bookmark")
+            .font(.system(size: 13.5, weight: .regular))
+            .foregroundColor(model.isFavorite ? .white.opacity(0.95) : .white.opacity(0.62))
+            .playerBounceSymbol(value: model.isFavorite)
+            .frame(width: 32, height: 32)
+            .playerSoftCircle(active: model.isFavorite)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(model.labels.favorite)
+
+        Button {
+          PlayerHaptics.light()
+          model.onShare?()
+        } label: {
+          Image(systemName: "square.and.arrow.up")
+            .font(.system(size: 13.5, weight: .regular))
+            .foregroundColor(.white.opacity(0.62))
+            .frame(width: 32, height: 32)
+            .playerSoftCircle()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(model.labels.share)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func secondaryCompanionPane(
+    availableWidth: CGFloat,
+    availableHeight: CGFloat,
+    isSeated: Bool
+  ) -> some View {
+    let activePane = effectiveCompanionPane
+    let artSide = max(144, min(availableWidth - 20, availableHeight - 20, 320))
+
+    ZStack {
+      switch activePane {
+      case .lyrics:
+        NativePlayerLyricsStage(model: model, isSeated: isSeated)
+          .transition(.opacity)
+      case .queue:
+        NativeEmbeddedQueueStage(model: model)
+          .transition(.opacity)
+      case .artwork:
+        artworkStage(side: artSide, clipToColumn: true, columnWidth: availableWidth)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+          .transition(.opacity)
+      }
+    }
+    .animation(.easeInOut(duration: 0.28), value: activePane)
+  }
+
+  private func sidewaysCompanionDock(compact: Bool) -> some View {
+    let activePane = effectiveCompanionPane
+    let repeatActive = model.repeatMode != "off"
+    let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
+    let iconSize: CGFloat = compact ? 16.5 : 18
+    let labelSize: CGFloat = compact ? 9.5 : 10
+
+    return HStack(spacing: 4) {
+      // 1. Inline Live Lyrics toggle
+      if !model.lyricsStanzas.isEmpty {
+        Button {
+          PlayerHaptics.selection()
+          withAnimation(.easeInOut(duration: 0.28)) {
+            companionPane = activePane == .lyrics ? .artwork : .lyrics
+          }
+        } label: {
+          sidewaysDockItem(
+            icon: activePane == .lyrics ? "quote.bubble.fill" : "text.quote",
+            label: model.labels.readAlongShort,
+            active: activePane == .lyrics,
+            iconSize: iconSize,
+            labelSize: labelSize
+          )
+        }
+        .buttonStyle(.plain)
+      }
+
+      // 2. Inline Embedded Up Next Queue toggle
+      Button {
+        PlayerHaptics.selection()
+        withAnimation(.easeInOut(duration: 0.28)) {
+          companionPane = activePane == .queue
+            ? (model.lyricsStanzas.isEmpty ? .artwork : .lyrics)
+            : .queue
+        }
+      } label: {
+        sidewaysDockItem(
+          icon: "list.bullet",
+          label: model.labels.queueTitle,
+          active: activePane == .queue,
+          iconSize: iconSize,
+          labelSize: labelSize
+        )
+      }
+      .buttonStyle(.plain)
+
+      // 3. Full Artwork toggle
+      Button {
+        PlayerHaptics.selection()
+        withAnimation(.easeInOut(duration: 0.28)) {
+          companionPane = .artwork
+        }
+      } label: {
+        sidewaysDockItem(
+          icon: activePane == .artwork ? "photo.fill" : "photo",
+          label: model.labels.tabArtwork,
+          active: activePane == .artwork,
+          iconSize: iconSize,
+          labelSize: labelSize
+        )
+      }
+      .buttonStyle(.plain)
+
+      // 4. Repeat
+      Button {
+        PlayerHaptics.light()
+        model.onCycleRepeat?()
+      } label: {
+        sidewaysDockItem(
+          icon: model.repeatMode == "one" ? "repeat.1" : "repeat",
+          label: model.repeatMode == "one" ? model.labels.repeatOneShort : model.labels.repeatShort,
+          active: repeatActive,
+          iconSize: iconSize,
+          labelSize: labelSize
+        )
+      }
+      .buttonStyle(.plain)
+
+      // 5. Options (Sleep Timer, Comments, Projector, Offline)
+      Menu {
+        Button {
+          PlayerHaptics.light()
+          model.onOpenComments?()
+        } label: {
+          Label(model.labels.commentShort, systemImage: "bubble.left.and.text.bubble.right")
+        }
+
+        Menu {
+          Button {
+            PlayerHaptics.selection()
+            model.onSleepAction?("off")
+          } label: {
+            HStack {
+              Text(model.labels.sleepOff)
+              if model.sleepMode == "off" { Image(systemName: "checkmark") }
+            }
+          }
+          Divider()
+          Button {
+            PlayerHaptics.selection()
+            model.onSleepAction?("end")
+          } label: {
+            HStack {
+              Text(model.labels.sleepEndOfHymn)
+              if model.sleepMode == "endOfHymn" { Image(systemName: "checkmark") }
+            }
+          }
+          Divider()
+          ForEach([10, 15, 30, 45, 60], id: \.self) { mins in
+            Button {
+              PlayerHaptics.selection()
+              model.onSleepAction?("\(mins)")
+            } label: {
+              Text(
+                mins == 60
+                  ? model.labels.sleepHour
+                  : model.labels.sleepMinutesTemplate.replacingOccurrences(of: "{n}", with: "\(mins)")
+              )
+            }
+          }
+        } label: {
+          Label(
+            sleepActive ? "\(model.labels.sleepTimer) (\(model.sleepRemainingLabel ?? ""))" : model.labels.sleepTimer,
+            systemImage: sleepActive ? "moon.fill" : "moon.zzz"
+          )
+        }
+
+        Button {
+          PlayerHaptics.light()
+          model.onOpenProjector?()
+        } label: {
+          Label(model.labels.projectShort, systemImage: "tv")
+        }
+
+        Button {
+          PlayerHaptics.light()
+          model.onOpenOfflineSettings?()
+        } label: {
+          Label(
+            model.isSavedOffline ? model.labels.savedOffline : model.labels.downloadOffline,
+            systemImage: model.isSavedOffline ? "checkmark.circle.fill" : "arrow.down.circle"
+          )
+        }
+      } label: {
+        sidewaysDockItem(
+          icon: sleepActive ? "moon.fill" : "slider.horizontal.3",
+          label: sleepActive ? (model.sleepRemainingLabel ?? model.labels.optionsShort) : model.labels.optionsShort,
+          active: sleepActive,
+          iconSize: iconSize,
+          labelSize: labelSize
+        )
+      }
+      .accessibilityLabel(model.labels.optionsShort)
+    }
+  }
+
+  private func sidewaysDockItem(
+    icon: String,
+    label: String,
+    active: Bool,
+    iconSize: CGFloat,
+    labelSize: CGFloat
+  ) -> some View {
+    VStack(spacing: 3.5) {
+      Image(systemName: icon)
+        .font(.system(size: iconSize, weight: active ? .semibold : .regular))
+        .foregroundColor(active ? .white : .white.opacity(0.60))
+        .frame(height: iconSize + 2)
+
+      Text(label)
+        .font(.system(size: labelSize, weight: active ? .semibold : .regular).monospacedDigit())
+        .foregroundColor(active ? kSoftCoral : .white.opacity(0.50))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 6)
+    .background(
+      RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .fill(active ? Color.white.opacity(0.11) : Color.clear)
+    )
+    .contentShape(Rectangle())
   }
 
   // MARK: - Minimal Top Bar (Exact Dwell iOS 26: ⌄ left · clean center · ••• right)
@@ -921,19 +1910,28 @@ internal struct NativeMusicPlayerRootView: View {
             )
           }
 
-          if isLandscape && model.canRotateOrientation {
+          if model.canRotateOrientation {
             Divider()
-            Button {
-              PlayerHaptics.selection()
-              model.onFlip180?()
-            } label: {
-              Label(model.labels.flip180, systemImage: "rotate.right")
-            }
-            Button {
-              PlayerHaptics.selection()
-              model.onSwitchPortrait?()
-            } label: {
-              Label(model.labels.switchToPortrait, systemImage: "iphone")
+            if isLandscape {
+              Button {
+                PlayerHaptics.selection()
+                model.onFlip180?()
+              } label: {
+                Label(model.labels.flip180, systemImage: "rotate.right")
+              }
+              Button {
+                PlayerHaptics.selection()
+                model.onSwitchPortrait?()
+              } label: {
+                Label(model.labels.switchToPortrait, systemImage: "iphone")
+              }
+            } else {
+              Button {
+                PlayerHaptics.selection()
+                model.onSwitchLandscape?()
+              } label: {
+                Label(model.labels.switchToLandscape, systemImage: "rotate.right")
+              }
             }
           }
 
@@ -1248,8 +2246,11 @@ internal struct NativeMusicPlayerRootView: View {
 
   // MARK: - Centered Calm Action Pills (Matches Dwell Narrator/Ambient Row — ZERO Scroll, ZERO Clipping!)
 
-  private func centeredActionPillsRow() -> some View {
-    HStack(spacing: 10) {
+  private func centeredActionPillsRow(compact: Bool = false) -> some View {
+    let pillHeight: CGFloat = compact ? 32 : 36
+    let pillFont: CGFloat = compact ? 12.5 : 13.5
+
+    return HStack(spacing: compact ? 8 : 10) {
       // 1. Joined Like | Dislike Pill w/ Radial Spark Burst
       HStack(spacing: 0) {
         Button {
@@ -1266,19 +2267,19 @@ internal struct NativeMusicPlayerRootView: View {
             ZStack {
               LikeSparkBurstView(trigger: likeBurstTrigger)
               Image(systemName: model.myReaction == 1 ? "hand.thumbsup.fill" : "hand.thumbsup")
-                .font(.system(size: 14, weight: .regular))
+                .font(.system(size: compact ? 13 : 14, weight: .regular))
                 .foregroundColor(.white.opacity(model.myReaction == 1 ? 0.96 : 0.84))
                 .playerBounceSymbol(value: model.myReaction == 1)
             }
             if model.likesCount > 0 {
               Text("\(model.likesCount)")
-                .font(.system(size: 13.5, weight: model.myReaction == 1 ? .semibold : .medium).monospacedDigit())
+                .font(.system(size: pillFont, weight: model.myReaction == 1 ? .semibold : .medium).monospacedDigit())
                 .foregroundColor(.white.opacity(0.90))
             }
           }
-          .padding(.leading, 14)
-          .padding(.trailing, 11)
-          .frame(height: 36)
+          .padding(.leading, compact ? 11 : 14)
+          .padding(.trailing, compact ? 9 : 11)
+          .frame(height: pillHeight)
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1286,7 +2287,7 @@ internal struct NativeMusicPlayerRootView: View {
 
         Rectangle()
           .fill(Color.white.opacity(0.15))
-          .frame(width: 0.75, height: 15)
+          .frame(width: 0.75, height: compact ? 13 : 15)
 
         Button {
           PlayerHaptics.light()
@@ -1294,17 +2295,17 @@ internal struct NativeMusicPlayerRootView: View {
         } label: {
           HStack(spacing: 4) {
             Image(systemName: model.myReaction == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown")
-              .font(.system(size: 14, weight: .regular))
+              .font(.system(size: compact ? 13 : 14, weight: .regular))
               .foregroundColor(.white.opacity(model.myReaction == -1 ? 0.96 : 0.74))
             if model.isAdmin && model.dislikesCount > 0 {
               Text("\(model.dislikesCount)")
-                .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
                 .foregroundColor(kSoftCoral)
             }
           }
-          .padding(.leading, 11)
-          .padding(.trailing, 14)
-          .frame(height: 36)
+          .padding(.leading, compact ? 9 : 11)
+          .padding(.trailing, compact ? 11 : 14)
+          .frame(height: pillHeight)
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1317,17 +2318,17 @@ internal struct NativeMusicPlayerRootView: View {
         PlayerHaptics.light()
         model.onOpenPlaylist?()
       } label: {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
           Image(systemName: "text.badge.plus")
-            .font(.system(size: 14, weight: .regular))
+            .font(.system(size: compact ? 13 : 14, weight: .regular))
             .foregroundColor(.white.opacity(0.84))
           Text(model.labels.playlistShort)
-            .font(.system(size: 13.5, weight: .medium))
+            .font(.system(size: pillFont, weight: .medium))
             .foregroundColor(.white.opacity(0.90))
             .lineLimit(1)
         }
-        .padding(.horizontal, 15)
-        .frame(height: 36)
+        .padding(.horizontal, compact ? 12 : 15)
+        .frame(height: pillHeight)
         .contentShape(Capsule())
         .playerSoftCapsule()
       }
@@ -1335,7 +2336,7 @@ internal struct NativeMusicPlayerRootView: View {
 
       // 3. Native Apple AirPlay / Bluetooth Speaker Picker Pill
       NativeAirPlayPickerView(label: model.labels.airPlay)
-        .frame(width: 44, height: 36)
+        .frame(width: compact ? 40 : 44, height: pillHeight)
         .playerSoftCapsule()
     }
     .frame(maxWidth: .infinity, alignment: .center)

@@ -1,4 +1,7 @@
-import {lyricsNavigation} from '../utils/playerPresentation';
+import {
+  computeSafeCenteredHorizontalFrame,
+  lyricsNavigation,
+} from '../utils/playerPresentation';
 /**
  * RootLayout component — The entry point for the application's routing and global providers.
  *
@@ -67,7 +70,10 @@ import * as SplashScreen from 'expo-splash-screen';
 import TrackPlayer from 'react-native-track-player';
 import * as NavigationBar from 'expo-navigation-bar';
 import * as Updates from 'expo-updates';
-import { setReaderOrientationMode } from '../modules/reader-orientation';
+import {
+  initializeOrientationCoordinator,
+  setPlayerOrientationClaim,
+} from '../utils/readerOrientationSync';
 import MiniPlayer from '../components/MiniPlayer';
 import { ANDROID_BOTTOM_BAR_HEIGHT, androidBottomInset } from '../components/androidBottomLayout';
 import MusicPlayer from '../components/MusicPlayer';
@@ -328,7 +334,7 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
   }, [language, refreshNotifications, refreshUser, syncPushToken, user?.emailVerified, user?.id]);
 
   const resolvedMiniPlayerHeight =
-    miniPlayerHeight > 0 ? miniPlayerHeight : Platform.OS === 'android' ? 74 : 57;
+    miniPlayerHeight > 0 ? miniPlayerHeight : Platform.OS === 'android' ? 74 : 54;
   const isIOS = Platform.OS === 'ios';
   const isPad = isIOS && Boolean((Platform as any).isPad);
   const isPlaylist = pathname.startsWith('/playlist/');
@@ -448,8 +454,17 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    void setReaderOrientationMode('portrait');
+    initializeOrientationCoordinator();
   }, []);
+
+  // Automatically unlock smooth sideways rotation whenever the full-screen MusicPlayer is open
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    setPlayerOrientationClaim(showFullPlayer);
+    return () => {
+      if (showFullPlayer) setPlayerOrientationClaim(false);
+    };
+  }, [showFullPlayer]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -460,10 +475,30 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
   }, []);
 
   const isLandscapePhone = !isPad && winWidth > winHeight;
+  // In compact landscape inside Hymn Reader, `app/hymn/[id].tsx` embeds `<MiniPlayer variant="inline-dock" />`
+  // directly into its single-row bottom Liquid Glass dock so lyrics keep maximum height with zero overlap.
+  const usesInlineHymnLandscapeMiniPlayer = isIOS && isHymn && isLandscapePhone;
+  const floatingMiniPlayerHorizontal = useMemo(() => {
+    if (Platform.OS === 'android' || winWidth <= 540) {
+      return { left: insets.left, right: insets.right };
+    }
+    const frame = computeSafeCenteredHorizontalFrame(
+      winWidth,
+      480,
+      insets.left,
+      insets.right,
+      20,
+    );
+    // MiniPlayer floating wrapper applies `paddingHorizontal: 20`, so subtract 20 to match exact target bounds
+    return {
+      left: Math.max(insets.left, frame.left - 20),
+      right: Math.max(insets.right, frame.right - 20),
+    };
+  }, [insets.left, insets.right, winWidth]);
   const pillBottom = isIOS
     ? Math.max(insets.bottom, isLandscapePhone ? 10 : 22)
     : androidBottomInset(insets.bottom);
-  const pillHeight = isIOS ? 55 : ANDROID_BOTTOM_BAR_HEIGHT;
+  const pillHeight = isIOS ? 54 : ANDROID_BOTTOM_BAR_HEIGHT;
 
   let computedMiniPlayerBottom: number;
 
@@ -478,8 +513,8 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
     // Flush Android tabs include the safe inset beneath their 64px icon row.
     computedMiniPlayerBottom = insets.bottom + ANDROID_BOTTOM_BAR_HEIGHT;
   } else {
-    // Android Tabs and all Hymn Lyrics pages (plus /text-size-sheet presented above lyrics) use the floating pill bar
-    computedMiniPlayerBottom = pillBottom + pillHeight;
+    // Android Tabs and all Hymn Lyrics pages (plus /text-size-sheet presented above lyrics) sit cleanly above the pill bar
+    computedMiniPlayerBottom = pillBottom + pillHeight + (isIOS ? 10 : 0);
   }
 
   useEffect(() => {
@@ -701,8 +736,8 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
         />
       </Stack>
 
-      {/* ── Mini Player — floats above pushed screens (on iOS 26+ main tabs use NativeTabs.BottomAccessory) ── */}
-      {currentHymnId && !usesNativeTabAccessory && (
+      {/* ── Mini Player — floats above pushed screens (on iOS 26+ main tabs use NativeTabs.BottomAccessory; sideways hymn reader uses inline dock) ── */}
+      {currentHymnId && !usesNativeTabAccessory && !usesInlineHymnLandscapeMiniPlayer && (
         <View
           pointerEvents={showFullPlayer || readerFullscreen || isCommunityChat ? 'none' : 'auto'}
           accessibilityElementsHidden={showFullPlayer || readerFullscreen || isCommunityChat}
@@ -710,8 +745,8 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
           onLayout={event => setMiniPlayerHeight(event.nativeEvent.layout.height)}
           style={{
             position: 'absolute',
-            left: insets.left,
-            right: insets.right,
+            left: floatingMiniPlayerHorizontal.left,
+            right: floatingMiniPlayerHorizontal.right,
             bottom: miniPlayerBottom,
             zIndex: 50,
             opacity: readerFullscreen || isCommunityChat ? 0 : isIOS ? 1 : (showFullPlayer ? 0 : 1),

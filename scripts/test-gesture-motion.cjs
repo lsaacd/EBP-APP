@@ -55,11 +55,16 @@ test('iOS endpoint rests directly above the 49pt bar and home indicator', () => 
   assert.equal(frame.width, 350);
   assert.equal(frame.y + frame.height, 844 - 83);
 });
-test('landscape iOS endpoint honors Dynamic Island left/right safe-area insets', () => {
-  const frame = miniPlayerFrame(874, 402, 65, false, 57, 59, 59);
-  assert.equal(frame.x, 79);
-  assert.equal(frame.width, 874 - 79 - 79);
+test('landscape iOS endpoint caps capsule width and honors Dynamic Island / Duo safe-area insets', () => {
+  const frame = miniPlayerFrame(874, 402, 65, false, 54, 59, 59);
+  assert.equal(frame.width, 480);
+  assert.equal(frame.x, (874 - 480) / 2);
+  assert.ok(frame.x >= 59 + 20);
   assert.equal(frame.y + frame.height, 402 - 65);
+  // Asymmetric iPhone Duo vertical rail clamps cleanly inside trailing safe inset
+  const duo = miniPlayerFrame(560, 402, 65, false, 54, 12, 84);
+  assert.ok(duo.x >= 12 + 20);
+  assert.ok(duo.x + duo.width <= 560 - 84 - 20);
 });
 test('Android endpoint honors its larger cover, edge bar and gesture inset', () => {
   const frame = miniPlayerFrame(412, 915, 64 + 24, true);

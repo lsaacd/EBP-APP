@@ -9,6 +9,13 @@ export interface NativePlayerQueueItem {
   subtitle: string;
 }
 
+export interface NativePlayerLyricStanza {
+  id: string;
+  label: string;
+  isCoro: boolean;
+  text: string;
+}
+
 export interface NativePlayerLabels {
   listen: string;
   read: string;
@@ -16,6 +23,10 @@ export interface NativePlayerLabels {
   stopAndClose: string;
   flip180: string;
   switchToPortrait: string;
+  switchToLandscape?: string;
+  tabArtwork?: string;
+  openFullReader?: string;
+  volume?: string;
   queueTitle: string;
   queueCountTemplate: string;
   playlistShort: string;
@@ -79,6 +90,7 @@ export interface NativeMusicPlayerViewProps {
   durationSec: number;
   canRotateOrientation: boolean;
   queueItems: NativePlayerQueueItem[];
+  lyricsStanzas?: NativePlayerLyricStanza[];
   labels: NativePlayerLabels;
   onDismiss?: () => void;
   onStopAndClose?: () => void;
@@ -100,6 +112,7 @@ export interface NativeMusicPlayerViewProps {
   onOpenOfflineSettings?: () => void;
   onFlip180?: () => void;
   onSwitchPortrait?: () => void;
+  onSwitchLandscape?: () => void;
   onSelectQueueTrack?: (e: { nativeEvent: { id: string } }) => void;
   onOpenCreditUrl?: (e: { nativeEvent: { url: string } }) => void;
 }

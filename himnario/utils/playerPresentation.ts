@@ -7,9 +7,67 @@ export function lyricsNavigation(
   return pathname.startsWith('/hymn/') ? 'replace' : 'push';
 }
 
-/** True when the player should use the 2-column sideways layout (art left, controls right). */
+/** True when the player should use the 2-column sideways / Duo split layout. */
 export function isLandscapePlayerViewport(width: number, height: number): boolean {
   return width > height && width >= 560;
+}
+
+/**
+ * Computes asymmetric-safe centered horizontal bounds (Inkigo / iPhone Duo pattern).
+ * Starts from the physical display center so wide/unfolded screens feel optically balanced,
+ * then clamps strictly inside `safeLeft` and `safeRight` (Dynamic Island or Duo's vertical rail).
+ */
+export function computeSafeCenteredHorizontalFrame(
+  viewportWidth: number,
+  maxContentWidth: number,
+  safeLeft = 0,
+  safeRight = 0,
+  minMargin = 16,
+): { left: number; right: number; width: number } {
+  const edgeL = Math.max(0, safeLeft) + minMargin;
+  const edgeR = Math.max(0, safeRight) + minMargin;
+  const available = Math.max(120, viewportWidth - edgeL - edgeR);
+  const contentWidth = Math.min(maxContentWidth, available);
+  const centeredLeft = (viewportWidth - contentWidth) / 2;
+  const left = Math.min(Math.max(centeredLeft, edgeL), viewportWidth - edgeR - contentWidth);
+  const right = Math.max(edgeR, viewportWidth - left - contentWidth);
+  return { left, right, width: contentWidth };
+}
+
+/**
+ * Computes balanced 2-pane widths for the sideways / iPhone Duo MusicPlayer
+ * (left primary controls pane ~44%, right companion Lyrics/Queue/Artwork stage ~56%).
+ */
+export function computeSidewaysDualPaneMetrics(
+  width: number,
+  height: number,
+  top: number,
+  bottom: number,
+  left: number,
+  right: number,
+) {
+  const padLeft = Math.max(left, 20);
+  const padRight = Math.max(right, 20);
+  const padTop = Math.max(top, 8);
+  const padBottom = Math.max(bottom, 10);
+  const topBarHeight = padTop + 46;
+  const gap = width >= 780 ? 24 : 18;
+  const usableW = Math.max(320, width - padLeft - padRight);
+  const usableH = Math.max(180, height - topBarHeight - padBottom);
+  const primaryWidth = Math.max(250, Math.min(430, Math.floor((usableW - gap) * 0.44)));
+  const secondaryWidth = Math.max(220, usableW - gap - primaryWidth);
+  return {
+    padLeft,
+    padRight,
+    padTop,
+    padBottom,
+    topBarHeight,
+    gap,
+    usableW,
+    usableH,
+    primaryWidth,
+    secondaryWidth,
+  };
 }
 
 /** Reserve controls/safe areas before choosing the portrait artwork's deterministic frame. */

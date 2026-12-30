@@ -38,8 +38,8 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   isReaderOrientationSupported,
-  setReaderOrientationMode,
 } from '../modules/reader-orientation';
+import { setProjectorOrientationClaim } from '../utils/readerOrientationSync';
 import * as Haptics from '../utils/haptics';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -390,7 +390,7 @@ export default function ProjectorModal({
 
   const nativeOrientationAvailable = isReaderOrientationSupported();
 
-  // Native iOS & Android orientation management via ReaderOrientation
+  // Native iOS & Android orientation management via centralized orientation coordinator
   useEffect(() => {
     if (!nativeOrientationAvailable) {
       if (!visible) setManualLandscape(false);
@@ -398,15 +398,15 @@ export default function ProjectorModal({
     }
     clearOrientationUnlockTimer();
     if (visible) {
-      void setReaderOrientationMode('auto');
+      setProjectorOrientationClaim(true, 'auto');
     } else {
       setManualLandscape(false);
-      void setReaderOrientationMode('portrait');
+      setProjectorOrientationClaim(false);
     }
     return () => {
       clearOrientationUnlockTimer();
       if (visible) {
-        void setReaderOrientationMode('portrait');
+        setProjectorOrientationClaim(false);
       }
     };
   }, [clearOrientationUnlockTimer, nativeOrientationAvailable, visible]);
@@ -506,14 +506,14 @@ export default function ProjectorModal({
     if (isLandscape) {
       setManualLandscape(false);
       if (nativeOrientationAvailable) {
-        await setReaderOrientationMode('portrait');
+        setProjectorOrientationClaim(true, 'portrait', true);
         orientationUnlockTimerRef.current = setTimeout(() => {
           orientationUnlockTimerRef.current = null;
-          if (visible) void setReaderOrientationMode('auto');
+          if (visible) setProjectorOrientationClaim(true, 'auto');
         }, 800);
       }
     } else if (nativeOrientationAvailable) {
-      await setReaderOrientationMode('landscapeRight');
+      setProjectorOrientationClaim(true, 'landscapeRight', true);
     } else {
       setManualLandscape(true);
     }
@@ -528,7 +528,7 @@ export default function ProjectorModal({
     setTextConfigOpen(false);
     setDisplayConfigOpen(false);
     if (nativeOrientationAvailable) {
-      void setReaderOrientationMode('portrait');
+      setProjectorOrientationClaim(false);
     }
     const jumpedId = overrideHymn && String(overrideHymn.hymn.id) !== String(hymn.id)
       ? String(overrideHymn.hymn.id)

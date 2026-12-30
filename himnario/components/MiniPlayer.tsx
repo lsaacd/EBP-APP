@@ -29,10 +29,13 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withRepeat,
   withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import TrackPlayer from 'react-native-track-player';
 import { useTheme } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useNowPlaying } from '../context/NowPlayingContext';
@@ -63,6 +66,223 @@ const HYMN_BY_ID = new Map<string, any>(
   [...hymnsData, ...estribillosData].map((h: any) => [String(h.id), h]),
 );
 
+/**
+ * Oyelo-inspired smooth marquee title for long hymn names inside the iOS capsule.
+ * Rests calmly at x = 0 for 1.8s before gliding smoothly; falls back to static truncation
+ * when text fits, during swipes, or when Reduce Motion is enabled.
+ */
+const MarqueeTitle = React.memo(function MarqueeTitle({
+  text,
+  style,
+  enabled,
+}: {
+  text: string;
+  style: any;
+  enabled: boolean;
+}) {
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const [textWidth, setTextWidth] = useState(0);
+  const translateX = useSharedValue(0);
+  const gap = 34;
+  const shouldScroll = enabled && viewportWidth > 0 && textWidth > viewportWidth + 2;
+
+  useEffect(() => {
+    cancelAnimation(translateX);
+    translateX.value = 0;
+    if (!shouldScroll) return;
+    const travel = textWidth + gap;
+    const durationMs = Math.max(2200, Math.round((travel / 26) * 1000));
+    translateX.value = withDelay(
+      1800,
+      withRepeat(
+        withSequence(
+          withTiming(-travel, { duration: durationMs, easing: Easing.linear }),
+          withTiming(0, { duration: 0 }),
+          withDelay(1800, withTiming(0, { duration: 0 })),
+        ),
+        -1,
+        false,
+      ),
+    );
+    return () => {
+      cancelAnimation(translateX);
+      translateX.value = 0;
+    };
+  }, [shouldScroll, text, textWidth, translateX]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
+  return (
+    <View
+      style={marqueeStyles.clip}
+      onLayout={({ nativeEvent: { layout } }) => {
+        if (layout.width > 0) {
+          setViewportWidth((prev) => (Math.abs(prev - layout.width) < 1 ? prev : layout.width));
+        }
+      }}
+    >
+      {/* Hidden intrinsic width probe: wide absolute row lets inner Text shrink to its exact glyph width */}
+      <View pointerEvents="none" style={marqueeStyles.probeWrap}>
+        <Text
+          style={[style, marqueeStyles.probeText]}
+          numberOfLines={1}
+          onLayout={({ nativeEvent: { layout } }) => {
+            if (layout.width > 0) {
+              setTextWidth((prev) => (Math.abs(prev - layout.width) < 1 ? prev : layout.width));
+            }
+          }}
+          accessible={false}
+          importantForAccessibility="no"
+        >
+          {text}
+        </Text>
+      </View>
+
+      {shouldScroll ? (
+        <Animated.View style={[marqueeStyles.row, animStyle]}>
+          <Text style={[style, marqueeStyles.noWrap]} numberOfLines={1}>
+            {text}
+          </Text>
+          <View style={{ width: gap }} />
+          <Text
+            style={[style, marqueeStyles.noWrap]}
+            numberOfLines={1}
+            accessible={false}
+            importantForAccessibility="no"
+          >
+            {text}
+          </Text>
+        </Animated.View>
+      ) : (
+        <Text style={style} numberOfLines={1}>
+          {text}
+        </Text>
+      )}
+    </View>
+  );
+});
+
+const marqueeStyles = StyleSheet.create({
+  clip: {
+    width: '100%',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  probeWrap: {
+    position: 'absolute',
+    opacity: 0,
+    left: 0,
+    top: 0,
+    width: 2400,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  probeText: {
+    flexShrink: 0,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  noWrap: {
+    flexShrink: 0,
+  },
+});
+
+/**
+ * Isolated ultra-subtle progress hairline (Oyelo pattern): polls TrackPlayer only inside
+ * this leaf component so playback ticks never re-render MiniPlayer or its swipe gestures.
+ */
+const MiniPlayerProgressHairline = React.memo(function MiniPlayerProgressHairline({
+  hymnId,
+  isPlaying,
+  active,
+  isDarkMode,
+  insetHorizontal = 22,
+}: {
+  hymnId: string;
+  isPlaying: boolean;
+  active: boolean;
+  isDarkMode: boolean;
+  insetHorizontal?: number;
+}) {
+  const [ratio, setRatio] = useState(0);
+
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    let busy = false;
+    const poll = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const { position, duration } = await TrackPlayer.getProgress();
+        if (!cancelled) {
+          const next = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
+          setRatio((prev) => (Math.abs(prev - next) < 0.004 ? prev : next));
+        }
+      } catch {
+        // Player may still be warming up
+      } finally {
+        busy = false;
+      }
+    };
+    void poll();
+    if (!isPlaying) {
+      return () => {
+        cancelled = true;
+      };
+    }
+    const timer = setInterval(() => void poll(), 500);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [active, hymnId, isPlaying]);
+
+  if (ratio <= 0.002) return null;
+
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        hairlineStyles.track,
+        {
+          left: insetHorizontal,
+          right: insetHorizontal,
+          backgroundColor: isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(28,28,24,0.08)',
+        },
+      ]}
+    >
+      <View
+        style={[
+          hairlineStyles.fill,
+          {
+            width: `${Math.min(100, Math.max(1, ratio * 100))}%`,
+            backgroundColor: isDarkMode ? 'rgba(255,255,255,0.52)' : 'rgba(110,22,25,0.48)',
+          },
+        ]}
+      />
+    </View>
+  );
+});
+
+const hairlineStyles = StyleSheet.create({
+  track: {
+    position: 'absolute',
+    bottom: 2,
+    height: 2,
+    borderRadius: 1,
+    overflow: 'hidden',
+  },
+  fill: {
+    height: '100%',
+    borderRadius: 1,
+  },
+});
+
 export default function MiniPlayer({
   showWhileExpanded = false,
   transitionPreview = false,
@@ -72,15 +292,22 @@ export default function MiniPlayer({
   showWhileExpanded?: boolean;
   /** Noninteractive visual endpoint used while the full player collapses. */
   transitionPreview?: boolean;
-  /** `'accessory'` renders transparently inside Apple's native iOS 26 `NativeTabs.BottomAccessory` capsule. */
-  variant?: 'floating' | 'accessory';
+  /**
+   * - `'accessory'`: renders transparently inside Apple's native iOS 26 `NativeTabs.BottomAccessory` capsule.
+   * - `'floating'`: renders a matching iOS 26 Apple Music Liquid Glass capsule on pushed screens (M3 card on Android).
+   * - `'inline-dock'`: compact 48pt capsule designed to sit inline inside the sideways Hymn Reader bottom dock.
+   */
+  variant?: 'floating' | 'accessory' | 'inline-dock';
   /** Placement reported by `NativeTabs.BottomAccessory.usePlacement()` (`'regular' | 'inline'`). */
   accessoryPlacement?: 'regular' | 'inline';
 }) {
   const android = Platform.OS === 'android';
   const ios = Platform.OS === 'ios';
   const isAccessory = variant === 'accessory' && ios;
+  const isInlineDock = variant === 'inline-dock';
   const isInlineAccessory = isAccessory && accessoryPlacement === 'inline';
+  // Unify all iOS variants (`accessory`, `floating`, `inline-dock`) to the sleek Apple Music iOS 26 capsule look
+  const useAppleMusicCapsule = ios;
   const [surfaceSize, setSurfaceSize] = useState({ width: 360, height: 72 });
   const [slotWidthState, setSlotWidthState] = useState(210);
   const [menuVisible, setMenuVisible] = useState(false);
@@ -454,31 +681,58 @@ export default function MiniPlayer({
   const halfX = dx * lineLength / (2 * surfaceSize.width);
   const halfY = dy * lineLength / (2 * surfaceSize.height);
 
+  const isCompactSingleLine = isInlineAccessory || isInlineDock;
+  const marqueeEnabled =
+    useAppleMusicCapsule &&
+    !transitionPreview &&
+    !showFullPlayer &&
+    !menuVisible &&
+    !reduceMotion;
+
   const renderTrackSlot = (item: any, isCenter: boolean) => (
-    <View style={[styles.trackSlotInner, android && { gap: 12 }, isInlineAccessory && { gap: 8 }]}>
+    <View
+      style={[
+        styles.trackSlotInner,
+        android && { gap: 12 },
+        isCompactSingleLine && { gap: 8 },
+      ]}
+    >
       <Image
         source={DEFAULT_COVER}
         style={[
           styles.cover,
-          isAccessory && (isInlineAccessory ? styles.coverInlineAccessory : styles.coverAccessory),
+          useAppleMusicCapsule &&
+            (isCompactSingleLine ? styles.coverInlineAccessory : styles.coverAccessory),
           android && { width: 48, height: 48, borderRadius: 12 },
           isCenter && transitionPreview && { opacity: 0 },
         ]}
       />
       <View style={styles.textBlock}>
-        {isAccessory ? (
+        {useAppleMusicCapsule ? (
           <>
-            <Text
-              style={[
-                styles.titleAccessory,
-                isInlineAccessory && styles.titleInlineAccessory,
-                { color: textColor },
-              ]}
-              numberOfLines={1}
-            >
-              {item.title}
-            </Text>
-            {!isInlineAccessory ? (
+            {isCenter ? (
+              <MarqueeTitle
+                text={item.title}
+                style={[
+                  styles.titleAccessory,
+                  isCompactSingleLine && styles.titleInlineAccessory,
+                  { color: textColor },
+                ]}
+                enabled={marqueeEnabled}
+              />
+            ) : (
+              <Text
+                style={[
+                  styles.titleAccessory,
+                  isCompactSingleLine && styles.titleInlineAccessory,
+                  { color: textColor },
+                ]}
+                numberOfLines={1}
+              >
+                {item.title}
+              </Text>
+            )}
+            {!isCompactSingleLine ? (
               <Text style={[styles.subtitleAccessory, { color: subtitleColor }]} numberOfLines={1}>
                 {String(item.id).startsWith('E') ? `E${item.number}` : `#${item.number}`} ·{' '}
                 {item.audioCredit?.name
@@ -519,7 +773,8 @@ export default function MiniPlayer({
       }}
       style={[
         styles.content,
-        isAccessory && (isInlineAccessory ? styles.contentInlineAccessory : styles.contentAccessory),
+        useAppleMusicCapsule &&
+          (isCompactSingleLine ? styles.contentInlineAccessory : styles.contentAccessory),
         android && { padding: 12, gap: 12 },
       ]}
     >
@@ -555,9 +810,9 @@ export default function MiniPlayer({
         </Animated.View>
       </View>
 
-      {/* Controls — Native SF Symbols on iOS */}
+      {/* Controls — Unified Native SF Symbols on iOS (Play/Pause + Next matching Apple Music iOS 26) */}
       <View
-        style={[styles.controls, isAccessory && styles.controlsAccessory]}
+        style={[styles.controls, useAppleMusicCapsule && styles.controlsAccessory]}
         onTouchStart={() => {
           touchInControls.value = true;
         }}
@@ -568,7 +823,7 @@ export default function MiniPlayer({
           touchInControls.value = false;
         }}
       >
-        {!isAccessory ? (
+        {!useAppleMusicCapsule ? (
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Previous hymn"
@@ -576,18 +831,7 @@ export default function MiniPlayer({
             hitSlop={8}
             style={[styles.skipIconHit, android && { padding: 4 }]}
           >
-            {android ? (
-              <WebIcon name="previous" color={controlColor} />
-            ) : (
-              <AppMenuIcon
-                ios="backward.fill"
-                android="skip-previous"
-                size={15}
-                containerSize={18}
-                weight="semibold"
-                color={controlColor}
-              />
-            )}
+            <WebIcon name="previous" color={controlColor} />
           </TouchableOpacity>
         ) : null}
 
@@ -596,23 +840,23 @@ export default function MiniPlayer({
           accessibilityRole="button"
           accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
           style={[
-            isAccessory ? styles.playBtnAccessory : styles.playBtn,
+            useAppleMusicCapsule ? styles.playBtnAccessory : styles.playBtn,
             android && { width: 46, height: 46, borderRadius: 14 },
-            !isAccessory && { backgroundColor: playBtnBg },
+            !useAppleMusicCapsule && { backgroundColor: playBtnBg },
           ]}
         >
           {isLoading ? (
-            <ActivityIndicator size="small" color={isAccessory ? textColor : playBtnIcon} />
+            <ActivityIndicator size="small" color={useAppleMusicCapsule ? textColor : playBtnIcon} />
           ) : android ? (
             <WebIcon name={isPlaying ? 'pause' : 'play'} color={playBtnIcon} />
           ) : (
             <AppMenuIcon
               ios={isPlaying ? 'pause.fill' : 'play.fill'}
               android={isPlaying ? 'pause' : 'play-arrow'}
-              size={isAccessory ? 18 : 16}
-              containerSize={isAccessory ? 20 : 18}
+              size={isCompactSingleLine ? 16 : 18}
+              containerSize={isCompactSingleLine ? 18 : 20}
               weight="bold"
-              color={isAccessory ? textColor : playBtnIcon}
+              color={textColor}
             />
           )}
         </TouchableOpacity>
@@ -631,7 +875,7 @@ export default function MiniPlayer({
               <AppMenuIcon
                 ios="forward.fill"
                 android="skip-next"
-                size={15}
+                size={isInlineDock ? 14 : 15}
                 containerSize={18}
                 weight="semibold"
                 color={controlColor}
@@ -648,26 +892,39 @@ export default function MiniPlayer({
     <GestureDetector gesture={panGesture}>
       <Animated.View
         style={[
-          !isAccessory && styles.wrapper,
+          !isAccessory && !isInlineDock && styles.wrapper,
           !isAccessory && ios && styles.iosShadow,
-          !isAccessory && android && { paddingHorizontal: 12 },
+          !isAccessory && !isInlineDock && android && { paddingHorizontal: 12 },
           transitionPreview && { paddingHorizontal: 0 },
           isAccessory && styles.accessoryHost,
+          isInlineDock && styles.inlineDockHost,
           pulseAnimatedStyle,
         ]}
       >
         <View ref={barRef} collapsable={false} style={isAccessory ? styles.accessoryInner : undefined}>
         {isAccessory ? (
-          playerInnerRow
+          <View style={styles.accessorySurfaceWrap}>
+            {playerInnerRow}
+            {!isInlineAccessory && !transitionPreview ? (
+              <MiniPlayerProgressHairline
+                hymnId={String(hymn.id)}
+                isPlaying={isPlaying}
+                active={!showFullPlayer}
+                isDarkMode={isDarkMode}
+                insetHorizontal={20}
+              />
+            ) : null}
+          </View>
         ) : (
         <GlassSurface
           stableBackdrop={!ios || transitionPreview}
           style={[
             styles.container,
-            ios && styles.iosRoundedRect,
+            ios && (isInlineDock ? styles.iosInlineDockCapsule : styles.iosCapsule),
             android && { borderRadius: 18, borderWidth: 1, borderColor: isDarkMode ? '#ffffff35' : '#e3dfd3', elevation: 8 },
           ]}
-          intensity={55}
+          intensity={62}
+          glassEffectStyle="regular"
           isInteractive
           tonalColor={android ? (isDarkMode ? '#202020' : '#fcf9f2') : theme.surfaceVariants.containerLow}
         >
@@ -683,6 +940,15 @@ export default function MiniPlayer({
             <View pointerEvents="none" style={styles.androidHighlight} />
           </>}
           {playerInnerRow}
+          {useAppleMusicCapsule && !transitionPreview ? (
+            <MiniPlayerProgressHairline
+              hymnId={String(hymn.id)}
+              isPlaying={isPlaying}
+              active={!showFullPlayer}
+              isDarkMode={isDarkMode}
+              insetHorizontal={isInlineDock ? 18 : 24}
+            />
+          ) : null}
         </GlassSurface>
         )}
         </View>
@@ -857,10 +1123,31 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
+  accessorySurfaceWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  inlineDockHost: {
+    flex: 1,
+    minWidth: 0,
+    maxWidth: 320,
+  },
   container: {
     borderRadius: 16,
   },
-  iosRoundedRect: { borderRadius: 16 },
+  iosCapsule: {
+    borderRadius: 27,
+    borderCurve: 'continuous',
+    minHeight: 54,
+    justifyContent: 'center',
+  },
+  iosInlineDockCapsule: {
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    height: 48,
+    justifyContent: 'center',
+  },
   iosShadow: { shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } },
   androidHighlight: { position: 'absolute', top: 0, left: 20, right: 20, height: StyleSheet.hairlineWidth, backgroundColor: '#ffffff12' },
   content: {
@@ -871,13 +1158,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   contentAccessory: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
     gap: 10,
   },
   contentInlineAccessory: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     gap: 8,
   },
   trackViewport: {

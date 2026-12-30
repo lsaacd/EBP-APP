@@ -45,13 +45,17 @@ export function miniPlayerFrame(
 ) {
   'worklet';
   const inset = android ? 12 : 20;
-  const miniHeight = measuredHeight ?? (android ? 74 : 57);
-  const left = safeLeft + inset;
-  const right = safeRight + inset;
+  const miniHeight = measuredHeight ?? (android ? 74 : 54);
+  const edgeL = Math.max(0, safeLeft) + inset;
+  const edgeR = Math.max(0, safeRight) + inset;
+  const available = Math.max(120, width - edgeL - edgeR);
+  const cappedWidth = !android && width > 540 ? Math.min(480, available) : available;
+  const centeredX = (width - cappedWidth) / 2;
+  const x = Math.min(Math.max(centeredX, edgeL), width - edgeR - cappedWidth);
   return {
-    x: left,
+    x,
     y: Math.max(0, height - bottom - miniHeight),
-    width: Math.max(120, width - left - right),
+    width: cappedWidth,
     height: miniHeight,
   };
 }
