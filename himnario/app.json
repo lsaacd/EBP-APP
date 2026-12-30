@@ -250,7 +250,7 @@
       }
     },
     "owner": "isaacduran",
-    "runtimeVersion": "2.1.0-sdk58-6",
+    "runtimeVersion": "2.1.0-sdk58-7",
     "locales": {
       "en": "./locales/en.json",
       "es": "./locales/es.json"
