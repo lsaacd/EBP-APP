@@ -43,6 +43,7 @@ internal struct NativePlayerLabels: Equatable {
   var playbackSpeed: String = "Velocidad"
   var normalSpeed: String = "1×"
   var sleepTimer: String = "Temporizador"
+  var sleepShort: String = "Dormir"
   var sleepOff: String = "Desactivar"
   var sleepEndOfHymn: String = "Al terminar este himno"
   var sleepMinutesTemplate: String = "{n} minutos"

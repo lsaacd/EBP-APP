@@ -43,6 +43,7 @@ export interface NativePlayerLabels {
   playbackSpeed: string;
   normalSpeed: string;
   sleepTimer: string;
+  sleepShort?: string;
   sleepOff: string;
   sleepEndOfHymn: string;
   sleepMinutesTemplate: string;

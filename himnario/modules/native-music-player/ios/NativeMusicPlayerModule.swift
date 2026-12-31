@@ -42,6 +42,7 @@ internal struct NativePlayerLabelsRecord: Record {
   @Field var playbackSpeed: String = "Velocidad"
   @Field var normalSpeed: String = "1×"
   @Field var sleepTimer: String = "Temporizador"
+  @Field var sleepShort: String = "Dormir"
   @Field var sleepOff: String = "Desactivar"
   @Field var sleepEndOfHymn: String = "Al terminar este himno"
   @Field var sleepMinutesTemplate: String = "{n} minutos"
@@ -261,6 +262,7 @@ public final class NativeMusicPlayerModule: Module {
           playbackSpeed: rec.playbackSpeed,
           normalSpeed: rec.normalSpeed,
           sleepTimer: rec.sleepTimer,
+          sleepShort: rec.sleepShort,
           sleepOff: rec.sleepOff,
           sleepEndOfHymn: rec.sleepEndOfHymn,
           sleepMinutesTemplate: rec.sleepMinutesTemplate,

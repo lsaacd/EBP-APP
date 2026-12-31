@@ -1674,6 +1674,7 @@ function MusicPlayerInner({
       playbackSpeed: t.playerPlaybackSpeed,
       normalSpeed: t.player1xNormal,
       sleepTimer: t.sleepTimerTitle,
+      sleepShort: t.playerSleepShort,
       sleepOff: t.sleepTimerOff,
       sleepEndOfHymn: t.sleepTimerEndOfHymn,
       sleepMinutesTemplate: t.sleepTimerMinutes,

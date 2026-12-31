@@ -1562,9 +1562,9 @@ internal struct NativeMusicPlayerRootView: View {
             .padding(.bottom, 24)
         }
 
-        // 5. Larger 25pt Light Apple SF Symbol 4-Column Bottom Dock (Repetir · AirPlay · Opciones · Proyector)
+        // 5. Enlarged 24pt Light Apple SF Symbol 5-Column Bottom Dock (1× Speed · Dormir · AirPlay · Opciones · Proyectar)
         dwellBottomDock(compact: showingLyrics)
-          .padding(.horizontal, 10)
+          .padding(.horizontal, 6)
       }
       .padding(.bottom, bottomPad + 6)
     }
@@ -1826,33 +1826,28 @@ internal struct NativeMusicPlayerRootView: View {
   private func dwellTransportRow(compact: Bool) -> some View {
     let playGlyph: CGFloat = compact ? 40 : 48
     let skipGlyph: CGFloat = compact ? 23 : 27
-    let speedActive = abs(model.playbackRate - 1.0) >= 0.01
-    let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
+    let sideGlyph: CGFloat = compact ? 20 : 23
+    let repeatActive = model.repeatMode != "off"
 
     return HStack {
-      // Far Left: 1× Playback Speed Menu (Exact Dwell 2× slot)
-      Menu {
-        ForEach(playbackRates, id: \.self) { rate in
-          Button {
-            PlayerHaptics.selection()
-            model.onSetPlaybackRate?(rate)
-          } label: {
-            HStack {
-              Text(abs(rate - 1.0) < 0.01 ? model.labels.normalSpeed : formatRate(rate))
-              if abs(model.playbackRate - rate) < 0.01 {
-                Image(systemName: "checkmark")
-              }
-            }
-          }
-        }
+      // Far Left: Shuffle (Enlarged native Apple SF Symbol)
+      Button {
+        PlayerHaptics.light()
+        model.onToggleShuffle?()
       } label: {
-        Text(speedActive ? formatRate(model.playbackRate) : "1×")
-          .font(.system(size: 17, weight: speedActive ? .semibold : .medium).monospacedDigit())
-          .foregroundColor(speedActive ? kSoftCoral : .white.opacity(0.86))
-          .frame(width: 44, height: 44)
-          .contentShape(Rectangle())
+        VStack(spacing: 4) {
+          Image(systemName: "shuffle")
+            .font(.system(size: sideGlyph, weight: model.isShuffled ? .semibold : .regular))
+            .foregroundColor(model.isShuffled ? .white : .white.opacity(0.68))
+          Circle()
+            .fill(model.isShuffled ? .white : .clear)
+            .frame(width: 4, height: 4)
+        }
+        .frame(width: 44, height: 46)
+        .contentShape(Rectangle())
       }
-      .accessibilityLabel(model.labels.playbackSpeed)
+      .buttonStyle(PlayPressButtonStyle())
+      .accessibilityLabel(model.labels.shuffleNextHint)
 
       Spacer(minLength: 4)
 
@@ -1915,48 +1910,26 @@ internal struct NativeMusicPlayerRootView: View {
 
       Spacer(minLength: 4)
 
-      // Far Right: Sleep Timer Menu (Exact Dwell solid filled moon.zzz.fill)
-      Menu {
-        Button {
-          PlayerHaptics.selection()
-          model.onSleepAction?("off")
-        } label: {
-          HStack {
-            Text(model.labels.sleepOff)
-            if model.sleepMode == "off" { Image(systemName: "checkmark") }
-          }
-        }
-        Divider()
-        Button {
-          PlayerHaptics.selection()
-          model.onSleepAction?("end")
-        } label: {
-          HStack {
-            Text(model.labels.sleepEndOfHymn)
-            if model.sleepMode == "endOfHymn" { Image(systemName: "checkmark") }
-          }
-        }
-        Divider()
-        ForEach([10, 15, 30, 45, 60], id: \.self) { mins in
-          Button {
-            PlayerHaptics.selection()
-            model.onSleepAction?("\(mins)")
-          } label: {
-            Text(
-              mins == 60
-                ? model.labels.sleepHour
-                : model.labels.sleepMinutesTemplate.replacingOccurrences(of: "{n}", with: "\(mins)")
-            )
-          }
-        }
+      // Far Right: Repeat / Repeat 1 (Enlarged native Apple SF Symbol)
+      Button {
+        PlayerHaptics.light()
+        model.onCycleRepeat?()
       } label: {
-        Image(systemName: sleepActive ? "moon.fill" : "moon.zzz.fill")
-          .font(.system(size: 23.5, weight: .medium))
-          .foregroundColor(sleepActive ? kSoftCoral : .white.opacity(0.78))
-          .frame(width: 44, height: 44)
-          .contentShape(Rectangle())
+        VStack(spacing: 4) {
+          Image(systemName: model.repeatMode == "one" ? "repeat.1" : "repeat")
+            .font(.system(size: sideGlyph, weight: repeatActive ? .semibold : .regular))
+            .foregroundColor(repeatActive ? .white : .white.opacity(0.68))
+          Circle()
+            .fill(repeatActive ? .white : .clear)
+            .frame(width: 4, height: 4)
+        }
+        .frame(width: 44, height: 46)
+        .contentShape(Rectangle())
       }
-      .accessibilityLabel(model.labels.sleepTimer)
+      .buttonStyle(PlayPressButtonStyle())
+      .accessibilityLabel(
+        model.repeatMode == "one" ? model.labels.repeatOneShort : model.labels.repeatShort
+      )
     }
   }
 
@@ -2011,29 +1984,86 @@ internal struct NativeMusicPlayerRootView: View {
   }
 
   private func dwellBottomDock(compact: Bool) -> some View {
-    let repeatActive = model.repeatMode != "off"
-    let iconSize: CGFloat = compact ? 21 : 25
-    let labelSize: CGFloat = compact ? 10.5 : 11.5
-    let airPlayIconSize: CGFloat = compact ? 22 : 26
+    let speedActive = abs(model.playbackRate - 1.0) >= 0.01
+    let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
+    let iconSize: CGFloat = compact ? 20.5 : 24
+    let labelSize: CGFloat = compact ? 10 : 11
+    let airPlayIconSize: CGFloat = compact ? 21.5 : 25
     let iconBoxHeight: CGFloat = iconSize + 4
 
     return HStack(spacing: 0) {
-      // 1. Repeat
-      Button {
-        PlayerHaptics.light()
-        model.onCycleRepeat?()
+      // 1. Speed Menu (Enlarged Apple SF Symbol: speedometer)
+      Menu {
+        ForEach(playbackRates, id: \.self) { rate in
+          Button {
+            PlayerHaptics.selection()
+            model.onSetPlaybackRate?(rate)
+          } label: {
+            HStack {
+              Text(abs(rate - 1.0) < 0.01 ? model.labels.normalSpeed : formatRate(rate))
+              if abs(model.playbackRate - rate) < 0.01 {
+                Image(systemName: "checkmark")
+              }
+            }
+          }
+        }
       } label: {
         dwellDockItem(
-          icon: model.repeatMode == "one" ? "repeat.1" : "repeat",
-          label: model.repeatMode == "one" ? model.labels.repeatOneShort : model.labels.repeatShort,
-          active: repeatActive,
+          icon: "speedometer",
+          label: speedActive ? formatRate(model.playbackRate) : "1×",
+          active: speedActive,
           iconSize: iconSize,
           labelSize: labelSize
         )
       }
-      .buttonStyle(.plain)
+      .accessibilityLabel(model.labels.playbackSpeed)
 
-      // 2. Native Apple AirPlay / Bluetooth Audio Route Picker (full-column tappable, exact dock height!)
+      // 2. Night / Sleep Timer Menu (Enlarged Apple SF Symbol: moon.zzz / moon.fill)
+      Menu {
+        Button {
+          PlayerHaptics.selection()
+          model.onSleepAction?("off")
+        } label: {
+          HStack {
+            Text(model.labels.sleepOff)
+            if model.sleepMode == "off" { Image(systemName: "checkmark") }
+          }
+        }
+        Divider()
+        Button {
+          PlayerHaptics.selection()
+          model.onSleepAction?("end")
+        } label: {
+          HStack {
+            Text(model.labels.sleepEndOfHymn)
+            if model.sleepMode == "endOfHymn" { Image(systemName: "checkmark") }
+          }
+        }
+        Divider()
+        ForEach([10, 15, 30, 45, 60], id: \.self) { mins in
+          Button {
+            PlayerHaptics.selection()
+            model.onSleepAction?("\(mins)")
+          } label: {
+            Text(
+              mins == 60
+                ? model.labels.sleepHour
+                : model.labels.sleepMinutesTemplate.replacingOccurrences(of: "{n}", with: "\(mins)")
+            )
+          }
+        }
+      } label: {
+        dwellDockItem(
+          icon: sleepActive ? "moon.fill" : "moon.zzz",
+          label: sleepActive ? (model.sleepRemainingLabel ?? model.labels.sleepShort) : model.labels.sleepShort,
+          active: sleepActive,
+          iconSize: iconSize,
+          labelSize: labelSize
+        )
+      }
+      .accessibilityLabel(model.labels.sleepTimer)
+
+      // 3. Native Apple AirPlay / Bluetooth Audio Route Picker (full-column tappable, exact dock height!)
       VStack(spacing: 6) {
         Color.clear
           .frame(height: iconBoxHeight)
@@ -2042,7 +2072,7 @@ internal struct NativeMusicPlayerRootView: View {
           .font(.system(size: labelSize, weight: .regular))
           .foregroundColor(.white.opacity(0.50))
           .lineLimit(1)
-          .minimumScaleFactor(0.85)
+          .minimumScaleFactor(0.82)
       }
       .frame(maxWidth: .infinity)
       .padding(.vertical, 4)
@@ -2055,7 +2085,7 @@ internal struct NativeMusicPlayerRootView: View {
         )
       )
 
-      // 3. Options (Share, Up Next Queue, Shuffle, Offline Audio, Open Full Reader, Rotate)
+      // 4. Options (Share, Up Next Queue, Offline Audio, Open Full Reader, Rotate)
       Menu {
         Button {
           PlayerHaptics.light()
@@ -2069,16 +2099,6 @@ internal struct NativeMusicPlayerRootView: View {
           showQueueSheet = true
         } label: {
           Label(model.labels.queueTitle, systemImage: "list.bullet")
-        }
-
-        Button {
-          PlayerHaptics.light()
-          model.onToggleShuffle?()
-        } label: {
-          HStack {
-            Label(model.labels.shuffleNextHint, systemImage: "shuffle")
-            if model.isShuffled { Image(systemName: "checkmark") }
-          }
         }
 
         Button {
@@ -2111,14 +2131,14 @@ internal struct NativeMusicPlayerRootView: View {
         dwellDockItem(
           icon: "slider.horizontal.3",
           label: model.labels.optionsShort,
-          active: model.isShuffled,
+          active: false,
           iconSize: iconSize,
           labelSize: labelSize
         )
       }
       .accessibilityLabel(model.labels.optionsShort)
 
-      // 4. Proyector (replaces duplicate Letra since Escuchar|Letra already lives in top segmented pill)
+      // 5. Proyector (Apple SF Symbol: tv)
       Button {
         PlayerHaptics.light()
         model.onOpenProjector?()
@@ -2448,7 +2468,6 @@ internal struct NativeMusicPlayerRootView: View {
 
   private func sidewaysCompanionDock(compact: Bool) -> some View {
     let activePane = effectiveCompanionPane
-    let repeatActive = model.repeatMode != "off"
     let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
     let iconSize: CGFloat = compact ? 16.5 : 18
     let labelSize: CGFloat = compact ? 9.5 : 10
@@ -2509,20 +2528,32 @@ internal struct NativeMusicPlayerRootView: View {
       }
       .buttonStyle(.plain)
 
-      // 4. Repeat
-      Button {
-        PlayerHaptics.light()
-        model.onCycleRepeat?()
+      // 4. Speed Menu (consistent with portrait bottom dock)
+      Menu {
+        ForEach(playbackRates, id: \.self) { rate in
+          Button {
+            PlayerHaptics.selection()
+            model.onSetPlaybackRate?(rate)
+          } label: {
+            HStack {
+              Text(abs(rate - 1.0) < 0.01 ? model.labels.normalSpeed : formatRate(rate))
+              if abs(model.playbackRate - rate) < 0.01 {
+                Image(systemName: "checkmark")
+              }
+            }
+          }
+        }
       } label: {
+        let speedActive = abs(model.playbackRate - 1.0) >= 0.01
         sidewaysDockItem(
-          icon: model.repeatMode == "one" ? "repeat.1" : "repeat",
-          label: model.repeatMode == "one" ? model.labels.repeatOneShort : model.labels.repeatShort,
-          active: repeatActive,
+          icon: "speedometer",
+          label: speedActive ? formatRate(model.playbackRate) : "1×",
+          active: speedActive,
           iconSize: iconSize,
           labelSize: labelSize
         )
       }
-      .buttonStyle(.plain)
+      .accessibilityLabel(model.labels.playbackSpeed)
 
       // 5. Options (Sleep Timer, Comments, Projector, Offline)
       Menu {
@@ -2842,32 +2873,28 @@ internal struct NativeMusicPlayerRootView: View {
   private func transportControlsRow(isLandscape: Bool) -> some View {
     let playGlyph: CGFloat = isLandscape ? 36 : 46
     let skipGlyph: CGFloat = isLandscape ? 22 : 25
-    let speedActive = abs(model.playbackRate - 1.0) >= 0.01
+    let sideGlyph: CGFloat = isLandscape ? 19 : 22
+    let repeatActive = model.repeatMode != "off"
 
     return HStack {
-      // Far Left: 1× Playback Speed Menu (Exact Dwell 2× slot)
-      Menu {
-        ForEach(playbackRates, id: \.self) { rate in
-          Button {
-            PlayerHaptics.selection()
-            model.onSetPlaybackRate?(rate)
-          } label: {
-            HStack {
-              Text(abs(rate - 1.0) < 0.01 ? model.labels.normalSpeed : formatRate(rate))
-              if abs(model.playbackRate - rate) < 0.01 {
-                Image(systemName: "checkmark")
-              }
-            }
-          }
-        }
+      // Far Left: Shuffle
+      Button {
+        PlayerHaptics.light()
+        model.onToggleShuffle?()
       } label: {
-        Text(speedActive ? formatRate(model.playbackRate) : "1×")
-          .font(.system(size: 15.5, weight: .semibold).monospacedDigit())
-          .foregroundColor(speedActive ? kSoftCoral : .white.opacity(0.76))
-          .frame(width: 44, height: 44)
-          .contentShape(Rectangle())
+        VStack(spacing: 3.5) {
+          Image(systemName: "shuffle")
+            .font(.system(size: sideGlyph, weight: model.isShuffled ? .semibold : .regular))
+            .foregroundColor(model.isShuffled ? .white : .white.opacity(0.62))
+          Circle()
+            .fill(model.isShuffled ? .white : .clear)
+            .frame(width: 3.5, height: 3.5)
+        }
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
       }
-      .accessibilityLabel(model.labels.playbackSpeed)
+      .buttonStyle(PlayPressButtonStyle())
+      .accessibilityLabel(model.labels.shuffleNextHint)
 
       Spacer(minLength: 4)
 
@@ -2876,9 +2903,9 @@ internal struct NativeMusicPlayerRootView: View {
         PlayerHaptics.light()
         model.onSkipPrev?(false)
       } label: {
-        Image(systemName: "backward.fill")
+        Image(systemName: "backward.end.fill")
           .font(.system(size: skipGlyph, weight: .semibold))
-          .foregroundColor(model.hasPrev ? .white.opacity(0.92) : .white.opacity(0.22))
+          .foregroundColor(model.hasPrev ? .white.opacity(0.94) : .white.opacity(0.22))
           .frame(width: 48, height: 48)
           .contentShape(Rectangle())
       }
@@ -2919,9 +2946,9 @@ internal struct NativeMusicPlayerRootView: View {
         PlayerHaptics.light()
         model.onSkipNext?(false)
       } label: {
-        Image(systemName: "forward.fill")
+        Image(systemName: "forward.end.fill")
           .font(.system(size: skipGlyph, weight: .semibold))
-          .foregroundColor(model.hasNext ? .white.opacity(0.92) : .white.opacity(0.22))
+          .foregroundColor(model.hasNext ? .white.opacity(0.94) : .white.opacity(0.22))
           .frame(width: 48, height: 48)
           .contentShape(Rectangle())
       }
@@ -2930,23 +2957,26 @@ internal struct NativeMusicPlayerRootView: View {
 
       Spacer(minLength: 4)
 
-      // Far Right: Shuffle
+      // Far Right: Repeat / Repeat 1
       Button {
         PlayerHaptics.light()
-        model.onToggleShuffle?()
+        model.onCycleRepeat?()
       } label: {
-        VStack(spacing: 4) {
-          Image(systemName: "shuffle")
-            .font(.system(size: 17.5, weight: .medium))
-            .foregroundColor(model.isShuffled ? .white : .white.opacity(0.48))
+        VStack(spacing: 3.5) {
+          Image(systemName: model.repeatMode == "one" ? "repeat.1" : "repeat")
+            .font(.system(size: sideGlyph, weight: repeatActive ? .semibold : .regular))
+            .foregroundColor(repeatActive ? .white : .white.opacity(0.62))
           Circle()
-            .fill(model.isShuffled ? kSoftCoral : .clear)
+            .fill(repeatActive ? .white : .clear)
             .frame(width: 3.5, height: 3.5)
         }
         .frame(width: 44, height: 44)
         .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(PlayPressButtonStyle())
+      .accessibilityLabel(
+        model.repeatMode == "one" ? model.labels.repeatOneShort : model.labels.repeatShort
+      )
     }
   }
 
