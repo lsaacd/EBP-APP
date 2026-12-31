@@ -85,3 +85,6 @@ assets/audio/**/*
 himnario/assets/audio
 himnario/assets/audio/
 himnario/assets/audio/**/*
+/assets/audio
+/assets/audio/
+*.m4a

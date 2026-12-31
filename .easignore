@@ -67,3 +67,6 @@ token.json
 *.pem
 *.mobileprovision
 *.tsbuildinfo
+/assets/audio
+/assets/audio/
+*.m4a
