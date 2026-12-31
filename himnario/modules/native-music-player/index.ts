@@ -71,6 +71,7 @@ export interface NativeMusicPlayerViewProps {
   creditUrl?: string | null;
   queueLabel: string;
   coverUri?: string | null;
+  coverIs3D?: boolean;
   isPlaying: boolean;
   isLoading: boolean;
   audioAvailable: boolean;

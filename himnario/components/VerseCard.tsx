@@ -1770,8 +1770,9 @@ export default function VerseCard() {
                                             }
                                           : {
                                               backgroundColor:
-                                                activeCover.id.includes("black")
-                                                  ? "#141416"
+                                                activeCover.id.includes("black") ||
+                                                activeCover.id === "classic-emblem"
+                                                  ? "#1C1C20"
                                                   : "#2b0912",
                                             },
                                       ]}
@@ -1779,7 +1780,10 @@ export default function VerseCard() {
                                       <Image
                                         source={activeCoverSrc}
                                         contentFit={
-                                          activeCover.is3D ? "contain" : "cover"
+                                          activeCover.is3D ||
+                                          activeCover.id === "classic-emblem"
+                                            ? "contain"
+                                            : "cover"
                                         }
                                         cachePolicy="disk"
                                         style={StyleSheet.absoluteFill}
@@ -2342,11 +2346,11 @@ export default function VerseCard() {
                                               overflow: "visible",
                                             }
                                           : {
-                                              backgroundColor: item.id.includes(
-                                                "black",
-                                              )
-                                                ? "#141416"
-                                                : "#2b0912",
+                                              backgroundColor:
+                                                item.id.includes("black") ||
+                                                item.id === "classic-emblem"
+                                                  ? "#1C1C20"
+                                                  : "#2b0912",
                                               borderWidth: isSelected ? 2 : 1,
                                               borderColor: isSelected
                                                 ? sheetAccent
@@ -2357,7 +2361,10 @@ export default function VerseCard() {
                                       <Image
                                         source={previewSrc}
                                         contentFit={
-                                          item.is3D ? "contain" : "cover"
+                                          item.is3D ||
+                                          item.id === "classic-emblem"
+                                            ? "contain"
+                                            : "cover"
                                         }
                                         cachePolicy="disk"
                                         style={StyleSheet.absoluteFill}

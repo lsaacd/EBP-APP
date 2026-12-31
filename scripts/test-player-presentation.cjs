@@ -147,8 +147,15 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(swiftUi,/model\.isSwipingArtwork/,'Horizontal artwork skip must coordinate with interactiveDismissShouldBegin');
   assert.match(swiftUi,/scrubGestureActive/,'Scrubber must track GestureState to reset isScrubbing if OS cancels touch');
   assert.doesNotMatch(swiftUi,/\.italic\([^)]+\)/,'Avoid iOS 16+ Text.italic(Bool) on iOS 15.1 deployment target');
+  assert.match(swiftUi,/loadedUri == uri/,'NativeCoverArtImage must key loaded image by URI so switching covers updates live');
+  assert.match(swiftUi,/coverIs3D/,'NativeCoverArtImage must adapt cleanly for 3D transparent book covers');
+  const hymnCoversTs=fs.readFileSync(path.resolve(__dirname,'..','himnario/data/hymnCovers.ts'),'utf8');
+  assert.match(hymnCoversTs,/hymnal-leather-cover\.jpg/,'hymnCovers must bundle the burgundy leather cover');
+  assert.match(hymnCoversTs,/EBP_HYMN_COVER\.png/,'hymnCovers must include the original user-made EBP_HYMN_COVER.png artwork');
+  assert.match(hymnCoversTs,/id:\s*"classic-emblem"/,'hymnCovers must register the classic-emblem cover option');
   const musicPlayerTsx=fs.readFileSync(path.resolve(__dirname,'..','himnario/components/MusicPlayer.tsx'),'utf8');
-  assert.match(musicPlayerTsx,/hymnal-leather-cover\.jpg/,'Native SwiftUI player must load the real burgundy leather hymnal cover');
+  assert.match(musicPlayerTsx,/resolveActiveHymnCover/,'MusicPlayer must sync its album cover with the selected Portada del Himnario');
+  assert.match(musicPlayerTsx,/coverIs3D=\{activeCoverIs3D\}/,'MusicPlayer must forward coverIs3D to NativeMusicPlayerView');
   const hostSwift=fs.readFileSync(path.resolve(__dirname,'..','himnario/modules/native-music-player/ios/NativeMusicPlayerHostView.swift'),'utf8');
   assert.match(hostSwift,/UIViewController\.Transition\.ZoomOptions/);
   assert.match(hostSwift,/\.zoom\(options:/);

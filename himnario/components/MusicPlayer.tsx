@@ -127,6 +127,11 @@ import { showErrorToast } from '../utils/toast';
 import { hymnsData, estribillosData } from '../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../data/alabanzasEnglish';
 import { hasHymnAudio } from '../data/audioRegistry';
+import {
+  hymnCoversStore,
+  initHymnCovers,
+  resolveActiveHymnCover,
+} from '../data/hymnCovers';
 import { offlineAudio } from '../audio/offline-audio';
 import { nativePlayer } from '../audio/native-player';
 
@@ -134,8 +139,6 @@ import { nativePlayer } from '../audio/native-player';
 // Constants
 // ─────────────────────────────────────────────────────────────
 
-const DEFAULT_COVER = require('../assets/images/EBP_HYMN_COVER.png');
-const NATIVE_LEATHER_COVER = require('../assets/images/hymnal-leather-cover.jpg');
 // On iOS, omitting fontFamily (undefined) resolves to genuine Apple SF Pro with optical sizing.
 // On Android, 'sans-serif' resolves to native Roboto.
 const SYSTEM_FONT = Platform.OS === 'ios' ? undefined : 'sans-serif';
@@ -1131,14 +1134,35 @@ function MusicPlayerInner({
   const [queueVisible, setQueueVisible] = useState(false);
   const [sidewaysPane, setSidewaysPane] = useState<'lyrics' | 'queue' | 'artwork'>('lyrics');
   const [resolvedCoverUri, setResolvedCoverUri] = useState<string | null>(null);
+  const [coverFailedId, setCoverFailedId] = useState<string | null>(null);
   const [nativeProgress, setNativeProgress] = useState({ position: 0, duration: 0 });
 
-  // Resolve local burgundy leather hymnal cover URI once for the native SwiftUI MusicPlayer
+  const coverState = useSyncExternalStore(
+    hymnCoversStore.subscribe,
+    hymnCoversStore.getSnapshot,
+    hymnCoversStore.getSnapshot,
+  );
+  useEffect(() => {
+    void initHymnCovers();
+  }, []);
+  const activeCover = useMemo(
+    () => resolveActiveHymnCover(coverState, coverFailedId),
+    [coverState, coverFailedId],
+  );
+  const activeCoverSource = activeCover.source;
+  const activeCoverIs3D = Boolean(activeCover.preset.is3D);
+  const activeCoverResizeMode = activeCoverIs3D ? 'contain' : 'cover';
+
+  // Sync the user's selected Portada del Himnario cover URI live into the native SwiftUI MusicPlayer
   useEffect(() => {
     if (!useNativeSwiftUIPlayer) return;
     let cancelled = false;
+    if (typeof activeCoverSource === 'object' && activeCoverSource && 'uri' in activeCoverSource) {
+      setResolvedCoverUri(activeCoverSource.uri || null);
+      return;
+    }
     try {
-      const asset = Asset.fromModule(NATIVE_LEATHER_COVER);
+      const asset = Asset.fromModule(activeCoverSource);
       if (asset.localUri) {
         setResolvedCoverUri(asset.localUri);
       } else {
@@ -1157,7 +1181,7 @@ function MusicPlayerInner({
     return () => {
       cancelled = true;
     };
-  }, [useNativeSwiftUIPlayer]);
+  }, [activeCoverSource, useNativeSwiftUIPlayer]);
 
   // Lightweight 500 ms progress sync for SwiftUI (SwiftUI interpolates smoothly at 60/120 FPS)
   useEffect(() => {
@@ -2068,6 +2092,7 @@ function MusicPlayerInner({
         creditUrl={hymn.audioCredit?.url ?? null}
         queueLabel={queueLabel || 'Himnario El Buen Pastor'}
         coverUri={resolvedCoverUri}
+        coverIs3D={activeCoverIs3D}
         isPlaying={isPlaying}
         isLoading={isLoading}
         audioAvailable={audioAvailable}
@@ -2283,7 +2308,12 @@ function MusicPlayerInner({
             pointerEvents="none"
             style={[styles.peekCard, { width: artSize, height: artSize }, peekPrevStyle]}
           >
-            <Animated.Image source={DEFAULT_COVER} style={styles.albumArt} resizeMode="contain" />
+            <Animated.Image
+              source={activeCoverSource}
+              style={styles.albumArt}
+              resizeMode={activeCoverResizeMode}
+              onError={() => setCoverFailedId(activeCover.preset.id)}
+            />
             {prevHymnItem && (
               <View style={styles.peekCaption}>
                 <Text style={styles.peekCaptionText} numberOfLines={1}>
@@ -2300,7 +2330,12 @@ function MusicPlayerInner({
             pointerEvents="none"
             style={[styles.peekCard, { width: artSize, height: artSize }, peekNextStyle]}
           >
-            <Animated.Image source={DEFAULT_COVER} style={styles.albumArt} resizeMode="contain" />
+            <Animated.Image
+              source={activeCoverSource}
+              style={styles.albumArt}
+              resizeMode={activeCoverResizeMode}
+              onError={() => setCoverFailedId(activeCover.preset.id)}
+            />
             <View style={styles.peekCaption}>
               <Text style={styles.peekCaptionText} numberOfLines={1}>
                 {isShuffled
@@ -3062,9 +3097,10 @@ function MusicPlayerInner({
         <GestureDetector gesture={artworkPan}>
           <View style={[styles.artContainer, { width: companionArtSize, height: companionArtSize }]}>
             <Animated.Image
-              source={DEFAULT_COVER}
+              source={activeCoverSource}
               style={styles.albumArt}
-              resizeMode="contain"
+              resizeMode={activeCoverResizeMode}
+              onError={() => setCoverFailedId(activeCover.preset.id)}
             />
             {!audioAvailable && (
               <View style={styles.noAudioOverlay}>
@@ -3174,9 +3210,10 @@ function MusicPlayerInner({
               style={[{ position: 'absolute', overflow: 'hidden', borderCurve: 'continuous' }, coverStyle]}
             >
               <Animated.Image
-                source={DEFAULT_COVER}
+                source={activeCoverSource}
                 style={[{ width: artSize, height: artSize, transformOrigin: 'top left' }, coverImageStyle]}
-                resizeMode="contain"
+                resizeMode={activeCoverResizeMode}
+                onError={() => setCoverFailedId(activeCover.preset.id)}
               />
             </Animated.View>
           </Animated.View>

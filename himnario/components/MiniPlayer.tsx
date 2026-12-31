@@ -7,7 +7,7 @@
  * - Prev / Play-Pause / Next controls anchored on the right.
  */
 import { fonts } from '../theme/theme';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -42,6 +42,11 @@ import { useNowPlaying } from '../context/NowPlayingContext';
 import { hymnsData, estribillosData } from '../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../data/alabanzasEnglish';
 import { hasHymnAudio } from '../data/audioRegistry';
+import {
+  hymnCoversStore,
+  initHymnCovers,
+  resolveActiveHymnCover,
+} from '../data/hymnCovers';
 import { clampMiniPlayerDrag, miniPlayerSwipeDirection } from '../utils/gestureMotion';
 import { lyricsNavigation } from '../utils/playerPresentation';
 import * as Haptics from '../utils/haptics';
@@ -52,7 +57,6 @@ import AppMenuIcon from './AppMenuIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { NativeMusicPlayerZoomSourceView } from '../modules/native-music-player';
 
-const DEFAULT_COVER = require('../assets/images/EBP_HYMN_COVER.png');
 const ALL_MODAL_ORIENTATIONS: ('portrait' | 'landscape' | 'landscape-left' | 'landscape-right')[] = [
   'portrait',
   'landscape',
@@ -435,6 +439,20 @@ export default function MiniPlayer({
   }, []);
 
   useEffect(() => {
+    void initHymnCovers();
+  }, []);
+  const coverState = useSyncExternalStore(
+    hymnCoversStore.subscribe,
+    hymnCoversStore.getSnapshot,
+    hymnCoversStore.getSnapshot,
+  );
+  const [coverFailedId, setCoverFailedId] = useState<string | null>(null);
+  const activeCover = useMemo(
+    () => resolveActiveHymnCover(coverState, coverFailedId),
+    [coverState, coverFailedId],
+  );
+
+  useEffect(() => {
     if (!currentHymnId || showFullPlayer) setMenuVisible(false);
   }, [currentHymnId, showFullPlayer]);
 
@@ -699,7 +717,9 @@ export default function MiniPlayer({
       ]}
     >
       <Image
-        source={DEFAULT_COVER}
+        source={activeCover.source}
+        resizeMode={activeCover.preset.is3D ? 'contain' : 'cover'}
+        onError={() => setCoverFailedId(activeCover.preset.id)}
         style={[
           styles.cover,
           useAppleMusicCapsule &&

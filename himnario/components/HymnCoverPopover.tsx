@@ -350,9 +350,11 @@ export default function HymnCoverPopover({
                           : [
                               styles.thumbFrameFlat,
                               {
-                                backgroundColor: item.id.includes('black')
-                                  ? '#1C1C20'
-                                  : '#3A1118',
+                                backgroundColor:
+                                  item.id.includes('black') ||
+                                  item.id === 'classic-emblem'
+                                    ? '#1C1C20'
+                                    : '#3A1118',
                                 borderColor: isSelected ? accentInk : hairline,
                                 borderWidth: isSelected
                                   ? 1.5
@@ -390,7 +392,11 @@ export default function HymnCoverPopover({
                       ) : null}
                       <ExpoImage
                         source={previewSrc}
-                        contentFit={item.is3D ? 'contain' : 'cover'}
+                        contentFit={
+                          item.is3D || item.id === 'classic-emblem'
+                            ? 'contain'
+                            : 'cover'
+                        }
                         cachePolicy="memory-disk"
                         transition={160}
                         onLoad={() =>

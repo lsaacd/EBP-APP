@@ -984,14 +984,40 @@ private struct NativeAppleMusicBackdrop: View {
 
 private struct NativeCoverArtImage: View {
   let uri: String?
+  var is3D: Bool = false
+  @State private var loadedUri: String? = nil
   @State private var loadedImage: UIImage? = nil
 
   var body: some View {
+    let resolvedImage: UIImage? = {
+      if loadedUri == uri, let loadedImage {
+        return loadedImage
+      }
+      return NativeCoverImageCache.shared.image(for: uri)
+    }()
+
     Group {
-      if let img = loadedImage ?? NativeCoverImageCache.shared.image(for: uri) {
-        Image(uiImage: img)
-          .resizable()
-          .aspectRatio(contentMode: .fill)
+      if let img = resolvedImage {
+        if is3D {
+          ZStack {
+            LinearGradient(
+              colors: [
+                Color.white.opacity(0.06),
+                Color.black.opacity(0.24),
+              ],
+              startPoint: .top,
+              endPoint: .bottom
+            )
+            Image(uiImage: img)
+              .resizable()
+              .aspectRatio(contentMode: .fit)
+              .padding(8)
+          }
+        } else {
+          Image(uiImage: img)
+            .resizable()
+            .aspectRatio(contentMode: .fill)
+        }
       } else {
         ZStack {
           LinearGradient(
@@ -1013,17 +1039,25 @@ private struct NativeCoverArtImage: View {
   }
 
   private func loadIfNeeded() {
-    guard let uri, !uri.isEmpty else { return }
-    if let cached = NativeCoverImageCache.shared.image(for: uri) {
+    guard let targetUri = uri, !targetUri.isEmpty else {
+      loadedUri = nil
+      loadedImage = nil
+      return
+    }
+    if let cached = NativeCoverImageCache.shared.image(for: targetUri) {
+      loadedUri = targetUri
       loadedImage = cached
       return
     }
-    guard let url = URL(string: uri), uri.hasPrefix("http") else { return }
+    guard let url = URL(string: targetUri), targetUri.hasPrefix("http") else { return }
     URLSession.shared.dataTask(with: url) { data, _, _ in
       guard let data, let img = UIImage(data: data) else { return }
-      NativeCoverImageCache.shared.store(img, for: uri)
+      NativeCoverImageCache.shared.store(img, for: targetUri)
       DispatchQueue.main.async {
-        self.loadedImage = img
+        if self.uri == targetUri {
+          self.loadedUri = targetUri
+          self.loadedImage = img
+        }
       }
     }.resume()
   }
@@ -1317,7 +1351,7 @@ private struct NativeUpNextSheetView: View {
     let badge = item.id.hasPrefix("E") ? "E\(item.number)" : "#\(item.number)"
 
     return HStack(spacing: 12) {
-      NativeCoverArtImage(uri: model.coverUri)
+      NativeCoverArtImage(uri: model.coverUri, is3D: model.coverIs3D)
         .frame(width: 44, height: 44)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
@@ -2364,7 +2398,7 @@ internal struct NativeMusicPlayerRootView: View {
             companionPane = .artwork
           }
         } label: {
-          NativeCoverArtImage(uri: model.coverUri)
+          NativeCoverArtImage(uri: model.coverUri, is3D: model.coverIs3D)
             .frame(width: compactWidth ? 42 : 48, height: compactWidth ? 42 : 48)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .shadow(color: Color.black.opacity(0.36), radius: 8, x: 0, y: 4)
@@ -2805,9 +2839,9 @@ internal struct NativeMusicPlayerRootView: View {
         .opacity(min(1, Double(-artworkDragX / 36)))
       }
 
-      // Active Hero Artwork Card (clean full-bleed leather cover, zero synthetic halo or rim stroke)
+      // Active Hero Artwork Card (synced live with user's selected Portada del Himnario)
       ZStack {
-        NativeCoverArtImage(uri: model.coverUri)
+        NativeCoverArtImage(uri: model.coverUri, is3D: model.coverIs3D)
           .frame(width: side, height: side)
 
         if !model.audioAvailable {
@@ -2849,7 +2883,7 @@ internal struct NativeMusicPlayerRootView: View {
 
   private func peekArtworkCard(side: CGFloat, caption: String?) -> some View {
     ZStack(alignment: .bottom) {
-      NativeCoverArtImage(uri: model.coverUri)
+      NativeCoverArtImage(uri: model.coverUri, is3D: model.coverIs3D)
         .frame(width: side, height: side)
       if let caption, !caption.isEmpty {
         Text(caption)

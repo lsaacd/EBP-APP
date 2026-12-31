@@ -122,6 +122,10 @@ public final class NativeMusicPlayerModule: Module {
         view.model.coverUri = value
       }
 
+      Prop("coverIs3D") { (view: NativeMusicPlayerHostView, value: Bool) in
+        view.model.coverIs3D = value
+      }
+
       Prop("isPlaying") { (view: NativeMusicPlayerHostView, value: Bool) in
         view.model.isPlaying = value
       }

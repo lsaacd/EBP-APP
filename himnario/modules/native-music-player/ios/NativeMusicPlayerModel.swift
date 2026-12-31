@@ -69,6 +69,7 @@ internal final class NativeMusicPlayerModel: ObservableObject {
   @Published var creditUrl: String? = nil
   @Published var queueLabel: String = "Himnario El Buen Pastor"
   @Published var coverUri: String? = nil
+  @Published var coverIs3D: Bool = false
 
   @Published var isPlaying: Bool = false
   @Published var isLoading: Bool = false

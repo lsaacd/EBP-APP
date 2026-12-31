@@ -5,6 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 export type HymnCoverImageSource = { uri: string } | number;
 
 export const DEFAULT_HYMNAL_COVER: HymnCoverImageSource = require("../assets/images/hymnal-leather-cover.jpg");
+export const ORIGINAL_PLAYER_COVER: HymnCoverImageSource = require("../assets/images/EBP_HYMN_COVER.png");
 
 export const HYMN_COVER_BASE_URL =
   "https://audio.himnarioebp.com/hymn-covers/";
@@ -71,6 +72,16 @@ export const HYMN_COVERS: HymnCoverPreset[] = [
     remoteUrl: `${HYMN_COVER_BASE_URL}old-hymn-cover.png`,
     approxBytes: 3292614,
     bundledSource: null,
+    is3D: false,
+  },
+  {
+    id: "classic-emblem",
+    label: {
+      es: "Escudo oficial (Clásica)",
+      en: "Official Emblem (Classic)",
+    },
+    remoteUrl: null,
+    bundledSource: ORIGINAL_PLAYER_COVER,
     is3D: false,
   },
 ];

@@ -206,8 +206,9 @@ export default function HomeScreen() {
                 {
                   backgroundColor: activeCover.preset.is3D
                     ? 'transparent'
-                    : activeCover.preset.id.includes('black')
-                      ? '#141416'
+                    : activeCover.preset.id.includes('black') ||
+                        activeCover.preset.id === 'classic-emblem'
+                      ? '#1C1C20'
                       : '#3A0E12',
                 },
                 activeCover.preset.is3D && { borderRadius: 0 },
@@ -220,11 +221,16 @@ export default function HomeScreen() {
                   styles.bookCoverImage,
                   activeCover.preset.is3D && { borderWidth: 0, borderRadius: 4 },
                   !activeCover.preset.is3D &&
-                    activeCover.preset.id.includes('black') && {
+                    (activeCover.preset.id.includes('black') ||
+                      activeCover.preset.id === 'classic-emblem') && {
                       borderColor: 'rgba(255,255,255,0.12)',
                     },
                 ]}
-                resizeMode={activeCover.preset.is3D ? 'contain' : 'cover'}
+                resizeMode={
+                  activeCover.preset.is3D || activeCover.preset.id === 'classic-emblem'
+                    ? 'contain'
+                    : 'cover'
+                }
               />
             </View>
 
