@@ -120,8 +120,8 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(swiftUi,/portraitShowLyrics/);
   assert.match(swiftUi,/func centeredActionPillsRow\(/);
   assert.match(swiftUi,/Glass\.clear\.interactive\(interactive\), in: Circle\(\)/,'Top Liquid Glass buttons must stay untinted');
-  assert.match(swiftUi,/"heart\.fill"/);
-  assert.match(swiftUi,/"heart"/);
+  assert.match(swiftUi,/"bookmark\.fill"/);
+  assert.match(swiftUi,/"bookmark"/);
   assert.match(swiftUi,/struct EBPThumbShape: Shape/);
   assert.match(swiftUi,/struct EBPThumbIconView: View/);
   assert.match(swiftUi,/func triggerLikeAnimation\(/);

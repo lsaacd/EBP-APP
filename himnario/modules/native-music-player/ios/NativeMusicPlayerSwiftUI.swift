@@ -1674,7 +1674,7 @@ internal struct NativeMusicPlayerRootView: View {
 
       Spacer(minLength: 6)
 
-      // Dwell 3 Matte Controls: Heart (Favorite) · EBP Like (w/ classic tilt/bounce/spark animation) · EBP Dislike
+      // Dwell 3 Matte Controls: Bookmark (Favorite) · EBP Like (w/ classic tilt/bounce/spark animation) · EBP Dislike
       HStack(spacing: 8) {
         Button {
           if model.isFavorite {
@@ -1684,8 +1684,8 @@ internal struct NativeMusicPlayerRootView: View {
           }
           model.onToggleFavorite?()
         } label: {
-          Image(systemName: model.isFavorite ? "heart.fill" : "heart")
-            .font(.system(size: 19.5, weight: .light))
+          Image(systemName: model.isFavorite ? "bookmark.fill" : "bookmark")
+            .font(.system(size: 18.5, weight: .light))
             .foregroundColor(model.isFavorite ? .white.opacity(0.92) : .white.opacity(0.50))
             .playerBounceSymbol(value: model.isFavorite)
             .frame(width: 36, height: 36)
@@ -2393,9 +2393,9 @@ internal struct NativeMusicPlayerRootView: View {
           }
           model.onToggleFavorite?()
         } label: {
-          Image(systemName: model.isFavorite ? "heart.fill" : "heart")
-            .font(.system(size: 16.5, weight: .light))
-            .foregroundColor(model.isFavorite ? .white.opacity(0.88) : .white.opacity(0.50))
+          Image(systemName: model.isFavorite ? "bookmark.fill" : "bookmark")
+            .font(.system(size: 16, weight: .light))
+            .foregroundColor(model.isFavorite ? .white.opacity(0.90) : .white.opacity(0.50))
             .playerBounceSymbol(value: model.isFavorite)
             .frame(width: 32, height: 32)
             .playerSoftCircle(active: model.isFavorite)
