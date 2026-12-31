@@ -274,5 +274,19 @@ public final class NativeMusicPlayerModule: Module {
         )
       }
     }
+
+    View(NativeMusicPlayerZoomSourceView.self) {
+      Prop("active") { (view: NativeMusicPlayerZoomSourceView, active: Bool) in
+        view.isPrimarySource = active
+        if active && view.window != nil {
+          NativeMusicPlayerZoomSourceRegistry.shared.register(view)
+        }
+      }
+
+      Prop("cornerRadius") { (view: NativeMusicPlayerZoomSourceView, radius: Double) in
+        view.capsuleRadius = CGFloat(max(0, radius))
+        view.setNeedsLayout()
+      }
+    }
   }
 }

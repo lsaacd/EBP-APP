@@ -101,6 +101,10 @@ internal final class NativeMusicPlayerModel: ObservableObject {
   @Published var lyricsStanzas: [NativePlayerLyricStanza] = []
   @Published var labels: NativePlayerLabels = NativePlayerLabels()
 
+  // Live UI gesture coordination flags read by UIKit ZoomOptions.interactiveDismissShouldBegin
+  var isPortraitLyricsOpen: Bool = false
+  var isScrubbing: Bool = false
+
   // Action callbacks wired by NativeMusicPlayerHostView -> Expo EventDispatchers
   var onDismiss: (() -> Void)?
   var onStopAndClose: (() -> Void)?

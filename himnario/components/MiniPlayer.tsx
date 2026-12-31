@@ -50,6 +50,7 @@ import WebIcon from './WebIcon';
 import GlassSurface from './GlassSurface';
 import AppMenuIcon from './AppMenuIcon';
 import { LinearGradient } from 'expo-linear-gradient';
+import { NativeMusicPlayerZoomSourceView } from '../modules/native-music-player';
 
 const DEFAULT_COVER = require('../assets/images/EBP_HYMN_COVER.png');
 const ALL_MODAL_ORIENTATIONS: ('portrait' | 'landscape' | 'landscape-left' | 'landscape-right')[] = [
@@ -901,6 +902,23 @@ export default function MiniPlayer({
           pulseAnimatedStyle,
         ]}
       >
+        <NativeMusicPlayerZoomSourceView
+          active={
+            !transitionPreview &&
+            (!isAccessory ||
+              pathname === '/' ||
+              pathname === '/home' ||
+              pathname === '/(tabs)/home' ||
+              pathname === '/hymns' ||
+              pathname === '/(tabs)/hymns' ||
+              pathname === '/favorites' ||
+              pathname === '/(tabs)/favorites' ||
+              pathname === '/community' ||
+              pathname === '/(tabs)/community')
+          }
+          cornerRadius={isAccessory ? 28 : isInlineDock ? 20 : 29}
+          style={isAccessory ? styles.accessoryInner : undefined}
+        >
         <View ref={barRef} collapsable={false} style={isAccessory ? styles.accessoryInner : undefined}>
         {isAccessory ? (
           <View style={styles.accessorySurfaceWrap}>
@@ -952,6 +970,7 @@ export default function MiniPlayer({
         </GlassSurface>
         )}
         </View>
+        </NativeMusicPlayerZoomSourceView>
       </Animated.View>
     </GestureDetector>
 

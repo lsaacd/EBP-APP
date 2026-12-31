@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import { requireNativeView, requireOptionalNativeModule } from 'expo';
 
 export interface NativePlayerQueueItem {
@@ -59,6 +59,7 @@ export interface NativePlayerLabels {
 
 export interface NativeMusicPlayerViewProps {
   style?: StyleProp<ViewStyle>;
+  children?: React.ReactNode;
   visible: boolean;
   hymnId: string;
   hymnBadge: string;
@@ -117,12 +118,31 @@ export interface NativeMusicPlayerViewProps {
   onOpenCreditUrl?: (e: { nativeEvent: { url: string } }) => void;
 }
 
+export interface NativeMusicPlayerZoomSourceViewProps {
+  style?: StyleProp<ViewStyle>;
+  active?: boolean;
+  cornerRadius?: number;
+  children?: React.ReactNode;
+}
+
 const nativeModule =
   Platform.OS === 'ios' ? requireOptionalNativeModule('NativeMusicPlayer') : null;
 
 const NativeView: React.ComponentType<NativeMusicPlayerViewProps> | null = nativeModule
   ? requireNativeView<NativeMusicPlayerViewProps>('NativeMusicPlayer', 'NativeMusicPlayerHostView')
   : null;
+
+let NativeZoomSourceView: React.ComponentType<NativeMusicPlayerZoomSourceViewProps> | null = null;
+if (nativeModule) {
+  try {
+    NativeZoomSourceView = requireNativeView<NativeMusicPlayerZoomSourceViewProps>(
+      'NativeMusicPlayer',
+      'NativeMusicPlayerZoomSourceView',
+    );
+  } catch {
+    NativeZoomSourceView = null;
+  }
+}
 
 /**
  * True on iOS native binaries containing the SwiftUI NativeMusicPlayer module (Build #58+).
@@ -132,9 +152,32 @@ export function isNativeMusicPlayerAvailable(): boolean {
   return Boolean(NativeView);
 }
 
+/**
+ * True on iOS native binaries containing NativeMusicPlayerZoomSourceView (Build #64+).
+ */
+export function isNativeZoomSourceAvailable(): boolean {
+  return Boolean(NativeZoomSourceView);
+}
+
 export function NativeMusicPlayerView(
   props: NativeMusicPlayerViewProps,
 ): React.ReactElement | null {
   if (!NativeView) return null;
   return React.createElement(NativeView, props);
+}
+
+export function NativeMusicPlayerZoomSourceView({
+  active = true,
+  cornerRadius = 0,
+  style,
+  children,
+}: NativeMusicPlayerZoomSourceViewProps): React.ReactElement {
+  if (!NativeZoomSourceView) {
+    return React.createElement(View, { style, collapsable: false }, children);
+  }
+  return React.createElement(
+    NativeZoomSourceView,
+    { active, cornerRadius, style },
+    children,
+  );
 }

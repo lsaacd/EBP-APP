@@ -1391,10 +1391,16 @@ function MusicPlayerInner({
     const targetHymnId = currentId;
     closeFullPlayer();
     onClose();
-    router.push({
-      pathname: '/community-chat',
-      params: { channel: 'church-himnos', hymnId: targetHymnId },
-    } as any);
+    const go = () =>
+      router.push({
+        pathname: '/community-chat',
+        params: { channel: 'church-himnos', hymnId: targetHymnId },
+      } as any);
+    if (useNativeSwiftUIPlayer) {
+      setTimeout(go, 180);
+    } else {
+      go();
+    }
   };
 
   const handleProjectorTap = () => {
@@ -1484,9 +1490,16 @@ function MusicPlayerInner({
     const lyricsId = currentId;
     closeFullPlayer();
     onClose();
-    if (onViewLyrics) onViewLyrics(lyricsId);
-    else router.replace(`/hymn/${lyricsId}`);
-  }, [closeFullPlayer, currentId, onClose, onViewLyrics, router]);
+    const go = () => {
+      if (onViewLyrics) onViewLyrics(lyricsId);
+      else router.replace(`/hymn/${lyricsId}`);
+    };
+    if (useNativeSwiftUIPlayer) {
+      setTimeout(go, 180);
+    } else {
+      go();
+    }
+  }, [closeFullPlayer, currentId, onClose, onViewLyrics, router, useNativeSwiftUIPlayer]);
 
   const handleTopMoreAction = useCallback(
     (actionId: string) => {
@@ -2039,105 +2052,104 @@ function MusicPlayerInner({
     ? `${hymn.author ? `${hymn.author} · ` : ''}@${hymn.audioCredit.name}`
     : hymn.author || 'Himnario El Buen Pastor';
 
-  // ── Native iOS 26 SwiftUI Music Player (Build #58+) ────────────────────
+  // ── Native iOS 18+/26 Modally Presented SwiftUI Music Player w/ UIKit Zoom Transition ──
   if (useNativeSwiftUIPlayer) {
     return (
-      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 100 }]}>
-        <NativeMusicPlayerView
-          style={StyleSheet.absoluteFill}
-          visible={visible}
-          hymnId={currentId}
-          hymnBadge={hymnBadge}
-          title={hymn.title}
-          subtitle={creditSubtitle}
-          creditUrl={hymn.audioCredit?.url ?? null}
-          queueLabel={queueLabel || 'Himnario El Buen Pastor'}
-          coverUri={resolvedCoverUri}
-          isPlaying={isPlaying}
-          isLoading={isLoading}
-          audioAvailable={audioAvailable}
-          playbackError={playbackError ?? null}
-          isFavorite={favActive}
-          isSavedOffline={isSavedOffline}
-          isShuffled={isShuffled}
-          repeatMode={repeatMode}
-          playbackRate={playbackRate}
-          myReaction={hymnSummary.myReaction}
-          likesCount={hymnSummary.likesCount}
-          isAdmin={isAdmin}
-          dislikesCount={
-            typeof hymnSummary.dislikesCount === 'number' ? hymnSummary.dislikesCount : 0
+      <NativeMusicPlayerView
+        style={{ position: 'absolute', width: 0, height: 0 }}
+        visible={visible}
+        hymnId={currentId}
+        hymnBadge={hymnBadge}
+        title={hymn.title}
+        subtitle={creditSubtitle}
+        creditUrl={hymn.audioCredit?.url ?? null}
+        queueLabel={queueLabel || 'Himnario El Buen Pastor'}
+        coverUri={resolvedCoverUri}
+        isPlaying={isPlaying}
+        isLoading={isLoading}
+        audioAvailable={audioAvailable}
+        playbackError={playbackError ?? null}
+        isFavorite={favActive}
+        isSavedOffline={isSavedOffline}
+        isShuffled={isShuffled}
+        repeatMode={repeatMode}
+        playbackRate={playbackRate}
+        myReaction={hymnSummary.myReaction}
+        likesCount={hymnSummary.likesCount}
+        isAdmin={isAdmin}
+        dislikesCount={
+          typeof hymnSummary.dislikesCount === 'number' ? hymnSummary.dislikesCount : 0
+        }
+        sleepMode={sleepTimer.mode}
+        sleepRemainingLabel={sleepRemainingLabel}
+        hasPrev={hasPrevTrack}
+        hasNext={hasNextTrack}
+        prevCaption={
+          prevHymnItem ? `#${prevHymnItem.number} · ${prevHymnItem.title}` : null
+        }
+        nextCaption={
+          nextHymnItem ? `#${nextHymnItem.number} · ${nextHymnItem.title}` : null
+        }
+        positionSec={nativeProgress.position}
+        durationSec={nativeProgress.duration}
+        canRotateOrientation={nativeOrientationAvailable}
+        queueItems={nativeQueueItems}
+        lyricsStanzas={nativeLyricsStanzas}
+        labels={nativeLabels}
+        onDismiss={finishMinimize}
+        onStopAndClose={() => {
+          clearNowPlaying();
+          onClose();
+        }}
+        onOpenLyrics={handleOpenLyrics}
+        onTogglePlayPause={togglePlayPause}
+        onSkipPrev={(e) => skipPrev({ silent: Boolean(e.nativeEvent?.silent) })}
+        onSkipNext={(e) => skipNext({ silent: Boolean(e.nativeEvent?.silent) })}
+        onSeek={(e) => {
+          const secs = e.nativeEvent?.seconds;
+          if (typeof secs === 'number' && Number.isFinite(secs)) {
+            setNativeProgress((prev) => ({ ...prev, position: secs }));
+            void nativePlayer.seek(secs).catch(() => {});
           }
-          sleepMode={sleepTimer.mode}
-          sleepRemainingLabel={sleepRemainingLabel}
-          hasPrev={hasPrevTrack}
-          hasNext={hasNextTrack}
-          prevCaption={
-            prevHymnItem ? `#${prevHymnItem.number} · ${prevHymnItem.title}` : null
-          }
-          nextCaption={
-            nextHymnItem ? `#${nextHymnItem.number} · ${nextHymnItem.title}` : null
-          }
-          positionSec={nativeProgress.position}
-          durationSec={nativeProgress.duration}
-          canRotateOrientation={nativeOrientationAvailable}
-          queueItems={nativeQueueItems}
-          lyricsStanzas={nativeLyricsStanzas}
-          labels={nativeLabels}
-          onDismiss={finishMinimize}
-          onStopAndClose={() => {
-            clearNowPlaying();
-            onClose();
-          }}
-          onOpenLyrics={handleOpenLyrics}
-          onTogglePlayPause={togglePlayPause}
-          onSkipPrev={(e) => skipPrev({ silent: Boolean(e.nativeEvent?.silent) })}
-          onSkipNext={(e) => skipNext({ silent: Boolean(e.nativeEvent?.silent) })}
-          onSeek={(e) => {
-            const secs = e.nativeEvent?.seconds;
-            if (typeof secs === 'number' && Number.isFinite(secs)) {
-              setNativeProgress((prev) => ({ ...prev, position: secs }));
-              void nativePlayer.seek(secs).catch(() => {});
-            }
-          }}
-          onToggleShuffle={toggleShuffle}
-          onCycleRepeat={cycleRepeat}
-          onToggleFavorite={() => toggleFavorite(String(hymn.id))}
-          onShare={() => setShowShareModal(true)}
-          onReact={(e) => {
-            const val = e.nativeEvent?.value;
-            if (val === 1 || val === -1) reactToHymn(val);
-          }}
-          onOpenPlaylist={() => setPlaylistModalVisible(true)}
-          onOpenComments={handleCommentsTap}
-          onOpenProjector={() => setProjectorVisible(true)}
-          onSetPlaybackRate={(e) => {
-            const rate = e.nativeEvent?.rate;
-            if (typeof rate === 'number' && Number.isFinite(rate)) setPlaybackRate(rate);
-          }}
-          onSleepAction={(e) => {
-            const actionId = e.nativeEvent?.actionId;
-            if (actionId) handleSleepTimerAction(actionId);
-          }}
-          onOpenOfflineSettings={() => {
-            closeFullPlayer();
-            onClose();
-            setTimeout(() => router.push('/settings'), 260);
-          }}
-          onFlip180={() => handleTopMoreAction('flip180')}
-          onSwitchPortrait={() => handleTopMoreAction('portrait')}
-          onSwitchLandscape={() => handleTopMoreAction('landscape')}
-          onSelectQueueTrack={(e) => {
-            const id = e.nativeEvent?.id;
-            if (id) setCurrentHymnId(id, currentQueueIds);
-          }}
-          onOpenCreditUrl={(e) => {
-            const url = e.nativeEvent?.url;
-            if (url) Linking.openURL(url).catch(() => {});
-          }}
-        />
-
-        {/* Child Sheets present cleanly on top of NativeMusicPlayerView */}
+        }}
+        onToggleShuffle={toggleShuffle}
+        onCycleRepeat={cycleRepeat}
+        onToggleFavorite={() => toggleFavorite(String(hymn.id))}
+        onShare={() => setShowShareModal(true)}
+        onReact={(e) => {
+          const val = e.nativeEvent?.value;
+          if (val === 1 || val === -1) reactToHymn(val);
+        }}
+        onOpenPlaylist={() => setPlaylistModalVisible(true)}
+        onOpenComments={handleCommentsTap}
+        onOpenProjector={() => setProjectorVisible(true)}
+        onSetPlaybackRate={(e) => {
+          const rate = e.nativeEvent?.rate;
+          if (typeof rate === 'number' && Number.isFinite(rate)) setPlaybackRate(rate);
+        }}
+        onSleepAction={(e) => {
+          const actionId = e.nativeEvent?.actionId;
+          if (actionId) handleSleepTimerAction(actionId);
+        }}
+        onOpenOfflineSettings={() => {
+          closeFullPlayer();
+          onClose();
+          setTimeout(() => router.push('/settings'), 260);
+        }}
+        onFlip180={() => handleTopMoreAction('flip180')}
+        onSwitchPortrait={() => handleTopMoreAction('portrait')}
+        onSwitchLandscape={() => handleTopMoreAction('landscape')}
+        onSelectQueueTrack={(e) => {
+          const id = e.nativeEvent?.id;
+          if (id) setCurrentHymnId(id, currentQueueIds);
+        }}
+        onOpenCreditUrl={(e) => {
+          const url = e.nativeEvent?.url;
+          if (url) Linking.openURL(url).catch(() => {});
+        }}
+      >
+        {/* Child RN Modals mount inside NativeMusicPlayerViewController.childModalHostContainer
+            so UIKit presents Share, Playlist, and Projector cleanly ON TOP of the zoomed modal */}
         <ShareSheet
           variant="player"
           visible={showShareModal}
@@ -2158,7 +2170,7 @@ function MusicPlayerInner({
           stanzas={projectorStanzas}
           initialDarkMode={true}
         />
-      </View>
+      </NativeMusicPlayerView>
     );
   }
 
