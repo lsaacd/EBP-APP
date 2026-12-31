@@ -1960,19 +1960,19 @@ internal struct NativeMusicPlayerRootView: View {
     }
   }
 
-  /// Exactly 2 symmetric, borderless Dwell middle pills (`En cola` · `Lista`).
+  /// Exactly 2 symmetric, borderless Dwell middle pills (`Comentar` · `Lista`).
   private func dwellActionPillsRow() -> some View {
     HStack(spacing: 14) {
-      // Pill 1: Up Next Queue Sheet (native translucent iOS 26 Liquid Glass sheet)
+      // Pill 1: Community Hymn Chat (`Comentar` -> /community-chat tagged with this hymn)
       Button {
         PlayerHaptics.light()
-        showQueueSheet = true
+        model.onOpenComments?()
       } label: {
         HStack(spacing: 7) {
-          Image(systemName: "list.bullet")
+          Image(systemName: "text.bubble")
             .font(.system(size: 17.5, weight: .regular))
             .foregroundColor(.white.opacity(0.90))
-          Text(model.labels.queueTitle)
+          Text(model.labels.commentShort)
             .font(.system(size: 15, weight: .medium))
             .foregroundColor(.white.opacity(0.94))
             .lineLimit(1)
@@ -1983,7 +1983,7 @@ internal struct NativeMusicPlayerRootView: View {
         .playerSoftCapsule()
       }
       .buttonStyle(.plain)
-      .accessibilityLabel(model.labels.queueTitle)
+      .accessibilityLabel(model.labels.commentShort)
 
       // Pill 2: Add to Playlist
       Button {
@@ -2055,7 +2055,7 @@ internal struct NativeMusicPlayerRootView: View {
         )
       )
 
-      // 3. Options (Share, Comments, Shuffle, Offline Audio, Open Full Reader, Rotate)
+      // 3. Options (Share, Up Next Queue, Shuffle, Offline Audio, Open Full Reader, Rotate)
       Menu {
         Button {
           PlayerHaptics.light()
@@ -2066,9 +2066,9 @@ internal struct NativeMusicPlayerRootView: View {
 
         Button {
           PlayerHaptics.light()
-          model.onOpenComments?()
+          showQueueSheet = true
         } label: {
-          Label(model.labels.commentShort, systemImage: "bubble.left.and.text.bubble.right")
+          Label(model.labels.queueTitle, systemImage: "list.bullet")
         }
 
         Button {
@@ -2667,6 +2667,15 @@ internal struct NativeMusicPlayerRootView: View {
             model.onShare?()
           } label: {
             Label(model.labels.share, systemImage: "square.and.arrow.up")
+          }
+
+          if !isLandscape {
+            Button {
+              PlayerHaptics.light()
+              showQueueSheet = true
+            } label: {
+              Label(model.labels.queueTitle, systemImage: "list.bullet")
+            }
           }
 
           Button {

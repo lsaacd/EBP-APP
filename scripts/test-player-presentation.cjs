@@ -132,6 +132,7 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(swiftUi,/"forward\.end\.fill"/);
   assert.match(swiftUi,/"moon\.zzz\.fill"/);
   assert.match(swiftUi,/"text\.bubble"/);
+  assert.match(swiftUi,/model\.labels\.commentShort/);
   assert.match(swiftUi,/NavigationStack/);
   assert.match(swiftUi,/\.listStyle\(\.insetGrouped\)/);
   assert.match(swiftUi,/scrollContentBackground\(\.hidden\)/);
