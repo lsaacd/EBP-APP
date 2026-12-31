@@ -236,6 +236,84 @@ private struct NativeAirPlayPickerView: UIViewRepresentable {
   }
 }
 
+/// Invisible, pass-through AVRoutePickerView anchored behind the `Opciones` Menu button so
+/// selecting "AirPlay" inside `Opciones` opens Apple's native iOS AirPlay / Bluetooth route sheet
+/// cleanly on both iPhone (sheet) and iPad (popover anchored to Opciones) while keeping the dock 4-column.
+private final class HiddenAirPlayContainer: UIView, AVRoutePickerViewDelegate {
+  private let picker = AVRoutePickerView(frame: CGRect(x: 0, y: 0, width: 24, height: 24))
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    backgroundColor = .clear
+    alpha = 0.01
+    picker.backgroundColor = .clear
+    picker.tintColor = .clear
+    picker.activeTintColor = .clear
+    picker.prioritizesVideoDevices = false
+    picker.delegate = self
+    addSubview(picker)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    picker.frame = bounds.isEmpty ? CGRect(x: 0, y: 0, width: 24, height: 24) : bounds
+  }
+
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    return nil
+  }
+
+  func triggerRouteSheet() {
+    // Wait briefly so the SwiftUI Menu finishes dismissing before presenting the native AirPlay route sheet
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+      guard let self, self.window != nil, let button = self.findButton(in: self.picker) else {
+        return
+      }
+      button.sendActions(for: .touchUpInside)
+    }
+  }
+
+  private func findButton(in view: UIView) -> UIButton? {
+    if let btn = view as? UIButton { return btn }
+    for subview in view.subviews {
+      if let found = findButton(in: subview) { return found }
+    }
+    return nil
+  }
+
+  func routePickerViewWillBeginPresentingRoutes(_ routePickerView: AVRoutePickerView) {
+    PlayerHaptics.light()
+  }
+}
+
+private struct HiddenAirPlayTriggerView: UIViewRepresentable {
+  let triggerToken: Int
+
+  final class Coordinator {
+    var lastToken: Int
+    init(token: Int) { self.lastToken = token }
+  }
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator(token: triggerToken)
+  }
+
+  func makeUIView(context: Context) -> HiddenAirPlayContainer {
+    HiddenAirPlayContainer(frame: CGRect(x: 0, y: 0, width: 24, height: 24))
+  }
+
+  func updateUIView(_ uiView: HiddenAirPlayContainer, context: Context) {
+    if triggerToken != context.coordinator.lastToken {
+      context.coordinator.lastToken = triggerToken
+      uiView.triggerRouteSheet()
+    }
+  }
+}
+
 // MARK: - Native Hardware Volume Slider (Oyelo MPVolumeView Pattern)
 
 private final class NativePlayerVolumeView: MPVolumeView {
@@ -1401,6 +1479,7 @@ internal struct NativeMusicPlayerRootView: View {
   @State private var likeOffsetY: CGFloat = 0.0
   @State private var dislikeScale: CGFloat = 1.0
   @State private var showQueueSheet: Bool = false
+  @State private var airPlayTriggerToken: Int = 0
   @State private var portraitShowLyrics: Bool = false
   @State private var companionPane: SidewaysCompanionPane = .lyrics
   @State private var showLoadingSpinner: Bool = false
@@ -1584,21 +1663,21 @@ internal struct NativeMusicPlayerRootView: View {
           .padding(.horizontal, 18)
           .padding(.bottom, showingLyrics ? 16 : 24)
 
-        // 3. Larger Apple SF Symbol 5-Button Transport Row (1× · ⏮ · ▶/⏸ · ⏭ · ☾ Sleep Timer)
+        // 3. Larger Apple SF Symbol 5-Button Transport Row (Shuffle · Prev · Play/Pause · Next · Repeat)
         dwellTransportRow(compact: showingLyrics)
           .padding(.horizontal, 18)
           .padding(.bottom, showingLyrics ? 14 : 26)
 
-        // 4. Exactly 2 Symmetric Borderless Dwell Pills (En cola · Lista)
+        // 4. Exactly 2 Symmetric Borderless Dwell Pills (Comentar · Lista)
         if !showingLyrics {
           dwellActionPillsRow()
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
 
-        // 5. Enlarged 24pt Light Apple SF Symbol 5-Column Bottom Dock (1× Speed · Dormir · AirPlay · Opciones · Proyectar)
+        // 5. Enlarged 25pt Light Apple SF Symbol 4-Column Bottom Dock (1× Speed · Dormir · Opciones w/ AirPlay · Proyectar)
         dwellBottomDock(compact: showingLyrics)
-          .padding(.horizontal, 6)
+          .padding(.horizontal, 10)
       }
       .padding(.bottom, bottomPad + 6)
     }
@@ -2020,10 +2099,8 @@ internal struct NativeMusicPlayerRootView: View {
   private func dwellBottomDock(compact: Bool) -> some View {
     let speedActive = abs(model.playbackRate - 1.0) >= 0.01
     let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
-    let iconSize: CGFloat = compact ? 20.5 : 24
-    let labelSize: CGFloat = compact ? 10 : 11
-    let airPlayIconSize: CGFloat = compact ? 21.5 : 25
-    let iconBoxHeight: CGFloat = iconSize + 4
+    let iconSize: CGFloat = compact ? 21 : 25
+    let labelSize: CGFloat = compact ? 10.5 : 11.5
 
     return HStack(spacing: 0) {
       // 1. Speed Menu (Enlarged Apple SF Symbol: speedometer)
@@ -2097,30 +2174,15 @@ internal struct NativeMusicPlayerRootView: View {
       }
       .accessibilityLabel(model.labels.sleepTimer)
 
-      // 3. Native Apple AirPlay / Bluetooth Audio Route Picker (full-column tappable, exact dock height!)
-      VStack(spacing: 6) {
-        Color.clear
-          .frame(height: iconBoxHeight)
-
-        Text(model.labels.airPlay)
-          .font(.system(size: labelSize, weight: .regular))
-          .foregroundColor(.white.opacity(0.50))
-          .lineLimit(1)
-          .minimumScaleFactor(0.82)
-      }
-      .frame(maxWidth: .infinity)
-      .padding(.vertical, 4)
-      .overlay(
-        NativeAirPlayPickerView(
-          label: model.labels.airPlay,
-          iconSize: airPlayIconSize,
-          tintAlpha: 0.54,
-          pinTopOffset: 4 + (iconBoxHeight - airPlayIconSize) * 0.5
-        )
-      )
-
-      // 4. Options (Share, Up Next Queue, Offline Audio, Open Full Reader, Rotate)
+      // 3. Options (AirPlay, Share, Up Next Queue, Offline Audio, Open Full Reader, Rotate)
       Menu {
+        Button {
+          PlayerHaptics.light()
+          airPlayTriggerToken += 1
+        } label: {
+          Label(model.labels.airPlay, systemImage: "airplayaudio")
+        }
+
         Button {
           PlayerHaptics.light()
           model.onShare?()
@@ -2170,9 +2232,15 @@ internal struct NativeMusicPlayerRootView: View {
           labelSize: labelSize
         )
       }
+      .background(
+        HiddenAirPlayTriggerView(triggerToken: airPlayTriggerToken)
+          .frame(width: 24, height: 24)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      )
       .accessibilityLabel(model.labels.optionsShort)
 
-      // 5. Proyector (Apple SF Symbol: tv)
+      // 4. Proyector (Apple SF Symbol: tv)
       Button {
         PlayerHaptics.light()
         model.onOpenProjector?()
