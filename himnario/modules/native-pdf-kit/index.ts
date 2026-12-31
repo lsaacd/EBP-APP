@@ -26,6 +26,15 @@ export type NativePdfDrawOp =
       align: 'left' | 'center' | 'right';
       letterSpacing?: number;
       color: string;
+    }
+  | {
+      kind: 'image';
+      uri: string;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      grayscale?: boolean;
     };
 
 export interface NativePdfPayload {
@@ -41,6 +50,8 @@ interface NativePdfKitModuleType {
   generatePdf(payload: NativePdfPayload): Promise<string>;
   previewPdf(fileUri: string, title?: string | null): Promise<boolean>;
   printPdf(fileUri: string, jobName?: string | null, landscape?: boolean): Promise<boolean>;
+  renderPdfToPngs?(fileUri: string, scale?: number | null, filename?: string | null): Promise<string[]>;
+  shareFiles?(fileUris: string[], title?: string | null): Promise<boolean>;
 }
 
 const nativeModule =
@@ -97,6 +108,31 @@ export async function printNativePdf(
   if (!nativeModule?.printPdf) return false;
   try {
     return await nativeModule.printPdf(fileUri, jobName ?? null, landscape);
+  } catch {
+    return false;
+  }
+}
+
+export function isNativePdfPngAvailable(): boolean {
+  return Boolean(nativeModule?.renderPdfToPngs);
+}
+
+export async function renderNativePdfToPngs(
+  fileUri: string,
+  scale = 3.0,
+  filename?: string | null,
+): Promise<string[] | null> {
+  if (!nativeModule?.renderPdfToPngs) return null;
+  return await nativeModule.renderPdfToPngs(fileUri, scale, filename ?? null);
+}
+
+export async function shareNativeFiles(
+  fileUris: string[],
+  title?: string | null,
+): Promise<boolean> {
+  if (!nativeModule?.shareFiles || !fileUris.length) return false;
+  try {
+    return await nativeModule.shareFiles(fileUris, title ?? null);
   } catch {
     return false;
   }

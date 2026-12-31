@@ -23,10 +23,24 @@ export type PdfPaper = 'letter' | 'a4';
 export type PdfFontFamily = 'editorial' | 'classic' | 'modern';
 export type PdfAlign = 'center' | 'left';
 export type PdfInk = 'classic' | 'mono';
+export type PdfEmblem = 'none' | 'crest' | 'logo';
 export type PdfStanzaLayout = 'center' | 'block' | 'hymnal';
 export type PdfVerseNumberStyle = 'top' | 'margin';
 export type PdfChorusStyle = 'match' | 'center' | 'margin';
 export type PdfRepeatMarkStyle = ReaderRepeatMarkStyle;
+
+export interface PdfEmblemAssets {
+  crestUri?: string | null;
+  logoUri?: string | null;
+  logoMonoUri?: string | null;
+}
+
+export interface PdfEmblemRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 export interface PdfHymn {
   id: string | number;
@@ -54,6 +68,7 @@ export interface PdfOptions {
   chorusStyle: PdfChorusStyle;
   repeatMarkStyle: PdfRepeatMarkStyle;
   ink: PdfInk;
+  emblem: PdfEmblem;
   fitOnePage: boolean;
   includeTitle: boolean;
   includeEyebrow: boolean;
@@ -122,6 +137,10 @@ export interface PdfPlan {
   metaSize: number;
   titleLines: string[];
   metaLines: string[];
+  emblemRect: PdfEmblemRect | null;
+  headerX: number;
+  headerBoxW: number;
+  headerStartY: number;
   hasHeader: boolean;
   headerBottomY: number;
   limitY: number;
@@ -166,6 +185,7 @@ export const PDF_DEFAULT_OPTIONS: PdfOptions = {
   chorusStyle: 'match',
   repeatMarkStyle: DEFAULT_READER_REPEAT_MARK_STYLE,
   ink: 'classic',
+  emblem: 'none',
   fitOnePage: true,
   includeTitle: true,
   includeEyebrow: false,
@@ -211,6 +231,7 @@ export function sanitizePdfOptions(raw: unknown): PdfOptions {
     out.repeatMarkStyle = r.repeatMarkStyle;
   }
   if (r.ink === 'classic' || r.ink === 'mono') out.ink = r.ink;
+  if (r.emblem === 'none' || r.emblem === 'crest' || r.emblem === 'logo') out.emblem = r.emblem;
   if (typeof r.fitOnePage === 'boolean') out.fitOnePage = r.fitOnePage;
   if (typeof r.includeTitle === 'boolean') out.includeTitle = r.includeTitle;
   if (typeof r.includeEyebrow === 'boolean') out.includeEyebrow = r.includeEyebrow;
@@ -408,28 +429,6 @@ function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfP
   const metaSize = isTwoUp ? 8 : 9;
   const metaText = opts.includeMeta ? hymnMetaLine(hymn) : '';
 
-  const titleLines = opts.includeTitle
-    ? wrapLines(titleText, innerW - 4, titleSize, true, false, opts.font)
-    : [];
-  const metaLines = metaText
-    ? wrapLines(metaText, innerW - 8, metaSize, false, false, 'modern')
-    : [];
-  const hasHeader = Boolean(
-    opts.includeEyebrow || titleLines.length || metaLines.length || opts.includeRule,
-  );
-
-  let headerBottomY = page.padTop;
-  if (opts.includeEyebrow) headerBottomY += eyebrowSize + (titleLines.length || metaLines.length ? 7 : 6);
-  if (titleLines.length) headerBottomY += titleLines.length * titleLineH;
-  if (metaLines.length) headerBottomY += (titleLines.length || opts.includeEyebrow ? 5 : 0) + metaLines.length * (metaSize * 1.32);
-  if (opts.includeRule) headerBottomY += isTwoUp ? 16 : 20;
-  else if (hasHeader) headerBottomY += isTwoUp ? 14 : 18;
-
-  const lineStep = fontSizePt * opts.leading;
-  const labelSize = Math.max(6.5, fontSizePt * 0.66);
-  const labelStep = labelSize + Math.max(2.5, fontSizePt * (0.24 + Math.max(0, opts.leading - 0.9) * 0.22));
-  const stanzaGap = Math.max(5.5, fontSizePt * (0.50 + Math.max(0, opts.leading - 0.9) * 0.48));
-
   const hasMarginChorus = opts.chorusStyle === 'margin';
   const hasMarginVerse = opts.verseNumberStyle === 'margin';
   const useBlockCenter =
@@ -437,6 +436,77 @@ function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfP
     opts.stanzaLayout === 'hymnal' ||
     hasMarginVerse ||
     hasMarginChorus;
+  const headerAlign: PdfAlign = useBlockCenter ? 'center' : opts.align;
+
+  // Small, dignified top-left emblem matching official church letterhead proportions
+  // (`EBP-LOGO1.png` 1000x1438 ratio 0.6954 · `ebp-logo-emblem.png` 488x544 ratio 0.8971)
+  let emblemRect: PdfEmblemRect | null = null;
+  if (opts.emblem === 'crest') {
+    const eh = isTwoUp ? 36 : 50;
+    const ew = Math.round(eh * (1000 / 1438) * 10) / 10;
+    emblemRect = {
+      x: page.padX,
+      y: Math.max(isTwoUp ? 10 : 12, page.padTop - (isTwoUp ? 4 : 6)),
+      width: ew,
+      height: eh,
+    };
+  } else if (opts.emblem === 'logo') {
+    const eh = isTwoUp ? 34 : 46;
+    const ew = Math.round(eh * (488 / 544) * 10) / 10;
+    emblemRect = {
+      x: page.padX,
+      y: Math.max(isTwoUp ? 10 : 12, page.padTop - (isTwoUp ? 3 : 4)),
+      width: ew,
+      height: eh,
+    };
+  }
+
+  let headerX = page.padX;
+  let headerBoxW = innerW;
+  if (emblemRect) {
+    const clearGap = isTwoUp ? 10 : 14;
+    if (headerAlign === 'center') {
+      const sidePad = emblemRect.width + clearGap;
+      headerX = page.padX + sidePad;
+      headerBoxW = Math.max(120, innerW - sidePad * 2);
+    } else {
+      headerX = page.padX + emblemRect.width + clearGap;
+      headerBoxW = Math.max(120, innerW - emblemRect.width - clearGap);
+    }
+  }
+
+  const titleLines = opts.includeTitle
+    ? wrapLines(titleText, headerBoxW - 4, titleSize, true, false, opts.font)
+    : [];
+  const metaLines = metaText
+    ? wrapLines(metaText, headerBoxW - 8, metaSize, false, false, 'modern')
+    : [];
+  const hasHeaderText = Boolean(opts.includeEyebrow || titleLines.length || metaLines.length);
+  const hasHeader = Boolean(emblemRect || hasHeaderText || opts.includeRule);
+
+  let rawTextH = 0;
+  if (opts.includeEyebrow) rawTextH += eyebrowSize + (titleLines.length || metaLines.length ? 7 : 6);
+  if (titleLines.length) rawTextH += titleLines.length * titleLineH;
+  if (metaLines.length) rawTextH += (titleLines.length || opts.includeEyebrow ? 5 : 0) + metaLines.length * (metaSize * 1.32);
+
+  // Vertically balance short headers alongside the top-left emblem (official church letterhead feel)
+  const headerStartY =
+    emblemRect && rawTextH > 0 && rawTextH < emblemRect.height
+      ? Math.round((emblemRect.y + (emblemRect.height - rawTextH) * 0.46) * 10) / 10
+      : page.padTop;
+
+  const textBottomY = rawTextH > 0 ? headerStartY + rawTextH : page.padTop;
+  const emblemBottomY = emblemRect ? emblemRect.y + emblemRect.height : page.padTop;
+  const contentBottomY = Math.max(textBottomY, emblemBottomY);
+
+  let headerBottomY = page.padTop;
+  if (opts.includeRule) headerBottomY = contentBottomY + (isTwoUp ? 16 : 20);
+  else if (hasHeader) headerBottomY = contentBottomY + (isTwoUp ? 14 : 18);
+
+  const lineStep = fontSizePt * opts.leading;
+  const labelSize = Math.max(6.5, fontSizePt * 0.66);
+  const labelStep = labelSize + Math.max(2.5, fontSizePt * (0.24 + Math.max(0, opts.leading - 0.9) * 0.22));
+  const stanzaGap = Math.max(5.5, fontSizePt * (0.50 + Math.max(0, opts.leading - 0.9) * 0.48));
 
   const stanzas = parseStanzas(hymn, opts.repeatMarkStyle);
 
@@ -619,6 +689,10 @@ function layoutAtSize(hymn: PdfHymn, fontSizePt: number, opts: PdfOptions): PdfP
     metaSize,
     titleLines,
     metaLines,
+    emblemRect,
+    headerX,
+    headerBoxW,
+    headerStartY,
     hasHeader,
     headerBottomY,
     limitY,
@@ -713,23 +787,48 @@ function pushCopyDrawOps(
   plan: PdfPlan,
   opts: PdfOptions,
   language: 'es' | 'en',
+  emblemAssets?: PdfEmblemAssets,
 ) {
   const pal = getInkPalette(opts.ink);
   const headerAlign: PdfAlign = plan.useBlockCenter ? 'center' : opts.align;
   const xBase = offsetX + plan.page.padX;
   const innerW = plan.innerW;
+  const headerX = offsetX + plan.headerX;
+  const headerBoxW = plan.headerBoxW;
   const kind = hymnKindLabel(hymn, language);
   const pageBadge = language === 'en' ? `Page ${pageIndex + 1} / ${totalPages}` : `Pág. ${pageIndex + 1} / ${totalPages}`;
 
   if (plan.hasHeader && pageIndex === 0) {
-    let y = plan.page.padTop;
+    if (plan.emblemRect && opts.emblem !== 'none') {
+      const isMono = opts.ink === 'mono';
+      const emblemUri =
+        opts.emblem === 'crest'
+          ? emblemAssets?.crestUri
+          : isMono
+            ? emblemAssets?.logoMonoUri || emblemAssets?.logoUri
+            : emblemAssets?.logoUri;
+      if (emblemUri) {
+        ops.push({
+          kind: 'image',
+          uri: emblemUri,
+          x: offsetX + plan.emblemRect.x,
+          y: plan.emblemRect.y,
+          width: plan.emblemRect.width,
+          height: plan.emblemRect.height,
+          grayscale:
+            isMono && (opts.emblem === 'crest' || !emblemAssets?.logoMonoUri) ? true : undefined,
+        });
+      }
+    }
+
+    let y = plan.headerStartY;
     if (opts.includeEyebrow) {
       ops.push({
         kind: 'text',
         text: `HIMNARIO EL BUEN PASTOR · ${kind.toUpperCase()}`,
-        x: xBase,
+        x: headerX,
         y,
-        boxWidth: innerW,
+        boxWidth: headerBoxW,
         size: plan.eyebrowSize,
         family: 'ui',
         bold: false,
@@ -745,9 +844,9 @@ function pushCopyDrawOps(
         ops.push({
           kind: 'text',
           text: tl,
-          x: xBase,
+          x: headerX,
           y,
-          boxWidth: innerW,
+          boxWidth: headerBoxW,
           size: plan.titleSize,
           family: opts.font,
           bold: true,
@@ -764,9 +863,9 @@ function pushCopyDrawOps(
         ops.push({
           kind: 'text',
           text: ml,
-          x: xBase,
+          x: headerX,
           y,
-          boxWidth: innerW,
+          boxWidth: headerBoxW,
           size: plan.metaSize,
           family: 'ui',
           align: headerAlign,
@@ -1034,14 +1133,15 @@ export function buildNativePdfPayload(
   plan: PdfPlan,
   opts: PdfOptions,
   language: 'es' | 'en' = 'es',
+  emblemAssets?: PdfEmblemAssets,
 ): NativePdfPayload {
   const pal = getInkPalette(opts.ink);
   const total = plan.pages.length;
   const pages = plan.pages.map((pg, idx) => {
     const ops: NativePdfDrawOp[] = [];
-    pushCopyDrawOps(ops, 0, hymn, pg, idx, total, plan, opts, language);
+    pushCopyDrawOps(ops, 0, hymn, pg, idx, total, plan, opts, language, emblemAssets);
     if (plan.isTwoUp) {
-      pushCopyDrawOps(ops, plan.page.copyW, hymn, pg, idx, total, plan, opts, language);
+      pushCopyDrawOps(ops, plan.page.copyW, hymn, pg, idx, total, plan, opts, language, emblemAssets);
       ops.push({
         kind: 'line',
         x1: plan.page.copyW,
@@ -1084,8 +1184,9 @@ export function buildPdfPageSvgs(
   opts: PdfOptions,
   fonts: SvgFonts,
   language: 'es' | 'en' = 'es',
+  emblemAssets?: PdfEmblemAssets,
 ): string[] {
-  const payload = buildNativePdfPayload(hymn, plan, opts, language);
+  const payload = buildNativePdfPayload(hymn, plan, opts, language, emblemAssets);
   const { w, h } = plan.page;
 
   const fontFor = (fam: 'editorial' | 'classic' | 'modern' | 'ui') => {
@@ -1098,7 +1199,12 @@ export function buildPdfPageSvgs(
   return payload.pages.map((pg) => {
     const parts: string[] = [`<rect width="${w}" height="${h}" fill="#ffffff"/>`];
     for (const op of pg.ops) {
-      if (op.kind === 'line') {
+      if (op.kind === 'image') {
+        const filterAttr = op.grayscale ? ' style="filter:grayscale(100%)"' : '';
+        parts.push(
+          `<image x="${op.x.toFixed(2)}" y="${op.y.toFixed(2)}" width="${op.width.toFixed(2)}" height="${op.height.toFixed(2)}" href="${escapeXml(op.uri)}" preserveAspectRatio="xMidYMid meet"${filterAttr}/>`,
+        );
+      } else if (op.kind === 'line') {
         const dash = op.dashed ? ' stroke-dasharray="5 4"' : '';
         parts.push(
           `<line x1="${op.x1.toFixed(2)}" y1="${op.y1.toFixed(2)}" x2="${op.x2.toFixed(2)}" y2="${op.y2.toFixed(2)}" stroke="${escapeXml(op.color)}" stroke-width="${(op.width ?? 0.75).toFixed(2)}"${dash}/>`,

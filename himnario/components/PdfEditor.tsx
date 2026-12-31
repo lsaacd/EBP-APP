@@ -13,6 +13,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -26,6 +27,8 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Slider from '@react-native-community/slider';
 import { SvgXml } from 'react-native-svg';
+import { Asset } from 'expo-asset';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as Haptics from '../utils/haptics';
@@ -41,8 +44,11 @@ import {
   generateNativePdf,
   getNativePdfPreviewView,
   isNativePdfKitAvailable,
+  isNativePdfPngAvailable,
   openNativeQuickLook,
   printNativePdf,
+  renderNativePdfToPngs,
+  shareNativeFiles,
 } from '../modules/native-pdf-kit';
 import {
   PDF_DEFAULT_FONT,
@@ -64,9 +70,12 @@ import {
   findMaxOnePageSize,
   hymnKindLabel,
   paperDimensionsNote,
+  pdfSafeFilename,
   pdfStatusText,
   sanitizePdfOptions,
   type PdfChorusStyle,
+  type PdfEmblem,
+  type PdfEmblemAssets,
   type PdfFontFamily,
   type PdfFormat,
   type PdfHymn,
@@ -78,6 +87,62 @@ import {
   type PdfVerseNumberStyle,
   type SvgFonts,
 } from '../utils/pdfLayout';
+
+const EBP_CREST_MODULE = require('../assets/images/EBP-LOGO1.png');
+const EBP_LOGO_MODULE = require('../assets/images/ebp-logo-emblem.png');
+const EBP_LOGO_MONO_MODULE = require('../assets/images/ebp-logo-emblem-mono.png');
+
+let cachedFileEmblemAssets: PdfEmblemAssets | null = null;
+let cachedDataUriEmblemAssets: PdfEmblemAssets | null = null;
+
+async function resolveEmblemAssets(asDataUri: boolean): Promise<PdfEmblemAssets> {
+  if (asDataUri && cachedDataUriEmblemAssets) return cachedDataUriEmblemAssets;
+  if (!asDataUri && cachedFileEmblemAssets) return cachedFileEmblemAssets;
+
+  const [crestAsset, logoAsset, logoMonoAsset] = [
+    Asset.fromModule(EBP_CREST_MODULE),
+    Asset.fromModule(EBP_LOGO_MODULE),
+    Asset.fromModule(EBP_LOGO_MONO_MODULE),
+  ];
+  await Promise.all([
+    crestAsset.downloadAsync().catch(() => {}),
+    logoAsset.downloadAsync().catch(() => {}),
+    logoMonoAsset.downloadAsync().catch(() => {}),
+  ]);
+
+  const fileAssets: PdfEmblemAssets = {
+    crestUri: crestAsset.localUri || crestAsset.uri || null,
+    logoUri: logoAsset.localUri || logoAsset.uri || null,
+    logoMonoUri: logoMonoAsset.localUri || logoMonoAsset.uri || null,
+  };
+  cachedFileEmblemAssets = fileAssets;
+  if (!asDataUri) return fileAssets;
+
+  const toDataUri = async (uri?: string | null): Promise<string | null> => {
+    if (!uri) return null;
+    try {
+      const b64 = await FileSystem.readAsStringAsync(uri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      return b64 ? `data:image/png;base64,${b64}` : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const [crestData, logoData, logoMonoData] = await Promise.all([
+    toDataUri(fileAssets.crestUri),
+    toDataUri(fileAssets.logoUri),
+    toDataUri(fileAssets.logoMonoUri),
+  ]);
+  const dataAssets: PdfEmblemAssets = {
+    crestUri: crestData,
+    logoUri: logoData,
+    logoMonoUri: logoMonoData,
+  };
+  cachedDataUriEmblemAssets = dataAssets;
+  return dataAssets;
+}
 
 type StudioTab = 'text' | 'design' | 'page';
 
@@ -95,6 +160,7 @@ const PRINT_SVG_FONTS: SvgFonts = {
 
 const NO_MARGINS = { top: 0, right: 0, bottom: 0, left: 0 };
 const HAS_NATIVE_PDF_KIT = Platform.OS === 'ios' && isNativePdfKitAvailable();
+const HAS_NATIVE_PDF_PNG = Platform.OS === 'ios' && isNativePdfPngAvailable();
 const NativePdfView = HAS_NATIVE_PDF_KIT ? getNativePdfPreviewView() : null;
 
 interface StudioPalette {
@@ -208,6 +274,7 @@ function shallowEqualOpts(a: PdfOptions, b: PdfOptions): boolean {
     a.chorusStyle === b.chorusStyle &&
     a.repeatMarkStyle === b.repeatMarkStyle &&
     a.ink === b.ink &&
+    a.emblem === b.emblem &&
     a.fitOnePage === b.fitOnePage &&
     a.includeTitle === b.includeTitle &&
     a.includeEyebrow === b.includeEyebrow &&
@@ -252,6 +319,7 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
 
   const palette = isDarkMode ? DARK_STUDIO_PALETTE : LIGHT_STUDIO_PALETTE;
   const hasNativePdfKit = HAS_NATIVE_PDF_KIT;
+  const hasNativePdfPng = HAS_NATIVE_PDF_PNG;
 
   const [activeTab, setActiveTab] = useState<StudioTab>('text');
   const [opts, setOpts] = useState<PdfOptions>(() => ({
@@ -259,8 +327,11 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
     repeatMarkStyle: readerRepeatMarkStyle,
   }));
   const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [emblemAssets, setEmblemAssets] = useState<PdfEmblemAssets | undefined>(() =>
+    hasNativePdfKit ? (cachedFileEmblemAssets ?? undefined) : (cachedDataUriEmblemAssets ?? undefined),
+  );
   const [nativePdfUri, setNativePdfUri] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'share' | 'print' | 'quicklook' | null>(null);
+  const [busy, setBusy] = useState<'share' | 'png' | 'print' | 'quicklook' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
   const [rootOffsetY, setRootOffsetY] = useState(0);
@@ -319,6 +390,19 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
     [],
   );
 
+  // Resolve local official EBP crest / logo assets once for PDFKit & SVG fallback
+  useEffect(() => {
+    let alive = true;
+    resolveEmblemAssets(!hasNativePdfKit)
+      .then((resolved) => {
+        if (alive) setEmblemAssets(resolved);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [hasNativePdfKit]);
+
   const plan = useMemo(() => buildPdfPlan(hymn, opts), [hymn, opts]);
 
   // Live Native PDFKit generation (~15 ms on background queue)
@@ -326,7 +410,7 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
     if (!hasNativePdfKit || !prefsLoaded) return;
     const seq = ++renderSeqRef.current;
     const timer = setTimeout(() => {
-      const payload = buildNativePdfPayload(hymn, plan, opts, hymnLanguage);
+      const payload = buildNativePdfPayload(hymn, plan, opts, hymnLanguage, emblemAssets);
       generateNativePdf(payload)
         .then((uri) => {
           if (seq === renderSeqRef.current && uri) {
@@ -336,28 +420,34 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
         .catch(() => {});
     }, 26);
     return () => clearTimeout(timer);
-  }, [hasNativePdfKit, prefsLoaded, hymn, plan, opts, hymnLanguage]);
+  }, [hasNativePdfKit, prefsLoaded, hymn, plan, opts, hymnLanguage, emblemAssets]);
 
   // Fallback SVG previews (Android or pre-Build #50 iOS)
   const fallbackSvgs = useMemo(() => {
     if (hasNativePdfKit && NativePdfView) return [];
-    return buildPdfPageSvgs(hymn, plan, opts, PREVIEW_SVG_FONTS, hymnLanguage);
-  }, [hasNativePdfKit, hymn, plan, opts, hymnLanguage]);
+    return buildPdfPageSvgs(hymn, plan, opts, PREVIEW_SVG_FONTS, hymnLanguage, emblemAssets);
+  }, [hasNativePdfKit, hymn, plan, opts, hymnLanguage, emblemAssets]);
 
   const tap = useCallback(() => {
     Haptics.selectionAsync().catch(() => {});
   }, []);
 
   const createPdfFile = useCallback(async (): Promise<string> => {
+    const resolvedAssets =
+      opts.emblem !== 'none'
+        ? emblemAssets || (await resolveEmblemAssets(!hasNativePdfKit))
+        : emblemAssets;
     if (hasNativePdfKit) {
-      const payload = buildNativePdfPayload(hymn, plan, opts, hymnLanguage);
+      const payload = buildNativePdfPayload(hymn, plan, opts, hymnLanguage, resolvedAssets);
       const uri = await generateNativePdf(payload);
       if (uri) {
         setNativePdfUri(uri);
         return uri;
       }
     }
-    const svgs = buildPdfPageSvgs(hymn, plan, opts, PRINT_SVG_FONTS, hymnLanguage);
+    const svgAssets =
+      opts.emblem !== 'none' ? await resolveEmblemAssets(true) : resolvedAssets;
+    const svgs = buildPdfPageSvgs(hymn, plan, opts, PRINT_SVG_FONTS, hymnLanguage, svgAssets);
     const page = plan.page;
     const file = await Print.printToFileAsync({
       html: buildPdfHtml(svgs, plan),
@@ -366,7 +456,39 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
       margins: NO_MARGINS,
     });
     return file.uri;
-  }, [hasNativePdfKit, hymn, plan, opts, hymnLanguage]);
+  }, [hasNativePdfKit, hymn, plan, opts, hymnLanguage, emblemAssets]);
+
+  const handleSharePng = async () => {
+    if (busy || !hasNativePdfPng) return;
+    setBusy('png');
+    setError(null);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    try {
+      const pdfUri = await createPdfFile();
+      const pngUris = await renderNativePdfToPngs(
+        pdfUri,
+        3.0,
+        pdfSafeFilename(hymn, hymnLanguage),
+      );
+      if (!pngUris || !pngUris.length) {
+        setError(t.pdfPngError);
+        return;
+      }
+      const shareTitle = `${hymnKindLabel(hymn, hymnLanguage)} · ${hymn.title}`;
+      const shared = await shareNativeFiles(pngUris, shareTitle);
+      if (!shared && pngUris.length === 1 && (await Sharing.isAvailableAsync())) {
+        await Sharing.shareAsync(pngUris[0], {
+          mimeType: 'image/png',
+          UTI: 'public.png',
+          dialogTitle: shareTitle,
+        });
+      }
+    } catch {
+      setError(t.pdfPngError);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const handleShare = async () => {
     if (busy) return;
@@ -1614,9 +1736,91 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
     </View>
   );
 
-  // ── TAB 3: PÁGINA (Paper, Copies, Columns, Ink, Content Switches, Reset) ──
+  // ── TAB 3: PÁGINA (Top-Left Official Emblem, Paper, Copies, Columns, Ink, Content Switches, Reset) ──
   const pageTabContent = (
     <>
+      {/* Top-Left Official Emblem Picker (Ninguno · Escudo · Logo EBP — original church assets) */}
+      <View
+        style={[
+          styles.studioCardGrouped,
+          { backgroundColor: palette.cardBg, borderColor: palette.border },
+        ]}
+      >
+        <View style={styles.diagramSection}>
+          <Text style={[styles.sectionEyebrow, { color: palette.muted }]}>
+            {t.pdfEmblemLabel}
+          </Text>
+          <View style={styles.diagramRow} accessibilityRole="radiogroup">
+            {(
+              [
+                { key: 'none' as PdfEmblem, label: t.pdfEmblemNone },
+                { key: 'crest' as PdfEmblem, label: t.pdfEmblemCrest },
+                { key: 'logo' as PdfEmblem, label: t.pdfEmblemLogo },
+              ] as const
+            ).map((opt) => {
+              const selected = opts.emblem === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => {
+                    if (!selected) {
+                      tap();
+                      updateOpts({ emblem: opt.key });
+                    }
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  style={({ pressed }) => [
+                    styles.diagramCard,
+                    {
+                      backgroundColor: selected ? palette.tileActiveBg : palette.tileBg,
+                      borderColor: selected ? palette.accent : palette.border,
+                      borderWidth: selected ? 1.6 : 1,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                  ]}
+                >
+                  <View style={styles.emblemPreviewBox}>
+                    {opt.key === 'none' ? (
+                      <AppMenuIcon
+                        ios="nosign"
+                        android="block"
+                        size={20}
+                        color={selected ? palette.accent : palette.muted}
+                      />
+                    ) : opt.key === 'crest' ? (
+                      <Image
+                        source={EBP_CREST_MODULE}
+                        resizeMode="contain"
+                        style={styles.emblemThumbCrest}
+                      />
+                    ) : (
+                      <View style={styles.emblemLogoBadge}>
+                        <Image
+                          source={opts.ink === 'mono' ? EBP_LOGO_MONO_MODULE : EBP_LOGO_MODULE}
+                          resizeMode="contain"
+                          style={styles.emblemThumbLogo}
+                        />
+                      </View>
+                    )}
+                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.diagramLabel,
+                      { color: selected ? palette.accent : palette.ink },
+                      selected && fonts.sansSemiBold,
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </View>
+
       <View
         style={[
           styles.studioCardCompact,
@@ -1894,8 +2098,9 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
             onPress={handlePrint}
             disabled={!!busy}
             accessibilityRole="button"
+            accessibilityLabel={t.pdfPrint}
             style={({ pressed }) => [
-              styles.secondaryBtn,
+              hasNativePdfPng && !isTablet ? styles.printIconBtn : styles.secondaryBtn,
               {
                 backgroundColor: palette.secondaryBtnBg,
                 borderColor: palette.secondaryBtnBorder,
@@ -1907,20 +2112,49 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
               <ActivityIndicator size="small" color={palette.ink} />
             ) : (
               <>
-                <AppMenuIcon ios="printer" android="print" size={16} color={palette.ink} />
-                <Text numberOfLines={1} style={[styles.secondaryTxt, { color: palette.ink }]}>
-                  {t.pdfPrint}
-                </Text>
+                <AppMenuIcon ios="printer" android="print" size={17} color={palette.ink} />
+                {(!hasNativePdfPng || isTablet) && (
+                  <Text numberOfLines={1} style={[styles.secondaryTxt, { color: palette.ink }]}>
+                    {t.pdfPrint}
+                  </Text>
+                )}
               </>
             )}
           </Pressable>
+
+          {hasNativePdfPng && (
+            <Pressable
+              onPress={handleSharePng}
+              disabled={!!busy}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.secondaryBtn,
+                {
+                  backgroundColor: palette.secondaryBtnBg,
+                  borderColor: palette.secondaryBtnBorder,
+                  opacity: busy && busy !== 'png' ? 0.55 : pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              {busy === 'png' ? (
+                <ActivityIndicator size="small" color={palette.ink} />
+              ) : (
+                <>
+                  <AppMenuIcon ios="photo" android="image" size={16} color={palette.ink} />
+                  <Text numberOfLines={1} style={[styles.secondaryTxt, { color: palette.ink }]}>
+                    {t.pdfSharePngAction}
+                  </Text>
+                </>
+              )}
+            </Pressable>
+          )}
 
           <Pressable
             onPress={handleShare}
             disabled={!!busy}
             accessibilityRole="button"
             style={({ pressed }) => [
-              styles.primaryBtn,
+              hasNativePdfPng ? styles.primaryBtnBalanced : styles.primaryBtn,
               {
                 backgroundColor: palette.accent,
                 opacity: busy && busy !== 'share' ? 0.55 : pressed ? 0.86 : 1,
@@ -2579,7 +2813,16 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
+  },
+  printIconBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   secondaryBtn: {
     flex: 1,
@@ -2589,12 +2832,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 14,
+    gap: 6,
+    paddingHorizontal: 12,
   },
   secondaryTxt: {
     ...fonts.sansBold,
-    fontSize: 14.5,
+    fontSize: 14,
   },
   primaryBtn: {
     flex: 1.35,
@@ -2606,8 +2849,41 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingHorizontal: 16,
   },
+  primaryBtnBalanced: {
+    flex: 1.08,
+    height: 46,
+    borderRadius: 23,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
   primaryTxt: {
     ...fonts.sansBold,
-    fontSize: 14.5,
+    fontSize: 14,
+  },
+  emblemPreviewBox: {
+    width: '100%',
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emblemThumbCrest: {
+    width: 26,
+    height: 36,
+  },
+  emblemLogoBadge: {
+    width: 34,
+    height: 36,
+    borderRadius: 7,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 3,
+  },
+  emblemThumbLogo: {
+    width: 28,
+    height: 30,
   },
 });

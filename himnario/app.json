@@ -30,6 +30,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Allows taking photos of a church building to suggest or verify a church in the directory and scanning hymn or church QR codes.",
         "NSPhotoLibraryUsageDescription": "Allows attaching existing photos from your photo library when updating your profile photo or suggesting a church in the directory.",
+        "NSPhotoLibraryAddUsageDescription": "Allows saving hymn and chorus PNG images and verse cards to your photo library.",
         "NSLocationWhenInUseUsageDescription": "Allows finding verified El Buen Pastor churches near your location."
       },
       "privacyManifests": {

@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import ExpoModulesCore
 import Foundation
 import PDFKit
@@ -77,7 +78,11 @@ public class NativePdfPreviewView: ExpoView {
 
   private static func resolveFileURL(_ raw: String) -> URL? {
     if raw.hasPrefix("file://") {
-      return URL(string: raw)
+      if let parsed = URL(string: raw) {
+        return parsed
+      }
+      let stripped = String(raw.dropFirst(7))
+      return URL(fileURLWithPath: stripped.removingPercentEncoding ?? stripped)
     }
     return URL(fileURLWithPath: raw)
   }
@@ -121,6 +126,9 @@ private final class QuickLookItem: NSObject, QLPreviewItem {
 }
 
 public class NativePdfKitModule: Module {
+  private static let imageCache = NSCache<NSString, UIImage>()
+  private static let ciContext = CIContext(options: nil)
+
   public func definition() -> ModuleDefinition {
     Name("NativePdfKit")
 
@@ -187,6 +195,42 @@ public class NativePdfKitModule: Module {
         }
       }
     }
+
+    AsyncFunction("renderPdfToPngs") { (fileUri: String, scale: Double?, filename: String?, promise: Promise) in
+      DispatchQueue.global(qos: .userInitiated).async {
+        do {
+          let urls = try Self.renderPngs(fileUri: fileUri, scale: scale ?? 3.0, filename: filename)
+          promise.resolve(urls.map { $0.absoluteString })
+        } catch {
+          promise.reject("E_PNG_RENDER", error.localizedDescription)
+        }
+      }
+    }
+
+    AsyncFunction("shareFiles") { (fileUris: [String], title: String?, promise: Promise) in
+      DispatchQueue.main.async {
+        let urls = fileUris
+          .compactMap { Self.resolveFileURL($0) }
+          .filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard !urls.isEmpty, let topVC = Self.topViewController() else {
+          promise.resolve(false)
+          return
+        }
+        let activity = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+        if let title, !title.isEmpty {
+          activity.setValue(title, forKey: "subject")
+        }
+        if let pop = activity.popoverPresentationController {
+          pop.sourceView = topVC.view
+          let b = topVC.view.bounds
+          pop.sourceRect = CGRect(x: b.midX, y: max(80, b.maxY - 64), width: 1, height: 1)
+          pop.permittedArrowDirections = []
+        }
+        topVC.present(activity, animated: true) {
+          promise.resolve(true)
+        }
+      }
+    }
   }
 
   // MARK: - CoreGraphics Vector PDF Rendering
@@ -242,6 +286,23 @@ public class NativePdfKitModule: Module {
 
   private static func executeDrawOp(_ op: [String: Any], cg: CGContext) {
     guard let kind = op["kind"] as? String else { return }
+
+    if kind == "image" {
+      guard let rawUri = op["uri"] as? String, !rawUri.isEmpty else { return }
+      let x = CGFloat((op["x"] as? Double) ?? 0)
+      let y = CGFloat((op["y"] as? Double) ?? 0)
+      let w = CGFloat((op["width"] as? Double) ?? 36)
+      let h = CGFloat((op["height"] as? Double) ?? 50)
+      let grayscale = (op["grayscale"] as? Bool) ?? false
+      guard w > 0, h > 0, let image = Self.loadCachedImage(uri: rawUri, grayscale: grayscale) else {
+        return
+      }
+      cg.saveGState()
+      cg.interpolationQuality = .high
+      image.draw(in: CGRect(x: x, y: y, width: w, height: h))
+      cg.restoreGState()
+      return
+    }
 
     if kind == "line" {
       let x1 = CGFloat((op["x1"] as? Double) ?? 0)
@@ -304,6 +365,121 @@ public class NativePdfKitModule: Module {
     }
   }
 
+  // MARK: - High-Resolution PDF -> PNG Export (300 DPI Apple PDFKit)
+
+  private static func renderPngs(fileUri: String, scale: Double, filename: String?) throws -> [URL] {
+    guard let pdfUrl = Self.resolveFileURL(fileUri),
+          FileManager.default.fileExists(atPath: pdfUrl.path),
+          let doc = PDFDocument(url: pdfUrl),
+          doc.pageCount > 0 else {
+      throw NSError(
+        domain: "NativePdfKit",
+        code: 1,
+        userInfo: [NSLocalizedDescriptionKey: "Could not load generated PDF for PNG export."]
+      )
+    }
+
+    let renderScale = CGFloat(min(4.0, max(1.0, scale)))
+    let rawBase = (filename?.isEmpty == false)
+      ? filename!
+      : pdfUrl.deletingPathExtension().lastPathComponent
+    let safeBase = Self.sanitizeFilename(rawBase)
+
+    let cacheRoot = FileManager.default.temporaryDirectory.appendingPathComponent("ebp-pngs", isDirectory: true)
+    try FileManager.default.createDirectory(at: cacheRoot, withIntermediateDirectories: true)
+    if let existing = try? FileManager.default.contentsOfDirectory(at: cacheRoot, includingPropertiesForKeys: nil) {
+      for old in existing {
+        try? FileManager.default.removeItem(at: old)
+      }
+    }
+    let runDir = cacheRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: runDir, withIntermediateDirectories: true)
+
+    var outputUrls: [URL] = []
+    let pageCount = doc.pageCount
+
+    for idx in 0..<pageCount {
+      guard let page = doc.page(at: idx) else { continue }
+      let mediaBox = page.bounds(for: .mediaBox)
+      let pixelW = max(1, Int((mediaBox.width * renderScale).rounded()))
+      let pixelH = max(1, Int((mediaBox.height * renderScale).rounded()))
+      let pixelSize = CGSize(width: pixelW, height: pixelH)
+
+      let format = UIGraphicsImageRendererFormat.default()
+      format.scale = 1.0
+      format.opaque = true
+
+      let renderer = UIGraphicsImageRenderer(size: pixelSize, format: format)
+      let image = renderer.image { ctx in
+        UIColor.white.setFill()
+        ctx.fill(CGRect(origin: .zero, size: pixelSize))
+        let cg = ctx.cgContext
+        cg.saveGState()
+        cg.interpolationQuality = .high
+        cg.translateBy(x: 0, y: CGFloat(pixelH))
+        cg.scaleBy(x: renderScale, y: -renderScale)
+        cg.translateBy(x: -mediaBox.origin.x, y: -mediaBox.origin.y)
+        page.draw(with: .mediaBox, to: cg)
+        cg.restoreGState()
+      }
+
+      guard let pngData = image.pngData() else { continue }
+      let pageName = pageCount == 1
+        ? "\(safeBase).png"
+        : "\(safeBase) (\(idx + 1)-\(pageCount)).png"
+      let outUrl = runDir.appendingPathComponent(pageName)
+      try pngData.write(to: outUrl, options: .atomic)
+      outputUrls.append(outUrl)
+    }
+
+    return outputUrls
+  }
+
+  private static func loadCachedImage(uri: String, grayscale: Bool) -> UIImage? {
+    let cacheKey = "\(uri)|\(grayscale ? 1 : 0)" as NSString
+    if let cached = imageCache.object(forKey: cacheKey) {
+      return cached
+    }
+
+    let baseKey = "\(uri)|0" as NSString
+    let baseImage: UIImage?
+    if let cachedBase = imageCache.object(forKey: baseKey) {
+      baseImage = cachedBase
+    } else if uri.hasPrefix("data:"), let commaIdx = uri.firstIndex(of: ",") {
+      let b64 = String(uri[uri.index(after: commaIdx)...])
+      if let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters),
+         let img = UIImage(data: data) {
+        imageCache.setObject(img, forKey: baseKey)
+        baseImage = img
+      } else {
+        baseImage = nil
+      }
+    } else if let fileUrl = Self.resolveFileURL(uri),
+              FileManager.default.fileExists(atPath: fileUrl.path),
+              let img = UIImage(contentsOfFile: fileUrl.path) {
+      imageCache.setObject(img, forKey: baseKey)
+      baseImage = img
+    } else {
+      baseImage = nil
+    }
+
+    guard let resolved = baseImage else { return nil }
+    if !grayscale { return resolved }
+
+    if let ciImage = CIImage(image: resolved),
+       let filter = CIFilter(name: "CIColorControls") {
+      filter.setValue(ciImage, forKey: kCIInputImageKey)
+      filter.setValue(0.0, forKey: kCIInputSaturationKey)
+      if let output = filter.outputImage,
+         let cgOut = ciContext.createCGImage(output, from: ciImage.extent) {
+        let mono = UIImage(cgImage: cgOut, scale: resolved.scale, orientation: resolved.imageOrientation)
+        imageCache.setObject(mono, forKey: cacheKey)
+        return mono
+      }
+    }
+    return resolved
+  }
+
   private static func resolveFont(family: String, size: CGFloat, bold: Bool, italic: Bool) -> UIFont {
     switch family {
     case "classic":
@@ -364,7 +540,11 @@ public class NativePdfKitModule: Module {
 
   private static func resolveFileURL(_ raw: String) -> URL? {
     if raw.hasPrefix("file://") {
-      return URL(string: raw)
+      if let parsed = URL(string: raw) {
+        return parsed
+      }
+      let stripped = String(raw.dropFirst(7))
+      return URL(fileURLWithPath: stripped.removingPercentEncoding ?? stripped)
     }
     return URL(fileURLWithPath: raw)
   }

@@ -250,3 +250,68 @@ test('All local iOS Swift Expo modules exist with valid autolinking metadata and
   assert.ok(easignore.includes('/ios/'), '.easignore /ios/ rule must remain anchored');
   assert.ok(easignore.includes('/himnario/ios/'), '.easignore /himnario/ios/ rule must remain anchored');
 });
+
+test('Top-left official EBP crest & logo emblems place cleanly without overlapping title, work in 2-up, and wire PNG export', () => {
+  const assets = {
+    crestUri: 'file:///bundle/EBP-LOGO1.png',
+    logoUri: 'file:///bundle/ebp-logo-emblem.png',
+    logoMonoUri: 'file:///bundle/ebp-logo-emblem-mono.png',
+  };
+
+  // Default emblem is none
+  assert.equal(pdfLayout.PDF_DEFAULT_OPTIONS.emblem, 'none');
+  const cleanNone = pdfLayout.sanitizePdfOptions({ emblem: 'invalid' });
+  assert.equal(cleanNone.emblem, 'none');
+
+  // Crest in top-left of single page: small proportion (~34.8x50pt), centered title clears it horizontally
+  const crestOpts = pdfLayout.sanitizePdfOptions({ emblem: 'crest', ink: 'classic' });
+  const crestPlan = pdfLayout.buildPdfPlan(HYMN_1, crestOpts);
+  assert.ok(crestPlan.emblemRect, 'Expected emblemRect for crest');
+  assert.equal(crestPlan.emblemRect.x, crestPlan.page.padX);
+  assert.ok(crestPlan.emblemRect.height <= 52 && crestPlan.emblemRect.width <= 38, 'Crest must stay small and refined');
+  assert.ok(crestPlan.headerX > crestPlan.emblemRect.x + crestPlan.emblemRect.width, 'Header text must clear top-left crest');
+  assert.ok(crestPlan.headerBottomY > crestPlan.emblemRect.y + crestPlan.emblemRect.height, 'Stanzas must start cleanly below crest');
+
+  const crestPayload = pdfLayout.buildNativePdfPayload(HYMN_1, crestPlan, crestOpts, 'es', assets);
+  const crestImgOps = crestPayload.pages[0].ops.filter((o) => o.kind === 'image');
+  assert.equal(crestImgOps.length, 1);
+  assert.equal(crestImgOps[0].uri, assets.crestUri);
+  assert.equal(crestImgOps[0].grayscale, undefined);
+
+  // Two-up with EBP Logo in monochrome ink emits 2 image ops using mono logo asset
+  const logoTwoUpOpts = pdfLayout.sanitizePdfOptions({ emblem: 'logo', format: 'two-up', ink: 'mono' });
+  const logoTwoUpPlan = pdfLayout.buildPdfPlan(HYMN_1, logoTwoUpOpts);
+  const logoPayload = pdfLayout.buildNativePdfPayload(HYMN_1, logoTwoUpPlan, logoTwoUpOpts, 'es', assets);
+  const logoImgOps = logoPayload.pages[0].ops.filter((o) => o.kind === 'image');
+  assert.equal(logoImgOps.length, 2, 'Two-up mode must place emblem on both left and right half-sheet copies');
+  assert.equal(logoImgOps[0].uri, assets.logoMonoUri);
+  assert.ok(logoImgOps[1].x > logoTwoUpPlan.page.copyW, 'Second copy emblem must be offset into right half-sheet');
+
+  // SVG fallback emits <image> tags
+  const svgs = pdfLayout.buildPdfPageSvgs(
+    HYMN_1,
+    crestPlan,
+    crestOpts,
+    { editorial: 'Georgia', classic: 'Georgia', modern: 'Helvetica', ui: 'Helvetica' },
+    'es',
+    assets,
+  );
+  assert.ok(svgs[0].includes('<image '), 'SVG fallback must render <image> op for emblem');
+
+  // NativePdfKitModule supports image draw ops, PNG rendering, and multi-file Share Sheet
+  const swiftSrc = fs.readFileSync(path.join(__dirname, '../himnario/modules/native-pdf-kit/ios/NativePdfKitModule.swift'), 'utf8');
+  assert.match(swiftSrc, /AsyncFunction\("renderPdfToPngs"\)/);
+  assert.match(swiftSrc, /AsyncFunction\("shareFiles"\)/);
+  assert.match(swiftSrc, /if kind == "image"/);
+  assert.match(swiftSrc, /CIColorControls/);
+
+  // Official trimmed PNG assets exist
+  assert.ok(fs.existsSync(path.join(__dirname, '../himnario/assets/images/EBP-LOGO1.png')));
+  assert.ok(fs.existsSync(path.join(__dirname, '../himnario/assets/images/ebp-logo-emblem.png')));
+  assert.ok(fs.existsSync(path.join(__dirname, '../himnario/assets/images/ebp-logo-emblem-mono.png')));
+
+  // ShareSheet label shows PDF / PNG
+  const langSrc = fs.readFileSync(path.join(__dirname, '../himnario/context/LanguageContext.tsx'), 'utf8');
+  assert.match(langSrc, /shareSheetCreatePdf:\s*"Crear PDF \/ PNG"/);
+  assert.match(langSrc, /shareSheetCreatePdf:\s*"Create PDF \/ PNG"/);
+});
