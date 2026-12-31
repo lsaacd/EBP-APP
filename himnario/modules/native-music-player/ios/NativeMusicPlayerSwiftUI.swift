@@ -782,6 +782,62 @@ private struct NativeEmbeddedQueueStage: View {
   }
 }
 
+// MARK: - Classic EBP Rounded Thumb Icon (Exact Vector Path from MusicPlayer.tsx)
+
+private struct EBPThumbShape: Shape {
+  func path(in rect: CGRect) -> Path {
+    let sx = rect.width / 24.0
+    let sy = rect.height / 24.0
+    func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+      CGPoint(x: rect.minX + x * sx, y: rect.minY + y * sy)
+    }
+
+    var p = Path()
+    p.move(to: pt(3.8, 10.6))
+    p.addCurve(to: pt(2.2, 13.0), control1: pt(2.8, 11.0), control2: pt(2.2, 11.9))
+    p.addLine(to: pt(2.2, 18.2))
+    p.addCurve(to: pt(4.4, 20.8), control1: pt(2.2, 19.5), control2: pt(3.1, 20.6))
+    p.addLine(to: pt(7.4, 21.4))
+    p.addCurve(to: pt(12.8, 22.0), control1: pt(9.0, 21.8), control2: pt(10.8, 22.0))
+    p.addLine(to: pt(17.4, 22.0))
+    p.addCurve(to: pt(20.7, 19.3), control1: pt(19.1, 22.0), control2: pt(20.4, 20.9))
+    p.addCurve(to: pt(20.4, 17.6), control1: pt(20.8, 18.7), control2: pt(20.7, 18.1))
+    p.addCurve(to: pt(21.9, 15.1), control1: pt(21.3, 17.1), control2: pt(21.9, 16.2))
+    p.addCurve(to: pt(20.9, 12.9), control1: pt(21.9, 14.2), control2: pt(21.5, 13.5))
+    p.addCurve(to: pt(21.8, 10.2), control1: pt(21.6, 12.3), control2: pt(22.0, 11.3))
+    p.addCurve(to: pt(18.9, 7.8), control1: pt(21.6, 8.8), control2: pt(20.4, 7.8))
+    p.addLine(to: pt(14.8, 7.8))
+    p.addCurve(to: pt(15.3, 3.1), control1: pt(15.3, 6.2), control2: pt(15.6, 4.4))
+    p.addCurve(to: pt(12.9, 1.3), control1: pt(15.0, 1.9), control2: pt(14.1, 1.3))
+    p.addCurve(to: pt(11.2, 2.6), control1: pt(12.1, 1.3), control2: pt(11.5, 1.8))
+    p.addCurve(to: pt(6.3, 9.5), control1: pt(10.4, 5.0), control2: pt(8.8, 7.7))
+    p.addCurve(to: pt(3.8, 10.6), control1: pt(5.4, 10.1), control2: pt(4.6, 10.4))
+    p.closeSubpath()
+    return p
+  }
+}
+
+private struct EBPThumbIconView: View {
+  let isDown: Bool
+  let filled: Bool
+  let size: CGFloat
+  let color: Color
+
+  var body: some View {
+    let lineW = max(1.35, size * (filled ? 0.065 : 0.088))
+    ZStack {
+      if filled {
+        EBPThumbShape()
+          .fill(color)
+      }
+      EBPThumbShape()
+        .stroke(color, style: StrokeStyle(lineWidth: lineW, lineCap: .round, lineJoin: .round))
+    }
+    .frame(width: size, height: size)
+    .rotationEffect(.degrees(isDown ? 180 : 0))
+  }
+}
+
 // MARK: - Radial Like Spark Burst
 
 private struct LikeSparkBurstView: View {
@@ -1282,6 +1338,10 @@ internal struct NativeMusicPlayerRootView: View {
   @State private var artworkDragX: CGFloat = 0
   @State private var artworkCrossedThreshold: Bool = false
   @State private var likeBurstTrigger: Int = 0
+  @State private var likeScale: CGFloat = 1.0
+  @State private var likeRotation: Double = 0.0
+  @State private var likeOffsetY: CGFloat = 0.0
+  @State private var dislikeScale: CGFloat = 1.0
   @State private var showQueueSheet: Bool = false
   @State private var portraitShowLyrics: Bool = false
   @State private var companionPane: SidewaysCompanionPane = .lyrics
@@ -1434,7 +1494,7 @@ internal struct NativeMusicPlayerRootView: View {
       VStack(spacing: 0) {
         errorBannerView()
 
-        // 1. Dwell Title Row: Marquee Title + Subtitle w/ inline #6 pill + Exact Dwell 3 Circles (Heart · Share · Queue)
+        // 1. Dwell Title Row: Marquee Title + Subtitle w/ inline #6 pill + Heart · EBP Like · EBP Dislike
         dwellTitleRow(compact: showingLyrics)
           .padding(.horizontal, 18)
           .padding(.bottom, showingLyrics ? 12 : 16)
@@ -1449,14 +1509,14 @@ internal struct NativeMusicPlayerRootView: View {
           .padding(.horizontal, 18)
           .padding(.bottom, showingLyrics ? 14 : 26)
 
-        // 4. Exactly 2 Symmetric Borderless Dwell Pills (Me gusta · Lista)
+        // 4. Exactly 2 Symmetric Borderless Dwell Pills (En cola · Lista)
         if !showingLyrics {
           dwellActionPillsRow()
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
 
-        // 5. Larger 25pt Light Apple SF Symbol 4-Column Bottom Dock (Repetir · AirPlay · Opciones · Letra)
+        // 5. Larger 25pt Light Apple SF Symbol 4-Column Bottom Dock (Repetir · AirPlay · Opciones · Proyector)
         dwellBottomDock(compact: showingLyrics)
           .padding(.horizontal, 10)
       }
@@ -1521,6 +1581,8 @@ internal struct NativeMusicPlayerRootView: View {
 
   private func dwellTitleRow(compact: Bool) -> some View {
     let trimmedBadge = model.hymnBadge.trimmingCharacters(in: .whitespacesAndNewlines)
+    let isLiked = model.myReaction == 1
+    let isDisliked = model.myReaction == -1
 
     return HStack(alignment: .center, spacing: 10) {
       VStack(alignment: .leading, spacing: 4) {
@@ -1566,8 +1628,8 @@ internal struct NativeMusicPlayerRootView: View {
 
       Spacer(minLength: 6)
 
-      // Exact Dwell 3 Circles: 36x36pt matte 8.5% white circles, 9pt gap, large 19.5pt .light Apple SF Symbols (heart · square.and.arrow.up · list.bullet)
-      HStack(spacing: 9) {
+      // Dwell 3 Matte Controls: Heart (Favorite) · EBP Like (w/ classic tilt/bounce/spark animation) · EBP Dislike
+      HStack(spacing: 8) {
         Button {
           if model.isFavorite {
             PlayerHaptics.light()
@@ -1578,7 +1640,7 @@ internal struct NativeMusicPlayerRootView: View {
         } label: {
           Image(systemName: model.isFavorite ? "heart.fill" : "heart")
             .font(.system(size: 19.5, weight: .light))
-            .foregroundColor(model.isFavorite ? .white.opacity(0.88) : .white.opacity(0.48))
+            .foregroundColor(model.isFavorite ? .white.opacity(0.92) : .white.opacity(0.50))
             .playerBounceSymbol(value: model.isFavorite)
             .frame(width: 36, height: 36)
             .playerSoftCircle(active: model.isFavorite)
@@ -1587,31 +1649,130 @@ internal struct NativeMusicPlayerRootView: View {
         .accessibilityLabel(model.labels.favorite)
 
         Button {
-          PlayerHaptics.light()
-          model.onShare?()
+          let willLike = model.myReaction != 1
+          triggerLikeAnimation(willLike: willLike)
+          model.onReact?(1)
         } label: {
-          Image(systemName: "square.and.arrow.up")
-            .font(.system(size: 19.5, weight: .light))
-            .foregroundColor(.white.opacity(0.48))
-            .offset(y: -1.5)
-            .frame(width: 36, height: 36)
-            .playerSoftCircle()
+          HStack(spacing: 5) {
+            ZStack {
+              LikeSparkBurstView(trigger: likeBurstTrigger)
+              EBPThumbIconView(
+                isDown: false,
+                filled: isLiked,
+                size: 18,
+                color: isLiked ? .white : .white.opacity(0.54)
+              )
+              .scaleEffect(likeScale)
+              .rotationEffect(.degrees(likeRotation))
+              .offset(y: likeOffsetY)
+            }
+
+            if model.likesCount > 0 {
+              Text("\(model.likesCount)")
+                .font(.system(size: 13.5, weight: isLiked ? .semibold : .medium).monospacedDigit())
+                .foregroundColor(isLiked ? .white : .white.opacity(0.76))
+                .lineLimit(1)
+            }
+          }
+          .padding(.horizontal, model.likesCount > 0 ? 11 : 0)
+          .frame(minWidth: 36, minHeight: 36, maxHeight: 36)
+          .background(
+            Capsule()
+              .fill(isLiked ? Color.white.opacity(0.18) : Color.white.opacity(0.085))
+          )
+          .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(model.labels.share)
+        .accessibilityLabel(model.labels.like)
 
         Button {
-          PlayerHaptics.light()
-          showQueueSheet = true
+          triggerDislikeAnimation()
+          model.onReact?(-1)
         } label: {
-          Image(systemName: "list.bullet")
-            .font(.system(size: 19.5, weight: .light))
-            .foregroundColor(.white.opacity(0.48))
-            .frame(width: 36, height: 36)
-            .playerSoftCircle()
+          HStack(spacing: 4) {
+            EBPThumbIconView(
+              isDown: true,
+              filled: isDisliked,
+              size: 18,
+              color: isDisliked ? .white : .white.opacity(0.54)
+            )
+            .scaleEffect(dislikeScale)
+
+            if model.isAdmin && model.dislikesCount > 0 {
+              Text("\(model.dislikesCount)")
+                .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                .foregroundColor(kSoftCoral)
+                .lineLimit(1)
+            }
+          }
+          .padding(.horizontal, (model.isAdmin && model.dislikesCount > 0) ? 10 : 0)
+          .frame(minWidth: 36, minHeight: 36, maxHeight: 36)
+          .background(
+            Capsule()
+              .fill(isDisliked ? Color.white.opacity(0.18) : Color.white.opacity(0.085))
+          )
+          .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(model.labels.queueTitle)
+        .accessibilityLabel(model.labels.dislike)
+      }
+    }
+  }
+
+  private func triggerLikeAnimation(willLike: Bool) {
+    if willLike {
+      PlayerHaptics.medium()
+      likeBurstTrigger += 1
+      guard !reduceMotion else { return }
+      withAnimation(.easeOut(duration: 0.06)) {
+        likeScale = 0.84
+        likeRotation = -16
+        likeOffsetY = 1.0
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+        withAnimation(.easeOut(duration: 0.13)) {
+          likeScale = 1.22
+          likeRotation = 8
+          likeOffsetY = -2.5
+        }
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.19) {
+        withAnimation(.easeInOut(duration: 0.13)) {
+          likeScale = 1.0
+          likeRotation = 0
+          likeOffsetY = 0
+        }
+      }
+    } else {
+      PlayerHaptics.light()
+      guard !reduceMotion else { return }
+      likeRotation = 0
+      likeOffsetY = 0
+      withAnimation(.easeOut(duration: 0.065)) {
+        likeScale = 0.88
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.065) {
+        withAnimation(.easeOut(duration: 0.12)) {
+          likeScale = 1.0
+        }
+      }
+    }
+  }
+
+  private func triggerDislikeAnimation() {
+    PlayerHaptics.light()
+    guard !reduceMotion else { return }
+    withAnimation(.easeOut(duration: 0.065)) {
+      dislikeScale = 0.86
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.065) {
+      withAnimation(.easeOut(duration: 0.10)) {
+        dislikeScale = 1.08
+      }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.165) {
+      withAnimation(.easeInOut(duration: 0.11)) {
+        dislikeScale = 1.0
       }
     }
   }
@@ -1753,76 +1914,30 @@ internal struct NativeMusicPlayerRootView: View {
     }
   }
 
-  /// Exactly 2 symmetric, borderless Dwell middle pills (`Me gusta` w/ spark burst & long-press Dislike · `Lista`).
+  /// Exactly 2 symmetric, borderless Dwell middle pills (`En cola` · `Lista`).
   private func dwellActionPillsRow() -> some View {
-    let isLiked = model.myReaction == 1
-    let isDisliked = model.myReaction == -1
-    let reactionSymbol = isLiked
-      ? "hand.thumbsup.fill"
-      : (isDisliked ? "hand.thumbsdown.fill" : "hand.thumbsup")
-    let reactionText = model.likesCount > 0 ? "\(model.likesCount)" : model.labels.like
-
-    return HStack(spacing: 14) {
-      // Pill 1: Like (long-press contextMenu for Dislike — preserves Dwell's clean 2-pill symmetry)
+    HStack(spacing: 14) {
+      // Pill 1: Up Next Queue Sheet (native translucent iOS 26 Liquid Glass sheet)
       Button {
-        let willLike = model.myReaction != 1
-        if willLike {
-          PlayerHaptics.medium()
-          likeBurstTrigger += 1
-        } else {
-          PlayerHaptics.light()
-        }
-        model.onReact?(1)
+        PlayerHaptics.light()
+        showQueueSheet = true
       } label: {
         HStack(spacing: 7) {
-          ZStack {
-            LikeSparkBurstView(trigger: likeBurstTrigger)
-            Image(systemName: reactionSymbol)
-              .font(.system(size: 18, weight: .regular))
-              .foregroundColor(isLiked || isDisliked ? .white : .white.opacity(0.90))
-              .playerBounceSymbol(value: model.myReaction)
-          }
-
-          Text(reactionText)
-            .font(.system(size: 15, weight: isLiked ? .semibold : .medium).monospacedDigit())
+          Image(systemName: "list.bullet")
+            .font(.system(size: 17.5, weight: .regular))
+            .foregroundColor(.white.opacity(0.90))
+          Text(model.labels.queueTitle)
+            .font(.system(size: 15, weight: .medium))
             .foregroundColor(.white.opacity(0.94))
             .lineLimit(1)
         }
         .padding(.horizontal, 18)
-        .frame(height: 38)
+        .frame(height: 36)
         .contentShape(Capsule())
-        .playerSoftCapsule(active: isLiked || isDisliked)
+        .playerSoftCapsule()
       }
       .buttonStyle(.plain)
-      .contextMenu {
-        Button {
-          if model.myReaction != 1 {
-            PlayerHaptics.medium()
-            likeBurstTrigger += 1
-          } else {
-            PlayerHaptics.light()
-          }
-          model.onReact?(1)
-        } label: {
-          Label(
-            model.likesCount > 0 ? "\(model.labels.like) (\(model.likesCount))" : model.labels.like,
-            systemImage: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup"
-          )
-        }
-
-        Button {
-          PlayerHaptics.light()
-          model.onReact?(-1)
-        } label: {
-          Label(
-            model.isAdmin && model.dislikesCount > 0
-              ? "\(model.labels.dislike) (\(model.dislikesCount))"
-              : model.labels.dislike,
-            systemImage: isDisliked ? "hand.thumbsdown.fill" : "hand.thumbsdown"
-          )
-        }
-      }
-      .accessibilityLabel(model.labels.like)
+      .accessibilityLabel(model.labels.queueTitle)
 
       // Pill 2: Add to Playlist
       Button {
@@ -1831,7 +1946,7 @@ internal struct NativeMusicPlayerRootView: View {
       } label: {
         HStack(spacing: 7) {
           Image(systemName: "text.badge.plus")
-            .font(.system(size: 18, weight: .regular))
+            .font(.system(size: 17.5, weight: .regular))
             .foregroundColor(.white.opacity(0.90))
           Text(model.labels.playlistShort)
             .font(.system(size: 15, weight: .medium))
@@ -1839,18 +1954,18 @@ internal struct NativeMusicPlayerRootView: View {
             .lineLimit(1)
         }
         .padding(.horizontal, 18)
-        .frame(height: 38)
+        .frame(height: 36)
         .contentShape(Capsule())
         .playerSoftCapsule()
       }
       .buttonStyle(.plain)
+      .accessibilityLabel(model.labels.playlistShort)
     }
     .frame(maxWidth: .infinity, alignment: .center)
   }
 
   private func dwellBottomDock(compact: Bool) -> some View {
     let repeatActive = model.repeatMode != "off"
-    let lyricsActive = portraitShowLyrics && !model.lyricsStanzas.isEmpty
     let iconSize: CGFloat = compact ? 21 : 25
     let labelSize: CGFloat = compact ? 10.5 : 11.5
     let airPlayIconSize: CGFloat = compact ? 22 : 26
@@ -1894,8 +2009,15 @@ internal struct NativeMusicPlayerRootView: View {
         )
       )
 
-      // 3. Options (Comments, Shuffle, Projector, Offline Audio, Open Full Reader, Rotate)
+      // 3. Options (Share, Comments, Shuffle, Offline Audio, Open Full Reader, Rotate)
       Menu {
+        Button {
+          PlayerHaptics.light()
+          model.onShare?()
+        } label: {
+          Label(model.labels.share, systemImage: "square.and.arrow.up")
+        }
+
         Button {
           PlayerHaptics.light()
           model.onOpenComments?()
@@ -1911,13 +2033,6 @@ internal struct NativeMusicPlayerRootView: View {
             Label(model.labels.shuffleNextHint, systemImage: "shuffle")
             if model.isShuffled { Image(systemName: "checkmark") }
           }
-        }
-
-        Button {
-          PlayerHaptics.light()
-          model.onOpenProjector?()
-        } label: {
-          Label(model.labels.projectShort, systemImage: "tv")
         }
 
         Button {
@@ -1957,21 +2072,15 @@ internal struct NativeMusicPlayerRootView: View {
       }
       .accessibilityLabel(model.labels.optionsShort)
 
-      // 4. Read Along / Letra (exact Dwell Apple SF Symbol: text.bubble / text.bubble.fill)
+      // 4. Proyector (replaces duplicate Letra since Escuchar|Letra already lives in top segmented pill)
       Button {
-        PlayerHaptics.selection()
-        if model.lyricsStanzas.isEmpty {
-          model.onOpenLyrics?()
-        } else {
-          withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84)) {
-            portraitShowLyrics.toggle()
-          }
-        }
+        PlayerHaptics.light()
+        model.onOpenProjector?()
       } label: {
         dwellDockItem(
-          icon: lyricsActive ? "text.bubble.fill" : "text.bubble",
-          label: model.labels.readAlongShort,
-          active: lyricsActive,
+          icon: "tv",
+          label: model.labels.projectShort,
+          active: false,
           iconSize: iconSize,
           labelSize: labelSize
         )
@@ -2509,6 +2618,13 @@ internal struct NativeMusicPlayerRootView: View {
         Menu {
           Button {
             PlayerHaptics.light()
+            model.onShare?()
+          } label: {
+            Label(model.labels.share, systemImage: "square.and.arrow.up")
+          }
+
+          Button {
+            PlayerHaptics.light()
             model.onOpenProjector?()
           } label: {
             Label(model.labels.projectShort, systemImage: "tv")
@@ -2784,25 +2900,25 @@ internal struct NativeMusicPlayerRootView: View {
     let pillFont: CGFloat = compact ? 12.5 : 13.5
 
     return HStack(spacing: compact ? 8 : 10) {
-      // 1. Joined Like | Dislike Pill w/ Radial Spark Burst
+      // 1. Joined Like | Dislike Pill w/ Classic EBP Rounded Thumb & Radial Spark Burst (Sideways)
       HStack(spacing: 0) {
         Button {
           let willLike = model.myReaction != 1
-          if willLike {
-            PlayerHaptics.medium()
-            likeBurstTrigger += 1
-          } else {
-            PlayerHaptics.light()
-          }
+          triggerLikeAnimation(willLike: willLike)
           model.onReact?(1)
         } label: {
           HStack(spacing: 5) {
             ZStack {
               LikeSparkBurstView(trigger: likeBurstTrigger)
-              Image(systemName: model.myReaction == 1 ? "hand.thumbsup.fill" : "hand.thumbsup")
-                .font(.system(size: compact ? 13 : 14, weight: .regular))
-                .foregroundColor(.white.opacity(model.myReaction == 1 ? 0.96 : 0.84))
-                .playerBounceSymbol(value: model.myReaction == 1)
+              EBPThumbIconView(
+                isDown: false,
+                filled: model.myReaction == 1,
+                size: compact ? 14.5 : 16,
+                color: .white.opacity(model.myReaction == 1 ? 0.98 : 0.84)
+              )
+              .scaleEffect(likeScale)
+              .rotationEffect(.degrees(likeRotation))
+              .offset(y: likeOffsetY)
             }
             if model.likesCount > 0 {
               Text("\(model.likesCount)")
@@ -2823,13 +2939,17 @@ internal struct NativeMusicPlayerRootView: View {
           .frame(width: 0.75, height: compact ? 13 : 15)
 
         Button {
-          PlayerHaptics.light()
+          triggerDislikeAnimation()
           model.onReact?(-1)
         } label: {
           HStack(spacing: 4) {
-            Image(systemName: model.myReaction == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown")
-              .font(.system(size: compact ? 13 : 14, weight: .regular))
-              .foregroundColor(.white.opacity(model.myReaction == -1 ? 0.96 : 0.74))
+            EBPThumbIconView(
+              isDown: true,
+              filled: model.myReaction == -1,
+              size: compact ? 14.5 : 16,
+              color: .white.opacity(model.myReaction == -1 ? 0.98 : 0.74)
+            )
+            .scaleEffect(dislikeScale)
             if model.isAdmin && model.dislikesCount > 0 {
               Text("\(model.dislikesCount)")
                 .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
