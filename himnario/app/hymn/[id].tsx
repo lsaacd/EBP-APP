@@ -694,15 +694,12 @@ export default function HymnDetail() {
       isFocused &&
       !isPreview &&
       !showFullPlayer &&
-      (useTransformLandscape ||
-        (isNativeLandscapePhone && textSizeSheetVisible) ||
-        hideForFullscreen);
+      (useTransformLandscape || textSizeSheetVisible || hideForFullscreen);
     setReaderFullscreen(hideGlobalChrome);
   }, [
     customizeReadingVisible,
     isFocused,
     isFullscreen,
-    isNativeLandscapePhone,
     isPreview,
     playlistModalVisible,
     projectorVisible,

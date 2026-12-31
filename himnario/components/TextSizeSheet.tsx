@@ -1,6 +1,6 @@
 /**
  * TextSizeSheet — Compact unified iOS 26/27 Liquid Glass floating popover anchored
- * directly above the bottom reader bar / MiniPlayer.
+ * directly above the bottom reader bar (`AA TEXTO | CLARO`), maximizing live lyrics visibility.
  *
  * Shows all three reading controls in one clean card without tab switching, each
  * paired with its best-fit native/tactile interaction and a single `Restablecer` word:
@@ -50,7 +50,6 @@ import {
   useTheme,
 } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
-import { useNowPlaying } from '../context/NowPlayingContext';
 import { fonts } from '../theme/theme';
 import { getReaderFontDisplayName, getReaderFonts } from '../theme/fonts';
 import AppMenuIcon from './AppMenuIcon';
@@ -178,17 +177,14 @@ export default function TextSizeSheet({
     resetReaderTypography,
   } = useTheme();
   const { t } = useLanguage();
-  const { currentHymnId, showFullPlayer, miniPlayerHeight } = useNowPlaying();
   const { reduceMotion } = useAccessibilityPrefs();
   const insets = useSafeAreaInsets();
   const isIOS = Platform.OS === 'ios';
 
-  const miniPlayerVisible = Boolean(currentHymnId) && !showFullPlayer;
-  const resolvedMiniPlayerHeight = miniPlayerHeight > 0 ? miniPlayerHeight : 57;
+  // Always sit directly above the primary bottom reader bar (never pushed up by MiniPlayer)
+  // so users keep maximum live lyrics space while switching fonts or resizing text.
   const iosPillBottom = Math.max(insets.bottom, 22);
-  const iosPopoverBottom = miniPlayerVisible
-    ? iosPillBottom + 55 + resolvedMiniPlayerHeight + 4
-    : iosPillBottom + 54 + 6;
+  const iosPopoverBottom = iosPillBottom + 54 + 6;
 
   const currentPx = Math.min(MAX_PX, Math.max(MIN_PX, Math.round(BASE_PX * fontSizeMultiplier)));
   const [draftPx, setDraftPx] = useState<string | null>(null);
