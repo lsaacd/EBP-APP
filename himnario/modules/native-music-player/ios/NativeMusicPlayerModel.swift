@@ -106,6 +106,7 @@ internal final class NativeMusicPlayerModel: ObservableObject {
   // Live UI gesture coordination flags read by UIKit ZoomOptions.interactiveDismissShouldBegin
   var isPortraitLyricsOpen: Bool = false
   var isScrubbing: Bool = false
+  var isSwipingArtwork: Bool = false
 
   // Action callbacks wired by NativeMusicPlayerHostView -> Expo EventDispatchers
   var onDismiss: (() -> Void)?

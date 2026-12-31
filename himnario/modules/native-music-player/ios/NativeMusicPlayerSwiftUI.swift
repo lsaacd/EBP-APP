@@ -565,6 +565,7 @@ private struct NativePlayerLyricsStage: View {
             .padding(.bottom, isSeated ? 26 : 56)
             .padding(.horizontal, 8)
           }
+          .playerScrollBounceBasedOnSize()
           .simultaneousGesture(
             DragGesture(minimumDistance: 8).onChanged { _ in
               markUserBrowsing()
@@ -767,6 +768,7 @@ private struct NativeEmbeddedQueueStage: View {
           .padding(.horizontal, 4)
           .padding(.vertical, 8)
         }
+        .playerScrollBounceBasedOnSize()
         .onAppear {
           DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             proxy.scrollTo(model.hymnId, anchor: .center)
@@ -1034,6 +1036,7 @@ private struct NativeElasticScrubber: View {
   let compact: Bool
 
   @State private var isScrubbing: Bool = false
+  @GestureState private var scrubGestureActive: Bool = false
   @State private var scrubRatio: Double = 0
   @State private var hitEdge: Bool = false
   @State private var showRemaining: Bool = true
@@ -1099,6 +1102,9 @@ private struct NativeElasticScrubber: View {
           .contentShape(Rectangle())
           .highPriorityGesture(
             DragGesture(minimumDistance: 0)
+              .updating($scrubGestureActive) { _, active, _ in
+                active = true
+              }
               .onChanged { value in
                 guard model.audioAvailable, duration > 0 else { return }
                 let raw = Double(value.location.x / barW)
@@ -1136,6 +1142,22 @@ private struct NativeElasticScrubber: View {
         }
         .frame(height: compact ? 18 : 22)
         .opacity(model.audioAvailable ? 1 : 0.4)
+        .onChange(of: scrubGestureActive) { active in
+          if !active && isScrubbing {
+            hitEdge = false
+            model.isScrubbing = false
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.78)) {
+              isScrubbing = false
+            }
+          }
+        }
+        .onDisappear {
+          if isScrubbing || model.isScrubbing {
+            hitEdge = false
+            isScrubbing = false
+            model.isScrubbing = false
+          }
+        }
 
         HStack {
           Text(formatClock(livePos))
@@ -1337,6 +1359,8 @@ internal struct NativeMusicPlayerRootView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var artworkDragX: CGFloat = 0
   @State private var artworkCrossedThreshold: Bool = false
+  @State private var horizontalArtworkDrag: Bool? = nil
+  @GestureState private var artworkDragActive: Bool = false
   @State private var likeBurstTrigger: Int = 0
   @State private var likeScale: CGFloat = 1.0
   @State private var likeRotation: Double = 0.0
@@ -1386,11 +1410,31 @@ internal struct NativeMusicPlayerRootView: View {
     .onChange(of: model.visible) { nowVisible in
       if nowVisible {
         artworkDragX = 0
+        horizontalArtworkDrag = nil
+        model.isSwipingArtwork = false
       } else {
         showQueueSheet = false
         portraitShowLyrics = false
+        artworkDragX = 0
+        artworkCrossedThreshold = false
+        horizontalArtworkDrag = nil
         model.isPortraitLyricsOpen = false
         model.isScrubbing = false
+        model.isSwipingArtwork = false
+      }
+    }
+    .onChange(of: artworkDragActive) { active in
+      // SwiftUI resets GestureState when UIKit's native .zoom recognizer takes over a downward
+      // drag or the system interrupts the touch, preventing any stuck artwork offset or flag.
+      if !active {
+        horizontalArtworkDrag = nil
+        artworkCrossedThreshold = false
+        model.isSwipingArtwork = false
+        if artworkDragX != 0 {
+          withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+            artworkDragX = 0
+          }
+        }
       }
     }
     .onChange(of: portraitShowLyrics) { open in
@@ -1399,6 +1443,8 @@ internal struct NativeMusicPlayerRootView: View {
     .onChange(of: model.hymnId) { _ in
       artworkDragX = 0
       artworkCrossedThreshold = false
+      horizontalArtworkDrag = nil
+      model.isSwipingArtwork = false
       if portraitShowLyrics && model.lyricsStanzas.isEmpty {
         portraitShowLyrics = false
         model.isPortraitLyricsOpen = false
@@ -2756,7 +2802,9 @@ internal struct NativeMusicPlayerRootView: View {
     .frame(width: clipToColumn ? columnWidth : side, height: side)
     .playerClipped(clipToColumn)
     .contentShape(Rectangle())
-    .gesture(artworkSwipeGesture(stride: stride))
+    // Simultaneous gesture + directional lock (Oyelo pattern) lets downward drags starting ON
+    // the cover art pass straight to UIKit's 120 Hz .zoom dismiss without any center dead zone.
+    .simultaneousGesture(artworkSwipeGesture(stride: stride))
   }
 
   private func peekArtworkCard(side: CGFloat, caption: String?) -> some View {
@@ -3029,11 +3077,21 @@ internal struct NativeMusicPlayerRootView: View {
   // MARK: - Gestures
 
   private func artworkSwipeGesture(stride: CGFloat) -> some Gesture {
-    DragGesture(minimumDistance: 12)
+    DragGesture(minimumDistance: 8)
+      .updating($artworkDragActive) { _, active, _ in
+        active = true
+      }
       .onChanged { value in
         let dx = value.translation.width
         let dy = value.translation.height
-        guard abs(dx) > abs(dy) * 1.15 else { return }
+        if horizontalArtworkDrag == nil {
+          horizontalArtworkDrag = abs(dx) > abs(dy) * 1.35
+        }
+        guard horizontalArtworkDrag == true else {
+          model.isSwipingArtwork = false
+          return
+        }
+        model.isSwipingArtwork = true
 
         let clamped: CGFloat
         if dx < 0 {
@@ -3052,12 +3110,22 @@ internal struct NativeMusicPlayerRootView: View {
         }
       }
       .onEnded { value in
+        let wasHorizontal = horizontalArtworkDrag == true
+        horizontalArtworkDrag = nil
+        model.isSwipingArtwork = false
+        artworkCrossedThreshold = false
+
+        guard wasHorizontal else {
+          if artworkDragX != 0 {
+            artworkDragX = 0
+          }
+          return
+        }
+
         let dx = artworkDragX
         let vx = value.predictedEndTranslation.width - value.translation.width
         let commitNext = model.hasNext && (dx < -stride * 0.25 || (dx < -20 && vx < -160))
         let commitPrev = model.hasPrev && (dx > stride * 0.25 || (dx > 20 && vx > 160))
-
-        artworkCrossedThreshold = false
 
         if commitNext {
           withAnimation(.easeOut(duration: 0.16)) {

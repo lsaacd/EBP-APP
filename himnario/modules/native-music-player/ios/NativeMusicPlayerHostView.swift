@@ -34,8 +34,10 @@ private final class NativeMusicPlayerViewController: UIHostingController<NativeM
   init(model: NativeMusicPlayerModel) {
     self.model = model
     super.init(rootView: NativeMusicPlayerRootView(model: model))
-    view.backgroundColor = .clear
-    view.isOpaque = false
+    // Solid warm burgundy backing matches NativeAppleMusicBackdrop so 120 Hz zoom corner
+    // rounding and portrait <-> landscape rotations never flash transparent seams.
+    view.backgroundColor = UIColor(red: 0.145, green: 0.048, blue: 0.064, alpha: 1.0)
+    view.isOpaque = true
     modalPresentationStyle = .fullScreen
     modalPresentationCapturesStatusBarAppearance = true
     if #available(iOS 16.4, *) {
@@ -125,6 +127,8 @@ public final class NativeMusicPlayerHostView: ExpoView {
   private var desiredVisible = false
   private var isProgrammaticallyDismissing = false
   private var isPresentingOrDismissing = false
+  private var pendingNotifyJSOnDismiss = false
+  private var pendingDismissCompletions: [() -> Void] = []
 
   public required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -167,17 +171,19 @@ public final class NativeMusicPlayerHostView: ExpoView {
   private func wireCallbacks() {
     model.onDismiss = { [weak self] in
       guard let self else { return }
-      self.dismissPresentedPlayer(notifyJS: true)
+      self.dismissPresentedPlayer(notifyDismiss: true)
     }
     model.onStopAndClose = { [weak self] in
       guard let self else { return }
-      self.dismissPresentedPlayer(notifyJS: false)
-      self.onStopAndClose([:])
+      self.dismissPresentedPlayer(notifyDismiss: false) { [weak self] in
+        self?.onStopAndClose([:])
+      }
     }
     model.onOpenLyrics = { [weak self] in
       guard let self else { return }
-      self.dismissPresentedPlayer(notifyJS: false)
-      self.onOpenLyrics([:])
+      self.dismissPresentedPlayer(notifyDismiss: false) { [weak self] in
+        self?.onOpenLyrics([:])
+      }
     }
     model.onTogglePlayPause = { [weak self] in
       self?.onTogglePlayPause([:])
@@ -211,8 +217,9 @@ public final class NativeMusicPlayerHostView: ExpoView {
     }
     model.onOpenComments = { [weak self] in
       guard let self else { return }
-      self.dismissPresentedPlayer(notifyJS: false)
-      self.onOpenComments([:])
+      self.dismissPresentedPlayer(notifyDismiss: false) { [weak self] in
+        self?.onOpenComments([:])
+      }
     }
     model.onOpenProjector = { [weak self] in
       self?.onOpenProjector([:])
@@ -225,8 +232,9 @@ public final class NativeMusicPlayerHostView: ExpoView {
     }
     model.onOpenOfflineSettings = { [weak self] in
       guard let self else { return }
-      self.dismissPresentedPlayer(notifyJS: false)
-      self.onOpenOfflineSettings([:])
+      self.dismissPresentedPlayer(notifyDismiss: false) { [weak self] in
+        self?.onOpenOfflineSettings([:])
+      }
     }
     model.onFlip180 = { [weak self] in
       self?.onFlip180([:])
@@ -295,19 +303,37 @@ public final class NativeMusicPlayerHostView: ExpoView {
       let options = UIViewController.Transition.ZoomOptions()
       options.dimmingColor = UIColor.black.withAlphaComponent(0.32)
       options.interactiveDismissShouldBegin = { [weak self] context in
-        guard let self else { return true }
-        if self.model.isScrubbing {
+        guard let self else { return context.willBegin }
+        if self.model.isScrubbing || self.model.isSwipingArtwork {
           return false
         }
-        if self.model.isPortraitLyricsOpen {
-          // Let inline hymn lyrics scroll freely while keeping the top bar/header draggable
-          return context.location.y < 140
-        }
-        return true
+        // Respect UIKit's built-in scroll-view & control negotiation (matching Oyelo's native
+        // .navigationTransition(.zoom)): scrolling lyrics/queue or dragging hardware volume stays
+        // uninterrupted, while downward drags on top bar, cover art, controls, or scroll top zoom smoothly.
+        return context.willBegin
       }
       vc.preferredTransition = .zoom(options: options) { [weak targetWindow] _ in
         NativeMusicPlayerZoomSourceRegistry.shared.bestVisibleSourceView(in: targetWindow)
       }
+    }
+  }
+
+  private func resetGestureFlags() {
+    model.isPortraitLyricsOpen = false
+    model.isScrubbing = false
+    model.isSwipingArtwork = false
+  }
+
+  private func flushPendingDismissCallbacks(emitDismissIfStillHidden: Bool) {
+    let shouldNotifyDismiss = pendingNotifyJSOnDismiss && emitDismissIfStillHidden && !desiredVisible
+    pendingNotifyJSOnDismiss = false
+    let completions = pendingDismissCompletions
+    pendingDismissCompletions.removeAll()
+    if shouldNotifyDismiss {
+      onDismiss([:])
+    }
+    for completion in completions {
+      completion()
     }
   }
 
@@ -341,44 +367,75 @@ public final class NativeMusicPlayerHostView: ExpoView {
         }
       }
     } else {
-      model.visible = false
-      guard vc.presentingViewController != nil, !vc.isBeingDismissed else { return }
+      guard vc.presentingViewController != nil else {
+        model.visible = false
+        resetGestureFlags()
+        flushPendingDismissCallbacks(emitDismissIfStillHidden: true)
+        return
+      }
+      guard !vc.isBeingDismissed else { return }
       isProgrammaticallyDismissing = true
       isPresentingOrDismissing = true
+      // Keep model.visible = true until the zoom-collapse finishes so lyrics/artwork never
+      // snap mid-flight and orientation lock only releases AFTER the card lands in the capsule.
       vc.dismiss(animated: true) { [weak self] in
         guard let self else { return }
         self.isPresentingOrDismissing = false
         self.isProgrammaticallyDismissing = false
         if self.desiredVisible {
+          self.flushPendingDismissCallbacks(emitDismissIfStillHidden: false)
           self.reconcilePresentation()
+        } else {
+          self.model.visible = false
+          self.resetGestureFlags()
+          self.flushPendingDismissCallbacks(emitDismissIfStillHidden: true)
         }
       }
     }
   }
 
-  private func dismissPresentedPlayer(notifyJS: Bool) {
+  private func dismissPresentedPlayer(
+    notifyDismiss: Bool,
+    afterDismiss: (() -> Void)? = nil
+  ) {
     desiredVisible = false
-    model.visible = false
-    if notifyJS {
-      onDismiss([:])
+    if notifyDismiss {
+      pendingNotifyJSOnDismiss = true
+    }
+    if let afterDismiss {
+      pendingDismissCompletions.append(afterDismiss)
+    }
+
+    let vc = ensurePlayerViewController()
+    guard vc.presentingViewController != nil else {
+      model.visible = false
+      resetGestureFlags()
+      flushPendingDismissCallbacks(emitDismissIfStillHidden: true)
+      return
+    }
+    if vc.isBeingDismissed || isProgrammaticallyDismissing {
+      return
     }
     reconcilePresentation()
   }
 
   private func handleNativeDismissCompleted() {
     let wasProgrammatic = isProgrammaticallyDismissing
-    isProgrammaticallyDismissing = false
+    if wasProgrammatic {
+      // Programmatic dismiss completion handler owns state teardown & deferred JS callbacks.
+      return
+    }
     isPresentingOrDismissing = false
-    model.isPortraitLyricsOpen = false
-    model.isScrubbing = false
-    if !wasProgrammatic && desiredVisible {
+    resetGestureFlags()
+    if desiredVisible {
       desiredVisible = false
       model.visible = false
+      pendingNotifyJSOnDismiss = false
+      pendingDismissCompletions.removeAll()
       onDismiss([:])
-    } else if desiredVisible {
-      DispatchQueue.main.async { [weak self] in
-        self?.reconcilePresentation()
-      }
+    } else {
+      model.visible = false
+      flushPendingDismissCallbacks(emitDismissIfStillHidden: true)
     }
   }
 
@@ -386,7 +443,13 @@ public final class NativeMusicPlayerHostView: ExpoView {
 
   func setVisible(_ visible: Bool) {
     desiredVisible = visible
-    model.visible = visible
+    if visible {
+      pendingNotifyJSOnDismiss = false
+      model.visible = true
+    } else if playerVC?.presentingViewController == nil {
+      model.visible = false
+      resetGestureFlags()
+    }
     reconcilePresentation()
   }
 }

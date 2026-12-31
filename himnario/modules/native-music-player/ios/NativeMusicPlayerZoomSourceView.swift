@@ -113,9 +113,9 @@ public final class NativeMusicPlayerZoomSourceView: ExpoView {
 
   public override func layoutSubviews() {
     super.layoutSubviews()
-    let targetRadius = capsuleRadius > 0
-      ? capsuleRadius
-      : min(bounds.height * 0.5, 29)
+    let halfHeight = bounds.height * 0.5
+    let requested = capsuleRadius > 0 ? capsuleRadius : 29
+    let targetRadius = halfHeight > 0 ? min(requested, halfHeight) : requested
     if abs(layer.cornerRadius - targetRadius) > 0.5 {
       layer.cornerRadius = targetRadius
     }

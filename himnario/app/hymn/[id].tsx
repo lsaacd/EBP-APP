@@ -801,6 +801,13 @@ export default function HymnDetail() {
 
   // Anchor prev/next page numbers cleanly above the unified iOS 26 MiniPlayer capsule (or the bottom control bar)
   const miniPlayerVisible = Boolean(currentHymnId) && !showFullPlayer;
+  // On iOS landscape Hymn Reader, keep the inline-dock MiniPlayer mounted underneath while
+  // the full-screen player is expanded so UIKit's native .zoom swipe-down morphs straight back into it.
+  const landscapeInlineMiniPlayerVisible =
+    isCompactLandscape &&
+    Boolean(currentHymnId) &&
+    hasHymnAudio(String(currentHymnId)) &&
+    (Platform.OS === 'ios' || !showFullPlayer);
   const isCurrentHymnLoaded = Boolean(currentHymnId) && String(currentHymnId) === String(id);
   const resolvedMiniPlayerHeight =
     miniPlayerHeight > 0 ? miniPlayerHeight : Platform.OS === 'android' ? 74 : 54;
@@ -2916,7 +2923,7 @@ export default function HymnDetail() {
             ]}
           />
           <View
-            pointerEvents="box-none"
+            pointerEvents={showFullPlayer ? 'none' : 'box-none'}
             style={[
               styles.floatWrap,
               {
@@ -2930,7 +2937,7 @@ export default function HymnDetail() {
               },
             ]}
           >
-            {isCompactLandscape && miniPlayerVisible ? (
+            {landscapeInlineMiniPlayerVisible ? (
               /* ── Sideways Landscape Unified Single-Row Dock: Inline iOS 26 MiniPlayer + Compact AA/Theme Pill ── */
               <GlassGroup spacing={8} style={styles.landscapeUnifiedDock}>
                 <MiniPlayer variant="inline-dock" showWhileExpanded />

@@ -913,10 +913,12 @@ export default function MiniPlayer({
               pathname === '/(tabs)/hymns' ||
               pathname === '/favorites' ||
               pathname === '/(tabs)/favorites' ||
+              pathname.startsWith('/favorites/playlist/') ||
+              pathname.startsWith('/(tabs)/favorites/') ||
               pathname === '/community' ||
               pathname === '/(tabs)/community')
           }
-          cornerRadius={isAccessory ? 28 : isInlineDock ? 20 : 29}
+          cornerRadius={isAccessory ? 28 : isInlineDock ? 24 : 27}
           style={isAccessory ? styles.accessoryInner : undefined}
         >
         <View ref={barRef} collapsable={false} style={isAccessory ? styles.accessoryInner : undefined}>
