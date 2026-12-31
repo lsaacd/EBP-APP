@@ -276,7 +276,7 @@ function IOSTabs() {
         default: inactiveColor,
         selected: activeColor,
       }}
-      minimizeBehavior={useBottomAccessory ? 'onScrollDown' : 'never'}
+      minimizeBehavior="never"
       titlePositionAdjustment={{ vertical: -2 }}
       screenListeners={{
         tabPress: () => Haptics.haptic.selection(),
