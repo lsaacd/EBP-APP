@@ -1206,19 +1206,31 @@ export default function HymnListScreen() {
   };
 
   const isPad = Platform.OS === 'ios' && Boolean((Platform as any).isPad);
+  const isIOS26NativeTabs =
+    Platform.OS === 'ios' && !isPad && parseInt(String(Platform.Version), 10) >= 26;
   const activeMiniPlayer = Boolean(currentHymnId) && !showFullPlayer;
   const resolvedMiniPlayerHeight =
     miniPlayerHeight > 0 ? miniPlayerHeight : Platform.OS === 'android' ? 74 : 58;
-  // Floating iOS 26 Liquid Glass tab bar clears ~60pt above the home-indicator safe area;
-  // iPad keeps tabs at the top so only bottom safe-area breathing room is needed.
+  // On iOS 26+ iPhone inside NativeTabs, `insets.bottom` ALREADY includes the floating Liquid Glass
+  // tab bar AND `NativeTabs.BottomAccessory` (Mini-Player) when active. Adding 60 + miniPlayerHeight
+  // on top double-counted ~132pt and shortened the Himnos, Estribillos, and Índice scroll rails.
+  const nativeTabsIncludesChrome = isIOS26NativeTabs && insets.bottom >= 50;
   const bottomNavClearance =
     Platform.OS === 'ios'
       ? isPad
         ? Math.max(insets.bottom, 20)
-        : 60 + insets.bottom
+        : nativeTabsIncludesChrome
+          ? activeMiniPlayer
+            ? Math.max(insets.bottom, 108)
+            : insets.bottom
+          : 60 + insets.bottom
       : insets.bottom + ANDROID_BOTTOM_BAR_HEIGHT;
-  const hymnsScrollerBottom =
-    bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 14 : 8);
+  const hymnsScrollerBottom = nativeTabsIncludesChrome
+    ? bottomNavClearance + 12
+    : bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 14 : 8);
+  const listFooterBottomInset = nativeTabsIncludesChrome
+    ? bottomNavClearance + 12
+    : bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 12 : 0);
 
   useEffect(() => {
     if (activeSubTab === 'indice') return;
@@ -1685,9 +1697,7 @@ export default function HymnListScreen() {
             rowHeight={hymnRowHeight}
             fontScale={fontScale}
             topInset={HYMN_LIST_HEADER_HEIGHT}
-            bottomInset={
-              bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 12 : 0)
-            }
+            bottomInset={listFooterBottomInset}
             scrubberBottomInset={hymnsScrollerBottom}
             showScrubber={!isSearchActive}
             isDarkMode={isDarkMode}
@@ -1789,8 +1799,9 @@ export default function HymnListScreen() {
   // `indiceBody` includes the full-width [Todos | Himnos | Estribillos | Coritos] pill strip
   // at y=0 (it scrolls away with the list), so clear it cleanly above the A–Z glass capsule.
   const scrubberTopClearance = INDICE_PILL_BAR_HEIGHT + 8;
-  const scrubberBottomClearance =
-    bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 14 : 10);
+  const scrubberBottomClearance = nativeTabsIncludesChrome
+    ? bottomNavClearance + 12
+    : bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 14 : 10);
   const scrubberAvailableHeight =
     indiceBodyHeight > 0
       ? Math.max(240, indiceBodyHeight - scrubberTopClearance - scrubberBottomClearance - 36)
@@ -1966,9 +1977,7 @@ export default function HymnListScreen() {
             rowHeight={44 * fontScale}
             fontScale={fontScale}
             topInset={INDICE_PILL_BAR_HEIGHT}
-            bottomInset={
-              bottomNavClearance + (activeMiniPlayer ? resolvedMiniPlayerHeight + 12 : 0)
-            }
+            bottomInset={listFooterBottomInset}
             scrubberTopInset={scrubberTopClearance}
             scrubberBottomInset={scrubberBottomClearance}
             showScrubber={!isSearchActive}

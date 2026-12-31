@@ -1642,9 +1642,10 @@ public final class NativeHymnListView: ExpoView, UITableViewDataSource, UITableV
       index = min(items.count - 1, max(0, Int(floor((offsetY + rowHeight * 0.35) / max(1, rowHeight)))))
     }
     lastScrubFraction = fraction
-    if index != lastScrubIndex || (scrubberPillLabel.text ?? "").isEmpty {
-      lastScrubIndex = index
-      scrubberPillLabel.text = items[index].pillLabel
+    lastScrubIndex = index
+    let nextLabel = items[index].pillLabel
+    if scrubberPillLabel.text != nextLabel {
+      scrubberPillLabel.text = nextLabel
     }
     updateScrubberBarGeometry(fraction: fraction)
   }
