@@ -1214,7 +1214,7 @@ export default function HymnListScreen() {
   // On iOS 26+ iPhone inside NativeTabs, `insets.bottom` ALREADY includes the floating Liquid Glass
   // tab bar AND `NativeTabs.BottomAccessory` (Mini-Player) when active. Adding 60 + miniPlayerHeight
   // on top double-counted ~132pt and shortened the Himnos, Estribillos, and Índice scroll rails.
-  const nativeTabsIncludesChrome = isIOS26NativeTabs && insets.bottom >= 50;
+  const nativeTabsIncludesChrome = isIOS26NativeTabs && insets.bottom >= 48;
   const bottomNavClearance =
     Platform.OS === 'ios'
       ? isPad

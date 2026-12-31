@@ -1134,7 +1134,7 @@ function MusicPlayerInner({
   const [queueVisible, setQueueVisible] = useState(false);
   const [sidewaysPane, setSidewaysPane] = useState<'lyrics' | 'queue' | 'artwork'>('lyrics');
   const [resolvedCoverUri, setResolvedCoverUri] = useState<string | null>(null);
-  const [coverFailedId, setCoverFailedId] = useState<string | null>(null);
+  const [failedCoverKey, setFailedCoverKey] = useState<string | null>(null);
   const [nativeProgress, setNativeProgress] = useState({ position: 0, duration: 0 });
 
   const coverState = useSyncExternalStore(
@@ -1145,9 +1145,14 @@ function MusicPlayerInner({
   useEffect(() => {
     void initHymnCovers();
   }, []);
+  const activeCoverKey = `${coverState.selectedId}:${coverState.localUris[coverState.selectedId] || ''}`;
   const activeCover = useMemo(
-    () => resolveActiveHymnCover(coverState, coverFailedId),
-    [coverState, coverFailedId],
+    () =>
+      resolveActiveHymnCover(
+        coverState,
+        failedCoverKey === activeCoverKey ? coverState.selectedId : null,
+      ),
+    [coverState, failedCoverKey, activeCoverKey],
   );
   const activeCoverSource = activeCover.source;
   const activeCoverIs3D = Boolean(activeCover.preset.is3D);
@@ -1172,11 +1177,11 @@ function MusicPlayerInner({
             if (!cancelled) setResolvedCoverUri(asset.localUri || asset.uri || null);
           })
           .catch(() => {
-            if (!cancelled && asset.uri) setResolvedCoverUri(asset.uri);
+            if (!cancelled) setResolvedCoverUri(asset.uri || null);
           });
       }
     } catch {
-      // SwiftUI gracefully renders fallback cover if unavailable
+      if (!cancelled) setResolvedCoverUri(null);
     }
     return () => {
       cancelled = true;
@@ -2312,7 +2317,7 @@ function MusicPlayerInner({
               source={activeCoverSource}
               style={styles.albumArt}
               resizeMode={activeCoverResizeMode}
-              onError={() => setCoverFailedId(activeCover.preset.id)}
+              onError={() => setFailedCoverKey(activeCoverKey)}
             />
             {prevHymnItem && (
               <View style={styles.peekCaption}>
@@ -2334,7 +2339,7 @@ function MusicPlayerInner({
               source={activeCoverSource}
               style={styles.albumArt}
               resizeMode={activeCoverResizeMode}
-              onError={() => setCoverFailedId(activeCover.preset.id)}
+              onError={() => setFailedCoverKey(activeCoverKey)}
             />
             <View style={styles.peekCaption}>
               <Text style={styles.peekCaptionText} numberOfLines={1}>
@@ -3100,7 +3105,7 @@ function MusicPlayerInner({
               source={activeCoverSource}
               style={styles.albumArt}
               resizeMode={activeCoverResizeMode}
-              onError={() => setCoverFailedId(activeCover.preset.id)}
+              onError={() => setFailedCoverKey(activeCoverKey)}
             />
             {!audioAvailable && (
               <View style={styles.noAudioOverlay}>
@@ -3213,7 +3218,7 @@ function MusicPlayerInner({
                 source={activeCoverSource}
                 style={[{ width: artSize, height: artSize, transformOrigin: 'top left' }, coverImageStyle]}
                 resizeMode={activeCoverResizeMode}
-                onError={() => setCoverFailedId(activeCover.preset.id)}
+                onError={() => setFailedCoverKey(activeCoverKey)}
               />
             </Animated.View>
           </Animated.View>

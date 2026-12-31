@@ -115,7 +115,9 @@ async function resolveEmblemAssets(asDataUri: boolean): Promise<PdfEmblemAssets>
     logoUri: logoAsset.localUri || logoAsset.uri || null,
     logoMonoUri: logoMonoAsset.localUri || logoMonoAsset.uri || null,
   };
-  cachedFileEmblemAssets = fileAssets;
+  if (fileAssets.crestUri && fileAssets.logoUri && fileAssets.logoMonoUri) {
+    cachedFileEmblemAssets = fileAssets;
+  }
   if (!asDataUri) return fileAssets;
 
   const toDataUri = async (uri?: string | null): Promise<string | null> => {
@@ -140,7 +142,9 @@ async function resolveEmblemAssets(asDataUri: boolean): Promise<PdfEmblemAssets>
     logoUri: logoData,
     logoMonoUri: logoMonoData,
   };
-  cachedDataUriEmblemAssets = dataAssets;
+  if (crestData && logoData && logoMonoData) {
+    cachedDataUriEmblemAssets = dataAssets;
+  }
   return dataAssets;
 }
 
@@ -543,7 +547,7 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
     setError(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     try {
-      const uri = nativePdfUri || (await createPdfFile());
+      const uri = await createPdfFile();
       await openNativeQuickLook(uri, `${hymnKindLabel(hymn, hymnLanguage)} · ${hymn.title}`);
     } catch {
       setError(t.sharePdfError);
@@ -2141,7 +2145,12 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
               ) : (
                 <>
                   <AppMenuIcon ios="photo" android="image" size={16} color={palette.ink} />
-                  <Text numberOfLines={1} style={[styles.secondaryTxt, { color: palette.ink }]}>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.84}
+                    style={[styles.secondaryTxt, { color: palette.ink }]}
+                  >
                     {t.pdfSharePngAction}
                   </Text>
                 </>
@@ -2171,7 +2180,12 @@ export default function PdfEditor({ hymn, onBack, onClose }: PdfEditorProps) {
                   size={16}
                   color={palette.onAccent}
                 />
-                <Text numberOfLines={1} style={[styles.primaryTxt, { color: palette.onAccent }]}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.84}
+                  style={[styles.primaryTxt, { color: palette.onAccent }]}
+                >
                   {t.pdfShareAction}
                 </Text>
               </>

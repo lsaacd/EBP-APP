@@ -246,12 +246,9 @@ public class NativePdfKitModule: Module {
     let safeBase = Self.sanitizeFilename(rawFilename)
     let cacheRoot = FileManager.default.temporaryDirectory.appendingPathComponent("ebp-pdfs", isDirectory: true)
     try FileManager.default.createDirectory(at: cacheRoot, withIntermediateDirectories: true)
-    // Prune older temp render folders so disk never accumulates while keeping clean share filenames
-    if let existing = try? FileManager.default.contentsOfDirectory(at: cacheRoot, includingPropertiesForKeys: nil) {
-      for old in existing {
-        try? FileManager.default.removeItem(at: old)
-      }
-    }
+    // Keep the 5 most recent temp render folders so active Share / PNG / AirPrint / Quick Look
+    // files are never deleted out from under them by a debounced live preview re-render.
+    Self.pruneTempDirectory(cacheRoot, keepNewest: 5)
     let runDir = cacheRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
     try FileManager.default.createDirectory(at: runDir, withIntermediateDirectories: true)
     let targetUrl = runDir.appendingPathComponent("\(safeBase).pdf")
@@ -387,11 +384,7 @@ public class NativePdfKitModule: Module {
 
     let cacheRoot = FileManager.default.temporaryDirectory.appendingPathComponent("ebp-pngs", isDirectory: true)
     try FileManager.default.createDirectory(at: cacheRoot, withIntermediateDirectories: true)
-    if let existing = try? FileManager.default.contentsOfDirectory(at: cacheRoot, includingPropertiesForKeys: nil) {
-      for old in existing {
-        try? FileManager.default.removeItem(at: old)
-      }
-    }
+    Self.pruneTempDirectory(cacheRoot, keepNewest: 5)
     let runDir = cacheRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
     try FileManager.default.createDirectory(at: runDir, withIntermediateDirectories: true)
 
@@ -549,13 +542,36 @@ public class NativePdfKitModule: Module {
     return URL(fileURLWithPath: raw)
   }
 
+  private static func pruneTempDirectory(_ dir: URL, keepNewest: Int) {
+    let keys: [URLResourceKey] = [.contentModificationDateKey, .creationDateKey]
+    guard let entries = try? FileManager.default.contentsOfDirectory(
+      at: dir,
+      includingPropertiesForKeys: keys,
+      options: [.skipsHiddenFiles]
+    ), entries.count > keepNewest else {
+      return
+    }
+    let sorted = entries.sorted { a, b in
+      let valsA = try? a.resourceValues(forKeys: Set(keys))
+      let valsB = try? b.resourceValues(forKeys: Set(keys))
+      let dateA = valsA?.contentModificationDate ?? valsA?.creationDate ?? .distantPast
+      let dateB = valsB?.contentModificationDate ?? valsB?.creationDate ?? .distantPast
+      return dateA > dateB
+    }
+    for stale in sorted.dropFirst(keepNewest) {
+      try? FileManager.default.removeItem(at: stale)
+    }
+  }
+
   private static func topViewController() -> UIViewController? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-    let keyWindow = scenes
+    let activeScenes = scenes.filter { $0.activationState == .foregroundActive }
+    let candidateScenes = activeScenes.isEmpty ? scenes : activeScenes
+    let keyWindow = candidateScenes
       .flatMap { $0.windows }
-      .first { $0.isKeyWindow } ?? scenes.flatMap { $0.windows }.first
+      .first { $0.isKeyWindow } ?? candidateScenes.flatMap { $0.windows }.first
     var top = keyWindow?.rootViewController
-    while let presented = top?.presentedViewController {
+    while let presented = top?.presentedViewController, !presented.isBeingDismissed {
       top = presented
     }
     return top

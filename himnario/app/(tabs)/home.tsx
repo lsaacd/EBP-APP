@@ -64,8 +64,12 @@ export default function HomeScreen() {
   const { t, language, hymnLanguage } = useLanguage();
   const { currentHymnId } = useNowPlaying();
   const coverState = useSyncExternalStore(hymnCoversStore.subscribe, hymnCoversStore.getSnapshot);
-  const [coverFailedId, setCoverFailedId] = useState<string | null>(null);
-  const activeCover = resolveActiveHymnCover(coverState, coverFailedId);
+  const [failedCoverKey, setFailedCoverKey] = useState<string | null>(null);
+  const activeCoverKey = `${coverState.selectedId}:${coverState.localUris[coverState.selectedId] || ''}`;
+  const activeCover = resolveActiveHymnCover(
+    coverState,
+    failedCoverKey === activeCoverKey ? coverState.selectedId : null,
+  );
   const insets = useSafeAreaInsets();
   const ipadTopOffset = IS_IPAD ? 50 : 0;
   const bottomClearance = Math.max(insets.bottom, 20) + (currentHymnId ? 140 : 80);
@@ -99,10 +103,6 @@ export default function HomeScreen() {
       { translateY: interpolate(scrollY.value, [0, 40], [0, -10], Extrapolation.CLAMP) },
     ],
   }));
-
-  useEffect(() => {
-    setCoverFailedId(null);
-  }, [coverState.selectedId]);
 
   useEffect(() => {
     void refreshOfflineAudio();
@@ -216,7 +216,7 @@ export default function HomeScreen() {
             >
               <Image
                 source={activeCover.source}
-                onError={() => setCoverFailedId(activeCover.preset.id)}
+                onError={() => setFailedCoverKey(activeCoverKey)}
                 style={[
                   styles.bookCoverImage,
                   activeCover.preset.is3D && { borderWidth: 0, borderRadius: 4 },

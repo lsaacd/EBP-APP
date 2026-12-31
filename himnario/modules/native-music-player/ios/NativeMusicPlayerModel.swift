@@ -161,8 +161,15 @@ internal final class NativeCoverImageCache {
     lock.unlock()
 
     var loaded: UIImage?
-    if uri.hasPrefix("file://"), let url = URL(string: uri) {
-      loaded = UIImage(contentsOfFile: url.path)
+    if uri.hasPrefix("file://") {
+      if let url = URL(string: uri) {
+        loaded = UIImage(contentsOfFile: url.path)
+      }
+      if loaded == nil {
+        let stripped = String(uri.dropFirst(7))
+        let decodedPath = stripped.removingPercentEncoding ?? stripped
+        loaded = UIImage(contentsOfFile: decodedPath)
+      }
     } else if uri.hasPrefix("/") {
       loaded = UIImage(contentsOfFile: uri)
     } else if let bundleImg = UIImage(named: uri) {

@@ -196,14 +196,19 @@ export default function FavoritesScreen() {
     hymnCoversStore.getSnapshot,
     hymnCoversStore.getSnapshot,
   );
-  const [failedCoverId, setFailedCoverId] = useState<string | null>(null);
+  const [failedCoverKey, setFailedCoverKey] = useState<string | null>(null);
   const [failedPlaylistCovers, setFailedPlaylistCovers] = useState<Record<string, true>>({});
   useEffect(() => {
     void initHymnCovers();
   }, []);
+  const activeCoverKey = `${coverState.selectedId}:${coverState.localUris[coverState.selectedId] || ''}`;
   const activeCover = useMemo(
-    () => resolveActiveHymnCover(coverState, failedCoverId),
-    [coverState, failedCoverId],
+    () =>
+      resolveActiveHymnCover(
+        coverState,
+        failedCoverKey === activeCoverKey ? coverState.selectedId : null,
+      ),
+    [coverState, failedCoverKey, activeCoverKey],
   );
 
   const displayHymnLang = hymnLanguage;
@@ -1503,7 +1508,7 @@ export default function FavoritesScreen() {
                     contentFit={activeCover.preset.is3D ? 'contain' : 'cover'}
                     cachePolicy="disk"
                     transition={160}
-                    onError={() => setFailedCoverId(activeCover.preset.id)}
+                    onError={() => setFailedCoverKey(activeCoverKey)}
                   />
                 </Pressable>
               </Reanimated.View>
@@ -2045,7 +2050,7 @@ export default function FavoritesScreen() {
       <HymnCoverPopover
         visible={coverPopoverOpen}
         onClose={() => setCoverPopoverOpen(false)}
-        onSelected={() => setFailedCoverId(null)}
+        onSelected={() => setFailedCoverKey(null)}
       />
     </TabSwipeWrapper>
   );

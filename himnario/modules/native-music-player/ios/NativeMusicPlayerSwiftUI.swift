@@ -268,8 +268,8 @@ private final class HiddenAirPlayContainer: UIView, AVRoutePickerViewDelegate {
   }
 
   func triggerRouteSheet() {
-    // Wait briefly so the SwiftUI Menu finishes dismissing before presenting the native AirPlay route sheet
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+    // Allow iOS 26 Liquid Glass Menu teardown animation to complete before presenting AirPlay sheet
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { [weak self] in
       guard let self, self.window != nil, let button = self.findButton(in: self.picker) else {
         return
       }
