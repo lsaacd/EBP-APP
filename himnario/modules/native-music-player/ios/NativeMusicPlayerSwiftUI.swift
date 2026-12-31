@@ -688,7 +688,7 @@ private struct NativePlayerLyricsStage: View {
           model.onOpenProjector?()
         } label: {
           HStack(spacing: 5) {
-            Image(systemName: "tv")
+            Image(systemName: "airplayvideo")
               .font(.system(size: 11.5, weight: .semibold))
             Text(model.labels.projectShort)
               .font(.system(size: 11.5, weight: .semibold))
@@ -2240,13 +2240,13 @@ internal struct NativeMusicPlayerRootView: View {
       )
       .accessibilityLabel(model.labels.optionsShort)
 
-      // 4. Proyector (Apple SF Symbol: tv)
+      // 4. Proyector (Apple SF Symbol: airplayvideo — matches Cloud popup ProjectorIcon)
       Button {
         PlayerHaptics.light()
         model.onOpenProjector?()
       } label: {
         dwellDockItem(
-          icon: "tv",
+          icon: "airplayvideo",
           label: model.labels.projectShort,
           active: false,
           iconSize: iconSize,
@@ -2710,7 +2710,7 @@ internal struct NativeMusicPlayerRootView: View {
           PlayerHaptics.light()
           model.onOpenProjector?()
         } label: {
-          Label(model.labels.projectShort, systemImage: "tv")
+          Label(model.labels.projectShort, systemImage: "airplayvideo")
         }
 
         Button {
@@ -2815,7 +2815,7 @@ internal struct NativeMusicPlayerRootView: View {
             PlayerHaptics.light()
             model.onOpenProjector?()
           } label: {
-            Label(model.labels.projectShort, systemImage: "tv")
+            Label(model.labels.projectShort, systemImage: "airplayvideo")
           }
 
           Button {

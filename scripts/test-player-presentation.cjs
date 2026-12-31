@@ -133,6 +133,8 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(swiftUi,/"speedometer"/);
   assert.match(swiftUi,/"moon\.zzz"/);
   assert.match(swiftUi,/"airplayaudio"/,'AirPlay must be available inside Opciones with Apple SF Symbol airplayaudio');
+  assert.match(swiftUi,/"airplayvideo"/,'Proyector must use Apple SF Symbol airplayvideo matching the Cloud popup ProjectorIcon');
+  assert.doesNotMatch(swiftUi,/systemImage:\s*"tv"|icon:\s*"tv"/,'Proyector should not revert to plain tv icon');
   assert.match(swiftUi,/struct HiddenAirPlayTriggerView: UIViewRepresentable/,'Opciones AirPlay button must trigger native AVRoutePickerView cleanly');
   const dockSlice=swiftUi.slice(swiftUi.indexOf('private func dwellBottomDock('),swiftUi.indexOf('private func dwellDockItem('));
   assert.doesNotMatch(dockSlice,/NativeAirPlayPickerView/,'Portrait dwellBottomDock must stay clean 4-column (AirPlay lives inside Opciones)');
