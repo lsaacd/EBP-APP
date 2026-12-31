@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  InputAccessoryView,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
@@ -66,6 +67,18 @@ import ChurchQrSheet from "../components/ChurchQrSheet";
 import ChurchDetailActionBar from "../components/churches/ChurchDetailActionBar";
 import ChurchPhotoManager from "../components/churches/ChurchPhotoManager";
 import ChurchPhotoLightbox from "../components/churches/ChurchPhotoLightbox";
+import CountryPickerModal from "../components/churches/CountryPickerModal";
+import PhoneContactField from "../components/churches/PhoneContactField";
+import {
+  composeInternationalPhone,
+  DEFAULT_COUNTRY,
+  findCountryByName,
+  isValidOptionalChurchEmail,
+  isValidOptionalChurchPhone,
+  isValidOptionalChurchWebsite,
+  parseStoredPhone,
+  type CountryCallingCode,
+} from "../data/countryCallingCodes";
 import FriendButton from "../components/FriendButton";
 import { mergeChurchMembers, parseChurchMembers, parseChurchMembersOffset, type ChurchMemberProfile } from "../utils/friends";
 import { seedMemberPreview } from "../utils/memberProfileCache";
@@ -392,6 +405,25 @@ export default function ChurchesScreen() {
   const [formContact, setFormContact] = useState("");
   const [formPublicPhone, setFormPublicPhone] = useState("");
   const [formPublicWhatsapp, setFormPublicWhatsapp] = useState("");
+  const [phoneCountry, setPhoneCountry] = useState<CountryCallingCode>(DEFAULT_COUNTRY);
+  const [phoneDigits, setPhoneDigits] = useState("");
+  const [waCountry, setWaCountry] = useState<CountryCallingCode>(DEFAULT_COUNTRY);
+  const [waDigits, setWaDigits] = useState("");
+  const phoneCountryManualRef = useRef(false);
+  const waCountryManualRef = useRef(false);
+  const [countryPickerTarget, setCountryPickerTarget] = useState<
+    "phone" | "whatsapp" | "address" | null
+  >(null);
+  const [contactTouched, setContactTouched] = useState<{
+    phone?: boolean;
+    whatsapp?: boolean;
+    email?: boolean;
+    website?: boolean;
+  }>({});
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
+  const [focusedPhoneField, setFocusedPhoneField] = useState<
+    "phone" | "whatsapp" | null
+  >(null);
   const [whatsappSameAsPhone, setWhatsappSameAsPhone] = useState(false);
   const [formPublicEmail, setFormPublicEmail] = useState("");
   const [formPublicWebsite, setFormPublicWebsite] = useState("");
@@ -428,6 +460,27 @@ export default function ChurchesScreen() {
   const formStateRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const formCountryRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const formPostalRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const formPublicPhoneRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const formPublicWhatsappRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const formPublicEmailRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const formPublicWebsiteRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  const detectedFormCountry = useMemo(
+    () => findCountryByName(formCountry),
+    [formCountry],
+  );
+
+  // Auto-sync the calling code for empty phone/WhatsApp fields whenever the church's
+  // country changes (from dropping a map pin, GPS, address search, or picking Country).
+  useEffect(() => {
+    if (!submitOpen || !detectedFormCountry) return;
+    if (!phoneCountryManualRef.current && !phoneDigits) {
+      setPhoneCountry(detectedFormCountry);
+    }
+    if (!waCountryManualRef.current && !waDigits) {
+      setWaCountry(detectedFormCountry);
+    }
+  }, [detectedFormCountry, phoneDigits, submitOpen, waDigits]);
 
   const showFormToast = useCallback(
     (title: string, subtitle?: string, icon: ActionToastMessage["icon"] = "check") => {
@@ -566,6 +619,15 @@ export default function ChurchesScreen() {
     setFormContact("");
     setFormPublicPhone("");
     setFormPublicWhatsapp("");
+    setPhoneCountry(DEFAULT_COUNTRY);
+    setPhoneDigits("");
+    setWaCountry(DEFAULT_COUNTRY);
+    setWaDigits("");
+    phoneCountryManualRef.current = false;
+    waCountryManualRef.current = false;
+    setCountryPickerTarget(null);
+    setContactTouched({});
+    setAttemptedSubmit(false);
     setWhatsappSameAsPhone(false);
     setFormPublicEmail("");
     setFormPublicWebsite("");
@@ -1328,6 +1390,15 @@ export default function ChurchesScreen() {
     setFormContact("");
     setFormPublicPhone("");
     setFormPublicWhatsapp("");
+    setPhoneCountry(DEFAULT_COUNTRY);
+    setPhoneDigits("");
+    setWaCountry(DEFAULT_COUNTRY);
+    setWaDigits("");
+    phoneCountryManualRef.current = false;
+    waCountryManualRef.current = false;
+    setCountryPickerTarget(null);
+    setContactTouched({});
+    setAttemptedSubmit(false);
     setWhatsappSameAsPhone(false);
     setFormPublicEmail("");
     setFormPublicWebsite("");
@@ -1370,8 +1441,11 @@ export default function ChurchesScreen() {
     const initialPhotos = getChurchPhotos(church);
     const initialPastor = servantBareName(church.pastorName);
     const initialCountry = church.country || t.churchUnitedStates;
+    const detectedCountry = findCountryByName(initialCountry) ?? DEFAULT_COUNTRY;
     const initialPhone = church.publicPhone || "";
     const initialWa = church.publicWhatsapp || "";
+    const parsedInitialPhone = parseStoredPhone(initialPhone, detectedCountry);
+    const parsedInitialWa = parseStoredPhone(initialWa, parsedInitialPhone.country);
     const initialEmail = church.publicEmail || "";
     const initialWeb = church.publicWebsite || "";
     initialEditSnapshotRef.current = {
@@ -1412,6 +1486,15 @@ export default function ChurchesScreen() {
     setFormContact(church.contactInfo || "");
     setFormPublicPhone(initialPhone);
     setFormPublicWhatsapp(initialWa);
+    setPhoneCountry(parsedInitialPhone.country);
+    setPhoneDigits(parsedInitialPhone.nationalDigits);
+    setWaCountry(parsedInitialWa.country);
+    setWaDigits(parsedInitialWa.nationalDigits);
+    phoneCountryManualRef.current = Boolean(parsedInitialPhone.hadInternationalPrefix);
+    waCountryManualRef.current = Boolean(parsedInitialWa.hadInternationalPrefix);
+    setCountryPickerTarget(null);
+    setContactTouched({});
+    setAttemptedSubmit(false);
     setWhatsappSameAsPhone(Boolean(initialPhone && initialWa && initialPhone === initialWa));
     setFormPublicEmail(initialEmail);
     setFormPublicWebsite(initialWeb);
@@ -1448,8 +1531,11 @@ export default function ChurchesScreen() {
     const initialCoords = `${church.lat.toFixed(6)}, ${church.lng.toFixed(6)}`;
     const initialPastor = servantBareName(church.pastorName);
     const initialCountry = church.country || t.churchUnitedStates;
+    const detectedCountry = findCountryByName(initialCountry) ?? DEFAULT_COUNTRY;
     const initialPhone = church.publicPhone || "";
     const initialWa = church.publicWhatsapp || "";
+    const parsedInitialPhone = parseStoredPhone(initialPhone, detectedCountry);
+    const parsedInitialWa = parseStoredPhone(initialWa, parsedInitialPhone.country);
     const initialEmail = church.publicEmail || "";
     const initialWeb = church.publicWebsite || "";
     initialEditSnapshotRef.current = {
@@ -1491,6 +1577,15 @@ export default function ChurchesScreen() {
     setFormContact("");
     setFormPublicPhone(initialPhone);
     setFormPublicWhatsapp(initialWa);
+    setPhoneCountry(parsedInitialPhone.country);
+    setPhoneDigits(parsedInitialPhone.nationalDigits);
+    setWaCountry(parsedInitialWa.country);
+    setWaDigits(parsedInitialWa.nationalDigits);
+    phoneCountryManualRef.current = Boolean(parsedInitialPhone.hadInternationalPrefix);
+    waCountryManualRef.current = Boolean(parsedInitialWa.hadInternationalPrefix);
+    setCountryPickerTarget(null);
+    setContactTouched({});
+    setAttemptedSubmit(false);
     setWhatsappSameAsPhone(Boolean(initialPhone && initialWa && initialPhone === initialWa));
     setFormPublicEmail(initialEmail);
     setFormPublicWebsite(initialWeb);
@@ -1510,6 +1605,113 @@ export default function ChurchesScreen() {
     setFormSessionKey((k) => k + 1);
     setSubmitOpen(true);
   }, [openAuthSheet, t, user]);
+
+  const handlePhoneChange = useCallback(
+    (nextCountry: CountryCallingCode, nextDigits: string) => {
+      if (nextCountry.iso !== phoneCountry.iso) {
+        phoneCountryManualRef.current = true;
+      }
+      setPhoneCountry(nextCountry);
+      setPhoneDigits(nextDigits);
+      const composed = composeInternationalPhone(nextCountry, nextDigits);
+      setFormPublicPhone(composed);
+      if (whatsappSameAsPhone) {
+        setWaCountry(nextCountry);
+        setWaDigits(nextDigits);
+        setFormPublicWhatsapp(composed);
+      }
+      if (formError) setFormError("");
+    },
+    [formError, phoneCountry.iso, whatsappSameAsPhone],
+  );
+
+  const handleWhatsappChange = useCallback(
+    (nextCountry: CountryCallingCode, nextDigits: string) => {
+      if (nextCountry.iso !== waCountry.iso) {
+        waCountryManualRef.current = true;
+      }
+      setWaCountry(nextCountry);
+      setWaDigits(nextDigits);
+      setFormPublicWhatsapp(composeInternationalPhone(nextCountry, nextDigits));
+      if (formError) setFormError("");
+    },
+    [formError, waCountry.iso],
+  );
+
+  const handleSelectCountryFromPicker = useCallback(
+    (picked: CountryCallingCode) => {
+      if (countryPickerTarget === "phone") {
+        phoneCountryManualRef.current = true;
+        setPhoneCountry(picked);
+        const composed = composeInternationalPhone(picked, phoneDigits);
+        setFormPublicPhone(composed);
+        if (whatsappSameAsPhone) {
+          setWaCountry(picked);
+          setWaDigits(phoneDigits);
+          setFormPublicWhatsapp(composed);
+        } else if (!waDigits && !waCountryManualRef.current) {
+          setWaCountry(picked);
+        }
+      } else if (countryPickerTarget === "whatsapp") {
+        waCountryManualRef.current = true;
+        setWaCountry(picked);
+        setFormPublicWhatsapp(composeInternationalPhone(picked, waDigits));
+      } else if (countryPickerTarget === "address") {
+        setFormCountry(language === "en" ? picked.en : picked.es);
+        if (!phoneDigits && !phoneCountryManualRef.current) {
+          setPhoneCountry(picked);
+        }
+        if (!waDigits && !waCountryManualRef.current) {
+          setWaCountry(picked);
+        }
+      }
+    },
+    [
+      countryPickerTarget,
+      language,
+      phoneDigits,
+      waDigits,
+      whatsappSameAsPhone,
+    ],
+  );
+
+  const handlePhoneKeyboardNext = useCallback(() => {
+    Haptics.selectionAsync();
+    if (focusedPhoneField === "phone" && !whatsappSameAsPhone) {
+      formPublicWhatsappRef.current?.focus();
+    } else {
+      formPublicEmailRef.current?.focus();
+    }
+  }, [focusedPhoneField, whatsappSameAsPhone]);
+
+  const phoneErrorText =
+    (contactTouched.phone || attemptedSubmit) &&
+    formPublicPhone.trim().length > 0 &&
+    !isValidOptionalChurchPhone(formPublicPhone)
+      ? t.churchInvalidPhoneError
+      : null;
+
+  const waErrorText =
+    !whatsappSameAsPhone &&
+    (contactTouched.whatsapp || attemptedSubmit) &&
+    formPublicWhatsapp.trim().length > 0 &&
+    !isValidOptionalChurchPhone(formPublicWhatsapp)
+      ? t.churchInvalidPhoneError
+      : null;
+
+  const emailErrorText =
+    (contactTouched.email || attemptedSubmit) &&
+    formPublicEmail.trim().length > 0 &&
+    !isValidOptionalChurchEmail(formPublicEmail)
+      ? t.churchInvalidEmailError
+      : null;
+
+  const websiteErrorText =
+    (contactTouched.website || attemptedSubmit) &&
+    formPublicWebsite.trim().length > 0 &&
+    !isValidOptionalChurchWebsite(formPublicWebsite)
+      ? t.churchInvalidWebsiteError
+      : null;
 
   const handlePickPhotos = useCallback(
     async (source: "camera" | "library") => {
@@ -1836,6 +2038,29 @@ export default function ChurchesScreen() {
       setFormError(
         t.churchPhotoUrlMustStartWithHttps,
       );
+      return;
+    }
+    if (
+      !isValidOptionalChurchPhone(formPublicPhone) ||
+      !isValidOptionalChurchPhone(effectivePublicWhatsapp) ||
+      !isValidOptionalChurchEmail(formPublicEmail) ||
+      !isValidOptionalChurchWebsite(formPublicWebsite)
+    ) {
+      setAttemptedSubmit(true);
+      setSecContactOpen(true);
+      const msg = !isValidOptionalChurchPhone(formPublicPhone) ||
+        !isValidOptionalChurchPhone(effectivePublicWhatsapp)
+        ? t.churchInvalidPhoneError
+        : !isValidOptionalChurchEmail(formPublicEmail)
+          ? t.churchInvalidEmailError
+          : t.churchInvalidWebsiteError;
+      setFormError(msg);
+      if (sectionYRef.current.contact > 0) {
+        formScrollRef.current?.scrollTo({
+          y: Math.max(0, sectionYRef.current.contact - 12),
+          animated: true,
+        });
+      }
       return;
     }
     const finalPhotos = [...formPhotos];
@@ -5437,6 +5662,31 @@ export default function ChurchesScreen() {
                         returnKeyType="next"
                         blurOnSubmit={false}
                         onSubmitEditing={() => formPostalRef.current?.focus()}
+                        rightElement={
+                          <Pressable
+                            disabled={submitting}
+                            onPress={() => {
+                              Keyboard.dismiss();
+                              Haptics.selectionAsync();
+                              setCountryPickerTarget("address");
+                            }}
+                            hitSlop={8}
+                            accessibilityRole="button"
+                            accessibilityLabel={t.churchCountryPickerTitle}
+                            style={({ pressed }) => [
+                              styles.countryPickerTriggerBtn,
+                              pressed && { opacity: 0.55 },
+                            ]}
+                          >
+                            <AppMenuIcon
+                              ios="chevron.up.chevron.down"
+                              android="unfold-more"
+                              size={12}
+                              weight="semibold"
+                              color={mutedText}
+                            />
+                          </Pressable>
+                        }
                       />
                       <View
                         style={[
@@ -5654,11 +5904,11 @@ export default function ChurchesScreen() {
                                   Haptics.notificationAsync(
                                     Haptics.NotificationFeedbackType.Success,
                                   );
-                                  const nextPhone = formContact.trim();
-                                  setFormPublicPhone(nextPhone);
-                                  if (whatsappSameAsPhone) {
-                                    setFormPublicWhatsapp(nextPhone);
-                                  }
+                                  const parsed = parseStoredPhone(
+                                    formContact.trim(),
+                                    detectedFormCountry ?? phoneCountry,
+                                  );
+                                  handlePhoneChange(parsed.country, parsed.nationalDigits);
                                 }}
                                 style={({ pressed }) => [
                                   styles.useSubmittedPhoneBtn,
@@ -5691,19 +5941,26 @@ export default function ChurchesScreen() {
                           },
                         ]}
                       >
-                        <AnimatedField
-                          grouped
+                        <PhoneContactField
+                          ref={formPublicPhoneRef}
                           label={t.churchPublicPhoneLabel}
-                          value={formPublicPhone}
-                          onChangeText={(txt) => {
-                            setFormPublicPhone(txt);
-                            if (whatsappSameAsPhone) setFormPublicWhatsapp(txt);
+                          country={phoneCountry}
+                          nationalDigits={phoneDigits}
+                          onChangePhone={handlePhoneChange}
+                          onPressCountry={() => {
+                            Keyboard.dismiss();
+                            setCountryPickerTarget("phone");
                           }}
-                          placeholder={t.churchPublicPhonePlaceholder}
-                          maxLength={40}
-                          keyboardType="phone-pad"
-                          textContentType="telephoneNumber"
+                          errorText={phoneErrorText}
+                          inputAccessoryViewID="church-contact-phone-accessory"
+                          countryPickerA11yLabel={t.churchCountryCodeA11y}
+                          clearA11yLabel={t.churchClearFieldA11y}
                           editable={!submitting}
+                          onFocus={() => setFocusedPhoneField("phone")}
+                          onBlur={() => {
+                            setContactTouched((prev) => ({ ...prev, phone: true }));
+                            setFocusedPhoneField((cur) => (cur === "phone" ? null : cur));
+                          }}
                         />
 
                         <View
@@ -5731,7 +5988,13 @@ export default function ChurchesScreen() {
                             onValueChange={(next) => {
                               Haptics.selectionAsync();
                               setWhatsappSameAsPhone(next);
-                              if (next) setFormPublicWhatsapp(formPublicPhone);
+                              if (next) {
+                                setWaCountry(phoneCountry);
+                                setWaDigits(phoneDigits);
+                                setFormPublicWhatsapp(formPublicPhone);
+                              } else if (!waDigits) {
+                                setWaCountry(phoneCountry);
+                              }
                             }}
                             trackColor={{
                               false: isDarkMode ? "rgba(255,255,255,0.18)" : "rgba(23,18,17,0.16)",
@@ -5741,47 +6004,101 @@ export default function ChurchesScreen() {
                         </View>
 
                         {!whatsappSameAsPhone && (
-                          <AnimatedField
-                            grouped
+                          <PhoneContactField
+                            ref={formPublicWhatsappRef}
                             label={t.churchPublicWhatsappLabel}
-                            value={formPublicWhatsapp}
-                            onChangeText={setFormPublicWhatsapp}
-                            placeholder={t.churchPublicWhatsappPlaceholder}
-                            maxLength={40}
-                            keyboardType="phone-pad"
-                            textContentType="telephoneNumber"
+                            country={waCountry}
+                            nationalDigits={waDigits}
+                            onChangePhone={handleWhatsappChange}
+                            onPressCountry={() => {
+                              Keyboard.dismiss();
+                              setCountryPickerTarget("whatsapp");
+                            }}
+                            errorText={waErrorText}
+                            inputAccessoryViewID="church-contact-phone-accessory"
+                            countryPickerA11yLabel={t.churchCountryCodeA11y}
+                            clearA11yLabel={t.churchClearFieldA11y}
                             editable={!submitting}
+                            onFocus={() => setFocusedPhoneField("whatsapp")}
+                            onBlur={() => {
+                              setContactTouched((prev) => ({ ...prev, whatsapp: true }));
+                              setFocusedPhoneField((cur) => (cur === "whatsapp" ? null : cur));
+                            }}
                           />
                         )}
 
-                        <AnimatedField
-                          grouped
-                          label={t.churchPublicEmailLabel}
-                          value={formPublicEmail}
-                          onChangeText={setFormPublicEmail}
-                          placeholder={t.churchPublicEmailPlaceholder}
-                          maxLength={120}
-                          keyboardType="email-address"
-                          autoCapitalize="none"
-                          autoCorrect={false}
-                          textContentType="emailAddress"
-                          editable={!submitting}
-                        />
+                        <View>
+                          <AnimatedField
+                            ref={formPublicEmailRef}
+                            grouped
+                            isLast={Boolean(emailErrorText)}
+                            label={t.churchPublicEmailLabel}
+                            value={formPublicEmail}
+                            onChangeText={(txt) => {
+                              setFormPublicEmail(txt);
+                              if (formError) setFormError("");
+                            }}
+                            placeholder={t.churchPublicEmailPlaceholder}
+                            maxLength={120}
+                            error={Boolean(emailErrorText)}
+                            keyboardType="email-address"
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            textContentType="emailAddress"
+                            returnKeyType="next"
+                            blurOnSubmit={false}
+                            onSubmitEditing={() => formPublicWebsiteRef.current?.focus()}
+                            onBlur={() =>
+                              setContactTouched((prev) => ({ ...prev, email: true }))
+                            }
+                            editable={!submitting}
+                          />
+                          {emailErrorText ? (
+                            <View
+                              style={[
+                                styles.contactErrorRow,
+                                { borderBottomColor: formDivider },
+                              ]}
+                            >
+                              <Text style={styles.contactErrorText}>
+                                {emailErrorText}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
 
-                        <AnimatedField
-                          grouped
-                          isLast
-                          label={t.churchPublicWebsiteLabel}
-                          value={formPublicWebsite}
-                          onChangeText={setFormPublicWebsite}
-                          placeholder={t.churchPublicWebsitePlaceholder}
-                          maxLength={240}
-                          keyboardType="url"
-                          autoCapitalize="none"
-                          autoCorrect={false}
-                          textContentType="URL"
-                          editable={!submitting}
-                        />
+                        <View>
+                          <AnimatedField
+                            ref={formPublicWebsiteRef}
+                            grouped
+                            isLast
+                            label={t.churchPublicWebsiteLabel}
+                            value={formPublicWebsite}
+                            onChangeText={(txt) => {
+                              setFormPublicWebsite(txt);
+                              if (formError) setFormError("");
+                            }}
+                            placeholder={t.churchPublicWebsitePlaceholder}
+                            maxLength={240}
+                            error={Boolean(websiteErrorText)}
+                            keyboardType="url"
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            textContentType="URL"
+                            returnKeyType="done"
+                            onBlur={() =>
+                              setContactTouched((prev) => ({ ...prev, website: true }))
+                            }
+                            editable={!submitting}
+                          />
+                          {websiteErrorText ? (
+                            <View style={styles.contactErrorRowLast}>
+                              <Text style={styles.contactErrorText}>
+                                {websiteErrorText}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
                       </View>
                     </View>
                   )}
@@ -6017,6 +6334,89 @@ export default function ChurchesScreen() {
           <ActionToast
             toast={formToast}
             topOffset={Math.max(insets.top, 14) + 6}
+          />
+          {Platform.OS === "ios" && (
+            <InputAccessoryView nativeID="church-contact-phone-accessory">
+              <View
+                style={[
+                  styles.keyboardAccessoryBar,
+                  {
+                    backgroundColor: isDarkMode ? "#262524" : "#F3EFE8",
+                    borderTopColor: formDivider,
+                  },
+                ]}
+              >
+                <Pressable
+                  onPress={handlePhoneKeyboardNext}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.keyboardAccessoryBtn,
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: theme.onSurface,
+                      ...fonts.sansMedium,
+                      fontSize: 15,
+                    }}
+                  >
+                    {t.churchKeyboardNext}
+                  </Text>
+                </Pressable>
+                <View style={{ flex: 1 }} />
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    Keyboard.dismiss();
+                  }}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.keyboardAccessoryBtn,
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: theme.primary,
+                      ...fonts.sansSemiBold,
+                      fontSize: 15,
+                    }}
+                  >
+                    {t.churchKeyboardDone}
+                  </Text>
+                </Pressable>
+              </View>
+            </InputAccessoryView>
+          )}
+          <CountryPickerModal
+            visible={countryPickerTarget !== null}
+            mode={countryPickerTarget === "address" ? "country" : "dial"}
+            selectedIso={
+              countryPickerTarget === "whatsapp"
+                ? waCountry.iso
+                : countryPickerTarget === "address"
+                  ? detectedFormCountry?.iso ?? null
+                  : phoneCountry.iso
+            }
+            preferredIso={detectedFormCountry?.iso ?? null}
+            language={language === "en" ? "en" : "es"}
+            title={
+              countryPickerTarget === "address"
+                ? t.churchCountryPickerTitle
+                : t.churchCountryCodePickerTitle
+            }
+            searchPlaceholder={
+              countryPickerTarget === "address"
+                ? t.churchCountrySearchNamePlaceholder
+                : t.churchCountrySearchPlaceholder
+            }
+            suggestedLabel={t.churchCountrySuggestedSection}
+            allLabel={t.churchCountryAllSection}
+            emptyLabel={t.churchCountryNoResults}
+            closeLabel={t.close}
+            onSelect={handleSelectCountryFromPicker}
+            onClose={() => setCountryPickerTarget(null)}
           />
         </GestureHandlerRootView>
       </Modal>
@@ -7147,6 +7547,41 @@ const styles = StyleSheet.create({
   addressRowDivider: {
     height: StyleSheet.hairlineWidth,
     marginLeft: 14,
+  },
+  countryPickerTriggerBtn: {
+    width: 30,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  contactErrorRow: {
+    paddingLeft: 14,
+    paddingRight: 14,
+    paddingBottom: 8,
+    marginTop: -2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  contactErrorRowLast: {
+    paddingLeft: 14,
+    paddingRight: 14,
+    paddingBottom: 9,
+    marginTop: -2,
+  },
+  contactErrorText: {
+    ...fonts.sansMedium,
+    fontSize: 11.5,
+    color: "#D64545",
+  },
+  keyboardAccessoryBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: 44,
+    paddingHorizontal: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  keyboardAccessoryBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
   submitPrimaryBtn: {
     marginTop: 6,
