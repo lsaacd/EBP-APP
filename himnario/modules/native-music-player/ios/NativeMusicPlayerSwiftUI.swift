@@ -48,12 +48,12 @@ private extension View {
     }
   }
 
-  /// Soft rimless frosted circle for title actions (`Favorito`, `Compartir`, `En cola`).
+  /// Soft rimless frosted circle matching Dwell's exact 8.5% white matte circle (`♡`, `↑`, `≡`).
   func playerSoftCircle(active: Bool = false) -> some View {
     self
       .background(
         Circle()
-          .fill(active ? Color.white.opacity(0.22) : Color.white.opacity(0.105))
+          .fill(active ? Color.white.opacity(0.14) : Color.white.opacity(0.085))
       )
   }
 
@@ -1397,18 +1397,18 @@ internal struct NativeMusicPlayerRootView: View {
     let usableH = max(460, size.height - topPad - bottomPad)
     let errorReserve: CGFloat = model.playbackError != nil ? 52 : 0
     let showingLyrics = portraitShowLyrics && !model.lyricsStanzas.isEmpty
-    // Clean Dwell square cover proportion (~305pt on 393pt iPhone 16 Pro, up to 316pt on Pro Max)
+    // Exact Dwell square cover proportion (~326-338pt on iPhone 16 Pro / Pro Max)
     let artSide = min(
-      size.width - 72,
-      max(196, usableH - 454 - errorReserve),
-      316
+      size.width - 64,
+      max(196, usableH - 438 - errorReserve),
+      338
     )
 
     return VStack(spacing: 0) {
       // Dwell Top Bar: Untinted Liquid Glass ⌄ left · Borderless frosted Escuchar|Letra · Untinted Liquid Glass ••• right
       topBar(isLandscape: false)
         .padding(.top, topPad + 6)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
 
       if showingLyrics {
         // Inline Portrait Lyrics Stage directly inside the player (toggled via top pill or bottom Letra)
@@ -1428,37 +1428,37 @@ internal struct NativeMusicPlayerRootView: View {
         )
         .transition(.opacity)
 
-        Spacer(minLength: 20)
+        Spacer(minLength: 18)
       }
 
       VStack(spacing: 0) {
         errorBannerView()
 
-        // 1. Dwell Title Row: Marquee Title + Subtitle w/ inline #6 pill + 3 Larger SF Symbol Circles
+        // 1. Dwell Title Row: Marquee Title + Subtitle w/ inline #6 pill + Exact Dwell 3 Circles (Heart · Share · Queue)
         dwellTitleRow(compact: showingLyrics)
-          .padding(.horizontal, 24)
+          .padding(.horizontal, 18)
           .padding(.bottom, showingLyrics ? 12 : 16)
 
-        // 2. Clean 5pt Dwell Scrubber (0:00 · -4:59)
+        // 2. Clean 5pt Dwell Scrubber aligned flush with Title & 3 Circles
         NativeElasticScrubber(model: model, compact: showingLyrics)
-          .padding(.horizontal, 24)
+          .padding(.horizontal, 18)
           .padding(.bottom, showingLyrics ? 16 : 24)
 
         // 3. Larger Apple SF Symbol 5-Button Transport Row (1× · ⏮ · ▶/⏸ · ⏭ · ☾ Sleep Timer)
         dwellTransportRow(compact: showingLyrics)
-          .padding(.horizontal, 22)
+          .padding(.horizontal, 18)
           .padding(.bottom, showingLyrics ? 14 : 26)
 
         // 4. Exactly 2 Symmetric Borderless Dwell Pills (Me gusta · Lista)
         if !showingLyrics {
           dwellActionPillsRow()
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
 
-        // 5. Larger 25pt Apple SF Symbol 4-Column Bottom Dock (Repetir · AirPlay · Opciones · Letra)
+        // 5. Larger 25pt Light Apple SF Symbol 4-Column Bottom Dock (Repetir · AirPlay · Opciones · Letra)
         dwellBottomDock(compact: showingLyrics)
-          .padding(.horizontal, 12)
+          .padding(.horizontal, 10)
       }
       .padding(.bottom, bottomPad + 6)
     }
@@ -1477,10 +1477,10 @@ internal struct NativeMusicPlayerRootView: View {
         }
       } label: {
         Text(model.labels.listen)
-          .font(.system(size: 14.5, weight: showingLyrics ? .medium : .semibold))
+          .font(.system(size: 13.5, weight: showingLyrics ? .medium : .semibold))
           .foregroundColor(showingLyrics ? .white.opacity(0.76) : .white)
-          .padding(.horizontal, 20)
-          .frame(height: 28)
+          .padding(.horizontal, 18)
+          .frame(height: 25)
           .background(
             Capsule()
               .fill(showingLyrics ? Color.clear : Color.white.opacity(0.26))
@@ -1500,10 +1500,10 @@ internal struct NativeMusicPlayerRootView: View {
         }
       } label: {
         Text(model.labels.read)
-          .font(.system(size: 14.5, weight: showingLyrics ? .semibold : .medium))
+          .font(.system(size: 13.5, weight: showingLyrics ? .semibold : .medium))
           .foregroundColor(showingLyrics ? .white : .white.opacity(0.76))
-          .padding(.horizontal, 20)
-          .frame(height: 28)
+          .padding(.horizontal, 18)
+          .frame(height: 25)
           .background(
             Capsule()
               .fill(showingLyrics ? Color.white.opacity(0.26) : Color.clear)
@@ -1512,7 +1512,7 @@ internal struct NativeMusicPlayerRootView: View {
       }
       .buttonStyle(.plain)
     }
-    .padding(3)
+    .padding(2.5)
     .background(
       Capsule()
         .fill(Color.white.opacity(0.11))
@@ -1566,7 +1566,7 @@ internal struct NativeMusicPlayerRootView: View {
 
       Spacer(minLength: 6)
 
-      // Exact Dwell 3 Larger Apple SF Symbol Circles: Favorite · Share · Queue
+      // Exact Dwell 3 Circles: 36x36pt matte 8.5% white circles, 9pt gap, large 19.5pt .light Apple SF Symbols (heart · square.and.arrow.up · list.bullet)
       HStack(spacing: 9) {
         Button {
           if model.isFavorite {
@@ -1576,11 +1576,11 @@ internal struct NativeMusicPlayerRootView: View {
           }
           model.onToggleFavorite?()
         } label: {
-          Image(systemName: model.isFavorite ? "bookmark.fill" : "bookmark")
-            .font(.system(size: 18.5, weight: .regular))
-            .foregroundColor(model.isFavorite ? .white : .white.opacity(0.68))
+          Image(systemName: model.isFavorite ? "heart.fill" : "heart")
+            .font(.system(size: 19.5, weight: .light))
+            .foregroundColor(model.isFavorite ? .white.opacity(0.88) : .white.opacity(0.48))
             .playerBounceSymbol(value: model.isFavorite)
-            .frame(width: 38, height: 38)
+            .frame(width: 36, height: 36)
             .playerSoftCircle(active: model.isFavorite)
         }
         .buttonStyle(.plain)
@@ -1591,9 +1591,10 @@ internal struct NativeMusicPlayerRootView: View {
           model.onShare?()
         } label: {
           Image(systemName: "square.and.arrow.up")
-            .font(.system(size: 18.5, weight: .regular))
-            .foregroundColor(.white.opacity(0.68))
-            .frame(width: 38, height: 38)
+            .font(.system(size: 19.5, weight: .light))
+            .foregroundColor(.white.opacity(0.48))
+            .offset(y: -1.5)
+            .frame(width: 36, height: 36)
             .playerSoftCircle()
         }
         .buttonStyle(.plain)
@@ -1604,9 +1605,9 @@ internal struct NativeMusicPlayerRootView: View {
           showQueueSheet = true
         } label: {
           Image(systemName: "list.bullet")
-            .font(.system(size: 18.5, weight: .regular))
-            .foregroundColor(.white.opacity(0.68))
-            .frame(width: 38, height: 38)
+            .font(.system(size: 19.5, weight: .light))
+            .foregroundColor(.white.opacity(0.48))
+            .frame(width: 36, height: 36)
             .playerSoftCircle()
         }
         .buttonStyle(.plain)
@@ -1617,7 +1618,7 @@ internal struct NativeMusicPlayerRootView: View {
 
   private func dwellTransportRow(compact: Bool) -> some View {
     let playGlyph: CGFloat = compact ? 40 : 48
-    let skipGlyph: CGFloat = compact ? 24 : 29
+    let skipGlyph: CGFloat = compact ? 23 : 27
     let speedActive = abs(model.playbackRate - 1.0) >= 0.01
     let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
 
@@ -1878,7 +1879,7 @@ internal struct NativeMusicPlayerRootView: View {
 
         Text(model.labels.airPlay)
           .font(.system(size: labelSize, weight: .regular))
-          .foregroundColor(.white.opacity(0.56))
+          .foregroundColor(.white.opacity(0.50))
           .lineLimit(1)
           .minimumScaleFactor(0.85)
       }
@@ -1888,7 +1889,7 @@ internal struct NativeMusicPlayerRootView: View {
         NativeAirPlayPickerView(
           label: model.labels.airPlay,
           iconSize: airPlayIconSize,
-          tintAlpha: 0.64,
+          tintAlpha: 0.54,
           pinTopOffset: 4 + (iconBoxHeight - airPlayIconSize) * 0.5
         )
       )
@@ -1988,13 +1989,13 @@ internal struct NativeMusicPlayerRootView: View {
   ) -> some View {
     VStack(spacing: 6) {
       Image(systemName: icon)
-        .font(.system(size: iconSize, weight: .regular))
-        .foregroundColor(active ? .white : .white.opacity(0.62))
+        .font(.system(size: iconSize, weight: .light))
+        .foregroundColor(active ? .white : .white.opacity(0.52))
         .frame(height: iconSize + 4)
 
       Text(label)
         .font(.system(size: labelSize, weight: active ? .semibold : .regular).monospacedDigit())
-        .foregroundColor(active ? .white : .white.opacity(0.56))
+        .foregroundColor(active ? .white : .white.opacity(0.50))
         .lineLimit(1)
         .minimumScaleFactor(0.85)
     }
@@ -2237,9 +2238,9 @@ internal struct NativeMusicPlayerRootView: View {
           }
           model.onToggleFavorite?()
         } label: {
-          Image(systemName: model.isFavorite ? "bookmark.fill" : "bookmark")
-            .font(.system(size: 13.5, weight: .regular))
-            .foregroundColor(model.isFavorite ? .white.opacity(0.95) : .white.opacity(0.62))
+          Image(systemName: model.isFavorite ? "heart.fill" : "heart")
+            .font(.system(size: 16.5, weight: .light))
+            .foregroundColor(model.isFavorite ? .white.opacity(0.88) : .white.opacity(0.50))
             .playerBounceSymbol(value: model.isFavorite)
             .frame(width: 32, height: 32)
             .playerSoftCircle(active: model.isFavorite)
@@ -2252,8 +2253,9 @@ internal struct NativeMusicPlayerRootView: View {
           model.onShare?()
         } label: {
           Image(systemName: "square.and.arrow.up")
-            .font(.system(size: 13.5, weight: .regular))
-            .foregroundColor(.white.opacity(0.62))
+            .font(.system(size: 16.5, weight: .light))
+            .foregroundColor(.white.opacity(0.50))
+            .offset(y: -1)
             .frame(width: 32, height: 32)
             .playerSoftCircle()
         }
@@ -2487,7 +2489,7 @@ internal struct NativeMusicPlayerRootView: View {
           model.onDismiss?()
         } label: {
           Image(systemName: "chevron.down")
-            .font(.system(size: glyphSize, weight: .regular))
+            .font(.system(size: glyphSize, weight: .light))
             .foregroundColor(.white.opacity(0.95))
             .frame(width: circleSize, height: circleSize)
             .playerTopGlassCircle()
