@@ -135,7 +135,7 @@ import { nativePlayer } from '../audio/native-player';
 // ─────────────────────────────────────────────────────────────
 
 const DEFAULT_COVER = require('../assets/images/EBP_HYMN_COVER.png');
-const NATIVE_CREST_ART = require('../assets/images/EBP-LOGO1.png');
+const NATIVE_LEATHER_COVER = require('../assets/images/hymnal-leather-cover.jpg');
 // On iOS, omitting fontFamily (undefined) resolves to genuine Apple SF Pro with optical sizing.
 // On Android, 'sans-serif' resolves to native Roboto.
 const SYSTEM_FONT = Platform.OS === 'ios' ? undefined : 'sans-serif';
@@ -1133,12 +1133,12 @@ function MusicPlayerInner({
   const [resolvedCoverUri, setResolvedCoverUri] = useState<string | null>(null);
   const [nativeProgress, setNativeProgress] = useState({ position: 0, duration: 0 });
 
-  // Resolve local transparent crest URI once for the native SwiftUI MusicPlayer editorial artwork card
+  // Resolve local burgundy leather hymnal cover URI once for the native SwiftUI MusicPlayer
   useEffect(() => {
     if (!useNativeSwiftUIPlayer) return;
     let cancelled = false;
     try {
-      const asset = Asset.fromModule(NATIVE_CREST_ART);
+      const asset = Asset.fromModule(NATIVE_LEATHER_COVER);
       if (asset.localUri) {
         setResolvedCoverUri(asset.localUri);
       } else {
@@ -1659,6 +1659,8 @@ function MusicPlayerInner({
       openFullReader: t.playerOpenFullReader,
       volume: t.playerVolume,
       queueTitle: t.playerQueueTitle,
+      nowPlayingSection: t.playerNowPlayingTitle,
+      upNextSection: t.playerUpNextTitle,
       queueCountTemplate: t.playerQueueCount,
       playlistShort: t.playerPlaylistShort,
       commentShort: t.playerCommentShort,

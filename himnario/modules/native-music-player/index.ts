@@ -28,6 +28,8 @@ export interface NativePlayerLabels {
   openFullReader?: string;
   volume?: string;
   queueTitle: string;
+  nowPlayingSection?: string;
+  upNextSection?: string;
   queueCountTemplate: string;
   playlistShort: string;
   commentShort: string;

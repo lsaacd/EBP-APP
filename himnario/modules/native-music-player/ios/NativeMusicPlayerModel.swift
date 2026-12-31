@@ -28,6 +28,8 @@ internal struct NativePlayerLabels: Equatable {
   var openFullReader: String = "Abrir lectura"
   var volume: String = "Volumen"
   var queueTitle: String = "En cola"
+  var nowPlayingSection: String = "Ahora suena"
+  var upNextSection: String = "A continuación"
   var queueCountTemplate: String = "{n} himnos"
   var playlistShort: String = "Lista"
   var commentShort: String = "Comentar"

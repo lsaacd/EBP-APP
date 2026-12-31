@@ -27,6 +27,8 @@ internal struct NativePlayerLabelsRecord: Record {
   @Field var openFullReader: String = "Abrir lectura"
   @Field var volume: String = "Volumen"
   @Field var queueTitle: String = "En cola"
+  @Field var nowPlayingSection: String = "Ahora suena"
+  @Field var upNextSection: String = "A continuación"
   @Field var queueCountTemplate: String = "{n} himnos"
   @Field var playlistShort: String = "Lista"
   @Field var commentShort: String = "Comentar"
@@ -244,6 +246,8 @@ public final class NativeMusicPlayerModule: Module {
           openFullReader: rec.openFullReader,
           volume: rec.volume,
           queueTitle: rec.queueTitle,
+          nowPlayingSection: rec.nowPlayingSection,
+          upNextSection: rec.upNextSection,
           queueCountTemplate: rec.queueCountTemplate,
           playlistShort: rec.playlistShort,
           commentShort: rec.commentShort,
