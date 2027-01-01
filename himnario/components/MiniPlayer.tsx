@@ -1028,8 +1028,8 @@ export default function MiniPlayer({
           ]}
         >
           <GlassSurface
-            stableBackdrop
-            intensity={88}
+            glassEffectStyle="regular"
+            intensity={70}
             tonalColor={isDarkMode ? '#1C191A' : '#FFFFFF'}
             style={[
               styles.menuCard,
@@ -1315,13 +1315,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   menuCard: {
-    minWidth: 232,
-    maxWidth: 300,
-    borderRadius: 20,
+    minWidth: 248,
+    maxWidth: 312,
+    borderRadius: 22,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    paddingVertical: 4,
+    paddingVertical: 6,
     shadowColor: '#000',
     shadowOpacity: 0.22,
     shadowRadius: 18,
@@ -1351,14 +1351,17 @@ const styles = StyleSheet.create({
     marginVertical: 3,
   },
   menuRow: {
-    minHeight: 42,
-    paddingHorizontal: 14,
+    minHeight: 46,
+    marginHorizontal: 6,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 12,
   },
   menuRowLabel: {
     ...fonts.sansMedium,
-    fontSize: 15,
+    fontSize: 15.5,
   },
 });

@@ -197,6 +197,10 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(toastCapsule,/ios="xmark"/,'ToastCapsule must expose Oyelo-style xmark dismiss button');
   const toastUtil=fs.readFileSync(path.resolve(__dirname,'..','himnario/utils/toast.ts'),'utf8');
   assert.match(toastUtil,/onDismiss:\s*dismissCurrentToast/,'Toast helpers must wire xmark dismiss to sonner-native toast.dismiss');
+  const modSrc=fs.readFileSync(path.resolve(__dirname,'..','himnario/components/CommunityModeration.tsx'),'utf8');
+  assert.match(modSrc,/<ToastCapsule/,'CommunityModeration must use shared Liquid Glass ToastCapsule');
+  const profileSrc=fs.readFileSync(path.resolve(__dirname,'..','himnario/components/CommunityProfile.tsx'),'utf8');
+  assert.match(profileSrc,/<ToastCapsule/,'CommunityProfile must use shared Liquid Glass ToastCapsule');
   const tabsLayout=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/(tabs)/_layout.tsx'),'utf8');
   assert.match(tabsLayout,/NativeTabs\.BottomAccessory/);
   const rootLayout=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/_layout.tsx'),'utf8');

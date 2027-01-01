@@ -222,6 +222,7 @@ test('ThemeContext, CustomizeReadingSheet, TextSizeSheet, and Hymn Reader wire b
   assert.match(textSizeSrc, /landscapeQuickControlsNode/, 'Landscape TextSizeSheet must include quick bold/layout/repeat personalization strip');
   assert.match(textSizeSrc, /handleSelectLayoutPreset/, 'Landscape quick layout selector must wire Centrado/Bloque/Himnario presets');
   assert.match(textSizeSrc, /handleCycleRepeatMark/, 'Landscape quick repeat-mark toggle must cycle /:/, //, and ::');
+  assert.match(textSizeSrc, /handleMarginSliderChange/, 'Landscape middle pane must include live Márgenes slider between Tamaño and Interlineado');
 
   const webLibSrc = fs.readFileSync(
     path.join(__dirname, '..', 'docs/js/library.js'),

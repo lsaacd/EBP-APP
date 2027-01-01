@@ -21,6 +21,7 @@ import { useApprovedChoirs } from "../utils/choirsStore";
 import * as Haptics from "../utils/haptics";
 import { AnimatedField } from "./AnimatedField";
 import AppMenuIcon from "./AppMenuIcon";
+import ToastCapsule from "./ToastCapsule";
 import { getExpoSwiftUI } from "../utils/expoSwiftUI";
 import { fonts } from "../theme/theme";
 type Report = {
@@ -602,34 +603,12 @@ export default function CommunityModeration({
           {tab === "choirs" && (
             <>
               {!!modToast && (
-                <View
-                  style={[
-                    styles.modToastBanner,
-                    {
-                      backgroundColor: isDarkMode ? "#F8F5F0" : "#1C1C1E",
-                      borderColor: isDarkMode
-                        ? "rgba(255,255,255,0.82)"
-                        : "rgba(255,255,255,0.10)",
-                    },
-                  ]}
-                >
-                  <AppMenuIcon
-                    ios="checkmark.circle.fill"
-                    android="check-circle"
-                    color={isDarkMode ? "#248A3D" : "#30D158"}
-                    size={20}
-                  />
-                  <Text
-                    style={{
-                      color: isDarkMode ? "#141212" : "#FFFFFF",
-                      ...fonts.sansSemiBold,
-                      fontSize: 15,
-                      flex: 1,
-                    }}
-                  >
-                    {modToast}
-                  </Text>
-                </View>
+                <ToastCapsule
+                  variant="success"
+                  message={modToast}
+                  horizontalInset={0}
+                  onDismiss={() => setModToast(null)}
+                />
               )}
 
               <View
@@ -1427,17 +1406,6 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
-  },
-  modToastBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 52,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 15,
-    borderCurve: "continuous",
-    borderWidth: StyleSheet.hairlineWidth,
   },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

@@ -45,7 +45,9 @@ import {
   DEFAULT_READER_VERSE_NUMBER_STYLE,
   DEFAULT_READER_WORD_SPACING,
   MAX_LINE_HEIGHT_MULTIPLIER,
+  MAX_READER_MARGIN_OFFSET,
   MIN_LINE_HEIGHT_MULTIPLIER,
+  MIN_READER_MARGIN_OFFSET,
   type ReaderFontStyle,
   useTheme,
 } from '../theme/ThemeContext';
@@ -170,6 +172,7 @@ export default function TextSizeSheet({
     readerLetterSpacing,
     readerWordSpacing,
     readerMarginOffset,
+    setReaderMarginOffset,
     readerTextAlign,
     setReaderTextAlign,
     readerAutoFitWidth,
@@ -199,6 +202,7 @@ export default function TextSizeSheet({
   const inputText = draftPx ?? String(currentPx);
   const lastHapticPx = useRef(currentPx);
   const lastHapticLeading = useRef(Math.round(lineHeightMultiplier * 20));
+  const lastHapticMargin = useRef(readerMarginOffset);
   const lastHapticBrightnessDecade = useRef<number | null>(null);
   const [brightnessPct, setBrightnessPct] = useState<number | null>(null);
   const [brightnessOverridden, setBrightnessOverridden] = useState(() =>
@@ -254,6 +258,26 @@ export default function TextSizeSheet({
       setLineHeightMultiplier(clamped);
     },
     [isIOS, setLineHeightMultiplier],
+  );
+
+  const applyMargin = useCallback(
+    (nextVal: number, withHaptic = true) => {
+      const clamped = Math.min(
+        MAX_READER_MARGIN_OFFSET,
+        Math.max(MIN_READER_MARGIN_OFFSET, Math.round(nextVal)),
+      );
+      if (withHaptic && clamped !== lastHapticMargin.current) {
+        lastHapticMargin.current = clamped;
+        if (isIOS) {
+          Haptics.selectionAsync().catch(() => {});
+        }
+      }
+      if (!readerCustomLayout) {
+        setReaderCustomLayout(true);
+      }
+      setReaderMarginOffset(clamped);
+    },
+    [isIOS, readerCustomLayout, setReaderCustomLayout, setReaderMarginOffset],
   );
 
   const applyBrightness = useCallback(
@@ -567,6 +591,7 @@ export default function TextSizeSheet({
   const handleResetAll = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setDraftPx(null);
+    lastHapticMargin.current = DEFAULT_READER_MARGIN_OFFSET;
     resetReaderTypography();
     if (brightnessOverridden) {
       setBrightnessOverridden(false);
@@ -596,6 +621,10 @@ export default function TextSizeSheet({
   const handleSizeSliderChange = useCallback(
     (val: number) => applyPx(val, true),
     [applyPx],
+  );
+  const handleMarginSliderChange = useCallback(
+    (val: number) => applyMargin(val, true),
+    [applyMargin],
   );
   // DialRuler and BrightnessPillBar handle their own velocity/decade haptics
   const handleLeadingRulerChange = useCallback(
@@ -843,11 +872,21 @@ export default function TextSizeSheet({
     </Pressable>
   ) : null;
 
+  const effectiveMarginPct = readerCustomLayout ? readerMarginOffset : 0;
+  const isDefaultMargin = effectiveMarginPct === 0;
+  const canDecreaseMargin = effectiveMarginPct > MIN_READER_MARGIN_OFFSET;
+  const canIncreaseMargin = effectiveMarginPct < MAX_READER_MARGIN_OFFSET;
+  const marginsRowLabel =
+    t.customizeMarginsLabel.charAt(0).toUpperCase() +
+    t.customizeMarginsLabel.slice(1).toLowerCase();
+  const marginValueLabel =
+    effectiveMarginPct > 0 ? `+${effectiveMarginPct}%` : `${effectiveMarginPct}%`;
+
   const slidersStackNode = (
     <>
       {/* 1. Font Size (`Tamaño`) */}
       <View style={[styles.rowBlock, isCompactLandscape && styles.rowBlockLandscape]}>
-        <View style={styles.rowHeader}>
+        <View style={[styles.rowHeader, isCompactLandscape && styles.rowHeaderLandscape]}>
           <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
             {t.textTabSize}
           </Text>
@@ -901,7 +940,7 @@ export default function TextSizeSheet({
           </View>
         </View>
 
-        <View style={styles.sliderRow}>
+        <View style={[styles.sliderRow, isCompactLandscape && styles.sliderRowLandscape]}>
           <TouchableOpacity
             style={[styles.flankBtn, { opacity: currentPx <= MIN_PX ? 0.3 : 1 }]}
             disabled={currentPx <= MIN_PX}
@@ -960,11 +999,104 @@ export default function TextSizeSheet({
         </View>
       </View>
 
+      {isCompactLandscape ? (
+        <>
+          <View style={[styles.divider, { backgroundColor: dividerColor }]} />
+
+          {/* 1b. Side Margins (`Márgenes`, landscape quick control filling middle column cleanly) */}
+          <View style={[styles.rowBlock, styles.rowBlockLandscape]}>
+            <View style={[styles.rowHeader, styles.rowHeaderLandscape]}>
+              <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
+                {marginsRowLabel}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  if (isDefaultMargin) return;
+                  Haptics.haptic.selection();
+                  lastHapticMargin.current = DEFAULT_READER_MARGIN_OFFSET;
+                  setReaderMarginOffset(DEFAULT_READER_MARGIN_OFFSET);
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t.textSizeReset}
+              >
+                <Text
+                  style={[
+                    styles.rowValue,
+                    { color: isDefaultMargin ? theme.onSurface : accentColor },
+                  ]}
+                >
+                  {marginValueLabel}
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={[styles.sliderRow, styles.sliderRowLandscape]}>
+              <TouchableOpacity
+                style={[styles.flankBtn, { opacity: canDecreaseMargin ? 1 : 0.3 }]}
+                disabled={!canDecreaseMargin}
+                activeOpacity={0.6}
+                hitSlop={8}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  applyMargin(effectiveMarginPct - 1, false);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${marginsRowLabel} -`}
+              >
+                <AppMenuIcon
+                  ios="minus"
+                  android="remove"
+                  color={iconMuted}
+                  size={15}
+                  containerSize={16}
+                  weight="semibold"
+                />
+              </TouchableOpacity>
+
+              <LiquidGlassSlider
+                value={effectiveMarginPct}
+                min={MIN_READER_MARGIN_OFFSET}
+                max={MAX_READER_MARGIN_OFFSET}
+                step={1}
+                onChange={handleMarginSliderChange}
+                scheme={scheme}
+                accentColor={accentColor}
+                trackMaxTint={trackMaxTint}
+                isIOS={isIOS}
+              />
+
+              <TouchableOpacity
+                style={[styles.flankBtn, { opacity: canIncreaseMargin ? 1 : 0.3 }]}
+                disabled={!canIncreaseMargin}
+                activeOpacity={0.6}
+                hitSlop={8}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  applyMargin(effectiveMarginPct + 1, false);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${marginsRowLabel} +`}
+              >
+                <AppMenuIcon
+                  ios="plus"
+                  android="add"
+                  color={accentColor}
+                  size={15}
+                  containerSize={16}
+                  weight="semibold"
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </>
+      ) : null}
+
       <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
       {/* 2. Line Spacing (`Interlineado`) — Strictly horizontal tactile magnifying DialRuler */}
       <View style={[styles.rowBlock, isCompactLandscape && styles.rowBlockLandscape]}>
-        <View style={styles.rowHeader}>
+        <View style={[styles.rowHeader, isCompactLandscape && styles.rowHeaderLandscape]}>
           <Text style={[styles.rowLabel, { color: labelMuted }]} numberOfLines={1}>
             {t.lineSpacingTitle}
           </Text>
@@ -1392,7 +1524,7 @@ const styles = StyleSheet.create({
   landscapeMidPane: {
     flex: 1.12,
     minWidth: 0,
-    gap: 8,
+    gap: 5,
     justifyContent: 'space-between',
   },
   landscapeFontGrid: {
@@ -1541,7 +1673,7 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   rowBlockLandscape: {
-    gap: 4,
+    gap: 2,
   },
   rowHeader: {
     flexDirection: 'row',
@@ -1549,6 +1681,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 2,
     minHeight: 20,
+  },
+  rowHeaderLandscape: {
+    minHeight: 18,
   },
   rowLabel: {
     ...fonts.sansMedium,
@@ -1584,6 +1719,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     minHeight: 32,
+  },
+  sliderRowLandscape: {
+    minHeight: 28,
   },
   flankBtn: {
     width: 26,

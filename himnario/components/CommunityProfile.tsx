@@ -29,6 +29,7 @@ import CommunityModeration from "./CommunityModeration";
 import AppMenuIcon from "./AppMenuIcon";
 import { AnimatedField } from "./AnimatedField";
 import type { ActionToastMessage } from "./ActionToast";
+import ToastCapsule from "./ToastCapsule";
 
 const COUNTRY_OPTIONS: { id: string; es: string; en: string }[] = [
   { id: "us", es: "Estados Unidos", en: "United States" },
@@ -527,46 +528,14 @@ export default function CommunityProfile({
     return (
       <View style={{ gap: 12 }}>
         {choirToast && (field === "choir" || field === "ministry") && (
-          <View
-            style={[
-              styles.inlineToastPill,
-              {
-                backgroundColor: isDarkMode ? "#F8F5F0" : "#1C1C1E",
-                borderColor: isDarkMode
-                  ? "rgba(255,255,255,0.82)"
-                  : "rgba(255,255,255,0.10)",
-              },
-            ]}
-          >
-            <AppMenuIcon
-              ios="checkmark.circle.fill"
-              android="check-circle"
-              color={isDarkMode ? "#248A3D" : "#30D158"}
-              size={20}
-            />
-            <View style={{ flex: 1 }}>
-              <Text
-                style={{
-                  color: isDarkMode ? "#141212" : "#FFFFFF",
-                  ...fonts.sansSemiBold,
-                  fontSize: 15,
-                }}
-              >
-                {choirToast.title}
-              </Text>
-              {!!choirToast.subtitle && (
-                <Text
-                  style={{
-                    color: isDarkMode ? "#5A5550" : "rgba(235,235,245,0.72)",
-                    ...fonts.sansRegular,
-                    fontSize: 13.5,
-                  }}
-                >
-                  {choirToast.subtitle}
-                </Text>
-              )}
-            </View>
-          </View>
+          <ToastCapsule
+            variant="success"
+            message={choirToast.title}
+            description={choirToast.subtitle}
+            toastKey={choirToast.id}
+            horizontalInset={0}
+            onDismiss={() => setChoirToast(null)}
+          />
         )}
 
         <Text
@@ -2299,17 +2268,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-  },
-  inlineToastPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    minHeight: 54,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 15,
-    borderCurve: "continuous",
-    borderWidth: StyleSheet.hairlineWidth,
   },
   suggestChoirCard: {
     flexDirection: "row",

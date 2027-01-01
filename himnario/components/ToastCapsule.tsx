@@ -70,7 +70,7 @@ export default function ToastCapsule({
   description,
   toastKey = 0,
   iconOverride,
-  horizontalInset = Platform.OS === 'ios' ? 20 : 14,
+  horizontalInset = Platform.OS === 'ios' ? 16 : 12,
   onDismiss,
   swipeToDismiss = false,
   action,
@@ -217,7 +217,7 @@ export default function ToastCapsule({
         ios: iconOverride.ios,
         android: iconOverride.android,
         color: iconOverride.color ?? (isDarkMode ? '#FDF9F2' : '#6E1619'),
-        size: 17,
+        size: 19,
       };
     }
     if (hasAction) return null;
@@ -226,7 +226,7 @@ export default function ToastCapsule({
         ios: 'exclamationmark.circle.fill' as const,
         android: 'error' as const,
         color: isDarkMode ? '#FF6961' : '#C62828',
-        size: 17,
+        size: 19,
       };
     }
     if (variant === 'info') {
@@ -234,7 +234,7 @@ export default function ToastCapsule({
         ios: 'info.circle' as const,
         android: 'info' as const,
         color: secondaryInk,
-        size: 16,
+        size: 18,
       };
     }
     if (variant === 'success') {
@@ -242,7 +242,7 @@ export default function ToastCapsule({
         ios: 'checkmark' as const,
         android: 'check' as const,
         color: isDarkMode ? '#FFFFFF' : '#6E1619',
-        size: 15,
+        size: 17,
       };
     }
     return null;
@@ -282,8 +282,8 @@ export default function ToastCapsule({
           styles.capsule,
           !isIOS && { borderColor: fallbackBorder },
           {
-            paddingLeft: leadingIcon ? 15 : 19,
-            paddingRight: showDismiss ? 10 : hasAction ? 16 : 19,
+            paddingLeft: leadingIcon ? 17 : 21,
+            paddingRight: showDismiss ? 12 : hasAction ? 18 : 21,
           },
         ]}
       >
@@ -294,7 +294,7 @@ export default function ToastCapsule({
                 ios={leadingIcon.ios}
                 android={leadingIcon.android}
                 size={leadingIcon.size}
-                containerSize={20}
+                containerSize={22}
                 weight="semibold"
                 color={leadingIcon.color}
               />
@@ -352,8 +352,8 @@ export default function ToastCapsule({
                   <AppMenuIcon
                     ios="xmark"
                     android="close"
-                    size={13}
-                    containerSize={16}
+                    size={14.5}
+                    containerSize={18}
                     weight="semibold"
                     color={dismissInk}
                   />
@@ -387,12 +387,12 @@ const styles = StyleSheet.create({
   },
   capsuleWrap: {
     width: '100%',
-    maxWidth: 480,
+    maxWidth: 520,
     ...Platform.select({
       ios: {
         shadowColor: '#000000',
-        shadowRadius: 14,
-        shadowOffset: { width: 0, height: 5 },
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 6 },
       },
       android: {
         elevation: 6,
@@ -401,16 +401,16 @@ const styles = StyleSheet.create({
   },
   capsule: {
     width: '100%',
-    minHeight: 50,
-    borderRadius: 25,
+    minHeight: 58,
+    borderRadius: 29,
     borderCurve: 'continuous',
-    paddingVertical: 9,
+    paddingVertical: 12,
     justifyContent: 'center',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 11,
   },
   iconWrap: {
     alignItems: 'center',
@@ -424,37 +424,37 @@ const styles = StyleSheet.create({
   },
   messageText: {
     ...fonts.sansMedium,
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 16,
+    lineHeight: 21,
     letterSpacing: -0.2,
   },
   descriptionInline: {
     ...fonts.sansRegular,
-    fontSize: 14.5,
-    lineHeight: 20,
+    fontSize: 15.5,
+    lineHeight: 21,
     letterSpacing: -0.15,
   },
   trailingGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     flexShrink: 0,
   },
   actionBtn: {
-    minHeight: 32,
-    paddingHorizontal: 6,
+    minHeight: 36,
+    paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionLabel: {
     ...fonts.sansBold,
-    fontSize: 15,
+    fontSize: 16,
     letterSpacing: -0.15,
   },
   dismissBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },

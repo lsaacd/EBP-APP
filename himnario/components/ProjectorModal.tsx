@@ -1183,12 +1183,18 @@ export default function ProjectorModal({
             </Animated.View>
           ) : null}
 
-          {/* Tap Hint Toast when entering pure lyrics mode */}
+          {/* Tap Hint Liquid Glass Toast when entering pure lyrics mode */}
           {showTapHint ? (
             <View style={[styles.tapHintWrap, { bottom: bottomPad + 42 }]} pointerEvents="none">
-              <View style={[styles.tapHintPill, { backgroundColor: palette.glassTonal, borderColor: palette.border }]}>
+              <GlassSurface
+                forceDark={palette.dark}
+                glassEffectStyle="regular"
+                intensity={65}
+                tonalColor={palette.glassTonal}
+                style={[styles.tapHintPill, { borderColor: palette.border }]}
+              >
                 <Text style={[styles.tapHintText, { color: palette.fg }]}>{t.projectorTapHint}</Text>
-              </View>
+              </GlassSurface>
             </View>
           ) : null}
 
@@ -2829,14 +2835,19 @@ const styles = StyleSheet.create({
     zIndex: 15,
   },
   tapHintPill: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 999,
+    minHeight: 46,
+    paddingHorizontal: 22,
+    paddingVertical: 11,
+    borderRadius: 23,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tapHintText: {
-    ...fonts.sansSemiBold,
-    fontSize: 12,
+    ...fonts.sansMedium,
+    fontSize: 15,
+    letterSpacing: -0.15,
   },
   toolbarWrap: {
     position: 'absolute',
