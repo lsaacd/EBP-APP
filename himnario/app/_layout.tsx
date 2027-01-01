@@ -798,8 +798,8 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
       {/* ── Apple App Intents (Siri, Shortcuts, Spotlight) root dispatcher & catalog sync ── */}
       <AppIntentHandler />
 
-      {/* ── Global Single-Slot Bottom High-Contrast Snackbar Host (`sonner-native`) ── */}
-      {/* Clears floating bottom tab bar (and shifts smoothly above MiniPlayer when active) */}
+      {/* ── Global Single-Slot Bottom Liquid Glass Capsule Host (`sonner-native`, Oyelo-inspired) ── */}
+      {/* Clears floating bottom tab bar and stacks 8pt above MiniPlayer capsule when active */}
       <Toaster
         theme={isDarkMode ? 'dark' : 'light'}
         position="bottom-center"
@@ -808,12 +808,12 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
         duration={2600}
         offset={
           Boolean(currentHymnId) && !showFullPlayer && !readerFullscreen && !isCommunityChat
-            ? miniPlayerBottom + resolvedMiniPlayerHeight + 10
+            ? miniPlayerBottom + resolvedMiniPlayerHeight + 8
             : isCommunityChat
               ? Math.max(insets.bottom, 16) + 74
               : showFullPlayer
                 ? Math.max(insets.bottom, 16) + 14
-                : miniPlayerBottom + 12
+                : miniPlayerBottom + 10
         }
         swipeToDismissDirection="up"
       />

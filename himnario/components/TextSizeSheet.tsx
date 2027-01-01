@@ -52,6 +52,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { fonts } from '../theme/theme';
 import { getReaderFontDisplayName, getReaderFonts } from '../theme/fonts';
+import { REPEAT_MARK_SYMBOLS, type ReaderRepeatMarkStyle } from '../utils/repeatMarks';
 import AppMenuIcon from './AppMenuIcon';
 import BrightnessPillBar from './BrightnessPillBar';
 import DialRuler from './DialRuler';
@@ -163,17 +164,24 @@ export default function TextSizeSheet({
     readerFontStyle,
     setReaderFontStyle,
     readerBoldText,
+    setReaderBoldText,
     readerCustomLayout,
+    setReaderCustomLayout,
     readerLetterSpacing,
     readerWordSpacing,
     readerMarginOffset,
     readerTextAlign,
+    setReaderTextAlign,
     readerAutoFitWidth,
     setReaderAutoFitWidth,
     readerCenterBlock,
+    setReaderCenterBlock,
     readerVerseNumberStyle,
+    setReaderVerseNumberStyle,
     readerChorusStyle,
+    setReaderChorusStyle,
     readerRepeatMarkStyle,
+    setReaderRepeatMarkStyle,
     resetReaderTypography,
   } = useTheme();
   const { t } = useLanguage();
@@ -476,13 +484,85 @@ export default function TextSizeSheet({
         readerCenterBlock ||
         readerVerseNumberStyle !== DEFAULT_READER_VERSE_NUMBER_STYLE ||
         readerChorusStyle !== DEFAULT_READER_CHORUS_STYLE));
-  const isExtraFontActive =
-    readerFontStyle !== 'serif' && readerFontStyle !== 'palatino' && readerFontStyle !== 'rounded';
+  const fontOptions: { id: ReaderFontStyle; label: string }[] = [
+    { id: 'serif', label: t.readerFontClassic },
+    { id: 'palatino', label: getReaderFontDisplayName('palatino', t) },
+    { id: 'rounded', label: t.readerFontRounded },
+  ];
+  const landscapeFontRows: { id: ReaderFontStyle; label: string }[][] = [
+    [
+      { id: 'serif', label: t.readerFontClassic },
+      { id: 'palatino', label: getReaderFontDisplayName('palatino', t) },
+      { id: 'georgia', label: getReaderFontDisplayName('georgia', t) },
+    ],
+    [
+      { id: 'rounded', label: t.readerFontRounded },
+      { id: 'sans', label: t.readerFontModern },
+      { id: 'charter', label: getReaderFontDisplayName('charter', t) },
+    ],
+  ];
+  const visibleFontIds = isCompactLandscape
+    ? landscapeFontRows.flat().map((opt) => opt.id)
+    : fontOptions.map((opt) => opt.id);
+  const isExtraFontActive = !visibleFontIds.includes(readerFontStyle);
   const activeFontName = getReaderFontDisplayName(readerFontStyle, t);
   const hasAnyOverride =
     !isDefaultSize || !isDefaultLeading || !isDefaultFont || hasCustomAccessibility || brightnessOverridden;
   const canDecreaseLeading = lineHeightMultiplier > MIN_LINE_HEIGHT_MULTIPLIER + 0.005;
   const canIncreaseLeading = lineHeightMultiplier < MAX_LINE_HEIGHT_MULTIPLIER - 0.005;
+
+  const activeLayoutPreset: 'center' | 'block' | 'hymnal' =
+    readerCustomLayout &&
+    readerTextAlign === 'left' &&
+    readerCenterBlock &&
+    readerVerseNumberStyle === 'margin' &&
+    readerChorusStyle === 'margin'
+      ? 'hymnal'
+      : readerCustomLayout && readerTextAlign === 'left' && readerCenterBlock
+        ? 'block'
+        : 'center';
+
+  const handleSelectLayoutPreset = useCallback(
+    (preset: 'center' | 'block' | 'hymnal') => {
+      Haptics.haptic.selection();
+      if (preset === 'center') {
+        setReaderTextAlign('center');
+        setReaderCenterBlock(false);
+        setReaderVerseNumberStyle('top');
+        setReaderChorusStyle('match');
+      } else if (preset === 'block') {
+        setReaderCustomLayout(true);
+        setReaderTextAlign('left');
+        setReaderCenterBlock(true);
+        setReaderVerseNumberStyle('top');
+        if (readerChorusStyle === 'margin') {
+          setReaderChorusStyle('center');
+        }
+      } else {
+        setReaderCustomLayout(true);
+        setReaderTextAlign('left');
+        setReaderCenterBlock(true);
+        setReaderVerseNumberStyle('margin');
+        setReaderChorusStyle('margin');
+      }
+    },
+    [
+      readerChorusStyle,
+      setReaderCenterBlock,
+      setReaderChorusStyle,
+      setReaderCustomLayout,
+      setReaderTextAlign,
+      setReaderVerseNumberStyle,
+    ],
+  );
+
+  const handleCycleRepeatMark = useCallback(() => {
+    Haptics.haptic.selection();
+    const order: ReaderRepeatMarkStyle[] = ['slash-colon', 'slashes', 'colons'];
+    const idx = order.indexOf(readerRepeatMarkStyle);
+    const next = order[(idx + 1) % order.length];
+    setReaderRepeatMarkStyle(next);
+  }, [readerRepeatMarkStyle, setReaderRepeatMarkStyle]);
 
   const handleResetAll = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -499,12 +579,6 @@ export default function TextSizeSheet({
       });
     }
   }, [brightnessOverridden, resetReaderTypography]);
-
-  const fontOptions: { id: ReaderFontStyle; label: string }[] = [
-    { id: 'serif', label: t.readerFontClassic },
-    { id: 'palatino', label: getReaderFontDisplayName('palatino', t) },
-    { id: 'rounded', label: t.readerFontRounded },
-  ];
 
   const scheme = isDarkMode ? 'dark' : 'light';
   const accentColor = isDarkMode ? '#FDF9F2' : theme.primary;
@@ -533,60 +607,194 @@ export default function TextSizeSheet({
     [applyBrightness],
   );
 
-  const fontTilesNode = (
+  const renderFontTile = (opt: { id: ReaderFontStyle; label: string }) => {
+    const active = readerFontStyle === opt.id;
+    const sampleFont = getReaderFonts(opt.id, readerBoldText).sample;
+    return (
+      <Pressable
+        key={opt.id}
+        accessibilityRole="button"
+        accessibilityState={{ selected: active }}
+        accessibilityLabel={opt.label}
+        onPress={() => {
+          if (readerFontStyle === opt.id) return;
+          Haptics.haptic.selection();
+          setReaderFontStyle(opt.id);
+        }}
+        style={({ pressed }) => [
+          styles.fontTile,
+          isCompactLandscape && styles.fontTileLandscape,
+          {
+            backgroundColor: active
+              ? isDarkMode
+                ? 'rgba(255,255,255,0.13)'
+                : 'rgba(110,22,25,0.08)'
+              : trackBg,
+            borderColor: active ? accentColor : trackBorder,
+            borderWidth: active ? 2 : StyleSheet.hairlineWidth,
+            opacity: pressed ? 0.78 : 1,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.fontTileSample,
+            isCompactLandscape && styles.fontTileSampleLandscape,
+            sampleFont,
+            { color: active ? accentColor : theme.onSurface },
+          ]}
+          numberOfLines={1}
+        >
+          Aa
+        </Text>
+        <Text
+          style={[
+            styles.fontTileLabel,
+            isCompactLandscape && styles.fontTileLabelLandscape,
+            { color: active ? theme.onSurface : labelMuted },
+          ]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.82}
+        >
+          {opt.label}
+        </Text>
+      </Pressable>
+    );
+  };
+
+  const fontTilesNode = isCompactLandscape ? (
+    <View style={styles.landscapeFontGrid}>
+      {landscapeFontRows.map((row, idx) => (
+        <View key={idx} style={styles.landscapeFontRow}>
+          {row.map(renderFontTile)}
+        </View>
+      ))}
+    </View>
+  ) : (
     <View style={styles.fontTilesRow}>
-      {fontOptions.map((opt) => {
-        const active = readerFontStyle === opt.id;
-        const sampleFont = getReaderFonts(opt.id, readerBoldText).sample;
-        return (
-          <Pressable
-            key={opt.id}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={opt.label}
-            onPress={() => {
-              if (readerFontStyle === opt.id) return;
-              Haptics.haptic.selection();
-              setReaderFontStyle(opt.id);
-            }}
-            style={({ pressed }) => [
-              styles.fontTile,
-              isCompactLandscape && styles.fontTileLandscape,
-              {
-                backgroundColor: active
-                  ? isDarkMode
-                    ? 'rgba(255,255,255,0.13)'
-                    : 'rgba(110,22,25,0.08)'
-                  : trackBg,
-                borderColor: active ? accentColor : trackBorder,
-                borderWidth: active ? 2 : StyleSheet.hairlineWidth,
-                opacity: pressed ? 0.78 : 1,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.fontTileSample,
-                isCompactLandscape && styles.fontTileSampleLandscape,
-                sampleFont,
-                { color: active ? accentColor : theme.onSurface },
+      {fontOptions.map(renderFontTile)}
+    </View>
+  );
+
+  const repeatMarkActive = readerRepeatMarkStyle !== DEFAULT_READER_REPEAT_MARK_STYLE;
+  const landscapeQuickControlsNode = (
+    <View style={styles.landscapeQuickRow}>
+      {/* Bold Text toggle (`B`) */}
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: readerBoldText }}
+        accessibilityLabel={t.customizeBoldTextRow}
+        onPress={() => {
+          Haptics.haptic.selection();
+          setReaderBoldText(!readerBoldText);
+        }}
+        style={({ pressed }) => [
+          styles.landscapeQuickChip,
+          styles.landscapeBoldChip,
+          {
+            backgroundColor: readerBoldText ? accentColor : trackBg,
+            borderColor: readerBoldText ? accentColor : trackBorder,
+            opacity: pressed ? 0.75 : 1,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.landscapeBoldGlyph,
+            { color: readerBoldText ? accentInk : theme.onSurface },
+          ]}
+        >
+          B
+        </Text>
+      </Pressable>
+
+      {/* Stanza Layout 3-way segmented control: Centrado | Bloque | Himnario */}
+      <View
+        style={[
+          styles.landscapeSegmentTrack,
+          { backgroundColor: trackBg, borderColor: trackBorder },
+        ]}
+      >
+        {(
+          [
+            {
+              key: 'center' as const,
+              ios: 'text.aligncenter' as const,
+              android: 'format-align-center' as const,
+              label: t.customizeLayoutCentered,
+            },
+            {
+              key: 'block' as const,
+              ios: 'text.alignleft' as const,
+              android: 'format-align-left' as const,
+              label: t.customizeLayoutBlock,
+            },
+            {
+              key: 'hymnal' as const,
+              ios: 'list.number' as const,
+              android: 'format-list-numbered' as const,
+              label: t.customizeLayoutHymnal,
+            },
+          ] as const
+        ).map((seg) => {
+          const selected = activeLayoutPreset === seg.key;
+          return (
+            <Pressable
+              key={seg.key}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              accessibilityLabel={seg.label}
+              onPress={() => handleSelectLayoutPreset(seg.key)}
+              style={({ pressed }) => [
+                styles.landscapeSegmentBtn,
+                selected && { backgroundColor: accentColor },
+                pressed && !selected && { opacity: 0.65 },
               ]}
-              numberOfLines={1}
             >
-              Aa
-            </Text>
-            <Text
-              style={[
-                styles.fontTileLabel,
-                { color: active ? theme.onSurface : labelMuted },
-              ]}
-              numberOfLines={1}
-            >
-              {opt.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+              <AppMenuIcon
+                ios={seg.ios}
+                android={seg.android}
+                size={14}
+                containerSize={16}
+                weight={selected ? 'bold' : 'medium'}
+                color={selected ? accentInk : theme.onSurface}
+              />
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* Repeat Marks quick-cycle chip (`/:/` -> `//` -> `::`) */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t.customizeRepeatMarksLabel}: ${REPEAT_MARK_SYMBOLS[readerRepeatMarkStyle]}`}
+        onPress={handleCycleRepeatMark}
+        style={({ pressed }) => [
+          styles.landscapeQuickChip,
+          styles.landscapeRepeatChip,
+          {
+            backgroundColor: repeatMarkActive
+              ? isDarkMode
+                ? 'rgba(255,255,255,0.14)'
+                : 'rgba(110,22,25,0.10)'
+              : trackBg,
+            borderColor: repeatMarkActive ? accentColor : trackBorder,
+            borderWidth: repeatMarkActive ? 1.5 : StyleSheet.hairlineWidth,
+            opacity: pressed ? 0.75 : 1,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.landscapeRepeatText,
+            { color: repeatMarkActive ? accentColor : theme.onSurface },
+          ]}
+          numberOfLines={1}
+        >
+          {REPEAT_MARK_SYMBOLS[readerRepeatMarkStyle]}
+        </Text>
+      </Pressable>
     </View>
   );
 
@@ -885,6 +1093,7 @@ export default function TextSizeSheet({
           <GestureDetector gesture={bodyPan}>
             <View style={styles.landscapeLeftPane}>
               {fontTilesNode}
+              {landscapeQuickControlsNode}
               {customizeMoreBtnNode}
             </View>
           </GestureDetector>
@@ -1114,7 +1323,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 10,
     paddingBottom: 12,
-    maxWidth: 660,
+    maxWidth: 700,
   },
   androidSheet: {
     borderTopLeftRadius: 28,
@@ -1175,16 +1384,73 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   landscapeLeftPane: {
-    flex: 0.92,
+    flex: 1.08,
+    minWidth: 0,
+    gap: 7,
+    justifyContent: 'space-between',
+  },
+  landscapeMidPane: {
+    flex: 1.12,
     minWidth: 0,
     gap: 8,
     justifyContent: 'space-between',
   },
-  landscapeMidPane: {
-    flex: 1.25,
-    minWidth: 0,
-    gap: 8,
-    justifyContent: 'space-between',
+  landscapeFontGrid: {
+    gap: 6,
+  },
+  landscapeFontRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 6,
+  },
+  landscapeQuickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  landscapeQuickChip: {
+    height: 34,
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  landscapeBoldChip: {
+    width: 38,
+  },
+  landscapeBoldGlyph: {
+    ...fonts.bold,
+    fontSize: 15,
+    lineHeight: 18,
+  },
+  landscapeSegmentTrack: {
+    flex: 1,
+    height: 34,
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    padding: 2,
+    gap: 2,
+  },
+  landscapeSegmentBtn: {
+    flex: 1,
+    borderRadius: 8,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  landscapeRepeatChip: {
+    minWidth: 44,
+    paddingHorizontal: 8,
+  },
+  landscapeRepeatText: {
+    ...fonts.sansSemiBold,
+    fontSize: 13,
+    letterSpacing: 0.4,
+    fontVariant: ['tabular-nums'],
   },
   verticalDivider: {
     width: StyleSheet.hairlineWidth,
@@ -1207,8 +1473,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   customizeMoreBtnLandscape: {
-    height: 36,
-    borderRadius: 18,
+    height: 34,
+    borderRadius: 17,
   },
   customizeMoreText: {
     ...fonts.sansSemiBold,
@@ -1246,10 +1512,11 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   fontTileLandscape: {
-    height: 64,
-    borderRadius: 14,
-    paddingVertical: 6,
-    gap: 3,
+    height: 48,
+    borderRadius: 12,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    gap: 1,
   },
   fontTileSample: {
     fontSize: 25,
@@ -1257,14 +1524,18 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   fontTileSampleLandscape: {
-    fontSize: 22,
-    lineHeight: 25,
+    fontSize: 18,
+    lineHeight: 20,
   },
   fontTileLabel: {
     ...fonts.sansMedium,
     fontSize: 12,
     lineHeight: 15,
     letterSpacing: -0.1,
+  },
+  fontTileLabelLandscape: {
+    fontSize: 11,
+    lineHeight: 13,
   },
   rowBlock: {
     gap: 7,

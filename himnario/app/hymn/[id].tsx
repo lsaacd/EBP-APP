@@ -796,8 +796,14 @@ export default function HymnDetail() {
     transform: [{ scale: 0.88 + 0.12 * fsProgress.value }],
   }));
 
-  // Anchor prev/next page numbers cleanly above the unified iOS 26 MiniPlayer capsule (or the bottom control bar)
-  const miniPlayerVisible = Boolean(currentHymnId) && !showFullPlayer;
+  // Anchor prev/next page numbers cleanly above the unified iOS 26 MiniPlayer capsule (or the bottom control bar).
+  // On iOS, `<MiniPlayer showWhileExpanded />` stays mounted & visible underneath the native `.zoom` MusicPlayer
+  // sheet so interactive swipe-down morphs straight back into it — keep `miniPlayerVisible` true while
+  // `showFullPlayer` is open on iOS so `< prev` / `next >` never drop behind the MiniPlayer or jump up on dismiss.
+  const miniPlayerVisible =
+    Boolean(currentHymnId) &&
+    hasHymnAudio(String(currentHymnId)) &&
+    (Platform.OS === 'ios' || !showFullPlayer);
   // On iOS landscape Hymn Reader, keep the inline-dock MiniPlayer mounted underneath while
   // the full-screen player is expanded so UIKit's native .zoom swipe-down morphs straight back into it.
   const landscapeInlineMiniPlayerVisible =
@@ -808,13 +814,68 @@ export default function HymnDetail() {
   const isCurrentHymnLoaded = Boolean(currentHymnId) && String(currentHymnId) === String(id);
   const resolvedMiniPlayerHeight =
     miniPlayerHeight > 0 ? miniPlayerHeight : Platform.OS === 'android' ? 74 : 54;
-  const dockTop =
+  const baseDockTop =
     Platform.OS === 'android'
-      ? androidBottomInset(insets.bottom) +
-        ANDROID_BOTTOM_BAR_HEIGHT +
-        (miniPlayerVisible ? resolvedMiniPlayerHeight : 0)
-      : Math.max(insets.bottom, 22) + (miniPlayerVisible ? 54 + 10 + resolvedMiniPlayerHeight : 54);
-  const navBtnBottom = dockTop + 10;
+      ? androidBottomInset(insets.bottom) + ANDROID_BOTTOM_BAR_HEIGHT
+      : Math.max(insets.bottom, 22) + 54;
+  const miniPlayerLiftPx =
+    Platform.OS === 'android'
+      ? resolvedMiniPlayerHeight
+      : 10 + resolvedMiniPlayerHeight;
+  const baseNavBtnBottom = baseDockTop + 10;
+
+  // Smooth 120 FPS UI-thread vertical lift when MiniPlayer genuinely appears/closes in portrait,
+  // while staying rock-solid (zero jump) across iOS native `.zoom` player swipe-down.
+  const isCompactLandscapeShared = useSharedValue(isCompactLandscape);
+  useLayoutEffect(() => {
+    isCompactLandscapeShared.value = isCompactLandscape;
+  }, [isCompactLandscape, isCompactLandscapeShared]);
+
+  const navMiniPlayerLift = useSharedValue(miniPlayerVisible ? miniPlayerLiftPx : 0);
+  const prevMiniPlayerVisibleRef = useRef(miniPlayerVisible);
+  useEffect(() => {
+    const target = miniPlayerVisible ? miniPlayerLiftPx : 0;
+    const visibilityChanged = prevMiniPlayerVisibleRef.current !== miniPlayerVisible;
+    prevMiniPlayerVisibleRef.current = miniPlayerVisible;
+    if (!visibilityChanged || isCompactLandscape || reduceMotion || showFullPlayer) {
+      navMiniPlayerLift.value = target;
+    } else {
+      navMiniPlayerLift.value = withTiming(target, {
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+      });
+    }
+  }, [
+    isCompactLandscape,
+    miniPlayerLiftPx,
+    miniPlayerVisible,
+    navMiniPlayerLift,
+    reduceMotion,
+    showFullPlayer,
+  ]);
+
+  const hideNavForLandscapeSheet = isCompactLandscape && textSizeSheetVisible;
+  const landscapeSheetHide = useSharedValue(hideNavForLandscapeSheet ? 1 : 0);
+  useEffect(() => {
+    landscapeSheetHide.value = withTiming(hideNavForLandscapeSheet ? 1 : 0, {
+      duration: reduceMotion ? 0 : 180,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [hideNavForLandscapeSheet, landscapeSheetHide, reduceMotion]);
+
+  const navArrowsAnimStyle = useAnimatedStyle(() => {
+    const hidden = Math.max(fsProgress.value, landscapeSheetHide.value);
+    return {
+      opacity: 1 - hidden,
+      transform: [
+        {
+          translateY:
+            36 * fsProgress.value -
+            (isCompactLandscapeShared.value ? 0 : navMiniPlayerLift.value),
+        },
+      ],
+    };
+  });
 
   const hymnAudio = (h: any) => hasHymnAudio(String(h?.id ?? ''));
 
@@ -3145,12 +3206,8 @@ export default function HymnDetail() {
       {/* ── Prev / Next hymn Liquid Glass navigation pills (fade smoothly in Fullscreen Focus or sideways Configurar Texto) ── */}
       {!isPreview && (prevHymn || nextHymn) ? (
         <Animated.View
-          pointerEvents={isFullscreen || (isCompactLandscape && textSizeSheetVisible) ? 'none' : 'box-none'}
-          style={[
-            StyleSheet.absoluteFill,
-            fsBottomAnimStyle,
-            isCompactLandscape && textSizeSheetVisible && { opacity: 0 },
-          ]}
+          pointerEvents={isFullscreen || hideNavForLandscapeSheet ? 'none' : 'box-none'}
+          style={[StyleSheet.absoluteFill, navArrowsAnimStyle]}
         >
           {prevHymn ? (
             <GlassSurface
@@ -3162,7 +3219,7 @@ export default function HymnDetail() {
                 styles.hymnNavPill,
                 styles.hymnNavBtnLeft,
                 {
-                  bottom: isCompactLandscape ? landscapeBottomInset + 7 : navBtnBottom,
+                  bottom: isCompactLandscape ? landscapeBottomInset + 7 : baseNavBtnBottom,
                   left: isCompactLandscape ? Math.max(insets.left, landscapeSideInset) : 16,
                   shadowColor: '#000000',
                   borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)',
@@ -3204,7 +3261,7 @@ export default function HymnDetail() {
                 styles.hymnNavPill,
                 styles.hymnNavBtnRight,
                 {
-                  bottom: isCompactLandscape ? landscapeBottomInset + 7 : navBtnBottom,
+                  bottom: isCompactLandscape ? landscapeBottomInset + 7 : baseNavBtnBottom,
                   right: isCompactLandscape ? Math.max(insets.right, landscapeSideInset) : 16,
                   shadowColor: '#000000',
                   borderColor: isDarkMode ? 'rgba(255,255,255,0.14)' : 'rgba(23,18,17,0.08)',

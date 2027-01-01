@@ -45,7 +45,6 @@ export default function ActionToast({ toast, topOffset = 14 }: ActionToastProps)
         description={toast.subtitle}
         iconOverride={iconOverride}
         toastKey={toast.id}
-        horizontalInset={14}
       />
     </Animated.View>
   );

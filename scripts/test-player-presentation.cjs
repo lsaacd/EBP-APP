@@ -189,6 +189,14 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(miniPlayer,/MiniPlayerProgressHairline/);
   const hymnReader=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/hymn/[id].tsx'),'utf8');
   assert.match(hymnReader,/landscapeInlineMiniPlayerVisible/,'Landscape Hymn Reader must keep inline-dock MiniPlayer mounted while full player is open on iOS');
+  assert.match(hymnReader,/miniPlayerVisible[\s\S]*?\(Platform\.OS === 'ios' \|\| !showFullPlayer\)/,'Portrait Hymn Reader must keep miniPlayerVisible active during iOS full-player swipe-down so prev/next arrows never hide or jump');
+  assert.match(hymnReader,/navArrowsAnimStyle/,'Prev/next arrows must use smooth UI-thread navArrowsAnimStyle');
+  const toastCapsule=fs.readFileSync(path.resolve(__dirname,'..','himnario/components/ToastCapsule.tsx'),'utf8');
+  assert.match(toastCapsule,/GlassSurface/,'ToastCapsule must render on native Liquid GlassSurface');
+  assert.match(toastCapsule,/glassEffectStyle="regular"/,'ToastCapsule must use .regular Liquid Glass matching Oyelo');
+  assert.match(toastCapsule,/ios="xmark"/,'ToastCapsule must expose Oyelo-style xmark dismiss button');
+  const toastUtil=fs.readFileSync(path.resolve(__dirname,'..','himnario/utils/toast.ts'),'utf8');
+  assert.match(toastUtil,/onDismiss:\s*dismissCurrentToast/,'Toast helpers must wire xmark dismiss to sonner-native toast.dismiss');
   const tabsLayout=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/(tabs)/_layout.tsx'),'utf8');
   assert.match(tabsLayout,/NativeTabs\.BottomAccessory/);
   const rootLayout=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/_layout.tsx'),'utf8');

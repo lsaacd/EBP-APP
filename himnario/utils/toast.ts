@@ -1,11 +1,11 @@
 /**
- * toast — Single-slot bottom full-width snackbar notifications over `sonner-native`.
+ * toast — Single-slot bottom Liquid Glass capsule notifications over `sonner-native`
+ * (modeled after Oyelo's native SwiftUI `undoBar`).
  *
  * - Always reuses one fixed toast ID so rapid taps update cleanly in place (zero stacking).
- * - Anchored cleanly above the bottom tab bar (or MiniPlayer when active).
- * - Undo snackbars run 4.6 s with a live countdown hairline and bold Undo CTA.
- * - Reversible Undo snackbars flip cleanly in place so users can both remove (undo)
- *   AND fetch an item right back without losing context.
+ * - Anchored cleanly above the bottom tab bar (or flush above MiniPlayer when active).
+ * - Every toast includes an instant `×` dismiss control; Undo capsules run 4.6 s with a
+ *   clean borderless bold Undo CTA and reversible flip-in-place behavior.
  * - Safe no-op on non-UI/test environments and pairs subtle semantic haptics.
  */
 import React from 'react';
@@ -16,6 +16,14 @@ import * as Haptics from './haptics';
 
 const SINGLE_TOAST_ID = 'ebp-status-capsule';
 let toastSequence = 0;
+
+function dismissCurrentToast() {
+  try {
+    toast.dismiss(SINGLE_TOAST_ID);
+  } catch {
+    // Ignore if Toaster is not mounted
+  }
+}
 
 export interface UndoToastOptions {
   /** Visual variant for the current snackbar ('undo' default for removals, 'success' for additions). */
@@ -39,6 +47,7 @@ export function showSuccessToast(message: string, description?: string) {
         description,
         durationMs: duration,
         toastKey: ++toastSequence,
+        onDismiss: dismissCurrentToast,
       }),
       { id: SINGLE_TOAST_ID, duration },
     );
@@ -60,6 +69,7 @@ export function showInfoToast(message: string, description?: string) {
         description,
         durationMs: duration,
         toastKey: ++toastSequence,
+        onDismiss: dismissCurrentToast,
       }),
       { id: SINGLE_TOAST_ID, duration },
     );
@@ -81,6 +91,7 @@ export function showErrorToast(message: string, description?: string) {
         description,
         durationMs: duration,
         toastKey: ++toastSequence,
+        onDismiss: dismissCurrentToast,
       }),
       { id: SINGLE_TOAST_ID, duration },
     );
@@ -121,6 +132,7 @@ export function showUndoToast(
           description,
           durationMs: duration,
           toastKey: ++toastSequence,
+          onDismiss: dismissCurrentToast,
           action: {
             label: undoLabel,
             onPress: () => {
