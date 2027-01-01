@@ -5713,49 +5713,68 @@ export default function ChurchesScreen() {
 
                 {/* ── SECTION 2: SERVANT & SERVICE TIMES ─────────────────────── */}
                 <View
+                  style={{ gap: 10 }}
                   onLayout={(e) => {
                     sectionYRef.current.schedule = e.nativeEvent.layout.y;
                   }}
                 >
-                  {isCreateMode && !secScheduleOpen ? (
-                    <Pressable
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        setSecScheduleOpen(true);
-                      }}
-                      style={({ pressed }) => [
-                        styles.collapsedSecRow,
-                        {
-                          backgroundColor: formCardBg,
-                          borderColor: formCardBorder,
-                          opacity: pressed ? 0.78 : 1,
-                        },
-                      ]}
-                    >
-                      <AppMenuIcon ios="clock" android="schedule" color={theme.primary} size={17} />
-                      <Text style={{ flex: 1, color: theme.onSurface, ...fonts.sansSemiBold, fontSize: 14.5 }}>
-                        {t.churchJumpSchedule}
-                      </Text>
-                      <Text style={{ color: scheduleCount > 0 ? "#2E9E56" : mutedText, ...fonts.sansMedium, fontSize: 12.5 }}>
-                        {scheduleCount > 0 ? String(scheduleCount) : t.churchOptionalBadge}
-                      </Text>
-                      <AppMenuIcon ios="chevron.right" android="chevron-right" color={mutedText} size={12} weight="semibold" />
-                    </Pressable>
-                  ) : (
-                    <View style={{ gap: 10 }}>
-                      <View style={[styles.formSectionHeader, { marginTop: 4 }]}>
-                        <Text style={[styles.formSectionEyebrow, { color: mutedText }]}>
-                          {t.churchSectionServantSchedule}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: secScheduleOpen }}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      Haptics.selectionAsync();
+                      setSecScheduleOpen((v) => !v);
+                    }}
+                    style={({ pressed }) => [
+                      styles.collapsedSecRow,
+                      {
+                        backgroundColor: formCardBg,
+                        borderColor: secScheduleOpen
+                          ? isDarkMode
+                            ? "rgba(255,255,255,0.18)"
+                            : "rgba(110,22,25,0.22)"
+                          : formCardBorder,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    <AppMenuIcon ios="clock" android="schedule" color={theme.primary} size={17} />
+                    <Text style={{ flex: 1, color: theme.onSurface, ...fonts.sansSemiBold, fontSize: 14.5 }}>
+                      {t.churchJumpSchedule}
+                    </Text>
+                    {Boolean(suggestUpdateChurch) && suggestChanges.servantScheduleDirty ? (
+                      <View style={styles.updatedBadgePill}>
+                        <Text style={styles.updatedBadgeText}>
+                          {t.churchSectionModifiedBadge}
                         </Text>
-                        {Boolean(suggestUpdateChurch) && suggestChanges.servantScheduleDirty && (
-                          <View style={styles.updatedBadgePill}>
-                            <Text style={styles.updatedBadgeText}>
-                              {t.churchSectionModifiedBadge}
-                            </Text>
-                          </View>
-                        )}
                       </View>
+                    ) : (
+                      <Text
+                        style={{
+                          color: scheduleCount > 0 || formPastor.trim() ? "#2E9E56" : mutedText,
+                          ...fonts.sansMedium,
+                          fontSize: 12.5,
+                        }}
+                      >
+                        {scheduleCount > 0
+                          ? String(scheduleCount)
+                          : formPastor.trim()
+                            ? "1"
+                            : t.churchOptionalBadge}
+                      </Text>
+                    )}
+                    <AppMenuIcon
+                      ios={secScheduleOpen ? "chevron.up" : "chevron.down"}
+                      android={secScheduleOpen ? "expand-less" : "expand-more"}
+                      color={secScheduleOpen ? theme.primary : mutedText}
+                      size={12}
+                      weight="semibold"
+                    />
+                  </Pressable>
 
+                  {secScheduleOpen && (
+                    <View style={{ gap: 10 }}>
                       <View style={{ gap: 6 }}>
                         {renderFormField({
                           label: t.churchPastorMinisterOptional,
@@ -5814,48 +5833,64 @@ export default function ChurchesScreen() {
 
                 {/* ── SECTION 3: PUBLIC CONTACT (OPTIONAL) ───────────────────── */}
                 <View
+                  style={{ gap: 10 }}
                   onLayout={(e) => {
                     sectionYRef.current.contact = e.nativeEvent.layout.y;
                   }}
                 >
-                  {isCreateMode && !secContactOpen ? (
-                    <Pressable
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        setSecContactOpen(true);
-                      }}
-                      style={({ pressed }) => [
-                        styles.collapsedSecRow,
-                        {
-                          backgroundColor: formCardBg,
-                          borderColor: formCardBorder,
-                          opacity: pressed ? 0.78 : 1,
-                        },
-                      ]}
-                    >
-                      <AppMenuIcon ios="phone.fill" android="call" color={theme.primary} size={16} />
-                      <Text style={{ flex: 1, color: theme.onSurface, ...fonts.sansSemiBold, fontSize: 14.5 }}>
-                        {t.churchJumpContact}
-                      </Text>
-                      <Text style={{ color: publicContactCount > 0 ? "#2E9E56" : mutedText, ...fonts.sansMedium, fontSize: 12.5 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: secContactOpen }}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      Haptics.selectionAsync();
+                      setSecContactOpen((v) => !v);
+                    }}
+                    style={({ pressed }) => [
+                      styles.collapsedSecRow,
+                      {
+                        backgroundColor: formCardBg,
+                        borderColor: secContactOpen
+                          ? isDarkMode
+                            ? "rgba(255,255,255,0.18)"
+                            : "rgba(110,22,25,0.22)"
+                          : formCardBorder,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    <AppMenuIcon ios="phone.fill" android="call" color={theme.primary} size={16} />
+                    <Text style={{ flex: 1, color: theme.onSurface, ...fonts.sansSemiBold, fontSize: 14.5 }}>
+                      {t.churchJumpContact}
+                    </Text>
+                    {Boolean(suggestUpdateChurch) && suggestChanges.contactDirty ? (
+                      <View style={styles.updatedBadgePill}>
+                        <Text style={styles.updatedBadgeText}>
+                          {t.churchSectionModifiedBadge}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text
+                        style={{
+                          color: publicContactCount > 0 ? "#2E9E56" : mutedText,
+                          ...fonts.sansMedium,
+                          fontSize: 12.5,
+                        }}
+                      >
                         {publicContactCount > 0 ? String(publicContactCount) : t.churchOptionalBadge}
                       </Text>
-                      <AppMenuIcon ios="chevron.right" android="chevron-right" color={mutedText} size={12} weight="semibold" />
-                    </Pressable>
-                  ) : (
+                    )}
+                    <AppMenuIcon
+                      ios={secContactOpen ? "chevron.up" : "chevron.down"}
+                      android={secContactOpen ? "expand-less" : "expand-more"}
+                      color={secContactOpen ? theme.primary : mutedText}
+                      size={12}
+                      weight="semibold"
+                    />
+                  </Pressable>
+
+                  {secContactOpen && (
                     <View style={{ gap: 10 }}>
-                      <View style={[styles.formSectionHeader, { marginTop: 4 }]}>
-                        <Text style={[styles.formSectionEyebrow, { color: mutedText }]}>
-                          {t.churchSectionPublicContact}
-                        </Text>
-                        {Boolean(suggestUpdateChurch) && suggestChanges.contactDirty && (
-                          <View style={styles.updatedBadgePill}>
-                            <Text style={styles.updatedBadgeText}>
-                              {t.churchSectionModifiedBadge}
-                            </Text>
-                          </View>
-                        )}
-                      </View>
 
                       {isAdmin &&
                         editingChurch &&
@@ -6106,52 +6141,64 @@ export default function ChurchesScreen() {
 
                 {/* ── SECTION 4: PHOTOS & VERIFICATION / NOTE ────────────────── */}
                 <View
+                  style={{ gap: 10 }}
                   onLayout={(e) => {
                     sectionYRef.current.photos = e.nativeEvent.layout.y;
                   }}
                 >
-                  {isCreateMode && !secPhotosOpen ? (
-                    <Pressable
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        setSecPhotosOpen(true);
-                      }}
-                      style={({ pressed }) => [
-                        styles.collapsedSecRow,
-                        {
-                          backgroundColor: formCardBg,
-                          borderColor: formCardBorder,
-                          opacity: pressed ? 0.78 : 1,
-                        },
-                      ]}
-                    >
-                      <AppMenuIcon ios="photo.on.rectangle.angled" android="photo-library" color={theme.primary} size={17} />
-                      <Text style={{ flex: 1, color: theme.onSurface, ...fonts.sansSemiBold, fontSize: 14.5 }}>
-                        {t.churchJumpPhotos}
-                      </Text>
-                      <Text style={{ color: formPhotos.length > 0 ? "#2E9E56" : mutedText, ...fonts.sansMedium, fontSize: 12.5 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: secPhotosOpen }}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      Haptics.selectionAsync();
+                      setSecPhotosOpen((v) => !v);
+                    }}
+                    style={({ pressed }) => [
+                      styles.collapsedSecRow,
+                      {
+                        backgroundColor: formCardBg,
+                        borderColor: secPhotosOpen
+                          ? isDarkMode
+                            ? "rgba(255,255,255,0.18)"
+                            : "rgba(110,22,25,0.22)"
+                          : formCardBorder,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    <AppMenuIcon ios="photo.on.rectangle.angled" android="photo-library" color={theme.primary} size={17} />
+                    <Text style={{ flex: 1, color: theme.onSurface, ...fonts.sansSemiBold, fontSize: 14.5 }}>
+                      {t.churchJumpPhotos}
+                    </Text>
+                    {Boolean(suggestUpdateChurch) && suggestChanges.photosOrNoteDirty ? (
+                      <View style={styles.updatedBadgePill}>
+                        <Text style={styles.updatedBadgeText}>
+                          {t.churchSectionModifiedBadge}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text
+                        style={{
+                          color: formPhotos.length > 0 ? "#2E9E56" : mutedText,
+                          ...fonts.sansMedium,
+                          fontSize: 12.5,
+                        }}
+                      >
                         {formPhotos.length > 0 ? `${formPhotos.length}/${maxPhotos}` : t.churchOptionalBadge}
                       </Text>
-                      <AppMenuIcon ios="chevron.right" android="chevron-right" color={mutedText} size={12} weight="semibold" />
-                    </Pressable>
-                  ) : (
+                    )}
+                    <AppMenuIcon
+                      ios={secPhotosOpen ? "chevron.up" : "chevron.down"}
+                      android={secPhotosOpen ? "expand-less" : "expand-more"}
+                      color={secPhotosOpen ? theme.primary : mutedText}
+                      size={12}
+                      weight="semibold"
+                    />
+                  </Pressable>
+
+                  {secPhotosOpen && (
                     <View style={{ gap: 10 }}>
-                      <View style={[styles.formSectionHeader, { marginTop: 4 }]}>
-                        <Text style={[styles.formSectionEyebrow, { color: mutedText }]}>
-                          {suggestUpdateChurch
-                            ? t.churchSectionPhotosNote
-                            : isAdmin
-                              ? t.churchJumpPhotos.toUpperCase()
-                              : t.churchSectionPhotosVerify}
-                        </Text>
-                        {Boolean(suggestUpdateChurch) && suggestChanges.photosOrNoteDirty && (
-                          <View style={styles.updatedBadgePill}>
-                            <Text style={styles.updatedBadgeText}>
-                              {t.churchSectionModifiedBadge}
-                            </Text>
-                          </View>
-                        )}
-                      </View>
 
                       <ChurchPhotoManager
                         photos={formPhotos}

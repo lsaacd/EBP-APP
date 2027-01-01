@@ -932,4 +932,8 @@ test('photoViewerMath computes aspect-correct bounds and focal double-tap zoom t
     'utf8',
   );
   assert.match(churchesSrc, /<ChurchPhotoLightbox/);
+  // Optional church form sections (Horarios, Contacto, Fotos) must toggle both open and closed
+  assert.match(churchesSrc, /setSecScheduleOpen\(\(v\) => !v\)/);
+  assert.match(churchesSrc, /setSecContactOpen\(\(v\) => !v\)/);
+  assert.match(churchesSrc, /setSecPhotosOpen\(\(v\) => !v\)/);
 });
