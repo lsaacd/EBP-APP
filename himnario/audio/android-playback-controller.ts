@@ -258,44 +258,55 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
         update({ isPlaying: true, error: null });
       }
     }),
-    pause: () => command(async () => {
+    pause: () => {
       resumeAfterInterruption = false;
       desiredPlaying = false;
-      await driver.pause();
       update({ isPlaying: false, isLoading: false });
-    }),
-    toggle: () => command(async () => {
-      resumeAfterInterruption = false;
-      if (!state.currentHymnId) return;
-      if (state.error) {
-        const gen = ++loadGeneration;
-        await load(state.currentHymnId, undefined, gen);
-        return;
-      }
-      if (reachedTrackEnd) {
-        await driver.seek(0);
-        reachedTrackEnd = false;
-        desiredPlaying = true;
-        await driver.play();
-        if (state.playbackRate !== 1 && driver.setRate) {
-          await driver.setRate(state.playbackRate);
-        }
-        update({ isPlaying: true, error: null });
-        return;
-      }
-      const playing = await driver.getPlayWhenReady();
-      if (playing) {
-        desiredPlaying = false;
+      return command(async () => {
         await driver.pause();
-      } else {
-        desiredPlaying = true;
-        await driver.play();
-        if (state.playbackRate !== 1 && driver.setRate) {
-          await driver.setRate(state.playbackRate);
-        }
+        update({ isPlaying: false, isLoading: false });
+      });
+    },
+    toggle: () => {
+      resumeAfterInterruption = false;
+      if (!state.currentHymnId) return Promise.resolve();
+      if (!state.error && !reachedTrackEnd) {
+        const nextPlaying = !desiredPlaying;
+        desiredPlaying = nextPlaying;
+        // Optimistic 0ms Play/Pause flip with zero transient buffering spinner
+        update({ isPlaying: nextPlaying, isLoading: false });
+        return command(async () => {
+          if (!state.currentHymnId) return;
+          if (!nextPlaying) {
+            await driver.pause();
+          } else {
+            await driver.play();
+            if (state.playbackRate !== 1 && driver.setRate) {
+              await driver.setRate(state.playbackRate);
+            }
+          }
+          update({ isPlaying: desiredPlaying, isLoading: false });
+        });
       }
-      update({ isPlaying: !playing, isLoading: false });
-    }),
+      return command(async () => {
+        if (!state.currentHymnId) return;
+        if (state.error) {
+          const gen = ++loadGeneration;
+          await load(state.currentHymnId, undefined, gen);
+          return;
+        }
+        if (reachedTrackEnd) {
+          await driver.seek(0);
+          reachedTrackEnd = false;
+          desiredPlaying = true;
+          await driver.play();
+          if (state.playbackRate !== 1 && driver.setRate) {
+            await driver.setRate(state.playbackRate);
+          }
+          update({ isPlaying: true, isLoading: false, error: null });
+        }
+      });
+    },
     clear: () => {
       loadGeneration += 1;
       desiredPlaying = false;
@@ -412,8 +423,9 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
     }),
     playbackState(playing: boolean, loading: boolean, explicitlyPaused?: boolean) {
       if (activeLoads > 0) {
-        // Never flip isPlaying false mid-load while we intend to play
-        update({ isPlaying: desiredPlaying, isLoading: true });
+        // Never flip isPlaying false mid-load while we intend to play, and never show
+        // a loading spinner if the user already paused.
+        update({ isPlaying: desiredPlaying, isLoading: desiredPlaying });
         return;
       }
       if (playing) {
@@ -423,8 +435,9 @@ export function createAndroidPlaybackController(driver: PlaybackDriver) {
         return;
       }
       if (loading) {
-        // Transient native Buffering/Loading while playing must NOT flash ❚❚ -> ▶
-        update({ isPlaying: desiredPlaying, isLoading: true });
+        // AVPlayer frequently emits transient Buffering during pause/read-ahead; never
+        // surface a buffering spinner once a track is loaded or while paused.
+        update({ isPlaying: desiredPlaying, isLoading: false });
         return;
       }
       if (explicitlyPaused === false && desiredPlaying) {

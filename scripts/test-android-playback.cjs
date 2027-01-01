@@ -585,4 +585,33 @@ test('favorites custom queue skips directly to the next favorite and setShuffle 
   assert.equal(controller.getSnapshot().isShuffled, false);
 });
 
+test('pausing flips isPlaying immediately and transient AVPlayer buffering never flashes isLoading', async () => {
+  const { player } = fixture();
+  await player.open('1');
+  assert.equal(player.getSnapshot().isPlaying, true);
+  assert.equal(player.getSnapshot().isLoading, false);
+
+  // Tapping toggle() to pause updates UI state synchronously before awaiting native driver
+  const pausePromise = player.toggle();
+  assert.equal(player.getSnapshot().isPlaying, false);
+  assert.equal(player.getSnapshot().isLoading, false);
+
+  // Transient native Buffering event during/after pause must NEVER trigger loading spinner
+  player.playbackState(false, true, false);
+  assert.equal(player.getSnapshot().isPlaying, false);
+  assert.equal(player.getSnapshot().isLoading, false);
+  await pausePromise;
+  assert.equal(player.getSnapshot().isPlaying, false);
+  assert.equal(player.getSnapshot().isLoading, false);
+
+  // Tapping toggle() to resume flips synchronously with zero spinner
+  const resumePromise = player.toggle();
+  assert.equal(player.getSnapshot().isPlaying, true);
+  assert.equal(player.getSnapshot().isLoading, false);
+  player.playbackState(false, true, false);
+  assert.equal(player.getSnapshot().isPlaying, true);
+  assert.equal(player.getSnapshot().isLoading, false);
+  await resumePromise;
+});
+
 

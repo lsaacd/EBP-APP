@@ -149,7 +149,8 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.doesNotMatch(swiftUi,/\.ultraThinMaterial\.ignoresSafeArea\(\)/,'Material is a ShapeStyle; use ignoresSafeAreaEdges: .all');
   assert.doesNotMatch(swiftUi,/actionPillCarousel/);
   assert.doesNotMatch(swiftUi,/sheetDismissGesture/,'UIKit UIViewController.Transition.zoom owns interactive swipe-down dismissal');
-  assert.match(swiftUi,/\.simultaneousGesture\(artworkSwipeGesture\(stride: stride\)\)/,'Artwork swipe must be simultaneous so downward drags on cover art pass to UIKit .zoom dismiss');
+  assert.match(swiftUi,/HorizontalOnlyPanOverlay/,'Artwork swipe must use UIKit axis-locked HorizontalOnlyPanOverlay so downward drags on cover art pass to UIKit .zoom dismiss');
+  assert.match(swiftUi,/gestureRecognizerShouldBegin/,'HorizontalOnlyPanOverlay must reject vertical drags before began');
   assert.match(swiftUi,/model\.isSwipingArtwork/,'Horizontal artwork skip must coordinate with interactiveDismissShouldBegin');
   assert.match(swiftUi,/scrubGestureActive/,'Scrubber must track GestureState to reset isScrubbing if OS cancels touch');
   assert.doesNotMatch(swiftUi,/\.italic\([^)]+\)/,'Avoid iOS 16+ Text.italic(Bool) on iOS 15.1 deployment target');
@@ -187,6 +188,12 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(miniPlayer,/inline-dock/);
   assert.match(miniPlayer,/MarqueeTitle/);
   assert.match(miniPlayer,/MiniPlayerProgressHairline/);
+  assert.match(miniPlayer,/formatMiniTitle/,'MiniPlayer must prefix hymn/estribillo number before title without author clutter');
+  assert.match(miniPlayer,/ios="backward\.fill"/,'MiniPlayer must include native Previous (backward.fill) button alongside Play/Pause and Next');
+  assert.doesNotMatch(miniPlayer,/audioCredit\?\.name/,'MiniPlayer must not display author/credit subtitle details');
+  const swiftPlayer=fs.readFileSync(path.resolve(__dirname,'..','himnario/modules/native-music-player/ios/NativeMusicPlayerSwiftUI.swift'),'utf8');
+  assert.match(swiftPlayer,/struct HorizontalOnlyPanOverlay: UIViewRepresentable/,'NativeMusicPlayerSwiftUI must use axis-locked UIKit HorizontalOnlyPanOverlay so downward drags on artwork pass to .zoom dismiss');
+  assert.doesNotMatch(swiftPlayer,/\.simultaneousGesture\(artworkSwipeGesture/,'artworkStage must not attach a SwiftUI DragGesture that blocks middle swipe-down');
   const hymnReader=fs.readFileSync(path.resolve(__dirname,'..','himnario/app/hymn/[id].tsx'),'utf8');
   assert.match(hymnReader,/landscapeInlineMiniPlayerVisible/,'Landscape Hymn Reader must keep inline-dock MiniPlayer mounted while full player is open on iOS');
   assert.match(hymnReader,/miniPlayerVisible[\s\S]*?\(Platform\.OS === 'ios' \|\| !showFullPlayer\)/,'Portrait Hymn Reader must keep miniPlayerVisible active during iOS full-player swipe-down so prev/next arrows never hide or jump');

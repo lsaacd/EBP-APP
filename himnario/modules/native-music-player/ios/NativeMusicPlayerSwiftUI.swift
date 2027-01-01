@@ -119,6 +119,94 @@ private extension View {
       self
     }
   }
+
+  /// Tracks interactive scrolling without attaching a SwiftUI `DragGesture` on iOS 18+,
+  /// so pull-down-at-top smoothly hands off to UIKit's native `.zoom` swipe-down dismiss.
+  @ViewBuilder
+  func playerOnInteractiveScroll(_ onInteract: @escaping () -> Void) -> some View {
+    if #available(iOS 18.0, *) {
+      self.onScrollPhaseChange { _, phase in
+        if phase == .interacting {
+          onInteract()
+        }
+      }
+    } else {
+      self.simultaneousGesture(
+        DragGesture(minimumDistance: 8).onChanged { _ in
+          onInteract()
+        }
+      )
+    }
+  }
+}
+
+/// True UIKit axis-locked horizontal pan recognizer for album cover track-skipping.
+/// `gestureRecognizerShouldBegin` rejects downward/vertical drags BEFORE `.began`,
+/// allowing UIKit's native 120 Hz `.zoom` swipe-down dismiss to work seamlessly from
+/// dead-center of the album artwork without any center dead zone.
+private struct HorizontalOnlyPanOverlay: UIViewRepresentable {
+  let onChanged: (CGFloat) -> Void
+  let onEnded: (CGFloat, CGFloat) -> Void
+  let onCancelled: () -> Void
+
+  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    var parent: HorizontalOnlyPanOverlay
+
+    init(parent: HorizontalOnlyPanOverlay) {
+      self.parent = parent
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+      guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+      let v = pan.velocity(in: pan.view)
+      return abs(v.x) > abs(v.y) * 1.45 && abs(v.x) > 12
+    }
+
+    func gestureRecognizer(
+      _ gestureRecognizer: UIGestureRecognizer,
+      shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+      return false
+    }
+
+    @objc func handlePan(_ pan: UIPanGestureRecognizer) {
+      let tx = pan.translation(in: pan.view).x
+      let vx = pan.velocity(in: pan.view).x
+      switch pan.state {
+      case .began, .changed:
+        parent.onChanged(tx)
+      case .ended:
+        parent.onEnded(tx, vx)
+      case .cancelled, .failed:
+        parent.onCancelled()
+      default:
+        break
+      }
+    }
+  }
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator(parent: self)
+  }
+
+  func makeUIView(context: Context) -> UIView {
+    let view = UIView(frame: .zero)
+    view.backgroundColor = .clear
+    view.isUserInteractionEnabled = true
+    let pan = UIPanGestureRecognizer(
+      target: context.coordinator,
+      action: #selector(Coordinator.handlePan(_:))
+    )
+    pan.delegate = context.coordinator
+    pan.maximumNumberOfTouches = 1
+    pan.cancelsTouchesInView = false
+    view.addGestureRecognizer(pan)
+    return view
+  }
+
+  func updateUIView(_ uiView: UIView, context: Context) {
+    context.coordinator.parent = self
+  }
 }
 
 // MARK: - Formatting & Haptics
@@ -644,11 +732,9 @@ private struct NativePlayerLyricsStage: View {
             .padding(.horizontal, 8)
           }
           .playerScrollBounceBasedOnSize()
-          .simultaneousGesture(
-            DragGesture(minimumDistance: 8).onChanged { _ in
-              markUserBrowsing()
-            }
-          )
+          .playerOnInteractiveScroll {
+            markUserBrowsing()
+          }
           .onChange(of: activeIdx) { nextIdx in
             guard !isUserBrowsing, let nextIdx, model.lyricsStanzas.indices.contains(nextIdx) else {
               return
@@ -1471,8 +1557,6 @@ internal struct NativeMusicPlayerRootView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var artworkDragX: CGFloat = 0
   @State private var artworkCrossedThreshold: Bool = false
-  @State private var horizontalArtworkDrag: Bool? = nil
-  @GestureState private var artworkDragActive: Bool = false
   @State private var likeBurstTrigger: Int = 0
   @State private var likeScale: CGFloat = 1.0
   @State private var likeRotation: Double = 0.0
@@ -1523,31 +1607,16 @@ internal struct NativeMusicPlayerRootView: View {
     .onChange(of: model.visible) { nowVisible in
       if nowVisible {
         artworkDragX = 0
-        horizontalArtworkDrag = nil
+        artworkCrossedThreshold = false
         model.isSwipingArtwork = false
       } else {
         showQueueSheet = false
         portraitShowLyrics = false
         artworkDragX = 0
         artworkCrossedThreshold = false
-        horizontalArtworkDrag = nil
         model.isPortraitLyricsOpen = false
         model.isScrubbing = false
         model.isSwipingArtwork = false
-      }
-    }
-    .onChange(of: artworkDragActive) { active in
-      // SwiftUI resets GestureState when UIKit's native .zoom recognizer takes over a downward
-      // drag or the system interrupts the touch, preventing any stuck artwork offset or flag.
-      if !active {
-        horizontalArtworkDrag = nil
-        artworkCrossedThreshold = false
-        model.isSwipingArtwork = false
-        if artworkDragX != 0 {
-          withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
-            artworkDragX = 0
-          }
-        }
       }
     }
     .onChange(of: portraitShowLyrics) { open in
@@ -1556,7 +1625,6 @@ internal struct NativeMusicPlayerRootView: View {
     .onChange(of: model.hymnId) { _ in
       artworkDragX = 0
       artworkCrossedThreshold = false
-      horizontalArtworkDrag = nil
       model.isSwipingArtwork = false
       if portraitShowLyrics && model.lyricsStanzas.isEmpty {
         portraitShowLyrics = false
@@ -1565,12 +1633,18 @@ internal struct NativeMusicPlayerRootView: View {
     }
     .onChange(of: model.isLoading) { loading in
       loadingWorkItem?.cancel()
-      if !loading {
+      if !loading || !model.isPlaying {
         showLoadingSpinner = false
       } else {
         let item = DispatchWorkItem { showLoadingSpinner = true }
         loadingWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: item)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55, execute: item)
+      }
+    }
+    .onChange(of: model.isPlaying) { playing in
+      if !playing {
+        loadingWorkItem?.cancel()
+        showLoadingSpinner = false
       }
     }
     .sheet(isPresented: $showQueueSheet) {
@@ -2943,10 +3017,19 @@ internal struct NativeMusicPlayerRootView: View {
     }
     .frame(width: clipToColumn ? columnWidth : side, height: side)
     .playerClipped(clipToColumn)
-    .contentShape(Rectangle())
-    // Simultaneous gesture + directional lock (Oyelo pattern) lets downward drags starting ON
-    // the cover art pass straight to UIKit's 120 Hz .zoom dismiss without any center dead zone.
-    .simultaneousGesture(artworkSwipeGesture(stride: stride))
+    .overlay(
+      HorizontalOnlyPanOverlay(
+        onChanged: { dx in
+          handleArtworkHorizontalDragChanged(dx: dx, stride: stride)
+        },
+        onEnded: { dx, vx in
+          handleArtworkHorizontalDragEnded(dx: dx, vx: vx, stride: stride)
+        },
+        onCancelled: {
+          handleArtworkHorizontalDragCancelled()
+        }
+      )
+    )
   }
 
   private func peekArtworkCard(side: CGFloat, caption: String?) -> some View {
@@ -3215,83 +3298,73 @@ internal struct NativeMusicPlayerRootView: View {
     }
   }
 
-  // MARK: - Gestures
+  // MARK: - Gestures (Axis-Locked Horizontal Track Swipe — Zero Vertical Interference)
 
-  private func artworkSwipeGesture(stride: CGFloat) -> some Gesture {
-    DragGesture(minimumDistance: 8)
-      .updating($artworkDragActive) { _, active, _ in
-        active = true
+  private func handleArtworkHorizontalDragChanged(dx: CGFloat, stride: CGFloat) {
+    model.isSwipingArtwork = true
+    let clamped: CGFloat
+    if dx < 0 {
+      clamped = model.hasNext ? max(-stride, dx) : max(-stride * 0.22, dx * 0.22)
+    } else {
+      clamped = model.hasPrev ? min(stride, dx) : min(stride * 0.22, dx * 0.22)
+    }
+    artworkDragX = clamped
+
+    let canCommit = (clamped < 0 && model.hasNext) || (clamped > 0 && model.hasPrev)
+    if canCommit && abs(clamped) >= stride * 0.25 && !artworkCrossedThreshold {
+      artworkCrossedThreshold = true
+      PlayerHaptics.selection()
+    } else if abs(clamped) < stride * 0.18 && artworkCrossedThreshold {
+      artworkCrossedThreshold = false
+    }
+  }
+
+  private func handleArtworkHorizontalDragEnded(dx: CGFloat, vx: CGFloat, stride: CGFloat) {
+    model.isSwipingArtwork = false
+    artworkCrossedThreshold = false
+
+    let clamped: CGFloat
+    if dx < 0 {
+      clamped = model.hasNext ? max(-stride, dx) : max(-stride * 0.22, dx * 0.22)
+    } else {
+      clamped = model.hasPrev ? min(stride, dx) : min(stride * 0.22, dx * 0.22)
+    }
+    let commitNext = model.hasNext && (clamped < -stride * 0.25 || (clamped < -20 && vx < -520))
+    let commitPrev = model.hasPrev && (clamped > stride * 0.25 || (clamped > 20 && vx > 520))
+
+    if commitNext {
+      withAnimation(.easeOut(duration: 0.16)) {
+        artworkDragX = -stride
       }
-      .onChanged { value in
-        let dx = value.translation.width
-        let dy = value.translation.height
-        if horizontalArtworkDrag == nil {
-          horizontalArtworkDrag = abs(dx) > abs(dy) * 1.35
-        }
-        guard horizontalArtworkDrag == true else {
-          model.isSwipingArtwork = false
-          return
-        }
-        model.isSwipingArtwork = true
-
-        let clamped: CGFloat
-        if dx < 0 {
-          clamped = model.hasNext ? max(-stride, dx) : max(-stride * 0.22, dx * 0.22)
-        } else {
-          clamped = model.hasPrev ? min(stride, dx) : min(stride * 0.22, dx * 0.22)
-        }
-        artworkDragX = clamped
-
-        let canCommit = (clamped < 0 && model.hasNext) || (clamped > 0 && model.hasPrev)
-        if canCommit && abs(clamped) >= stride * 0.25 && !artworkCrossedThreshold {
-          artworkCrossedThreshold = true
-          PlayerHaptics.selection()
-        } else if abs(clamped) < stride * 0.18 && artworkCrossedThreshold {
-          artworkCrossedThreshold = false
-        }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+        PlayerHaptics.light()
+        model.onSkipNext?(true)
+        artworkDragX = 0
       }
-      .onEnded { value in
-        let wasHorizontal = horizontalArtworkDrag == true
-        horizontalArtworkDrag = nil
-        model.isSwipingArtwork = false
-        artworkCrossedThreshold = false
-
-        guard wasHorizontal else {
-          if artworkDragX != 0 {
-            artworkDragX = 0
-          }
-          return
-        }
-
-        let dx = artworkDragX
-        let vx = value.predictedEndTranslation.width - value.translation.width
-        let commitNext = model.hasNext && (dx < -stride * 0.25 || (dx < -20 && vx < -160))
-        let commitPrev = model.hasPrev && (dx > stride * 0.25 || (dx > 20 && vx > 160))
-
-        if commitNext {
-          withAnimation(.easeOut(duration: 0.16)) {
-            artworkDragX = -stride
-          }
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-            PlayerHaptics.light()
-            model.onSkipNext?(true)
-            artworkDragX = 0
-          }
-        } else if commitPrev {
-          withAnimation(.easeOut(duration: 0.16)) {
-            artworkDragX = stride
-          }
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-            PlayerHaptics.light()
-            model.onSkipPrev?(true)
-            artworkDragX = 0
-          }
-        } else {
-          withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-            artworkDragX = 0
-          }
-        }
+    } else if commitPrev {
+      withAnimation(.easeOut(duration: 0.16)) {
+        artworkDragX = stride
       }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+        PlayerHaptics.light()
+        model.onSkipPrev?(true)
+        artworkDragX = 0
+      }
+    } else {
+      withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+        artworkDragX = 0
+      }
+    }
+  }
+
+  private func handleArtworkHorizontalDragCancelled() {
+    model.isSwipingArtwork = false
+    artworkCrossedThreshold = false
+    if artworkDragX != 0 {
+      withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+        artworkDragX = 0
+      }
+    }
   }
 }
 

@@ -317,6 +317,7 @@ export default function MiniPlayer({
   const [slotWidthState, setSlotWidthState] = useState(210);
   const [menuVisible, setMenuVisible] = useState(false);
   const [menuBottomOffset, setMenuBottomOffset] = useState(140);
+  const [showDelayedSpinner, setShowDelayedSpinner] = useState(false);
   const barRef = useRef<React.ComponentRef<typeof View>>(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -460,6 +461,17 @@ export default function MiniPlayer({
   useEffect(() => {
     if (!currentHymnId || showFullPlayer) setMenuVisible(false);
   }, [currentHymnId, showFullPlayer]);
+
+  // Never flash a loading/buffer spinner on pause or quick switches — only show if
+  // an active play load genuinely takes >650 ms on slow network.
+  useEffect(() => {
+    if (!isLoading || !isPlaying) {
+      setShowDelayedSpinner(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowDelayedSpinner(true), 650);
+    return () => clearTimeout(timer);
+  }, [isLoading, isPlaying]);
 
   const handleOpenContextMenu = useCallback(() => {
     if (transitionPreview || !currentHymnId) return;
@@ -713,32 +725,38 @@ export default function MiniPlayer({
     !menuVisible &&
     !reduceMotion;
 
-  const renderTrackSlot = (item: any, isCenter: boolean) => (
-    <View
-      style={[
-        styles.trackSlotInner,
-        android && { gap: 12 },
-        isCompactSingleLine && { gap: 8 },
-      ]}
-    >
-      <Image
-        source={activeCover.source}
-        resizeMode={activeCover.preset.is3D ? 'contain' : 'cover'}
-        onError={() => setFailedCoverKey(activeCoverKey)}
+  const formatMiniTitle = (item: any) => {
+    const prefix = String(item.id).startsWith('E') ? `E${item.number}` : `#${item.number}`;
+    return `${prefix} · ${item.title}`;
+  };
+
+  const renderTrackSlot = (item: any, isCenter: boolean) => {
+    const displayTitle = formatMiniTitle(item);
+    return (
+      <View
         style={[
-          styles.cover,
-          useAppleMusicCapsule &&
-            (isCompactSingleLine ? styles.coverInlineAccessory : styles.coverAccessory),
-          android && { width: 48, height: 48, borderRadius: 12 },
-          isCenter && transitionPreview && { opacity: 0 },
+          styles.trackSlotInner,
+          android && { gap: 12 },
+          isCompactSingleLine && { gap: 8 },
         ]}
-      />
-      <View style={styles.textBlock}>
-        {useAppleMusicCapsule ? (
-          <>
-            {isCenter ? (
+      >
+        <Image
+          source={activeCover.source}
+          resizeMode={activeCover.preset.is3D ? 'contain' : 'cover'}
+          onError={() => setFailedCoverKey(activeCoverKey)}
+          style={[
+            styles.cover,
+            useAppleMusicCapsule &&
+              (isCompactSingleLine ? styles.coverInlineAccessory : styles.coverAccessory),
+            android && { width: 48, height: 48, borderRadius: 12 },
+            isCenter && transitionPreview && { opacity: 0 },
+          ]}
+        />
+        <View style={styles.textBlock}>
+          {useAppleMusicCapsule ? (
+            isCenter ? (
               <MarqueeTitle
-                text={item.title}
+                text={displayTitle}
                 style={[
                   styles.titleAccessory,
                   isCompactSingleLine && styles.titleInlineAccessory,
@@ -755,38 +773,25 @@ export default function MiniPlayer({
                 ]}
                 numberOfLines={1}
               >
-                {item.title}
+                {displayTitle}
               </Text>
-            )}
-            {!isCompactSingleLine ? (
-              <Text style={[styles.subtitleAccessory, { color: subtitleColor }]} numberOfLines={1}>
-                {String(item.id).startsWith('E') ? `E${item.number}` : `#${item.number}`} ·{' '}
-                {item.audioCredit?.name
-                  ? `@${item.audioCredit.name}`
-                  : item.author || 'Himnario El Buen Pastor'}
-              </Text>
-            ) : null}
-          </>
-        ) : (
-          <>
-            <Text style={[styles.subtitle, { color: subtitleColor }]} numberOfLines={1}>
-              {t.nowPlaying}
-            </Text>
+            )
+          ) : (
             <Text
               style={[
                 styles.title,
-                android && { fontSize: 20 },
+                android && { fontSize: 18 },
                 { color: textColor },
               ]}
               numberOfLines={1}
             >
-              {item.title}
+              {displayTitle}
             </Text>
-          </>
-        )}
+          )}
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   const playerInnerRow = (
     <Pressable
@@ -836,7 +841,7 @@ export default function MiniPlayer({
         </Animated.View>
       </View>
 
-      {/* Controls — Unified Native SF Symbols on iOS (Play/Pause + Next matching Apple Music iOS 26) */}
+      {/* Controls — Unified Native SF Symbols on iOS (Previous + Play/Pause + Next) */}
       <View
         style={[styles.controls, useAppleMusicCapsule && styles.controlsAccessory]}
         onTouchStart={() => {
@@ -849,15 +854,32 @@ export default function MiniPlayer({
           touchInControls.value = false;
         }}
       >
-        {!useAppleMusicCapsule ? (
+        {!isInlineAccessory ? (
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Previous hymn"
+            disabled={!prevHymn}
             onPress={event => { event.stopPropagation(); skipPrev(); }}
-            hitSlop={8}
-            style={[styles.skipIconHit, android && { padding: 4 }]}
+            hitSlop={6}
+            style={[
+              styles.skipIconHit,
+              useAppleMusicCapsule && styles.skipIconHitAccessory,
+              android && { padding: 4 },
+              !prevHymn && { opacity: 0.32 },
+            ]}
           >
-            <WebIcon name="previous" color={controlColor} />
+            {!useAppleMusicCapsule ? (
+              <WebIcon name="previous" color={controlColor} />
+            ) : (
+              <AppMenuIcon
+                ios="backward.fill"
+                android="skip-previous"
+                size={isInlineDock ? 13 : 14}
+                containerSize={17}
+                weight="semibold"
+                color={controlColor}
+              />
+            )}
           </TouchableOpacity>
         ) : null}
 
@@ -871,7 +893,7 @@ export default function MiniPlayer({
             !useAppleMusicCapsule && { backgroundColor: playBtnBg },
           ]}
         >
-          {isLoading ? (
+          {showDelayedSpinner ? (
             <ActivityIndicator size="small" color={useAppleMusicCapsule ? textColor : playBtnIcon} />
           ) : android ? (
             <WebIcon name={isPlaying ? 'pause' : 'play'} color={playBtnIcon} />
@@ -891,9 +913,15 @@ export default function MiniPlayer({
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Next hymn"
+            disabled={!nextHymn}
             onPress={event => { event.stopPropagation(); skipNext(); }}
-            hitSlop={8}
-            style={[styles.skipIconHit, android && { padding: 4 }]}
+            hitSlop={6}
+            style={[
+              styles.skipIconHit,
+              useAppleMusicCapsule && styles.skipIconHitAccessory,
+              android && { padding: 4 },
+              !nextHymn && { opacity: 0.32 },
+            ]}
           >
             {android ? (
               <WebIcon name="next" color={controlColor} />
@@ -901,8 +929,8 @@ export default function MiniPlayer({
               <AppMenuIcon
                 ios="forward.fill"
                 android="skip-next"
-                size={isInlineDock ? 14 : 15}
-                containerSize={18}
+                size={isInlineDock ? 13 : 14}
+                containerSize={17}
                 weight="semibold"
                 color={controlColor}
               />
@@ -1264,13 +1292,8 @@ const styles = StyleSheet.create({
   },
   titleAccessory: {
     ...fonts.sansSemiBold,
-    fontSize: 14.5,
-    letterSpacing: -0.2,
-  },
-  subtitleAccessory: {
-    ...fonts.sansMedium,
-    fontSize: 11.5,
-    marginTop: 1,
+    fontSize: 15,
+    letterSpacing: -0.22,
   },
   titleInlineAccessory: {
     fontSize: 13.5,
@@ -1282,13 +1305,17 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   controlsAccessory: {
-    gap: 2,
+    gap: 1,
   },
   skipIconHit: {
     width: 30,
     height: 34,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  skipIconHitAccessory: {
+    width: 28,
+    height: 32,
   },
   playBtn: {
     width: 34,

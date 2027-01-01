@@ -1213,15 +1213,15 @@ function MusicPlayerInner({
     };
   }, [useNativeSwiftUIPlayer, visible, currentHymnId]);
 
-  // Grace-period buffering spinner: only appear if slow network load takes >450 ms
+  // Grace-period buffering spinner: only appear if slow network load takes >550 ms while actively playing (never when paused)
   useEffect(() => {
-    if (!isLoading) {
+    if (!isLoading || !isPlaying) {
       setShowBufferSpinner(false);
       return;
     }
-    const timer = setTimeout(() => setShowBufferSpinner(true), 450);
+    const timer = setTimeout(() => setShowBufferSpinner(true), 550);
     return () => clearTimeout(timer);
-  }, [isLoading]);
+  }, [isLoading, isPlaying]);
 
   useEffect(() => {
     if (sleepTimer.mode !== 'deadline') return;
@@ -2099,7 +2099,7 @@ function MusicPlayerInner({
         coverUri={resolvedCoverUri}
         coverIs3D={activeCoverIs3D}
         isPlaying={isPlaying}
-        isLoading={isLoading}
+        isLoading={Boolean(isLoading && isPlaying)}
         audioAvailable={audioAvailable}
         playbackError={playbackError ?? null}
         isFavorite={favActive}
