@@ -282,8 +282,8 @@ export default function ToastCapsule({
           styles.capsule,
           !isIOS && { borderColor: fallbackBorder },
           {
-            paddingLeft: leadingIcon ? 17 : 21,
-            paddingRight: showDismiss ? 12 : hasAction ? 18 : 21,
+            paddingLeft: leadingIcon ? 15 : 18,
+            paddingRight: showDismiss ? 10 : hasAction ? 16 : 18,
           },
         ]}
       >
@@ -303,7 +303,7 @@ export default function ToastCapsule({
 
           <View style={styles.textWrap}>
             <Text
-              numberOfLines={hasAction ? 1 : 2}
+              numberOfLines={2}
               ellipsizeMode="tail"
               style={[styles.messageText, { color: primaryInk }]}
             >
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 8,
   },
   iconWrap: {
     alignItems: 'center',
@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
   trailingGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
     flexShrink: 0,
   },
   actionBtn: {
