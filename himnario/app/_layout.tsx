@@ -548,12 +548,12 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
   return (
     <NavigationThemeProvider value={navTheme}>
       <View style={{ flex: 1 }}>
-        {/* Status bar text colour tracks the APP's theme, not the system theme. */}
-        <StatusBar style={showFullPlayer || isDarkMode ? 'light' : 'dark'} />
+        {/* Status bar text colour tracks the APP's theme (iOS Music Player adapts to Light & Dark Mode; Android fallback stays dark-scrimmed). */}
+        <StatusBar style={(!isIOS && showFullPlayer) || isDarkMode ? 'light' : 'dark'} />
         <Stack
         screenOptions={{
           headerShown: false,
-          statusBarStyle: showFullPlayer || isDarkMode ? 'light' : 'dark',
+          statusBarStyle: (!isIOS && showFullPlayer) || isDarkMode ? 'light' : 'dark',
           animation: 'fade_from_bottom',
           fullScreenGestureEnabled: true,
           gestureEnabled: true,

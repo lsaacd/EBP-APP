@@ -126,7 +126,7 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   const segmentedSlice=swiftUi.slice(swiftUi.indexOf('private func dwellModeSegmentedControl('),swiftUi.indexOf('private func dwellTitleRow('));
   assert.match(segmentedSlice,/model\.onOpenLyrics\?\(\)/,'Tapping Letra in dwellModeSegmentedControl must call model.onOpenLyrics?() directly');
   assert.match(segmentedSlice,/minHeight: 44/,'Escuchar|Letra buttons must expose a full 44pt tap target so UIKit zoom gesture does not swallow taps');
-  assert.match(segmentedSlice,/playerTopGlassCapsule\(\)/,'Escuchar|Letra pill must use interactive iOS 26 Liquid Glass capsule');
+  assert.match(segmentedSlice,/playerTopGlassCapsule\(/,'Escuchar|Letra pill must use interactive iOS 26 Liquid Glass capsule');
   const topBarSlice=swiftUi.slice(swiftUi.indexOf('private func topBar(isLandscape:'),swiftUi.indexOf('// MARK: - Hero Artwork Stage'));
   assert.ok(topBarSlice.indexOf('"xmark"')>=0 && topBarSlice.indexOf('"chevron.down"')>topBarSlice.indexOf('"xmark"'),'Top bar must place X (stop & close) on left and chevron.down (minimize) on right');
   assert.match(topBarSlice,/dwellModeSegmentedControl\(\)/,'Top bar must keep Escuchar|Letra centered across both portrait and landscape');
@@ -183,9 +183,13 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.equal(backdropBlocks.length,6,'All 6 Portada del Himnario presets must define a dynamic backdrop palette');
   assert.match(swiftUi,/backdropHexes/,'NativeAppleMusicBackdrop must accept dynamic cover backdrop colors');
   assert.match(swiftUi,/dominantMeshPalette/,'NativeAppleMusicBackdrop must include automatic UIImage dominant-color fallback');
+  assert.match(swiftUi,/\.preferredColorScheme\(model\.isDarkMode \? \.dark : \.light\)/,'NativeMusicPlayer must adapt dynamically to Light Mode and Dark Mode');
+  assert.match(swiftUi,/struct PlayerThemePalette/,'NativeMusicPlayerSwiftUI must define semantic Light/Dark theme ink tokens');
   const modelSwift=fs.readFileSync(path.resolve(__dirname,'..','himnario/modules/native-music-player/ios/NativeMusicPlayerModel.swift'),'utf8');
   assert.match(modelSwift,/func dominantMeshPalette\(/,'NativeCoverImageCache must compute offscreen dominant-color fallback');
+  assert.match(modelSwift,/ebpLightBlended/,'NativeMusicPlayerModel must compute light-mode cover-blended backing color');
   const musicPlayerTsx=fs.readFileSync(path.resolve(__dirname,'..','himnario/components/MusicPlayer.tsx'),'utf8');
+  assert.match(musicPlayerTsx,/isDarkMode=\{isDarkMode\}/,'MusicPlayer must pass isDarkMode into NativeMusicPlayerView');
   assert.match(musicPlayerTsx,/resolveActiveHymnCover/,'MusicPlayer must sync its album cover with the selected Portada del Himnario');
   assert.match(musicPlayerTsx,/coverIs3D=\{activeCoverIs3D\}/,'MusicPlayer must forward coverIs3D to NativeMusicPlayerView');
   assert.match(musicPlayerTsx,/backdropColors=\{activeCoverBackdrop\.mesh\}/,'MusicPlayer must forward active portada 9-stop MeshGradient colors to Swift');
@@ -196,6 +200,7 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   const rnTopBarSlice=musicPlayerTsx.slice(musicPlayerTsx.indexOf('const renderTopBar ='),musicPlayerTsx.indexOf('const renderArtworkStage ='));
   assert.ok(rnTopBarSlice.indexOf('ios="xmark"')>=0 && rnTopBarSlice.indexOf('ios="chevron.down"')>rnTopBarSlice.indexOf('ios="xmark"'),'RN fallback top bar must place X on left and chevron.down on right');
   const hostSwift=fs.readFileSync(path.resolve(__dirname,'..','himnario/modules/native-music-player/ios/NativeMusicPlayerHostView.swift'),'utf8');
+  assert.match(hostSwift,/model\.isDarkMode \? \.lightContent : \.darkContent/,'NativeMusicPlayerViewController must adapt status bar style to Light/Dark Mode');
   assert.match(hostSwift,/UIViewController\.Transition\.ZoomOptions/);
   assert.match(hostSwift,/\.zoom\(options:/);
   assert.match(hostSwift,/interactiveDismissShouldBegin/);

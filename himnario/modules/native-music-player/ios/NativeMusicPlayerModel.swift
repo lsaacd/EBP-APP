@@ -70,6 +70,7 @@ internal final class NativeMusicPlayerModel: ObservableObject {
   @Published var queueLabel: String = "Himnario El Buen Pastor"
   @Published var coverUri: String? = nil
   @Published var coverIs3D: Bool = false
+  @Published var isDarkMode: Bool = true
   @Published var backdropColors: [String] = []
   @Published var backdropBaseColor: String? = nil
 
@@ -163,6 +164,23 @@ internal extension UIColor {
     let g = CGFloat((value >> 8) & 0xFF) / 255.0
     let b = CGFloat(value & 0xFF) / 255.0
     return UIColor(red: r, green: g, blue: b, alpha: 1.0)
+  }
+
+  /// Blends a dark cover base hex softly toward warm ivory `#FCF9F2` for Light Mode VC backing.
+  static func ebpLightBlended(from raw: String?) -> UIColor {
+    let base = ebpHex(raw) ?? UIColor(red: 0.275, green: 0.098, blue: 0.122, alpha: 1.0)
+    var r: CGFloat = 0
+    var g: CGFloat = 0
+    var b: CGFloat = 0
+    var a: CGFloat = 1
+    base.getRed(&r, green: &g, blue: &b, alpha: &a)
+    let mix: CGFloat = 0.78
+    return UIColor(
+      red: r * (1 - mix) + 0.988 * mix,
+      green: g * (1 - mix) + 0.976 * mix,
+      blue: b * (1 - mix) + 0.949 * mix,
+      alpha: 1.0
+    )
   }
 }
 

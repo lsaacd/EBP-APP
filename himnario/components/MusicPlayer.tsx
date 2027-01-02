@@ -2084,6 +2084,7 @@ function MusicPlayerInner({
         queueLabel={queueLabel || 'Himnario El Buen Pastor'}
         coverUri={resolvedCoverUri}
         coverIs3D={activeCoverIs3D}
+        isDarkMode={isDarkMode}
         backdropColors={activeCoverBackdrop.mesh}
         backdropBaseColor={activeCoverBackdrop.base}
         isPlaying={isPlaying}
@@ -2900,7 +2901,7 @@ function MusicPlayerInner({
         <GestureDetector gesture={pan}>
           <Animated.View style={[styles.animatedWrapper, sheetStyle]}>
             <Animated.View style={[{ width, height }, contentStyle]}>
-              {/* Cover-matched dynamic gradient synced to active Portada del Himnario */}
+              {/* Cover-matched dynamic gradient synced to active Portada del Himnario + Light/Dark scrim */}
               <LinearGradient
                 colors={activeCoverBackdrop.playerGradient}
                 locations={[0, 0.5, 1]}
@@ -2922,6 +2923,13 @@ function MusicPlayerInner({
                       },
                 ]}
               >
+                <View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { backgroundColor: 'rgba(0,0,0,0.22)' },
+                  ]}
+                />
                 {isLandscape ? (
                   /* ═══════ 2-Column Landscape Player (Big Hero Portada Left · Identical Portrait Controls Right) ═══════ */
                   <>

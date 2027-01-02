@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { useTheme } from '../../theme/ThemeContext';
 import { useNowPlaying } from '../../context/NowPlayingContext';
@@ -27,7 +27,7 @@ export default function HymnsLayout() {
     <Stack
       screenOptions={{
         headerShown: false,
-        statusBarStyle: showFullPlayer || isDarkMode ? 'light' : 'dark',
+        statusBarStyle: (Platform.OS !== 'ios' && showFullPlayer) || isDarkMode ? 'light' : 'dark',
         contentStyle: {
           backgroundColor: isDarkMode ? '#1a1a16' : '#fcf9f2',
         },

@@ -35,9 +35,8 @@ private final class NativeMusicPlayerViewController: UIHostingController<NativeM
     self.model = model
     super.init(rootView: NativeMusicPlayerRootView(model: model))
     // Solid cover-matched backing keeps 120 Hz zoom corner rounding and portrait <-> landscape
-    // rotations seamless without flashing transparent seams or mismatched burgundy.
-    view.backgroundColor = UIColor.ebpHex(model.backdropBaseColor)
-      ?? UIColor(red: 0.118, green: 0.039, blue: 0.051, alpha: 1.0)
+    // rotations seamless in both Light and Dark mode without flashing mismatched seams.
+    applyThemeBacking(hex: model.backdropBaseColor, isDark: model.isDarkMode)
     view.isOpaque = true
     modalPresentationStyle = .fullScreen
     modalPresentationCapturesStatusBarAppearance = true
@@ -46,9 +45,15 @@ private final class NativeMusicPlayerViewController: UIHostingController<NativeM
     }
   }
 
-  func updateBackingColor(_ hex: String?) {
-    view.backgroundColor = UIColor.ebpHex(hex)
-      ?? UIColor(red: 0.118, green: 0.039, blue: 0.051, alpha: 1.0)
+  func applyThemeBacking(hex: String?, isDark: Bool) {
+    if isDark {
+      view.backgroundColor = UIColor.ebpHex(hex)
+        ?? UIColor(red: 0.118, green: 0.039, blue: 0.051, alpha: 1.0)
+    } else {
+      view.backgroundColor = UIColor.ebpLightBlended(from: hex)
+    }
+    overrideUserInterfaceStyle = isDark ? .dark : .light
+    setNeedsStatusBarAppearanceUpdate()
   }
 
   @MainActor @objc required dynamic init?(coder aDecoder: NSCoder) {
@@ -56,7 +61,7 @@ private final class NativeMusicPlayerViewController: UIHostingController<NativeM
   }
 
   override var preferredStatusBarStyle: UIStatusBarStyle {
-    .lightContent
+    model.isDarkMode ? .lightContent : .darkContent
   }
 
   override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
@@ -341,7 +346,7 @@ public final class NativeMusicPlayerHostView: ExpoView {
     vc.modalPresentationStyle = .fullScreen
     if #available(iOS 18.0, *) {
       let options = UIViewController.Transition.ZoomOptions()
-      options.dimmingColor = UIColor.black.withAlphaComponent(0.32)
+      options.dimmingColor = UIColor.black.withAlphaComponent(model.isDarkMode ? 0.32 : 0.16)
       options.interactiveDismissShouldBegin = { [weak self] context in
         guard let self else { return context.willBegin }
         if self.model.isScrubbing || self.model.isSwipingArtwork {
@@ -487,7 +492,12 @@ public final class NativeMusicPlayerHostView: ExpoView {
 
   func setBackdropBaseColor(_ hex: String?) {
     model.backdropBaseColor = hex
-    playerVC?.updateBackingColor(hex)
+    playerVC?.applyThemeBacking(hex: hex, isDark: model.isDarkMode)
+  }
+
+  func setIsDarkMode(_ isDark: Bool) {
+    model.isDarkMode = isDark
+    playerVC?.applyThemeBacking(hex: model.backdropBaseColor, isDark: isDark)
   }
 
   func setVisible(_ visible: Bool) {

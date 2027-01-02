@@ -126,6 +126,10 @@ public final class NativeMusicPlayerModule: Module {
         view.model.coverIs3D = value
       }
 
+      Prop("isDarkMode") { (view: NativeMusicPlayerHostView, value: Bool) in
+        view.setIsDarkMode(value)
+      }
+
       Prop("backdropColors") { (view: NativeMusicPlayerHostView, value: [String]?) in
         view.model.backdropColors = value ?? []
       }
