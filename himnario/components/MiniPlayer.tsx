@@ -726,8 +726,8 @@ export default function MiniPlayer({
     !reduceMotion;
 
   const formatMiniTitle = (item: any) => {
-    const prefix = String(item.id).startsWith('E') ? `E${item.number}` : `#${item.number}`;
-    return `${prefix} · ${item.title}`;
+    const prefix = String(item.id).startsWith('E') ? `E${item.number}` : String(item.number);
+    return `${prefix} ${item.title}`;
   };
 
   const renderTrackSlot = (item: any, isCenter: boolean) => {

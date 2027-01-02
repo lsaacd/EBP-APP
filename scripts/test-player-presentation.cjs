@@ -215,6 +215,8 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(miniPlayer,/MarqueeTitle/);
   assert.match(miniPlayer,/MiniPlayerProgressHairline/);
   assert.match(miniPlayer,/formatMiniTitle/,'MiniPlayer must prefix hymn/estribillo number before title without author clutter');
+  assert.match(miniPlayer,/return `\$\{prefix\} \$\{item\.title\}`;/,'MiniPlayer title must separate number and title with a clean space (no # or middot)');
+  assert.doesNotMatch(miniPlayer,/return `\$\{prefix\} · \$\{item\.title\}`/,'MiniPlayer title must not include middot separator');
   assert.match(miniPlayer,/ios="backward\.fill"/,'MiniPlayer must include native Previous (backward.fill) button alongside Play/Pause and Next');
   assert.doesNotMatch(miniPlayer,/audioCredit\?\.name/,'MiniPlayer must not display author/credit subtitle details');
   const swiftPlayer=fs.readFileSync(path.resolve(__dirname,'..','himnario/modules/native-music-player/ios/NativeMusicPlayerSwiftUI.swift'),'utf8');
