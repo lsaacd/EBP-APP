@@ -338,6 +338,7 @@ export default function MiniPlayer({
     skipNext,
     skipPrev,
     openPlayer,
+    closeFullPlayer,
     clearNowPlaying,
   } = useNowPlaying();
 
@@ -517,11 +518,24 @@ export default function MiniPlayer({
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   }, []);
 
+  const reopenOrOpenPlayer = useCallback(
+    (id: string) => {
+      if (Platform.OS === 'ios' && showFullPlayer) {
+        // Self-heal if native zoom dismiss ever left `showFullPlayer` stale: pulse false -> true so UIKit presents cleanly.
+        closeFullPlayer();
+        setTimeout(() => openPlayer(id), 32);
+        return;
+      }
+      openPlayer(id);
+    },
+    [closeFullPlayer, openPlayer, showFullPlayer],
+  );
+
   const handleSwipeOpen = useCallback(() => {
     if (transitionPreview || !currentHymnId) return;
     suppressTapUntilRef.current = Date.now() + 350;
-    openPlayer(String(currentHymnId));
-  }, [transitionPreview, currentHymnId, openPlayer]);
+    reopenOrOpenPlayer(String(currentHymnId));
+  }, [transitionPreview, currentHymnId, reopenOrOpenPlayer]);
 
   const handleCommitTrackSwipe = useCallback((direction: 1 | -1) => {
     suppressTapUntilRef.current = Date.now() + 350;
@@ -800,7 +814,7 @@ export default function MiniPlayer({
       onLongPress={transitionPreview ? undefined : handleOpenContextMenu}
       onPress={() => {
         if (Date.now() < suppressTapUntilRef.current) return;
-        openPlayer(String(hymn.id));
+        reopenOrOpenPlayer(String(hymn.id));
       }}
       style={[
         styles.content,

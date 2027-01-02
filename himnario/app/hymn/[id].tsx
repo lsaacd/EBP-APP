@@ -625,7 +625,7 @@ export default function HymnDetail() {
   ]);
 
   // ── Music Player via global context ──────────────────────────────────
-  const { showFullPlayer, openPlayer, currentHymnId, isPlaying, miniPlayerHeight, setReaderFullscreen } = useNowPlaying();
+  const { showFullPlayer, openPlayer, closeFullPlayer, currentHymnId, isPlaying, miniPlayerHeight, setReaderFullscreen } = useNowPlaying();
   const { reduceMotion, reduceTransparency } = useAccessibilityPrefs();
 
   // ── Distraction-Free Fullscreen Reading Mode (Apple Books style) ─────
@@ -635,11 +635,14 @@ export default function HymnDetail() {
   const setFullscreenMode = useCallback(
     (next: boolean) => {
       if (isPreview) return;
+      if (next && showFullPlayer) {
+        closeFullPlayer();
+      }
       setIsFullscreen(next);
       setReaderFullscreen(next);
       if (next) setQuickMenuOpen(false);
     },
-    [isPreview, setReaderFullscreen],
+    [closeFullPlayer, isPreview, setReaderFullscreen, showFullPlayer],
   );
 
   const toggleFullscreen = useCallback(() => {
@@ -683,6 +686,7 @@ export default function HymnDetail() {
   ]);
 
   useEffect(() => {
+    if (isPreview) return;
     const hideForFullscreen =
       isFullscreen &&
       !textSizeSheetVisible &&
@@ -692,7 +696,6 @@ export default function HymnDetail() {
       !playlistModalVisible;
     const hideGlobalChrome =
       isFocused &&
-      !isPreview &&
       !showFullPlayer &&
       (useTransformLandscape || textSizeSheetVisible || hideForFullscreen);
     setReaderFullscreen(hideGlobalChrome);
@@ -734,11 +737,11 @@ export default function HymnDetail() {
   ]);
 
   useEffect(() => {
-    if (!nativeOrientationAvailable) return;
+    if (!nativeOrientationAvailable || isPreview) return;
     return () => {
       setReaderOrientationClaim(false, false, 'auto');
     };
-  }, [nativeOrientationAvailable]);
+  }, [isPreview, nativeOrientationAvailable]);
 
   const handleManualRotateToLandscape = useCallback(() => {
     Haptics.haptic.selection();
@@ -776,10 +779,11 @@ export default function HymnDetail() {
   }, [nativeOrientationAvailable, setReaderLandscapeMode]);
 
   useEffect(() => {
+    if (isPreview) return;
     return () => {
       setReaderFullscreen(false);
     };
-  }, [setReaderFullscreen]);
+  }, [isPreview, setReaderFullscreen]);
 
   const fsHeaderAnimStyle = useAnimatedStyle(() => ({
     opacity: 1 - fsProgress.value,

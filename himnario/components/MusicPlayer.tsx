@@ -1188,7 +1188,7 @@ function MusicPlayerInner({
     };
   }, [activeCoverSource, useNativeSwiftUIPlayer]);
 
-  // Lightweight 500 ms progress sync for SwiftUI (SwiftUI interpolates smoothly at 60/120 FPS)
+  // Lightweight 1500 ms drift-correction sync for SwiftUI (SwiftUI interpolates smoothly at 60/120 FPS)
   useEffect(() => {
     if (!useNativeSwiftUIPlayer || !visible) return;
     let cancelled = false;
@@ -1198,7 +1198,14 @@ function MusicPlayerInner({
       busy = true;
       try {
         const val = await TrackPlayer.getProgress();
-        if (!cancelled) setNativeProgress(val);
+        if (!cancelled) {
+          setNativeProgress((prev) =>
+            Math.abs(val.position - prev.position) < 0.05 &&
+            Math.abs(val.duration - prev.duration) < 0.05
+              ? prev
+              : val,
+          );
+        }
       } catch {
         // Player may still be starting
       } finally {
@@ -1206,7 +1213,7 @@ function MusicPlayerInner({
       }
     };
     void poll();
-    const id = setInterval(() => void poll(), 500);
+    const id = setInterval(() => void poll(), 1500);
     return () => {
       cancelled = true;
       clearInterval(id);

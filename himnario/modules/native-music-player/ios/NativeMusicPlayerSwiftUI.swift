@@ -47,6 +47,24 @@ private extension View {
     }
   }
 
+  /// Pure untinted iOS 26 capsule Liquid Glass for the `Escuchar | Letra` top segmented pill.
+  @ViewBuilder
+  func playerTopGlassCapsule(interactive: Bool = true) -> some View {
+    if #available(iOS 26.0, *) {
+#if compiler(>=6.2)
+      self.glassEffect(Glass.clear.interactive(interactive), in: Capsule())
+#else
+      self
+        .background(Capsule().fill(Color.white.opacity(0.11)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
+#endif
+    } else {
+      self
+        .background(Capsule().fill(Color.white.opacity(0.11)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
+    }
+  }
+
   /// Soft rimless frosted circle matching Dwell's exact 8.5% white matte circle (`♡`, `↑`, `≡`).
   func playerSoftCircle(active: Bool = false) -> some View {
     self
@@ -1640,38 +1658,40 @@ internal struct NativeMusicPlayerRootView: View {
           .font(.system(size: 13.5, weight: .semibold))
           .foregroundColor(.white)
           .padding(.horizontal, 18)
-          .frame(height: 25)
+          .frame(height: 28)
           .background(
             Capsule()
               .fill(Color.white.opacity(0.26))
           )
-          .contentShape(Capsule())
+          .frame(minHeight: 44)
+          .background(Color.white.opacity(0.001))
+          .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
 
-      // Tapping Letra directly opens the full hymn reader page ("Abrir lectura") instead of an inline box
+      // Tapping Letra directly opens the full hymn reader page ("Abrir lectura") instead of an inline box.
+      // Full 44pt tap target + interactive glass backing ensures reliable 1-tap response alongside 120 Hz `.zoom` swipe-down.
       Button {
         PlayerHaptics.selection()
         model.onOpenLyrics?()
       } label: {
         Text(model.labels.read)
           .font(.system(size: 13.5, weight: .medium))
-          .foregroundColor(.white.opacity(0.76))
+          .foregroundColor(.white.opacity(0.84))
           .padding(.horizontal, 18)
-          .frame(height: 25)
-          .background(
-            Capsule()
-              .fill(Color.clear)
-          )
-          .contentShape(Capsule())
+          .frame(height: 28)
+          .frame(minHeight: 44)
+          .background(Color.white.opacity(0.001))
+          .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(PlayPressButtonStyle())
+      .accessibilityLabel(model.labels.openFullReader)
     }
-    .padding(2.5)
-    .background(
-      Capsule()
-        .fill(Color.white.opacity(0.11))
-    )
+    .padding(.horizontal, 3)
+    .frame(height: 34)
+    .playerTopGlassCapsule()
+    .frame(height: 44)
+    .contentShape(Rectangle())
   }
 
   private func dwellTitleRow(compact: Bool) -> some View {

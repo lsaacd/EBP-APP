@@ -125,6 +125,8 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.doesNotMatch(swiftUi,/portraitShowLyrics/,'Portrait Letra tab must open the actual hymn reader directly rather than inline lyrics inside the player');
   const segmentedSlice=swiftUi.slice(swiftUi.indexOf('private func dwellModeSegmentedControl('),swiftUi.indexOf('private func dwellTitleRow('));
   assert.match(segmentedSlice,/model\.onOpenLyrics\?\(\)/,'Tapping Letra in dwellModeSegmentedControl must call model.onOpenLyrics?() directly');
+  assert.match(segmentedSlice,/minHeight: 44/,'Escuchar|Letra buttons must expose a full 44pt tap target so UIKit zoom gesture does not swallow taps');
+  assert.match(segmentedSlice,/playerTopGlassCapsule\(\)/,'Escuchar|Letra pill must use interactive iOS 26 Liquid Glass capsule');
   const topBarSlice=swiftUi.slice(swiftUi.indexOf('private func topBar(isLandscape:'),swiftUi.indexOf('// MARK: - Hero Artwork Stage'));
   assert.ok(topBarSlice.indexOf('"xmark"')>=0 && topBarSlice.indexOf('"chevron.down"')>topBarSlice.indexOf('"xmark"'),'Top bar must place X (stop & close) on left and chevron.down (minimize) on right');
   assert.match(topBarSlice,/dwellModeSegmentedControl\(\)/,'Top bar must keep Escuchar|Letra centered across both portrait and landscape');
@@ -196,6 +198,8 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(hostSwift,/return context\.willBegin/,'Zoom dismiss must respect UIKit context.willBegin for nested scroll views & landscape controls');
   assert.match(hostSwift,/view\.isOpaque = true/,'Presented player VC backing must be opaque burgundy to prevent corner/rotation flash');
   assert.match(hostSwift,/flushPendingDismissCallbacks/,'Programmatic dismiss must wait for vc.dismiss completion before releasing orientation lock');
+  assert.match(hostSwift,/transitionCoordinator/,'NativeMusicPlayerViewController must hook transitionCoordinator so interactive .zoom swipe-down always notifies JS and clears showFullPlayer');
+  assert.match(hostSwift,/lastSyncedVisibleProp/,'NativeMusicPlayerHostView.setVisible must ignore redundant visible=true re-renders during native dismiss');
   assert.match(hostSwift,/NativeMusicPlayerViewController/);
   assert.match(hostSwift,/PassthroughModalHostContainer/);
   assert.match(hostSwift,/mountChildComponentView/);

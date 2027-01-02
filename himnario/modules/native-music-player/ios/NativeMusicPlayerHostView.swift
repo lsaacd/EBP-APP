@@ -80,10 +80,43 @@ private final class NativeMusicPlayerViewController: UIHostingController<NativeM
     syncSafeInsets()
   }
 
+  override func viewWillDisappear(_ animated: Bool) {
+    super.viewWillDisappear(animated)
+    // Official UIKit hook for interactive iOS 18/26 `.zoom` swipe-down dismissal:
+    // fires the instant the interactive transition finishes (or ignores if cancelled),
+    // ensuring JS `showFullPlayer` never gets stuck at `true` after swiping down.
+    if let coordinator = transitionCoordinator {
+      coordinator.animate(alongsideTransition: nil) { [weak self] context in
+        guard let self, !context.isCancelled else { return }
+        DispatchQueue.main.async { [weak self] in
+          guard let self else { return }
+          if self.presentingViewController == nil && self.presentedViewController == nil {
+            self.onNativeDismissed?()
+          }
+        }
+      }
+    }
+  }
+
   override func viewDidDisappear(_ animated: Bool) {
     super.viewDidDisappear(animated)
     if isBeingDismissed || presentingViewController == nil {
       onNativeDismissed?()
+    } else {
+      // Fallback for iOS 18/26 `.zoom` transitions where `presentingViewController` clears
+      // right after `viewDidDisappear` returns.
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        if self.presentingViewController == nil && self.presentedViewController == nil {
+          self.onNativeDismissed?()
+        }
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in
+        guard let self else { return }
+        if self.presentingViewController == nil && self.presentedViewController == nil {
+          self.onNativeDismissed?()
+        }
+      }
     }
   }
 
@@ -131,6 +164,7 @@ public final class NativeMusicPlayerHostView: ExpoView {
   private var playerVC: NativeMusicPlayerViewController?
   private var mountedChildViews: [UIView] = []
   private var desiredVisible = false
+  private var lastSyncedVisibleProp = false
   private var isProgrammaticallyDismissing = false
   private var isPresentingOrDismissing = false
   private var pendingNotifyJSOnDismiss = false
@@ -414,6 +448,8 @@ public final class NativeMusicPlayerHostView: ExpoView {
 
     let vc = ensurePlayerViewController()
     guard vc.presentingViewController != nil else {
+      isPresentingOrDismissing = false
+      isProgrammaticallyDismissing = false
       model.visible = false
       resetGestureFlags()
       flushPendingDismissCallbacks(emitDismissIfStillHidden: true)
@@ -422,6 +458,8 @@ public final class NativeMusicPlayerHostView: ExpoView {
     if vc.isBeingDismissed || isProgrammaticallyDismissing {
       return
     }
+    // Never let a stale `isPresentingOrDismissing` flag block a live user dismiss (`Letra`, `✕`, `⌄`).
+    isPresentingOrDismissing = false
     reconcilePresentation()
   }
 
@@ -453,11 +491,21 @@ public final class NativeMusicPlayerHostView: ExpoView {
   }
 
   func setVisible(_ visible: Bool) {
+    let changed = visible != lastSyncedVisibleProp
+    lastSyncedVisibleProp = visible
+    // Ignore redundant `visible=true` prop commits (e.g., 500ms progress sync re-renders)
+    // while a native dismissal (`Letra`, `✕`, `⌄`, or swipe-down) is already in flight or finished,
+    // so the player never bounces back open or swallows `onOpenLyrics`.
+    if !changed && visible && (!desiredVisible || isProgrammaticallyDismissing || isPresentingOrDismissing) {
+      return
+    }
     desiredVisible = visible
     if visible {
       pendingNotifyJSOnDismiss = false
       model.visible = true
     } else if playerVC?.presentingViewController == nil {
+      isPresentingOrDismissing = false
+      isProgrammaticallyDismissing = false
       model.visible = false
       resetGestureFlags()
     }

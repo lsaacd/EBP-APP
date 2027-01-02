@@ -739,9 +739,9 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
       {/* ── Mini Player — floats above pushed screens (on iOS 26+ main tabs use NativeTabs.BottomAccessory; sideways hymn reader uses inline dock) ── */}
       {currentHymnId && !usesNativeTabAccessory && !usesInlineHymnLandscapeMiniPlayer && (
         <View
-          pointerEvents={showFullPlayer || readerFullscreen || isCommunityChat ? 'none' : 'auto'}
-          accessibilityElementsHidden={showFullPlayer || readerFullscreen || isCommunityChat}
-          importantForAccessibility={showFullPlayer || readerFullscreen || isCommunityChat ? 'no-hide-descendants' : 'auto'}
+          pointerEvents={(!isIOS && showFullPlayer) || readerFullscreen || isCommunityChat ? 'none' : 'auto'}
+          accessibilityElementsHidden={(!isIOS && showFullPlayer) || readerFullscreen || isCommunityChat}
+          importantForAccessibility={(!isIOS && showFullPlayer) || readerFullscreen || isCommunityChat ? 'no-hide-descendants' : 'auto'}
           onLayout={event => setMiniPlayerHeight(event.nativeEvent.layout.height)}
           style={{
             position: 'absolute',
@@ -766,7 +766,7 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
           onClose={() => closeFullPlayer()}
           onViewLyrics={(id) => {
             const target = `/hymn/${id}` as const;
-            const action = lyricsNavigation(pathname,id);
+            const action = lyricsNavigation(pathnameRef.current, id);
             if (action === 'replace') router.replace(target);
             else if (action === 'push') router.push(target);
           }}
