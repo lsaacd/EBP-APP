@@ -2058,11 +2058,7 @@ function MusicPlayerInner({
   const favActive = isFavorite(String(hymn.id));
   const speedActive = Math.abs(playbackRate - 1) >= 0.01;
   const hymnBadge = currentId.startsWith('E') ? `E${hymn.number}` : `#${hymn.number}`;
-  const scrubberCenterCaption = sleepRemainingLabel
-    ? `🌙 ${sleepRemainingLabel}`
-    : speedActive
-      ? `${hymnBadge} · ${playbackRate}×`
-      : hymnBadge;
+  const scrubberCenterCaption = '';
   const queueSubtitle = `${queueLabel || 'Himnario El Buen Pastor'} · ${t.playerQueueCount.replace(
     '{n}',
     String(activeQueueIds.length),
@@ -2386,17 +2382,6 @@ function MusicPlayerInner({
             >
               {hymn.title}
             </Text>
-            {isSavedOffline ? (
-              <View style={styles.offlineBadge} accessibilityLabel={t.offlineAudioBadge}>
-                <AppMenuIcon
-                  ios="arrow.down.circle.fill"
-                  android="offline-pin"
-                  size={14}
-                  containerSize={15}
-                  color="rgba(255,255,255,0.88)"
-                />
-              </View>
-            ) : null}
           </View>
           <TouchableOpacity
             onPress={() => {

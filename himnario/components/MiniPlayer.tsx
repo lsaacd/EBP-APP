@@ -359,6 +359,9 @@ export default function MiniPlayer({
   const suppressNextPulseRef = useRef(false);
 
   const suppressTapUntilRef = useRef(0);
+  const lastOpenTapAtRef = useRef(0);
+  const showFullPlayerSinceRef = useRef(0);
+  const reopenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const commitFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { hymn, prevHymn, nextHymn } = useMemo(() => {
@@ -435,7 +438,12 @@ export default function MiniPlayer({
   }, [currentHymnId, pulseLift, pulseScale, reduceMotion, transitionPreview]);
 
   useEffect(() => {
+    showFullPlayerSinceRef.current = showFullPlayer ? Date.now() : 0;
+  }, [showFullPlayer]);
+
+  useEffect(() => {
     return () => {
+      if (reopenTimerRef.current) clearTimeout(reopenTimerRef.current);
       if (commitFallbackTimerRef.current) clearTimeout(commitFallbackTimerRef.current);
     };
   }, []);
@@ -521,10 +529,24 @@ export default function MiniPlayer({
 
   const reopenOrOpenPlayer = useCallback(
     (id: string) => {
+      const now = Date.now();
+      // Ignore rapid duplicate taps while a native iOS .zoom presentation is already opening
+      // (rapid close -> reopen pulses mid-zoom can wedge UIKit's _UIZoomTransitionController).
+      if (now - lastOpenTapAtRef.current < 650) {
+        return;
+      }
+      lastOpenTapAtRef.current = now;
       if (Platform.OS === 'ios' && showFullPlayer) {
-        // Self-heal if native zoom dismiss ever left `showFullPlayer` stale: pulse false -> true so UIKit presents cleanly.
+        // Only self-heal if showFullPlayer has stayed stuck true well past the zoom animation.
+        if (showFullPlayerSinceRef.current > 0 && now - showFullPlayerSinceRef.current < 1200) {
+          return;
+        }
         closeFullPlayer();
-        setTimeout(() => openPlayer(id), 32);
+        if (reopenTimerRef.current) clearTimeout(reopenTimerRef.current);
+        reopenTimerRef.current = setTimeout(() => {
+          reopenTimerRef.current = null;
+          openPlayer(id);
+        }, 450);
         return;
       }
       openPlayer(id);

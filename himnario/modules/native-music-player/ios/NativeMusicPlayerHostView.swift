@@ -174,6 +174,8 @@ public final class NativeMusicPlayerHostView: ExpoView {
   private var isPresentingOrDismissing = false
   private var pendingNotifyJSOnDismiss = false
   private var pendingDismissCompletions: [() -> Void] = []
+  private var retryWorkItem: DispatchWorkItem?
+  private var transitionWatchdog: DispatchWorkItem?
 
   public required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -187,6 +189,8 @@ public final class NativeMusicPlayerHostView: ExpoView {
   }
 
   deinit {
+    retryWorkItem?.cancel()
+    transitionWatchdog?.cancel()
     let vc = playerVC
     if let vc, vc.presentingViewController != nil {
       DispatchQueue.main.async {
@@ -382,6 +386,45 @@ public final class NativeMusicPlayerHostView: ExpoView {
     }
   }
 
+  private func scheduleReconcileRetry(after delay: TimeInterval = 0.08) {
+    retryWorkItem?.cancel()
+    let work = DispatchWorkItem { [weak self] in
+      self?.retryWorkItem = nil
+      self?.reconcilePresentation()
+    }
+    retryWorkItem = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+  }
+
+  private func armTransitionWatchdog() {
+    transitionWatchdog?.cancel()
+    let work = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      self.transitionWatchdog = nil
+      guard self.isPresentingOrDismissing else { return }
+      if let vc = self.playerVC, vc.isBeingPresented || vc.isBeingDismissed {
+        self.armTransitionWatchdog()
+        return
+      }
+      self.isPresentingOrDismissing = false
+      self.isProgrammaticallyDismissing = false
+      self.reconcilePresentation()
+    }
+    transitionWatchdog = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+  }
+
+  private func cancelTransitionWatchdog() {
+    transitionWatchdog?.cancel()
+    transitionWatchdog = nil
+  }
+
+  private func clearZoomTransition(on vc: NativeMusicPlayerViewController?) {
+    if #available(iOS 18.0, *) {
+      vc?.preferredTransition = nil
+    }
+  }
+
   private func reconcilePresentation() {
     guard !isPresentingOrDismissing else { return }
     let vc = ensurePlayerViewController()
@@ -389,14 +432,24 @@ public final class NativeMusicPlayerHostView: ExpoView {
     if desiredVisible {
       guard window != nil else { return }
       if vc.presentingViewController != nil {
+        if vc.isBeingDismissed || vc.transitionCoordinator != nil {
+          scheduleReconcileRetry(after: 0.10)
+          return
+        }
         model.visible = true
         return
       }
       guard let presenter = topPresentingViewController() else { return }
-      guard !presenter.isBeingDismissed, presenter.presentedViewController == nil else {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-          self?.reconcilePresentation()
-        }
+      guard
+        !presenter.isBeingPresented,
+        !presenter.isBeingDismissed,
+        presenter.presentedViewController == nil,
+        presenter.transitionCoordinator == nil,
+        !vc.isBeingPresented,
+        !vc.isBeingDismissed,
+        vc.transitionCoordinator == nil
+      else {
+        scheduleReconcileRetry(after: 0.10)
         return
       }
 
@@ -404,32 +457,45 @@ public final class NativeMusicPlayerHostView: ExpoView {
       model.visible = true
       isProgrammaticallyDismissing = false
       isPresentingOrDismissing = true
+      armTransitionWatchdog()
       presenter.present(vc, animated: true) { [weak self] in
         guard let self else { return }
+        self.cancelTransitionWatchdog()
         self.isPresentingOrDismissing = false
         if !self.desiredVisible {
-          self.reconcilePresentation()
+          // Yield a runloop tick so UIKit finishes tearing down the .zoom presentation context before dismissing.
+          self.scheduleReconcileRetry(after: 0.06)
         }
       }
     } else {
       guard vc.presentingViewController != nil else {
+        clearZoomTransition(on: vc)
         model.visible = false
         resetGestureFlags()
         flushPendingDismissCallbacks(emitDismissIfStillHidden: true)
         return
       }
-      guard !vc.isBeingDismissed else { return }
+      if vc.isBeingDismissed { return }
+      if vc.isBeingPresented || vc.transitionCoordinator != nil {
+        scheduleReconcileRetry(after: 0.10)
+        return
+      }
       isProgrammaticallyDismissing = true
       isPresentingOrDismissing = true
+      armTransitionWatchdog()
       // Keep model.visible = true until the zoom-collapse finishes so lyrics/artwork never
       // snap mid-flight and orientation lock only releases AFTER the card lands in the capsule.
       vc.dismiss(animated: true) { [weak self] in
         guard let self else { return }
+        self.cancelTransitionWatchdog()
         self.isPresentingOrDismissing = false
         self.isProgrammaticallyDismissing = false
+        self.clearZoomTransition(on: self.playerVC)
         if self.desiredVisible {
           self.flushPendingDismissCallbacks(emitDismissIfStillHidden: false)
-          self.reconcilePresentation()
+          // Never synchronously re-present the same VC inside its own .zoom dismiss completion;
+          // wait one tick so UIKit tears down _UIZoomTransitionController / UITransitionView cleanly.
+          self.scheduleReconcileRetry(after: 0.08)
         } else {
           self.model.visible = false
           self.resetGestureFlags()
@@ -453,6 +519,8 @@ public final class NativeMusicPlayerHostView: ExpoView {
 
     let vc = ensurePlayerViewController()
     guard vc.presentingViewController != nil else {
+      cancelTransitionWatchdog()
+      clearZoomTransition(on: vc)
       isPresentingOrDismissing = false
       isProgrammaticallyDismissing = false
       model.visible = false
@@ -463,8 +531,10 @@ public final class NativeMusicPlayerHostView: ExpoView {
     if vc.isBeingDismissed || isProgrammaticallyDismissing {
       return
     }
-    // Never let a stale `isPresentingOrDismissing` flag block a live user dismiss (`Letra`, `✕`, `⌄`).
-    isPresentingOrDismissing = false
+    if vc.isBeingPresented || isPresentingOrDismissing || vc.transitionCoordinator != nil {
+      scheduleReconcileRetry(after: 0.10)
+      return
+    }
     reconcilePresentation()
   }
 
@@ -474,6 +544,8 @@ public final class NativeMusicPlayerHostView: ExpoView {
       // Programmatic dismiss completion handler owns state teardown & deferred JS callbacks.
       return
     }
+    cancelTransitionWatchdog()
+    clearZoomTransition(on: playerVC)
     isPresentingOrDismissing = false
     resetGestureFlags()
     if desiredVisible {

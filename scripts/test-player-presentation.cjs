@@ -125,8 +125,15 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.doesNotMatch(swiftUi,/portraitShowLyrics/,'Portrait Letra tab must open the actual hymn reader directly rather than inline lyrics inside the player');
   const segmentedSlice=swiftUi.slice(swiftUi.indexOf('private func dwellModeSegmentedControl('),swiftUi.indexOf('private func dwellTitleRow('));
   assert.match(segmentedSlice,/model\.onOpenLyrics\?\(\)/,'Tapping Letra in dwellModeSegmentedControl must call model.onOpenLyrics?() directly');
-  assert.match(segmentedSlice,/minHeight: 44/,'Escuchar|Letra buttons must expose a full 44pt tap target so UIKit zoom gesture does not swallow taps');
-  assert.match(segmentedSlice,/playerTopGlassCapsule\(/,'Escuchar|Letra pill must use interactive iOS 26 Liquid Glass capsule');
+  assert.match(segmentedSlice,/minHeight: 44/,'Letra button must expose a full 44pt tap target so UIKit zoom gesture does not swallow taps');
+  assert.match(segmentedSlice,/playerTopGlassCapsule\(interactive: false/,'Escuchar|Letra glass capsule must stay non-interactive in .background so iOS 26 glass never swallows Letra button taps');
+  assert.match(segmentedSlice,/\.allowsHitTesting\(false\)/,'Escuchar|Letra visual glass background must disable hit testing so touches always land on Letra button');
+  assert.match(segmentedSlice,/\.buttonStyle\(\.plain\)/,'Letra button must use plain buttonStyle without competing scale gesture wrappers');
+  const titleRowSlice=swiftUi.slice(swiftUi.indexOf('private func dwellTitleRow('),swiftUi.indexOf('private func triggerLikeAnimation('));
+  assert.doesNotMatch(titleRowSlice,/arrow\.down\.circle\.fill/,'MusicPlayer title row must omit offline download arrow icon to keep layout clean');
+  assert.match(titleRowSlice,/return VStack\(alignment: \.leading/,'MusicPlayer title row must stack full-width title/creator above Bookmark, Like, Dislike row');
+  const scrubberSlice=swiftUi.slice(swiftUi.indexOf('private struct NativeElasticScrubber'),swiftUi.indexOf('private struct NativeUpNextSheetView'));
+  assert.doesNotMatch(scrubberSlice,/model\.queueLabel/,'Scrubber must not render queueLabel ("Himnario El Buen Pastor") in center below slider');
   const topBarSlice=swiftUi.slice(swiftUi.indexOf('private func topBar(isLandscape:'),swiftUi.indexOf('// MARK: - Hero Artwork Stage'));
   assert.ok(topBarSlice.indexOf('"xmark"')>=0 && topBarSlice.indexOf('"chevron.down"')>topBarSlice.indexOf('"xmark"'),'Top bar must place X (stop & close) on left and chevron.down (minimize) on right');
   assert.match(topBarSlice,/dwellModeSegmentedControl\(\)/,'Top bar must keep Escuchar|Letra centered across both portrait and landscape');
@@ -211,6 +218,9 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(hostSwift,/view\.isOpaque = true/,'Presented player VC backing must be opaque burgundy to prevent corner/rotation flash');
   assert.match(hostSwift,/flushPendingDismissCallbacks/,'Programmatic dismiss must wait for vc.dismiss completion before releasing orientation lock');
   assert.match(hostSwift,/transitionCoordinator/,'NativeMusicPlayerViewController must hook transitionCoordinator so interactive .zoom swipe-down always notifies JS and clears showFullPlayer');
+  assert.match(hostSwift,/scheduleReconcileRetry/,'NativeMusicPlayerHostView must yield a runloop tick before re-presenting after .zoom dismiss to prevent UIKit touch freeze');
+  assert.match(hostSwift,/clearZoomTransition/,'NativeMusicPlayerHostView must clear preferredTransition after dismiss so reused VC never holds stale _UIZoomTransitionController state');
+  assert.match(hostSwift,/armTransitionWatchdog/,'NativeMusicPlayerHostView must include a watchdog so interrupted UIKit transitions never deadlock');
   assert.match(hostSwift,/lastSyncedVisibleProp/,'NativeMusicPlayerHostView.setVisible must ignore redundant visible=true re-renders during native dismiss');
   assert.match(hostSwift,/NativeMusicPlayerViewController/);
   assert.match(hostSwift,/PassthroughModalHostContainer/);
@@ -233,6 +243,7 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(miniPlayer,/formatMiniTitle/,'MiniPlayer must prefix hymn/estribillo number before title without author clutter');
   assert.match(miniPlayer,/return `\$\{prefix\} \$\{item\.title\}`;/,'MiniPlayer title must separate number and title with a clean space (no # or middot)');
   assert.doesNotMatch(miniPlayer,/return `\$\{prefix\} · \$\{item\.title\}`/,'MiniPlayer title must not include middot separator');
+  assert.match(miniPlayer,/lastOpenTapAtRef/,'MiniPlayer must debounce rapid repeated taps so mid-zoom close/reopen pulses never freeze UIKit .zoom');
   assert.match(miniPlayer,/ios="backward\.fill"/,'MiniPlayer must include native Previous (backward.fill) button alongside Play/Pause and Next');
   assert.doesNotMatch(miniPlayer,/audioCredit\?\.name/,'MiniPlayer must not display author/credit subtitle details');
   const swiftPlayer=fs.readFileSync(path.resolve(__dirname,'..','himnario/modules/native-music-player/ios/NativeMusicPlayerSwiftUI.swift'),'utf8');

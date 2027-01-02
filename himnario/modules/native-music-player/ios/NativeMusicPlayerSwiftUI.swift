@@ -1226,22 +1226,6 @@ private struct NativeElasticScrubber: View {
   @State private var pendingSeekTarget: Double? = nil
   @State private var pendingSeekDeadline: Date = .distantPast
 
-  private var centerCaption: String {
-    if let rem = model.sleepRemainingLabel, !rem.isEmpty {
-      return "☾ \(rem)"
-    }
-    let queue = model.queueLabel.trimmingCharacters(in: .whitespacesAndNewlines)
-    let sub = model.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
-    if !queue.isEmpty && queue.caseInsensitiveCompare(sub) != .orderedSame {
-      return queue
-    }
-    return ""
-  }
-
-  private var highlightCenter: Bool {
-    model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
-  }
-
   var body: some View {
     TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !model.isPlaying || isScrubbing)) { context in
       let duration = max(0, model.durationSec)
@@ -1349,15 +1333,6 @@ private struct NativeElasticScrubber: View {
           Text(formatClock(livePos))
             .font(.system(size: compact ? 12 : 13, weight: .regular).monospacedDigit())
             .foregroundColor(isScrubbing ? pal.primaryInk : pal.mutedInk)
-
-          Spacer(minLength: 8)
-
-          if !centerCaption.isEmpty {
-            Text(centerCaption)
-              .font(.system(size: compact ? 12 : 13, weight: highlightCenter ? .semibold : .regular).monospacedDigit())
-              .foregroundColor(highlightCenter ? pal.accentInk : pal.mutedInk)
-              .lineLimit(1)
-          }
 
           Spacer(minLength: 8)
 
@@ -1664,11 +1639,11 @@ internal struct NativeMusicPlayerRootView: View {
     let bottomPad = max(safeInsets.bottom, 14)
     let usableH = max(460, size.height - topPad - bottomPad)
     let errorReserve: CGFloat = model.playbackError != nil ? 52 : 0
-    // Exact Dwell square cover proportion (~326-338pt on iPhone 16 Pro / Pro Max)
+    // Exact Dwell square cover proportion (~310-328pt on iPhone 16 Pro / Pro Max)
     let artSide = min(
       size.width - 64,
-      max(196, usableH - 438 - errorReserve),
-      338
+      max(186, usableH - 464 - errorReserve),
+      328
     )
 
     return VStack(spacing: 0) {
@@ -1677,7 +1652,7 @@ internal struct NativeMusicPlayerRootView: View {
         .padding(.top, topPad + 6)
         .padding(.horizontal, 16)
 
-      Spacer(minLength: 14)
+      Spacer(minLength: 12)
 
       artworkStage(
         side: artSide,
@@ -1686,30 +1661,30 @@ internal struct NativeMusicPlayerRootView: View {
         isPortraitHero: false
       )
 
-      Spacer(minLength: 18)
+      Spacer(minLength: 16)
 
       VStack(spacing: 0) {
         errorBannerView()
 
-        // 1. Dwell Title Row: Marquee Title + Subtitle w/ inline #6 pill + Bookmark · EBP Like · EBP Dislike
+        // 1. Full-width Title & Creator + Bookmark · EBP Like · EBP Dislike row directly above scrubber
         dwellTitleRow(compact: false)
           .padding(.horizontal, 18)
-          .padding(.bottom, 16)
+          .padding(.bottom, 12)
 
-        // 2. Clean 5pt Dwell Scrubber aligned flush with Title & 3 Circles
+        // 2. Clean 5pt Dwell Scrubber aligned flush with Title & Action Row
         NativeElasticScrubber(model: model, compact: false)
           .padding(.horizontal, 18)
-          .padding(.bottom, 24)
+          .padding(.bottom, 20)
 
         // 3. Larger Apple SF Symbol 5-Button Transport Row (Shuffle · Prev · Play/Pause · Next · Repeat)
         dwellTransportRow(compact: false)
           .padding(.horizontal, 18)
-          .padding(.bottom, 26)
+          .padding(.bottom, 22)
 
         // 4. Exactly 2 Symmetric Borderless Dwell Pills (Comentar · Lista)
         dwellActionPillsRow()
           .padding(.horizontal, 20)
-          .padding(.bottom, 24)
+          .padding(.bottom, 20)
 
         // 5. Enlarged 25pt Light Apple SF Symbol 4-Column Bottom Dock (1× Speed · Dormir · Opciones w/ AirPlay · Proyectar)
         dwellBottomDock(compact: false)
@@ -1721,27 +1696,24 @@ internal struct NativeMusicPlayerRootView: View {
   }
 
   private func dwellModeSegmentedControl() -> some View {
+    // Keep the iOS 26 Liquid Glass capsule strictly visual (`interactive: false` + `.allowsHitTesting(false)`)
+    // in `.background(...)` so it can NEVER intercept touches meant for the `Letra` Button.
+    // `Letra` is a bare top-level `.buttonStyle(.plain)` Button with a full 44pt tap target —
+    // identical to the proven `✕` and `⌄` buttons in the top bar.
     HStack(spacing: 0) {
-      Button {
-        PlayerHaptics.selection()
-      } label: {
-        Text(model.labels.listen)
-          .font(.system(size: 13.5, weight: .semibold))
-          .foregroundColor(pal.primaryInk)
-          .padding(.horizontal, 18)
-          .frame(height: 28)
-          .background(
-            Capsule()
-              .fill(pal.segmentActiveFill)
-          )
-          .frame(minHeight: 44)
-          .background(Color.white.opacity(0.001))
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
+      Text(model.labels.listen)
+        .font(.system(size: 13.5, weight: .semibold))
+        .foregroundColor(pal.primaryInk)
+        .padding(.horizontal, 18)
+        .frame(height: 28)
+        .background(
+          Capsule()
+            .fill(pal.segmentActiveFill)
+        )
+        .padding(.vertical, 8)
+        .allowsHitTesting(false)
 
       // Tapping Letra directly opens the full hymn reader page ("Abrir lectura") instead of an inline box.
-      // Full 44pt tap target + interactive glass backing ensures reliable 1-tap response alongside 120 Hz `.zoom` swipe-down.
       Button {
         PlayerHaptics.selection()
         model.onOpenLyrics?()
@@ -1750,27 +1722,31 @@ internal struct NativeMusicPlayerRootView: View {
           .font(.system(size: 13.5, weight: .medium))
           .foregroundColor(pal.primaryInk.opacity(0.76))
           .padding(.horizontal, 18)
-          .frame(height: 28)
-          .frame(minHeight: 44)
-          .background(Color.white.opacity(0.001))
+          .frame(minWidth: 72, minHeight: 44)
           .contentShape(Rectangle())
       }
-      .buttonStyle(PlayPressButtonStyle())
+      .buttonStyle(.plain)
       .accessibilityLabel(model.labels.openFullReader)
     }
     .padding(.horizontal, 3)
-    .frame(height: 34)
-    .playerTopGlassCapsule(isDark: model.isDarkMode)
     .frame(height: 44)
-    .contentShape(Rectangle())
+    .background(
+      Capsule()
+        .fill(Color.clear)
+        .frame(height: 34)
+        .playerTopGlassCapsule(interactive: false, isDark: model.isDarkMode)
+        .allowsHitTesting(false)
+    )
   }
 
   private func dwellTitleRow(compact: Bool) -> some View {
     let trimmedBadge = model.hymnBadge.trimmingCharacters(in: .whitespacesAndNewlines)
     let isLiked = model.myReaction == 1
     let isDisliked = model.myReaction == -1
+    let actionHeight: CGFloat = compact ? 32 : 34
 
-    return HStack(alignment: .center, spacing: 10) {
+    return VStack(alignment: .leading, spacing: compact ? 8 : 11) {
+      // Full-width hymn title + creator credit without cropping (download SVG removed for simplicity)
       VStack(alignment: .leading, spacing: 4) {
         NativePlayerMarqueeTitle(
           title: model.title,
@@ -1785,17 +1761,11 @@ internal struct NativeMusicPlayerRootView: View {
               model.onOpenCreditUrl?(url)
             }
           } label: {
-            HStack(spacing: 5) {
-              if model.isSavedOffline {
-                Image(systemName: "arrow.down.circle.fill")
-                  .font(.system(size: 12.5, weight: .medium))
-                  .foregroundColor(pal.mutedInk)
-              }
-              Text(model.subtitle)
-                .font(.system(size: compact ? 13.5 : 15.5, weight: .regular))
-                .foregroundColor(pal.secondaryInk)
-                .lineLimit(1)
-            }
+            Text(model.subtitle)
+              .font(.system(size: compact ? 13.5 : 15, weight: .regular))
+              .foregroundColor(pal.secondaryInk)
+              .lineLimit(1)
+              .truncationMode(.tail)
           }
           .buttonStyle(.plain)
           .disabled(model.creditUrl == nil || (model.creditUrl?.isEmpty ?? true))
@@ -1811,10 +1781,9 @@ internal struct NativeMusicPlayerRootView: View {
           }
         }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
 
-      Spacer(minLength: 6)
-
-      // Dwell 3 Matte Controls: Bookmark (Favorite) · EBP Like (w/ classic tilt/bounce/spark animation) · EBP Dislike
+      // Single clean row directly above slider: Bookmark (Favoritos) · EBP Like (w/ spark burst) · EBP Dislike
       HStack(spacing: 8) {
         Button {
           if model.isFavorite {
@@ -1825,10 +1794,10 @@ internal struct NativeMusicPlayerRootView: View {
           model.onToggleFavorite?()
         } label: {
           Image(systemName: model.isFavorite ? "bookmark.fill" : "bookmark")
-            .font(.system(size: 18.5, weight: .light))
+            .font(.system(size: compact ? 16.5 : 17.5, weight: .light))
             .foregroundColor(model.isFavorite ? pal.primaryInk.opacity(0.92) : pal.mutedInk)
             .playerBounceSymbol(value: model.isFavorite)
-            .frame(width: 36, height: 36)
+            .frame(width: actionHeight, height: actionHeight)
             .playerSoftCircle(active: model.isFavorite, isDark: model.isDarkMode)
         }
         .buttonStyle(.plain)
@@ -1845,7 +1814,7 @@ internal struct NativeMusicPlayerRootView: View {
               EBPThumbIconView(
                 isDown: false,
                 filled: isLiked,
-                size: 18,
+                size: compact ? 16.5 : 17.5,
                 color: isLiked ? pal.primaryInk : pal.mutedInk
               )
               .scaleEffect(likeScale)
@@ -1861,7 +1830,7 @@ internal struct NativeMusicPlayerRootView: View {
             }
           }
           .padding(.horizontal, model.likesCount > 0 ? 11 : 0)
-          .frame(minWidth: 36, minHeight: 36, maxHeight: 36)
+          .frame(minWidth: actionHeight, minHeight: actionHeight, maxHeight: actionHeight)
           .background(
             Capsule()
               .fill(isLiked ? pal.circleActiveFill : pal.circleFill)
@@ -1879,7 +1848,7 @@ internal struct NativeMusicPlayerRootView: View {
             EBPThumbIconView(
               isDown: true,
               filled: isDisliked,
-              size: 18,
+              size: compact ? 16.5 : 17.5,
               color: isDisliked ? pal.primaryInk : pal.mutedInk
             )
             .scaleEffect(dislikeScale)
@@ -1892,7 +1861,7 @@ internal struct NativeMusicPlayerRootView: View {
             }
           }
           .padding(.horizontal, (model.isAdmin && model.dislikesCount > 0) ? 10 : 0)
-          .frame(minWidth: 36, minHeight: 36, maxHeight: 36)
+          .frame(minWidth: actionHeight, minHeight: actionHeight, maxHeight: actionHeight)
           .background(
             Capsule()
               .fill(isDisliked ? pal.circleActiveFill : pal.circleFill)
@@ -1901,6 +1870,8 @@ internal struct NativeMusicPlayerRootView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(model.labels.dislike)
+
+        Spacer(minLength: 0)
       }
     }
   }
@@ -2529,44 +2500,44 @@ internal struct NativeMusicPlayerRootView: View {
     let closeGlyphSize: CGFloat = isLandscape ? 15 : 17
     let arrowGlyphSize: CGFloat = isLandscape ? 17 : 20
 
-    return PlayerGlassContainer(spacing: 12) {
-      HStack(spacing: 10) {
-        // Left: Stop playback & close player (pure untinted iOS 26 Liquid Glass circle)
-        Button {
-          PlayerHaptics.light()
-          model.onStopAndClose?()
-        } label: {
-          Image(systemName: "xmark")
-            .font(.system(size: closeGlyphSize, weight: .medium))
-            .foregroundColor(pal.primaryInk.opacity(0.95))
-            .frame(width: circleSize, height: circleSize)
-            .playerTopGlassCircle(isDark: model.isDarkMode)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(model.labels.stopAndClose)
-
-        Spacer(minLength: 8)
-
-        dwellModeSegmentedControl()
-
-        Spacer(minLength: 8)
-
-        // Right: Minimize player to MiniPlayer (native iOS 18/26 zoom dismiss)
-        Button {
-          PlayerHaptics.light()
-          model.onDismiss?()
-        } label: {
-          Image(systemName: "chevron.down")
-            .font(.system(size: arrowGlyphSize, weight: .light))
-            .foregroundColor(pal.primaryInk.opacity(0.95))
-            .frame(width: circleSize, height: circleSize)
-            .playerTopGlassCircle(isDark: model.isDarkMode)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(model.labels.close)
+    // Keep topBar outside `GlassEffectContainer` because the 3 controls are separated by Spacers
+    // and never morph together — avoids iOS 26 shared glass hit-test interference on `Escuchar | Letra`.
+    return HStack(spacing: 10) {
+      // Left: Stop playback & close player (pure untinted iOS 26 Liquid Glass circle)
+      Button {
+        PlayerHaptics.light()
+        model.onStopAndClose?()
+      } label: {
+        Image(systemName: "xmark")
+          .font(.system(size: closeGlyphSize, weight: .medium))
+          .foregroundColor(pal.primaryInk.opacity(0.95))
+          .frame(width: circleSize, height: circleSize)
+          .playerTopGlassCircle(isDark: model.isDarkMode)
       }
-      .frame(height: circleSize)
+      .buttonStyle(.plain)
+      .accessibilityLabel(model.labels.stopAndClose)
+
+      Spacer(minLength: 8)
+
+      dwellModeSegmentedControl()
+
+      Spacer(minLength: 8)
+
+      // Right: Minimize player to MiniPlayer (native iOS 18/26 zoom dismiss)
+      Button {
+        PlayerHaptics.light()
+        model.onDismiss?()
+      } label: {
+        Image(systemName: "chevron.down")
+          .font(.system(size: arrowGlyphSize, weight: .light))
+          .foregroundColor(pal.primaryInk.opacity(0.95))
+          .frame(width: circleSize, height: circleSize)
+          .playerTopGlassCircle(isDark: model.isDarkMode)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(model.labels.close)
     }
+    .frame(height: circleSize)
   }
 
   // MARK: - Hero Artwork Stage (Clean Full-Bleed Leather Book Cover + Soft Natural Shadow + Swipe-to-Skip)
