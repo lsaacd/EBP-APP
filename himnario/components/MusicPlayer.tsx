@@ -90,7 +90,6 @@ import ProjectorModal, {
 import AppMenuIcon from './AppMenuIcon';
 import ProjectorIcon from './ProjectorIcon';
 import {
-  computeSidewaysDualPaneMetrics,
   expandedArtworkFrame,
   expandedLandscapeArtworkFrame,
   isLandscapePlayerViewport,
@@ -1132,7 +1131,6 @@ function MusicPlayerInner({
   const [showShareModal, setShowShareModal] = useState(false);
   const [projectorVisible, setProjectorVisible] = useState(false);
   const [queueVisible, setQueueVisible] = useState(false);
-  const [sidewaysPane, setSidewaysPane] = useState<'lyrics' | 'queue' | 'artwork'>('lyrics');
   const [resolvedCoverUri, setResolvedCoverUri] = useState<string | null>(null);
   const [failedCoverKey, setFailedCoverKey] = useState<string | null>(null);
   const [nativeProgress, setNativeProgress] = useState({ position: 0, duration: 0 });
@@ -1284,22 +1282,6 @@ function MusicPlayerInner({
     }));
   }, [currentId, displayHymnLang, hymn?.lyrics, readerRepeatMarkStyle]);
 
-  const effectiveSidewaysPane: 'lyrics' | 'queue' | 'artwork' =
-    sidewaysPane === 'lyrics' && nativeLyricsStanzas.length === 0 ? 'artwork' : sidewaysPane;
-
-  const dualPaneMetrics = useMemo(
-    () =>
-      computeSidewaysDualPaneMetrics(
-        width,
-        height,
-        insets.top,
-        insets.bottom,
-        insets.left,
-        insets.right,
-      ),
-    [height, insets.bottom, insets.left, insets.right, insets.top, width],
-  );
-
   const {
     summary: hymnSummary,
     isAdmin,
@@ -1426,7 +1408,8 @@ function MusicPlayerInner({
         params: { channel: 'church-himnos', hymnId: targetHymnId },
       } as any);
     if (useNativeSwiftUIPlayer) {
-      setTimeout(go, 180);
+      // NativeMusicPlayerHostView already waits for vc.dismiss completion before firing onOpenLyrics.
+      setTimeout(go, 50);
     } else {
       go();
     }
@@ -1524,7 +1507,8 @@ function MusicPlayerInner({
       else router.replace(`/hymn/${lyricsId}`);
     };
     if (useNativeSwiftUIPlayer) {
-      setTimeout(go, 180);
+      // NativeMusicPlayerHostView already waits for vc.dismiss completion before firing onOpenLyrics.
+      setTimeout(go, 50);
     } else {
       go();
     }
@@ -1639,12 +1623,11 @@ function MusicPlayerInner({
     };
   }, [currentId, currentQueueIds, activeData, repeatMode, isShuffled, allHymnsById, displayHymnLang]);
 
-  // Build localized queue rows lazily when Up Next drawer, sideways inline queue, or native SwiftUI player is visible
+  // Build localized queue rows lazily when Up Next drawer or native SwiftUI player is visible
   const queueTracks = useMemo<QueueTrackEntry[]>(() => {
     const needsQueue =
       queueVisible ||
-      (useNativeSwiftUIPlayer && visible) ||
-      (isLandscape && visible && effectiveSidewaysPane === 'queue');
+      (useNativeSwiftUIPlayer && visible);
     if (!needsQueue) return [];
     const out: QueueTrackEntry[] = [];
     for (const id of activeQueueIds) {
@@ -1993,14 +1976,6 @@ function MusicPlayerInner({
       }
     }
 
-    items.push({
-      id: 'stop',
-      title: t.playerStopAndClose,
-      attributes: { destructive: true },
-      image: Platform.select({ ios: 'xmark.circle', default: undefined }),
-      imageColor: '#FF6961',
-    });
-
     return items;
   }, [
     isLandscape,
@@ -2009,7 +1984,6 @@ function MusicPlayerInner({
     t.playerDownloadOffline,
     t.playerFlip180,
     t.playerSavedOffline,
-    t.playerStopAndClose,
     t.playerSwitchToLandscape,
     t.playerSwitchToPortrait,
   ]);
@@ -2216,7 +2190,49 @@ function MusicPlayerInner({
         isLandscape && styles.topBarLandscape,
       ]}
     >
-      {/* Left: Dwell-style Circular Liquid Glass Minimize */}
+      {/* Left: Circular Liquid Glass ✕ Stop & Close */}
+      <GlassSurface
+        isInteractive
+        forceDark
+        glassEffectStyle="regular"
+        intensity={65}
+        style={styles.topCircleGlass}
+      >
+        <Pressable
+          onPress={() => handleTopMoreAction('stop')}
+          hitSlop={8}
+          id="music-player-stop"
+          accessibilityRole="button"
+          accessibilityLabel={t.playerStopAndClose}
+          style={({ pressed }) => [styles.topCircleHit, pressed && { opacity: 0.68 }]}
+        >
+          <AppMenuIcon
+            ios="xmark"
+            android="close"
+            size={ios ? 16 : 21}
+            containerSize={ios ? 20 : 24}
+            weight="semibold"
+            color="#FFFFFF"
+          />
+        </Pressable>
+      </GlassSurface>
+
+      {/* Center: `Escuchar | Letra` Segmented Pill — Letra opens full hymn reader directly */}
+      <View style={styles.topSegmentWrap}>
+        <LiquidGlassSegmented
+          items={modeSegments}
+          value="listen"
+          compact
+          forceDark
+          onChange={(next) => {
+            if (next === 'read') {
+              handleOpenLyrics();
+            }
+          }}
+        />
+      </View>
+
+      {/* Right: Circular Liquid Glass ⌄ Minimize */}
       <GlassSurface
         isInteractive
         forceDark
@@ -2242,53 +2258,6 @@ function MusicPlayerInner({
           />
         </Pressable>
       </GlassSurface>
-
-      {/* Center: Dwell-style `Escuchar | Letra` Segmented Pill (single glass layer, zero double-glass) */}
-      <View style={styles.topSegmentWrap}>
-        <LiquidGlassSegmented
-          items={modeSegments}
-          value="listen"
-          compact
-          forceDark
-          onChange={(next) => {
-            if (next === 'read') {
-              handleOpenLyrics();
-            }
-          }}
-        />
-      </View>
-
-      {/* Right: Dwell-style Circular Liquid Glass `•••` Native Menu */}
-      <MenuView
-        title={queueLabel || 'Himnario El Buen Pastor'}
-        themeVariant="dark"
-        shouldOpenOnLongPress={false}
-        actions={moreMenuActions}
-        onPressAction={({ nativeEvent }) => handleTopMoreAction(nativeEvent.event)}
-      >
-        <GlassSurface
-          isInteractive
-          forceDark
-          glassEffectStyle="regular"
-          intensity={65}
-          style={styles.topCircleGlass}
-        >
-          <View
-            style={styles.topCircleHit}
-            accessibilityRole="button"
-            accessibilityLabel={t.playerMoreOptions}
-          >
-            <AppMenuIcon
-              ios="ellipsis"
-              android="more-horiz"
-              size={ios ? 18 : 22}
-              containerSize={ios ? 20 : 22}
-              weight="semibold"
-              color="#FFFFFF"
-            />
-          </View>
-        </GlassSurface>
-      </MenuView>
     </View>
   );
 
@@ -2707,6 +2676,33 @@ function MusicPlayerInner({
                 />
               </View>
             ) : null}
+
+            {/* 8. Options Menu Pill (Offline audio & orientation actions) */}
+            <MenuView
+              title={queueLabel || 'Himnario El Buen Pastor'}
+              themeVariant="dark"
+              shouldOpenOnLongPress={false}
+              actions={moreMenuActions}
+              onPressAction={({ nativeEvent }) => handleTopMoreAction(nativeEvent.event)}
+            >
+              <View
+                style={styles.pill}
+                accessibilityRole="button"
+                accessibilityLabel={t.playerOptionsShort}
+              >
+                <AppMenuIcon
+                  ios="slider.horizontal.3"
+                  android="tune"
+                  size={ios ? 15 : 17}
+                  containerSize={ios ? 17 : 17}
+                  weight="semibold"
+                  color="#FFFFFF"
+                />
+                <Text style={styles.pillText} numberOfLines={1}>
+                  {t.playerOptionsShort}
+                </Text>
+              </View>
+            </MenuView>
           </ScrollView>
         </GestureDetector>
       </View>
@@ -2835,289 +2831,37 @@ function MusicPlayerInner({
         </TouchableOpacity>
       </View>
 
-      {/* 5. Bottom Switcher: Sideways Companion Tabs (`Letra` · `En cola` · `Portada`) or Portrait `En cola` trigger */}
-      {isLandscape ? (
-        <View style={styles.sidewaysTabRow}>
-          {nativeLyricsStanzas.length > 0 ? (
-            <Pressable
-              onPress={() => {
-                void Haptics.selectionAsync().catch(() => {});
-                setSidewaysPane(effectiveSidewaysPane === 'lyrics' ? 'artwork' : 'lyrics');
-              }}
-              style={[
-                styles.sidewaysTabBtn,
-                effectiveSidewaysPane === 'lyrics' && styles.sidewaysTabBtnActive,
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: effectiveSidewaysPane === 'lyrics' }}
-            >
-              <AppMenuIcon
-                ios={effectiveSidewaysPane === 'lyrics' ? 'quote.bubble.fill' : 'text.quote'}
-                android="subject"
-                size={15}
-                containerSize={17}
-                weight="semibold"
-                color={effectiveSidewaysPane === 'lyrics' ? '#FFFFFF' : 'rgba(255,255,255,0.68)'}
-              />
-              <Text
-                style={[
-                  styles.sidewaysTabLabel,
-                  effectiveSidewaysPane === 'lyrics' && styles.sidewaysTabLabelActive,
-                ]}
-                numberOfLines={1}
-              >
-                {t.playerReadAlongShort}
-              </Text>
-            </Pressable>
-          ) : null}
-
-          <Pressable
-            onPress={() => {
-              void Haptics.selectionAsync().catch(() => {});
-              setSidewaysPane(
-                effectiveSidewaysPane === 'queue'
-                  ? nativeLyricsStanzas.length > 0
-                    ? 'lyrics'
-                    : 'artwork'
-                  : 'queue',
-              );
-            }}
-            style={[
-              styles.sidewaysTabBtn,
-              effectiveSidewaysPane === 'queue' && styles.sidewaysTabBtnActive,
-            ]}
-            accessibilityRole="button"
-            accessibilityState={{ selected: effectiveSidewaysPane === 'queue' }}
-          >
-            <AppMenuIcon
-              ios="list.bullet"
-              android="queue-music"
-              size={15}
-              containerSize={17}
-              weight="semibold"
-              color={effectiveSidewaysPane === 'queue' ? '#FFFFFF' : 'rgba(255,255,255,0.68)'}
-            />
-            <Text
-              style={[
-                styles.sidewaysTabLabel,
-                effectiveSidewaysPane === 'queue' && styles.sidewaysTabLabelActive,
-              ]}
-              numberOfLines={1}
-            >
-              {t.playerQueueTitle}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              void Haptics.selectionAsync().catch(() => {});
-              setSidewaysPane('artwork');
-            }}
-            style={[
-              styles.sidewaysTabBtn,
-              effectiveSidewaysPane === 'artwork' && styles.sidewaysTabBtnActive,
-            ]}
-            accessibilityRole="button"
-            accessibilityState={{ selected: effectiveSidewaysPane === 'artwork' }}
-          >
-            <AppMenuIcon
-              ios={effectiveSidewaysPane === 'artwork' ? 'photo.fill' : 'photo'}
-              android="album"
-              size={15}
-              containerSize={17}
-              weight="semibold"
-              color={effectiveSidewaysPane === 'artwork' ? '#FFFFFF' : 'rgba(255,255,255,0.68)'}
-            />
-            <Text
-              style={[
-                styles.sidewaysTabLabel,
-                effectiveSidewaysPane === 'artwork' && styles.sidewaysTabLabelActive,
-              ]}
-              numberOfLines={1}
-            >
-              {t.playerTabArtwork}
-            </Text>
-          </Pressable>
-        </View>
-      ) : (
-        <Pressable
-          onPress={() => {
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-            setQueueVisible(true);
-          }}
-          style={({ pressed }) => [
-            styles.queueTrigger,
-            pressed && { opacity: 0.72 },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={t.playerQueueTitle}
-        >
-          <AppMenuIcon
-            ios="list.bullet"
-            android="queue-music"
-            size={ios ? 14 : 17}
-            containerSize={ios ? 16 : 17}
-            weight="semibold"
-            color="rgba(255,255,255,0.78)"
-          />
-          <Text style={styles.queueTriggerTitle} numberOfLines={1}>
-            {t.playerQueueTitle}
-          </Text>
-          <Text style={styles.queueTriggerDot}>·</Text>
-          <Text style={styles.queueTriggerSub} numberOfLines={1}>
-            {queueLabel || 'Himnario El Buen Pastor'}
-          </Text>
-        </Pressable>
-      )}
+      {/* 5. Bottom `En cola` / Up Next drawer trigger (unified across Portrait & Landscape) */}
+      <Pressable
+        onPress={() => {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+          setQueueVisible(true);
+        }}
+        style={({ pressed }) => [
+          styles.queueTrigger,
+          pressed && { opacity: 0.72 },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={t.playerQueueTitle}
+      >
+        <AppMenuIcon
+          ios="list.bullet"
+          android="queue-music"
+          size={ios ? 14 : 17}
+          containerSize={ios ? 16 : 17}
+          weight="semibold"
+          color="rgba(255,255,255,0.78)"
+        />
+        <Text style={styles.queueTriggerTitle} numberOfLines={1}>
+          {t.playerQueueTitle}
+        </Text>
+        <Text style={styles.queueTriggerDot}>·</Text>
+        <Text style={styles.queueTriggerSub} numberOfLines={1}>
+          {queueLabel || 'Himnario El Buen Pastor'}
+        </Text>
+      </Pressable>
     </View>
   );
-
-  const renderSidewaysCompanionPane = () => {
-    if (effectiveSidewaysPane === 'lyrics') {
-      return (
-        <View style={styles.companionStage}>
-          <View style={styles.companionLyricsTopRow}>
-            <Pressable
-              onPress={handleProjectorTap}
-              style={({ pressed }) => [styles.companionChip, pressed && { opacity: 0.72 }]}
-              accessibilityRole="button"
-              accessibilityLabel={t.projectHymn}
-            >
-              <ProjectorIcon size={13} color="#FFFFFF" />
-              <Text style={styles.companionChipText}>{t.playerProjectShort}</Text>
-            </Pressable>
-            <Pressable
-              onPress={handleOpenLyrics}
-              style={({ pressed }) => [styles.companionChip, pressed && { opacity: 0.72 }]}
-              accessibilityRole="button"
-              accessibilityLabel={t.playerOpenFullReader}
-            >
-              <AppMenuIcon
-                ios="book"
-                android="menu-book"
-                size={13}
-                containerSize={15}
-                weight="semibold"
-                color="#FFFFFF"
-              />
-              <Text style={styles.companionChipText}>{t.playerOpenFullReader}</Text>
-            </Pressable>
-          </View>
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.companionLyricsScroll}
-          >
-            {nativeLyricsStanzas.map((stanza) => (
-              <View key={stanza.id} style={styles.companionStanzaBlock}>
-                <Text
-                  style={[
-                    styles.companionStanzaLabel,
-                    stanza.isCoro && styles.companionStanzaLabelCoro,
-                  ]}
-                >
-                  {stanza.isCoro ? stanza.label.toUpperCase() : stanza.label}
-                </Text>
-                <Text
-                  style={[
-                    styles.companionStanzaText,
-                    stanza.isCoro && styles.companionStanzaTextCoro,
-                  ]}
-                >
-                  {stanza.text}
-                </Text>
-              </View>
-            ))}
-          </ScrollView>
-        </View>
-      );
-    }
-
-    if (effectiveSidewaysPane === 'queue') {
-      return (
-        <View style={styles.companionStage}>
-          <View style={styles.companionQueueHeader}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.companionQueueTitle} numberOfLines={1}>
-                {t.playerQueueTitle}
-              </Text>
-              <Text style={styles.companionQueueSub} numberOfLines={1}>
-                {queueSubtitle}
-              </Text>
-            </View>
-          </View>
-          <FlatList
-            data={queueTracks}
-            keyExtractor={(item) => item.id}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.companionQueueList}
-            renderItem={({ item }) => {
-              const active = item.id === currentId;
-              const badge = item.id.startsWith('E') ? `E${item.number}` : `#${item.number}`;
-              return (
-                <Pressable
-                  onPress={() => {
-                    void Haptics.selectionAsync().catch(() => {});
-                    setCurrentHymnId(item.id, currentQueueIds);
-                  }}
-                  style={({ pressed }) => [
-                    queueStyles.row,
-                    active && queueStyles.rowActive,
-                    pressed && { backgroundColor: 'rgba(255,255,255,0.10)' },
-                  ]}
-                >
-                  <View style={[queueStyles.badgeBox, active && queueStyles.badgeBoxActive]}>
-                    {active ? (
-                      <AnimatedEqualizer playing={isPlaying} color="#FFFFFF" size={16} />
-                    ) : (
-                      <Text style={queueStyles.badgeText} numberOfLines={1}>
-                        {badge}
-                      </Text>
-                    )}
-                  </View>
-                  <View style={queueStyles.rowText}>
-                    <Text
-                      style={[queueStyles.rowTitle, active && queueStyles.rowTitleActive]}
-                      numberOfLines={1}
-                    >
-                      {item.title}
-                    </Text>
-                    <Text style={queueStyles.rowSub} numberOfLines={1}>
-                      {item.subtitle}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            }}
-          />
-        </View>
-      );
-    }
-
-    const companionArtSize = Math.max(
-      140,
-      Math.min(dualPaneMetrics.secondaryWidth - 20, dualPaneMetrics.usableH - 20, 320),
-    );
-    return (
-      <View style={styles.companionArtWrap}>
-        <GestureDetector gesture={artworkPan}>
-          <View style={[styles.artContainer, { width: companionArtSize, height: companionArtSize }]}>
-            <Animated.Image
-              source={activeCoverSource}
-              style={styles.albumArt}
-              resizeMode={activeCoverResizeMode}
-              onError={() => setFailedCoverKey(activeCoverKey)}
-            />
-            {!audioAvailable && (
-              <View style={styles.noAudioOverlay}>
-                <MaterialIcons name="music-off" size={38} color="rgba(255,255,255,0.5)" />
-                <Text style={styles.noAudioText}>{t.audioUnavailable}</Text>
-              </View>
-            )}
-          </View>
-        </GestureDetector>
-      </View>
-    );
-  };
 
   // ─────────────────────────────────────────────────────────
   // Render
@@ -3165,24 +2909,26 @@ function MusicPlayerInner({
                 ]}
               >
                 {isLandscape ? (
-                  /* ═══════ Oyelo-Inspired 2-Pane Sideways / Duo Player (Controls Left · Lyrics/Queue/Art Right) ═══════ */
+                  /* ═══════ 2-Column Landscape Player (Big Hero Portada Left · Identical Portrait Controls Right) ═══════ */
                   <>
                     {renderTopBar()}
-                    <View style={[styles.landscapeBody, { gap: dualPaneMetrics.gap }]}>
+                    <View style={[styles.landscapeBody, { gap: 24 }]}>
+                      <View
+                        style={{
+                          width: landscapeArtwork.leftColumnWidth,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {renderArtworkStage()}
+                      </View>
                       <ScrollView
-                        style={[
-                          styles.landscapePrimaryScroll,
-                          { width: dualPaneMetrics.primaryWidth },
-                        ]}
+                        style={{ flex: 1, height: '100%' }}
                         contentContainerStyle={styles.landscapePrimaryContent}
                         showsVerticalScrollIndicator={false}
                       >
                         {renderControlsDeck()}
                       </ScrollView>
-                      <View style={styles.landscapePaneDivider} />
-                      <View style={styles.landscapeRightCol}>
-                        {renderSidewaysCompanionPane()}
-                      </View>
                     </View>
                   </>
                 ) : (
