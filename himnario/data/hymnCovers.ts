@@ -10,6 +10,38 @@ export const ORIGINAL_PLAYER_COVER: HymnCoverImageSource = require("../assets/im
 export const HYMN_COVER_BASE_URL =
   "https://audio.himnarioebp.com/hymn-covers/";
 
+export type HymnCoverBackdropPalette = {
+  /** 9 hex stops for the iOS 18-26 3x3 MeshGradient (top-left -> bottom-right). */
+  mesh: [string, string, string, string, string, string, string, string, string];
+  /** Solid deep floor hex used for MeshGradient base & UIKit zoom transition backing. */
+  base: string;
+  /** 3-stop gradient for Android/Web MusicPlayer fallback. */
+  playerGradient: [string, string, string];
+  /** Atmospheric top wash behind the Favorites hero cover (dark & light modes). */
+  favoritesWashDark: [string, string, string];
+  favoritesWashLight: [string, string, string];
+};
+
+export const DEFAULT_COVER_BACKDROP: HymnCoverBackdropPalette = {
+  mesh: [
+    "#46191F", "#4E1C23", "#39141A",
+    "#3C151B", "#471A21", "#301015",
+    "#210B0F", "#260D12", "#1C090C",
+  ],
+  base: "#1E0A0D",
+  playerGradient: ["#491216", "#1F070A", "#090203"],
+  favoritesWashDark: [
+    "rgba(122, 24, 30, 0.56)",
+    "rgba(54, 12, 16, 0.24)",
+    "rgba(0, 0, 0, 0)",
+  ],
+  favoritesWashLight: [
+    "rgba(110, 22, 25, 0.14)",
+    "rgba(110, 22, 25, 0.04)",
+    "rgba(252, 249, 242, 0)",
+  ],
+};
+
 export type HymnCoverPreset = {
   id: string;
   label: { es: string; en: string };
@@ -17,6 +49,7 @@ export type HymnCoverPreset = {
   approxBytes?: number;
   bundledSource: HymnCoverImageSource | null;
   is3D?: boolean;
+  backdrop: HymnCoverBackdropPalette;
 };
 
 export const HYMN_COVERS: HymnCoverPreset[] = [
@@ -29,6 +62,7 @@ export const HYMN_COVERS: HymnCoverPreset[] = [
     remoteUrl: null,
     bundledSource: DEFAULT_HYMNAL_COVER,
     is3D: false,
+    backdrop: DEFAULT_COVER_BACKDROP,
   },
   {
     id: "emblem-burgundy",
@@ -40,6 +74,25 @@ export const HYMN_COVERS: HymnCoverPreset[] = [
     approxBytes: 3226659,
     bundledSource: null,
     is3D: true,
+    backdrop: {
+      mesh: [
+        "#491819", "#572818", "#381316",
+        "#3E1716", "#4E2616", "#2D1012",
+        "#1E090A", "#26100C", "#180708",
+      ],
+      base: "#1D090A",
+      playerGradient: ["#4D1C18", "#240B09", "#0B0303"],
+      favoritesWashDark: [
+        "rgba(138, 48, 28, 0.54)",
+        "rgba(64, 24, 16, 0.24)",
+        "rgba(0, 0, 0, 0)",
+      ],
+      favoritesWashLight: [
+        "rgba(126, 48, 26, 0.14)",
+        "rgba(126, 48, 26, 0.04)",
+        "rgba(252, 249, 242, 0)",
+      ],
+    },
   },
   {
     id: "emblem-black",
@@ -51,6 +104,25 @@ export const HYMN_COVERS: HymnCoverPreset[] = [
     approxBytes: 1951793,
     bundledSource: null,
     is3D: true,
+    backdrop: {
+      mesh: [
+        "#23272F", "#2E343F", "#1B1E25",
+        "#1E2229", "#292F3A", "#171A20",
+        "#101216", "#14171C", "#0C0D10",
+      ],
+      base: "#101216",
+      playerGradient: ["#282D36", "#14171C", "#08090B"],
+      favoritesWashDark: [
+        "rgba(78, 88, 106, 0.44)",
+        "rgba(34, 38, 46, 0.20)",
+        "rgba(0, 0, 0, 0)",
+      ],
+      favoritesWashLight: [
+        "rgba(60, 68, 82, 0.13)",
+        "rgba(60, 68, 82, 0.04)",
+        "rgba(252, 249, 242, 0)",
+      ],
+    },
   },
   {
     id: "classic-black",
@@ -62,6 +134,25 @@ export const HYMN_COVERS: HymnCoverPreset[] = [
     approxBytes: 1713439,
     bundledSource: null,
     is3D: false,
+    backdrop: {
+      mesh: [
+        "#212226", "#292B30", "#191A1D",
+        "#1C1D21", "#24262B", "#151619",
+        "#0E0F11", "#121316", "#0A0B0D",
+      ],
+      base: "#0E0F11",
+      playerGradient: ["#24262A", "#121316", "#070709"],
+      favoritesWashDark: [
+        "rgba(68, 70, 78, 0.42)",
+        "rgba(30, 31, 36, 0.18)",
+        "rgba(0, 0, 0, 0)",
+      ],
+      favoritesWashLight: [
+        "rgba(45, 47, 54, 0.12)",
+        "rgba(45, 47, 54, 0.03)",
+        "rgba(252, 249, 242, 0)",
+      ],
+    },
   },
   {
     id: "classic-burgundy-hd",
@@ -73,6 +164,25 @@ export const HYMN_COVERS: HymnCoverPreset[] = [
     approxBytes: 3292614,
     bundledSource: null,
     is3D: false,
+    backdrop: {
+      mesh: [
+        "#4F1520", "#5A1926", "#3E1019",
+        "#43121C", "#501723", "#320D15",
+        "#22080E", "#290B12", "#1B060A",
+      ],
+      base: "#1F080D",
+      playerGradient: ["#521320", "#24080E", "#0A0204"],
+      favoritesWashDark: [
+        "rgba(134, 24, 42, 0.56)",
+        "rgba(60, 12, 20, 0.24)",
+        "rgba(0, 0, 0, 0)",
+      ],
+      favoritesWashLight: [
+        "rgba(122, 22, 38, 0.14)",
+        "rgba(122, 22, 38, 0.04)",
+        "rgba(252, 249, 242, 0)",
+      ],
+    },
   },
   {
     id: "classic-emblem",
@@ -83,6 +193,25 @@ export const HYMN_COVERS: HymnCoverPreset[] = [
     remoteUrl: null,
     bundledSource: ORIGINAL_PLAYER_COVER,
     is3D: false,
+    backdrop: {
+      mesh: [
+        "#162F23", "#1E3C2E", "#122524",
+        "#142921", "#1B362A", "#102120",
+        "#0A1511", "#0E1C17", "#08110E",
+      ],
+      base: "#0B1612",
+      playerGradient: ["#1A372A", "#0E1E18", "#060C0A"],
+      favoritesWashDark: [
+        "rgba(34, 96, 68, 0.48)",
+        "rgba(16, 46, 34, 0.22)",
+        "rgba(0, 0, 0, 0)",
+      ],
+      favoritesWashLight: [
+        "rgba(28, 84, 58, 0.13)",
+        "rgba(28, 84, 58, 0.04)",
+        "rgba(252, 249, 242, 0)",
+      ],
+    },
   },
 ];
 

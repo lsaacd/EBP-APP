@@ -51,6 +51,7 @@ import { hymnsData, estribillosData } from '../../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../../data/alabanzasEnglish';
 import { hasHymnAudio } from '../../data/audioRegistry';
 import {
+  DEFAULT_COVER_BACKDROP,
   hymnCoversStore,
   initHymnCovers,
   resolveActiveHymnCover,
@@ -1654,12 +1655,12 @@ export default function FavoritesScreen() {
 
   return (
     <TabSwipeWrapper currentTab="favorites" style={[styles.root, { backgroundColor: canvasBg }]}>
-      {/* ── Atmospheric Apple Music Top Color Wash ── */}
+      {/* ── Atmospheric Apple Music Top Color Wash (Synced to Active Portada del Himnario) ── */}
       <LinearGradient
         colors={
           isDarkMode
-            ? ['rgba(122, 24, 30, 0.56)', 'rgba(54, 12, 16, 0.24)', 'rgba(0, 0, 0, 0)']
-            : ['rgba(110, 22, 25, 0.14)', 'rgba(110, 22, 25, 0.04)', 'rgba(252, 249, 242, 0)']
+            ? (activeCover.preset.backdrop || DEFAULT_COVER_BACKDROP).favoritesWashDark
+            : (activeCover.preset.backdrop || DEFAULT_COVER_BACKDROP).favoritesWashLight
         }
         style={[styles.atmosphericWash, { height: insets.top + ipadTopOffset + 340 }]}
         pointerEvents="none"

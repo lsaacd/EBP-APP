@@ -127,6 +127,7 @@ import { hymnsData, estribillosData } from '../data/alabanzasPaginas';
 import { getLocalizedHymn } from '../data/alabanzasEnglish';
 import { hasHymnAudio } from '../data/audioRegistry';
 import {
+  DEFAULT_COVER_BACKDROP,
   hymnCoversStore,
   initHymnCovers,
   resolveActiveHymnCover,
@@ -1154,6 +1155,7 @@ function MusicPlayerInner({
   );
   const activeCoverSource = activeCover.source;
   const activeCoverIs3D = Boolean(activeCover.preset.is3D);
+  const activeCoverBackdrop = activeCover.preset.backdrop || DEFAULT_COVER_BACKDROP;
   const activeCoverResizeMode = activeCoverIs3D ? 'contain' : 'cover';
 
   // Sync the user's selected Portada del Himnario cover URI live into the native SwiftUI MusicPlayer
@@ -2072,6 +2074,8 @@ function MusicPlayerInner({
         queueLabel={queueLabel || 'Himnario El Buen Pastor'}
         coverUri={resolvedCoverUri}
         coverIs3D={activeCoverIs3D}
+        backdropColors={activeCoverBackdrop.mesh}
+        backdropBaseColor={activeCoverBackdrop.base}
         isPlaying={isPlaying}
         isLoading={Boolean(isLoading && isPlaying)}
         audioAvailable={audioAvailable}
@@ -2886,9 +2890,9 @@ function MusicPlayerInner({
         <GestureDetector gesture={pan}>
           <Animated.View style={[styles.animatedWrapper, sheetStyle]}>
             <Animated.View style={[{ width, height }, contentStyle]}>
-              {/* Rich Sacred Ink velvet-burgundy to deep obsidian gradient */}
+              {/* Cover-matched dynamic gradient synced to active Portada del Himnario */}
               <LinearGradient
-                colors={['#491216', '#1f070a', '#090203']}
+                colors={activeCoverBackdrop.playerGradient}
                 locations={[0, 0.5, 1]}
                 start={{ x: 0.5, y: 0 }}
                 end={{ x: 0.5, y: 1 }}

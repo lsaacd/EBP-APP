@@ -72,6 +72,8 @@ export interface NativeMusicPlayerViewProps {
   queueLabel: string;
   coverUri?: string | null;
   coverIs3D?: boolean;
+  backdropColors?: string[];
+  backdropBaseColor?: string | null;
   isPlaying: boolean;
   isLoading: boolean;
   audioAvailable: boolean;

@@ -34,15 +34,21 @@ private final class NativeMusicPlayerViewController: UIHostingController<NativeM
   init(model: NativeMusicPlayerModel) {
     self.model = model
     super.init(rootView: NativeMusicPlayerRootView(model: model))
-    // Solid warm burgundy backing matches NativeAppleMusicBackdrop so 120 Hz zoom corner
-    // rounding and portrait <-> landscape rotations never flash transparent seams.
-    view.backgroundColor = UIColor(red: 0.145, green: 0.048, blue: 0.064, alpha: 1.0)
+    // Solid cover-matched backing keeps 120 Hz zoom corner rounding and portrait <-> landscape
+    // rotations seamless without flashing transparent seams or mismatched burgundy.
+    view.backgroundColor = UIColor.ebpHex(model.backdropBaseColor)
+      ?? UIColor(red: 0.118, green: 0.039, blue: 0.051, alpha: 1.0)
     view.isOpaque = true
     modalPresentationStyle = .fullScreen
     modalPresentationCapturesStatusBarAppearance = true
     if #available(iOS 16.4, *) {
       safeAreaRegions = .all
     }
+  }
+
+  func updateBackingColor(_ hex: String?) {
+    view.backgroundColor = UIColor.ebpHex(hex)
+      ?? UIColor(red: 0.118, green: 0.039, blue: 0.051, alpha: 1.0)
   }
 
   @MainActor @objc required dynamic init?(coder aDecoder: NSCoder) {
@@ -440,6 +446,11 @@ public final class NativeMusicPlayerHostView: ExpoView {
   }
 
   // MARK: - Prop Setters
+
+  func setBackdropBaseColor(_ hex: String?) {
+    model.backdropBaseColor = hex
+    playerVC?.updateBackingColor(hex)
+  }
 
   func setVisible(_ visible: Bool) {
     desiredVisible = visible

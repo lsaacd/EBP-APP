@@ -958,14 +958,48 @@ private struct SwiftUIEqualizerView: View {
   }
 }
 
-// MARK: - Calm Warm Burgundy Leather Dwell Backdrop (Monochrome iOS 18-26 MeshGradient)
+// MARK: - Dynamic Cover-Matched Dwell Backdrop (iOS 18-26 MeshGradient + Auto Dominant-Color Fallback)
+
+private let kDefaultBackdropColors: [Color] = [
+  Color(red: 0.275, green: 0.098, blue: 0.122), // Warm deep burgundy leather
+  Color(red: 0.305, green: 0.110, blue: 0.137), // Soft top burgundy luminance
+  Color(red: 0.224, green: 0.078, blue: 0.100), // Quiet oxblood upper-right
+  Color(red: 0.235, green: 0.082, blue: 0.104), // Mid leather burgundy
+  Color(red: 0.278, green: 0.102, blue: 0.128), // Calm warm burgundy center
+  Color(red: 0.188, green: 0.063, blue: 0.082), // Deep wine shadow
+  Color(red: 0.129, green: 0.043, blue: 0.059), // Deep espresso-burgundy floor
+  Color(red: 0.149, green: 0.051, blue: 0.069), // Warm lower leather base
+  Color(red: 0.110, green: 0.035, blue: 0.047), // Quiet bottom corner
+]
+private let kDefaultBackdropBase = Color(red: 0.118, green: 0.039, blue: 0.051)
 
 private struct NativeAppleMusicBackdrop: View {
   let isPlaying: Bool
   let size: CGSize
   let reduceMotion: Bool
+  let coverUri: String?
+  let backdropHexes: [String]
+  let backdropBaseHex: String?
+
+  private var resolvedPalette: (colors: [Color], base: Color) {
+    let parsed = backdropHexes.compactMap { Color.ebpHex($0) }
+    if parsed.count == 9 {
+      let base = Color.ebpHex(backdropBaseHex) ?? parsed[8]
+      return (parsed, base)
+    }
+    if let extracted = NativeCoverImageCache.shared.dominantMeshPalette(for: coverUri),
+       extracted.colors.count == 9 {
+      return (extracted.colors, Color(uiColor: extracted.base))
+    }
+    return (kDefaultBackdropColors, Color.ebpHex(backdropBaseHex) ?? kDefaultBackdropBase)
+  }
 
   var body: some View {
+    let palette = resolvedPalette
+    let colors = palette.colors
+    let base = palette.base
+    let animationKey = "\(backdropBaseHex ?? "")|\(backdropHexes.joined(separator: ","))|\(coverUri ?? "")"
+
     ZStack {
       if #available(iOS 18.0, *) {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying || reduceMotion)) { context in
@@ -985,29 +1019,14 @@ private struct NativeAppleMusicBackdrop: View {
               SIMD2<Float>(0.0, leftMidY), SIMD2<Float>(centerX, centerY), SIMD2<Float>(1.0, rightMidY),
               SIMD2<Float>(0.0, 1.0), SIMD2<Float>(botMidX, 1.0), SIMD2<Float>(1.0, 1.0),
             ],
-            colors: [
-              Color(red: 0.275, green: 0.098, blue: 0.122), // Warm deep burgundy leather
-              Color(red: 0.305, green: 0.110, blue: 0.137), // Soft top burgundy luminance
-              Color(red: 0.224, green: 0.078, blue: 0.100), // Quiet oxblood upper-right
-              Color(red: 0.235, green: 0.082, blue: 0.104), // Mid leather burgundy
-              Color(red: 0.278, green: 0.102, blue: 0.128), // Calm warm burgundy center
-              Color(red: 0.188, green: 0.063, blue: 0.082), // Deep wine shadow
-              Color(red: 0.129, green: 0.043, blue: 0.059), // Deep espresso-burgundy floor
-              Color(red: 0.149, green: 0.051, blue: 0.069), // Warm lower leather base
-              Color(red: 0.110, green: 0.035, blue: 0.047), // Quiet bottom corner
-            ],
-            background: Color(red: 0.118, green: 0.039, blue: 0.051),
+            colors: colors,
+            background: base,
             smoothsColors: true
           )
         }
       } else {
         LinearGradient(
-          colors: [
-            Color(red: 0.275, green: 0.098, blue: 0.122),
-            Color(red: 0.220, green: 0.075, blue: 0.096),
-            Color(red: 0.155, green: 0.052, blue: 0.068),
-            Color(red: 0.114, green: 0.038, blue: 0.050),
-          ],
+          colors: [colors[1], colors[4], colors[6], colors[8]],
           startPoint: .topLeading,
           endPoint: .bottomTrailing
         )
@@ -1025,17 +1044,20 @@ private struct NativeAppleMusicBackdrop: View {
         endPoint: .bottom
       )
     }
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: animationKey)
     .frame(width: size.width, height: size.height)
     .clipped()
     .allowsHitTesting(false)
   }
 }
 
-// MARK: - Cover Artwork View (Clean Full-Bleed Burgundy Leather Hymnal Artwork)
+// MARK: - Cover Artwork View (Synced with Active Portada del Himnario)
 
 private struct NativeCoverArtImage: View {
   let uri: String?
   var is3D: Bool = false
+  var placeholderTop: Color = Color(red: 0.29, green: 0.10, blue: 0.13)
+  var placeholderBottom: Color = Color(red: 0.14, green: 0.045, blue: 0.062)
   @State private var loadedUri: String? = nil
   @State private var loadedImage: UIImage? = nil
 
@@ -1072,10 +1094,7 @@ private struct NativeCoverArtImage: View {
       } else {
         ZStack {
           LinearGradient(
-            colors: [
-              Color(red: 0.29, green: 0.10, blue: 0.13),
-              Color(red: 0.14, green: 0.045, blue: 0.062),
-            ],
+            colors: [placeholderTop, placeholderBottom],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
           )
@@ -1536,13 +1555,16 @@ internal struct NativeMusicPlayerRootView: View {
     }
   }
 
-  // MARK: - Calm Warm Burgundy Leather Backdrop
+  // MARK: - Dynamic Cover-Matched Backdrop
 
   private func atmosphericBackdrop(size: CGSize) -> some View {
     NativeAppleMusicBackdrop(
       isPlaying: model.isPlaying && model.visible,
       size: size,
-      reduceMotion: reduceMotion
+      reduceMotion: reduceMotion,
+      coverUri: model.coverUri,
+      backdropHexes: model.backdropColors,
+      backdropBaseHex: model.backdropBaseColor
     )
   }
 
@@ -2466,7 +2488,12 @@ internal struct NativeMusicPlayerRootView: View {
 
       // Active Hero Artwork Card (synced live with user's selected Portada del Himnario)
       ZStack {
-        NativeCoverArtImage(uri: model.coverUri, is3D: model.coverIs3D)
+        NativeCoverArtImage(
+          uri: model.coverUri,
+          is3D: model.coverIs3D,
+          placeholderTop: Color.ebpHex(model.backdropColors.first) ?? kDefaultBackdropColors[0],
+          placeholderBottom: Color.ebpHex(model.backdropBaseColor) ?? kDefaultBackdropBase
+        )
           .frame(width: side, height: side)
 
         if !model.audioAvailable {

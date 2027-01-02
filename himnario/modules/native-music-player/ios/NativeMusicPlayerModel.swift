@@ -70,6 +70,8 @@ internal final class NativeMusicPlayerModel: ObservableObject {
   @Published var queueLabel: String = "Himnario El Buen Pastor"
   @Published var coverUri: String? = nil
   @Published var coverIs3D: Bool = false
+  @Published var backdropColors: [String] = []
+  @Published var backdropBaseColor: String? = nil
 
   @Published var isPlaying: Bool = false
   @Published var isLoading: Bool = false
@@ -146,9 +148,35 @@ internal final class NativeMusicPlayerModel: ObservableObject {
   }
 }
 
+internal struct NativeExtractedBackdropPalette {
+  let colors: [Color]
+  let base: UIColor
+}
+
+internal extension UIColor {
+  static func ebpHex(_ raw: String?) -> UIColor? {
+    guard let raw else { return nil }
+    let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+      .replacingOccurrences(of: "#", with: "")
+    guard cleaned.count == 6, let value = UInt32(cleaned, radix: 16) else { return nil }
+    let r = CGFloat((value >> 16) & 0xFF) / 255.0
+    let g = CGFloat((value >> 8) & 0xFF) / 255.0
+    let b = CGFloat(value & 0xFF) / 255.0
+    return UIColor(red: r, green: g, blue: b, alpha: 1.0)
+  }
+}
+
+internal extension Color {
+  static func ebpHex(_ raw: String?) -> Color? {
+    guard let ui = UIColor.ebpHex(raw) else { return nil }
+    return Color(uiColor: ui)
+  }
+}
+
 internal final class NativeCoverImageCache {
   static let shared = NativeCoverImageCache()
   private var cache: [String: UIImage] = [:]
+  private var paletteCache: [String: NativeExtractedBackdropPalette] = [:]
   private let lock = NSLock()
 
   func image(for uri: String?) -> UIImage? {
@@ -187,6 +215,98 @@ internal final class NativeCoverImageCache {
   func store(_ image: UIImage, for uri: String) {
     lock.lock()
     cache[uri] = image
+    paletteCache.removeValue(forKey: uri)
     lock.unlock()
+  }
+
+  /// Automatic offscreen dominant-color fallback for any cover without a preset palette.
+  /// Ignores transparent pixels (safe for 3D transparent covers) and clamps HSB for AAA legibility.
+  func dominantMeshPalette(for uri: String?) -> NativeExtractedBackdropPalette? {
+    guard let uri, !uri.isEmpty else { return nil }
+    lock.lock()
+    if let cached = paletteCache[uri] {
+      lock.unlock()
+      return cached
+    }
+    lock.unlock()
+
+    guard let img = image(for: uri), let cgImage = img.cgImage else { return nil }
+    let side = 12
+    var pixels = [UInt8](repeating: 0, count: side * side * 4)
+    let colorSpace = CGColorSpaceCreateDeviceRGB()
+    let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+    guard let ctx = CGContext(
+      data: &pixels,
+      width: side,
+      height: side,
+      bitsPerComponent: 8,
+      bytesPerRow: side * 4,
+      space: colorSpace,
+      bitmapInfo: bitmapInfo
+    ) else { return nil }
+
+    ctx.interpolationQuality = .medium
+    ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+
+    var sumR: CGFloat = 0
+    var sumG: CGFloat = 0
+    var sumB: CGFloat = 0
+    var weightSum: CGFloat = 0
+
+    for i in stride(from: 0, to: pixels.count, by: 4) {
+      let a = CGFloat(pixels[i + 3]) / 255.0
+      guard a > 0.55 else { continue }
+      let r = min(1, (CGFloat(pixels[i]) / 255.0) / a)
+      let g = min(1, (CGFloat(pixels[i + 1]) / 255.0) / a)
+      let b = min(1, (CGFloat(pixels[i + 2]) / 255.0) / a)
+      let maxC = max(r, max(g, b))
+      let minC = min(r, min(g, b))
+      let sat = maxC > 0.001 ? (maxC - minC) / maxC : 0
+      // Favor saturated midtones slightly over extreme white lettering or dead black margins
+      let w = (maxC > 0.92 && sat < 0.12) ? 0.15 : (0.5 + sat * 1.4)
+      sumR += r * w
+      sumG += g * w
+      sumB += b * w
+      weightSum += w
+    }
+
+    guard weightSum > 0 else { return nil }
+    let avg = UIColor(
+      red: sumR / weightSum,
+      green: sumG / weightSum,
+      blue: sumB / weightSum,
+      alpha: 1.0
+    )
+    var h: CGFloat = 0
+    var s: CGFloat = 0
+    var b: CGFloat = 0
+    var alpha: CGFloat = 1
+    avg.getHue(&h, saturation: &s, brightness: &b, alpha: &alpha)
+
+    let clampedSat = min(max(s, 0.05), 0.62)
+    let peakBri = min(max(b * 0.55, 0.16), 0.28)
+    let midBri = max(0.11, peakBri * 0.78)
+    let floorBri = max(0.06, peakBri * 0.44)
+
+    func stop(_ satScale: CGFloat, _ bri: CGFloat) -> Color {
+      Color(uiColor: UIColor(
+        hue: h,
+        saturation: min(0.68, clampedSat * satScale),
+        brightness: bri,
+        alpha: 1.0
+      ))
+    }
+
+    let colors: [Color] = [
+      stop(1.00, peakBri * 0.94), stop(0.95, peakBri * 1.06), stop(1.02, midBri * 0.96),
+      stop(0.98, midBri * 1.02),  stop(0.94, peakBri * 0.98), stop(1.04, midBri * 0.80),
+      stop(1.05, floorBri * 1.04), stop(1.00, floorBri * 1.18), stop(1.08, floorBri * 0.88),
+    ]
+    let base = UIColor(hue: h, saturation: min(0.65, clampedSat), brightness: floorBri, alpha: 1.0)
+    let result = NativeExtractedBackdropPalette(colors: colors, base: base)
+    lock.lock()
+    paletteCache[uri] = result
+    lock.unlock()
+    return result
   }
 }
