@@ -449,12 +449,13 @@ export default function MiniPlayer({
     hymnCoversStore.getSnapshot,
   );
   const [failedCoverKey, setFailedCoverKey] = useState<string | null>(null);
-  const activeCoverKey = `${coverState.selectedId}:${coverState.localUris[coverState.selectedId] || ''}`;
+  const activeCoverKey = `${coverState.selectedId}:${coverState.squareLocalUris[coverState.selectedId] || coverState.localUris[coverState.selectedId] || ''}`;
   const activeCover = useMemo(
     () =>
       resolveActiveHymnCover(
         coverState,
         failedCoverKey === activeCoverKey ? coverState.selectedId : null,
+        'square',
       ),
     [coverState, failedCoverKey, activeCoverKey],
   );
@@ -756,7 +757,7 @@ export default function MiniPlayer({
       >
         <Image
           source={activeCover.source}
-          resizeMode={activeCover.preset.is3D ? 'contain' : 'cover'}
+          resizeMode={activeCover.is3D ? 'contain' : 'cover'}
           onError={() => setFailedCoverKey(activeCoverKey)}
           style={[
             styles.cover,

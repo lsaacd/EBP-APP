@@ -1144,17 +1144,18 @@ function MusicPlayerInner({
   useEffect(() => {
     void initHymnCovers();
   }, []);
-  const activeCoverKey = `${coverState.selectedId}:${coverState.localUris[coverState.selectedId] || ''}`;
+  const activeCoverKey = `${coverState.selectedId}:${coverState.squareLocalUris[coverState.selectedId] || coverState.localUris[coverState.selectedId] || ''}`;
   const activeCover = useMemo(
     () =>
       resolveActiveHymnCover(
         coverState,
         failedCoverKey === activeCoverKey ? coverState.selectedId : null,
+        'square',
       ),
     [coverState, failedCoverKey, activeCoverKey],
   );
   const activeCoverSource = activeCover.source;
-  const activeCoverIs3D = Boolean(activeCover.preset.is3D);
+  const activeCoverIs3D = activeCover.is3D;
   const activeCoverBackdrop = activeCover.preset.backdrop || DEFAULT_COVER_BACKDROP;
   const activeCoverResizeMode = activeCoverIs3D ? 'contain' : 'cover';
 

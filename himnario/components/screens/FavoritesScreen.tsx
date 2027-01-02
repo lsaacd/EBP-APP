@@ -202,12 +202,13 @@ export default function FavoritesScreen() {
   useEffect(() => {
     void initHymnCovers();
   }, []);
-  const activeCoverKey = `${coverState.selectedId}:${coverState.localUris[coverState.selectedId] || ''}`;
+  const activeCoverKey = `${coverState.selectedId}:${coverState.squareLocalUris[coverState.selectedId] || coverState.localUris[coverState.selectedId] || ''}`;
   const activeCover = useMemo(
     () =>
       resolveActiveHymnCover(
         coverState,
         failedCoverKey === activeCoverKey ? coverState.selectedId : null,
+        'square',
       ),
     [coverState, failedCoverKey, activeCoverKey],
   );
@@ -1485,7 +1486,7 @@ export default function FavoritesScreen() {
               <Reanimated.View
                 style={[
                   styles.heroCoverShadow,
-                  activeCover.preset.is3D && styles.heroCoverShadow3D,
+                  activeCover.is3D && styles.heroCoverShadow3D,
                   heroArtworkAnimStyle,
                 ]}
               >
@@ -1499,14 +1500,14 @@ export default function FavoritesScreen() {
                   }}
                   style={({ pressed }) => [
                     styles.heroCoverClip,
-                    activeCover.preset.is3D && styles.heroCoverClip3D,
+                    activeCover.is3D && styles.heroCoverClip3D,
                     pressed && styles.heroCoverPressed,
                   ]}
                 >
                   <ExpoImage
                     source={activeCover.source}
                     style={styles.heroCoverImg}
-                    contentFit={activeCover.preset.is3D ? 'contain' : 'cover'}
+                    contentFit={activeCover.is3D ? 'contain' : 'cover'}
                     cachePolicy="disk"
                     transition={160}
                     onError={() => setFailedCoverKey(activeCoverKey)}

@@ -69,6 +69,7 @@ export default function HomeScreen() {
   const activeCover = resolveActiveHymnCover(
     coverState,
     failedCoverKey === activeCoverKey ? coverState.selectedId : null,
+    'portrait',
   );
   const insets = useSafeAreaInsets();
   const ipadTopOffset = IS_IPAD ? 50 : 0;
@@ -204,14 +205,14 @@ export default function HomeScreen() {
               style={[
                 styles.bookCoverShadow,
                 {
-                  backgroundColor: activeCover.preset.is3D
+                  backgroundColor: activeCover.is3D
                     ? 'transparent'
                     : activeCover.preset.id.includes('black') ||
                         activeCover.preset.id === 'classic-emblem'
                       ? '#1C1C20'
                       : '#3A0E12',
                 },
-                activeCover.preset.is3D && { borderRadius: 0 },
+                activeCover.is3D && { borderRadius: 0 },
               ]}
             >
               <Image
@@ -219,18 +220,14 @@ export default function HomeScreen() {
                 onError={() => setFailedCoverKey(activeCoverKey)}
                 style={[
                   styles.bookCoverImage,
-                  activeCover.preset.is3D && { borderWidth: 0, borderRadius: 4 },
-                  !activeCover.preset.is3D &&
+                  activeCover.is3D && { borderWidth: 0, borderRadius: 4 },
+                  !activeCover.is3D &&
                     (activeCover.preset.id.includes('black') ||
                       activeCover.preset.id === 'classic-emblem') && {
                       borderColor: 'rgba(255,255,255,0.12)',
                     },
                 ]}
-                resizeMode={
-                  activeCover.preset.is3D || activeCover.preset.id === 'classic-emblem'
-                    ? 'contain'
-                    : 'cover'
-                }
+                resizeMode={activeCover.is3D ? 'contain' : 'cover'}
               />
             </View>
 

@@ -109,9 +109,10 @@ export default function HymnCoverPopover({
     if (visible) {
       clearCloseTimer();
       void initHymnCovers();
-      const remoteUrls = HYMN_COVERS.map((c) => c.remoteUrl).filter(
-        (u): u is string => Boolean(u),
-      );
+      const remoteUrls = HYMN_COVERS.flatMap((c) => [
+        c.remoteUrl,
+        c.squareRemoteUrl,
+      ]).filter((u): u is string => Boolean(u));
       if (remoteUrls.length > 0) {
         void ExpoImage.prefetch(remoteUrls, 'memory-disk').catch(() => {});
       }
@@ -392,11 +393,7 @@ export default function HymnCoverPopover({
                       ) : null}
                       <ExpoImage
                         source={previewSrc}
-                        contentFit={
-                          item.is3D || item.id === 'classic-emblem'
-                            ? 'contain'
-                            : 'cover'
-                        }
+                        contentFit={item.is3D ? 'contain' : 'cover'}
                         cachePolicy="memory-disk"
                         transition={160}
                         onLoad={() =>

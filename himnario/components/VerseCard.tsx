@@ -1780,8 +1780,7 @@ export default function VerseCard() {
                                       <Image
                                         source={activeCoverSrc}
                                         contentFit={
-                                          activeCover.is3D ||
-                                          activeCover.id === "classic-emblem"
+                                          activeCover.is3D
                                             ? "contain"
                                             : "cover"
                                         }
@@ -2361,8 +2360,7 @@ export default function VerseCard() {
                                       <Image
                                         source={previewSrc}
                                         contentFit={
-                                          item.is3D ||
-                                          item.id === "classic-emblem"
+                                          item.is3D
                                             ? "contain"
                                             : "cover"
                                         }

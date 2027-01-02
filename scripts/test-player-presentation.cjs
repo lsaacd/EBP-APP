@@ -178,6 +178,9 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   const hymnCoversTs=fs.readFileSync(path.resolve(__dirname,'..','himnario/data/hymnCovers.ts'),'utf8');
   assert.match(hymnCoversTs,/hymnal-leather-cover\.jpg/,'hymnCovers must bundle the burgundy leather cover');
   assert.match(hymnCoversTs,/EBP_HYMN_COVER\.png/,'hymnCovers must include the original user-made EBP_HYMN_COVER.png artwork');
+  assert.match(hymnCoversTs,/EBP_HYMN_COVER_PORTRAIT\.png/,'hymnCovers must bundle the 2:3 portrait EBP_HYMN_COVER_PORTRAIT.png for classic-emblem');
+  assert.match(hymnCoversTs,/emblem-burgundy-square\.png/,'emblem-burgundy must define its dedicated 1:1 square album cover');
+  assert.match(hymnCoversTs,/emblem-black-square\.png/,'emblem-black must define its dedicated 1:1 square album cover');
   assert.match(hymnCoversTs,/id:\s*"classic-emblem"/,'hymnCovers must register the classic-emblem cover option');
   const backdropBlocks=hymnCoversTs.match(/backdrop:\s*(?:DEFAULT_COVER_BACKDROP|\{)/g)||[];
   assert.equal(backdropBlocks.length,6,'All 6 Portada del Himnario presets must define a dynamic backdrop palette');
@@ -261,3 +264,41 @@ const mod=compile('himnario/context/NowPlayingContext.tsx',{react,'@react-native
 return {value:()=>mod.NowPlayingProvider({children:null}).props.value,opens,clears,full:()=>full};}
 test('expanding a loaded track does not restart audio and minimizing never clears it',()=>{const f=provider({currentHymnId:'14',error:null});f.value().openPlayer('14');assert.equal(f.full(),true);assert.equal(f.opens.length,0);f.value().closeFullPlayer();assert.equal(f.full(),false);assert.equal(f.clears.length,0);f.value().clearNowPlaying();assert.equal(f.clears.length,1);});
 test('a new track, explicit queue change or failed track still reaches native playback',()=>{let f=provider({currentHymnId:'14',error:null});f.value().openPlayer('5');assert.deepEqual(f.opens[0],['5',undefined]);f.value().openPlayer('14',['14','15']);assert.deepEqual(f.opens[1],['14',['14','15']]);f=provider({currentHymnId:'14',error:'failed'});f.value().openPlayer('14');assert.equal(f.opens.length,1);});
+test('dual portrait vs square hymn covers match each escudo container ratio and fall back cleanly offline',()=>{
+  const covers=compile('himnario/data/hymnCovers.ts',{
+    'react-native':{Platform:{OS:'ios'}},
+    'expo-file-system/legacy':{cacheDirectory:'file:///cache/',documentDirectory:'file:///docs/',makeDirectoryAsync:async()=>{},getInfoAsync:async()=>({exists:false}),downloadAsync:async()=>({status:200}),deleteAsync:async()=>{},moveAsync:async()=>{}},
+    '@react-native-async-storage/async-storage':{default:{getItem:async()=>null,setItem:async()=>{}}},
+    '../assets/images/hymnal-leather-cover.jpg':101,
+    '../assets/images/EBP_HYMN_COVER.png':102,
+    '../assets/images/EBP_HYMN_COVER_PORTRAIT.png':103,
+  });
+  const baseState={selectedId:'emblem-burgundy',favoriteIds:[],downloadingIds:new Set(),savedIds:new Set(),localUris:{},squareLocalUris:{},bytes:0,downloadingAll:false};
+  // 1. Escudo dorado: 2:3 3D book in portrait (Home/pickers), 1:1 full-bleed leather square in MusicPlayer/MiniPlayer/Favorites
+  const goldPortrait=covers.resolveActiveHymnCover(baseState,null,'portrait');
+  assert.equal(goldPortrait.source.uri,'https://audio.himnarioebp.com/hymn-covers/newer-hymn-cover.png');
+  assert.equal(goldPortrait.is3D,true);
+  const goldSquare=covers.resolveActiveHymnCover(baseState,null,'square');
+  assert.equal(goldSquare.source.uri,'https://audio.himnarioebp.com/hymn-covers/emblem-burgundy-square.png');
+  assert.equal(goldSquare.is3D,false);
+  // 2. Escudo plateado: 2:3 3D book in portrait, 1:1 full-bleed black leather square in square slots
+  const silverState={...baseState,selectedId:'emblem-black'};
+  const silverPortrait=covers.resolveActiveHymnCover(silverState,null,'portrait');
+  assert.equal(silverPortrait.source.uri,'https://audio.himnarioebp.com/hymn-covers/newer-dark-hymn-cover.png');
+  assert.equal(silverPortrait.is3D,true);
+  const silverSquare=covers.resolveActiveHymnCover(silverState,null,'square');
+  assert.equal(silverSquare.source.uri,'https://audio.himnarioebp.com/hymn-covers/emblem-black-square.png');
+  assert.equal(silverSquare.is3D,false);
+  // 3. Escudo oficial: 2:3 portrait EBP-ALBULM-OG (103) in Home/pickers, 1:1 square EBP_HYMN_COVER (102) in MusicPlayer/MiniPlayer/Favorites
+  const ogState={...baseState,selectedId:'classic-emblem'};
+  const ogPortrait=covers.resolveActiveHymnCover(ogState,null,'portrait');
+  assert.equal(ogPortrait.source,103);
+  assert.equal(ogPortrait.is3D,false);
+  const ogSquare=covers.resolveActiveHymnCover(ogState,null,'square');
+  assert.equal(ogSquare.source,102);
+  assert.equal(ogSquare.is3D,false);
+  // 4. Offline square failure falls back to same preset's cached portrait file before other presets
+  const offlineFallback=covers.resolveActiveHymnCover({...baseState,localUris:{'emblem-burgundy':'file:///cache/hymn-covers/emblem-burgundy.png'}},'emblem-burgundy','square');
+  assert.equal(offlineFallback.source.uri,'file:///cache/hymn-covers/emblem-burgundy.png');
+  assert.equal(offlineFallback.is3D,true);
+});
