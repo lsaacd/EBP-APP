@@ -2064,19 +2064,31 @@ internal struct NativeMusicPlayerRootView: View {
     let labelSize: CGFloat = compact ? 10.5 : 11.5
 
     return HStack(spacing: 0) {
-      // 1. Speed Menu (Enlarged Apple SF Symbol: speedometer)
+      // 1. Speed Menu (Enlarged Apple SF Symbol: speedometer; tortoise / gauge / hare inside menu)
       Menu {
         ForEach(playbackRates, id: \.self) { rate in
-          Button {
-            PlayerHaptics.selection()
-            model.onSetPlaybackRate?(rate)
-          } label: {
-            HStack {
-              Text(abs(rate - 1.0) < 0.01 ? model.labels.normalSpeed : formatRate(rate))
-              if abs(model.playbackRate - rate) < 0.01 {
-                Image(systemName: "checkmark")
+          let isCurrent = abs(model.playbackRate - rate) < 0.01
+          let title = abs(rate - 1.0) < 0.01 ? model.labels.normalSpeed : formatRate(rate)
+          let symbol: String = {
+            if abs(rate - 1.0) < 0.01 {
+              if #available(iOS 17.0, *) {
+                return "gauge.with.dots.needle.50percent"
               }
+              return "speedometer"
             }
+            return rate < 1.0 ? "tortoise" : "hare"
+          }()
+
+          Toggle(
+            isOn: Binding(
+              get: { isCurrent },
+              set: { _ in
+                PlayerHaptics.selection()
+                model.onSetPlaybackRate?(rate)
+              }
+            )
+          ) {
+            Label(title, systemImage: symbol)
           }
         }
       } label: {
@@ -2090,26 +2102,38 @@ internal struct NativeMusicPlayerRootView: View {
       }
       .accessibilityLabel(model.labels.playbackSpeed)
 
-      // 2. Night / Sleep Timer Menu (Enlarged Apple SF Symbol: moon.zzz / moon.fill)
+      // 2. Night / Sleep Timer Menu (Enlarged Apple SF Symbol: moon.zzz / moon.fill + icons per option)
       Menu {
-        Button {
-          PlayerHaptics.selection()
-          model.onSleepAction?("off")
-        } label: {
-          HStack {
-            Text(model.labels.sleepOff)
-            if model.sleepMode == "off" { Image(systemName: "checkmark") }
-          }
+        Toggle(
+          isOn: Binding(
+            get: { model.sleepMode == "off" },
+            set: { _ in
+              PlayerHaptics.selection()
+              model.onSleepAction?("off")
+            }
+          )
+        ) {
+          Label(model.labels.sleepOff, systemImage: "xmark.circle")
         }
         Divider()
-        Button {
-          PlayerHaptics.selection()
-          model.onSleepAction?("end")
-        } label: {
-          HStack {
-            Text(model.labels.sleepEndOfHymn)
-            if model.sleepMode == "endOfHymn" { Image(systemName: "checkmark") }
-          }
+        Toggle(
+          isOn: Binding(
+            get: { model.sleepMode == "endOfHymn" },
+            set: { _ in
+              PlayerHaptics.selection()
+              model.onSleepAction?("end")
+            }
+          )
+        ) {
+          Label(
+            model.labels.sleepEndOfHymn,
+            systemImage: {
+              if #available(iOS 16.0, *) {
+                return "flag.checkered"
+              }
+              return "flag.fill"
+            }()
+          )
         }
         Divider()
         ForEach([10, 15, 30, 45, 60], id: \.self) { mins in
@@ -2117,10 +2141,11 @@ internal struct NativeMusicPlayerRootView: View {
             PlayerHaptics.selection()
             model.onSleepAction?("\(mins)")
           } label: {
-            Text(
+            Label(
               mins == 60
                 ? model.labels.sleepHour
-                : model.labels.sleepMinutesTemplate.replacingOccurrences(of: "{n}", with: "\(mins)")
+                : model.labels.sleepMinutesTemplate.replacingOccurrences(of: "{n}", with: "\(mins)"),
+              systemImage: mins == 60 ? "moon.stars.fill" : "moon.fill"
             )
           }
         }

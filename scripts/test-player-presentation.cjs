@@ -146,7 +146,11 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(swiftUi,/"backward\.end\.fill"/);
   assert.match(swiftUi,/"forward\.end\.fill"/);
   assert.match(swiftUi,/"speedometer"/);
+  assert.match(swiftUi,/"tortoise"/,'Speed menu must show Apple SF Symbol tortoise for slower speeds');
+  assert.match(swiftUi,/"hare"/,'Speed menu must show Apple SF Symbol hare for faster speeds');
   assert.match(swiftUi,/"moon\.zzz"/);
+  assert.match(swiftUi,/"moon\.stars\.fill"/,'Sleep timer menu must show moon SF Symbols for night timer options');
+  assert.match(swiftUi,/"flag\.checkered"/,'Sleep timer menu must show flag.checkered for end-of-hymn option');
   assert.match(swiftUi,/"airplayaudio"/,'AirPlay must be available inside Opciones with Apple SF Symbol airplayaudio');
   assert.match(swiftUi,/"airplayvideo"/,'Proyector must use Apple SF Symbol airplayvideo matching the Cloud popup ProjectorIcon');
   assert.doesNotMatch(swiftUi,/systemImage:\s*"tv"|icon:\s*"tv"/,'Proyector should not revert to plain tv icon');

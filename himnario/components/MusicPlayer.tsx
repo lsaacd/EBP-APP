@@ -2040,7 +2040,10 @@ function MusicPlayerInner({
             ? t.playerSleepHour
             : t.sleepTimerMinutes.replace('{n}', String(mins)),
         state: 'off' as const,
-        image: Platform.select({ ios: 'moon.fill', default: undefined }),
+        image: Platform.select({
+          ios: mins === 60 ? 'moon.stars.fill' : 'moon.fill',
+          default: undefined,
+        }),
         imageColor: '#FFFFFF',
       })),
     ],
