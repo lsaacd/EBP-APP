@@ -157,6 +157,7 @@ public final class NativeMusicPlayerHostView: ExpoView {
   let onOpenPlaylist = EventDispatcher()
   let onOpenComments = EventDispatcher()
   let onOpenProjector = EventDispatcher()
+  let onOpenCoverPicker = EventDispatcher()
   let onSetPlaybackRate = EventDispatcher()
   let onSleepAction = EventDispatcher()
   let onOpenOfflineSettings = EventDispatcher()
@@ -224,6 +225,14 @@ public final class NativeMusicPlayerHostView: ExpoView {
     }
     model.onStopAndClose = { [weak self] in
       guard let self else { return }
+      // Stop audio immediately on Frame 1 and dismiss via crisp native coverVertical
+      // (skipping the slower .zoom morph toward a MiniPlayer that is about to unmount).
+      if self.model.isPlaying {
+        self.model.isPlaying = false
+        self.onTogglePlayPause([:])
+      }
+      self.clearZoomTransition(on: self.playerVC)
+      self.playerVC?.modalTransitionStyle = .coverVertical
       self.dismissPresentedPlayer(notifyDismiss: false) { [weak self] in
         self?.onStopAndClose([:])
       }
@@ -272,6 +281,9 @@ public final class NativeMusicPlayerHostView: ExpoView {
     }
     model.onOpenProjector = { [weak self] in
       self?.onOpenProjector([:])
+    }
+    model.onOpenCoverPicker = { [weak self] in
+      self?.onOpenCoverPicker([:])
     }
     model.onSetPlaybackRate = { [weak self] rate in
       self?.onSetPlaybackRate(["rate": rate])

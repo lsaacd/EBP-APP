@@ -58,6 +58,7 @@ internal struct NativePlayerLabels: Equatable {
   var audioError: String = "Error al reproducir audio"
   var openOfflineSettings: String = "Descargar en Ajustes"
   var airPlay: String = "AirPlay"
+  var changeCover: String = "Portada del Himnario"
 }
 
 internal final class NativeMusicPlayerModel: ObservableObject {
@@ -129,6 +130,7 @@ internal final class NativeMusicPlayerModel: ObservableObject {
   var onOpenPlaylist: (() -> Void)?
   var onOpenComments: (() -> Void)?
   var onOpenProjector: (() -> Void)?
+  var onOpenCoverPicker: (() -> Void)?
   var onSetPlaybackRate: ((Double) -> Void)?
   var onSleepAction: ((String) -> Void)?
   var onOpenOfflineSettings: (() -> Void)?

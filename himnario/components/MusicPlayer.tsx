@@ -83,6 +83,7 @@ import AnimatedEqualizer from './AnimatedEqualizer';
 import LikeSparkBurst from './LikeSparkBurst';
 import ShareSheet from './ShareSheet';
 import AddToPlaylistModal from './AddToPlaylistModal';
+import HymnCoverPopover from './HymnCoverPopover';
 import ProjectorModal, {
   parseHymnStanzas,
   type ProjectorStanza,
@@ -1131,6 +1132,7 @@ function MusicPlayerInner({
   const [playlistModalVisible, setPlaylistModalVisible] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [projectorVisible, setProjectorVisible] = useState(false);
+  const [coverPopoverVisible, setCoverPopoverVisible] = useState(false);
   const [queueVisible, setQueueVisible] = useState(false);
   const [resolvedCoverUri, setResolvedCoverUri] = useState<string | null>(null);
   const [failedCoverKey, setFailedCoverKey] = useState<string | null>(null);
@@ -1532,6 +1534,11 @@ function MusicPlayerInner({
         onClose();
         return;
       }
+      if (actionId === 'cover') {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        setCoverPopoverVisible(true);
+        return;
+      }
       if (actionId === 'offline') {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         closeFullPlayer();
@@ -1588,6 +1595,7 @@ function MusicPlayerInner({
 
   const finishMinimize = useCallback(() => {
     setQueueVisible(false);
+    setCoverPopoverVisible(false);
     closeFullPlayer();
     onClose();
   }, [closeFullPlayer, onClose]);
@@ -1711,6 +1719,7 @@ function MusicPlayerInner({
       audioError: t.audioPlaybackError,
       openOfflineSettings: t.offlineAudioOpenSettings,
       airPlay: t.playerAirPlay,
+      changeCover: t.verseCardHymnalCover,
     }),
     [t],
   );
@@ -1737,7 +1746,12 @@ function MusicPlayerInner({
   const hasPrevTrack = Boolean(prevHymn);
   const hasNextTrack = Boolean(nextHymn);
   const playerGesturesEnabled =
-    visible && !showShareModal && !playlistModalVisible && !projectorVisible && !queueVisible;
+    visible &&
+    !showShareModal &&
+    !playlistModalVisible &&
+    !projectorVisible &&
+    !coverPopoverVisible &&
+    !queueVisible;
 
   const artworkPan = useMemo(
     () =>
@@ -1950,6 +1964,15 @@ function MusicPlayerInner({
       imageColor?: string;
     }[] = [
       {
+        id: 'cover',
+        title: t.verseCardHymnalCover,
+        image: Platform.select({
+          ios: 'photo.on.rectangle.angled',
+          default: undefined,
+        }),
+        imageColor: '#FFFFFF',
+      },
+      {
         id: 'offline',
         title: isSavedOffline ? t.playerSavedOffline : t.playerDownloadOffline,
         image: Platform.select({
@@ -1996,6 +2019,7 @@ function MusicPlayerInner({
     t.playerSavedOffline,
     t.playerSwitchToLandscape,
     t.playerSwitchToPortrait,
+    t.verseCardHymnalCover,
   ]);
 
   const speedMenuActions = useMemo(
@@ -2142,6 +2166,7 @@ function MusicPlayerInner({
         onOpenPlaylist={() => setPlaylistModalVisible(true)}
         onOpenComments={handleCommentsTap}
         onOpenProjector={() => setProjectorVisible(true)}
+        onOpenCoverPicker={() => setCoverPopoverVisible(true)}
         onSetPlaybackRate={(e) => {
           const rate = e.nativeEvent?.rate;
           if (typeof rate === 'number' && Number.isFinite(rate)) setPlaybackRate(rate);
@@ -2188,6 +2213,11 @@ function MusicPlayerInner({
           hymn={hymn}
           stanzas={projectorStanzas}
           initialDarkMode={true}
+        />
+
+        <HymnCoverPopover
+          visible={coverPopoverVisible}
+          onClose={() => setCoverPopoverVisible(false)}
         />
       </NativeMusicPlayerView>
     );
@@ -3020,6 +3050,11 @@ function MusicPlayerInner({
           hymn={hymn}
           stanzas={projectorStanzas}
           initialDarkMode={true}
+        />
+
+        <HymnCoverPopover
+          visible={coverPopoverVisible}
+          onClose={() => setCoverPopoverVisible(false)}
         />
       </GestureHandlerRootView>
     </Animated.View>

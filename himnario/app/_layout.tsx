@@ -50,6 +50,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { PressablesConfig } from 'pressto';
 import { Toaster } from 'sonner-native';
 import { ThemeProvider, useTheme } from '../theme/ThemeContext';
+import { bumpGlobalGlassGeneration } from '../components/GlassSurface';
 import { FavoritesProvider } from '../context/FavoritesContext';
 import { PlaylistsProvider } from '../context/PlaylistsContext';
 import { RecentHymnsProvider } from '../context/RecentHymnsContext';
@@ -350,6 +351,21 @@ function ThemedStack({ onSplashReady }: { onSplashReady?: () => void }) {
     pathname === '/auth-sheet' ||
     pathname === '/about-sheet' ||
     pathname === '/feedback-sheet';
+  const isAnyFormSheet = isFormSheetOverlay || isTextSizeSheet;
+  const wasAnyFormSheetRef = useRef(isAnyFormSheet);
+  useEffect(() => {
+    const prev = wasAnyFormSheetRef.current;
+    wasAnyFormSheetRef.current = isAnyFormSheet;
+    if (isIOS && prev && !isAnyFormSheet) {
+      // UIKit iOS 26 can drop underlying UIGlassEffect backing after a native formSheet dismisses;
+      // bump the global GlassSurface key once the sheet dismissal finishes so all pills stay crisp.
+      const timer = setTimeout(() => {
+        bumpGlobalGlassGeneration();
+      }, 380);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [isAnyFormSheet, isIOS]);
   const isDirectTabRoute =
     pathname === '/' ||
     pathname === '/home' ||

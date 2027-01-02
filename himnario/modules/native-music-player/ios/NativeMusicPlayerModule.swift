@@ -57,6 +57,7 @@ internal struct NativePlayerLabelsRecord: Record {
   @Field var audioError: String = "Error al reproducir audio"
   @Field var openOfflineSettings: String = "Descargar en Ajustes"
   @Field var airPlay: String = "AirPlay"
+  @Field var changeCover: String = "Portada del Himnario"
 }
 
 public final class NativeMusicPlayerModule: Module {
@@ -80,6 +81,7 @@ public final class NativeMusicPlayerModule: Module {
         "onOpenPlaylist",
         "onOpenComments",
         "onOpenProjector",
+        "onOpenCoverPicker",
         "onSetPlaybackRate",
         "onSleepAction",
         "onOpenOfflineSettings",
@@ -292,7 +294,8 @@ public final class NativeMusicPlayerModule: Module {
           audioUnavailable: rec.audioUnavailable,
           audioError: rec.audioError,
           openOfflineSettings: rec.openOfflineSettings,
-          airPlay: rec.airPlay
+          airPlay: rec.airPlay,
+          changeCover: rec.changeCover
         )
       }
     }

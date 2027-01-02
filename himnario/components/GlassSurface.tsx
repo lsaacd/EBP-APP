@@ -12,7 +12,7 @@
  * - Older iOS: Translucent `BlurView` (`expo-blur`) with a Sacred Ink wash.
  * - Android / Web: Material 3 tonal surface without heavy blur.
  */
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import {
   Platform,
   StyleSheet,
@@ -25,6 +25,29 @@ import { BlurView } from 'expo-blur';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { useTheme } from '../theme/ThemeContext';
 import { useAccessibilityPrefs } from '../utils/useAccessibilityPrefs';
+
+// Global generation counter used to cleanly regenerate UIKit `UIGlassEffect` views
+// after a native iOS 26 `formSheet` (e.g. Report an Error / About / Text Size) dismisses,
+// working around UIKit's bug where underlying GlassViews turn transparent post-modal.
+let globalGlassGeneration = 0;
+const glassGenerationListeners = new Set<() => void>();
+
+export function bumpGlobalGlassGeneration(): void {
+  if (Platform.OS !== 'ios') return;
+  globalGlassGeneration += 1;
+  glassGenerationListeners.forEach((listener) => listener());
+}
+
+function subscribeGlassGeneration(listener: () => void): () => void {
+  glassGenerationListeners.add(listener);
+  return () => {
+    glassGenerationListeners.delete(listener);
+  };
+}
+
+function getGlassGenerationSnapshot(): number {
+  return globalGlassGeneration;
+}
 
 let cachedLiquidGlassAvailable: boolean | null = null;
 let CachedGlassView: React.ComponentType<any> | null = null;
@@ -112,6 +135,11 @@ export default function GlassSurface({
 }: GlassSurfaceProps) {
   const { theme, isDarkMode } = useTheme();
   const { reduceTransparency } = useAccessibilityPrefs();
+  const globalGen = useSyncExternalStore(
+    subscribeGlassGeneration,
+    getGlassGenerationSnapshot,
+    getGlassGenerationSnapshot,
+  );
   const dark = forceDark ?? isDarkMode;
 
   if (Platform.OS === 'ios') {
@@ -147,9 +175,11 @@ export default function GlassSurface({
     if (useLiquid && CachedGlassView && !stableBackdrop) {
       const GlassViewComp = CachedGlassView;
       const nativeStyle = sanitizeNativeGlassStyle(style);
+      const glassKey =
+        globalGen > 0 || refreshKey > 0 ? `glass-${globalGen}-${refreshKey}` : undefined;
       return (
         <GlassViewComp
-          key={refreshKey > 0 ? `glass-${refreshKey}` : undefined}
+          key={glassKey}
           glassEffectStyle={glassEffectStyle}
           tintColor={tintColor}
           colorScheme={dark ? 'dark' : 'light'}

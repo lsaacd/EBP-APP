@@ -58,6 +58,7 @@ export interface NativePlayerLabels {
   audioError: string;
   openOfflineSettings: string;
   airPlay: string;
+  changeCover?: string;
 }
 
 export interface NativeMusicPlayerViewProps {
@@ -115,6 +116,7 @@ export interface NativeMusicPlayerViewProps {
   onOpenPlaylist?: () => void;
   onOpenComments?: () => void;
   onOpenProjector?: () => void;
+  onOpenCoverPicker?: () => void;
   onSetPlaybackRate?: (e: { nativeEvent: { rate: number } }) => void;
   onSleepAction?: (e: { nativeEvent: { actionId: string } }) => void;
   onOpenOfflineSettings?: () => void;

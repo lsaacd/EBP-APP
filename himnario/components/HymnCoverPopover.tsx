@@ -55,6 +55,12 @@ import GlassSurface from './GlassSurface';
 import AppMenuIcon from './AppMenuIcon';
 
 const IS_IOS = Platform.OS === 'ios';
+const ALL_MODAL_ORIENTATIONS: ('portrait' | 'landscape' | 'landscape-left' | 'landscape-right')[] = [
+  'portrait',
+  'landscape',
+  'landscape-left',
+  'landscape-right',
+];
 
 function formatMb(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 MB';
@@ -226,6 +232,7 @@ export default function HymnCoverPopover({
       animationType="none"
       presentationStyle="overFullScreen"
       statusBarTranslucent
+      supportedOrientations={ALL_MODAL_ORIENTATIONS}
       onRequestClose={handleDismiss}
     >
       <View
