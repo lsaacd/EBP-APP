@@ -301,6 +301,8 @@ public final class NativeMusicPlayerModule: Module {
     }
 
     View(NativeMusicPlayerZoomSourceView.self) {
+      Events("onSwipeUp")
+
       Prop("active") { (view: NativeMusicPlayerZoomSourceView, active: Bool) in
         view.isPrimarySource = active
         if active && view.window != nil {
@@ -311,6 +313,10 @@ public final class NativeMusicPlayerModule: Module {
       Prop("cornerRadius") { (view: NativeMusicPlayerZoomSourceView, radius: Double) in
         view.capsuleRadius = CGFloat(max(0, radius))
         view.setNeedsLayout()
+      }
+
+      Prop("swipeUpEnabled") { (view: NativeMusicPlayerZoomSourceView, enabled: Bool) in
+        view.swipeUpEnabled = enabled
       }
     }
   }

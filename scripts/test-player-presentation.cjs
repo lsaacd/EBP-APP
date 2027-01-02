@@ -166,16 +166,24 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(swiftUi,/struct HiddenAirPlayTriggerView: UIViewRepresentable/,'Opciones AirPlay button must trigger native AVRoutePickerView cleanly');
   const dockSlice=swiftUi.slice(swiftUi.indexOf('private func dwellBottomDock('),swiftUi.indexOf('private func dwellDockItem('));
   assert.doesNotMatch(dockSlice,/NativeAirPlayPickerView/,'Portrait dwellBottomDock must stay clean 4-column (AirPlay lives inside Opciones)');
-  const idxSpeedSleep=dockSlice.indexOf('model.labels.playbackSpeed');
+  const idxSpeedSleep=dockSlice.indexOf('dwellSpeedSleepMenu(');
   const idxFav=dockSlice.indexOf('model.onToggleFavorite?()');
   const idxProj=dockSlice.indexOf('model.onOpenProjector?()');
-  const idxOpts=dockSlice.indexOf('model.labels.optionsShort');
+  const idxOpts=dockSlice.indexOf('dwellOptionsMenu(');
   assert.ok(idxSpeedSleep>=0 && idxFav>idxSpeedSleep && idxProj>idxFav && idxOpts>idxProj,'Bottom dock chronological order must be #1 Speed+Sleep -> #2 Favorito -> #3 Proyectar -> #4 Opciones');
   assert.match(dockSlice,/playerFixedMenuOrder\(\)/,'Options menu must use fixed menuOrder so Share stays first at top');
   const optsIdxShare=dockSlice.indexOf('model.onShare?()');
   const optsIdxCover=dockSlice.indexOf('model.onOpenCoverPicker?()');
   const optsIdxAirPlay=dockSlice.indexOf('airPlayTriggerToken += 1');
   assert.ok(optsIdxShare>=0 && optsIdxCover>optsIdxShare && optsIdxAirPlay>optsIdxCover,'Options menu must list Share first, then Change Cover, then AirPlay');
+  const nativePlayerTs=fs.readFileSync(path.resolve(__dirname,'..','himnario/audio/native-player.ts'),'utf8');
+  assert.match(nativePlayerTs,/export function setLockScreenArtworkUri/,'native-player must support dynamic Lock Screen / Dynamic Island artwork updates');
+  assert.match(nativePlayerTs,/updateNowPlayingMetadata/,'setLockScreenArtworkUri must update active Lock Screen metadata live when cover changes');
+  const miniPlayerTsx=fs.readFileSync(path.resolve(__dirname,'..','himnario/components/MiniPlayer.tsx'),'utf8');
+  assert.match(miniPlayerTsx,/Gesture\.Race\(/,'MiniPlayer must race native-criteria horizontal track swipe against vertical swipe-up');
+  assert.match(miniPlayerTsx,/activeOffsetY\(-10\)/,'MiniPlayer vertical swipe-up must activate natively at -10pt without manualActivation drop');
+  assert.doesNotMatch(miniPlayerTsx,/manualActivation\(true\)/,'MiniPlayer must not rely on fragile JS-roundtrip manualActivation for quick upward flicks');
+  assert.match(miniPlayerTsx,/onSwipeUp=\{handleSwipeOpen\}/,'MiniPlayer must wire native iOS zoom-source swipe-up event to handleSwipeOpen');
   const coverPopTsx=fs.readFileSync(path.resolve(__dirname,'..','himnario/components/HymnCoverPopover.tsx'),'utf8');
   assert.match(coverPopTsx,/supportedOrientations=\{ALL_MODAL_ORIENTATIONS\}/,'HymnCoverPopover must declare supportedOrientations so opening cover picker in landscape never crashes');
   const glassTsx=fs.readFileSync(path.resolve(__dirname,'..','himnario/components/GlassSurface.tsx'),'utf8');
@@ -239,6 +247,8 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(hostSwift,/scheduleReconcileRetry/,'NativeMusicPlayerHostView must yield a runloop tick before re-presenting after .zoom dismiss to prevent UIKit touch freeze');
   assert.match(hostSwift,/clearZoomTransition/,'NativeMusicPlayerHostView must clear preferredTransition after dismiss so reused VC never holds stale _UIZoomTransitionController state');
   assert.match(hostSwift,/modalTransitionStyle = \.coverVertical/,'Top-left X stop-and-close must clear .zoom and use crisp coverVertical dismiss for instant exit');
+  assert.match(hostSwift,/"phase":\s*"pauseOnly"/,'Top-left X close must pause audio idempotently on Frame 1 before dismissing');
+  assert.match(hostSwift,/"phase":\s*"complete"/,'Top-left X close must clear player after dismiss finishes');
   assert.match(hostSwift,/onOpenCoverPicker/,'NativeMusicPlayerHostView must forward onOpenCoverPicker event to open HymnCoverPopover');
   assert.match(hostSwift,/armTransitionWatchdog/,'NativeMusicPlayerHostView must include a watchdog so interrupted UIKit transitions never deadlock');
   assert.match(hostSwift,/lastSyncedVisibleProp/,'NativeMusicPlayerHostView.setVisible must ignore redundant visible=true re-renders during native dismiss');
@@ -249,6 +259,10 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(zoomSwift,/NativeMusicPlayerZoomSourceRegistry/);
   assert.match(zoomSwift,/NativeMusicPlayerZoomSourceView/);
   assert.match(zoomSwift,/min\(requested, halfHeight\)/,'Zoom source capsule cornerRadius must clamp to half height in compact landscape');
+  assert.match(zoomSwift,/UIPanGestureRecognizer/,'NativeMusicPlayerZoomSourceView must attach a native UIKit upward pan recognizer for iOS 26 BottomAccessory swipe-up');
+  assert.match(zoomSwift,/let onSwipeUp = EventDispatcher\(\)/,'NativeMusicPlayerZoomSourceView must dispatch onSwipeUp to MiniPlayer');
+  assert.match(zoomSwift,/gestureRecognizerShouldBegin/,'Native swipe-up pan must yield immediately on taps, long-presses, downward drags, and horizontal track swipes');
+  assert.doesNotMatch(zoomSwift,/self\.transform\s*=/,'NativeMusicPlayerZoomSourceView must never mutate transform before UIKit .zoom snapshots its source rect');
   const authSwiftUi=fs.readFileSync(path.resolve(__dirname,'..','himnario/components/AuthSheetSwiftUI.tsx'),'utf8');
   assert.match(authSwiftUi,/renderMenuButtonRow\(t\.profileChurches,\s*'map',\s*onOpenChurches,\s*t\.profileMap\)/,'Cuenta Quick Access must restore v2.0.0 Iglesias map shortcut');
   const authSheet=fs.readFileSync(path.resolve(__dirname,'..','himnario/components/AuthSheet.tsx'),'utf8');
@@ -291,7 +305,7 @@ test('NativeMusicPlayer Expo module, iPhone Duo fold support, and unified MiniPl
   assert.match(rootLayout,/usesInlineHymnLandscapeMiniPlayer/);
 });
 function provider(snapshot){let full=false;const opens=[],clears=[];const native={open:(...args)=>{opens.push(args);return Promise.resolve();},clear:()=>{clears.push(true);return Promise.resolve();},subscribe:()=>()=>{},getSnapshot:()=>snapshot};const react={createContext:()=>({Provider:{}}),createElement:(type,props)=>({type,props}),useContext:()=>{},useState:initial=>[initial===false?full:initial,v=>{full=v;}],useEffect:()=>{},useSyncExternalStore:(_,get)=>get()};react.default=react;
-const mod=compile('himnario/context/NowPlayingContext.tsx',{react,'@react-native-async-storage/async-storage':{default:{}},'../utils/haptics':{},'../audio/native-player':{nativePlayer:native,setTrackTitleResolver:()=>{}},'../audio/offline-audio':{refreshOfflineAudio:()=>{}},'./LanguageContext':{useLanguage:()=>({hymnLanguage:'es'})},'../data/alabanzasEnglish':{ALABANZAS_ENGLISH:{}}});
+const mod=compile('himnario/context/NowPlayingContext.tsx',{react,'react-native':{Platform:{OS:'ios'}},'@react-native-async-storage/async-storage':{default:{}},'expo-asset':{Asset:{fromModule:()=>({localUri:'file:///cover.jpg'})}},'../utils/haptics':{},'../audio/native-player':{nativePlayer:native,setTrackTitleResolver:()=>{},setLockScreenArtworkUri:()=>{}},'../audio/offline-audio':{refreshOfflineAudio:()=>{}},'./LanguageContext':{useLanguage:()=>({hymnLanguage:'es'})},'../data/alabanzasEnglish':{ALABANZAS_ENGLISH:{}},'../data/hymnCovers':{hymnCoversStore:{subscribe:()=>()=>{},getSnapshot:()=>({selectedId:'classic-default',favoriteIds:[],downloadingIds:new Set(),savedIds:new Set(),localUris:{},squareLocalUris:{},bytes:0,downloadingAll:false})},initHymnCovers:async()=>{},resolveActiveHymnCover:()=>({preset:{id:'classic-default'},source:101,is3D:false})}});
 return {value:()=>mod.NowPlayingProvider({children:null}).props.value,opens,clears,full:()=>full};}
 test('expanding a loaded track does not restart audio and minimizing never clears it',()=>{const f=provider({currentHymnId:'14',error:null});f.value().openPlayer('14');assert.equal(f.full(),true);assert.equal(f.opens.length,0);f.value().closeFullPlayer();assert.equal(f.full(),false);assert.equal(f.clears.length,0);f.value().clearNowPlaying();assert.equal(f.clears.length,1);});
 test('a new track, explicit queue change or failed track still reaches native playback',()=>{let f=provider({currentHymnId:'14',error:null});f.value().openPlayer('5');assert.deepEqual(f.opens[0],['5',undefined]);f.value().openPlayer('14',['14','15']);assert.deepEqual(f.opens[1],['14',['14','15']]);f=provider({currentHymnId:'14',error:'failed'});f.value().openPlayer('14');assert.equal(f.opens.length,1);});

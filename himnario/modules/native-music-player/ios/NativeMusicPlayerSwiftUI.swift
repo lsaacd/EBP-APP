@@ -1790,14 +1790,14 @@ internal struct NativeMusicPlayerRootView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
 
       // Single clean row right above slider: Joined [👍|👎] · Lista · Comentar (Favorito lives at #2 in bottom dock)
-      HStack(spacing: 8) {
+      HStack(spacing: compact ? 6 : 8) {
         HStack(spacing: 0) {
           Button {
             let willLike = model.myReaction != 1
             triggerLikeAnimation(willLike: willLike)
             model.onReact?(1)
           } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
               ZStack {
                 LikeSparkBurstView(trigger: likeBurstTrigger, isDark: model.isDarkMode)
                 EBPThumbIconView(
@@ -1816,10 +1816,11 @@ internal struct NativeMusicPlayerRootView: View {
                   .font(.system(size: textSize, weight: isLiked ? .semibold : .medium).monospacedDigit())
                   .foregroundColor(isLiked ? pal.primaryInk : pal.primaryInk.opacity(0.86))
                   .lineLimit(1)
+                  .fixedSize(horizontal: true, vertical: false)
               }
             }
-            .padding(.leading, 12)
-            .padding(.trailing, 10)
+            .padding(.leading, compact ? 10 : 12)
+            .padding(.trailing, compact ? 8 : 10)
             .frame(height: pillHeight)
             .contentShape(Rectangle())
           }
@@ -1848,10 +1849,11 @@ internal struct NativeMusicPlayerRootView: View {
                   .font(.system(size: 12, weight: .semibold).monospacedDigit())
                   .foregroundColor(pal.accentInk)
                   .lineLimit(1)
+                  .fixedSize(horizontal: true, vertical: false)
               }
             }
-            .padding(.leading, 10)
-            .padding(.trailing, 12)
+            .padding(.leading, compact ? 8 : 10)
+            .padding(.trailing, compact ? 10 : 12)
             .frame(height: pillHeight)
             .contentShape(Rectangle())
           }
@@ -1864,7 +1866,7 @@ internal struct NativeMusicPlayerRootView: View {
           PlayerHaptics.light()
           model.onOpenPlaylist?()
         } label: {
-          HStack(spacing: 6) {
+          HStack(spacing: compact ? 5 : 6) {
             Image(systemName: "text.badge.plus")
               .font(.system(size: iconSize - 0.5, weight: .regular))
               .foregroundColor(pal.primaryInk.opacity(0.90))
@@ -1872,8 +1874,9 @@ internal struct NativeMusicPlayerRootView: View {
               .font(.system(size: textSize, weight: .medium))
               .foregroundColor(pal.primaryInk.opacity(0.94))
               .lineLimit(1)
+              .minimumScaleFactor(0.84)
           }
-          .padding(.horizontal, compact ? 11 : 13)
+          .padding(.horizontal, compact ? 9 : 13)
           .frame(height: pillHeight)
           .contentShape(Capsule())
           .playerSoftCapsule(isDark: model.isDarkMode)
@@ -1885,7 +1888,7 @@ internal struct NativeMusicPlayerRootView: View {
           PlayerHaptics.light()
           model.onOpenComments?()
         } label: {
-          HStack(spacing: 6) {
+          HStack(spacing: compact ? 5 : 6) {
             Image(systemName: "text.bubble")
               .font(.system(size: iconSize - 0.5, weight: .regular))
               .foregroundColor(pal.primaryInk.opacity(0.90))
@@ -1893,8 +1896,9 @@ internal struct NativeMusicPlayerRootView: View {
               .font(.system(size: textSize, weight: .medium))
               .foregroundColor(pal.primaryInk.opacity(0.94))
               .lineLimit(1)
+              .minimumScaleFactor(0.84)
           }
-          .padding(.horizontal, compact ? 11 : 13)
+          .padding(.horizontal, compact ? 9 : 13)
           .frame(height: pillHeight)
           .contentShape(Capsule())
           .playerSoftCapsule(isDark: model.isDarkMode)
@@ -2131,124 +2135,12 @@ internal struct NativeMusicPlayerRootView: View {
   }
 
   private func dwellBottomDock(compact: Bool, isLandscape: Bool = false) -> some View {
-    let speedActive = abs(model.playbackRate - 1.0) >= 0.01
-    let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
-    let speedOrSleepActive = speedActive || sleepActive
     let iconSize: CGFloat = compact ? 21 : 25
     let labelSize: CGFloat = compact ? 10.5 : 11.5
 
-    let speedSleepIcon: String = {
-      if sleepActive { return "moon.fill" }
-      return "speedometer"
-    }()
-    let speedSleepLabel: String = {
-      if sleepActive, let rem = model.sleepRemainingLabel, !rem.isEmpty {
-        return speedActive ? "\(formatRate(model.playbackRate)) · \(rem)" : rem
-      }
-      return speedActive ? formatRate(model.playbackRate) : "1×"
-    }()
-
     return HStack(spacing: 0) {
       // #1: Unified Speed & Sleep Timer Menu (lets user pick either Velocidad or Temporizador cleanly)
-      Menu {
-        Menu {
-          ForEach(playbackRates, id: \.self) { rate in
-            let isCurrent = abs(model.playbackRate - rate) < 0.01
-            let title = abs(rate - 1.0) < 0.01 ? model.labels.normalSpeed : formatRate(rate)
-            let symbol: String = {
-              if abs(rate - 1.0) < 0.01 {
-                if #available(iOS 17.0, *) {
-                  return "gauge.with.dots.needle.50percent"
-                }
-                return "speedometer"
-              }
-              return rate < 1.0 ? "tortoise" : "hare"
-            }()
-
-            Toggle(
-              isOn: Binding(
-                get: { isCurrent },
-                set: { _ in
-                  PlayerHaptics.selection()
-                  model.onSetPlaybackRate?(rate)
-                }
-              )
-            ) {
-              Label(title, systemImage: symbol)
-            }
-          }
-        } label: {
-          Label(
-            speedActive ? "\(model.labels.playbackSpeed) (\(formatRate(model.playbackRate)))" : model.labels.playbackSpeed,
-            systemImage: "speedometer"
-          )
-        }
-
-        Menu {
-          Toggle(
-            isOn: Binding(
-              get: { model.sleepMode == "off" },
-              set: { _ in
-                PlayerHaptics.selection()
-                model.onSleepAction?("off")
-              }
-            )
-          ) {
-            Label(model.labels.sleepOff, systemImage: "xmark.circle")
-          }
-          Divider()
-          Toggle(
-            isOn: Binding(
-              get: { model.sleepMode == "endOfHymn" },
-              set: { _ in
-                PlayerHaptics.selection()
-                model.onSleepAction?("end")
-              }
-            )
-          ) {
-            Label(
-              model.labels.sleepEndOfHymn,
-              systemImage: {
-                if #available(iOS 16.0, *) {
-                  return "flag.checkered"
-                }
-                return "flag.fill"
-              }()
-            )
-          }
-          Divider()
-          ForEach([10, 15, 30, 45, 60], id: \.self) { mins in
-            Button {
-              PlayerHaptics.selection()
-              model.onSleepAction?("\(mins)")
-            } label: {
-              Label(
-                mins == 60
-                  ? model.labels.sleepHour
-                  : model.labels.sleepMinutesTemplate.replacingOccurrences(of: "{n}", with: "\(mins)"),
-                systemImage: mins == 60 ? "moon.stars.fill" : "moon.fill"
-              )
-            }
-          }
-        } label: {
-          Label(
-            sleepActive && !(model.sleepRemainingLabel?.isEmpty ?? true)
-              ? "\(model.labels.sleepTimer) (\(model.sleepRemainingLabel ?? ""))"
-              : model.labels.sleepTimer,
-            systemImage: sleepActive ? "moon.fill" : "moon.zzz"
-          )
-        }
-      } label: {
-        dwellDockItem(
-          icon: speedSleepIcon,
-          label: speedSleepLabel,
-          active: speedOrSleepActive,
-          iconSize: iconSize,
-          labelSize: labelSize
-        )
-      }
-      .playerFixedMenuOrder()
-      .accessibilityLabel("\(model.labels.playbackSpeed), \(model.labels.sleepTimer)")
+      dwellSpeedSleepMenu(iconSize: iconSize, labelSize: labelSize)
 
       // #2: Favorite (exact v2.0.0 dock position w/ spring bounce & haptic)
       Button {
@@ -2287,94 +2179,203 @@ internal struct NativeMusicPlayerRootView: View {
       .buttonStyle(.plain)
 
       // #4: Options (Fixed top-to-bottom order: Share FIRST -> Change Cover -> AirPlay -> Up Next -> Offline -> Reader -> Orientation)
+      dwellOptionsMenu(iconSize: iconSize, labelSize: labelSize, isLandscape: isLandscape)
+    }
+  }
+
+  private func dwellSpeedSleepMenu(iconSize: CGFloat, labelSize: CGFloat) -> some View {
+    let speedActive = abs(model.playbackRate - 1.0) >= 0.01
+    let sleepActive = model.sleepRemainingLabel != nil && !(model.sleepRemainingLabel?.isEmpty ?? true)
+    let speedOrSleepActive = speedActive || sleepActive
+    let speedSleepIcon = sleepActive ? "moon.fill" : "speedometer"
+    let speedSleepLabel: String = {
+      if sleepActive, let rem = model.sleepRemainingLabel, !rem.isEmpty {
+        return speedActive ? "\(formatRate(model.playbackRate)) · \(rem)" : rem
+      }
+      return speedActive ? formatRate(model.playbackRate) : "1×"
+    }()
+    let endOfHymnSymbol: String = {
+      if #available(iOS 16.0, *) { return "flag.checkered" }
+      return "flag.fill"
+    }()
+    let normalSpeedSymbol: String = {
+      if #available(iOS 17.0, *) { return "gauge.with.dots.needle.50percent" }
+      return "speedometer"
+    }()
+
+    return Menu {
       Menu {
-        Button {
-          PlayerHaptics.light()
-          model.onShare?()
-        } label: {
-          Label(model.labels.share, systemImage: "square.and.arrow.up")
-        }
+        ForEach(playbackRates, id: \.self) { rate in
+          let isCurrent = abs(model.playbackRate - rate) < 0.01
+          let title = abs(rate - 1.0) < 0.01 ? model.labels.normalSpeed : formatRate(rate)
+          let symbol = abs(rate - 1.0) < 0.01 ? normalSpeedSymbol : (rate < 1.0 ? "tortoise" : "hare")
 
-        Button {
-          PlayerHaptics.light()
-          model.onOpenCoverPicker?()
-        } label: {
-          Label(model.labels.changeCover, systemImage: "photo.on.rectangle.angled")
-        }
-
-        Button {
-          PlayerHaptics.light()
-          airPlayTriggerToken += 1
-        } label: {
-          Label(model.labels.airPlay, systemImage: "airplayaudio")
-        }
-
-        Button {
-          PlayerHaptics.light()
-          showQueueSheet = true
-        } label: {
-          Label(model.labels.queueTitle, systemImage: "list.bullet")
-        }
-
-        Button {
-          PlayerHaptics.light()
-          model.onOpenOfflineSettings?()
-        } label: {
-          Label(
-            model.isSavedOffline ? model.labels.savedOffline : model.labels.downloadOffline,
-            systemImage: model.isSavedOffline ? "checkmark.circle.fill" : "arrow.down.circle"
-          )
-        }
-
-        Button {
-          PlayerHaptics.selection()
-          model.onOpenLyrics?()
-        } label: {
-          Label(model.labels.openFullReader, systemImage: "book")
-        }
-
-        if model.canRotateOrientation {
-          Divider()
-          if isLandscape {
-            Button {
-              PlayerHaptics.selection()
-              model.onFlip180?()
-            } label: {
-              Label(model.labels.flip180, systemImage: "rotate.right")
-            }
-            Button {
-              PlayerHaptics.selection()
-              model.onSwitchPortrait?()
-            } label: {
-              Label(model.labels.switchToPortrait, systemImage: "iphone")
-            }
-          } else {
-            Button {
-              PlayerHaptics.selection()
-              model.onSwitchLandscape?()
-            } label: {
-              Label(model.labels.switchToLandscape, systemImage: "rotate.right")
-            }
+          Toggle(
+            isOn: Binding(
+              get: { isCurrent },
+              set: { _ in
+                PlayerHaptics.selection()
+                model.onSetPlaybackRate?(rate)
+              }
+            )
+          ) {
+            Label(title, systemImage: symbol)
           }
         }
       } label: {
-        dwellDockItem(
-          icon: "slider.horizontal.3",
-          label: model.labels.optionsShort,
-          active: false,
-          iconSize: iconSize,
-          labelSize: labelSize
+        Label(
+          speedActive ? "\(model.labels.playbackSpeed) (\(formatRate(model.playbackRate)))" : model.labels.playbackSpeed,
+          systemImage: "speedometer"
         )
       }
-      .playerFixedMenuOrder()
-      .background(
-        HiddenAirPlayTriggerView(triggerToken: airPlayTriggerToken)
-          .frame(width: 24, height: 24)
-          .allowsHitTesting(false)
-          .accessibilityHidden(true)
+
+      Menu {
+        Toggle(
+          isOn: Binding(
+            get: { model.sleepMode == "off" },
+            set: { _ in
+              PlayerHaptics.selection()
+              model.onSleepAction?("off")
+            }
+          )
+        ) {
+          Label(model.labels.sleepOff, systemImage: "xmark.circle")
+        }
+        Divider()
+        Toggle(
+          isOn: Binding(
+            get: { model.sleepMode == "endOfHymn" },
+            set: { _ in
+              PlayerHaptics.selection()
+              model.onSleepAction?("end")
+            }
+          )
+        ) {
+          Label(model.labels.sleepEndOfHymn, systemImage: endOfHymnSymbol)
+        }
+        Divider()
+        ForEach([10, 15, 30, 45, 60], id: \.self) { mins in
+          Button {
+            PlayerHaptics.selection()
+            model.onSleepAction?("\(mins)")
+          } label: {
+            Label(
+              mins == 60
+                ? model.labels.sleepHour
+                : model.labels.sleepMinutesTemplate.replacingOccurrences(of: "{n}", with: "\(mins)"),
+              systemImage: mins == 60 ? "moon.stars.fill" : "moon.fill"
+            )
+          }
+        }
+      } label: {
+        Label(
+          sleepActive && !(model.sleepRemainingLabel?.isEmpty ?? true)
+            ? "\(model.labels.sleepTimer) (\(model.sleepRemainingLabel ?? ""))"
+            : model.labels.sleepTimer,
+          systemImage: sleepActive ? "moon.fill" : "moon.zzz"
+        )
+      }
+    } label: {
+      dwellDockItem(
+        icon: speedSleepIcon,
+        label: speedSleepLabel,
+        active: speedOrSleepActive,
+        iconSize: iconSize,
+        labelSize: labelSize
       )
-      .accessibilityLabel(model.labels.optionsShort)
     }
+    .playerFixedMenuOrder()
+    .accessibilityLabel("\(model.labels.playbackSpeed), \(model.labels.sleepTimer)")
+  }
+
+  private func dwellOptionsMenu(iconSize: CGFloat, labelSize: CGFloat, isLandscape: Bool) -> some View {
+    Menu {
+      Button {
+        PlayerHaptics.light()
+        model.onShare?()
+      } label: {
+        Label(model.labels.share, systemImage: "square.and.arrow.up")
+      }
+
+      Button {
+        PlayerHaptics.light()
+        model.onOpenCoverPicker?()
+      } label: {
+        Label(model.labels.changeCover, systemImage: "photo.on.rectangle.angled")
+      }
+
+      Button {
+        PlayerHaptics.light()
+        airPlayTriggerToken += 1
+      } label: {
+        Label(model.labels.airPlay, systemImage: "airplayaudio")
+      }
+
+      Button {
+        PlayerHaptics.light()
+        showQueueSheet = true
+      } label: {
+        Label(model.labels.queueTitle, systemImage: "list.bullet")
+      }
+
+      Button {
+        PlayerHaptics.light()
+        model.onOpenOfflineSettings?()
+      } label: {
+        Label(
+          model.isSavedOffline ? model.labels.savedOffline : model.labels.downloadOffline,
+          systemImage: model.isSavedOffline ? "checkmark.circle.fill" : "arrow.down.circle"
+        )
+      }
+
+      Button {
+        PlayerHaptics.selection()
+        model.onOpenLyrics?()
+      } label: {
+        Label(model.labels.openFullReader, systemImage: "book")
+      }
+
+      if model.canRotateOrientation {
+        Divider()
+        if isLandscape {
+          Button {
+            PlayerHaptics.selection()
+            model.onFlip180?()
+          } label: {
+            Label(model.labels.flip180, systemImage: "rotate.right")
+          }
+          Button {
+            PlayerHaptics.selection()
+            model.onSwitchPortrait?()
+          } label: {
+            Label(model.labels.switchToPortrait, systemImage: "iphone")
+          }
+        } else {
+          Button {
+            PlayerHaptics.selection()
+            model.onSwitchLandscape?()
+          } label: {
+            Label(model.labels.switchToLandscape, systemImage: "rotate.right")
+          }
+        }
+      }
+    } label: {
+      dwellDockItem(
+        icon: "slider.horizontal.3",
+        label: model.labels.optionsShort,
+        active: false,
+        iconSize: iconSize,
+        labelSize: labelSize
+      )
+    }
+    .playerFixedMenuOrder()
+    .background(
+      HiddenAirPlayTriggerView(triggerToken: airPlayTriggerToken)
+        .frame(width: 24, height: 24)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    )
+    .accessibilityLabel(model.labels.optionsShort)
   }
 
   private func dwellDockItem(

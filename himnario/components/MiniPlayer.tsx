@@ -348,12 +348,10 @@ export default function MiniPlayer({
   const hasPrevShared = useSharedValue(false);
   const hasNextShared = useSharedValue(false);
   const isCommitting = useSharedValue(false);
-  const gestureMode = useSharedValue<0 | 1 | 2>(0); // 0 = undecided, 1 = horizontal track swipe, 2 = vertical expand
+  const horizontalActive = useSharedValue(false);
   const crossedThreshold = useSharedValue(false);
   const pulseScale = useSharedValue(1);
   const pulseLift = useSharedValue(0);
-  const touchX = useSharedValue(0);
-  const touchY = useSharedValue(0);
   const touchInControls = useSharedValue(false);
   const lastPulsedIdRef = useRef<string | null>(null);
   const suppressNextPulseRef = useRef(false);
@@ -577,136 +575,116 @@ export default function MiniPlayer({
     }, 260);
   }, [skipNext, skipPrev, isCommitting, translateX]);
 
-  const panGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .enabled(!transitionPreview && Boolean(currentHymnId))
-        .manualActivation(true)
-        .maxPointers(1)
-        .onTouchesDown(event => {
-          gestureMode.value = 0;
-          if (!event.allTouches.length) return;
-          touchX.value = event.allTouches[0].absoluteX;
-          touchY.value = event.allTouches[0].absoluteY;
-        })
-        .onTouchesMove((event, manager) => {
-          if (!event.allTouches.length) return;
-          if (touchInControls.value || isCommitting.value) {
-            manager.fail();
-            return;
-          }
-          if (gestureMode.value !== 0) return;
-          const dx = event.allTouches[0].absoluteX - touchX.value;
-          const dy = event.allTouches[0].absoluteY - touchY.value;
+  const panGesture = useMemo(() => {
+    const enabled = !transitionPreview && Boolean(currentHymnId);
 
-          // Vertical upward swipe -> open full MusicPlayer
-          if (dy < -8 && Math.abs(dy) > Math.abs(dx) * 1.15) {
-            gestureMode.value = 2;
-            manager.activate();
-            return;
-          }
-          // Downward drag on mini-player -> fail immediately
-          if (dy > 14 && Math.abs(dy) > Math.abs(dx)) {
-            manager.fail();
-            return;
-          }
-          // Horizontal thumb swipe -> scrub between previous and next tracks
-          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
-            gestureMode.value = 1;
-            manager.activate();
-          }
-        })
-        .onStart(() => {
-          if (gestureMode.value === 2) {
-            runOnJS(handleSwipeOpen)();
-          } else if (gestureMode.value === 1) {
-            cancelAnimation(translateX);
-            runOnJS(markHorizontalSwipe)();
-          }
-        })
-        .onUpdate(event => {
-          if (gestureMode.value !== 1 || isCommitting.value) return;
-          const clamped = clampMiniPlayerDrag(
-            event.translationX,
-            slotWidth.value,
-            hasPrevShared.value,
-            hasNextShared.value,
-          );
-          translateX.value = clamped;
-          const canSwipeThisWay =
-            (clamped > 0 && hasPrevShared.value) ||
-            (clamped < 0 && hasNextShared.value);
-          const ratio = Math.abs(clamped) / Math.max(slotWidth.value, 1);
-          if (canSwipeThisWay && ratio >= 0.28 && !crossedThreshold.value) {
-            crossedThreshold.value = true;
-            runOnJS(triggerThresholdHaptic)();
-          } else if (ratio < 0.2 && crossedThreshold.value) {
-            crossedThreshold.value = false;
-          }
-        })
-        .onEnd(event => {
-          if (gestureMode.value !== 1 || isCommitting.value) return;
-          const dir = miniPlayerSwipeDirection(
-            event.translationX,
-            event.velocityX,
-            slotWidth.value,
-            hasPrevShared.value,
-            hasNextShared.value,
-          );
-          if (dir !== 0) {
-            isCommitting.value = true;
-            const targetX = -dir * slotWidth.value;
-            const remainingPx = Math.abs(targetX - translateX.value);
-            if (remainingPx <= slotWidth.value * 0.1) {
-              translateX.value = targetX;
-              runOnJS(handleCommitTrackSwipe)(dir);
-              return;
-            }
-            const speed = Math.max(1450, Math.abs(event.velocityX));
-            const duration = Math.max(70, Math.min(145, Math.round((remainingPx / speed) * 1000)));
-            translateX.value = withTiming(
-              targetX,
-              { duration, easing: Easing.out(Easing.cubic) },
-              finished => {
-                if (finished) {
-                  runOnJS(handleCommitTrackSwipe)(dir);
-                } else {
-                  isCommitting.value = false;
-                  translateX.value = withSpring(0, SWIPE_SPRING);
-                }
-              },
-            );
-          } else {
-            translateX.value = withSpring(0, SWIPE_SPRING);
-          }
-        })
-        .onFinalize((_event, success) => {
-          if (gestureMode.value === 1 && !success && !isCommitting.value) {
-            translateX.value = withSpring(0, SWIPE_SPRING);
-          }
-          gestureMode.value = 0;
+    // Native-criteria horizontal track carousel (YouTube Music 3-slot scrubbing).
+    // Fails immediately on vertical movement so upward swipes never compete.
+    const horizontalPan = Gesture.Pan()
+      .enabled(enabled)
+      .maxPointers(1)
+      .activeOffsetX([-12, 12])
+      .failOffsetY([-10, 10])
+      .onStart(() => {
+        if (touchInControls.value || isCommitting.value) return;
+        horizontalActive.value = true;
+        cancelAnimation(translateX);
+        runOnJS(markHorizontalSwipe)();
+      })
+      .onUpdate(event => {
+        if (!horizontalActive.value || isCommitting.value) return;
+        const clamped = clampMiniPlayerDrag(
+          event.translationX,
+          slotWidth.value,
+          hasPrevShared.value,
+          hasNextShared.value,
+        );
+        translateX.value = clamped;
+        const canSwipeThisWay =
+          (clamped > 0 && hasPrevShared.value) ||
+          (clamped < 0 && hasNextShared.value);
+        const ratio = Math.abs(clamped) / Math.max(slotWidth.value, 1);
+        if (canSwipeThisWay && ratio >= 0.28 && !crossedThreshold.value) {
+          crossedThreshold.value = true;
+          runOnJS(triggerThresholdHaptic)();
+        } else if (ratio < 0.2 && crossedThreshold.value) {
           crossedThreshold.value = false;
-          touchInControls.value = false;
-        }),
-    [
-      transitionPreview,
-      currentHymnId,
-      gestureMode,
-      crossedThreshold,
-      touchX,
-      touchY,
-      touchInControls,
-      isCommitting,
-      translateX,
-      slotWidth,
-      hasPrevShared,
-      hasNextShared,
-      handleSwipeOpen,
-      markHorizontalSwipe,
-      triggerThresholdHaptic,
-      handleCommitTrackSwipe,
-    ],
-  );
+        }
+      })
+      .onEnd(event => {
+        if (!horizontalActive.value || isCommitting.value) return;
+        const dir = miniPlayerSwipeDirection(
+          event.translationX,
+          event.velocityX,
+          slotWidth.value,
+          hasPrevShared.value,
+          hasNextShared.value,
+        );
+        if (dir !== 0) {
+          isCommitting.value = true;
+          const targetX = -dir * slotWidth.value;
+          const remainingPx = Math.abs(targetX - translateX.value);
+          if (remainingPx <= slotWidth.value * 0.1) {
+            translateX.value = targetX;
+            runOnJS(handleCommitTrackSwipe)(dir);
+            return;
+          }
+          const speed = Math.max(1450, Math.abs(event.velocityX));
+          const duration = Math.max(70, Math.min(145, Math.round((remainingPx / speed) * 1000)));
+          translateX.value = withTiming(
+            targetX,
+            { duration, easing: Easing.out(Easing.cubic) },
+            finished => {
+              if (finished) {
+                runOnJS(handleCommitTrackSwipe)(dir);
+              } else {
+                isCommitting.value = false;
+                translateX.value = withSpring(0, SWIPE_SPRING);
+              }
+            },
+          );
+        } else {
+          translateX.value = withSpring(0, SWIPE_SPRING);
+        }
+      })
+      .onFinalize((_event, success) => {
+        if (horizontalActive.value && !success && !isCommitting.value) {
+          translateX.value = withSpring(0, SWIPE_SPRING);
+        }
+        horizontalActive.value = false;
+        crossedThreshold.value = false;
+        touchInControls.value = false;
+      });
+
+    // Native-criteria vertical swipe-up to open full MusicPlayer (no JS manualActivation round-trip,
+    // so fast upward flicks out of the compact capsule never drop on Android or iOS).
+    const verticalSwipeUp = Gesture.Pan()
+      .enabled(enabled)
+      .maxPointers(1)
+      .activeOffsetY(-10)
+      .failOffsetY(10)
+      .failOffsetX([-16, 16])
+      .onStart(() => {
+        runOnJS(handleSwipeOpen)();
+      });
+
+    return Gesture.Race(horizontalPan, verticalSwipeUp);
+  }, [
+    transitionPreview,
+    currentHymnId,
+    horizontalActive,
+    crossedThreshold,
+    touchInControls,
+    isCommitting,
+    translateX,
+    slotWidth,
+    hasPrevShared,
+    hasNextShared,
+    handleSwipeOpen,
+    markHorizontalSwipe,
+    triggerThresholdHaptic,
+    handleCommitTrackSwipe,
+  ]);
 
   const trackStripAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
@@ -1009,6 +987,8 @@ export default function MiniPlayer({
               pathname === '/(tabs)/community')
           }
           cornerRadius={isAccessory ? 28 : isInlineDock ? 24 : 27}
+          swipeUpEnabled={!transitionPreview && Boolean(currentHymnId) && !showFullPlayer}
+          onSwipeUp={handleSwipeOpen}
           style={isAccessory ? styles.accessoryInner : undefined}
         >
         <View ref={barRef} collapsable={false} style={isAccessory ? styles.accessoryInner : undefined}>

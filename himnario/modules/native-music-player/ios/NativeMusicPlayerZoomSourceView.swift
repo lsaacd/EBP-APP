@@ -86,16 +86,32 @@ internal final class NativeMusicPlayerZoomSourceRegistry {
 
 /// Lightweight ExpoView wrapper placed around the live Mini-Player capsule so UIKit's
 /// native iOS 18/26 `.zoom` transition morphs the fullscreen sheet directly into and
-/// out of the capsule with continuous pill curvature.
-public final class NativeMusicPlayerZoomSourceView: ExpoView {
+/// out of the capsule with continuous pill curvature, AND a native UIKit upward pan
+/// recognizer reliably opens the full player inside iOS 26 `UITabAccessory` without
+/// conflicting with taps, long-press menus, playback buttons, or horizontal track swipes.
+public final class NativeMusicPlayerZoomSourceView: ExpoView, UIGestureRecognizerDelegate {
   internal var isPrimarySource: Bool = true
   internal var capsuleRadius: CGFloat = 0
+  internal var swipeUpEnabled: Bool = true
+  let onSwipeUp = EventDispatcher()
+
+  private var swipeUpPan: UIPanGestureRecognizer?
+  private var didTriggerSwipeUp = false
 
   public required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     backgroundColor = .clear
     clipsToBounds = false
     layer.cornerCurve = .continuous
+
+    let pan = UIPanGestureRecognizer(target: self, action: #selector(handleSwipeUpPan(_:)))
+    pan.maximumNumberOfTouches = 1
+    pan.cancelsTouchesInView = true
+    pan.delaysTouchesBegan = false
+    pan.delaysTouchesEnded = false
+    pan.delegate = self
+    addGestureRecognizer(pan)
+    swipeUpPan = pan
   }
 
   deinit {
@@ -119,5 +135,61 @@ public final class NativeMusicPlayerZoomSourceView: ExpoView {
     if abs(layer.cornerRadius - targetRadius) > 0.5 {
       layer.cornerRadius = targetRadius
     }
+  }
+
+  public override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+    guard gestureRecognizer === swipeUpPan else {
+      return super.gestureRecognizerShouldBegin(gestureRecognizer)
+    }
+    guard swipeUpEnabled, window != nil, bounds.height > 0, let pan = gestureRecognizer as? UIPanGestureRecognizer else {
+      return false
+    }
+    let vel = pan.velocity(in: self)
+    let trans = pan.translation(in: self)
+    // Begin ONLY on a clear upward drag/flick — immediately yield on taps, long-presses,
+    // downward drags, and horizontal track-carousel swipes so all MiniPlayer features stay untouched.
+    let upwardByVelocity = vel.y < -35 && abs(vel.y) > abs(vel.x) * 1.2
+    let upwardByTranslation = trans.y < -4 && abs(trans.y) > abs(trans.x) * 1.2
+    return upwardByVelocity || upwardByTranslation
+  }
+
+  public func gestureRecognizer(
+    _ gestureRecognizer: UIGestureRecognizer,
+    shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+  ) -> Bool {
+    // Once a genuine upward swipe begins on the MiniPlayer pill, prevent the underlying
+    // tab scroll view or JS Pressable from simultaneously scrolling or firing a duplicate tap.
+    return false
+  }
+
+  @objc private func handleSwipeUpPan(_ pan: UIPanGestureRecognizer) {
+    let trans = pan.translation(in: self)
+    let vel = pan.velocity(in: self)
+    switch pan.state {
+    case .began:
+      didTriggerSwipeUp = false
+      if trans.y <= -12 || vel.y <= -260 {
+        triggerSwipeUpOnce()
+      }
+    case .changed:
+      if !didTriggerSwipeUp && (trans.y <= -12 || vel.y <= -260) {
+        triggerSwipeUpOnce()
+      }
+    case .ended:
+      if !didTriggerSwipeUp && (trans.y <= -8 || vel.y <= -180) {
+        triggerSwipeUpOnce()
+      }
+      didTriggerSwipeUp = false
+    case .cancelled, .failed:
+      didTriggerSwipeUp = false
+    default:
+      break
+    }
+  }
+
+  private func triggerSwipeUpOnce() {
+    guard !didTriggerSwipeUp, swipeUpEnabled else { return }
+    didTriggerSwipeUp = true
+    onSwipeUp([:])
   }
 }

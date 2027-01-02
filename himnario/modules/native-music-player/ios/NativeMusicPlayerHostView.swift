@@ -225,16 +225,14 @@ public final class NativeMusicPlayerHostView: ExpoView {
     }
     model.onStopAndClose = { [weak self] in
       guard let self else { return }
-      // Stop audio immediately on Frame 1 and dismiss via crisp native coverVertical
-      // (skipping the slower .zoom morph toward a MiniPlayer that is about to unmount).
-      if self.model.isPlaying {
-        self.model.isPlaying = false
-        self.onTogglePlayPause([:])
-      }
+      // Pause audio idempotently on Frame 1 (never toggles playback back on) and dismiss via
+      // crisp native coverVertical instead of slower .zoom toward a MiniPlayer about to unmount.
+      self.model.isPlaying = false
+      self.onStopAndClose(["phase": "pauseOnly"])
       self.clearZoomTransition(on: self.playerVC)
       self.playerVC?.modalTransitionStyle = .coverVertical
       self.dismissPresentedPlayer(notifyDismiss: false) { [weak self] in
-        self?.onStopAndClose([:])
+        self?.onStopAndClose(["phase": "complete"])
       }
     }
     model.onOpenLyrics = { [weak self] in

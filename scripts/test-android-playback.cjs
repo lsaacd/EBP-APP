@@ -614,4 +614,96 @@ test('pausing flips isPlaying immediately and transient AVPlayer buffering never
   await resumePromise;
 });
 
+test('setLockScreenArtworkUri updates Lock Screen & queued tracks live on iOS and avoids active replaceItem on Android', async () => {
+  let queue = [];
+  let activeIndex = -1;
+  let playing = false;
+  const nowPlayingUpdates = [];
+  const trackMetadataUpdates = [];
+  const constants = Object.fromEntries(['RemotePlay', 'RemotePause', 'RemoteStop', 'RemoteNext', 'RemotePrevious', 'RemoteSeek', 'RemoteDuck', 'PlaybackQueueEnded', 'PlaybackError', 'PlaybackState', 'PlaybackActiveTrackChanged'].map(name => [name, name]));
+  const native = {
+    setupPlayer: async () => {},
+    updateOptions: async () => {},
+    async reset() { queue = []; activeIndex = -1; playing = false; },
+    async add(track) {
+      const list = Array.isArray(track) ? track : [track];
+      queue.push(...list);
+      if (activeIndex < 0 && queue.length) activeIndex = 0;
+    },
+    async load(track) {
+      if (activeIndex >= 0 && activeIndex < queue.length) queue[activeIndex] = track;
+      else { queue = [track]; activeIndex = 0; }
+    },
+    async getQueue() { return [...queue]; },
+    async getActiveTrackIndex() { return activeIndex >= 0 ? activeIndex : undefined; },
+    async removeUpcomingTracks() {
+      if (activeIndex >= 0) queue = queue.slice(0, activeIndex + 1);
+    },
+    async remove() {},
+    async skipToNext() { if (activeIndex + 1 < queue.length) activeIndex += 1; },
+    async skipToPrevious() { if (activeIndex > 0) activeIndex -= 1; },
+    async skip(index) { activeIndex = index; },
+    async updateMetadataForTrack(idx, meta) {
+      trackMetadataUpdates.push({ idx, meta });
+      if (queue[idx]) queue[idx] = { ...queue[idx], ...meta };
+    },
+    async updateNowPlayingMetadata(meta) {
+      nowPlayingUpdates.push(meta);
+    },
+    async play() { playing = true; },
+    async pause() { playing = false; },
+    async seekTo() {},
+    async getProgress() { return { position: 0, duration: 120, buffered: 60 }; },
+    getPlayWhenReady: async () => playing,
+    setRepeatMode: async () => {},
+    addEventListener() {},
+  };
+  const adapter = loadTS('audio/native-player.ts', {
+    'react-native-track-player': { default: native, __esModule: true, Event: constants, Capability: {}, RepeatMode: {}, AppKilledPlaybackBehavior: {}, State: { Playing: 'playing', Loading: 'loading', Buffering: 'buffering', Ready: 'ready', Error: 'error' } },
+    'expo-asset': { Asset: { fromModule: () => ({ localUri: 'file:///default-emblem.png' }) } },
+    '../data/alabanzasPaginas': { hymnsData: [{ id: '1', title: 'Himno 1' }, { id: '2', title: 'Himno 2' }, { id: '3', title: 'Himno 3' }], estribillosData: [] },
+    '../data/audioRegistry': { getHymnAudio: () => 1, hasHymnAudio: () => true },
+    './android-playback-controller': core,
+    './offline-audio': {
+      resolvePlaybackUri: async id => `https://audio.example/hymn_${id}.m4a`,
+      peekPlaybackUri: async id => ({ uri: `https://audio.example/hymn_${id}.m4a`, isLocal: false }),
+      cancelDeferredAudioSaves: () => {},
+    },
+    '../assets/images/EBP_HYMN_COVER.png': 1,
+  });
+
+  // 1. Pre-play cover override is picked up immediately on initial open() and pre-queued upcoming track
+  adapter.setLockScreenArtworkUri('file:///burgundy-leather.jpg', { updateActiveTrackInQueue: true });
+  await adapter.nativePlayer.open('1');
+  await new Promise(r => setImmediate(r));
+  assert.equal(queue[0]?.artwork, 'file:///burgundy-leather.jpg');
+  assert.equal(queue[1]?.artwork, 'file:///burgundy-leather.jpg');
+
+  // 2. iOS live cover switch updates BOTH active track (updating MPNowPlayingInfoCenter) AND pre-queued upcoming track
+  adapter.setLockScreenArtworkUri('https://audio.himnarioebp.com/hymn-covers/emblem-burgundy-square.png', {
+    updateActiveTrackInQueue: true,
+  });
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.equal(queue[0]?.artwork, 'https://audio.himnarioebp.com/hymn-covers/emblem-burgundy-square.png');
+  assert.equal(queue[1]?.artwork, 'https://audio.himnarioebp.com/hymn-covers/emblem-burgundy-square.png');
+  assert.equal(nowPlayingUpdates.length, 0, 'iOS updates MPNowPlayingInfoCenter via updateMetadataForTrack(activeIdx) in one shot');
+
+  // 3. Android live cover switch updates notification via updateNowPlayingMetadata (zero ExoPlayer replaceItem on activeIdx)
+  //    while still updating non-active pre-queued neighbor track (idx 1)
+  trackMetadataUpdates.length = 0;
+  adapter.setLockScreenArtworkUri('file:///emblem-black-square.png', {
+    updateActiveTrackInQueue: false,
+  });
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.equal(nowPlayingUpdates.at(-1)?.artwork, 'file:///emblem-black-square.png');
+  assert.deepEqual(
+    trackMetadataUpdates.map(u => u.idx),
+    [1],
+    'Android must never call updateMetadataForTrack on activeIdx (0) so ExoPlayer playback never glitches',
+  );
+  assert.equal(queue[1]?.artwork, 'file:///emblem-black-square.png');
+});
+
 

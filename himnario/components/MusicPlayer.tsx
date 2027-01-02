@@ -1733,6 +1733,16 @@ function MusicPlayerInner({
     artDragX.value = 0;
   }, [currentId, visible, isLandscape, artDragX]);
 
+  // Ensure child popovers never remain stranded open if the full player closes via swipe-down or external action
+  useEffect(() => {
+    if (!visible) {
+      setCoverPopoverVisible(false);
+      setShowShareModal(false);
+      setPlaylistModalVisible(false);
+      setQueueVisible(false);
+    }
+  }, [visible]);
+
   const commitArtworkSwipe = useCallback(
     (direction: -1 | 1) => {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -2140,7 +2150,11 @@ function MusicPlayerInner({
         lyricsStanzas={nativeLyricsStanzas}
         labels={nativeLabels}
         onDismiss={finishMinimize}
-        onStopAndClose={() => {
+        onStopAndClose={(e) => {
+          if (e?.nativeEvent?.phase === 'pauseOnly') {
+            void nativePlayer.pause();
+            return;
+          }
           clearNowPlaying();
           onClose();
         }}

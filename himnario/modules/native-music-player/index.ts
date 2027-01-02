@@ -102,7 +102,7 @@ export interface NativeMusicPlayerViewProps {
   lyricsStanzas?: NativePlayerLyricStanza[];
   labels: NativePlayerLabels;
   onDismiss?: () => void;
-  onStopAndClose?: () => void;
+  onStopAndClose?: (e?: { nativeEvent?: { phase?: 'pauseOnly' | 'complete' } }) => void;
   onOpenLyrics?: () => void;
   onTogglePlayPause?: () => void;
   onSkipPrev?: (e: { nativeEvent: { silent?: boolean } }) => void;
@@ -131,6 +131,8 @@ export interface NativeMusicPlayerZoomSourceViewProps {
   style?: StyleProp<ViewStyle>;
   active?: boolean;
   cornerRadius?: number;
+  swipeUpEnabled?: boolean;
+  onSwipeUp?: () => void;
   children?: React.ReactNode;
 }
 
@@ -178,6 +180,8 @@ export function NativeMusicPlayerView(
 export function NativeMusicPlayerZoomSourceView({
   active = true,
   cornerRadius = 0,
+  swipeUpEnabled = true,
+  onSwipeUp,
   style,
   children,
 }: NativeMusicPlayerZoomSourceViewProps): React.ReactElement {
@@ -186,7 +190,7 @@ export function NativeMusicPlayerZoomSourceView({
   }
   return React.createElement(
     NativeZoomSourceView,
-    { active, cornerRadius, style },
+    { active, cornerRadius, swipeUpEnabled, onSwipeUp, style },
     children,
   );
 }

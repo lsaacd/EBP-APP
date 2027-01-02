@@ -6,12 +6,23 @@
  * Dynamic Island (iOS), and notification media controls (Android).
  */
 import React, { createContext, useContext, useState, useEffect, useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Asset } from 'expo-asset';
 import * as Haptics from '../utils/haptics';
-import { nativePlayer, setTrackTitleResolver } from '../audio/native-player';
+import {
+  nativePlayer,
+  setLockScreenArtworkUri,
+  setTrackTitleResolver,
+} from '../audio/native-player';
 import { refreshOfflineAudio } from '../audio/offline-audio';
 import { useLanguage } from './LanguageContext';
 import { ALABANZAS_ENGLISH } from '../data/alabanzasEnglish';
+import {
+  hymnCoversStore,
+  initHymnCovers,
+  resolveActiveHymnCover,
+} from '../data/hymnCovers';
 
 const LAST_PLAYED_STORAGE_KEY = '@ebp_last_played_hymn_id';
 
@@ -99,6 +110,11 @@ export function NowPlayingProvider({ children }: { children: React.ReactNode }) 
   const { hymnLanguage } = useLanguage();
   const displayHymnLang = hymnLanguage;
   const snapshot = useSyncExternalStore(nativePlayer.subscribe, nativePlayer.getSnapshot);
+  const coverState = useSyncExternalStore(
+    hymnCoversStore.subscribe,
+    hymnCoversStore.getSnapshot,
+    hymnCoversStore.getSnapshot,
+  );
   const [showFullPlayer, setShowFullPlayer] = useState(false);
   const [readerFullscreen, setReaderFullscreen] = useState(false);
   const [miniPlayerHeight, setMiniPlayerHeight] = useState(0);
@@ -144,6 +160,7 @@ export function NowPlayingProvider({ children }: { children: React.ReactNode }) 
   }, [displayHymnLang]);
 
   useEffect(() => {
+    void initHymnCovers();
     void refreshOfflineAudio();
     AsyncStorage.getItem(LAST_PLAYED_STORAGE_KEY)
       .then((stored) => {
@@ -151,6 +168,41 @@ export function NowPlayingProvider({ children }: { children: React.ReactNode }) 
       })
       .catch(() => {});
   }, []);
+
+  // Keep iOS Lock Screen, Control Center, Dynamic Island, and Android notification artwork
+  // synced live with the user's chosen 1:1 square Portada del Himnario.
+  useEffect(() => {
+    let cancelled = false;
+    const active = resolveActiveHymnCover(coverState, null, 'square');
+    const source = active.source;
+    const syncOpts = { updateActiveTrackInQueue: Platform.OS === 'ios' };
+    if (typeof source === 'object' && source && 'uri' in source) {
+      setLockScreenArtworkUri(source.uri || null, syncOpts);
+      return () => {
+        cancelled = true;
+      };
+    }
+    try {
+      const asset = Asset.fromModule(source);
+      if (asset.localUri) {
+        setLockScreenArtworkUri(asset.localUri, syncOpts);
+      } else {
+        void asset
+          .downloadAsync()
+          .then(() => {
+            if (!cancelled) setLockScreenArtworkUri(asset.localUri || asset.uri || null, syncOpts);
+          })
+          .catch(() => {
+            if (!cancelled) setLockScreenArtworkUri(asset.uri || null, syncOpts);
+          });
+      }
+    } catch {
+      // Keep default bundled artwork on error
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [coverState]);
 
   useEffect(() => {
     if (!snapshot.currentHymnId) {

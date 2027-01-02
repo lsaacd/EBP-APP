@@ -30,6 +30,8 @@ import { createAndroidPlaybackController, type LoadOptions } from './android-pla
 let ready = false;
 let preparing: Promise<void> | null = null;
 let cachedArtworkPromise: Promise<string | undefined> | null = null;
+let overrideArtworkUri: string | null = null;
+let artworkUpdateGen = 0;
 let trackTitleResolver: ((id: string, fallbackTitle: string) => string) | null = null;
 
 // Sliding native queue & smart background prefetch state
@@ -44,6 +46,70 @@ export function setTrackTitleResolver(
   resolver: ((id: string, fallbackTitle: string) => string) | null,
 ) {
   trackTitleResolver = resolver;
+}
+
+export function setLockScreenArtworkUri(
+  uri: string | null,
+  opts?: { updateActiveTrackInQueue?: boolean },
+) {
+  const normalized = uri && uri.trim().length > 0 ? uri.trim() : null;
+  if (overrideArtworkUri === normalized) return;
+  overrideArtworkUri = normalized;
+  const gen = ++artworkUpdateGen;
+  if (!ready) return;
+  const activeId = nativePlayer.getSnapshot().currentHymnId;
+  if (!activeId) return;
+  const updateActiveInQueue = Boolean(opts?.updateActiveTrackInQueue);
+  void (async () => {
+    try {
+      const artwork = await getCoverArtworkUri();
+      if (gen !== artworkUpdateGen) return;
+      const { title, artist } = buildTrackMetadata(activeId);
+      let updatedActiveViaQueue = false;
+
+      if (
+        hasSlidingQueueApi() &&
+        typeof TrackPlayer.updateMetadataForTrack === 'function'
+      ) {
+        const [queue, activeIdx] = await Promise.all([
+          TrackPlayer.getQueue(),
+          TrackPlayer.getActiveTrackIndex(),
+        ]);
+        if (gen !== artworkUpdateGen) return;
+        for (let idx = 0; idx < queue.length; idx += 1) {
+          if (gen !== artworkUpdateGen) return;
+          const isCurrent = typeof activeIdx === 'number' && idx === activeIdx;
+          // On Android, updateMetadataForTrack calls ExoPlayer replaceItem() which can glitch
+          // the actively playing track; only update active track in-place on iOS (safe mutation)
+          // while always updating pre-queued prev/next items on both platforms.
+          if (isCurrent && !updateActiveInQueue) continue;
+          const item = queue[idx];
+          const itemMeta = item?.id
+            ? buildTrackMetadata(String(item.id))
+            : {
+                title: (item?.title as string | undefined) || title,
+                artist: (item?.artist as string | undefined) || artist,
+              };
+          await TrackPlayer.updateMetadataForTrack(idx, {
+            title: itemMeta.title,
+            artist: itemMeta.artist,
+            artwork,
+          });
+          if (isCurrent) updatedActiveViaQueue = true;
+        }
+      }
+
+      if (
+        !updatedActiveViaQueue &&
+        gen === artworkUpdateGen &&
+        typeof TrackPlayer.updateNowPlayingMetadata === 'function'
+      ) {
+        await TrackPlayer.updateNowPlayingMetadata({ title, artist, artwork });
+      }
+    } catch {
+      // Non-critical: lock-screen metadata refreshes on next track load anyway
+    }
+  })();
 }
 
 function hasSlidingQueueApi(): boolean {
@@ -82,6 +148,9 @@ async function prepare() {
 }
 
 function getCoverArtworkUri(): Promise<string | undefined> {
+  if (overrideArtworkUri) {
+    return Promise.resolve(overrideArtworkUri);
+  }
   if (!cachedArtworkPromise) {
     cachedArtworkPromise = (async () => {
       try {
@@ -172,7 +241,8 @@ async function syncUpcomingTrack(nextId: string | null) {
     if (
       existingNext?.id === nextId &&
       queue.length === activeIdx + 2 &&
-      existingNext.url === nextTrack.url
+      existingNext.url === nextTrack.url &&
+      existingNext.artwork === nextTrack.artwork
     ) {
       return;
     }
