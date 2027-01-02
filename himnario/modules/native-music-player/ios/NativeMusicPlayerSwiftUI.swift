@@ -1028,17 +1028,17 @@ private struct SwiftUIEqualizerView: View {
 // MARK: - Dynamic Cover-Matched Dwell Backdrop (iOS 18-26 MeshGradient + Auto Dominant-Color Fallback)
 
 private let kDefaultBackdropColors: [Color] = [
-  Color(red: 0.275, green: 0.098, blue: 0.122), // Warm deep burgundy leather
-  Color(red: 0.305, green: 0.110, blue: 0.137), // Soft top burgundy luminance
-  Color(red: 0.224, green: 0.078, blue: 0.100), // Quiet oxblood upper-right
-  Color(red: 0.235, green: 0.082, blue: 0.104), // Mid leather burgundy
-  Color(red: 0.278, green: 0.102, blue: 0.128), // Calm warm burgundy center
-  Color(red: 0.188, green: 0.063, blue: 0.082), // Deep wine shadow
-  Color(red: 0.129, green: 0.043, blue: 0.059), // Deep espresso-burgundy floor
-  Color(red: 0.149, green: 0.051, blue: 0.069), // Warm lower leather base
-  Color(red: 0.110, green: 0.035, blue: 0.047), // Quiet bottom corner
+  Color(red: 0.494, green: 0.075, blue: 0.161), // Rich royal burgundy leather
+  Color(red: 0.573, green: 0.094, blue: 0.196), // Vibrant top wine luminance
+  Color(red: 0.384, green: 0.051, blue: 0.125), // Deep oxblood upper-right
+  Color(red: 0.431, green: 0.063, blue: 0.141), // Mid vibrant burgundy
+  Color(red: 0.525, green: 0.086, blue: 0.180), // Glowing wine center
+  Color(red: 0.322, green: 0.039, blue: 0.102), // Deep velvet wine shadow
+  Color(red: 0.212, green: 0.024, blue: 0.067), // Deep wine-espresso floor
+  Color(red: 0.267, green: 0.035, blue: 0.090), // Warm lower burgundy base
+  Color(red: 0.165, green: 0.020, blue: 0.051), // Quiet dark burgundy corner
 ]
-private let kDefaultBackdropBase = Color(red: 0.118, green: 0.039, blue: 0.051)
+private let kDefaultBackdropBase = Color(red: 0.114, green: 0.016, blue: 0.035)
 
 private struct NativeAppleMusicBackdrop: View {
   let isPlaying: Bool
@@ -1101,16 +1101,16 @@ private struct NativeAppleMusicBackdrop: View {
           )
         }
       }
-      .saturation(isDarkMode ? 1.06 : 1.38)
+      .saturation(isDarkMode ? 1.16 : 1.62)
 
       // Semantic Light vs. Dark Mode Scrim over the exact same portada MeshGradient (Apple Music split-slider pattern)
       if isDarkMode {
         LinearGradient(
           stops: [
-            .init(color: Color.black.opacity(0.28), location: 0.0),
-            .init(color: Color.black.opacity(0.18), location: 0.28),
-            .init(color: Color.black.opacity(0.30), location: 0.68),
-            .init(color: Color.black.opacity(0.46), location: 1.0),
+            .init(color: Color.black.opacity(0.40), location: 0.0),
+            .init(color: Color.black.opacity(0.30), location: 0.28),
+            .init(color: Color.black.opacity(0.48), location: 0.68),
+            .init(color: Color.black.opacity(0.64), location: 1.0),
           ],
           startPoint: .top,
           endPoint: .bottom
@@ -1118,14 +1118,14 @@ private struct NativeAppleMusicBackdrop: View {
       } else {
         Rectangle()
           .fill(.ultraThinMaterial)
-          .opacity(0.34)
+          .opacity(0.22)
 
         LinearGradient(
           stops: [
-            .init(color: Color(red: 0.99, green: 0.98, blue: 0.96).opacity(0.54), location: 0.0),
-            .init(color: Color(red: 0.99, green: 0.98, blue: 0.96).opacity(0.44), location: 0.30),
-            .init(color: Color(red: 0.99, green: 0.98, blue: 0.96).opacity(0.60), location: 0.68),
-            .init(color: Color(red: 0.99, green: 0.98, blue: 0.96).opacity(0.72), location: 1.0),
+            .init(color: Color(red: 0.99, green: 0.98, blue: 0.96).opacity(0.42), location: 0.0),
+            .init(color: Color(red: 0.99, green: 0.98, blue: 0.96).opacity(0.32), location: 0.30),
+            .init(color: Color(red: 0.99, green: 0.98, blue: 0.96).opacity(0.48), location: 0.68),
+            .init(color: Color(red: 0.99, green: 0.98, blue: 0.96).opacity(0.58), location: 1.0),
           ],
           startPoint: .top,
           endPoint: .bottom

@@ -2957,7 +2957,7 @@ function MusicPlayerInner({
                   pointerEvents="none"
                   style={[
                     StyleSheet.absoluteFill,
-                    { backgroundColor: 'rgba(0,0,0,0.22)' },
+                    { backgroundColor: 'rgba(0,0,0,0.34)' },
                   ]}
                 />
                 {isLandscape ? (

@@ -170,13 +170,13 @@ internal extension UIColor {
 
   /// Blends a dark cover base hex softly toward warm ivory `#FCF9F2` for Light Mode VC backing.
   static func ebpLightBlended(from raw: String?) -> UIColor {
-    let base = ebpHex(raw) ?? UIColor(red: 0.275, green: 0.098, blue: 0.122, alpha: 1.0)
+    let base = ebpHex(raw) ?? UIColor(red: 0.494, green: 0.075, blue: 0.161, alpha: 1.0)
     var r: CGFloat = 0
     var g: CGFloat = 0
     var b: CGFloat = 0
     var a: CGFloat = 1
     base.getRed(&r, green: &g, blue: &b, alpha: &a)
-    let mix: CGFloat = 0.78
+    let mix: CGFloat = 0.70
     return UIColor(
       red: r * (1 - mix) + 0.988 * mix,
       green: g * (1 - mix) + 0.976 * mix,
